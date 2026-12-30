@@ -4,7 +4,7 @@
 // - Listening, or taking part: nothing in the room, ever. The way in mends itself quietly first; still deaf after
 //   that the owner is told once, and when listening is really gone it leaves and comes back once without a word.
 // - Running the meeting: it says so, leaves, comes back and goes on; twice at most. Then it says that it cannot go
-//   on, leaves, and the owner is told.
+//   on, leaves, and the owner is told. Ten good minutes later the count begins anew, up to a most for the meeting.
 // Silence never comes here: `hearing.ts` only calls it deaf when somebody speaks unheard, or nothing could be heard.
 // Nor does sound alone in which no word was found: that is shown to the owner, and nothing is done about it.
 
@@ -14,10 +14,17 @@ import { clockTime } from './cover/ask.js';
 export const DEAF_MEND_MS = 15_000;
 /** Listening is really gone: only then may a leave and a return be seen while other people talk. */
 export const DEAF_GONE_MS = 60_000;
-/** How often it rejoins a meeting it runs. */
+/** How often it rejoins a meeting it runs, for one failure. */
 export const DEAF_REJOINS_MAX = 2;
-/** The owner is told once; again only for a new stretch so long after the last notice. */
+/**
+ * The owner is told once for one stretch. A new stretch is told again when it had really heard in between for so long,
+ * or as soon as so much time has passed since the last notice.
+ */
+export const DEAF_HEARD_MS = 2 * 60_000;
 export const DEAF_TOLD_AGAIN_MS = 10 * 60_000;
+/** After so long of hearing well, an earlier rejoin counts no more; but never more rejoins than this in one meeting. */
+export const DEAF_GOOD_MS = 10 * 60_000;
+export const DEAF_REJOINS_TOTAL = 6;
 /** The captions are on and stayed empty so long with several people there: the owner is told once, as a maybe. */
 export const NO_WORDS_MS = 10 * 60_000;
 
@@ -43,17 +50,45 @@ export function createDeafWatch(now: () => number) {
   let since: number | undefined;
   let certain = 0;
   let toldAt = Number.NEGATIVE_INFINITY;
+  /** The owner knows of this stretch; and whether they may hear of it before the ten minutes are over. */
   let told = false;
+  let recovered = true;
+  /** Since when it has heard again: somebody's words, or the captions back. Coming back in proves nothing by itself. */
+  let heardSince: number | undefined;
   let rejoins = 0;
+  let total = 0;
+  const heard = (): void => {
+    if (since === undefined) heardSince ??= now();
+  };
   return {
     lost(from: number): void {
       if (since !== undefined) return;
       since = from;
       certain = now();
-      told = now() - toldAt < DEAF_TOLD_AGAIN_MS;
+      // Not a word since it came back: this is still the stretch it left for.
+      if (heardSince === undefined) return;
+      const good = from - heardSince;
+      heardSince = undefined;
+      told = false;
+      recovered = good >= DEAF_HEARD_MS;
+      if (good >= DEAF_GOOD_MS) rejoins = 0;
     },
+    /** Somebody was heard. */
+    heard,
     restored(): void {
       since = undefined;
+      heard();
+    },
+    /** It came in again: whether it hears there is not known yet. */
+    cameIn(): void {
+      since = undefined;
+      heardSince = undefined;
+    },
+    /** Nobody else is there: nothing is lost meanwhile, and the time to mend itself begins with whoever comes. */
+    alone(): void {
+      if (since === undefined) return;
+      since = now();
+      certain = now();
     },
     since: () => since,
     /** The next step, once: whoever takes it does it. */
@@ -62,17 +97,19 @@ export function createDeafWatch(now: () => number) {
       // It gives up a sound that is being kept only for captions that are gone, not for a tile that shows speech.
       if (runs && mayRejoin && (captionsGone || !soundKept)) {
         if (now() - since < sayAfterMs) return undefined;
-        if (rejoins >= DEAF_REJOINS_MAX) return 'give_up';
+        if (rejoins >= DEAF_REJOINS_MAX || total >= DEAF_REJOINS_TOTAL) return 'give_up';
         rejoins += 1;
+        total += 1;
         return 'say_and_rejoin';
       }
-      if (!told) {
+      if (!told && (recovered || now() - toldAt >= DEAF_TOLD_AGAIN_MS)) {
         told = true;
         toldAt = now();
         return 'tell';
       }
-      if (mayRejoin && !soundKept && rejoins === 0 && now() - certain >= DEAF_GONE_MS) {
+      if (mayRejoin && !soundKept && rejoins === 0 && total < DEAF_REJOINS_TOTAL && now() - certain >= DEAF_GONE_MS) {
         rejoins += 1;
+        total += 1;
         return 'rejoin';
       }
       return undefined;
@@ -93,7 +130,7 @@ export function deafNotice(
   const which = title === undefined || title === '' ? 'the meeting I am in' : `the meeting "${title}"`;
   const at = clockTime(since, timeZone);
   if (kind === 'gave_up') {
-    return `I could not hear anyone in ${which} since ${at}. I rejoined twice, then told the people there that ${answersFor} will follow up, and left. Nothing after ${at} is recorded. Please join them, or write to them.`;
+    return `I could not hear anyone in ${which} since ${at}. Joining again did not help, so I told the people there that ${answersFor} will follow up, and left. Nothing after ${at} is recorded. Please join them, or write to them.`;
   }
   if (kind === 'not_back') {
     return `I could not hear anyone in ${which} since ${at}, left to join again and did not get back in. Nothing after ${at} is recorded. Please take notes yourself, or let me in again from the Meetings page.`;

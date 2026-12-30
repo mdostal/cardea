@@ -8,7 +8,7 @@ import { createMeetingBehaviour } from '../../src/meetings/behaviour/behaviour.j
 import { MEETING_AUDIO_GAVE_UP_START, MEETING_AUDIO_REJOIN_LINE } from '../../src/meetings/behaviour/lines.js';
 import type { DeafNews } from '../../src/meetings/runner.js';
 import { type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
-import { ANSWERS_FOR, LINK_TARGET, MEETING_ID, meetingClock, meetingRig, NAME, settle } from './rig.js';
+import { ANSWERS_FOR, fakeHost, LINK_TARGET, MEETING_ID, meetingClock, meetingRig, NAME, settle } from './rig.js';
 
 const FRAME_MS = 512 / 24;
 const LOUD = Buffer.from(new Int16Array(512).fill(1400).buffer).toString('base64');
@@ -42,8 +42,24 @@ interface Room {
   /** The recogniser listens too. */
   recogniser?: boolean;
   soundKept?: boolean;
+  /** It is asked something after a minute and thinks for five seconds. */
+  asked?: boolean;
+  /** The operator picks Listen only: while it thinks about that answer, or while it is on its way back in. */
+  listens?: 'thinking' | 'rejoining';
+  /** The host takes it out while it says that it rejoins. */
+  removed?: boolean;
 }
-type Outcome = 'nothing' | 'banner' | 'told' | 'told, out and in once' | 'maybe' | 'rejoins and goes on' | 'gives up';
+type Outcome =
+  | 'nothing'
+  | 'banner'
+  | 'told'
+  | 'told, out and in once'
+  | 'told twice, out and in once'
+  | 'maybe'
+  | 'rejoins and goes on'
+  | 'rejoins three times and goes on'
+  | 'is out and stays out'
+  | 'gives up';
 
 /** What each outcome is: the banner, what the owner is told, how often it joined, and which lines it says. */
 const MEANS: Record<Outcome, { banner: boolean; told: DeafNews['kind'][]; joins: number; lines: number }> = {
@@ -53,6 +69,9 @@ const MEANS: Record<Outcome, { banner: boolean; told: DeafNews['kind'][]; joins:
   told: { banner: true, told: ['cannot_hear'], joins: 1, lines: 0 },
   'told, out and in once': { banner: true, told: ['cannot_hear'], joins: 2, lines: 0 },
   'rejoins and goes on': { banner: true, told: [], joins: 2, lines: 1 },
+  'told twice, out and in once': { banner: true, told: ['cannot_hear', 'cannot_hear'], joins: 2, lines: 0 },
+  'rejoins three times and goes on': { banner: true, told: [], joins: 4, lines: 3 },
+  'is out and stays out': { banner: true, told: [], joins: 1, lines: 1 },
   'gives up': { banner: true, told: ['gave_up'], joins: 3, lines: 3 },
 };
 
@@ -138,6 +157,64 @@ const ROOMS: readonly (readonly [name: string, room: Room, expected: Outcome])[]
     { gone: always, sound: TALK },
     'told, out and in once',
   ],
+  // Deaf again.
+  [
+    'deaf for a minute, heard for four, then deaf for good, listening',
+    {
+      minutes: 14,
+      recogniser: false,
+      tile: TALK,
+      gone: (ms, stay) => stay > 1 || ms < 60_000 || ms > 300_000,
+      words: (ms, stay) => stay === 1 && ms > 60_000 && ms < 300_000 && TALK(ms, 1),
+    },
+    'told twice, out and in once',
+  ],
+  [
+    'deaf for a minute, heard for half a minute, then deaf for good, listening',
+    {
+      minutes: 14,
+      recogniser: false,
+      tile: TALK,
+      gone: (ms, stay) => stay > 1 || ms < 60_000 || ms > 90_000,
+      words: (ms, stay) => stay === 1 && ms > 60_000 && ms < 90_000 && TALK(ms, 1),
+    },
+    'told twice, out and in once',
+  ],
+  [
+    'three failures with twelve good minutes before each, running it',
+    {
+      runs: true,
+      minutes: 48,
+      recogniser: false,
+      tile: TALK,
+      gone: (ms, stay) => stay < 4 && ms > 12 * 60_000,
+      words: (ms, stay) => (stay > 3 || ms <= 12 * 60_000) && TALK(ms, stay),
+    },
+    'rejoins three times and goes on',
+  ],
+  // Nobody else is there.
+  [
+    'nobody else is in the room and the captions are off, listening',
+    { people: 0, recogniser: false, gone: always },
+    'nothing',
+  ],
+  [
+    'nobody else is in the room and the captions are off, running it',
+    { runs: true, people: 0, recogniser: false, gone: always },
+    'nothing',
+  ],
+  // Something happens on the way.
+  ['told to only listen while it thinks about an answer', { runs: true, asked: true, listens: 'thinking' }, 'nothing'],
+  [
+    'told to only listen while it is on its way back in',
+    { runs: true, recogniser: false, gone: once, tile: TALK, words: (_ms, stay) => stay > 1, listens: 'rejoining' },
+    'rejoins and goes on',
+  ],
+  [
+    'the host takes it out while it says that it rejoins',
+    { runs: true, recogniser: false, gone: always, tile: TALK, removed: true },
+    'is out and stays out',
+  ],
 ];
 
 async function play(room: Room) {
@@ -148,7 +225,19 @@ async function play(room: Room) {
   let ears: ReturnType<typeof meetingEars> | undefined;
   let cameIn = 0;
   let write: ((text: string) => void) | undefined;
+  let quietFrom: number | undefined;
+  const listenOnly = () => {
+    behaviour.choose({ stance: 'notes', answersToName: false });
+    quietFrom = joiner.media.flatMap((one) => (one as ScriptedTextMedia).spoken).length;
+  };
   joiner.textExtras = (media) => {
+    if (room.listens === 'rejoining' && joiner.joinCalls === 2) listenOnly();
+    const { speak } = media;
+    media.speak = async (text, speechEnd) => {
+      await speak(text, speechEnd);
+      if (text !== MEETING_AUDIO_REJOIN_LINE) return;
+      if (room.removed) media.signal('removed');
+    };
     cameIn = clock.now();
     write = undefined;
     let report: Parameters<NonNullable<ScriptedTextMedia['listen']>>[1] = () => {};
@@ -176,19 +265,25 @@ async function play(room: Room) {
       },
     };
   };
-  const rig = meetingRig([{ id: joiner.id, joiner }], {
-    clock,
-    onDeaf: (one) => void news.push(one),
-    holdsQuiet: () => true,
-    maxMinutes: () => 240,
-    soundKept: () => room.soundKept === true,
-  });
   const behaviour = createMeetingBehaviour({
     names: { receptionistName: NAME, answersFor: ANSWERS_FOR },
     clock,
     listen: 'conversation',
     stance: room.runs ? 'host' : 'notes',
     deafNoticeMs: 90_000,
+  });
+  const answering = fakeHost((history) => {
+    if (!history.at(-1)?.text.includes('price')) return { say: 'Noted.' };
+    return new Promise((resolve) => clock.setTimeout(() => resolve({ say: 'It is ninety dollars.' }), 5_000));
+  });
+  const rig = meetingRig([{ id: joiner.id, joiner }], {
+    clock,
+    // The real rules stand around the conversation, as in the service.
+    host: behaviour.wrap(answering.host),
+    onDeaf: (one) => void news.push(one),
+    holdsQuiet: () => true,
+    maxMinutes: () => 240,
+    soundKept: () => room.soundKept === true,
   });
   const run = rig.runner.start({
     meetingId: MEETING_ID,
@@ -223,19 +318,19 @@ async function play(room: Room) {
       const sample = { captionsOn: !gone, othersSpeaking: at(room.tile), othersCaptioned: written && !gone };
       look(ears?.look(sample) ?? sample);
     }
+    if (room.asked && s === 60) media().hear(`${NAME}, what is the price?`, 'Riley');
+    if (room.listens === 'thinking' && s === 62) listenOnly();
     await settle(3);
   }
-  // The scripted conversation answers every turn; what is counted is what it says by itself.
-  const lines = spoken()
-    .slice(before)
-    .filter((line) => line !== 'Noted.');
+  const lines = spoken().slice(before);
   const got = {
     banner: states().includes('hearing_lost'),
     told: news.map(({ kind }) => kind),
     joins: joiner.joinCalls,
     lines: lines.filter((line) => line === MEETING_AUDIO_REJOIN_LINE || line.includes(MEETING_AUDIO_GAVE_UP_START))
       .length,
-    heardIn: lines,
+    // What is said while it only listens: nothing, whatever happens.
+    whileListening: room.runs ? (quietFrom === undefined ? [] : spoken().slice(quietFrom)) : lines,
   };
   if (states().at(-1) !== 'left') await run.leave('operator');
   return got;
@@ -245,10 +340,9 @@ describe('made-up rooms (PANT-4301)', () => {
   it('are enough of them', () => expect(ROOMS.length).toBeGreaterThanOrEqual(30));
   for (const [name, room, expected] of ROOMS) {
     it(`${name}: ${expected}`, async () => {
-      const { heardIn, ...got } = await play(room);
+      const { whileListening, ...got } = await play(room);
       expect(got).toEqual(MEANS[expected]);
-      // Only listening, not one word, whatever happens.
-      if (!room.runs) expect(heardIn).toEqual([]);
+      expect(whileListening).toEqual([]);
     }, 30_000);
   }
 });

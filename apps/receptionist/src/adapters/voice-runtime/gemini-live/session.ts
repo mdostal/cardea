@@ -137,6 +137,8 @@ export const TRANSCRIPT_GRACE_MS = 2000;
 export const CLOSING_WORDS_MS = 6000;
 /** The most a closing line may hold the phone open. */
 export const CLOSE_CAP_MS = 10_000;
+/** A second loss of the link so soon after the first ends the call; one long ago does not count. */
+export const LOST_AGAIN_MS = 10 * 60_000;
 /** The largest Plivo `playAudio` payload. */
 const PLAY_CHUNK_BYTES = 8000;
 /** Caller audio kept while Live (re)connects: about two seconds of 20 ms frames. */
@@ -209,7 +211,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   let refusals = 0;
   let restartedForRefusals = false;
   let pendingRestart: RestartReason | undefined;
-  let lostOnce = false;
+  let lostAt: number | undefined;
 
   const gates = new Map<string, ResponseGate>();
   const dropped = new Set<string>();
@@ -478,14 +480,15 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     })();
   };
 
-  /** Live went away on its own: reopen once with the history, then give up with the failure line. */
+  /** Live went away on its own: reopen with the history; again within ten minutes, give up with the failure line. */
   const lost = (): void => {
     if (ended) return;
-    if (lostOnce) {
+    // One loss is mended; a second soon after it is a link that does not hold. A loss long ago says nothing.
+    if (lostAt !== undefined && clock.now() - lostAt < LOST_AGAIN_MS) {
       closeCall(NEVER_SILENT_LINES.failure, { v: 1, kind: 'end' }, 'error', 'live_lost');
       return;
     }
-    lostOnce = true;
+    lostAt = clock.now();
     openLive(true, false);
   };
 

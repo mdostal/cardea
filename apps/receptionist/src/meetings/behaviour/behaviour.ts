@@ -13,6 +13,7 @@ import { tapRealtime } from '../../channels/realtime-taps.js';
 import type { ConversationHost, LiveConversation } from '../../contracts/channel.js';
 import { UNNAMED_SPEAKER } from '../../contracts/meeting.js';
 import { NAME_FACT } from '../../screening/policy.js';
+import { asksIfPerson } from '../companion/sit-in.js';
 import { agendaState, COVER_HEARD_MAX, type CoverHeard } from '../cover/hand-back.js';
 import {
   asksToCommit,
@@ -22,7 +23,7 @@ import {
   coverOpeningLine,
   coverWaitsLine,
 } from '../cover/step-in.js';
-import { asksToDo, FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } from './addressed.js';
+import { asksToDo, FOLLOW_UP_MS, isAddressed, isDirectQuestion, namesReceptionist, type OwnTurn } from './addressed.js';
 import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
@@ -167,6 +168,13 @@ export interface MeetingBehaviour {
   silent(): boolean;
   /** It only listens: nothing is said that nobody asked it for, whether or not it answers to its name (PANT-4301). */
   listens(): boolean;
+  /** Told at the moment it may say less than before: it begins to only listen, or not to answer its name. */
+  onListens(cb: () => void): () => void;
+  /**
+   * Whether an answer to these words may be said, asked again right before it is: only listening, one to its name or
+   * to "are you a person?", and one to a turn it took while it listened already. Told not to answer, none.
+   */
+  answerRight(text: string): () => boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
   runs(): boolean;
   /** How long it hears nobody, at the least, before it says so, in ms. */
@@ -288,8 +296,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     for (const resolve of waiting) resolve();
   };
   const stance = (): Stance => (covering ? 'host' : keeper.now());
+  const runsIt = (): boolean => interview || stance() === 'host' || stance() === 'screen';
   const listens = (): boolean => !interview && stance() === 'notes';
   const silent = (): boolean => listens() && chosen.answersToName === false;
+  const quieter = new Set<() => void>();
+  /** How often it was told to say less while the meeting ran. */
+  let hushes = 0;
+  const answerRight = (text: string): (() => boolean) => {
+    const from = hushes;
+    const asked = namesReceptionist(text, names.receptionistName) || asksIfPerson(text, names.receptionistName);
+    return () => !listens() || (!silent() && (from === hushes || asked));
+  };
   /** The last lines of the meeting, for the conversation after it left and came back: data, in memory only. */
   const lines: { who: 'they' | 'you'; text: string }[] = [];
   const carry = (who: 'they' | 'you', text: string): void => {
@@ -298,7 +315,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     if (lines.length > CARRIED_LINES) lines.shift();
   };
   /** It came back: how it opens, and the lines from before. */
-  let back: { opening: string; earlier: string } | undefined;
+  let back: { ran: boolean; earlier: string } | undefined;
   /** Who is there now, by name; undefined while that is not known for everybody. In memory only. */
   let there: readonly string[] | undefined;
   /**
@@ -509,6 +526,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let leaving = false;
     /** Fragments heard since the last turn it answered; they go to the model with the next one. */
     let held = '';
+    /** Whether what the turn being answered brings may still be said. */
+    let right: () => boolean = () => true;
     const line = (text: string): ReplyEvent => ({
       type: 'reply',
       reply: { sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] },
@@ -516,6 +535,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     /** Says one of its own lines as an answer: the announcement first where it is due. */
     async function* answer(text: string): AsyncGenerator<ReplyEvent> {
+      if (!right()) return;
       // Just before its own first answer, and so never over an operator who holds the conversation.
       if (!reportsParticipants && !spokenTo && clock.now() - announcedAt >= FIRST_WORDS_MS) yield line(again());
       spokenTo = true;
@@ -563,6 +583,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (recap === '') inner.noteExchange?.({ said: words });
       else inner.noteInterrupted?.(words);
       yield* answer(words);
+      if (!right()) return;
       closing = clock.now();
       closingFor = ASKED_TO_END;
       closingWordsMs = speechMs(words);
@@ -573,7 +594,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       running += 1;
       try {
-        yield* answerTurn(turn, signal);
+        right = answerRight(textOf(turn.parts));
+        // Told to only listen while it was thinking: the answer is not given any more.
+        for await (const event of answerTurn(turn, signal)) if (event.type !== 'reply' || right()) yield event;
       } finally {
         running -= 1;
         settleIdle();
@@ -824,6 +847,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         inTurn = false;
       }
       if (ended || signal.aborted) return;
+      if (!right()) {
+        proposed = false;
+        if (reply !== undefined) inner.noteInterrupted?.('');
+        return;
+      }
 
       // Hosting, the model ended the call: it says so, unless there is something else, and ends it after a short
       // quiet, for everybody (PANT-3307). Anything said in the quiet goes on with the call, as after a wrap-up.
@@ -836,6 +864,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (reply === undefined) inner.noteExchange?.({ said: words });
         else inner.noteInterrupted?.(words);
         yield* answer(words);
+        if (!right()) return;
         closing = clock.now();
         closingFor = ASKED_TO_END;
         closingWordsMs = speechMs(words);
@@ -912,6 +941,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     interview,
     stance,
     choose(settings) {
+      const before = { listens: listens(), silent: silent() };
       chosen = { answersToName: true, ...settings };
       // Told to only listen, it hosts for nobody any more; what it was about to end or leave is off too.
       if (settings.stance === 'notes') {
@@ -919,15 +949,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         closing = undefined;
         askingAll = false;
       }
+      if ((listens() && !before.listens) || (silent() && !before.silent)) {
+        hushes += 1;
+        for (const cb of [...quieter]) cb();
+      }
     },
     silent,
     listens,
+    onListens(cb) {
+      quieter.add(cb);
+      return () => void quieter.delete(cb);
+    },
+    answerRight,
     sayDeafAfterMs: deps.deafNoticeMs ?? 0,
-    runs: () => (interview || stance() === 'host' || stance() === 'screen') && deps.deafNoticeMs !== 0,
+    runs: () => runsIt() && deps.deafNoticeMs !== 0,
     comingBack() {
-      const running = interview || stance() === 'host' || stance() === 'screen';
       back = {
-        opening: running ? meetingBackLine() : '',
+        ran: runsIt(),
         earlier: JSON.stringify({ earlierInThisMeeting: lines }),
       };
       // Still not told since the last return, or somebody who came just before it left: then nobody is known to be.
@@ -977,7 +1015,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
     openingLine: (mode, kept = keptNow()) => {
-      if (back !== undefined && mode === 'screen') return back.opening;
+      // Worked out when it is about to be said: told to only listen while it was out, it comes back without a word.
+      if (back !== undefined && mode === 'screen') return back.ran && runsIt() ? meetingBackLine() : '';
       // Told to only listen while the operator was being asked for: it offers nobody anything.
       if (mode === 'message_only' && listens()) return '';
       opening =
