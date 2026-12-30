@@ -90,7 +90,7 @@ At the end the device file is overwritten and removed. A memory card can keep ol
 
 ## What was tried, and what only a real one can show
 
-Tried on 29 December 2026 with the unchanged image of 24 December 2026 and its own kernel, in a full emulation of a 64-bit Raspberry Pi (RESULTS_HERE).
+Tried on 29 December 2026 with the unchanged image of 24 December 2026 and its own kernel, in a full emulation of a 64-bit Raspberry Pi: a first start without a network, whose power was cut while it waited; a second one, still without a network and cut again; then a third with the network, which finished by itself, joined and answered on its page; and one more start afterwards, with everything running. The emulator needed 11 minutes for the first start; it is much slower than the device.
 
 Only a real Raspberry Pi 5 can show: that its own start-up code reads this card, its network port, Wi-Fi, how long the first start takes, heat and power, how the card holds up, and a real call. Joining was tried against a control server of the test's own, not against Tailscale itself.
 
