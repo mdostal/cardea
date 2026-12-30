@@ -68,6 +68,41 @@ describe('application hooks of the turn loop', () => {
     expect(told.outcome()?.action.type).toBe('take_message');
   });
 
+  it('an action held as too early is asked again, told why, and its line is never said (PANT-4292)', async () => {
+    const HOLD = { type: 'hold', notice: 'Too early: ask one thing.', ask: 'What is slow today?' } as const;
+    const held = async (second: Parameters<typeof scriptedLlm>[0][number]) => {
+      const llm = scriptedLlm([say('Connecting you.', forward), second]);
+      const conversation = await start({ allowedTargets: DESK, gate: () => HOLD, llm });
+      const said = replies(await turn(conversation, 'We have a project'));
+      expect(conversation.outcome()).toBeUndefined();
+      expect(llm.requests[1]?.input.context).toContainEqual({
+        type: 'text',
+        text: HOLD.notice,
+        origin: 'system_notice',
+      });
+      return said;
+    };
+    expect(await held(say('Nice. What takes the most time?'))).toEqual(['Nice. What takes the most time?']);
+    // The same action again does not happen, and the fixed question is only for a model that gives no other line.
+    expect(await held(say('Which part first?', forward))).toEqual(['Which part first?']);
+    expect(await held(say('Connecting you.', forward))).toEqual([HOLD.ask]);
+    expect(
+      await held(() => {
+        throw new Error('the model failed');
+      }),
+    ).toEqual([HOLD.ask]);
+  });
+
+  it('checks the words of a reply with an action too (PANT-4274)', async () => {
+    const conversation = await start({
+      allowedTargets: DESK,
+      llm: scriptedLlm([say('We belong to them. One moment.', forward)]),
+      groundReply: (text) => text.replace('We belong to them. ', ''),
+    });
+    expect(replies(await turn(conversation, 'Put me through'))).toEqual(['One moment.']);
+    expect(conversation.outcome()?.action).toEqual(forward);
+  });
+
   it('records the facts of the named keys, and nothing for a key left null or left out', async () => {
     const llm = scriptedLlm([
       (req) => ({

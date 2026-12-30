@@ -57,7 +57,8 @@ describe('the model port', () => {
     expect(typeof engine.TurnDecisionSchema.safeParse).toBe('function');
 
     const clock: Clock = { now: () => 0 };
-    const gate: ActionGate = (action) => (action.type === 'forward' ? { type: 'end', reason: 'no_fit' } : action);
+    const gate = ((action: DecisionAction, _state: Parameters<ActionGate>[1]): DecisionAction | null =>
+      action.type === 'forward' ? { type: 'end', reason: 'no_fit' } : action) satisfies ActionGate;
     const outcome: ConversationOutcome = {
       action: gate(
         { type: 'forward', targetId: 'front-desk' },
@@ -83,6 +84,9 @@ describe('the model port', () => {
     expect(outcome.action).toEqual({ type: 'end', reason: 'no_fit' });
     // A gate may withhold an action: the conversation then goes on without one.
     const withholding: ActionGate = () => null;
+    // Or hold it, with what the model is told before it is asked again (PANT-4292).
+    const holding: ActionGate = () => ({ type: 'hold', notice: 'Ask one thing first.', ask: 'What is it about?' });
+    expect(holding({ type: 'end', reason: 'completed' }, {} as Parameters<ActionGate>[1])?.type).toBe('hold');
     expect(withholding({ type: 'end', reason: 'completed' }, {} as Parameters<ActionGate>[1])).toBeNull();
     expect(clock.now()).toBe(0);
     expectTypeOf<DecisionAction['type']>().toEqualTypeOf<

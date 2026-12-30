@@ -75,6 +75,7 @@ export interface RealtimeFunctionResult {
   readonly code: RealtimeResultCode;
   readonly data?: readonly ContentPart[];
   readonly line?: string;
+  readonly note?: string;
   readonly ended?: true;
   readonly verdict?: RealtimeVerdict;
 }
