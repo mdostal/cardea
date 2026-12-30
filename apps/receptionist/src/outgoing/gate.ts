@@ -5,6 +5,7 @@
 //    for this one send, in the whole install;
 // 2. the record of every receptionist is read for what is out to them, on any channel;
 // 3. ours without an answer stops it, what they wrote after it was written stops it, what cannot be read stops it;
+//    a date in it that does not fit the conversation or the calendars stops it (`date-check.ts`);
 // 4. just before the service is called it is all read once more, and the send is noted as handed over. From there on
 //    it counts as sent, unless the service surely refused it.
 //
@@ -15,6 +16,7 @@ import { type SendPermit, SendUnknownError, StoppedError } from '../contracts/ou
 import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
+import { createDateCheck, type DateCheck } from './date-check.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
 import { isMail, MAIL_FAILED, mustBeRead, noteMail, readMail } from './mailboxes.js';
 import {
@@ -50,6 +52,8 @@ export interface GateDeps {
   wait?(ms: number): Promise<void>;
   /** How long the mailboxes may take to answer. */
   mailWaitMs?: number;
+  /** How long the calendars may take to answer. */
+  calendarWaitMs?: number;
   /** Tells the operator in words of ours, never of the conversation. */
   tell?(text: string): Promise<void> | void;
   warn?(error: unknown, message: string): void;
@@ -66,7 +70,7 @@ const readIt = (purpose: Outgoing['purpose']) =>
   purpose === 'call'
     ? 'Read it first. To call anyway, put them on a new list.'
     : 'Read it first, then approve this again (Waiting replies, or cardea replies show).';
-const lower = (text: string) => text.replace(/^(Other|This|In)\b/, (word) => word.toLowerCase());
+const lower = (text: string) => text.replace(/^(Other|This|In|The|Dates|Not)\b/, (word) => word.toLowerCase());
 const UNSAID = 'Not sent: it does not say up to where the conversation was read.';
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -124,6 +128,12 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       },
     );
 
+  /** What the text says of days and times, for one send or draft: the calendars are read once for it. */
+  const datesIn = (text: string): DateCheck =>
+    createDateCheck(text, { home: install().home, waitMs: deps.calendarWaitMs, warn });
+  const plainly = ({ emails = [], own: mine }: OutgoingTo) =>
+    emails.filter((email) => email.toLowerCase() !== mine?.toLowerCase());
+
   const onTopOf = ({ ref, channelId, at, other, byHand }: OutMessage): string =>
     byHand
       ? `a mail from ${other ? 'the mailbox of another assistant' : 'your own mailbox'} (${channelId}) of ${DAY.format(new Date(at))} has no answer yet`
@@ -140,7 +150,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   }
 
   /** Throws when the message may not go; the state it was judged on otherwise. */
-  async function judge(message: Outgoing, persons: Person[], sendId: string, maxAgeMs: number): Promise<string> {
+  async function judge(
+    message: Outgoing,
+    persons: Person[],
+    sendId: string,
+    maxAgeMs: number,
+    dates: DateCheck,
+  ): Promise<string> {
     const basis: Basis | undefined =
       message.replyId === undefined
         ? message.seenAt === undefined
@@ -167,6 +183,14 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           );
         heard.push(known.heard);
       }
+      if (message.purpose !== 'call')
+        for (const { kind, text, name } of await dates.look(files, persons, plainly(message.to), now())) {
+          if (kind === 'failed' || kind === 'away') throw new StoppedError(`Not sent: ${text}`);
+          if (message.automatic) throw new StoppedError(NOT_ALL_READ(text));
+          // As with mail: a yes counts for what it was shown with. Without a yes only what is wrong stops it.
+          if (basis.held === undefined ? kind === 'wrong' : !seen.names(name))
+            throw new StoppedError(`Not sent: ${lower(text)} ${readIt(message.purpose)}`);
+        }
       // A yes covers what could not be read only where that was said to whoever gave it.
       const unsaid = basis.held === undefined ? undefined : mail.gaps.find((gap) => !seen.names(gap.name));
       if (unsaid !== undefined) throw new StoppedError(`Not sent: ${lower(unsaid.text)} ${readIt(message.purpose)}`);
@@ -252,8 +276,15 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const maxAgeMs = message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS;
     // The mailboxes are searched before the person is claimed: an answer in a running chat waits for a claim, and never
     // for a search. What comes in meanwhile the two looks below find on the record.
+    const dates = datesIn(message.text);
     if (checked)
-      await withFiles(async (files) => mustBeRead(await mailOf(files, persons, message.to, message.channelId, 0)));
+      await withFiles(async (files) => {
+        const [mail] = await Promise.all([
+          mailOf(files, persons, message.to, message.channelId, 0),
+          purpose === 'call' ? [] : dates.look(files, persons, plainly(message.to), now()),
+        ]);
+        mustBeRead(mail);
+      });
     const sendId =
       purpose === 'answer' && message.answers !== undefined
         ? answerId(salt(), store.receptionistId, message, message.answers.ref, message.answers.part ?? replyPart(0))
@@ -284,7 +315,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const free = () => outgoing.release(sendId).catch((error) => warn(error, 'a claimed send could not be freed'));
     let value: T;
     try {
-      const before = checked ? await judge(message, persons, sendId, maxAgeMs) : '';
+      const before = checked ? await judge(message, persons, sendId, maxAgeMs, dates) : '';
       const permit = mintPermit({
         thread: message.thread,
         text: message.text,
@@ -292,7 +323,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           ? {}
           : { recipients: [...(message.to.emails ?? []), ...(message.to.phones ?? [])] }),
         async hand() {
-          if (checked && (await judge(message, persons, sendId, maxAgeMs)) !== before)
+          if (checked && (await judge(message, persons, sendId, maxAgeMs, dates)) !== before)
             throw new StoppedError(`Not sent: a new message came in from this person just now. ${readIt(purpose)}`);
           if (!(await outgoing.hand(sendId, now())))
             throw new NotSentError('Not sent: it took too long to reach the service. Try again.');
@@ -353,7 +384,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
             return missing.length > 0 ? MAIL_FAILED(missing, why) : undefined;
           },
         );
-      } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0);
+        const [odd] =
+          note === undefined
+            ? await withFiles((files) => datesIn(message.text).look(files, persons, plainly(message.to), now()))
+            : [];
+        if (odd !== undefined) note = `As things stand Cardea will not send this: ${lower(odd.text)}`;
+      } else
+        await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0, datesIn(message.text));
       if (note !== undefined) return { note };
       const { thread, text } = message;
       return { value: await write(mintPermit({ thread, text, hand: async () => {} })) };

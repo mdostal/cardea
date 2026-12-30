@@ -2,6 +2,7 @@
 // person without an answer, what they wrote since, and what could not be read. The mark names exactly that; a yes that
 // hands it back counts for that much and no more.
 import { StoppedError } from '../contracts/outgoing.js';
+import { createDateCheck } from '../outgoing/date-check.js';
 import { installOf, withInstallFiles } from '../outgoing/files.js';
 import { MAIL_FAILED, readMail } from '../outgoing/mailboxes.js';
 import { basisOf, heldPerson, type NewerMessage, newerThan, seenMark } from '../outgoing/newer.js';
@@ -15,7 +16,7 @@ export interface Shown {
   readonly out: readonly OutMessage[];
   /** What this person wrote after the reply was written, on any channel. */
   readonly newer: readonly NewerMessage[];
-  /** What was not read, a sentence each. */
+  /** What was not read, and what does not fit about the dates in the text, a sentence each. */
   readonly unread: readonly string[];
   /** The mark that says all of this was seen; absent while a record or a mailbox cannot be read. */
   readonly seen?: string;
@@ -53,6 +54,14 @@ export async function readShown(
         },
         { maxAgeMs: FRESH_MS, now, patient: serving },
       );
+      const emails = basis.held.address === undefined ? [] : [basis.held.address];
+      const dates = await createDateCheck(reply.editedText ?? reply.draftText, { home: installOf(store).home }).look(
+        files,
+        [person],
+        emails,
+        now,
+      );
+      const noCalendar = dates.some(({ kind }) => kind === 'failed');
       const failed = serving ? [...mail.failed, ...mail.away] : mail.failed;
       const line = {
         channelId: reply.channelId,
@@ -67,6 +76,7 @@ export async function readShown(
         ...(await saidBetween(files, outgoing, own, maybe, skip)).open.flatMap((one) => one.sendId ?? []),
         ...(await newerThan(files, own, maybe, basis)).flatMap((one) => one.name ?? []),
         ...mail.gaps.map((gap) => gap.name),
+        ...dates.filter(({ kind }) => kind === 'wrong' || kind === 'gap').map(({ name }) => name),
       ];
       const seen = await seenMark(files, salt, basis.held, sends);
       const { open } = await saidBetween(files, outgoing, own, maybe, skip);
@@ -77,9 +87,10 @@ export async function readShown(
           ...(failed.length > 0 ? [MAIL_FAILED(failed, mail.why).replace(/^Not sent: /, '')] : []),
           ...(!serving && mail.away.length > 0 ? [AWAY(mail.away)] : []),
           ...mail.gaps.map((gap) => gap.text),
+          ...dates.map(({ text }) => text),
         ],
-        // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to.
-        ...(failed.length > 0 ? {} : { seen }),
+        // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to. The same for a calendar and a text with a date.
+        ...(failed.length > 0 || noCalendar ? {} : { seen }),
       };
     });
   } catch (error) {
