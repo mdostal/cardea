@@ -65,8 +65,13 @@ export interface ChannelContext
    */
   operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   mailbox?: {
-    /** `kept`: the draft was not written into the mailbox, and Cardea keeps it. */
-    hold(draft: import('./text/runner.js').HeldReplyDraft & { kept?: KeptMail | undefined }): Promise<string>;
+    /**
+     * `kept`: the draft was not written into the mailbox, and Cardea keeps it. `to`: the address it is for, which the
+     * check before sending goes by; what is shown with the draft has to find the same person.
+     */
+    hold(
+      draft: import('./text/runner.js').HeldReplyDraft & { kept?: KeptMail | undefined; to?: string | undefined },
+    ): Promise<string>;
     automatic?(
       id: string,
       send: (expected: string, stillAllowed: () => Promise<boolean>) => Promise<{ text: string }>,

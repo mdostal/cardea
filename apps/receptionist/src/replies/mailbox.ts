@@ -1,6 +1,7 @@
 // A mailbox owns its drafts. Give the adapter only the two transitions for its own channel.
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import { type KeptDraft, type KeptMail, SendUnknownError } from '../contracts/outgoing.js';
+import { recordTie } from '../outgoing/record.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import { setThreadOwner } from '../threads/owners.js';
@@ -73,7 +74,15 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         id,
       ]);
     },
-    async hold(input: HeldReplyDraft & { kept?: KeptMail | undefined }) {
+    async hold(input: HeldReplyDraft & { kept?: KeptMail | undefined; to?: string | undefined }) {
+      if (input.to !== undefined)
+        await recordTie(
+          store,
+          await ensureContactSalt(store),
+          input.contactId,
+          { email: input.to },
+          new Date().toISOString(),
+        );
       const held = await holdReply(store, {
         channelId,
         sessionId: input.sessionId,

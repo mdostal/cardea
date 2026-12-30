@@ -345,7 +345,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const raw = await storage.get(key);
     if (!raw) return;
     const input = JSON.parse(raw) as HeldReplyDraft & {
-      created?: { draft: string; parent: string; stamp?: string; note?: string; kept?: KeptMail };
+      created?: { draft: string; parent: string; to?: string; stamp?: string; note?: string; kept?: KeptMail };
     };
     const thread = input.thread.id;
     if (!input.created) {
@@ -358,14 +358,14 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       const { parent, sender: to, subject } = result.mail;
       input.created =
         result.draft === undefined
-          ? { draft: '', parent, note: `${result.note} ${KEPT_HERE}`, kept: { to, subject, parent } }
-          : { draft: result.draft, parent, ...(result.stamp === undefined ? {} : { stamp: result.stamp }) };
+          ? { draft: '', parent, to, note: `${result.note} ${KEPT_HERE}`, kept: { to, subject, parent } }
+          : { draft: result.draft, parent, to, ...(result.stamp === undefined ? {} : { stamp: result.stamp }) };
       await storage.set(key, JSON.stringify(input));
     }
     let fresh: string | undefined;
     if (input.created.draft === '' || !waiting.some((w) => w.draft === input.created?.draft)) {
-      const { note, kept, ...created } = input.created;
-      const held = await ctx.mailbox.hold({ ...input, ...(note === undefined ? {} : { stopped: note }), kept });
+      const { note, kept, to, ...created } = input.created;
+      const held = await ctx.mailbox.hold({ ...input, ...(note === undefined ? {} : { stopped: note }), kept, to });
       // One the check stopped waits for a person, whatever the connection does by itself.
       if (kept === undefined) fresh = held;
       else await ctx.tell?.(`A mail draft (${held}) waits for you in Cardea. ${note}`);
@@ -716,6 +716,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       thread: { id: made.thread },
       inReplyTo: `dispatch:${message.sessionId}`,
       contactId: message.contactId,
+      to: message.to,
       text,
       ...(note === undefined ? {} : { stopped: `${note} ${KEPT_HERE}`, kept }),
     });

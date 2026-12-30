@@ -21,6 +21,7 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
   const inbox: Buffer[] = [];
   const appended: { folder: string; raw: string; flags: string[] }[] = [];
   const searches: SearchObject[] = [];
+  const kept = new Map<number, Buffer>();
   let folder = '';
   let done: () => void = () => {};
   const client = Object.assign(new EventEmitter(), {
@@ -57,6 +58,10 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
       return inbox.map((_, i) => i + 1).filter((n) => n >= (start ?? 1) && n <= (end ?? 0));
     },
     async fetchOne(uid: number) {
+      if (folder === 'Drafts') {
+        const source = kept.get(uid);
+        return source && { source, internalDate: new Date(10000), flags: new Set(['\\Draft']) };
+      }
       return { source: inbox[uid - 1], internalDate: new Date(10000) };
     },
     async fetchAll() {
@@ -67,7 +72,16 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
     },
     async append(folder: string, raw: Buffer, flags: string[]) {
       appended.push({ folder, raw: raw.toString(), flags });
-      return { uid: appended.length };
+      if (folder === 'Drafts') {
+        kept.set(appended.length, raw);
+        this.drafts.push(`In-Reply-To: ${/In-Reply-To: (.*)/.exec(raw.toString())?.[1]}`);
+      }
+      return { uid: appended.length, uidValidity: BigInt(this.epoch) };
+    },
+    async messageDelete(range: string) {
+      kept.delete(Number(range));
+      this.drafts.splice(0);
+      return true;
     },
   });
   function post(text: string, extra = '', sender = 'guest@example.org', attachment = false) {
@@ -108,5 +122,5 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
     ...overrides,
   };
   const channel = gmailChannel({ ...api, wait: time.wait }, storage, config, ctx);
-  return { channel, api, client, kv, storage, ctx, time, post, appended, searches };
+  return { channel, api, client, kv, storage, ctx, time, post, appended, searches, kept };
 }
