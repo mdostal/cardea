@@ -87,6 +87,7 @@ if (compiled) {
     // What only a developer reads, and what would tell the compiler that there is nothing to do.
     for (const file of readdirSync(work, { recursive: true, encoding: 'utf8' }))
       if (/^(?:apps|packages)\/[^/]+\/dist\/.*(?:\.map|\.d\.ts|\.tsbuildinfo)$/.test(file)) rmSync(join(work, file));
+    rmSync(join(work, 'apps/operator-ui/build'), { recursive: true, force: true });
     writePrebuilt(work, version);
     const day = git('log', '-1', '--format=%ct', tag).toString('utf8').trim();
     const plain = execFileSync(
