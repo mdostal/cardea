@@ -813,6 +813,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     // An interview may hear a password before code takes it out of the text: its sound is never kept.
     const keepsSound = intake === undefined && settings.record_audio;
+    /** It said goodbye and is about to be gone: the sound goes on as silence, so the times stay right (PANT-4301). */
+    let soundOver = (): boolean => false;
     const recorders = new Map<string, CallRecorder | undefined>();
     /** The way in's own recorder, or Cardea's over the sound it hands over. */
     const recorderOf = (joiner: string): CallRecorder | undefined => {
@@ -826,7 +828,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         (keepsSound && own?.sound?.possible(wanted)
           ? createMeetingRecorder({
               files: localRecordingsOf(home, slug),
-              open: (heard) => inUse()?.sound?.open(id, heard) ?? Promise.reject(new Error('no sound')),
+              open: (heard) =>
+                inUse()?.sound?.open(id, (samples, atMs) =>
+                  heard(soundOver() ? new Int16Array(samples.length) : samples, atMs),
+                ) ?? Promise.reject(new Error('no sound')),
               note: meetingSoundNote(store, id),
               clock,
               warn,
@@ -967,6 +972,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? { cover: { summary, spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } }
         : {}),
     });
+    soundOver = behaviour.soundOver;
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
     // What the call record lists after the call: the findings read for it, once they are in.

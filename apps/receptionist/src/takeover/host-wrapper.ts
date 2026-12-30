@@ -79,6 +79,9 @@ function steered(
   let turns = 0;
   let endAs: EndHow | undefined;
   let finished: Promise<CallOutcome> | undefined;
+  /** A device took it at some point: the caller had the operator, whatever came after. */
+  let heldByDevice = false;
+  let endedAs: EndHow | undefined;
   /** The turn the model is answering: how to cut it off, and when it is done. */
   let answering: { abort(): void; done: Promise<void> } | undefined;
 
@@ -195,15 +198,19 @@ function steered(
     }
   };
 
-  /** How a handed-over call ends: a forward that reached nobody, with the message taken after it. */
-  const handedEnd = (): EndHow | undefined => {
+  /** How a handed-over call ends: a forward that reached nobody, with the message taken after it, if any was. */
+  const handedEnd = (how: EndHow): EndHow | undefined => {
     const forward = inner.outcome()?.action;
+    if (forward?.type !== 'forward' || (phase !== 'message' && phase !== 'fetching')) return undefined;
     const taken = message?.outcome()?.action;
-    if (phase !== 'message' || forward?.type !== 'forward' || taken?.type !== 'take_message') return undefined;
+    const left = taken?.type === 'take_message' ? taken.message : message?.messageLeft?.();
+    // Nothing was left: news only when no device ever took it and nothing of ours broke.
+    if (left === undefined && (heldByDevice || how.by === 'our_failure' || how.by === 'operator_ended'))
+      return undefined;
     return {
       by: 'forward_result',
       result: { targetId: forward.targetId, mode: 'cold', reached: 'no' },
-      messageAfter: taken.message,
+      ...(left === undefined ? {} : { messageAfter: left }),
     };
   };
 
@@ -235,6 +242,7 @@ function steered(
       if (held && phase === 'fetching') {
         // A device took the conversation: the caller has the operator.
         phase = 'taken';
+        heldByDevice = true;
         disarm();
         publish('taken');
       } else if (!held && phase === 'taken') void fallBack();
@@ -263,7 +271,8 @@ function steered(
       finished ??= (async () => {
         unregister();
         disarm();
-        const final = endAs ?? handedEnd() ?? how;
+        const final = endAs ?? handedEnd(how) ?? how;
+        if (final !== how) endedAs = final;
         if (phase !== 'model') publish(final.by === 'forward_result' && final.messageAfter ? 'message_taken' : 'ended');
         // The message conversation is never finished itself: its message is in this one's outcome.
         message?.discard?.(how);
@@ -271,6 +280,7 @@ function steered(
       })();
       return finished;
     },
+    endedAs: () => endedAs ?? inner.endedAs?.(),
     discard(how) {
       unregister();
       disarm();

@@ -151,7 +151,8 @@ async function fits(page: Page, name: string, part = 'section.who-answers'): Pro
 
 /** Opens a screen from the menu; on a phone the rarer screens are behind More in the bottom bar. */
 async function go(page: Page, hands: Hands, screen: string): Promise<void> {
-  const link = page.getByRole('link', { name: screen, exact: true }).first();
+  // The entry may say what is unread as well: "Conversations, 1 unread".
+  const link = page.getByRole('link', { name: new RegExp(`^${screen}(?:\\s*,.*unread)?$`) }).first();
   await page.locator('nav').first().waitFor();
   if (!(await link.isVisible())) await hands.press(page.getByRole('button', { name: 'More', exact: true }));
   await hands.press(link);

@@ -101,7 +101,7 @@ describe('a typed test conversation in the running service', () => {
     const p = await service();
     p.h.script([
       {
-        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a project starting in June' },
+        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the proofs due in June' },
         say: 'One moment.',
         action: { type: 'forward', targetId: 'operator' },
       },
@@ -110,7 +110,7 @@ describe('a typed test conversation in the running service', () => {
     const before = p.h.twilio.requests.length;
     const said = await p.api('talk.say', {
       session_id: id,
-      text: 'I am Riley Sample from Example Publishing and I have a project starting in June.',
+      text: 'I am Riley Sample from Example Publishing and I call about the proofs due in June.',
     });
     expect(said.body.data.outcome).toMatchObject({
       kind: 'forwarded',

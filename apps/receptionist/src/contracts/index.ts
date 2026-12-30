@@ -80,6 +80,7 @@ export {
   type Chattiness,
   chattinessOf,
   type DeskOffer,
+  type EnquiryKind,
   type FrontDesk,
   HEAR_OUT_KEEP_MIN,
   type HeardKind,

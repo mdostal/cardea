@@ -53,7 +53,7 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
   const lines = [
     'Hello, my name is Riley Sample.',
     'I am calling from Example Publishing.',
-    'We have a book design project starting next month.',
+    'We have another phase of our current book design project, starting next month.',
   ];
   // The receptionist hears callers through `stt.deepgram`, set up by the wizard (PANT-2932).
   const ears = fakeDeepgramStt(() => lines.shift());

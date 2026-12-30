@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatFrame, liveFrame } from '../../apps/receptionist/src/control/events-stream/frames.js';
+import { findChrome, homesOf } from '../../scripts/load/chrome.mjs';
 import { claim, onlyOne, Refused, startOwn, stillRunning, workFolder } from '../../scripts/load/claim.mjs';
 import { gapsOf, type HeardCall, holesOf, percentile, soundOf, table } from '../../scripts/load/figures.mjs';
 import { firstToBreak, idleThatFit, judge, STOP, stopFor } from '../../scripts/load/limits.mjs';
@@ -47,6 +48,38 @@ async function until(done: () => boolean, ms = 20_000): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 }
+
+describe('which Chrome the meeting parts use', () => {
+  const program = (file: string) => {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, '#!/bin/sh\n', { mode: 0o755 });
+    return file;
+  };
+
+  it('takes the one in a home of this account, also when that home is not the live one', () => {
+    const dir = scratch();
+    const units = join(dir, 'config', 'systemd', 'user');
+    mkdirSync(units, { recursive: true });
+    writeFileSync(join(units, 'cardea.service'), `[Service]\nEnvironment=CARDEA_HOME=${dir}/main\nExecStart=x\n`);
+    writeFileSync(join(units, 'cardea-second-1.service'), `[Service]\nEnvironment="CARDEA_HOME=${dir}/a b"\n`);
+    writeFileSync(join(units, 'cardea-update.service'), '[Service]\nExecStart=x\n');
+    writeFileSync(join(units, 'other.service'), `[Service]\nEnvironment=CARDEA_HOME=${dir}/other\n`);
+    const homes = homesOf(join(dir, 'config'));
+    expect(homes.sort()).toEqual([`${dir}/a b`, `${dir}/main`]);
+    const onPath = program(join(dir, 'bin', 'chromium'));
+    expect(findChrome({ homes, path: join(dir, 'bin') })).toBe(onPath);
+    const inHome = program(join(dir, 'main', 'chrome-stable', 'opt', 'google', 'chrome', 'chrome'));
+    expect(findChrome({ homes, path: join(dir, 'bin') })).toBe(inHome);
+    // The one that was named wins, and a wrong name is not replaced in silence.
+    expect(findChrome({ given: onPath, homes })).toBe(onPath);
+    expect(findChrome({ given: join(dir, 'nowhere'), homes, path: join(dir, 'bin') })).toBeUndefined();
+  });
+
+  it('finds none where nothing is installed', () => {
+    expect(homesOf(join(scratch(), 'nothing'))).toEqual([]);
+    expect(findChrome({})).toBeUndefined();
+  });
+});
 
 const quiet = {
   processor_percent: 20,

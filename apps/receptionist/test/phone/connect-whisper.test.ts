@@ -12,7 +12,7 @@ import { FAKE_CALLER, FAKE_NUMBER } from '../support/fake-relay.js';
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 /** After a failed connect the model tries again; in message-only mode that becomes a message. */
 const TRIES_AGAIN = {

@@ -266,7 +266,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   p.h.script([
     { say: 'Thank you, Riley. What is the call about?', action: null },
     {
-      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
       say: 'That sounds like a good fit.',
       action: { type: 'forward', targetId: 'operator' },
     },
@@ -278,7 +278,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   // The opening line arrives over the event stream after the text box shows, so wait for it.
   await expect.poll(() => page.getByRole('log').innerText(), { timeout: 8_000 }).toMatch(/\w{3}/);
   step('started a test conversation; the opening line is in the transcript');
-  for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about a book design project.']) {
+  for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about the book design proofs.']) {
     await said.fill(text);
     await page.getByRole('button', { name: 'Say', exact: true }).tap();
     await line(page, text).waitFor();

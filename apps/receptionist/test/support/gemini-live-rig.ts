@@ -9,6 +9,7 @@ import {
   createRealtimeGovernor,
   defaultLimits,
   type RealtimeGovernor,
+  type RealtimeGovernorConfig,
   type ReplyEvent,
   type ScriptedLines,
   type Turn,
@@ -58,6 +59,7 @@ export interface LiveRigOptions {
   gate?: GateMode;
   monitor?: (inner: ConversationMonitor) => ConversationMonitor;
   limits?: ConversationLimits;
+  onLeaving?: RealtimeGovernorConfig['onLeaving'];
   openingLine?: string;
   listen?: CallerListen;
   setupDelayMs?: number;
@@ -112,6 +114,7 @@ export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
       },
       monitor: opts.monitor?.(inner) ?? inner,
       costMapping: GEMINI_LIVE_COST_MAPPING,
+      ...(opts.onLeaving === undefined ? {} : { onLeaving: opts.onLeaving }),
     },
     { sessionId: LIVE_SESSION, contact: LIVE_CONTACT },
   );

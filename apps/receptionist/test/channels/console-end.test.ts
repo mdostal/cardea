@@ -7,8 +7,9 @@ import { conversationFixture, fakeClock, runScriptedConversation } from '../supp
 describe('console session end', () => {
   it('EOF hangs up', async () => {
     const run = await runScriptedConversation(conversationFixture('caller-hangs-up.convo.yaml'));
-    expect(run.outcome).toEqual({ kind: 'ended', why: 'caller_hung_up' });
-    expect(run.lines.at(-1)).toBe('ended (caller hung up)');
+    expect(run.outcome).toMatchObject({ kind: 'message_taken' });
+    // Whatever they said is kept, in their own words (PANT-4295).
+    expect(run.message?.note).toContain('They hung up after saying:');
   });
 
   it('silence limit ends the session', async () => {
@@ -16,7 +17,7 @@ describe('console session end', () => {
     let release: (() => void) | undefined;
     // Input that never ends: the caller says one thing, then goes quiet.
     async function* quietCaller(): AsyncIterable<string> {
-      yield 'Hello?';
+      yield 'Hello, is the workshop open?';
       await new Promise<void>((resolve) => {
         release = resolve;
       });

@@ -195,6 +195,8 @@ export interface MeetingBehaviour {
   goesAway(): boolean;
   /** Said after its goodbye: not written down. The "wait" that keeps it is. */
   unkept(text: string): boolean;
+  /** Its goodbye is over: what is heard now is not recorded either, until somebody's "wait" keeps it. */
+  soundOver(): boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
   runs(): boolean;
   /** How long it hears nobody, at the least, before it says so, in ms. */
@@ -1028,6 +1030,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     goesAway,
     unkept: (text) => goesAway() && (gone || leaveHeldBack || !holdsBack(text)),
+    // Its own goodbye is still in the sound, for the time that takes to say.
+    soundOver: () => gone || (goesAway() && !sayingLeave && clock.now() >= leavingFrom + closingWordsMs),
     opensAnew() {
       back = undefined;
       returned = undefined;

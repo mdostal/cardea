@@ -150,11 +150,21 @@ export interface LiveConversation {
   facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
+   * How it really ended, once finished, when something inside knows better than the channel: a handover to a device
+   * that nobody took is a put-through nobody took (PANT-4292). Undefined: as the channel said.
+   */
+  endedAs?(): EndHow | undefined;
+  /**
    * What a caller left in a message-only conversation, for `EndHow.messageAfter` (PANT-4102): the message
    * the engine took, or, when they said it and hung up before it was taken, what they stated and their own
    * words. Undefined when a time was held, or when they left nothing to pass on. Untrusted caller text.
    */
   messageLeft?(): MessageAfterForward | undefined;
+  /**
+   * What the caller was saying, or had said without it becoming a turn, when the call ended (PANT-4295). A voice
+   * runtime tells it before it reports the end: it is kept in the record of the call and never answered.
+   */
+  lastWords?(text: string): void;
   /**
    * The channel is done with a conversation it will never `finish`, because the call's one outcome
    * is another conversation's (the message-only one after a failed forward). Nothing is recorded;

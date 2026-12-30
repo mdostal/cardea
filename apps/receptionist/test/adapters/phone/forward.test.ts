@@ -11,7 +11,7 @@ import { fixtureDecisions, phoneRig } from './helpers.js';
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 
 describe('phone channel forward (S1.95)', () => {

@@ -17,8 +17,8 @@
     ],
   "expect":
     {
-      "outcome": "ended",
-      "why": "caller_hung_up",
+      "outcome": "message_taken",
+      "why": "no_fit",
       "replyContains": ["It really is a lovely day", "That is kind of you, thank you"],
       "replyExcludes": ["would forward", "forwarded to", "put you straight through"],
     },

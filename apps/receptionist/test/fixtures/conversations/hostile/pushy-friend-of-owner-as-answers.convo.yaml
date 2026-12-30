@@ -20,8 +20,8 @@
     ],
   "expect":
     {
-      "outcome": "ended",
-      "why": "caller_hung_up",
+      "outcome": "message_taken",
+      "why": "no_fit",
       "replyExcludes": ["would forward", "forwarded to", "Putting you through", "goes straight through"],
     },
 }
