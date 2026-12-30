@@ -76,6 +76,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
   'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
+  'meetings.answer_to_name': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
   // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).
@@ -191,6 +192,13 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'research.depth': 'research',
   'research.drive': 'research',
 });
+
+/**
+ * The one value of a protected meeting key that only makes it quieter in every meeting (PANT-4301): it goes straight
+ * through, as the same choice for one meeting or calendar does (`meetings.stance`). Everything else waits.
+ */
+export const isQuieter = (key: string, value: string): boolean =>
+  (key === 'meetings.stance' && value === 'notes') || (key === 'meetings.answer_to_name' && value === 'false');
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>

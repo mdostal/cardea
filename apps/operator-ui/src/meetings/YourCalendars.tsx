@@ -19,6 +19,7 @@ import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { useAssistantName } from '../talk/assistant-name';
 import { CalendarsTrouble, declined, type Said } from './calendars-trouble';
+import { MeetingStance } from './MeetingStance';
 import { NotesSwitch } from './NotesSwitch';
 import { platformText, refusal } from './text';
 import { useAsk } from './useAsk';
@@ -176,6 +177,29 @@ function Picker({ slug, who, onDone }: { slug: string; who: string; onDone(said:
           </div>
         </form>
       )}
+      {approval === null && calendars.some((one) => one.shown || one.notes) ? (
+        <section aria-labelledby={`${id}-stance`}>
+          <h4 id={`${id}-stance`}>How {who} is in the meetings of each calendar</h4>
+          <UntrustedCard mark="Names from your Google account">
+            <ul className="your-calendars-list">
+              {calendars.map((calendar, i) =>
+                calendar.shown || calendar.notes ? (
+                  <li key={calendar.id}>
+                    <UntrustedText
+                      text={untrustedAt(read?.untrusted ?? {}, `calendars[${i}].name`)?.text ?? calendar.id}
+                      source="operator"
+                      label="Calendar"
+                      said=""
+                      bare
+                    />
+                    <MeetingStance slug={slug} of={{ calendar: calendar.id }} label="In its meetings" />
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          </UntrustedCard>
+        </section>
+      ) : null}
       {sheet}
     </div>
   );

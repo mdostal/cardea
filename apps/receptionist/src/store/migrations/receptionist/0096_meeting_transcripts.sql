@@ -5,6 +5,8 @@
 -- `until` are written before the service is asked, so a restart asks no sooner and no more often.
 -- `meeting_transcript_found` is each transcript that was stored, by the service's own id of it: the same one is stored
 -- once. What it said is in the call (`call_id`), and goes with the meeting: see 0097.
+-- `stopped`: the recording was stopped at some time in this meeting, by whomever, also when it went on later. What was
+-- said then is in no gap and is asked for by nobody, so nothing is fetched for that meeting.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table meeting_transcripts (
   meeting_id text primary key references meetings (id) on delete cascade,
@@ -12,6 +14,7 @@ create table meeting_transcripts (
   state text not null check (state in ('planned', 'waiting', 'found', 'not_there', 'own_words', 'objected')),
   reason text,
   asked integer not null default 0 check (asked in (0, 1)),
+  stopped integer not null default 0 check (stopped in (0, 1)),
   tries integer not null default 0 check (tries >= 0),
   over_at text,
   next_at text,
@@ -33,6 +36,9 @@ create table meeting_transcript_found (
 create trigger meeting_transcript_due after update of state on meetings when new.state in ('ended', 'failed') begin
   update meeting_transcripts set state = 'waiting', over_at = new.updated_at, updated_at = new.updated_at
     where meeting_id = new.id and state = 'planned';
+end;
+create trigger meeting_transcript_stopped after update of silenced on meeting_runs when new.silenced is not null begin
+  update meeting_transcripts set stopped = 1 where meeting_id = new.meeting_id;
 end;
 create trigger meeting_transcript_objected after insert on meeting_objections begin
   update meeting_transcripts set state = 'objected', reason = null, link = null, next_at = null, updated_at = new.at

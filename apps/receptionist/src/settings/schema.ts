@@ -748,6 +748,7 @@ const meetings = z.strictObject({
   say_title: flag('meetings.say_title').optional(),
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
+  answer_to_name: flag('meetings.answer_to_name').optional(),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
   room_picture: meetingChoice('room_picture', ROOM_PICTURE),
@@ -1222,6 +1223,8 @@ export interface MeetingSettings {
   when_not_ready: (typeof WHEN_NOT_READY)[number];
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
+  /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name (PANT-4301). */
+  answer_to_name: boolean;
   greet_arrivals: boolean;
   wait_for_people: boolean;
   /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
@@ -1332,6 +1335,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     say_title: stored.say_title ?? true,
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
+    answer_to_name: stored.answer_to_name ?? true,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
     room_picture: stored.room_picture ?? 'off',

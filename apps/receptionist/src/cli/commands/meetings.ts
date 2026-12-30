@@ -77,6 +77,7 @@ import {
 } from '../../operations/ops/meetings-networking.js';
 import { meetingsNotesToSetOperation, meetingsNotesToShowOperation } from '../../operations/ops/meetings-notes-to.js';
 import { meetingsResearchOperation } from '../../operations/ops/meetings-research.js';
+import { meetingsStanceOperation, meetingsStanceStatusOperation } from '../../operations/ops/meetings-stance.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 import {
   meetingsTestCallCorrectOperation,
@@ -264,6 +265,36 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
+  });
+  // Listen only, take part or run it (PANT-4301); the receptionist's own is `settings set <slug> meetings.stance`.
+  const stance = meetings
+    .command('stance')
+    .description('Listen only, take part or run the meeting, for one meeting or one of your calendars.');
+  const ofWhich = [
+    { flags: '--id <id>', field: 'id', description: 'a meeting id' },
+    { flags: '--calendar-id <id>', field: 'calendar', description: 'a calendar id of yours' },
+  ];
+  registerOperationCommand(stance, meetingsStanceOperation, {
+    name: 'set',
+    arguments: [slug],
+    options: [
+      ...ofWhich,
+      {
+        flags: '--stance <stance>',
+        field: 'stance',
+        description: 'notes (listen only), meeting (take part), host (run it), auto (decide), screen, or unset',
+      },
+      {
+        flags: '--answer-to-name <on|off|unset>',
+        field: 'answer_to_name',
+        description: 'whether it answers its name while it only listens',
+      },
+    ],
+  });
+  registerOperationCommand(stance, meetingsStanceStatusOperation, {
+    name: 'status',
+    arguments: [slug],
+    options: ofWhich,
   });
   // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
   const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');

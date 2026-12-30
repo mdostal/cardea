@@ -11,7 +11,7 @@ import { writeWaitingNotes } from '../../src/core/call-notes.js';
 import { deleteMeetings, type MeetingReason } from '../../src/meetings/store.js';
 import { type LookDeps, lookForTranscripts } from '../../src/meetings/transcripts/look.js';
 import { askForTranscript, transcriptStatus } from '../../src/meetings/transcripts/status.js';
-import { objectTo } from '../../src/meetings/way-claims.js';
+import { objectionTo, objectTo } from '../../src/meetings/way-claims.js';
 import type { ReceptionistStore } from '../../src/store/receptionist-store.js';
 import { fakeLlm, notesAnswer } from '../calls/support.js';
 import { type FakeTranscriptService, fakeTranscriptService, fakeTranscripts } from '../support/fake-transcripts.js';
@@ -334,6 +334,42 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await w.pass(HOUR);
     expect(w.service.asked).toEqual([]);
     expect(await w.status()).toMatchObject({ state: 'not_there', canAsk: false });
+  });
+
+  it('the recording was stopped and started again: nothing is fetched, also when asked for', async () => {
+    const w = await world();
+    await w.db.run("insert into meeting_runs (meeting_id, purpose, updated_at) values (?, 'notes', ?)", [w.id, at(30)]);
+    // The operator stops it, and starts it again a little later: the call ends as recorded, with a gap beside it.
+    for (const by of ['operator', null]) await w.db.run('update meeting_runs set silenced = ?', [by]);
+    await w.heard('own-1', [[1, 'Good morning.']]);
+    await openGap(w.db, 'own-1', 2 * MINUTE, 'connection');
+    await w.over();
+    w.ready(lines([1, 'Good morning.'], [5, 'This is between us.']));
+    expect(await w.ask()).toEqual({ ok: true });
+    await w.look();
+    await w.pass(HOUR);
+    expect(w.service.asked).toEqual([]);
+    expect(await w.status()).toMatchObject({ state: 'not_there', canAsk: false });
+  });
+
+  it('sent away with a goodbye, and cut off before it was out: that no is kept; a "wait" leaves none', async () => {
+    for (const [leaving, why] of [
+      ['asked_to_leave', 'asked_to_leave'],
+      [null, undefined],
+    ] as const) {
+      const w = await world();
+      await w.db.run("insert into meeting_runs (meeting_id, purpose, updated_at) values (?, 'notes', ?)", [
+        w.id,
+        at(30),
+      ]);
+      for (const reason of ['asked_to_leave', leaving]) await w.db.run('update meeting_runs set leaving = ?', [reason]);
+      await w.over('failed', 'lost');
+      await w.db.run('delete from meeting_runs');
+      expect(await objectionTo(w.db, w.id)).toBe(why);
+      w.ready(lines([1, 'Good morning.']));
+      await w.pass(2 * HOUR);
+      expect(w.service.asked.length > 0).toBe(why === undefined);
+    }
   });
 
   it('deleting the meeting deletes what was fetched, and the page says the file at the service stays', async () => {

@@ -15,6 +15,7 @@ import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
 import { greetingForMeeting } from '../assistants/greeting-picks.js';
 import { type MeetingAssistantFrom, pickMeetingAssistant } from '../assistants/meeting.js';
 import { meetingNamesOf, pairedPresence } from '../assistants/presence.js';
+import type { Unheard } from '../calls/gaps.js';
 import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import type { ConversationHost } from '../contracts/channel.js';
@@ -57,6 +58,7 @@ import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { coverSummary } from '../meetings/cover/summary.js';
+import { deafNotice } from '../meetings/deaf.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import {
   dialInCountries,
@@ -74,6 +76,7 @@ import {
   endRun,
   type LiveTranscript,
   noteRunLeaving,
+  noteRunListened,
   type RunPurpose,
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -103,6 +106,7 @@ import {
   type OrderedJoiner,
 } from '../meetings/runner.js';
 import { dropMeetingSound, meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
+import { effectiveStance, sentForNotes } from '../meetings/stance-choice.js';
 import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
@@ -149,6 +153,7 @@ import { spokenName } from '../store/answers-for.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import type { HomeRuntime } from './adapters.js';
 import { callsAtOnceOf } from './calls-at-once.js';
 import type { LiveSide } from './live-side.js';
@@ -321,9 +326,26 @@ export const staysFor = (document: Pick<SettingsDocument, 'meetings'>, justNotes
     ? MEETING_NUMBERS.max_minutes.max
     : meetingsOf(document).max_minutes;
 
-/** Whether a meeting is one it only takes notes in: chosen for it, or the receptionist's default. */
-const onlyNotes = (settings: { stance: string }, purpose: RunPurpose | undefined): boolean =>
-  purpose !== 'interview' && (purpose === 'notes' || settings.stance === 'notes');
+/** How often a running meeting looks whether another choice was made for it (PANT-4301). */
+const CHOICE_EVERY_MS = 2_000;
+
+/**
+ * It may be told to only listen while the meeting runs, and then stays to its end. The engine's limits are fixed as a
+ * conversation begins, so its time and silence are the longest there are; how long it stays is the leave rules' to say.
+ */
+const roomToListen = (limits: ConversationLimits, intake: string | undefined): ConversationLimits => {
+  if (intake !== undefined) return limits;
+  const { maxDurationMs, maxSilenceMs } = meetingLimits(MEETING_NUMBERS.max_minutes.max, true);
+  return { ...limits, maxDurationMs, maxSilenceMs };
+};
+
+/** Whether a stored meeting is one it only takes notes in, whoever chose that. */
+const onlyNotes = async (
+  db: Pick<Store, 'get'>,
+  settings: Pick<MeetingSettings, 'stance' | 'answer_to_name'>,
+  id: string,
+): Promise<boolean> =>
+  (await effectiveStance(db, settings, { id, notes: await sentForNotes(db, id) })).stance === 'notes';
 
 interface Live {
   agenda: readonly string[];
@@ -336,7 +358,7 @@ interface Live {
   /** The meeting may be joined in a browser, which takes a seat of memory. */
   seat: boolean;
   /** Only taking notes: when the meeting is over by its invitation, so the next one can begin (PANT-4249). */
-  notesUntil?: number;
+  notesUntil(): number | undefined;
   /** Set once somebody asked to leave. */
   leaving: boolean;
   /** It stays as the operator's internal assistant (s18-sit-in): the next leave takes it out. */
@@ -394,7 +416,7 @@ interface Entering {
   notes?: boolean;
   feedback?: string;
   /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
-  again?: Pick<Resumed, 'continues' | 'silenced' | 'heldCall'>;
+  again?: Pick<Resumed, 'continues' | 'silenced' | 'listened' | 'heldCall'>;
   /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
   maxMinutes?: number;
 }
@@ -802,6 +824,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     // An interview may hear a password before code takes it out of the text: its sound is never kept.
     const keepsSound = intake === undefined && settings.record_audio;
+    /** It said goodbye and is about to be gone: the sound goes on as silence, so the times stay right (PANT-4301). */
+    let soundOver = (): boolean => false;
     const recorders = new Map<string, CallRecorder | undefined>();
     /** The way in's own recorder, or Cardea's over the sound it hands over. */
     const recorderOf = (joiner: string): CallRecorder | undefined => {
@@ -815,7 +839,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         (keepsSound && own?.sound?.possible(wanted)
           ? createMeetingRecorder({
               files: localRecordingsOf(home, slug),
-              open: (heard) => inUse()?.sound?.open(id, heard) ?? Promise.reject(new Error('no sound')),
+              open: (heard) =>
+                inUse()?.sound?.open(id, (samples, atMs) =>
+                  heard(soundOver() ? new Int16Array(samples.length) : samples, atMs),
+                ) ?? Promise.reject(new Error('no sound')),
               note: meetingSoundNote(store, id),
               clock,
               warn,
@@ -864,24 +891,37 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     // Cut off and in again: the people there heard the whole opening already.
     const names =
       again === undefined ? firstNames : { ...firstNames, greeting: undefined, openingLine: backAgainLine(firstNames) };
+    // How it is here, and who chose that (PANT-4301): this meeting, its calendar, or the receptionist's settings.
+    const chosenNow = () => effectiveStance(store, settings, { id, notes: notes === true });
+    let chosen = await chosenNow();
     // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
     const organises =
-      settings.stance === 'auto' &&
+      intake === undefined &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
-    const justNotes = intake === undefined && (notes === true || settings.stance === 'notes');
+    const justNotes = (): boolean => intake === undefined && chosen.stance === 'notes';
     await beginRun(store, {
       meetingId: id,
       purpose: intake !== undefined ? 'interview' : notes === true ? 'notes' : 'conversation',
+      listened: justNotes(),
       at: new Date(clock.now()).toISOString(),
     });
-    const stays = maxMinutes ?? staysFor(document, justNotes);
+    // Once it has only listened here it stays by those rules to the end: told to take part after an hour, it does not
+    // find that the hour of a guest was over long ago.
+    let listened = justNotes() || again?.listened === true;
+    const stays = (): number => maxMinutes ?? staysFor(document, listened);
     const covering =
-      intake === undefined && !justNotes && settings.cover.mode === 'cover'
+      intake === undefined &&
+      // Only listening, or told to run this very meeting, there is nothing to cover.
+      !justNotes() &&
+      (chosen.stance !== 'host' || chosen.stanceFrom === 'receptionist') &&
+      settings.cover.mode === 'cover'
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
         : undefined;
     let sessionId: string | undefined;
+    /** The stretches of this conversation in which it heard nobody (PANT-4301). */
+    let unheard: Unheard[] = [];
     let history: ReturnType<typeof collectCompanion> | undefined;
     let asking: CoverAsk | undefined;
     const presence =
@@ -915,7 +955,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             },
           })
         : undefined;
-    const stance = presence ? 'meeting' : justNotes ? 'notes' : settings.stance;
+    const stance = presence ? 'meeting' : chosen.stance;
     const timeZone = document.booking?.time_zone ?? machineTimeZone();
     const summary = coverSummary(timeZone);
     // The operator name used in the room and in the ask.
@@ -930,10 +970,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listen: presence ? 'addressed' : settings.listen,
       greetArrivals: settings.greet_arrivals,
       stance: intake === undefined ? stance : 'host',
+      answersToName: chosen.answersToName,
       ...(intake === undefined ? {} : { interview: true }),
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
+      // Written at once: killed before it has left, it does not come back after its goodbye.
+      goodbye: (leaves) => noteLeaving(leaves ? 'asked_to_leave' : null),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
@@ -942,6 +985,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? { cover: { summary, spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } }
         : {}),
     });
+    soundOver = behaviour.soundOver;
     const allowed = permissions(settings.tools ?? 'default', behaviour.stance, id);
     let findings: Promise<CallResearch | undefined> | undefined;
     // What the call record lists after the call: the findings read for it, once they are in.
@@ -974,7 +1018,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         warn(error, 'what came of a way into a meeting could not be written down'),
       );
     if (again === undefined) {
-      await planTranscript(store, deps.kinds, document, { id, ...target }, clock.now());
+      // An interview is about the operator's own setup, and may hold what is written down nowhere.
+      if (intake === undefined) await planTranscript(store, deps.kinds, document, { id, ...target }, clock.now());
       for (const way of notSetUp(document, deps.kinds, target.platform)) noted({ way, came: 'not_set_up' });
     }
     let toldOfSignIn = false;
@@ -1031,22 +1076,23 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 id,
                 leaveReason,
                 companion: history?.events ?? [],
+                ...(unheard.length === 0 ? {} : { unheard }),
                 ...(read === undefined ? {} : { research: read.findings }),
               }),
               recordAudio: keepsSound,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               // Taking notes only, it puts nobody through either.
               // Over a Plivo line it cannot bring anybody into the meeting either.
-              mayForward: !presence && !justNotes && joinerId !== PLIVO && expected?.operatorAttends !== true,
+              mayForward: !presence && !justNotes() && joinerId !== PLIVO && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
                   ? 'host'
-                  : stance === 'auto' || presence
-                    ? () => (behaviour.stance() === 'host' ? 'host' : 'meeting')
-                    : stance === 'notes'
-                      ? 'meeting'
-                      : stance,
+                  : stance === 'screen'
+                    ? stance
+                    : () => (behaviour.stance() === 'host' ? 'host' : 'meeting'),
+              silent: behaviour.silent,
+              unkept: behaviour.unkept,
               announcement: () =>
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
@@ -1060,7 +1106,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           },
           ...(recorder === undefined ? {} : { recorder }),
           // By phone a quiet meeting is no reason to go; the runner's own rules say when it is (PANT-4256).
-          limits: meetingLimits(stays, justNotes || deps.kinds(joinerId) === 'dial_in'),
+          limits: roomToListen(meetingLimits(stays(), justNotes() || deps.kinds(joinerId) === 'dial_in'), intake),
           clock,
           warn,
           live,
@@ -1077,6 +1123,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         held = await conversation;
         const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
         sessionId = begun.sessionId;
+        unheard = [];
         // Somebody had said "stop recording" before this conversation: the live view says so from its start too.
         const silenced = transcript.silenced();
         const session = live.bus.session(sessionId);
@@ -1221,6 +1268,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? {}
         : {
             async duplex() {
+              // Only listening, it hears the captions, which are what is written down (PANT-4301).
+              if (justNotes()) return undefined;
               const resolved = await runtime.resolver.get(slug, 'voice_runtime');
               if (!resolved.ok || liveRuntimeKind(resolved.adapterId) === undefined)
                 throw new Error('Meeting voice runtime unavailable');
@@ -1257,7 +1306,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: stays,
-      ...(justNotes ? { onlyNotes: true } : {}),
+      onlyNotes: justNotes,
+      listened: () => listened,
       ...(keepsSound ? { keepSound: true } : {}),
       // It was in there before a restart: what it comes back to may be an empty room.
       ...(again?.continues === undefined ? {} : { cameBack: true }),
@@ -1277,11 +1327,29 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         void held?.recording.askedToStop(meetingId);
       },
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
+      onUnheard: ({ since, until }) => {
+        if (until === undefined) unheard.push({ since });
+        else unheard = unheard.map((one) => (one.until === undefined ? { ...one, until } : one));
+      },
+      // Told once, on the usual way; the live page shows it by itself (PANT-4301).
+      onDeaf: (news) => {
+        const title = invitation?.title;
+        const text = deafNotice(news, {
+          ...(title === undefined ? {} : { title: oneLine(title) }),
+          timeZone,
+          soundKept: held?.recording.kept(id)?.audio === true,
+          answersFor,
+        });
+        void deps
+          .notify?.(slug, text)
+          .catch((error: unknown) => warn(error, 'the operator could not be told that a meeting is not heard'));
+      },
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),
       onLeaving: (_id, reason) => {
         leaveReason = reason;
-        noteLeaving(reason);
+        // Sent away, that stays the reason to be gone whatever else ends the meeting meanwhile.
+        noteLeaving(behaviour.goesAway() && reason !== 'removed' ? 'asked_to_leave' : reason);
       },
       // Who allowed their own video into the room picture, on the stream and stored with the call; no picture.
       onRoomAllow: (sessionId, change) => {
@@ -1318,7 +1386,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             return {
               text: intro.intro_text ?? '',
               links: intro.intro_links,
-              post: intro.intro_post,
+              // Only listening, it posts nothing by itself: the operator says yes to this one (PANT-4301).
+              post: behaviour.listens() ? 'ask' : intro.intro_post,
               names,
               chatInvites: intro.chat_invites,
             };
@@ -1351,7 +1420,37 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         await finished;
       },
     });
+    // Another choice for this meeting or its calendar holds within seconds, wherever it was made (PANT-4301). It is
+    // read from the file, so every surface and process reaches it. The receptionist's own is for the next meeting.
+    let choosing = false;
+    const choices = clock.setInterval(() => {
+      if (choosing || intake !== undefined) return;
+      choosing = true;
+      void chosenNow()
+        .then((next) => {
+          if (next.stance === chosen.stance && next.answersToName === chosen.answersToName) return;
+          const covers = presence !== undefined && next.stance === chosen.stance;
+          chosen = next;
+          if (justNotes()) {
+            if (!listened)
+              void noteRunListened(store, id, new Date(clock.now()).toISOString()).catch((error: unknown) =>
+                warn(error, 'that it only listens now could not be written'),
+              );
+            listened = true;
+            // Nobody is stood in for either: the cover waiting to start, or hosting, is over (s19-ask-first).
+            asking?.listenOnly();
+          }
+          // Joined to screen, it keeps those rules to the end: only listening is open to it then.
+          const kept = stance === 'screen' && next.stance !== 'notes' ? stance : next.stance;
+          behaviour.choose({ stance: covers ? 'meeting' : kept, answersToName: next.answersToName });
+        })
+        .catch((error: unknown) => warn(error, 'how it should be in this meeting could not be read again'))
+        .finally(() => {
+          choosing = false;
+        });
+    }, CHOICE_EVERY_MS);
     const finished = run.done
+      .finally(() => clock.clearInterval(choices))
       .then(async (result) => {
         if (result.state !== 'failed' || result.reason !== 'no_line_free') return;
         const meeting = await createMeetingStore(store).get(id);
@@ -1391,7 +1490,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       store,
       joiners,
       seat: takesSeat(joiners),
-      ...(justNotes && expected !== undefined ? { notesUntil: expected.scheduledEnd } : {}),
+      notesUntil: () => (listened ? expected?.scheduledEnd : undefined),
       leaving: false,
       finished,
       ...(cover === undefined ? {} : { cover }),
@@ -1822,7 +1921,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const resumed = again === undefined ? {} : { again, notes: again.purpose === 'notes' };
       if (meeting.origin === 'operator') {
         // Joined by hand: it has no invitation, and its time runs from when it was asked for.
-        const until = plannedEnd(meeting, staysFor(from.document, onlyNotes(from.settings, again?.purpose)));
+        const until = plannedEnd(
+          meeting,
+          staysFor(from.document, again?.listened === true || (await onlyNotes(from.store, from.settings, id))),
+        );
         const left = Math.max(1, Math.ceil((until - clock.now()) / MINUTE));
         const way = { platform, ...target };
         await enter(slug, from, { id, source: sourceOf(way), target: way, maxMinutes: left, ...resumed });
@@ -1876,8 +1978,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   /** The next meeting waits: one it only takes notes in, and that is over by its invitation, makes room for it. */
   const makeRoom = (slug: Slug): void => {
     const [next] = [...runs.entries()]
-      .filter(([, one]) => one.slug === slug && one.notesUntil !== undefined && one.notesUntil <= clock.now())
-      .sort(([, a], [, b]) => (a.notesUntil ?? 0) - (b.notesUntil ?? 0));
+      .filter(([, one]) => one.slug === slug && (one.notesUntil() ?? Number.POSITIVE_INFINITY) <= clock.now())
+      .sort(([, a], [, b]) => (a.notesUntil() ?? 0) - (b.notesUntil() ?? 0));
     if (next === undefined) return;
     const [id, over] = next;
     if (over.leaving) return;
@@ -1983,7 +2085,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             const { document } = await readSettings(store);
             const settings = meetingsOf(document);
             const rejoins = settings.rejoin_seconds > 0;
-            const stays = (purpose: RunPurpose) => staysFor(document, onlyNotes(settings, purpose));
+            const stays = async (db: Store, id: string, listened: boolean) =>
+              staysFor(document, listened || (await onlyNotes(db, settings, id)));
             const called = await calledMeetings(store);
             await endOldCalls(slug, store, document, warn, elsewhere);
             const again: Resumed[] = [];

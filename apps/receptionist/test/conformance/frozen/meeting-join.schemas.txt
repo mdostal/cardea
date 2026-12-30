@@ -104,6 +104,7 @@
                   "attach": {},
                   "speak": {},
                   "forward": {},
+                  "interrupt": {},
                   "announced": {}
                 },
                 "required": [
@@ -423,6 +424,7 @@
           "attach": {},
           "speak": {},
           "forward": {},
+          "interrupt": {},
           "announced": {}
         },
         "required": [
@@ -495,6 +497,7 @@
       "attach": {},
       "speak": {},
       "forward": {},
+      "interrupt": {},
       "announced": {}
     },
     "required": [

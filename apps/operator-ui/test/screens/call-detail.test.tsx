@@ -79,6 +79,7 @@ describe('UI.63 call detail', () => {
     const gaps = [
       { from_ms: 125_000, to_ms: 260_000, why: 'connection' as const },
       { from_ms: 600_000, to_ms: null, why: 'restart' as const },
+      { from_ms: 300_000, to_ms: 480_000, why: 'not_heard' as const },
     ];
     const { client } = createFakeClient({
       ...defaultHandlers(),
@@ -93,6 +94,8 @@ describe('UI.63 call detail', () => {
     expect(
       screen.getByText('Cardea dropped out in minute 11 and did not get back in. Anything said later is missing.'),
     ).toBeTruthy();
+    // It was there and heard nobody (PANT-4301): times on the clock, as the notes say it.
+    expect(screen.getByText(/^Nothing heard from \d\d:\d\d to \d\d:\d\d\.$/)).toBeTruthy();
   });
 
   it('transcript is marked and inert; no numbers of targets', async () => {

@@ -18,6 +18,7 @@ import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { meetingPagePath } from './MeetingPage';
 import { MeetingRecords } from './MeetingRecords';
+import { MeetingStance } from './MeetingStance';
 import { MeetingText } from './MeetingText';
 import {
   fixCommand,
@@ -217,6 +218,9 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           </Link>
         </p>
       )}
+      {COVERABLE.includes(meeting.state) ? (
+        <MeetingStance slug={slug} of={{ id: meeting.id }} label="In this meeting" />
+      ) : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCompanion slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">

@@ -133,6 +133,9 @@ export async function lacks(db: Pick<Store, 'get' | 'all'>, meetingId: string): 
     [meetingId],
   );
   if (open !== undefined) return { kind: 'not_yet' };
+  // Stopped and started again, the call reads as recorded; the time between is still nobody's to bring in.
+  const stopped = await db.get('select 1 from meeting_transcripts where meeting_id = ? and stopped = 1', [meetingId]);
+  if (stopped !== undefined) return { kind: 'off' };
   const calls = await db.all<{ id: string; started_at: string; recording_state: string; words: number }>(
     `select c.id, c.started_at, c.recording_state,
             exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party' and t.source is null) as words

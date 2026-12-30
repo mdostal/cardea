@@ -59,6 +59,13 @@ create trigger meeting_stop_asked after update of silenced on meeting_runs when 
   insert into meeting_objections (meeting_id, why, at) values (new.meeting_id, 'stop_recording', new.updated_at)
     on conflict (meeting_id) do nothing;
 end;
+-- It was sent away and said goodbye, and something else ended the meeting before it was out: the service was killed, or
+-- the operator took it out in the same moment. Somebody's "wait" clears `leaving`, and then it is no no.
+create trigger meeting_sent_away before delete on meeting_runs when old.leaving in ('asked_to_leave', 'removed') begin
+  insert into meeting_objections (meeting_id, why, at)
+    select old.meeting_id, old.leaving, old.updated_at from meetings where id = old.meeting_id
+    on conflict (meeting_id) do nothing;
+end;
 create trigger meeting_capture_objected after update of stop_reason on meeting_captures
   when new.stop_reason in ('objection', 'removed') begin
   insert into meeting_objections (meeting_id, why, at)

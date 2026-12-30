@@ -296,6 +296,7 @@ export function CallDetail({ id }: { id: string }) {
             <p className="small muted call-gap" key={gap.from_ms}>
               {gapWords(
                 gap,
+                record?.started_at ?? '',
                 record?.transcript?.some(({ source }) => source !== undefined),
               )}
             </p>

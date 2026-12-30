@@ -236,6 +236,71 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     expect(kept.ids).toEqual([]);
   });
 
+  it('told to only listen, then killed: back on the phone it still only listens, with the call it held (PANT-4301)', async () => {
+    const one = await home();
+    await one.addPhone();
+    Object.assign(one.dial.abilities, { reports_participants: false, labels_speakers: false });
+    await one.set('meetings.stance', 'meeting');
+    const service = await one.open();
+    one.calendar.events = [numberOnly(one.in(10), { end: new Date(one.in(130)).toISOString() })];
+    await one.pass(9.5 * MINUTE);
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+    await phoneOf(one).hear('The first half of the example plan.');
+    const id = await one.withStore(async (meetings) => (await meetings.list(1))[0]?.id);
+    const quieter = await service.call('meetings.stance', { slug: SLUG, id, stance: 'notes', answer_to_name: 'off' });
+    expect(quieter.body.data.changed).toBe(true);
+    await one.pass(5_000);
+    const marks = () =>
+      one.withStore(async (_meetings, store) => ({
+        run: await store.get('select listened from meeting_runs'),
+        calls: await store.all('select call_id from meeting_phone_calls'),
+      }));
+    await expect.poll(marks).toEqual({ run: { listened: 1 }, calls: [{ call_id: 'call-1' }] });
+    await kill(one);
+    await one.open();
+    await one.pass(MINUTE);
+    await expect.poll(() => one.dial.joinCalls).toBe(2);
+    expect(one.dial.calls).toEqual(['placed call-1', 'ended call-1', 'placed call-2']);
+    expect(one.dial.lastCall).toBe(true);
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+    const back = phoneOf(one);
+    await back.hear('Example Studio, are you still with us?');
+    expect(back.spoken).toHaveLength(1);
+    expect(back.spoken[0]).toContain('I take notes');
+    expect(await marks()).toEqual({ run: { listened: 1 }, calls: [{ call_id: 'call-2' }] });
+    back.signal('removed');
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('ended');
+    await expect.poll(async () => (await marks()).calls).toEqual([]);
+  });
+
+  for (const then of ['listen only', 'drop'] as const)
+    it(`asked to leave, then ${then === 'drop' ? 'the line drops' : 'told to only listen'}: it leaves, keeps nothing said after its goodbye and does not dial again (PANT-4301)`, async () => {
+      const one = await home();
+      await one.addPhone();
+      Object.assign(one.dial.abilities, { reports_participants: false, labels_speakers: false });
+      await one.set('meetings.stance', 'meeting');
+      const service = await one.open();
+      one.calendar.events = [numberOnly(one.in(10), { end: new Date(one.in(130)).toISOString() })];
+      await one.pass(9.5 * MINUTE);
+      await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+      await phoneOf(one).hear('Example Studio, please leave the meeting.');
+      expect(phoneOf(one).spoken.at(-1)).toContain('Goodbye');
+      if (then === 'listen only') {
+        const id = await one.withStore(async (meetings) => (await meetings.list(1))[0]?.id);
+        await service.call('meetings.stance', { slug: SLUG, id, stance: 'notes', answer_to_name: 'off' });
+        await one.pass(3_000);
+      }
+      await phoneOf(one).hear('This is private now.');
+      if (then === 'drop') phoneOf(one).signal('lost');
+      await one.pass(MINUTE);
+      await expect.poll(async () => (await one.states())[0]).toEqual(['ended', 'asked_to_leave']);
+      expect(one.dial.joinCalls).toBe(1);
+      const said = await one.withStore((_meetings, store) =>
+        store.all<{ text: string }>("select text from call_turns where role = 'party'"),
+      );
+      expect(said).toEqual([{ text: 'Example Studio, please leave the meeting.' }]);
+    });
+
   it('killed while it waited for a free line, it has held no call and takes the last one no more than before', async () => {
     const one = await home();
     await one.addPhone();

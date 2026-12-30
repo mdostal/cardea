@@ -1312,6 +1312,14 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
   let receive: ((packet: unknown) => void) | undefined;
   let soundTo: ((packet: unknown) => void) | undefined;
   let installed = false;
+  /** Puts a pop-up of Meet's away by the answer that decides nothing (PANT-4301). */
+  const putAway = async () => {
+    const no = page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^(?:got it|dismiss|not now|no,? thanks|maybe later|skip)$/i })
+      .first();
+    if (await no.isVisible()) await no.click({ timeout: 1000 }).catch(() => {});
+  };
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
@@ -1511,8 +1519,7 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
         if (!(await dialog.first().isVisible())) return 'lost' as const;
         // A hint of Meet's lies over the call, which hides the whole bar from a lookup by role. It is still in the
         // call while the button is there: it goes on hearing, and puts a hint with nothing to decide away.
-        const hint = dialog.getByRole('button', { name: /^got it$/i }).first();
-        if (await hint.isVisible()) await hint.click({ timeout: 1000 }).catch(() => {});
+        await putAway();
         const there = page.locator('button[aria-label="Leave call" i]').first();
         if (!(await there.isVisible())) return 'overlay' as const;
       }

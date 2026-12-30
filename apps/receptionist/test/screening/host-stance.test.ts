@@ -159,7 +159,7 @@ describe('host or guest is decided in code', () => {
   });
 
   it('again whenever somebody comes, speaks or goes', () => {
-    const invited = createStanceKeeper({ setting: 'auto', organises: false, invited: 1 });
+    const invited = createStanceKeeper({ setting: () => 'auto', organises: false, invited: 1 });
     expect(invited.now()).toBe('host');
     invited.joined(false);
     expect(invited.now()).toBe('host');
@@ -174,7 +174,7 @@ describe('host or guest is decided in code', () => {
     invited.people(1);
     expect(invited.now()).toBe('host');
 
-    const unknown = createStanceKeeper({ setting: 'auto', organises: false, invited: undefined });
+    const unknown = createStanceKeeper({ setting: () => 'auto', organises: false, invited: undefined });
     expect(unknown.now()).toBe('meeting');
   });
 

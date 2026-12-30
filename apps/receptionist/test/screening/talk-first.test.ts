@@ -271,12 +271,30 @@ describe('urgent and asking for somebody', () => {
 });
 
 describe('what the model is told', () => {
-  it('how many questions are left and what was not talked about, never what they said', () => {
+  it('how many questions are left and the one thing to find out next, never what they said', () => {
     const lines = talk('We need help optimising our Zebrafish process.');
     const notice = talkHold(talkState(RULES, lines), lines)?.notice ?? '';
     expect(notice).toContain('2 more real questions');
-    expect(notice).toContain('what is slow, hard or costly today; which number should move');
+    expect(notice).toContain('The next thing to find out: what is slow, hard or costly today.');
+    expect(notice).not.toContain('which number should move');
     expect(notice).not.toContain('Zebrafish');
+  });
+
+  it.each([
+    'I have a new project. Put me through now.',
+    "Hi, my name is Riley Sample from Example Works, I'm calling about a new project.",
+    'Hello, I want to talk to someone about a new project, please.',
+  ])('asks what it is about first when they only said there is one: %s', (line) => {
+    const lines = talk(line);
+    const hold = talkHold(talkState(RULES, lines), lines);
+    expect(hold?.notice).toContain('what the project is about');
+    expect(hold?.notice).not.toMatch(/slow, hard|number should move/);
+    expect(hold?.ask).toBe('What is the project about?');
+    // Their answer to it counts as one, and the next question is about that.
+    const later = talk(line, 'What is the project about?', 'A booking page for our bike shop.');
+    const state = talkState(RULES, later);
+    expect(state.left).toBe(1);
+    expect(talkHold(state, later)?.ask).toBe('What takes the most time or trouble in it today?');
   });
 
   it('to give one idea once the questions are answered, and only then', () => {

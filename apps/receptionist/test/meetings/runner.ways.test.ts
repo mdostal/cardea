@@ -142,7 +142,7 @@ describe('the ways into a meeting (PANT-4311)', () => {
         [feed, next].map((joiner) => ({ id: joiner.id, joiner })),
         {
           onWay: (one) => void tried.push(one),
-          ...(onlyNotes ? { onlyNotes } : {}),
+          onlyNotes: () => onlyNotes,
         },
       );
       const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'e' }, target: LINK_TARGET });

@@ -307,6 +307,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
+      // The form of a calendar id, for the choice made for a calendar (PANT-4301).
+      join('operations', 'ops', 'meetings-stance.ts'),
       // The form of a calendar id and the most that may be chosen (PANT-3758).
       join('operations', 'ops', 'meetings-yours.ts'),
       // The names of the meeting services and of the ways into their meetings (PANT-4311).
