@@ -149,6 +149,8 @@ export interface MeetingRunnerDeps {
   rejoinSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
+  /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
+  onlyNotes?: boolean;
   onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
   onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
@@ -181,7 +183,7 @@ export interface MeetingRunnerDeps {
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
-export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain'>;
+export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain' | 'scheduled_end'>;
 
 /** What a run is asked to join. The display name is not the caller's to choose. */
 export type MeetingRunTarget = Omit<MeetingJoinTarget, 'displayName'> & { displayName?: string };
@@ -575,6 +577,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let aloneSince: number | undefined;
         /** Somebody came in or spoke: once they are gone it does not wait for others. */
         let hadCompany = false;
+        /** The way in said that somebody else is or was here; what is only heard does not say who is left. */
+        let company = false;
         /** Why a conversation that ended by itself did. */
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
@@ -613,13 +617,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           } else {
             aloneSince = undefined;
             hadCompany = true;
+            company = true;
             behaviour.participantJoined();
             // Anyone who joins re-locks a passphrase unlock (D94).
             (fallback ?? live)?.noteOutsideParty?.();
           }
         });
 
-        media.onPeople?.((others) => behaviour.people(others));
+        media.onPeople?.((others) => {
+          company ||= others > 0;
+          behaviour.people(others);
+        });
+        const notesToTheEnd = () => (deps.onlyNotes === true && company ? { notesToTheEnd: true } : {});
 
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
@@ -1033,6 +1042,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
                 ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
                 ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: true }),
+                ...notesToTheEnd(),
               },
               deps.clock.now(),
             );
@@ -1123,7 +1133,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),
-              ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: hadCompany || heard }),
+              ...(aloneSince === undefined
+                ? {}
+                : { aloneSince, hadCompany: hadCompany || heard || notesToTheEnd().notesToTheEnd === true }),
+              ...notesToTheEnd(),
             },
             deps.clock.now(),
           );
@@ -1204,6 +1217,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           fetching = undefined;
           heard = false;
           aloneSince = undefined;
+          company = false;
           quietSince = deps.clock.now();
           hearing.reset();
           degraded = false;

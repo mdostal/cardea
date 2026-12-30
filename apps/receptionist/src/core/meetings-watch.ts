@@ -48,6 +48,8 @@ export interface MeetingWatchDeps {
   uncovered?(meetings: readonly Uncovered[], timeZone: string): Promise<void>;
   /** Walks into a meeting the loop moved to `joining`. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
+  /** A meeting is due, and the receptionist is still in another. */
+  waits?(meeting: StoredMeeting): void;
 }
 
 export interface MeetingWatch {
@@ -160,6 +162,7 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     join(meeting, target) {
       deps.join(meeting, target);
     },
+    ...(deps.waits === undefined ? {} : { waits: deps.waits }),
     now,
   });
 

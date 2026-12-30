@@ -2130,7 +2130,7 @@ export interface Operations {
   'meetings.approve': { input: MeetingRef; output: MeetingActed };
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
-  'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.join': { input: { slug: string; way_in: string; notes?: boolean }; output: MeetingActed };
   'meetings.tool': {
     input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
     output: { result: string };

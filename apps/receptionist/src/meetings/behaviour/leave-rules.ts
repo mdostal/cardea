@@ -24,15 +24,22 @@ export interface StayFacts {
   aloneSince?: number;
   /** Somebody was there before: it is not waiting for the first person. */
   hadCompany?: boolean;
+  /**
+   * It only takes notes and is known to have had company here (PANT-4249): a quiet meeting, or one that runs
+   * over, is still their meeting. Only its longest stay, and everybody having gone, end it.
+   */
+  notesToTheEnd?: boolean;
 }
 
 /** Why it must leave at `now`, or undefined while it may stay. */
 export function leaveRule(facts: StayFacts, now: number): LeaveReason | undefined {
-  if (facts.scheduledEnd !== undefined && now >= facts.scheduledEnd + OVERTIME_MS) return 'scheduled_end';
+  if (facts.notesToTheEnd !== true && facts.scheduledEnd !== undefined && now >= facts.scheduledEnd + OVERTIME_MS)
+    return 'scheduled_end';
   if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return 'max_minutes';
   if (facts.hadCompany === true && facts.aloneSince !== undefined && now >= facts.aloneSince + DESERTED_MS) {
     return 'silent';
   }
+  if (facts.notesToTheEnd === true) return undefined;
   const since = [facts.quietSince, facts.aloneSince].filter((at) => at !== undefined);
   return since.some((at) => now >= at + SILENT_MS) ? 'silent' : undefined;
 }

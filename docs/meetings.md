@@ -485,7 +485,7 @@ What the receptionist does once it is in a meeting is the same whichever way it 
 - **`host`**: it runs the conversation. It answers first, from what it knows, and then adds one useful question or one thing it can offer (`persona.offers`). It says once that it does not know something, notes the question for your team and goes on. It asks none of the screening questions. It may end its own part when somebody asks for that or everybody is done, take a message, and with `booking.hold_in_meetings` request an offered time for approval. It puts nobody through.
 - **`meeting`**: it takes part as a guest. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and avoids phone actions. It puts nobody through, takes no message and does not end the conversation. With `booking.hold_in_meetings` enabled, it can request an offered time for approval. People speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
 - **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
-- **`notes`**: it just takes notes (PANT-3660). As it joins it says who it is and that it takes notes, and nothing else: no purpose, no question. Then it only listens, and answers only when somebody says its name. It never says that it cannot hear, puts nobody through, takes no message and does not cover for you. "Stop recording" stops the notes as in any other stance. When the meeting is over its page has the same summary, decisions and action items as any other. To send it to one meeting only to take notes, whatever the stance, join it with `cardea meetings join <slug> --notes` (`notes` on `meetings.join`); a setup interview asks questions, so `--notes` cannot go with `--intake`.
+- **`notes`**: it just takes notes (PANT-3660). As it joins it says who it is and that it takes notes, and nothing else: no purpose, no question. Then it only listens, and answers only when somebody says its name. It never says that it cannot hear, puts nobody through, takes no message and does not cover for you. "Stop recording" stops the notes as in any other stance. When the meeting is over its page has the same summary, decisions and action items as any other. To send it to one meeting only to take notes, whatever the stance, join it with `cardea meetings join <slug> --notes` (`notes` on `meetings.join`), or tick **Only take notes** under **Join a meeting** on the page. It [stays to the end](#only-taking-notes-it-stays-to-the-end); a setup interview asks questions, so `--notes` cannot go with `--intake`.
 
 A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
 
@@ -563,10 +563,22 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
 | Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
-| Nobody says anything, or nobody came | Five minutes | `silent` |
+| Nobody says anything, or nobody came | Five minutes; not when it [only takes notes](#only-taking-notes-it-stays-to-the-end) and others are there | `silent` |
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
 | It was put out, or the meeting was closed | At once; it does not come back | `removed`, `ended` |
 | The line went | When the one rejoin did not get back in (below) | `lost` |
+
+#### Only taking notes, it stays to the end
+
+Where the receptionist only takes notes (the stance `notes`, `join --notes`, **Only take notes** on the page's join form, or [Take notes in my meetings](#take-notes-in-my-meetings)), other rules hold as long as somebody else is there (PANT-4249):
+
+- **Quiet does not end it**, however long nobody says a word, and neither does the planned end. A meeting that runs over has notes to its end.
+- **It leaves 30 seconds after the others have left.** Recorders do not count as people.
+- **It makes room for its next meeting.** When that begins and this one is past its planned end, it leaves (`scheduled_end`) and joins the next at the following look, a few seconds later. Before the planned end it stays, and [you are told beforehand](#take-notes-in-my-meetings) about two of your own that overlap. A meeting joined by hand has no planned end, so it makes room for nothing.
+- **`meetings.max_minutes` still holds when you set it.** When you never did, it stays up to four hours, the most that setting allows, instead of one.
+- **Where nobody came, or the way in cannot tell who is there** (a phone dial-in), the rules in the table hold, with five quiet minutes. A meeting bot of another company also has its own time limit, `meetings.max_minutes`.
+
+Every other stance leaves by the table alone.
 
 #### Removed or dropped
 
@@ -973,7 +985,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. |
 | `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
 | `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins. A removal is never rejoined. |
-| `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
+| `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. When you never set it, up to 240 where it [only takes notes](#only-taking-notes-it-stays-to-the-end). |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
 | `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |

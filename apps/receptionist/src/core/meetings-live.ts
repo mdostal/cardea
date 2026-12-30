@@ -93,7 +93,13 @@ import { renderGreeting } from '../screening/config.js';
 import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegistry } from '../settings/install.js';
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
-import { coverSpokenName, type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
+import {
+  coverSpokenName,
+  MEETING_NUMBERS,
+  type MeetingSettings,
+  meetingsOf,
+  type SettingsDocument,
+} from '../settings/schema.js';
 import { screenOf } from '../settings/screen.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -240,17 +246,27 @@ const oneLine = (text: string): string => {
  * (behaviour/leave-rules.ts), each with its reason; the engine's own limits end them a little later, so a
  * conversation is bounded whoever holds it.
  */
-export function meetingLimits(maxMinutes: number): ConversationLimits {
+export function meetingLimits(maxMinutes: number, toTheEnd = false): ConversationLimits {
   const maxTurns = maxMinutes * 2;
   return {
     ...firstNumberLimits,
     maxDurationMs: maxMinutes * MINUTE + MINUTE,
     maxTurns,
-    maxSilenceMs: SILENT_MS + MINUTE,
+    // Notes are taken to the end, however quiet it gets (PANT-4249): the leave rules say when nobody is left.
+    maxSilenceMs: toTheEnd ? maxMinutes * MINUTE + MINUTE : SILENT_MS + MINUTE,
     // The budget of a call grows with the turns there can be.
     maxCostUnits: Math.ceil((firstNumberLimits.maxCostUnits * maxTurns) / firstNumberLimits.maxTurns),
   };
 }
+
+/**
+ * How long it may stay, in minutes. Only to take notes it stays to the end (PANT-4249): the hour nobody chose
+ * would cut a long meeting off, so then the longest the setting allows counts. A limit the operator set holds.
+ */
+export const staysFor = (document: Pick<SettingsDocument, 'meetings'>, justNotes: boolean): number =>
+  justNotes && document.meetings?.max_minutes === undefined
+    ? MEETING_NUMBERS.max_minutes.max
+    : meetingsOf(document).max_minutes;
 
 interface Live {
   agenda: readonly string[];
@@ -262,6 +278,8 @@ interface Live {
   joiners: readonly OrderedJoiner[];
   /** The meeting may be joined in a browser, which takes a seat of memory. */
   seat: boolean;
+  /** Only taking notes: when the meeting is over by its invitation, so the next one can begin (PANT-4249). */
+  notesUntil?: number;
   /** Set once somebody asked to leave. */
   leaving: boolean;
   /** It stays as the operator's internal assistant (s18-sit-in): the next leave takes it out. */
@@ -704,6 +722,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
     const justNotes = intake === undefined && (notes === true || settings.stance === 'notes');
+    const maxMinutes = staysFor(document, justNotes);
     const covering =
       intake === undefined && !justNotes && settings.cover.mode === 'cover'
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
@@ -858,7 +877,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             },
           },
           ...(recorder === undefined ? {} : { recorder }),
-          limits: meetingLimits(settings.max_minutes),
+          limits: meetingLimits(maxMinutes, justNotes),
           clock,
           warn,
           live,
@@ -1032,7 +1051,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
-      maxMinutes: settings.max_minutes,
+      maxMinutes,
+      ...(justNotes ? { onlyNotes: true } : {}),
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),
@@ -1140,6 +1160,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       store,
       joiners,
       seat: takesSeat(joiners),
+      ...(justNotes && expected !== undefined ? { notesUntil: expected.scheduledEnd } : {}),
       leaving: false,
       finished,
       ...(cover === undefined ? {} : { cover }),
@@ -1595,6 +1616,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  /** The next meeting waits: one it only takes notes in, and that is over by its invitation, makes room for it. */
+  const makeRoom = (slug: Slug): void => {
+    const [over] = [...runs.values()]
+      .filter((one) => one.slug === slug && one.notesUntil !== undefined && one.notesUntil <= clock.now())
+      .sort((a, b) => (a.notesUntil ?? 0) - (b.notesUntil ?? 0));
+    if (over === undefined || over.leaving) return;
+    over.leaving = true;
+    void over.run.leave('scheduled_end');
+  };
+
   /** Counts a join until it stands, so that a service that stops waits for it. */
   const counted = async <T>(started: Promise<T>): Promise<T> => {
     starting.add(started);
@@ -1699,6 +1730,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 .notify?.(slug, uncoveredText(meetings, timeZone))
                 .catch((error: unknown) => warn(error, 'the operator could not be told that nobody takes notes'));
             },
+            waits: () => makeRoom(slug),
             join(meeting, target) {
               void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
                 warn(error, 'a meeting that was not joined could not be recorded'),
