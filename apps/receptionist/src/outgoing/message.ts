@@ -19,6 +19,8 @@ interface OutgoingLine {
   /** The thread it goes into; empty for one that starts something. */
   readonly thread: string;
   readonly text: string;
+  /** Of a mail: the dates in it are checked like those of the text, unless it only answers ("Re: "). */
+  readonly subject?: string;
   readonly to: OutgoingTo;
   /** The message heard that it answers. `part` names which part of the answer an `answer` is. */
   readonly answers?: { readonly ref: string; readonly part?: string };

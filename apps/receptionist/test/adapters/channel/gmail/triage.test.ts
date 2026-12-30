@@ -300,11 +300,9 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
       async_video: 'A short recorded video is welcome too.',
       screener_call: 'A short call with my screener is possible',
     };
-    const t = triageWith({
-      domains: fakeDomains({ 'tallowmere.example': 3000 }),
-      asks,
-      fallbacks: policyFallbacks(examplePolicy(), Date.parse(RECEIVED)),
-    });
+    const fallbacks = policyFallbacks(examplePolicy(), 1_000_000); // the clock of the rig
+    const call = fallbacks.find((one) => one.kind === 'screener_call');
+    const t = triageWith({ domains: fakeDomains({ 'tallowmere.example': 3000 }), asks, fallbacks });
     const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
@@ -315,11 +313,12 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     expect(r.fake.writes).toEqual(['drafts']);
     const raw = r.fake.drafts[0]?.raw ?? '';
     const body = Buffer.from(raw.split('\r\n\r\n').slice(1).join(''), 'base64').toString();
+    expect(call).toMatchObject({ label: expect.stringMatching(/^from \w{3}, \w{3} \d+$/) });
     expect(body.split('\r\n\r\n').slice(0, 4)).toEqual([
       asks.opening,
       asks.general,
       asks.async_video,
-      `${asks.screener_call} (from Mon, Dec 21)`,
+      `${asks.screener_call} (${call?.kind === 'screener_call' ? call.label : ''})`,
     ]);
     // Nothing about why it asked: no signal, no note, no route.
     expect(body).not.toMatch(/request_context_first|missing_|signal|young|dmarc/i);

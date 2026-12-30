@@ -158,3 +158,40 @@ it('a mail draft kept in Cardea is edited here, and a yes that only writes it sa
   fireEvent.click(screen.getByRole('button', { name: 'Approve and put in my mailbox' }));
   expect(await screen.findByText(written)).toBeTruthy();
 });
+
+it('after Save the reasons and the mark are those of the new words (PANT-4343)', async () => {
+  let words = 'Wednesday works.';
+  const asked: unknown[] = [];
+  const said = () => ({ ...text, text: words });
+  const reason = () => `The text names ${words.split(' ')[0]}. That does not fit: you are busy then.`;
+  open([], {
+    'replies.show': () =>
+      done(
+        {
+          reply: { ...reply, stop_reason: null },
+          conversation: [],
+          newer: [],
+          out: [],
+          unread: words.startsWith('Friday') ? [] : [reason()],
+          seen: `mark of ${words}`,
+        } as never,
+        { 'reply.draft_text': said() } as never,
+      ),
+    'replies.edit': (input: { text: string }) => {
+      words = input.text;
+      return done({ reply: { ...reply, stop_reason: null } } as never, { 'reply.draft_text': said() } as never);
+    },
+    'replies.approve': (input: unknown) => {
+      asked.push(input);
+      return done({ reply: { ...reply, state: 'sent' } } as never);
+    },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Slack/ }));
+  expect(await screen.findByText(/names Wednesday/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Reply text'), { target: { value: 'Friday works.' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  expect(await screen.findByText('Draft updated.')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(/names Wednesday/)).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
+  await waitFor(() => expect(asked).toMatchObject([{ seen: 'mark of Friday works.' }]));
+});

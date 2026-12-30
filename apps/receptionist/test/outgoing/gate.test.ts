@@ -55,7 +55,7 @@ async function rig() {
       purpose: 'reply',
       channelId: 'channel.slack',
       thread: 'D1',
-      text: 'Tuesday works.',
+      text: 'That works.',
       to: { emails: [MAIL] },
       ...(more.replyId === undefined ? { seenAt: new Date(time.now).toISOString() } : {}),
       ...more,
@@ -105,10 +105,10 @@ describe('our last message has no answer', () => {
         // It names the message, its channel and its day.
         expect(await why(work)).toMatch(/our message snd_\S+ on channel\.slack of Monday 2 March has no answer yet/);
       }
-      expect(r.left).toEqual(['Tuesday works.']);
+      expect(r.left).toEqual(['That works.']);
       await r.heard('m1');
       await r.send({ purpose, text: 'Thank you.' });
-      expect(r.left).toEqual(['Tuesday works.', 'Thank you.']);
+      expect(r.left).toEqual(['That works.', 'Thank you.']);
     },
   );
 
@@ -131,7 +131,7 @@ describe('our last message has no answer', () => {
     const r = await rig();
     await r.send();
     await r.send({ purpose: 'operator', text: 'It is me.' });
-    expect(r.left).toEqual(['Tuesday works.', 'It is me.']);
+    expect(r.left).toEqual(['That works.', 'It is me.']);
     expect(await why(r.send())).toMatch(/has no answer yet/);
   });
 
@@ -171,7 +171,7 @@ describe('a receptionist that is blocked', () => {
     writeFileSync(receptionistDbPath(r.home, 'sales'), 'not a database');
     await r.send({ purpose: 'answer', answers: { ref: 'm1' } });
     await r.send({ purpose: 'operator', text: 'It is me.' });
-    expect(r.left).toEqual(['Tuesday works.', 'It is me.']);
+    expect(r.left).toEqual(['That works.', 'It is me.']);
     expect(await why(r.send())).toMatch(/^Not sent: the record of sales could not be read/);
   });
 });
@@ -254,7 +254,7 @@ it('what another assistant heard after the reply was written stops it too', asyn
   await r.heard('m2', 'D1', r.other);
   expect(await why(r.send({ replyId: id }))).toMatch(/a new message came in from this person on channel\.slack/);
   await r.send({ replyId: id, seen: await yes(r, id) });
-  expect(r.left).toEqual(['Tuesday works.']);
+  expect(r.left).toEqual(['That works.']);
 });
 
 describe('one message heard', () => {
@@ -309,7 +309,7 @@ async function sending(r: Awaited<ReturnType<typeof rig>>, then: () => void) {
     channelId: 'channel.slack',
     threadId: 'D1',
     contactId: r.id,
-    draftText: 'Tuesday works.',
+    draftText: 'That works.',
     mailTo: MAIL,
     expireDays: 7,
     now: new Date(r.time.now),
@@ -354,7 +354,7 @@ describe('nobody can say whether it went out', () => {
     expect(await unknownSends(r.store)).toEqual([]);
     await claimHeldReplyForSend(r.store, id);
     await r.send({ replyId: id, seen: await yes(r, id) });
-    expect(r.left).toEqual(['Tuesday works.', 'Tuesday works.']);
+    expect(r.left).toEqual(['That works.', 'That works.']);
   });
 
   it('it did go out: it stays sent and still waits for an answer', async () => {
@@ -546,7 +546,7 @@ describe('the calendar', () => {
         await handOver(permit, { thread: '', text: calendarText(act, { id: 1 }) });
         r.left.push(act);
       });
-    expect(r.left).toEqual(['Tuesday works.', 'book', 'move', 'cancel']);
+    expect(r.left).toEqual(['That works.', 'book', 'move', 'cancel']);
     expect((await recordOf(r.store, [r.id])).filter((row) => row.kind === 'calendar')).toHaveLength(3);
     await r.heard('m2');
     await calendarWrite(r.store, 'book', {}, { emails: [MAIL] }, async () => {});
@@ -571,7 +571,7 @@ describe('the calendar', () => {
 it('the list of the install holds ids, channel and time, never words, a title or a name (D58)', async () => {
   const r = await rig();
   await r.heard('m1');
-  await r.send({ words: 'Tuesday works.' });
+  await r.send({ words: 'That works.' });
   const db = await openStoreForReading(join(r.home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   onCleanup(() => db.close());
   const rows = JSON.stringify([

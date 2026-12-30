@@ -25,6 +25,7 @@ import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
 import { channelRecord } from '../../../src/outgoing/channel.js';
+import { freeDay } from '../../../src/outgoing/free-day.js';
 import { createGate, gateOf } from '../../../src/outgoing/gate.js';
 import type { ChannelOutgoing } from '../../../src/outgoing/message.js';
 import {
@@ -65,6 +66,8 @@ export interface TextRigOptions {
   parts?: (at: { time: ReturnType<typeof fakeTime>; home: HomePath; slug: Slug }) => MessageChannelParts;
   /** The built-in memory over the receptionist's own file; none by default. */
   memory?: boolean;
+  /** Code looks for a free day before "does 2 PM work?" is answered, as in the running service. */
+  freeDay?: boolean;
   /** Ids are made with the install's own salt, as the running service does; a fixed one by default. */
   ownSalt?: boolean;
   /** The channel id the sessions are on; the scripted channel's by default. */
@@ -181,6 +184,12 @@ export async function textRig(opts: TextRigOptions = {}) {
         loadConfig: async () => config,
         llm: async () => model,
         ...(memory === undefined ? {} : { memory }),
+        ...(opts.freeDay
+          ? {
+              freeDay: (contactId: string, words: string) =>
+                freeDay(store, { contactId, words, salt, now: time.clock.now() }),
+            }
+          : {}),
         clock: time.clock,
         newId: () => `text-${++nextId}`,
         outcomeSink: outcomeSink as never,

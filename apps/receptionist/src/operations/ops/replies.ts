@@ -143,7 +143,11 @@ const showOutput = z.strictObject({
     })
     .nullable()
     .describe('who a mail draft kept in Cardea goes to, and its subject'),
-  unread: z.array(z.string()).describe('what could not be read or is not known, a sentence each'),
+  unread: z
+    .array(z.string())
+    .describe(
+      'what could not be read or is not known, and what does not fit about a date in the text, a sentence each',
+    ),
   yes: z
     .enum(YES_DOES)
     .nullable()

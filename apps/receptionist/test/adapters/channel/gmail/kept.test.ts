@@ -35,7 +35,7 @@ async function rig(mode: Autonomy, stopped = true, configure?: Parameters<typeof
     },
     answer: async () => {
       if (stopped) await left('out-1');
-      return { say: 'Tuesday works.', action: null };
+      return { say: 'That works.', action: null };
     },
   });
   onTestFinished(() => r.close());
@@ -86,7 +86,7 @@ it('is not in the mailbox, can be edited here, and a yes that names what is out 
     unread: [expect.stringContaining('Other mail with this person was not read')],
     yes: 'sends',
   });
-  expect(await r.edit('Wednesday works.')).toMatchObject({ ok: true });
+  expect(await r.edit('This works.')).toMatchObject({ ok: true });
   // A yes that has not seen it does not send it.
   expect(await r.approve()).toMatchObject({ ok: false, reason: expect.stringContaining('has no answer yet') });
   expect(r.fake.posted).toEqual([]);
@@ -95,8 +95,8 @@ it('is not in the mailbox, can be edited here, and a yes that names what is out 
   const [sent] = r.fake.posted;
   expect(sent?.threadId).toBe('thread1');
   expect(sent?.raw).toContain('In-Reply-To: <m1@example.com>');
-  expect(plain(sent?.raw)).toContain('Wednesday works.');
-  expect(r.asked.at(-1)).toContain('Wednesday works.');
+  expect(plain(sent?.raw)).toContain('This works.');
+  expect(r.asked.at(-1)).toContain('This works.');
   expect(r.fake.drafts).toEqual([]);
   // Who it was for is not kept once it is gone.
   expect(await r.held()).toMatchObject({ state: 'sent', keptMail: null });
@@ -289,3 +289,14 @@ it.each([
     expect(about()).toHaveLength(1);
   },
 );
+
+it('a draft changed in the mailbox to name a day leaves on a yes, and the operator is told that no calendar was asked', async () => {
+  const r = await rig('approve_before_send', false);
+  // The day is far ahead of the clock of this rig and fits its weekday.
+  r.fake.edited = { text: 'See you Tuesday 6 January 2026 at 2 PM.' };
+  expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
+  expect(r.fake.sent).toHaveLength(1);
+  expect(r.told).toEqual([
+    expect.stringMatching(/^The mail you changed in your mailbox.*has left\..*none is connected/),
+  ]);
+});

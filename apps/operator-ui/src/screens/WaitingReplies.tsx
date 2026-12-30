@@ -142,6 +142,8 @@ export function WaitingReplies() {
       if (res.kind === 'done') {
         setDetail({ ...detail, reply: res.data.reply, untrusted: { ...detail.untrusted, ...res.untrusted } });
         setNotice('Draft updated.');
+        // The reasons and the mark were about the words before: both are read again.
+        setReads((n) => n + 1);
       }
     } catch {
       setNotice('Could not save edit.');
