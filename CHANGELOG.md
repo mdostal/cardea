@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Find out how many installs, calls and meetings a Raspberry Pi carries: `node scripts/load-test.mjs` tries it at night with stand-in callers and stops at once when a real call comes in (tried on a desktop computer only: not proven live).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
