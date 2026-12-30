@@ -1,0 +1,17 @@
+id: s42-ways-in
+epic: cardea-s42-own-note-taker
+title: "Each meeting says which way in is used and what it can do"
+status: pending
+ticket: PANT-4299
+complexity: medium
+methodology: bdd
+depends_on: ["s42-dial-in"]
+description: "On the Meetings page and in the notices: browser, phone, feed or this computer, and whether it hears, speaks and knows names."
+acceptance_criteria:
+- "Given a planned meeting, then its way in is shown with hear, speak and names, and why no better one is used."
+- "Given no way in, then the page says what would give one: a number in the invitation, or Start a meeting on this computer."
+- "Given it is held in a lobby or refused, then the operator is told at once that the organiser has to let it in, and Cardea neither disguises itself nor tries again and again."
+- "Given an API or MCP client, then it reads the same."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

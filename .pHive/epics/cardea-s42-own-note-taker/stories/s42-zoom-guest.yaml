@@ -1,7 +1,8 @@
 id: s42-zoom-guest
 epic: cardea-s42-own-note-taker
 title: "Into Zoom as a guest, in Cardea's own browser"
-status: pending
+status: dropped
+reason: "The page's robot check is not worked around, and since 2 March 2026 Zoom requires that an app joining somebody else's meeting is authorised. Replaced by s42-dial-in and s42-zoom-feed."
 ticket: PANT-4266
 complexity: high
 methodology: bdd
