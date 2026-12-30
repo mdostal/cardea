@@ -1,6 +1,7 @@
 // PANT-4311 (s45-order): each meeting service has its own order of the ways in. What the operator reads and changes, and
 // what a real install then does with it: the whole service over scripted joiners. Invented links only.
 import { afterEach, describe, expect, it } from 'vitest';
+import { noteTry } from '../../src/meetings/way-claims.js';
 import { RECOMMENDED_ORDERS } from '../../src/settings/schema.js';
 import { readSettings } from '../../src/settings/service.js';
 import { CHAT } from '../channels/harness.js';
@@ -158,6 +159,69 @@ describe('the order of the ways into the meetings of each service (PANT-4311)', 
     await expect.poll(() => told().length).toBe(1);
   });
 
+  it('a planned meeting says how it is gone into, what is possible there and why nothing earlier is used', async () => {
+    const { home } = await rig({ newOrders: true });
+    const row = async (id: string) => {
+      const all = (await home.api('meetings.list', { slug: SLUG })).body.data.meetings;
+      const one = (await home.api('meetings.show', { slug: SLUG, id })).body.data.meeting;
+      const viaMcp = said(await home.mcp.callTool('meetings.show', { slug: SLUG, id }));
+      const { goes_in } = all.find((each: { id: string }) => each.id === id);
+      expect(one.goes_in).toEqual(goes_in);
+      expect(viaMcp.data.meeting.goes_in).toEqual(goes_in);
+      return goes_in;
+    };
+    const id = await home.hold({ target: { link: LINK } });
+    const none = await row(id);
+    expect(none).toMatchObject({ way: null, hears: false, speaks: false, names: false });
+    expect(none.helps.join()).toMatch(/phone number.*Start a meeting/);
+
+    await home.addJoiner(SPARE_JOINER);
+    expect(await row(id)).toMatchObject({
+      way: 'hosted',
+      hears: true,
+      speaks: true,
+      names: true,
+      passed: [{ way: 'dial_in', says: 'nothing is set up for it' }],
+      helps: [],
+    });
+  });
+
+  it('at the door: the operator is told at once, one time, and every surface says it', async () => {
+    const chat = newProbe();
+    const { home, open } = await rig({ adapters: [textChannel(CHAT, chat)] });
+    await home.must(['channels', 'connect', SLUG, CHAT], person);
+    await home.addJoiner();
+    home.link.script({ state: 'hold', waiting: true });
+    const live = await open();
+    await live.join();
+    await expect.poll(async () => (await live.show()).goes_in.at_door).toBe(true);
+    expect((await live.show()).goes_in).toMatchObject({
+      way: 'browser',
+      says: expect.stringContaining('has to let it in'),
+    });
+    const told = () => chat.notices.filter(({ text }) => text.includes('Only its organiser can let me in'));
+    await expect.poll(() => told().length).toBe(1);
+    home.link.admit();
+    await expect.poll(async () => (await live.show()).state).toBe('in_meeting');
+    expect((await live.show()).goes_in).toMatchObject({ way: 'browser', at_door: false });
+    expect(home.link.joinCalls).toBe(1);
+  });
+
+  it('a locked meeting: told once what the organiser has to do, and not tried again', async () => {
+    const chat = newProbe();
+    const { home, open } = await rig({ adapters: [textChannel(CHAT, chat)] });
+    await home.must(['channels', 'connect', SLUG, CHAT], person);
+    await home.addJoiner();
+    home.link.script({ state: 'refused', reason: 'locked' });
+    const live = await open();
+    await live.join();
+    await expect.poll(async () => (await live.show()).state).toBe('failed');
+    expect((await live.show()).fix).toContain('unlock');
+    expect((await live.show()).goes_in).toBeNull();
+    await expect.poll(() => chat.notices.filter(({ text }) => text.includes('has to unlock it')).length).toBe(1);
+    expect(home.link.joinCalls).toBe(1);
+  });
+
   it("a person's no: no other way goes in, and no transcript is looked for", async () => {
     const { home, open } = await rig();
     await home.addJoiner();
@@ -191,6 +255,35 @@ describe('the order of the ways into the meetings of each service (PANT-4311)', 
     expect(home.link.joinCalls).toBe(0);
     await set('meetings.stance', 'notes');
     expect(await row()).toMatchObject({ skipped_because: null });
+  });
+
+  it.each([false, true])('a restart at the door shows how it is now, not how it was: waiting %s', async (waiting) => {
+    const { home, open } = await rig();
+    await home.addJoiner();
+    await home.addJoiner(SPARE_JOINER);
+    const id = await home.hold({ startsAt: new Date(Date.now() - 5 * 60_000).toISOString(), target: { link: LINK } });
+    // It was killed at the door of the second way, after the first one had failed.
+    const past = Date.now() - 2 * 60_000;
+    await home.withStore(async (meetings, store) => {
+      await meetings.move(id, 'scheduled', { reason: 'operator' });
+      await meetings.move(id, 'joining', { joinerId: LINK_JOINER });
+      await store.run("insert into meeting_runs (meeting_id, purpose, updated_at) values (?, 'conversation', ?)", [
+        id,
+        new Date(past).toISOString(),
+      ]);
+      await noteTry(store, id, { way: 'dial_in', came: 'not_set_up' }, past);
+      await noteTry(store, id, { way: SPARE_JOINER, came: 'provider_error' }, past);
+      await noteTry(store, id, { way: LINK_JOINER, came: 'waiting' }, past);
+    });
+    home.link.script({ state: 'hold', waiting });
+    const live = await open();
+    await expect.poll(() => home.link.joinCalls).toBe(1);
+    const row = async () => (await live.service.call('meetings.show', { slug: SLUG, id })).body.data.meeting.goes_in;
+    await expect.poll(async () => (await row()).at_door).toBe(waiting);
+    expect(await row()).toMatchObject({
+      way: 'browser',
+      passed: [{ way: 'dial_in', says: 'nothing is set up for it' }],
+    });
   });
 
   it('a restart while a way is live: the old one is told to go before another one starts', async () => {

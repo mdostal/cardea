@@ -84,7 +84,8 @@ export function joinerSignal(
 }
 
 const SIGNAL_TEXT: Readonly<Record<FallbackSignal, (slug: string, id: string) => string>> = Object.freeze({
-  not_admitted: (slug, id) => `${slug} was not let into meeting ${id}.`,
+  not_admitted: (slug, id) =>
+    `${slug} was not let into meeting ${id}. Only the organiser can let it in, and it does not try again.`,
   removed: (slug, id) => `${slug} was removed from meeting ${id}.`,
   ended_early: (slug, id) => `Meeting ${id} ended for ${slug} before its calendar end.`,
   dropped: (slug, id) => `${slug} lost its connection to meeting ${id} and could not get back in.`,

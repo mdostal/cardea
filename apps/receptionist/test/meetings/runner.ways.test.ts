@@ -106,7 +106,7 @@ describe('the ways into a meeting (PANT-4311)', () => {
     await expect.poll(() => t.states()).toContain('waiting');
     t.rig.clock.elapse(60_000);
     await t.inside(1);
-    expect(t.tried.map((one) => one.came)).toEqual(['waited_out', 'waited_out', 'joined']);
+    expect(t.tried.map((one) => one.came)).toEqual(['waiting', 'waited_out', 'waited_out', 'joined']);
     await t.run.leave('operator');
     const signedOut = ways([[{ state: 'refused', reason: 'sign_in_required' }], [JOINED]]);
     await signedOut.inside(1);

@@ -804,6 +804,8 @@ export interface MeetingRow {
   reason: string | null;
   platform: string;
   way_in: 'link' | 'dial_in' | 'both' | 'none';
+  /** How it gets in and what it can do there (PANT-4299); absent from an older server. */
+  goes_in?: MeetingGoesIn | null;
   /** The joiner that was tried last, by its adapter id. */
   joiner: string | null;
   /** Planned, may be called, and not yet given the last call of the phone account; absent from an older server. */
@@ -910,6 +912,18 @@ export interface MeetingRecord extends MeetingRow {
   nothing_more?: string | null;
 }
 
+/** The way into one meeting, in the server's fixed words. `way` is null where there is none. */
+export interface MeetingGoesIn {
+  way: MeetingWay | null;
+  says: string;
+  hears: boolean;
+  speaks: boolean;
+  names: boolean;
+  at_door: boolean;
+  passed: { way: MeetingWay; says: string }[];
+  helps: string[];
+}
+
 export type MeetingWay = 'browser' | 'dial_in' | 'hosted' | 'feed' | 'this_computer' | 'afterwards';
 export type MeetingServiceId = 'google_meet' | 'zoom' | 'teams' | 'webex';
 
@@ -944,6 +958,8 @@ export interface ServiceTranscriptStatus {
   lines: number | null;
   call_id: string | null;
   can_ask: boolean;
+  /** Whether the service can be asked to write one by itself (PANT-4313). */
+  can_switch: boolean;
 }
 
 export interface MeetingRef {
@@ -2361,6 +2377,10 @@ export interface Operations {
   'meetings.ways': { input: { slug: string }; output: { receptionist: string; services: ServiceWaysRow[] } };
   'meetings.transcript.status': { input: MeetingRef; output: ServiceTranscriptStatus };
   'meetings.transcript.fetch': { input: MeetingRef; output: ServiceTranscriptStatus };
+  'meetings.transcript.auto': {
+    input: MeetingRef & { state: 'on' | 'off' };
+    output: { receptionist: string; meeting: string; state: 'on' | 'off'; says: string };
+  };
   'meetings.cover': {
     input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
     output: { cover: CoverView; changed: boolean };

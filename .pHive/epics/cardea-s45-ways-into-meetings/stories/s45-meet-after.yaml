@@ -1,8 +1,15 @@
 id: s45-meet-after
 epic: cardea-s45-ways-into-meetings
 title: "Google Meet's transcript, after the meeting"
-status: pending
+status: done
 ticket: PANT-4313
+proof:
+- apps/receptionist/test/adapters/meeting-transcript/google-meet.test.ts
+- apps/receptionist/test/conformance/meeting-transcript.test.ts
+- apps/receptionist/test/control/ui/google-install.test.ts
+- apps/receptionist/test/operations/meetings-transcript.test.ts
+- apps/operator-ui/test/screens/google-connect.test.tsx
+- docs/live-checks.yaml
 complexity: medium
 methodology: bdd
 depends_on: ["s45-after"]

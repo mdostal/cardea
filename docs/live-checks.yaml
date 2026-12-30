@@ -1217,6 +1217,21 @@ checks:
     evidence: null
     claims:
       - its own order of ways in
+  - id: google-meet-own-transcript
+    tickets: [PANT-4313]
+    where: docs/meetings.md (Google Meet's own transcript); apps/receptionist/test/adapters/meeting-transcript/google-meet.test.ts (a fake Google only)
+    title: Google Meet's own transcript of a real meeting
+    criterion: >-
+      In a meeting of our own in a paid Workspace account: the right to read meetings is given on the Google card and the
+      calendar goes on reading and booking; a no at Google first changes nothing. Google is asked to write a transcript by
+      itself, and its answer is written down word for word: whether the plan has it, and with which status and reason
+      Google says no. Two people talk, one of them by phone. Afterwards the lines are in the call with the names Google
+      gives and the right times. The same room is used twice that day, and only the right meeting is taken.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Google Meet's own transcript, for a meeting
   - id: mail-read-before-sending
     tickets: [PANT-4341]
     where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)

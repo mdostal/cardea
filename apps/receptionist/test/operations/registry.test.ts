@@ -20,6 +20,9 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * the field); the token itself is never in the output.
  */
 const NOT_SECRET: Record<string, readonly string[]> = {
+  // The ways into a meeting that are passed over (PANT-4299).
+  'meetings.list': ['passed'],
+  'meetings.show': ['passed'],
   // The commands that ask for a role's missing keys at a terminal (PANT-3395), never a value.
   init: ['key_commands'],
   setup: ['key_commands'],

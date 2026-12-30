@@ -184,13 +184,11 @@ export async function continueCall(
   return { callId, eventsAfter: Math.max(0, seqs?.high ?? 0) };
 }
 
-/** The notes are of the whole meeting: what was written of its first part is written again. */
+/** The notes are of the whole meeting: what was written of its first part is written again, and stays until then. */
 async function notesAgain(tx: Store, callId: string, turns: readonly StoredTurn[]): Promise<void> {
   if (!turns.some((turn) => turn.role === 'party')) return;
-  await tx.run('delete from call_action_items where call_id = ?', [callId]);
   await tx.run(
-    `insert into call_notes (call_id) values (?)
-       on conflict (call_id) do update set state = 'waiting', result = null, failures = 0`,
+    `insert into call_notes (call_id) values (?) on conflict (call_id) do update set state = 'waiting', failures = 0`,
     [callId],
   );
 }

@@ -17,6 +17,7 @@ import { confirmation } from '../../meetings/call-tools.js';
 import { joinFixOf } from '../../meetings/join-fixes.js';
 import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
+import type { WayIn } from '../../meetings/way-in.js';
 import {
   HAND_JOIN_MAX,
   type HandWay,
@@ -74,6 +75,24 @@ const meetingFields = {
   fix: z.string().nullable(),
   platform: MeetingPlatformSchema,
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
+  /** How it gets in and what it can do there (PANT-4299); null once it is over, or where nothing goes in any more. */
+  goes_in: z
+    .strictObject({
+      /** Null: this receptionist has no way into it. */
+      way: z.enum(WAY_KINDS).nullable(),
+      says: z.string(),
+      hears: z.boolean(),
+      speaks: z.boolean(),
+      /** It knows who said what. */
+      names: z.boolean(),
+      /** It waits to be let in now. */
+      at_door: z.boolean(),
+      /** The ways before it in the order, and why each is not used. */
+      passed: z.array(z.strictObject({ way: z.enum(WAY_KINDS), says: z.string() })),
+      /** What would give it a way in, or a better one. */
+      helps: z.array(z.string()),
+    })
+    .nullable(),
   /** The joiner that was tried last. */
   joiner: z.string().nullable(),
   /** It is planned, may be called, and was not given the last call of the phone account yet. */
@@ -118,8 +137,32 @@ const lastCallsOf = async (
 ): Promise<ReadonlySet<string>> =>
   (await meetingsOf(ctx).canTakeLastCall?.(ctx.home, slug, meetings)) ?? new Set<string>();
 
+const goesIn = (found: WayIn | undefined) => {
+  if (found === undefined) return null;
+  const { atDoor, ...rest } = found;
+  return { ...rest, at_door: atDoor };
+};
+
+interface RowFacts {
+  missing: readonly MissingPiece[];
+  lastCalls: ReadonlySet<string>;
+  ways: ReadonlyMap<string, WayIn>;
+}
+
+/** What a row says beside what is stored of the meeting. */
+const factsOf = async (
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+  meetings: readonly StoredMeeting[],
+): Promise<RowFacts> => ({
+  missing: await missingFor(ctx, slug, meetings),
+  lastCalls: await lastCallsOf(ctx, slug, meetings),
+  ways: (await meetingsOf(ctx).waysIn?.(ctx.home, slug, meetings)) ?? new Map(),
+});
+
 const row =
-  (slug: string, missing: readonly MissingPiece[], lastCalls: ReadonlySet<string>) => (meeting: StoredMeeting) => ({
+  (slug: string, { missing, lastCalls, ways }: RowFacts) =>
+  (meeting: StoredMeeting) => ({
     id: meeting.id,
     origin: meeting.origin,
     starts_at: meeting.startsAt,
@@ -129,6 +172,7 @@ const row =
     fix: joinFixOf(meeting.reason, slug),
     platform: meeting.platform,
     way_in: meeting.wayIn,
+    goes_in: goesIn(ways.get(meeting.id)),
     joiner: meeting.joinerId,
     can_take_last_call: lastCalls.has(meeting.id),
     missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
@@ -143,7 +187,7 @@ const listOutput = z.strictObject({ meetings: z.array(z.strictObject(meetingFiel
 export const meetingsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'meetings.list',
   description:
-    "List a receptionist's meetings, the latest start first: what is coming up, held for you, in progress, joined, missed or skipped, and why. Title and organiser come back under untrusted.",
+    "List a receptionist's meetings, the latest start first: what is coming up, held for you, in progress, joined, missed or skipped, and why, and for each one ahead the way it gets in and what it can do there. Title and organiser come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -152,9 +196,7 @@ export const meetingsListOperation: Operation<typeof listInput, typeof listOutpu
   mutates: false,
   async handler(ctx, { slug, limit }) {
     const meetings = await meetingsOf(ctx).list(ctx.home, slug, limit);
-    return {
-      meetings: meetings.map(row(slug, await missingFor(ctx, slug, meetings), await lastCallsOf(ctx, slug, meetings))),
-    };
+    return { meetings: meetings.map(row(slug, await factsOf(ctx, slug, meetings))) };
   },
 };
 
@@ -197,12 +239,11 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);
     if (found === undefined) throw noSuchMeeting(slug);
     const { meeting, history, target, lastCall, tries, objection } = found;
-    const missing = await missingFor(ctx, slug, [meeting]);
     const records = await ctx.services.callRecords?.(ctx.home, slug);
     const call_id = (await records?.callOfMeeting?.(id)) ?? null;
     return {
       meeting: {
-        ...row(slug, missing, await lastCallsOf(ctx, slug, [meeting]))(meeting),
+        ...row(slug, await factsOf(ctx, slug, [meeting]))(meeting),
         ...maskedWay(meeting.platform, target),
         last_call: lastCall,
         call_id,

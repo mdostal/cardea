@@ -224,6 +224,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0096',
       '0097',
       '0098',
+      '0103',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
@@ -248,7 +249,7 @@ describe('migrations (B2.1, B2.4)', () => {
       const versions = await (await stores.get(s)).all<{ version: string }>(
         'select version from schema_migrations order by version',
       );
-      expect(versions.map((v) => v.version)).toEqual([...shipped, '0099']);
+      expect(versions.map((v) => v.version)).toEqual([...shipped, '0099'].sort());
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
     expect(
