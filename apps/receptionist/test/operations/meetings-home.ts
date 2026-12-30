@@ -13,6 +13,7 @@ import { createOperatorServer } from '../../src/http/operator.js';
 import { buildJoinerKinds, type JoinerKinds } from '../../src/meetings/joiners.js';
 import { createMeetingStore, type MeetingOccurrence, type MeetingStore } from '../../src/meetings/store.js';
 import { operations } from '../../src/operations/index.js';
+import { readSettings, writeSettings } from '../../src/settings/service.js';
 import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { hold, occurrence } from '../meetings/store-rig.js';
@@ -89,12 +90,15 @@ export interface MeetingsHomeOptions extends FakeInstallOptions {
   linkSound?: boolean;
   /** The joiners of this build are ways in too, beside the test ones. */
   realJoiners?: boolean;
+  /** Its services keep the orders a new receptionist gets; else it is one from before there were any (PANT-4311). */
+  newOrders?: boolean;
 }
 
 export async function meetingsHome({
   linkRecords = false,
   linkSound = false,
   realJoiners = false,
+  newOrders = false,
   ...opts
 }: MeetingsHomeOptions = {}) {
   const link = scriptedJoiner({ id: LINK_JOINER, records: linkRecords, sound: linkSound });
@@ -147,6 +151,14 @@ export async function meetingsHome({
       await file.close();
     }
   };
+
+  for (const name of newOrders ? [] : [SLUG, OTHER_SLUG]) {
+    await withStore(async (_meetings, store) => {
+      const { document } = await readSettings(store);
+      const { orders: _new, ...meetings } = document.meetings ?? {};
+      await writeSettings(store, { ...document, meetings });
+    }, name);
+  }
 
   return {
     ...install,

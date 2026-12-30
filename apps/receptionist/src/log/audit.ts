@@ -447,6 +447,19 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
+  // The order for one service, and the services notes are taken in (PANT-4311); `not_chosen` where nobody chose.
+  [
+    /^meetings\.orders\.(google_meet|zoom|teams|webex)$/,
+    z
+      .string()
+      .regex(
+        /^(not_chosen|(browser|dial_in|hosted|feed|this_computer|afterwards)(,(browser|dial_in|hosted|feed|this_computer|afterwards)){0,5})$/,
+      ),
+  ],
+  [
+    /^meetings\.notes_services$/,
+    z.string().regex(/^(none|not_chosen|(google_meet|zoom|teams|webex)(,(google_meet|zoom|teams|webex)){0,3})$/),
+  ],
   // Whether it may call a meeting's phone number: not chosen until the operator says.
   [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   // How long a past meeting stays: days, or no period chosen (PANT-4255).

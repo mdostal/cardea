@@ -213,6 +213,8 @@ export interface MeetingStore extends MeetingStorePort {
    */
   closeAbandoned(
     goesOn?: (tx: Store, meeting: StoredMeeting, target: MeetingTarget | undefined) => Promise<boolean>,
+    /** Meetings another Cardea on the same data is in now: they are not abandoned (PANT-4311). */
+    elsewhere?: ReadonlySet<string>,
   ): Promise<StoredMeeting[]>;
   /**
    * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
@@ -516,13 +518,14 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         return toMeeting(row);
       }),
 
-    closeAbandoned: (goesOn) =>
+    closeAbandoned: (goesOn, elsewhere) =>
       db.transaction(async (tx) => {
         const rows = await tx.all<Row>(
           `select ${COLUMNS} from meetings where state in ('joining', 'in_meeting') order by starts_at, id`,
         );
         const closed: StoredMeeting[] = [];
         for (const row of rows) {
+          if (elsewhere?.has(row.id) === true) continue;
           const again = (await goesOn?.(tx, toMeeting(row), await readTarget(tx, row.id))) === true;
           closed.push(await moveIn(tx, row.id, again ? 'joining' : 'failed', { reason: 'lost' }));
         }
@@ -561,4 +564,5 @@ export async function deleteMeetings(db: Store, ids: readonly string[]): Promise
 /** Deletes every stored link and digit string: for the copy a backup makes. */
 export async function deleteAllTargets(db: Store): Promise<void> {
   await db.run('delete from meeting_targets');
+  await db.run('update meeting_transcripts set link = null');
 }

@@ -9,6 +9,7 @@ import { MEET_BROWSER_ID } from '../adapters/index.js';
 import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
+import type { MeetingPlatform } from '../contracts/meeting.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
@@ -324,10 +325,12 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     canTakeLastCall: (home, slug, listed) =>
       reading(home, slug, async (_meetings, store) => {
         const { document } = await readSettings(store);
-        const ways = usableWays(document, kinds);
+        const waysOf = (platform: MeetingPlatform) => usableWays(document, kinds, platform);
         const can = new Set<string>();
-        if (document.adapters.channel?.id !== PLIVO || !ways.dialIn || ways.dialInOff) return can;
+        if (document.adapters.channel?.id !== PLIVO || !usableWays(document, kinds).dialIn) return can;
         for (const { id, state, wayIn, platform } of listed) {
+          const ways = waysOf(platform);
+          if (!ways.dialIn) continue;
           // Google Meet is called only where no browser joins it.
           const called = wayIn === 'dial_in' || (wayIn === 'both' && !(platform === 'google_meet' && ways.link));
           if (state === 'scheduled' && called && !(await lastCallAllowed(store, id))) can.add(id);
@@ -352,7 +355,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           const way = { platform: meeting.platform, ...(await meetings.target(id)) };
           if (
             lastCall &&
-            !(document.adapters.channel?.id === PLIVO && way.dialIn && usableWays(document, kinds).dialIn)
+            !(
+              document.adapters.channel?.id === PLIVO &&
+              way.dialIn &&
+              usableWays(document, kinds, meeting.platform).dialIn
+            )
           )
             throw new MeetingRefusal(NO_CALL_TO_TAKE);
           if (meeting.state === 'scheduled') {
@@ -367,7 +374,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             // Read in the same transaction, so two approvals cannot both take the last place of a day.
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
-            assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
+            assertJoinable({ ...times, way }, document, usableWays(document, kinds, meeting.platform), day, now());
             if (lastCall) await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });

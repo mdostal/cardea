@@ -18,6 +18,7 @@ import type {
 } from '../../../contracts/meeting.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { knockDialog } from './admission.js';
+import { closeOldChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
@@ -702,6 +703,9 @@ export function googleMeet(
     },
     async leave(id: string, reason?: LeaveReason) {
       if (active?.id === id) await active.close(reason === 'asked_to_end');
+      // A service that stopped without warning left this one: its Chrome may still be in there (PANT-4311).
+      else if (active === undefined && reason === 'lost' && !(await closeOldChrome(dir)))
+        throw new Error('the Chrome of an earlier run is still open');
     },
     async dispose() {
       await active?.close();

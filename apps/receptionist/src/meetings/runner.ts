@@ -575,7 +575,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const reason: LeaveReason =
               result.state === 'stopped' && !(dropped && waitedOut)
                 ? result.reason
-                : isPersonsNo(result.reason)
+                : isPersonsNo(result.reason) && !(dropped && free === 'no')
                   ? 'not_admitted'
                   : 'lost';
             publish('left', { joinerId: entry.id, reason });

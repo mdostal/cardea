@@ -165,7 +165,7 @@ export function occurrenceOf(
       startsAt: Date.parse(event.start),
       endsAt: Date.parse(event.end),
       wayIn: reason === 'number_not_allowed' ? reason : rules.wayIn({ platform, ...target }),
-      ...(rules.takesLastCall(target) ? { takesLastCall: true } : {}),
+      ...(rules.takesLastCall({ platform, ...target }) ? { takesLastCall: true } : {}),
       cancelled: event.status === 'cancelled',
     },
   };

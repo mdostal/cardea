@@ -59,10 +59,13 @@ export async function storeUnfinished(
   store: ReceptionistStore,
   warn: (error: unknown, message: string) => void,
   recordings?: LocalRecordings,
+  /** Meetings another Cardea on the same data is in now: their words are still being written there (PANT-4311). */
+  elsewhere?: ReadonlySet<string>,
 ): Promise<Map<string, string>> {
   const calls = new Map<string, string>();
   const rows = await store.all<LiveRow>('select * from meeting_live order by started_at, rowid');
   for (const row of rows) {
+    if (elsewhere?.has(row.meeting_id) === true) continue;
     try {
       const lines = await store.all<LineRow>(
         'select idx, role, text, speaker, at_ms from meeting_live_lines where call_id = ? order by idx',
