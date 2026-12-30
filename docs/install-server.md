@@ -110,7 +110,7 @@ Below it stand how many more idle installs fit, what one meeting takes (memory, 
 - Whose load it was. When other programs kept the processor more than 20% busy before the test, it says so; run it again when the machine is quiet.
 - Real providers answer slower or faster than 500 ms, and the internet connection is not tested.
 - A meeting is Chrome with the camera picture and a connection to itself. It is not joined to Google Meet, and Cardea is not talking in it.
-- `build-call` compiles a copy of the program over and over; the download of an update is not in it. `backup-call` repeats the backup of a small throwaway install, so a large one writes more. Both parts are judged by the call, not by how busy the processor and disk were.
+- `build-call` compiles a copy of the program over and over; the download of an update is not in it. A release brings its compiled program and no compiler, so there this part says "not run": its updates compile nothing on the device. `backup-call` repeats the backup of a small throwaway install, so a large one writes more. Both parts are judged by the call, not by how busy the processor and disk were.
 - To test the disk your homes are on, name a folder there with `--work`.
 
 It ends with 0 when all parts ran, 1 when one went wrong, 2 when it refused to start, 3 when it stopped by itself, and 130 after Ctrl-C.
