@@ -314,7 +314,7 @@ describe('Install Cardea.app run-install', () => {
     expect(existsSync(cwd as string)).toBe(false);
     const log = readFileSync(join(a.home, 'Library', 'Logs', 'Cardea', 'install.log'), 'utf8');
     expect(log).toContain('== Install Cardea 1.2.3');
-    expect(log).toContain('building Cardea');
+    expect(log).toContain('making Cardea ready');
     expect(status.log).toBe(join(a.home, 'Library', 'Logs', 'Cardea', 'install.log'));
   });
 
@@ -394,7 +394,7 @@ describe('Install Cardea.app run-install', () => {
     writeFileSync(
       join(a.res, 'install'),
       `
-      echo 'cardea install: building Cardea'
+      echo 'cardea install: making Cardea ready'
       sleep 8 &
       child=$!
       trap 'wait "$child"; exit 143' TERM
