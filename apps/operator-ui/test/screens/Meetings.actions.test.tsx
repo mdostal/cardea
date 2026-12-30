@@ -57,14 +57,13 @@ describe('J3.113 deciding about a held meeting', () => {
   it('lets a planned meeting that is called take the last phone call, and offers it for no other', async () => {
     const planned = { state: 'scheduled', reason: null } as const;
     const server = meetingsServer([
-      meeting('m-1', 30, { ...planned, way_in: 'dial_in' }),
-      meeting('m-2', 60, { ...planned, way_in: 'link' }),
-      meeting('m-3', 90, { ...planned, way_in: 'both', platform: 'google_meet' }),
+      meeting('m-1', 30, { ...planned, way_in: 'dial_in', can_take_last_call: true }),
+      // A Twilio line, one that was given it before, or calling not allowed: the server says that it cannot.
+      meeting('m-2', 60, { ...planned, way_in: 'dial_in', can_take_last_call: false }),
     ]);
     await renderMeetings(server);
     const button = 'Let it take my last phone call';
     expect(within(card('m-2')).queryByRole('button', { name: button })).toBeNull();
-    expect(within(card('m-3')).queryByRole('button', { name: button })).toBeNull();
     await userEvent.click(pressed('m-1', button));
     const text = await answer('Let this meeting take your last phone call?', 'Allow it');
     expect(actions(server)).toEqual([
@@ -72,6 +71,17 @@ describe('J3.113 deciding about a held meeting', () => {
     ]);
     expect(await screen.findByText('Allowed: this meeting may take your last phone call.')).toBeTruthy();
     expect(server.lastCall).toEqual(['m-1']);
+  });
+
+  it('approving one that waits for the last call says what callers get, and allows exactly that', async () => {
+    const server = meetingsServer([meeting('m-1', 30, { reason: 'no_line_free', way_in: 'dial_in' })]);
+    await renderMeetings(server);
+    await userEvent.click(pressed('m-1', 'Approve'));
+    const sheet = await screen.findByRole('alertdialog', { name: 'Let Cardea join this meeting?' });
+    expect(sheet.textContent).toContain('gets no ring');
+    await answer('Let Cardea join this meeting?', 'Approve');
+    await waitFor(() => expect(actions(server)).toHaveLength(1));
+    expect(actions(server)[0]?.input).toMatchObject({ id: 'm-1', last_call: true });
   });
 
   it('leaves the meeting it is in, and reads the calendar when asked', async () => {

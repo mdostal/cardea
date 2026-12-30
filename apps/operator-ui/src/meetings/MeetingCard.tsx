@@ -55,13 +55,6 @@ const ACTS: Partial<Record<MeetingRow['state'], readonly MeetingAct[]>> = {
   in_meeting: ['open', 'hand_over', 'leave'],
 };
 
-/**
- * A meeting that is planned and may be called by its number: the operator can let it take the last call their phone
- * account holds, before it starts (PANT-4256). Google Meet is joined in the browser.
- */
-const mayTakeLastCall = ({ state, way_in, platform }: MeetingRow): boolean =>
-  state === 'scheduled' && (way_in === 'dial_in' || way_in === 'both') && platform !== 'google_meet';
-
 /** Where cover for me can still be set: a meeting still to come or under way (s19). */
 const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
@@ -162,7 +155,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
   const missedButOn = stillRunning(meeting, now);
   const acts = missedButOn
     ? (['join_by_hand'] as const)
-    : [...(ACTS[meeting.state] ?? []), ...(mayTakeLastCall(meeting) ? (['last_call'] as const) : [])];
+    : [...(ACTS[meeting.state] ?? []), ...(meeting.can_take_last_call ? (['last_call'] as const) : [])];
   return (
     <li className="meeting" data-meeting={meeting.id} data-state={meeting.state} aria-labelledby={title}>
       <p className="meeting-h" id={title}>

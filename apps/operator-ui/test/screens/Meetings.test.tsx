@@ -10,7 +10,7 @@ describe('J3.111 the Meetings screen', () => {
       [
         meeting('m-later', 600, { state: 'scheduled', reason: 'trusted_organiser', platform: 'teams' }),
         meeting('m-held-2', 300, { reason: 'daily_cap', platform: 'webex', way_in: 'both' }),
-        meeting('m-soon', 120, { state: 'scheduled', reason: 'operator', way_in: 'dial_in' }),
+        meeting('m-soon', 120, { state: 'scheduled', reason: 'operator', way_in: 'dial_in', can_take_last_call: true }),
         meeting('m-held-1', 25, { reason: 'unknown_organiser', platform: 'google_meet' }),
         meeting('m-in', -5, { state: 'in_meeting', joiner: 'channel.meet-browser' }),
         meeting('m-join', -1, { state: 'joining', joiner: 'channel.phone-twilio', way_in: 'dial_in' }),

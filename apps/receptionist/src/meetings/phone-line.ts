@@ -78,6 +78,14 @@ export const openCalls = async (db: Store): Promise<string[]> =>
     ({ call_id }) => call_id,
   );
 
+/** The meetings an earlier run of the service had called. */
+export const calledMeetings = async (db: Store): Promise<Set<string>> =>
+  new Set(
+    (await db.all<{ meeting_id: string }>('select distinct meeting_id from meeting_phone_calls')).map(
+      ({ meeting_id }) => meeting_id,
+    ),
+  );
+
 export async function forgetCall(db: Store, callId: string): Promise<void> {
   await db.run('delete from meeting_phone_calls where call_id = ?', [callId]);
 }

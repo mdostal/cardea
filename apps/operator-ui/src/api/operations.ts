@@ -796,6 +796,8 @@ export interface MeetingRow {
   way_in: 'link' | 'dial_in' | 'both' | 'none';
   /** The joiner that was tried last, by its adapter id. */
   joiner: string | null;
+  /** Planned, may be called, and not yet given the last call of the phone account; absent from an older server. */
+  can_take_last_call?: boolean;
   /** What the receptionist still lacks for this meeting; absent from a server of an older version. */
   missing?: readonly { piece: string; says: string; fix: string }[];
   title?: string | null;

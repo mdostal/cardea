@@ -168,6 +168,8 @@ export interface MeetingRunnerDeps {
   keepSound?: boolean;
   /** The operator allowed this meeting the phone account's last call (PANT-4256). */
   lastCall?: boolean;
+  /** It was in this meeting before the service was cut off: by phone it may come back to an empty room. */
+  cameBack?: boolean;
   /** Told the phone company's id of each call into the meeting. */
   onCall?: (meetingId: string, callId: string) => void;
   /** Everybody there has been told what is kept. */
@@ -1204,7 +1206,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             {
               joinedAt: stayedFrom,
               ...(uncounted ? { uncounted } : {}),
-              ...(rejoined > 0 && !heard ? { unheardSince: joinedAt } : {}),
+              ...((rejoined > 0 || deps.cameBack === true) && !heard ? { unheardSince: joinedAt } : {}),
               maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),

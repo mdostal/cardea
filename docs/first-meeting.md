@@ -90,7 +90,7 @@ A meeting with only a link needs another way in. Both are off until you add them
 | `skipped`, `no_way_in` | The invitation has no number, and no way in by link is set up. |
 | `skipped`, `number_not_allowed` | Its number is in another country than yours: `cardea settings set studio meetings.dial_in.allowed_countries GB,US` |
 | `skipped`, `dial_in_off` | Calling meetings is not allowed yet: `cardea settings set studio meetings.dial_in.allowed true` |
-| `held`, `no_line_free` | The meeting would take the last call your phone account holds. Approve it, or [tell Cardea how many it holds](meetings.md#your-phone-line-while-it-is-in-a-meeting). |
+| `held`, `no_line_free` | The meeting would take the last call your phone account holds. Approve it with `--last-call`, or on the Meetings page, or [tell Cardea how many it holds](meetings.md#your-phone-line-while-it-is-in-a-meeting). |
 | `missed` | It started before anybody approved it, or while `cardea start` was not running. |
 | `failed` | [The tables in meetings.md](meetings.md#joining-by-phone) say what each reason means. |
 

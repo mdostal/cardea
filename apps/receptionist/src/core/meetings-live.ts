@@ -82,6 +82,7 @@ import { organisedByAccount } from '../meetings/people.js';
 import {
   allowLastCall,
   askedText,
+  calledMeetings,
   clearCalls,
   forgetCall,
   lastCallAllowed,
@@ -385,7 +386,7 @@ interface Entering {
   notes?: boolean;
   feedback?: string;
   /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
-  again?: Pick<Resumed, 'continues' | 'silenced'>;
+  again?: Pick<Resumed, 'continues' | 'silenced' | 'heldCall'>;
   /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
   maxMinutes?: number;
 }
@@ -1025,7 +1026,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           },
           ...(recorder === undefined ? {} : { recorder }),
           // By phone a quiet meeting is no reason to go; the runner's own rules say when it is (PANT-4256).
-          limits: meetingLimits(stays, justNotes || joiners.some((one) => deps.kinds(one.id) === 'dial_in')),
+          limits: meetingLimits(stays, justNotes || deps.kinds(joinerId) === 'dial_in'),
           clock,
           warn,
           live,
@@ -1215,8 +1216,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       maxMinutes: stays,
       ...(justNotes ? { onlyNotes: true } : {}),
       ...(keepsSound ? { keepSound: true } : {}),
+      // It was in there before a restart: what it comes back to may be an empty room.
+      ...(again?.continues === undefined ? {} : { cameBack: true }),
       // Back after a restart it takes the call it held before, as after a line that dropped.
-      ...(again !== undefined || (await lastCallAllowed(store, id)) ? { lastCall: true } : {}),
+      ...(again?.heldCall === true || (await lastCallAllowed(store, id)) ? { lastCall: true } : {}),
       onCall: (meetingId, callId) =>
         void noteCall(store, meetingId, callId, clock.now()).catch((error: unknown) =>
           warn(error, 'the call into a meeting could not be written down'),
@@ -1932,12 +1935,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             const settings = meetingsOf(document);
             const rejoins = settings.rejoin_seconds > 0;
             const stays = (purpose: RunPurpose) => staysFor(document, onlyNotes(settings, purpose));
+            const called = await calledMeetings(store);
             await endOldCalls(slug, store, document, warn);
             const again: Resumed[] = [];
             const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
               async (tx, meeting, target) => {
                 const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, stays, calls });
-                if (resumed !== undefined) again.push(resumed);
+                if (resumed !== undefined) again.push({ ...resumed, heldCall: called.has(meeting.id) });
                 return resumed !== undefined;
               },
             );

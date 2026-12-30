@@ -29,6 +29,10 @@ export const LIMIT_TEXT: Readonly<Record<LimitReason, string>> = Object.freeze({
   daily_cap: 'the receptionist already has as many meetings that day as it may join (meetings.max_joins_per_day).',
 });
 
+/** Why a meeting that waits for a yes to the last call is not approved by one that does not name it. */
+export const LAST_CALL_NEEDED =
+  'This meeting would take the last call your phone account holds: whoever calls you meanwhile gets no ring. Approve it with that (--last-call, or last_call: true).';
+
 /** Why a meeting cannot be given the last call: it is not one this receptionist calls. */
 export const NO_CALL_TO_TAKE =
   'There is no call to allow: this receptionist does not call this meeting over a Plivo line. The meeting needs a number, and calling meetings must be allowed (meetings.dial_in.allowed).';

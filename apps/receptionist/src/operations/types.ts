@@ -1223,6 +1223,8 @@ export interface MeetingsServices {
       }
     | undefined
   >;
+  /** Which of these meetings can still be given the last call of the phone account; absent in a stub. */
+  canTakeLastCall?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlySet<string>>;
   /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */
   approve(home: HomePath, slug: Slug, id: string, by: ChangeBy, lastCall?: boolean): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;

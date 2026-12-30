@@ -83,7 +83,12 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     const [{ id } = { id: '' }] = (await one.withStore((meetings) => meetings.list(50))).toSorted((a, b) =>
       a.startsAt.localeCompare(b.startsAt),
     );
-    const approved = await service.confirmed('meetings.approve', { slug: SLUG, id });
+    // A yes that does not say what it costs a caller is not taken for one.
+    const plain = await service.confirmed('meetings.approve', { slug: SLUG, id });
+    expect(JSON.stringify(plain.body.error)).toContain('gets no ring');
+    const asked = await service.call('meetings.approve', { slug: SLUG, id, last_call: true });
+    expect(asked.body.error.message).toContain('whoever calls meanwhile gets no ring');
+    const approved = await service.confirmed('meetings.approve', { slug: SLUG, id, last_call: true });
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     expect(
       await one.withStore((_meetings, store) =>
@@ -120,6 +125,15 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     const shown = async (id: string | undefined) =>
       (await service.confirmed('meetings.show', { slug: SLUG, id })).body.data.meeting.last_call;
     expect([await shown(first), await shown(second)]).toEqual([true, false]);
+    // What the page offers it for: planned, called over Plivo, allowed, and not given yet.
+    const offered = async () =>
+      (await service.call('meetings.list', { slug: SLUG })).body.data.meetings
+        .filter((row: { can_take_last_call: boolean }) => row.can_take_last_call)
+        .map(({ id }: { id: string }) => id);
+    expect(await offered()).toEqual([second]);
+    await one.set('meetings.dial_in.allowed', 'false');
+    expect(await offered()).toEqual([]);
+    await one.set('meetings.dial_in.allowed', 'true');
     // One with a link takes no call.
     expect(JSON.stringify((await allow(linked)).body.error)).toContain('no call to allow');
     expect(await shown(linked)).toBe(false);
@@ -198,6 +212,8 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     await one.pass(MINUTE);
     await expect.poll(() => one.dial.joinCalls).toBe(2);
     expect(one.dial.calls).toEqual(['placed call-1', 'ended call-1', 'placed call-2']);
+    // It held that call a moment ago.
+    expect(one.dial.lastCall).toBe(true);
     await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
     await phoneOf(one).hear('The second half of the example plan.');
     await one.quiet();
@@ -218,6 +234,40 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
       { text: 'The second half of the example plan.', speaker: null },
     ]);
     expect(kept.ids).toEqual([]);
+  });
+
+  it('killed while it waited for a free line, it has held no call and takes the last one no more than before', async () => {
+    const one = await home();
+    await one.addPhone();
+    await one.open();
+    one.calendar.events = [numberOnly(one.in(10))];
+    await one.pass(9.5 * MINUTE);
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+    // As where no call was ever placed.
+    await one.withStore((_meetings, store) => store.run('delete from meeting_phone_calls'));
+    await kill(one);
+    await one.open();
+    await one.pass(MINUTE);
+    await expect.poll(() => one.dial.joinCalls).toBe(2);
+    expect(one.dial.lastCall).toBe(false);
+  });
+
+  it('back after a restart in a room where nobody is heard, it leaves after three minutes', async () => {
+    const one = await home();
+    await one.addPhone();
+    await one.set('meetings.stance', 'notes');
+    await one.open();
+    one.calendar.events = [numberOnly(one.in(10), { end: new Date(one.in(130)).toISOString() })];
+    await one.pass(9.5 * MINUTE);
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+    await phoneOf(one).hear('That was all of the example plan.');
+    await one.pass(1_000);
+    await kill(one);
+    await one.open();
+    await one.pass(MINUTE);
+    await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+    for (let i = 0; i < 4; i += 1) await one.pass(MINUTE);
+    await expect.poll(async () => (await one.states())[0]).toEqual(['ended', 'silent']);
   });
 
   it('"take notes in my meetings" calls one only once that is allowed as well', async () => {

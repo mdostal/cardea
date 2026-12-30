@@ -146,14 +146,21 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
     }
   };
 
-  const act = (what: MeetingAct, { id }: MeetingRow) => {
+  const act = (what: MeetingAct, { id, reason }: MeetingRow) => {
     const ref = { slug, id };
     const asking = (question: Parameters<typeof ask>[0]): CallOptions => ({ confirm: ask(question) });
     if (what === 'join_by_hand') return join.current?.focus();
     void run(async () => {
       switch (what) {
         case 'release':
-          await client.call('meetings.approve', ref, asking(LET_IN));
+          // It waits because it takes the last call: the yes says so (PANT-4256).
+          if (reason === 'no_line_free')
+            await client.call(
+              'meetings.approve',
+              { ...ref, last_call: true },
+              asking({ ...LET_IN, detail: LAST_CALL.detail }),
+            );
+          else await client.call('meetings.approve', ref, asking(LET_IN));
           return { tone: 'ok', text: 'Approved: Cardea joins it at its start.' };
         case 'last_call': {
           const allowed = await client.call('meetings.approve', { ...ref, last_call: true }, asking(LAST_CALL));

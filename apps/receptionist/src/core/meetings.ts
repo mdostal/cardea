@@ -56,6 +56,7 @@ import type { ReadReadiness } from './meeting-readiness.js';
 import {
   assertJoinable,
   auditMeeting,
+  LAST_CALL_NEEDED,
   MeetingRefusal,
   NO_CALL_TO_TAKE,
   withReceptionistFile,
@@ -320,6 +321,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
         };
       }),
 
+    canTakeLastCall: (home, slug, listed) =>
+      reading(home, slug, async (_meetings, store) => {
+        const { document } = await readSettings(store);
+        const ways = usableWays(document, kinds);
+        const can = new Set<string>();
+        if (document.adapters.channel?.id !== PLIVO || !ways.dialIn || ways.dialInOff) return can;
+        for (const { id, state, wayIn, platform } of listed) {
+          // Google Meet is called only where no browser joins it.
+          const called = wayIn === 'dial_in' || (wayIn === 'both' && !(platform === 'google_meet' && ways.link));
+          if (state === 'scheduled' && called && !(await lastCallAllowed(store, id))) can.add(id);
+        }
+        return can;
+      }),
+
     approve: (home, slug, id, by, lastCall = false) =>
       deciding(
         home,
@@ -330,6 +345,9 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           if (meeting.state !== 'held' && meeting.state !== 'scheduled') {
             throw new MeetingRefusal(`Only a held meeting can be approved; this one is ${meeting.state}.`);
           }
+          // It waits because it takes the last call: a yes that did not say so is no yes to that.
+          if (meeting.reason === 'no_line_free' && meeting.state === 'held' && !lastCall)
+            throw new MeetingRefusal(LAST_CALL_NEEDED);
           const { document } = await readSettings(store);
           const way = { platform: meeting.platform, ...(await meetings.target(id)) };
           if (
@@ -350,8 +368,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
             assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
-            // It waited because it takes the last call: this is the operator's yes to that, for this one.
-            if (lastCall || meeting.reason === 'no_line_free') await allowLastCall(tx, id, now());
+            if (lastCall) await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });
           return { state: approved.state, changed: true };
