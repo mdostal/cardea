@@ -14,16 +14,17 @@ proposed_decisions:
 - "D169: a real install takes only a version that passed on a test install, and a test install reaches nobody outside"
 done_when: "A new version runs on the test install first, and no real install of the operator takes it without a signed pass."
 stories:
+# First, and part of the first slice of epic s35: s35-sides-apart and s35-test-copy need it.
+- id: s41-role
+  ticket: PANT-4240
+  title: "A machine marked Test reaches nobody"
+  complexity: medium
+  depends_on: []
 - id: s41-pass
   ticket: PANT-4239
   title: "A real install takes only a version that passed"
   complexity: high
   depends_on: []
-- id: s41-role
-  ticket: PANT-4240
-  title: "A test install that reaches nobody"
-  complexity: high
-  depends_on: ["s41-pass"]
 - id: s41-way-back
   ticket: PANT-4241
   title: "Back to the version before"

@@ -1,0 +1,23 @@
+id: s35-move-switch
+epic: cardea-s35-own-machines
+title: "The switch for a whole company"
+status: pending
+ticket: PANT-4557
+complexity: medium
+methodology: bdd
+depends_on: ["s35-switch", "s35-move-home", "s35-meet-moves"]
+description: "Under Real machines each company gets a switch that runs the move, with its steps on the page. A receptionist has none of its own there."
+acceptance_criteria:
+- "Given two Real machines, then each company is on at exactly one, or the page says moving, waits for a person, or nobody answers since when."
+- "Given a press, then the page names the silent time, what goes along with keys and meeting sign-in, what will not work there and the test call, before the yes; after it the steps are shown and the company is on there."
+- "Given a press on a receptionist, then the page says that it goes with its company, names the others and offers to move all."
+- "Given a move that runs, then Cancel works until the hand-over and leaves the old one answering; a closed or reloaded page changes nothing."
+- "Given a move that went back, then the page says what failed in plain words and what to do."
+- "Given a Test machine, then a company of a Real one is offered as test copies only."
+context:
+  notes: "s35-switch, s35-move-home"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: documentation
+  action: "docs/operator-ui.md."

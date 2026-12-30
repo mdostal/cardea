@@ -600,3 +600,6 @@ tickets:
   PANT-4522:
     kind: epic
     why: "Epic ticket for manners in a meeting; its work is in the stories of cardea-s48-meeting-manners."
+  PANT-4228:
+    kind: chore
+    why: "The list of test suites for the test policy, in .vulcan/settings.yaml; no behaviour of Cardea."
