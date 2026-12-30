@@ -264,6 +264,8 @@ export interface PendingApprovalEntry {
   asked_by?: string | null;
 }
 
+export type RoomSoundKind = 'fan' | 'home' | 'office' | 'coffee_shop' | 'own';
+
 export type FactGroup = 'company' | 'services' | 'prices' | 'questions' | 'contact' | 'people' | 'policies';
 export type FactUse = 'say' | 'never_say' | 'put_through';
 
@@ -1769,6 +1771,64 @@ export interface Operations {
       audio: string | null;
       next: string;
     };
+  };
+  // The Background sound part of Customize (PANT-4293). The names are the operator's own, in plain characters.
+  'room_sound.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      choice: string;
+      kinds: string;
+      level_dbfs: number;
+      /** The one own sound that is played, or `any`. */
+      own: string;
+      clips: { kind: string; name: string; source: 'shipped' | 'operator' }[];
+    };
+  };
+  'room_sound.set': {
+    input: { slug: string; choice?: RoomSoundKind | 'none' | 'random'; kinds?: string; level?: number; own?: string };
+    output: {
+      receptionist: string;
+      choice: string;
+      kinds: string;
+      level_dbfs: number;
+      own: string;
+      changed: string[];
+      note?: string;
+    };
+  };
+  'room_sound.preview': {
+    input: {
+      slug: string;
+      sound: RoomSoundKind;
+      name?: string;
+      level?: number;
+      voice?: { voice: string; provider?: string; model?: string; instructions?: string };
+      alone?: boolean;
+      /** Uses the operator's voice service once, when no sample of the voice is there. */
+      make_voice?: boolean;
+      audio?: boolean;
+    };
+    output: {
+      receptionist: string;
+      sound: string;
+      name: string;
+      level_dbfs: number;
+      voice: 'spoken' | 'needed' | 'none';
+      used_voice_service: boolean;
+      seconds: number;
+      /** A `data:audio/wav;base64,` URL when the call asked for `audio`. */
+      audio: string | null;
+      file: string | null;
+    };
+  };
+  'room_sound.upload': {
+    input: { name: string; audio: string };
+    output: { kind: string; name: string; seconds: number; next: string };
+  };
+  'room_sound.remove': {
+    input: { name: string; kind?: RoomSoundKind };
+    output: { kind: string; name: string; removed: true; left: number };
   };
   // What the Customize page chooses from (PANT-3532).
   'character.list': {

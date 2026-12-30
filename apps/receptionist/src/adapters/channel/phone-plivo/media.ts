@@ -2,8 +2,8 @@
 // and translate only at this edge. No caller audio or provider errors go to logs.
 import { Secret } from '@cardea/conversation';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
-import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
-import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
+import { bedOnLine, type RoomSoundMixer, spokenOnLine } from '../../../room-sound/mixer.js';
+import { muLawDecode } from '../../../room-sound/pcm.js';
 import { createDeepgramListener } from '../../stt/deepgram-listener.js';
 import { isVoice } from '../../stt/google.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
@@ -135,7 +135,7 @@ export function mediaBridge(
     const now = Date.now();
     if (bedUntil < now) bedUntil = now;
     while (bedUntil < now + BED_LEAD_MS) {
-      sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+      sendAudio(bedOnLine(bed, BED_CHUNK_MS * 8));
       bedUntil += BED_CHUNK_MS;
     }
   };
@@ -153,7 +153,7 @@ export function mediaBridge(
     if (bedTimer !== undefined) clearInterval(bedTimer);
     if (bed === undefined || bed.stopped) return;
     bed.stop();
-    if (fade && socket.isOpen()) sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+    if (fade && socket.isOpen()) sendAudio(bedOnLine(bed, BED_CHUNK_MS * 8));
   };
   // Audio may arrive before host.begin has finished loading receptionist state.
   const pending: string[] = [];
@@ -210,7 +210,7 @@ export function mediaBridge(
           // Eight bytes are a millisecond of the line.
           const playing = heard.at(-1);
           if (playing) playing.ms = sent / 8;
-          const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+          const bytes = spokenOnLine(bed, spoken);
           for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         };
         try {

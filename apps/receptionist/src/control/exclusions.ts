@@ -14,6 +14,16 @@ const WRITTEN_BY_ANYONE =
   'an invitation is written by whoever sends it, and the MCP server hands out the confirmation text; a misled AI client could';
 
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
+  // PANT-4293: the page sends a recording as bytes; the other surfaces name a file.
+  {
+    name: 'room_sound.upload',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'A terminal has the file: cardea room_sound add <file> does the same from its path.',
+    why_not_mcp:
+      'Megabytes of sound do not belong in a tool call, and a recording of a room is made by a person. An MCP client names a file with room_sound.add, which a person approves.',
+  },
   {
     name: 'dm.intake',
     cli: false,

@@ -40,11 +40,13 @@ import {
 import { grants } from '../knowledge/catalogue.js';
 import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
 import {
+  OLD_ROOM_SOUND_NAMES,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
   type RoomSoundSettings,
+  roomSoundNameNow,
 } from '../room-sound/kinds.js';
 import {
   RING_SECONDS,
@@ -886,21 +888,35 @@ const speech = z.strictObject({
     .optional(),
 });
 
-/** The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). */
+/**
+ * The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). What an
+ * install stored before PANT-4293 is read as what it is now: an old name as the nearest bed, a level that was
+ * louder than is allowed today as the loudest one. The document changes with the next setting that is saved.
+ */
+const roomSoundKind = z.enum([...ROOM_SOUND_KINDS, ...OLD_ROOM_SOUND_NAMES]).transform(roomSoundNameNow);
 const roomSound = z.strictObject({
-  choice: z.enum(ROOM_SOUND_CHOICES).optional(),
+  choice: z
+    .enum([...ROOM_SOUND_CHOICES, ...OLD_ROOM_SOUND_NAMES])
+    .transform(roomSoundNameNow)
+    .optional(),
   /** The kinds `random` picks from, one per call. */
   kinds: z
-    .array(z.enum(ROOM_SOUND_KINDS))
+    .array(roomSoundKind)
     .min(1, 'room_sound.kinds must name at least one kind')
-    .max(ROOM_SOUND_KINDS.length)
-    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .max(ROOM_SOUND_KINDS.length + OLD_ROOM_SOUND_NAMES.length)
+    .transform((kinds) => ROOM_SOUND_KINDS.filter((kind) => kinds.includes(kind)))
     .optional(),
   level_dbfs: z
     .number()
     .int()
     .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
-    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .max(ROOM_SOUND_LEVEL.oldMax, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .transform((level) => Math.min(level, ROOM_SOUND_LEVEL.max))
+    .optional(),
+  /** The one sound `own` plays; not stored for any of them, which is also what it meant before there was a name. */
+  own: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,48}\.wav$/, 'room_sound.own must be the name of a sound')
     .optional(),
 });
 
@@ -1379,6 +1395,7 @@ export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }
     choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
     kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
     level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+    ...(stored.own === undefined ? {} : { own: stored.own }),
   };
 }
 

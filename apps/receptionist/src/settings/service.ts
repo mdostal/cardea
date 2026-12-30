@@ -78,8 +78,12 @@ import type {
   YourCalendarSettings,
 } from '../operations/types.js';
 import { plannedTargets } from '../phone/forward-plan.js';
+import { clipFileName } from '../room-sound/clips.js';
 import {
+  ANY_OWN_SOUND,
+  parseRoomSoundChoice,
   parseRoomSoundKinds,
+  parseRoomSoundLevel,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
@@ -2065,7 +2069,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PronunciationMap>,
   'room_sound.choice': {
     allowed: ROOM_SOUND_CHOICES.join(', '),
-    parse: oneOf(ROOM_SOUND_CHOICES),
+    parse: (value) => parseRoomSoundChoice(value) ?? INVALID,
     read: (document) => roomSoundOf(document).choice,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
   } satisfies Settable<RoomSoundChoice>,
@@ -2080,14 +2084,20 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'room_sound.level_dbfs': {
     allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
-    parse: (value) => {
-      if (!/^-\d+$/.test(value)) return INVALID;
-      const n = Number(value);
-      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
-    },
+    // A level that was allowed up to 0.1 is lowered to today's loudest, as a stored one is.
+    parse: (value) => parseRoomSoundLevel(value)?.level ?? INVALID,
     read: (document) => roomSoundOf(document).level_dbfs,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
   } satisfies Settable<number>,
+  'room_sound.own': {
+    allowed: `${ANY_OWN_SOUND}, or the name of one of your own sounds`,
+    parse: (value) => (value === ANY_OWN_SOUND ? value : /[a-z0-9_]/i.test(value) ? clipFileName(value) : INVALID),
+    read: (document) => roomSoundOf(document).own ?? ANY_OWN_SOUND,
+    write: (document, value) => {
+      const { own: _before, ...rest } = document.room_sound ?? {};
+      return { ...document, room_sound: value === ANY_OWN_SOUND ? rest : { ...rest, own: value } };
+    },
+  } satisfies Settable<string>,
   // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
@@ -2195,6 +2205,7 @@ function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'room_sound.choice', value: sound.choice },
     { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
     { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+    { setting: 'room_sound.own', value: sound.own ?? ANY_OWN_SOUND },
   ];
 }
 
