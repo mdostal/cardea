@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDataHandling } from '../../src/core/data-handling.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { backupReceptionist } from '../../src/lifecycle/backup-restore.js';
+import { createSettingsServices } from '../../src/settings/service.js';
 import {
   DIGITS,
   LINK,
@@ -62,6 +63,10 @@ describe('how long a meeting is kept (J3.40)', () => {
     });
 
     const mechanism = createAdapterMechanism({ env: {} });
+    const settings = createSettingsServices({ registry: mechanism.registry });
+    const by = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' } as const;
+    const change = { slug: slug(SLUG), key: 'meetings.keep_days', value: '30' };
+    expect(await settings.setSetting(h.home, change, by)).toMatchObject({ ok: true });
     const data = await openDataHandling({ ...mechanism, now: () => new Date(now) }, h.home, slug(SLUG));
     const report = await data.retention({ dryRun: false }, { actor: 'system', via: 'cli' });
     await data.close();

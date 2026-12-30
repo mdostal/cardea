@@ -11,7 +11,7 @@
 //   removed or kept out (PANT-2763, meetings-fallback.ts). The operator's own voice notes (the
 //   microphone only) and the chat stay open to them.
 // - Local capture keeps a transcript and no audio: `meetings.record_audio` cannot be met by this way in,
-//   as for a joiner that cannot record. Segments go with the meeting after `meetings.keep_days`.
+//   as for a joiner that cannot record. Segments go with the meeting, after a `meetings.keep_days` the operator set.
 //
 // - A capture that ends becomes the meeting's call (PANT-3660): its transcript is kept as the call's turns, and the
 //   notes job writes the same summary, decisions and action items as for a meeting the receptionist sat in. A capture

@@ -4,6 +4,7 @@
 // found is kept in `meta` until that transaction, so a run that stopped half way is finished by the next
 // one, even when the person's node, and with it their other numbers, is already gone.
 import type { MemoryCapability } from '@cardea/conversation';
+import { scrubIndex } from '../calls/find-index.js';
 import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { unprojectNode } from '../knowledge/projection.js';
 import { CONTACT_ERASED, writeAudit } from '../log/audit.js';
@@ -86,7 +87,11 @@ export async function countForErase(scope: DataScope, person: PersonRef): Promis
 export async function erasePerson(scope: DataScope, person: PersonRef, by: DataHandlingBy): Promise<ForgetResult> {
   assertCanErase(scope);
   const found = await findPerson(scope.db, scope, person);
-  return eraseFound(scope, found, by);
+  const result = await eraseFound(scope, found, by);
+  // Their words cannot be found any more; this takes the last pieces of them out of the index's pages.
+  await scrubIndex(scope.db);
+  await clearWriteAheadLog(scope.db);
+  return result;
 }
 
 /** The erase itself, for a person already found (the command and the retention sweep). */

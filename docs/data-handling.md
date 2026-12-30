@@ -58,14 +58,24 @@ The file is JSON Lines: one record for every node, key and edge, then a trailer 
 
 The file holds names and numbers, so it is made with mode 0600, is never written over an existing file and is refused inside a git work tree. Over the operator API and MCP an export needs an approval and goes directly under `<home>/exports/`. Text in it may come from callers: treat it as data.
 
+## Finding what was said
+
+The search box on the Conversations page, `cardea conversations search <words>`, and the operation `conversations.search` on the API and MCP find lines of transcripts, of the written notes, action items and your own notes. Every word must be in the line, in any order; parts of words are found, and accents and capitals do not matter. What you type is only ever words: there is no query syntax.
+
+- **Where the words are.** In an index in the receptionist's own database file (migration 0083), nowhere else. It holds no word that is not also in the conversation it came from.
+- **What is deleted is not found.** A line leaves the index in the same transaction that deletes it, whoever does it: `contacts forget`, a period that passed, a deleted meeting or note. The index keeps three-letter pieces of deleted words in its own pages until they are cleaned out. Forgetting and the sweep do that before they finish; for anything else the running service does it within seconds.
+- **When new words are found.** Some seconds after a conversation ends, while Cardea runs. After an upgrade the earlier conversations are added in short steps, newest first; the start does not wait for it, and it stands still while anybody is in a conversation. Until then the answer says in `waiting` how many conversations are not ready.
+- **Who can search.** A token needs `read_sensitive`, as for a transcript, and sees only the receptionists it may reach: neither lines nor their number of any other. A receptionist has no such tool in a conversation.
+
 ## Set how long things are kept
 
-Everything is kept until you set a period, except meetings: a past meeting is deleted after `meetings.keep_days` (30), and its link as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
+Everything is kept until you set a period, meetings too: title, transcript and notes stay unless you set `meetings.keep_days`. Only a meeting's link goes by itself, as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
 
 ```bash
 cardea settings set <slug> retention.transcripts_days 90
 cardea settings set <slug> retention.recordings_days 30
 cardea settings set <slug> retention.contacts_days 365
+cardea settings set <slug> meetings.keep_days 90
 cardea settings set <slug> retention.transcripts_days keep   # back to keeping
 cardea retention run <slug> --dry-run                        # what would be deleted now
 cardea retention run <slug>

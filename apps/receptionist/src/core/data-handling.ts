@@ -114,7 +114,9 @@ export function hasSomethingToExpire(home: HomePath, slug: Slug, now: Date = new
   return readReceptionistFile(home, slug, async (store) => {
     const { document } = await readSettings(store);
     if (Object.values(retentionOf(document)).some((days) => days !== null)) return true;
-    const cutoff = new Date(now.getTime() - meetingsOf(document).keep_days * DAY_MS);
+    const { keep_days } = meetingsOf(document);
+    if (keep_days === null) return false;
+    const cutoff = new Date(now.getTime() - keep_days * DAY_MS);
     return (await countPastMeetings(store, cutoff.toISOString())) > 0;
   });
 }

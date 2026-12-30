@@ -547,7 +547,8 @@ export const MEETING_NUMBERS = {
   max_minutes: { default: 60, min: 1, max: 240 },
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
-  keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+  /** Null keeps meetings, with their title and page, until the operator sets a period (PANT-4255). */
+  keep_days: { default: null, min: 1, max: RETENTION_DAYS_MAX },
   /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
   /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
@@ -1114,7 +1115,8 @@ export interface MeetingSettings {
   max_minutes: number;
   max_joins_per_day: number;
   max_concurrent_meetings: number;
-  keep_days: number;
+  /** Days a past meeting is kept; null, the default, keeps it. */
+  keep_days: number | null;
   /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
   deaf_notice_seconds: number;
   /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
@@ -1198,7 +1200,7 @@ export function isIntroLink(value: string): boolean {
 /** The meeting settings of a document, each stored value or its default. */
 export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
   const stored = document.meetings ?? {};
-  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds'>) =>
+  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days'>) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
     auto_join: stored.auto_join ?? 'anyone',
@@ -1227,7 +1229,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_minutes: number('max_minutes'),
     max_joins_per_day: number('max_joins_per_day'),
     max_concurrent_meetings: number('max_concurrent_meetings'),
-    keep_days: number('keep_days'),
+    keep_days: stored.keep_days ?? null,
     deaf_notice_seconds: number('deaf_notice_seconds'),
     rejoin_seconds: number('rejoin_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),

@@ -821,7 +821,10 @@
           "type": "string"
         },
         "kept_until": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "preview": {
           "type": "array",

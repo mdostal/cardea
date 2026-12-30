@@ -124,6 +124,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'conversations.list': 'run',
   'conversations.people': 'run',
   'conversations.find': 'run',
+  'conversations.search': 'run',
   // What each of them did, in counts (PANT-3892); the same reach.
   'insights.show': 'run',
   'calls.show': 'run',

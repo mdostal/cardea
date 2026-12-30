@@ -35,6 +35,7 @@ import { listAllItems, listItems, tickItem } from './action-items.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import { type Continued, continueCall } from './continue-call.js';
 import { callerDetails, conversationPage, countConversations, findRecord, listCallers } from './conversations.js';
+import { findSaid } from './find.js';
 import { type GapWhy, listGaps, openGap } from './gaps.js';
 import { readCallTimes, readFigures, readFirstAt } from './insights.js';
 import type { CallScore } from './judge.js';
@@ -598,6 +599,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       callers: (filter) => listCallers(store, filter),
       details: (contactIds) => callerDetails(store, contactIds),
       find: (id) => findRecord(store, id),
+      said: (query) => findSaid(store, query),
       figures: (filter) => readFigures(store, filter),
       callTimes: (filter) => readCallTimes(store, filter),
       firstAt: (filter) => readFirstAt(store, filter),

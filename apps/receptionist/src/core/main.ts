@@ -215,6 +215,7 @@ import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
+import { startFindIndex } from './find-index.js';
 import {
   closeCoreStores,
   coreServices,
@@ -1534,6 +1535,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // What was said becomes findable a moment after a conversation ends, and once for all earlier ones (PANT-4255).
+  const findIndex = startFindIndex({
+    home,
+    receptionists: () => receptionistStatus(home),
+    live: async (slug) => (await live.services.liveCalls(home, slug)).list().length > 0,
+    log: logger,
+  });
   // Recordings still at the phone company are brought here now and every ten minutes (PANT-3736).
   const recordings = startRecordingsCollection({
     round: async () =>
@@ -1684,6 +1692,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([
           phoneAgentRefresh.stop(),
           retention.stop(),
+          findIndex.stop(),
           recordings.stop(),
           cardRetries.stop(),
           comparisons.stop(),

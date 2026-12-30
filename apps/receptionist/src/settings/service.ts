@@ -1053,7 +1053,7 @@ const companionRoleNumber = (
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
-const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
+const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days'>): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
   parse: (value) => {
     const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
@@ -1067,8 +1067,23 @@ const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
     key === 'dial_in.settle_seconds'
       ? withMeetings(document, { dial_in: { ...document.meetings?.dial_in, settle_seconds: value } })
       : withMeetings(document, { [key]: value }),
-  ...(key === 'keep_days' ? { raises: (from: number, to: number) => to < from } : {}),
 });
+
+/** How long a past meeting is kept: `keep` until the operator sets a period, and a shorter one deletes sooner. */
+const meetingKeepDays: Settable<number | null> = {
+  allowed: `${meetingNumberAllowed('keep_days')}, or keep`,
+  parse: (value) => {
+    if (value === 'keep') return null;
+    const days = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : -1;
+    return days >= MEETING_NUMBERS.keep_days.min && days <= MEETING_NUMBERS.keep_days.max ? days : INVALID;
+  },
+  read: (document) => meetingsOf(document).keep_days,
+  write: (document, value) => {
+    const { keep_days: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, keep_days: value } };
+  },
+  raises: (from, to) => to !== null && (from === null || to < from),
+};
 
 /** An email address as it is stored, or INVALID. */
 const address = (value: string): string | typeof INVALID => {
@@ -1783,7 +1798,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     audited: { key: 'meetings.dial_in.allowed_countries', value: countriesText },
   } satisfies Settable<readonly string[]>,
   ...Object.fromEntries(
-    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [`meetings.${key}`, meetingNumber(key)]),
+    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [
+      `meetings.${key}`,
+      key === 'keep_days' ? meetingKeepDays : meetingNumber(key),
+    ]),
   ),
   'booking.mode': {
     allowed: BOOKING_MODES.join(', '),
@@ -2243,7 +2261,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     },
     ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
       setting: `meetings.${key}`,
-      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : meetings[key],
+      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : (meetings[key] ?? 'keep'),
     })),
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
