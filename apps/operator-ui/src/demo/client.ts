@@ -22,7 +22,7 @@ import type {
 import type { PersonClient, PhoneLine } from '../api/person';
 import { ANSWERING } from '../app/connections';
 import { personalBrand } from '../app/whom';
-import { demoConversations, demoPeople } from './conversations';
+import { demoConversations, demoPeople, demoSearch } from './conversations';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
 import { demoInsights } from './insights';
 import recorded from './wizard-script.json';
@@ -294,6 +294,8 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
         }
       case 'conversations.list':
         return demoConversations(now, input);
+      case 'conversations.search':
+        return demoSearch(now, input);
       case 'conversations.people':
         return demoPeople(now, input);
       case 'insights.show':

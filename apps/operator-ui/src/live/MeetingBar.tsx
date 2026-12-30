@@ -238,7 +238,10 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         {elapsed ? (
           <span className="small" data-elapsed>
             {elapsed}
-            {max === null ? ' in the meeting' : ` of ${max} min at most`}
+            {/* Only taking notes it may stay longer than the setting's own hour (PANT-4249). */}
+            {max === null || (since !== null && time - since > max * 60_000)
+              ? ' in the meeting'
+              : ` of ${max} min at most`}
           </span>
         ) : null}
       </p>

@@ -12,12 +12,13 @@ import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/auto
 import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
 import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import { type HeldDraftContent, NotSentError } from '../../../contracts/send-approvals.js';
 import type { ObserveReasonNote } from '../../../events/types.js';
 import type { RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
 import type { MailMessage, VettedMail } from '../../../triage/mail.js';
 import type { GmailApi } from './api.js';
-import { header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
+import { attachmentsOf, header, inspect, type Mail, mailIdentity, metadata, outgoing, senderOf } from './mail.js';
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
@@ -29,7 +30,13 @@ interface Waiting {
   parent: string;
   /** For a mail Cardea starts: how many mails of the thread were sent when its draft was made. */
   outbound?: number;
+  /** For a mail Cardea starts: how many mails of the thread neither we sent nor are drafts (PANT-3807). */
+  heard?: number;
 }
+
+/** A mail of a thread that someone else sent: neither ours nor a draft. */
+const heardIn = (messages: readonly { labelIds: readonly string[] }[]): number =>
+  messages.filter((m) => !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT')).length;
 
 /** A new mail to prepare as a draft (PANT-2939): never sent from here. */
 export interface ComposeMessage {
@@ -287,9 +294,45 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
    * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
    */
+  /**
+   * The held draft as Gmail holds it now, the operator's edits included (PANT-3807): what is filed with
+   * Human Review. Throws when the draft is gone.
+   */
+  async function heldDraft(held: string): Promise<HeldDraftContent> {
+    if (!api.draft) throw new Error('Manage this draft in your mail client');
+    if (!prefix) await open();
+    const item = waiting.find((w) => w.held === held);
+    if (!item) throw new Error('This draft is no longer waiting in Gmail');
+    const message = await api.draft(item.draft);
+    if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
+    const { text, recipients } = outgoing(message.payload);
+    const subject = header(message.payload, 'subject');
+    const attachments = attachmentsOf(message.payload);
+    return { text, to: recipients, ...(subject ? { subject } : {}), ...(attachments > 0 ? { attachments } : {}) };
+  }
+
+  /**
+   * `sendHeld` for an approval given in Human Review (PANT-3807): sends only when the draft is still exactly
+   * the approved text to the approved recipients and nothing new was heard in the thread. Every refusal
+   * before the send is a `NotSentError`; an error from the send itself may come after the mail left.
+   */
+  async function sendApproved(held: string, exact: HeldDraftContent): Promise<{ text: string }> {
+    let sending = false;
+    try {
+      return await sendHeld(held, undefined, exact, () => {
+        sending = true;
+      });
+    } catch (error) {
+      if (sending || error instanceof NotSentError) throw error;
+      throw new NotSentError(error instanceof Error ? error.message : 'not sent');
+    }
+  }
+
   async function sendHeld(
     held: string,
     auto?: { expected: string; stillAllowed: () => Promise<boolean> },
+    exact?: HeldDraftContent,
+    sending?: () => void,
   ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
     if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
@@ -332,6 +375,20 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       )
         throw new Error('This draft needs operator approval');
     }
+    if (exact) {
+      const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+      const sameTo = [...recipients].sort().join('\n') === [...exact.to].sort().join('\n');
+      const subject = header(message.payload, 'subject');
+      if (text !== exact.text || !sameTo || subject !== (exact.subject ?? '') || attachmentsOf(message.payload) > 0)
+        throw new NotSentError('The draft in Gmail is not the text approved');
+      if (item.parent !== '' && latest !== answered) throw new NotSentError('A new message came in the thread');
+      // A mail Cardea started (a dispatch, or its follow-up in an earlier thread): anyone writing in the
+      // thread since its draft was made means the approval no longer counts.
+      if (item.parent === '' && heardIn(await api.thread(item.thread)) > (item.heard ?? 0))
+        throw new NotSentError('A new message came in the thread');
+      if (stop.signal.aborted) throw new NotSentError('This connection is stopped');
+    }
+    sending?.();
     await api.send(item.draft);
     waiting = waiting.filter((w) => w.held !== held);
     await save();
@@ -351,10 +408,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!drafts()) throw new Error('This connection does not draft mail');
     if (!prefix) await open();
     const text = signed(message.text, s);
-    const sentBefore =
-      message.thread === undefined
-        ? 0
-        : (await api.thread(message.thread)).filter((m) => m.labelIds.includes('SENT')).length;
+    const before = message.thread === undefined ? [] : await api.thread(message.thread);
+    const sentBefore = before.filter((m) => m.labelIds.includes('SENT')).length;
     const made = await api.compose(message.to, address, message.subject, text, message.thread);
     const held = await ctx.mailbox.hold({
       sessionId: message.sessionId,
@@ -370,6 +425,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       held,
       parent: '',
       outbound: sentBefore,
+      heard: heardIn(before),
     });
     await save();
     return { thread: made.thread, held };
@@ -535,7 +591,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     parts,
     hold,
     poll,
-    sendHeld,
+    sendHeld: (held: string, auto?: { expected: string; stillAllowed: () => Promise<boolean> }) => sendHeld(held, auto),
+    heldDraft,
+    sendApproved,
     compose,
     toSelf,
     taken,

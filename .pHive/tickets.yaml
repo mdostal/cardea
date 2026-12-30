@@ -570,3 +570,9 @@ tickets:
   PANT-4274:
     kind: fix
     why: "A sentence that ties the operator to a company neither the caller nor a public text named is not said, as a whole sentence, also on live speech without a full stop; a doubtful \"we work with\" is kept. Proved by apps/receptionist/test/screening/invented-ties.test.ts, test/screening/simple-rules.test.ts and test/channels/real-talk.test.ts; not proven live."
+  PANT-4304:
+    kind: fix
+    why: "An update of the shared program folder starts again only the homes that were running before it; proved by apps/receptionist/test/update/two-homes.test.ts."
+  PANT-4273:
+    kind: decision
+    why: "The epic of s43 (the right path for each call): so far a plan only; each behaviour has a story and a ticket of its own. The plan of s44 came with it."

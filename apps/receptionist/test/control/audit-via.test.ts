@@ -56,6 +56,11 @@ const LINKEDIN_DRAFT = {
   sent_at: null,
   dropped_at: null,
   drop_reason: null,
+  review_state: null,
+  review_request_id: null,
+  review_outcome: null,
+  review_note: null,
+  review_at: null,
 };
 
 const EXISTING_LINE = {
@@ -1206,6 +1211,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', show: ['team@example.com'] },
     output: { receptionist: 'studio', changed: true, shown: 1 },
   },
+  'meetings.yours.notes': {
+    input: { slug: 'studio', calendars: ['work@example.com'] },
+    output: { receptionist: 'studio', changed: true, calendars: 1 },
+  },
   'meetings.test_call': {
     input: { slug: 'studio', start: '2026-12-29T10:00:00Z', tester: { name: 'Ada Example', email: 'ada@example.com' } },
     output: {
@@ -1223,6 +1232,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
+  'meetings.notes_to.set': { input: { to: 'off' }, output: { on: false, destination: null } },
   'brief.daily.send': { input: {}, output: { result: 'queued', day: '2027-01-10' } },
   'brief.daily.set': {
     input: { time: '07:30' },
@@ -1308,6 +1318,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: '2026-12-14T10:05:00.000Z',
         dropped_at: null,
         drop_reason: null,
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
       },
     },
   },
@@ -1330,6 +1345,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: null,
         dropped_at: null,
         drop_reason: null,
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
       },
     },
   },
@@ -1352,6 +1372,11 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: null,
         dropped_at: '2026-12-14T10:05:00.000Z',
         drop_reason: 'operator_dropped',
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
       },
     },
   },

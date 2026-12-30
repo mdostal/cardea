@@ -1,18 +1,27 @@
 id: s42-dial-in
 epic: cardea-s42-own-note-taker
-title: "Into Zoom and Teams by phone"
+title: "Into a meeting by phone, with Plivo"
 status: pending
 ticket: PANT-4256
 complexity: high
 methodology: bdd
 depends_on: ["s42-stay"]
-description: "Meeting dial-in with Plivo. Only after the operator said they need it."
+description: "Joining by the invitation's phone number exists for Twilio only. Plivo gets the same feature by lifting the parts that are tied to Twilio today (the call's own record, the tones, the wait until the bridge has settled, the dialler) into shared code first; the number policy and the reading of digits are shared already. Plivo gets a fourth, written-down place that may dial. For Zoom, Teams, Meet and Webex, whenever the invitation has a number."
 acceptance_criteria:
-- "Given an invitation with number and digits, then Cardea dials in with Plivo and enters them."
-- "Given it was not allowed, then nothing is dialled."
-- "Given the account has no free call, then the operator is told and no call of the business line is refused for it."
-- "Given the scheduled end and five silent minutes, then it hangs up; at four hours always."
-- "Given sound is on, then the call is recorded and kept here."
+- "Given an invitation with number and digits, then Cardea dials in with Plivo, enters them, waits until the bridge is done talking, and is in the meeting."
+- "Given the bridge says to wait for the host, then it waits up to the set time and tells the operator when it was not let in."
+- "Given dialling into meetings was not allowed, then nothing is dialled and the page says how to allow it."
+- "Given the number of calls the account holds, which is a setting of the account and counts every leg on every receptionist of the install, then no meeting is dialled when that would leave no call for a caller, unless the operator allowed it for this meeting; they are told beforehand."
+- "Given a meeting holds a call and a caller cannot be put through for it, then the caller is not told a lie: a message is taken and the operator alerted."
+- "Given a caller rings while the meeting takes the last call, then what happens to them is known, tried and written on the page."
+- "Given the stance is notes, then it says who it is, that it takes notes and that sound is kept, and answers its name."
+- "Given 'stop recording' or an objection, then it acts as in every meeting."
+- "Given a meeting by phone, where nobody can be counted, then silence before the scheduled end never ends it; after that end it stays while there was speech in the last five minutes; at four hours always."
+- "Given the line drops, then it dials again while the meeting should still run, at most three times. Given a restart of Cardea, then the old call is ended by its id before a new one, and it is one meeting with one transcript."
+- "Given somebody may have joined late, whom the phone cannot show, then the notice about notes and sound is said again once after five minutes, in a pause."
+- "Given 'Take notes in my meetings', then it takes meetings with only a number when the operator switched that on, which is an approval of its own."
+- "Given sound is on, then Cardea itself writes it here from the call's stream and the phone company keeps none, so that an objection really deletes it; the transcript names no speakers and says why."
+- "Given our own test bridge, then a call of ten minutes with two voices goes through before any real meeting."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

@@ -112,6 +112,8 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 export interface MeetingUtterance {
   /** Local page clock only. Never part of a model turn. */
   speechEnd?: number;
+  /** When it was begun to be said, in the joiner's clock (ms), where the way of hearing knows. Never part of a model turn. */
+  saidAt?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
@@ -272,6 +274,8 @@ export interface JoinRequest {
   signal: AbortSignal;
   /** Called while `join` is open when the meeting makes the receptionist wait. */
   onWaiting: () => void;
+  /** The sound of this meeting may be kept (PANT-4250): a way in with `sound` gets ready to hand it over. */
+  keepSound?: boolean;
 }
 
 /**
@@ -281,6 +285,17 @@ export interface JoinRequest {
 export interface MeetingRecorder {
   start(meetingId: string): Promise<{ recordingId: string }>;
   stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+/**
+ * The sound of a meeting for a recording Cardea makes itself (PANT-4250): everybody in it and Cardea's own voice, mixed,
+ * 16-bit mono at 24 kHz. It has nothing to do with how the meeting is heard.
+ */
+export interface MeetingSound {
+  /** Whether it can be had in this kind of meeting. Makes no call. */
+  possible(target: MeetingJoinTarget): boolean;
+  /** Hands it over until the returned function is called; rejects when it cannot be had. `atMs`: when it was heard. */
+  open(meetingId: string, heard: (samples: Int16Array, atMs: number) => void): Promise<() => void>;
 }
 
 export const MeetingJoinerSchema = z.object({
@@ -293,6 +308,8 @@ export const MeetingJoinerSchema = z.object({
   leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
   /** Absent where audio cannot be recorded: the meeting then has notes only, whatever is set. */
   recorder: z.custom<MeetingRecorder>((value) => typeof value === 'object' && value !== null).optional(),
+  /** Absent where the sound does not come to this computer. */
+  sound: z.custom<MeetingSound>((value) => typeof value === 'object' && value !== null).optional(),
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
 

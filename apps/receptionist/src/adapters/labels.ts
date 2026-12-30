@@ -187,6 +187,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
+  'send_approvals.human_review': {
+    label: 'Human Review',
+    about:
+      'Shows you what it would send in your name, word for word, and sends it only once you approve that exact text.',
+  },
   'contacts_sink.none': {
     label: 'Keep contacts in Cardea only',
     about:
@@ -342,6 +347,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
+  send_approvals: { label: 'Send approvals', about: 'Where you approve what it sends in your name.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
   host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
   secrets: { label: 'Key store', about: 'Where your keys are kept.' },
@@ -497,8 +503,9 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'You name its address next. Every other event is dropped unread.',
     },
     every_event: {
-      label: 'Every event on the calendar',
-      about: 'Only for a calendar that belongs to the receptionist alone.',
+      label: 'Every event you made or accepted',
+      about:
+        'Every event its account made or accepted, or that somebody on your list of trusted organisers made. An event a stranger puts there is left alone. For notes in your own meetings, use "Take notes in my meetings" on the Meetings page.',
     },
   },
   'accounts.min_assurance': {

@@ -92,6 +92,8 @@ export interface ConversationReads {
   callers(filter: ConversationFilter): Promise<FoundCallers>;
   details(contactIds: readonly string[]): Promise<CallerDetails[]>;
   find(id: string): Promise<RecordKind[]>;
+  /** What was said or noted with all these words, the newest conversation first (PANT-4255). */
+  said(query: import('./find.js').SaidQuery): Promise<import('./find.js').SaidPage>;
   /** What Insights adds up, by the filters of the list. */
   figures(filter: ConversationFilter): Promise<import('./insights.js').FileFigures>;
   /** The phone calls of the filter: when each ended, and whether it was missed. */
@@ -112,7 +114,7 @@ export interface FoundCallers {
 }
 
 /** `callPathOf` in SQL: a meeting dialled into by phone is a meeting. */
-const TYPE = `case when c.meeting_id is not null then 'meeting'
+export const TYPE = `case when c.meeting_id is not null then 'meeting'
   when c.channel_id glob 'channel.phone-*' or c.channel_id glob 'phone_agent.*' then 'call'
   when c.channel_id in ('channel.console', 'channel.local') then 'test' else 'typed' end`;
 

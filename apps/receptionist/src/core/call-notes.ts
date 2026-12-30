@@ -3,12 +3,18 @@
 // counted and tried again next round; the third failure gives up and the row says so.
 import type { LlmAdapter } from '@cardea/conversation';
 import { addItems } from '../calls/action-items.js';
-import { type CallNotes, writeNotes } from '../calls/notes.js';
+import { gapsText, listGaps } from '../calls/gaps.js';
+import { writeCallNotes } from '../calls/long-notes.js';
+import type { CallNotes } from '../calls/notes.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 
 /** How many tries a call's notes get before the row is `failed`. */
 export const NOTES_MAX_FAILURES = 3;
+
+/** Whether the call `c` is not of a meeting Cardea is still in, or on its way back into. */
+export const NOT_RUNNING = `not exists (select 1 from meetings live
+  where live.id = c.meeting_id and live.state in ('joining', 'in_meeting'))`;
 
 interface Dependencies {
   model(): Promise<LlmAdapter>;
@@ -18,8 +24,10 @@ interface Dependencies {
 }
 
 export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependencies): Promise<void> {
+  // A meeting whose connection dropped may go on (PANT-4247): its one set of notes is written once it is over.
   const jobs = await store.all<{ call_id: string }>(
-    "select n.call_id from call_notes n join calls c on c.id = n.call_id where n.state = 'waiting' order by c.ended_at",
+    `select n.call_id from call_notes n join calls c on c.id = n.call_id
+       where n.state = 'waiting' and ${NOT_RUNNING} order by c.ended_at`,
   );
   const records = createCallRecordsAccess(store);
   for (const { call_id: id } of jobs) {
@@ -27,7 +35,10 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
     const found = await records.getCall(id);
     if (!found) continue;
     try {
-      const notes = await writeNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
+      const written = await writeCallNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
+      // What Cardea missed is said in fixed words, whatever the model wrote (PANT-4247).
+      const missing = gapsText(await listGaps(store, id));
+      const notes = missing === '' ? written : { ...written, summary: `${written.summary} ${missing}`.trim() };
       // The action items get rows of their own in the same write (PANT-3658), where their ticks are kept.
       const stored = await store.transaction(async (tx) => {
         const written = await tx.run(

@@ -1,0 +1,19 @@
+id: s43-invented-ties
+epic: cardea-s43-right-path
+title: "A reply never ties us to a company nobody named"
+status: pending
+ticket: PANT-4274
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "The code check that takes out an invented denial (PANT-4170) has four holes: it asks only whether each word was said somewhere, knows few wordings, is not used for live speech, and is skipped when the reply carries an action."
+acceptance_criteria:
+- "Given a caller who did not ask whether we are, belong to or work with a name, when the reply denies or confirms a tie to it, then that part is not said, even if the words of the name fell in the call."
+- "Given a caller who asked exactly that about a name, then the answer stays."
+- "Given a tie the operator made public, then it may be said without being asked."
+- "Given 'we have no affiliation with', 'our company is not affiliated with' or a claim that we do belong to it, then it is treated the same."
+- "Given a live voice, then the sentence is held or cut as the live check for repeated questions does it today, and how much was already heard is measured and written down."
+- "Given a reply with an action, then the check runs too."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

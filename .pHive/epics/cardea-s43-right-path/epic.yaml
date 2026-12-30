@@ -1,0 +1,72 @@
+name: cardea-s43-right-path
+title: "The right path for each call"
+status: planned
+ticket: PANT-4273
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+proposed_decisions:
+- "D171: a call has one path at a time (job, seller, partner, other); it can change in mid-call, and a change never opens an action an earlier path closed"
+- "D172: what a call collected is kept as fields with their source; the summary is made from them and does not replace them"
+- "D173: the words as heard are never overwritten; a corrected name stands beside them"
+done_when: "Scripted callers of all four kinds, one of whom changes in mid-call and one whose words are misheard, end with the right facts as fields, and nothing was accepted or invented."
+stories:
+- id: s43-invented-ties
+  ticket: PANT-4274
+  title: "A reply never ties us to a company nobody named"
+  complexity: medium
+  depends_on: []
+- id: s43-heard-as
+  ticket: PANT-4275
+  title: "Names of the operator and the company, with 'also heard as'"
+  complexity: medium
+  depends_on: ["s43-invented-ties"]
+- id: s43-callers
+  ticket: PANT-4290
+  title: "Scripted callers for every path and for names heard wrong"
+  complexity: medium
+  depends_on: ["s43-heard-as"]
+- id: s43-hearing-names
+  ticket: PANT-4276
+  title: "Measure: do names given to the speech recognition help or harm"
+  complexity: medium
+  depends_on: ["s43-heard-as"]
+- id: s43-path
+  ticket: PANT-4277
+  title: "One call, one path, and it can change"
+  complexity: high
+  depends_on: ["s43-facts", "s43-callers"]
+- id: s43-sellers-partners
+  ticket: PANT-4289
+  title: "Seller and partner as paths, with the short pitch back"
+  complexity: medium
+  depends_on: ["s43-path"]
+- id: s43-job
+  ticket: PANT-4278
+  title: "Somebody offers a job or a contract"
+  complexity: high
+  depends_on: ["s43-path"]
+- id: s43-facts
+  ticket: PANT-4279
+  title: "What was collected is kept as fields"
+  complexity: high
+  depends_on: []
+- id: s43-show
+  ticket: PANT-4280
+  title: "The facts on the call, on the contact and in the search"
+  complexity: medium
+  depends_on: ["s43-facts"]
+- id: s43-hand-over
+  ticket: PANT-4281
+  title: "The facts go to the contact book"
+  complexity: medium
+  depends_on: ["s43-facts"]
+- id: s43-one-pager
+  ticket: PANT-4282
+  title: "A one-pager that comes later by mail joins the contact"
+  complexity: high
+  depends_on: ["s43-hand-over"]

@@ -1,0 +1,25 @@
+id: s42-zoom-guest
+epic: cardea-s42-own-note-taker
+title: "Into Zoom as a guest, in Cardea's own browser"
+status: dropped
+reason: "The page's robot check is not worked around, and since 2 March 2026 Zoom requires that an app joining somebody else's meeting is authorised. Replaced by s42-dial-in and s42-zoom-feed."
+ticket: PANT-4266
+complexity: high
+methodology: bdd
+depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
+description: |
+  Join Zoom from the invitation's link through Zoom's web client, in the hidden Chrome that joins Google Meet, with
+  no account and no cost. Seen on 29 December 2026 with Zoom's public test meeting: the page opens for a guest, asks
+  for a name only, and carries an invisible reCAPTCHA. Pressing Join by program had no visible effect and sent no
+  request in three tries (headless, and on a hidden display). The first step is to find out why.
+acceptance_criteria:
+- "Given a Zoom link, then Cardea opens the web client's own page for it, gives its name with (AI assistant), and joins with microphone and camera off."
+- "Given a waiting room, then it waits and says so, as in Google Meet."
+- "Given a robot check, then it is never worked around: the operator is told at once and can answer it on the page."
+- "Given the host allows signed-in people only, or no browser, then the reason is told and nothing else is tried."
+- "Given it is in, then what is said is kept with the names Zoom shows, and it says in the meeting that it takes notes."
+- "Given Zoom's page changed, then the join fails with a reason and not with an empty record."
+- "Given the free way does not hold in five of our own meetings, then the operator gets the price of a paid one before anything is bought."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

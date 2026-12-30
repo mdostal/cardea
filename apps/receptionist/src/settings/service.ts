@@ -163,7 +163,16 @@ import {
   taggedText,
 } from './persona.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { isCoverOn, isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
+import {
+  type HumanReviewKind,
+  isCoverOn,
+  isHumanReviewOff,
+  isKeepPeriod,
+  isRepliesHoldKey,
+  isRepliesHoldOff,
+  protectedBlockOf,
+  widensNotes,
+} from './protected.js';
 import {
   DEFAULT_RESEARCH,
   RESEARCH_DEPTHS,
@@ -378,7 +387,8 @@ function withInvitations(
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
   const newHearing = choice?.hearing !== undefined && choice.hearing !== now.hearing;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
-  const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
+  const newRecordAudio =
+    choice?.record_audio !== undefined && (choice.record_audio !== now.record_audio || !now.record_audio_chosen);
   if (!newHearing && !newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio)
     return { document, changed: [] };
   return {
@@ -1062,7 +1072,7 @@ const companionRoleNumber = (
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
-const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
+const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days'>): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
   parse: (value) => {
     const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
@@ -1076,8 +1086,23 @@ const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
     key === 'dial_in.settle_seconds'
       ? withMeetings(document, { dial_in: { ...document.meetings?.dial_in, settle_seconds: value } })
       : withMeetings(document, { [key]: value }),
-  ...(key === 'keep_days' ? { raises: (from: number, to: number) => to < from } : {}),
 });
+
+/** How long a past meeting is kept: `keep` until the operator sets a period, and a shorter one deletes sooner. */
+const meetingKeepDays: Settable<number | null> = {
+  allowed: `${meetingNumberAllowed('keep_days')}, or keep`,
+  parse: (value) => {
+    if (value === 'keep') return null;
+    const days = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : -1;
+    return days >= MEETING_NUMBERS.keep_days.min && days <= MEETING_NUMBERS.keep_days.max ? days : INVALID;
+  },
+  read: (document) => meetingsOf(document).keep_days,
+  write: (document, value) => {
+    const { keep_days: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, keep_days: value } };
+  },
+  raises: (from, to) => to !== null && (from === null || to < from),
+};
 
 /** An email address as it is stored, or INVALID. */
 const address = (value: string): string | typeof INVALID => {
@@ -1185,6 +1210,24 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'persona.playbook', value: p.playbook ?? 'none' },
     { setting: 'persona.audience', value: p.audience ?? 'none' },
   ];
+}
+
+/** `human_review.<kind>` (PANT-3807): on or off; off is the default and widens what goes out unasked. */
+function humanReviewSettable(kind: HumanReviewKind): Record<string, Settable<boolean>> {
+  return {
+    [`human_review.${kind}`]: {
+      allowed: 'on or off (or true or false)',
+      parse: (value) => {
+        const v = value.trim().toLowerCase();
+        if (v === 'on' || v === 'true') return true;
+        if (v === 'off' || v === 'false') return false;
+        return INVALID;
+      },
+      read: (document) => document.human_review?.[kind] ?? false,
+      write: (document, value) => ({ ...document, human_review: { ...document.human_review, [kind]: value } }),
+      raises: (from, to) => from && !to,
+    },
+  };
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
@@ -1297,6 +1340,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, replies: { ...document.replies, hold: value } }),
     raises: (from, to) => from && !to,
   } satisfies Settable<boolean>,
+  // PANT-3807: with one on, that kind of message waits for an approval of its exact text in Human Review.
+  // Turning one off is protected like `replies.hold` (isHumanReviewOff).
+  ...humanReviewSettable('reply'),
+  ...humanReviewSettable('new_message'),
   'replies.expire_days': {
     allowed: `a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
     parse: (value) => {
@@ -1792,7 +1839,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     audited: { key: 'meetings.dial_in.allowed_countries', value: countriesText },
   } satisfies Settable<readonly string[]>,
   ...Object.fromEntries(
-    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [`meetings.${key}`, meetingNumber(key)]),
+    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [
+      `meetings.${key}`,
+      key === 'keep_days' ? meetingKeepDays : meetingNumber(key),
+    ]),
   ),
   'booking.mode': {
     allowed: BOOKING_MODES.join(', '),
@@ -2247,8 +2297,9 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
     // A number: an id is often the operator's own address, and `settings.show` needs only `read`.
     { setting: 'meetings.your_calendars', value: meetings.your_calendars.length || 'none' },
+    { setting: 'meetings.notes_calendars', value: meetings.notes_calendars.length || 'none' },
     { setting: 'meetings.order', value: list(meetings.order) },
-    { setting: 'meetings.record_audio', value: meetings.record_audio },
+    { setting: 'meetings.record_audio', value: meetings.record_audio_chosen ? meetings.record_audio : 'not chosen' },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
@@ -2259,7 +2310,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     },
     ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
       setting: `meetings.${key}`,
-      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : meetings[key],
+      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : (meetings[key] ?? 'keep'),
     })),
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
@@ -2670,6 +2721,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             'meetings.your_calendars is not a setting to type: choose the calendars on the Meetings page, or with the operation meetings.yours.choose',
           );
         }
+        if (key === 'meetings.notes_calendars') {
+          throw new SettingsError(
+            'meetings.notes_calendars is not a setting to type: switch "Take notes in my meetings" on the Meetings page, or with the operation meetings.yours.notes',
+          );
+        }
         if (settable === undefined) {
           // The key is echoed only when it has the shape of a key; anything else may be a value typed by mistake.
           const named = SETTING_KEY.test(key) ? key : 'that';
@@ -2679,7 +2735,10 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
         const isProtected =
-          protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value) || isCoverOn(key, value);
+          protectedBlockOf(key) !== undefined ||
+          isRepliesHoldOff(key, value) ||
+          isHumanReviewOff(key, value) ||
+          isCoverOn(key, value);
         if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {
@@ -2936,6 +2995,45 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             from: String(before.length),
             to: String(calendars.length),
           }),
+        };
+      }),
+
+    setNotesCalendars: (home, { slug, calendars, perDay }, by) =>
+      apply(home, slug, (current) => {
+        const setting = 'meetings.notes_calendars';
+        const { notes_calendars: before, max_joins_per_day: perDayBefore } = meetingsOf(current);
+        const numberKey = 'max_joins_per_day';
+        const number = perDay ?? perDayBefore;
+        const { min, max } = MEETING_NUMBERS[numberKey];
+        if (!Number.isInteger(number) || number < min || number > max) {
+          throw new SettingsError(`meetings.${numberKey} must be a whole number from ${min} to ${max}`);
+        }
+        const sameCalendars = before.length === calendars.length && calendars.every((id) => before.includes(id));
+        if (sameCalendars && number === perDayBefore) return { setting, next: null };
+        if (widensNotes({ calendars: before, perDay: perDayBefore }, { calendars, perDay: number }) && !isPerson(by)) {
+          throw needsAPerson(setting);
+        }
+        if (!confirmedOn(by)) throw needsConfirmation('changing in which of your meetings notes are taken');
+        return {
+          setting,
+          next: withMeetings(current, {
+            notes_calendars: [...calendars],
+            ...(number === perDayBefore ? {} : { [numberKey]: number }),
+          }),
+          audit: ({ receptionistId }) => {
+            const row = (key: string, from: string, to: string): AuditRow => ({
+              kind: SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key,
+              from,
+              to,
+            });
+            return [
+              ...(sameCalendars ? [] : [row(setting, String(before.length), String(calendars.length))]),
+              ...(number === perDayBefore ? [] : [row(`meetings.${numberKey}`, String(perDayBefore), String(number))]),
+            ];
+          },
         };
       }),
 

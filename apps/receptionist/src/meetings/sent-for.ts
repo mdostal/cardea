@@ -27,6 +27,11 @@ export async function markWithdrawn(tx: Store, meetingId: string, now: number): 
   );
 }
 
+/** The operator wants it after all, in another way than by sending: a calendar can bring it back again. */
+export async function clearWithdrawn(tx: Store, meetingId: string): Promise<void> {
+  await tx.run('delete from meeting_sent_for where meeting_id = ? and withdrawn = 1', [meetingId]);
+}
+
 export async function isWithdrawn(db: Store, meetingId: string): Promise<boolean> {
   const row = await db.get('select 1 as found from meeting_sent_for where meeting_id = ? and withdrawn = 1', [
     meetingId,

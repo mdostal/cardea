@@ -1,7 +1,13 @@
 id: s42-nothing-lost
 epic: cardea-s42-own-note-taker
 title: "A meeting survives a crash"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/nothing-lost.test.ts
+- apps/receptionist/test/meetings/live-transcript.test.ts
+- apps/receptionist/test/meetings/capture/captured-notes.test.ts
+- apps/receptionist/test/adapters/meet-browser-attach-chrome.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx
 ticket: PANT-4247
 complexity: high
 methodology: bdd

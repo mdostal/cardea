@@ -26,6 +26,8 @@ export interface MeetingSchedulerDeps {
   ready?(meeting: StoredMeeting, joinsAt: number): Promise<'join' | 'hold'>;
   /** Walks into a meeting this scheduler moved to `joining`. It is not waited for, and it never throws. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
+  /** Its time has come and the receptionist has no place left: it is asked again at the next look. */
+  waits?(meeting: StoredMeeting): void;
   now(): number;
 }
 
@@ -38,6 +40,12 @@ export interface MeetingScheduler {
 
 const joinsAt = (meeting: StoredMeeting, { settings }: JoinRules): number =>
   Date.parse(meeting.startsAt) - settings.join_before_seconds * 1000;
+
+/** How many meetings it may be in for this one to begin: the operator's own never share the one browser (PANT-4248). */
+const placesFor = ({ reason }: StoredMeeting, { settings, linkSeats }: JoinRules): number =>
+  reason === 'your_meeting'
+    ? Math.min(settings.max_concurrent_meetings, linkSeats ?? Number.POSITIVE_INFINITY)
+    : settings.max_concurrent_meetings;
 
 /** What happens to one meeting now, or undefined when it has to wait. */
 export function atItsStart(rules: JoinRules, now: number, ready: 'join' | 'hold' = 'join'): DecideStart {
@@ -74,7 +82,7 @@ export function atItsStart(rules: JoinRules, now: number, ready: 'join' | 'hold'
     if (limit !== undefined) return { to: limit === 'daily_cap' ? 'held' : 'skipped', reason: limit };
     // Respect per-receptionist concurrent meeting cap; wait for a slot while still within late_join_minutes.
     const active = activeCount ?? (occupied ? 1 : 0);
-    return active >= rules.settings.max_concurrent_meetings ? undefined : { to: 'joining' };
+    return active >= placesFor(meeting, rules) ? undefined : { to: 'joining' };
   };
 }
 
@@ -98,7 +106,10 @@ export function createMeetingScheduler(deps: MeetingSchedulerDeps): MeetingSched
           target = facts.target;
           return atItsStart(rules, now(), ready)(facts);
         });
-        if (moved === undefined) continue;
+        if (moved === undefined) {
+          if (waits && ready !== 'hold' && now() >= joinsAt(meeting, rules)) deps.waits?.(meeting);
+          continue;
+        }
         if (moved.state === 'joining') deps.join(moved, target ?? {});
         else deps.publish(moved);
       }

@@ -2,6 +2,8 @@
 // deletes nothing. Recordings have their own period.
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createMeetingCaptureStore } from '../../src/meetings/capture/store.js';
+import { createMeetingStore } from '../../src/meetings/store.js';
 import { BY, call, localRecording, OTHER_PHONE, PHONE, retentionSettings, rig, rows } from './support.js';
 
 const NOW = new Date('2026-06-30T12:00:00.000Z');
@@ -70,5 +72,22 @@ describe('the retention sweep on calls (M5.74)', () => {
       [recent]: 'REnew',
     });
     expect(await rows(r, 'call_turns')).toBe(6);
+  });
+
+  it('the words captured from this computer go with the transcripts (PANT-4250)', async () => {
+    const r = await rig();
+    const meetings = createMeetingStore(r.store, () => NOW.getTime());
+    const times = { startsAt: daysAgo(41), endsAt: daysAgo(40) };
+    const { id } = await meetings.putImported({ title: 'Example planning', ...times, platform: 'unknown' });
+    const captures = createMeetingCaptureStore(r.store, () => NOW.getTime());
+    const capture = await captures.begin({ meetingId: id, tracks: 'mic', source: 'pipewire', audioKept: false });
+    const who = { speaker: 'operator' as const };
+    await captures.addSegment(capture.id, id, { track: 'mic', who, at: daysAgo(40), text: 'An old note.' });
+    await captures.addSegment(capture.id, id, { track: 'mic', who, at: daysAgo(2), text: 'A new note.' });
+    await retentionSettings(r, { transcripts_days: 30 });
+    const data = await r.open({ now: NOW });
+    await data.retention({ dryRun: false }, BY);
+    await data.close();
+    expect((await captures.captureSegments(capture.id)).map(({ text }) => text)).toEqual(['A new note.']);
   });
 });

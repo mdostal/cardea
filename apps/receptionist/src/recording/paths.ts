@@ -1,6 +1,6 @@
 // What each way of reaching a receptionist records (s1-recording-minimum, D26), stated plainly for
-// the wizard, the doctor and the documentation. Audio is the carrier's service and exists on the
-// phone path only; every other path keeps a transcript and nothing else. No imports: the wizard's
+// the wizard, the doctor and the documentation. Audio is the carrier's service on the phone
+// path and Cardea's own in a meeting (PANT-4250); every other path keeps a transcript and nothing else. No imports: the wizard's
 // recording step reads this text.
 
 /**
@@ -15,7 +15,7 @@ export const RECORDING_PATH_STATEMENTS: Readonly<Record<RecordingPath, string>> 
   browser_voice: 'Voice in the browser: written transcript only.',
   terminal: 'Typing at the terminal: written transcript only.',
   text: 'Text messages: written transcript only.',
-  meeting: 'Meetings: written transcript only, unless you turn on recording for meetings.',
+  meeting: 'Meetings: written transcript only, unless you turn on recording for meetings. The Meetings page asks.',
 });
 
 /** The statements, in the order the wizard shows them. */

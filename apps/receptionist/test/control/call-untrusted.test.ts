@@ -189,6 +189,12 @@ describe('caller text is untrusted data (S1.57)', () => {
       { path: 'people[].caller_number', source: 'carrier' },
       { path: 'people[].listed_as', source: 'carrier' },
     ]);
+    expect(paths('conversations.search')).toEqual([
+      { path: 'lines[].meeting_title', source: 'party' },
+      { path: 'lines[].caller_name', source: 'party' },
+      { path: 'lines[].speaker', source: 'party' },
+      { path: 'lines[].text', source: 'party' },
+    ]);
     expect(paths('conversations.find')).toEqual([]);
     expect(paths('messages.mark_read')).toEqual([]);
   });

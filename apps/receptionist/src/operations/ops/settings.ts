@@ -13,6 +13,7 @@ import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { callRecordingOf, RECORDING_ANNOUNCEMENT } from '../../recording/paths.js';
 import {
   isCoverOn,
+  isHumanReviewOff,
   isKeepPeriod,
   isRepliesHoldOff,
   type ProtectedBlock,
@@ -326,13 +327,15 @@ const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
         ? `Keep less for ${slug}: what is older than ${value} is deleted, now and every day from now on (${settingWords(key.replace('retention.', ''))}).`
         : isRepliesHoldOff(key, value)
           ? `Let ${slug} send replies on ${connectionName(key.replace(/^replies\.|\.hold$/g, ''))} without waiting for your approval.`
-          : isCoverOn(key, value)
-            ? `Let ${slug} cover for you: when you are late to a meeting it may speak for you there, not only take notes.`
-            : roomVoiceUp(key, value) === 'ask'
-              ? `When ${slug} sits in on a meeting, let it put lines to you for a yes: a line you approve within a minute is said or posted to the meeting, in a pause and within the limits.`
-              : roomVoiceUp(key, value) === 'auto'
-                ? `When ${slug} sits in on a meeting, let it speak to the meeting without asking you: within the limits, in a pause.`
-                : about(protectedChange(key) ?? RAISES[key]?.what ?? 'Change a setting of this receptionist.', slug);
+          : isHumanReviewOff(key, value)
+            ? `Let ${slug} send ${key === 'human_review.reply' ? 'replies' : 'new messages'} in your name without an approval in Human Review.`
+            : isCoverOn(key, value)
+              ? `Let ${slug} cover for you: when you are late to a meeting it may speak for you there, not only take notes.`
+              : roomVoiceUp(key, value) === 'ask'
+                ? `When ${slug} sits in on a meeting, let it put lines to you for a yes: a line you approve within a minute is said or posted to the meeting, in a pause and within the limits.`
+                : roomVoiceUp(key, value) === 'auto'
+                  ? `When ${slug} sits in on a meeting, let it speak to the meeting without asking you: within the limits, in a pause.`
+                  : about(protectedChange(key) ?? RAISES[key]?.what ?? 'Change a setting of this receptionist.', slug);
 
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
@@ -351,10 +354,11 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     protectedChange(key) !== undefined ||
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value) ||
+    isHumanReviewOff(key, value) ||
     isCoverOn(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
   approvalSummary: byName(setText),
   // The new value in the person's own view only: an API or MCP answer never repeats it.
   approvalDetails: ({ value }) => [
@@ -661,7 +665,7 @@ function calendarAsked(input: Readonly<Record<string, unknown>>): string {
   const address = answers[INVITE_ADDRESS_KEY];
   const asked = [
     ...(answers[INVITATIONS_SELECT_KEY] === 'every_event'
-      ? ['Every event on the calendar counts as an invitation.']
+      ? ['Every event its account made or accepted counts as an invitation.']
       : typeof address === 'string'
         ? [`Invitations are the events that invite ${JSON.stringify(address)}.`]
         : []),

@@ -8,6 +8,7 @@ import { guideStepId } from '../../src/wizard/guide.js';
 
 /** Adapters that ask for a key but have no provider pages to send anyone to, with the reason. */
 const EXEMPT: Readonly<Record<string, string>> = {
+  'send_approvals.human_review': 'a token issued by the operator’s own Human Review install',
   'calendar.caldav': 'any CalDAV server; the address and login come from whoever runs it',
   'calendar.ics-feed': 'a private feed address copied from the calendar app in use',
   'channel.imap': 'any mail server; the password comes from that mail provider',

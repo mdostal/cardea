@@ -64,8 +64,18 @@ export interface CallRecorder {
    * Without it, it starts with the caller's first words after the announcement.
    */
   readonly fromAnnouncement?: true;
-  start(channelSessionRef: string): Promise<{ recordingId: string }>;
+  start(channelSessionRef: string): Promise<{
+    recordingId: string;
+    /** When the recording begins, for one that is gone on with; left out, it begins now. */
+    beganAtMs?: number;
+    /** Since when nothing is recorded any more, for a recorder that can tell. */
+    lostAtMs?(): number | undefined;
+    /** Ends this start and no later one of the same recording; `stop` of the recorder when left out. */
+    stop?(): Promise<void>;
+  }>;
   stop(channelSessionRef: string, recordingId: string): Promise<void>;
+  /** In place of `stop` when somebody asked for it: ends the recording and deletes what there is of it (D170). */
+  discard?(channelSessionRef: string, recordingId: string): Promise<void>;
   /**
    * Deletes a finished recording at the carrier, for good. Absent when the carrier offers no deletion.
    * Resolves when the carrier no longer has it, also when it was already gone.
@@ -138,6 +148,8 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
   recorder?: CallRecorder;
+  /** Who said "stop recording" earlier in the same meeting (PANT-4247): the next session of it begins stopped. */
+  silenced?(): 'caller' | 'operator' | undefined;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -152,7 +164,7 @@ export interface SessionRecording {
   /** The session's opening line, announced when audio is recorded, and kept as the transcript's first line. */
   openingLine(line: string): string;
   /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
-  noteSpeaker(label: string): void;
+  noteSpeaker(label: string, saidAt?: number): void;
   /**
    * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime,
    * PANT-2921): what the caller said, or what they heard.
@@ -160,6 +172,10 @@ export interface SessionRecording {
   noteLine(role: 'party' | 'assistant', text: string): void;
   /** Whether the caller's latest line was kept: not once recording is stopped, and then no copy of it is either. */
   keptLine(): boolean;
+  /** `noteLine` of what the caller said, with the stop detector behind it: such a conversation has no turn that is read. */
+  heardLine(text: string): void;
+  /** The acknowledgement of a stop asked for in `heardLine`, once, for the runtime to say word for word. */
+  dueLine(): string | undefined;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -175,6 +191,8 @@ export interface HostRecording {
   announced(channelSessionRef: string): void;
   /** The call is about to be put through: its recording ends first. Never rejects. */
   leaving(channelSessionRef: string): Promise<void>;
+  /** Somebody asked for it to stop where no conversation reads it: after a hand-over to the operator. Never rejects. */
+  askedToStop(channelSessionRef: string): Promise<void>;
   /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
   audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
   /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
@@ -199,8 +217,13 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     (deps.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(deps.channelId));
 
   const starter = (channelSessionRef: string, recorder: CallRecorder) => async (): Promise<AudioHandle> => {
-    const { recordingId } = await recorder.start(channelSessionRef);
-    return { recordingId, stop: () => recorder.stop(channelSessionRef, recordingId) };
+    const { recordingId, ...told } = await recorder.start(channelSessionRef);
+    return {
+      recordingId,
+      ...told,
+      stop: () => told.stop?.() ?? recorder.stop(channelSessionRef, recordingId),
+      ...(recorder.discard === undefined ? {} : { discard: () => recorder.discard?.(channelSessionRef, recordingId) }),
+    };
   };
 
   const mode = async (): Promise<RecordingMode> =>
@@ -219,7 +242,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const state = owner === undefined ? undefined : sessions.state(owner);
       if (owner === undefined || state === undefined) return undefined;
       const notes = state === 'recording';
-      return { notes, audio: notes && sessions.mode(owner) === 'audio' };
+      return { notes, audio: notes && sessions.mode(owner) === 'audio' && !sessions.audioLost(owner) };
     },
     announced(channelSessionRef) {
       const owner = owners.get(channelSessionRef);
@@ -230,6 +253,15 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     async leaving(channelSessionRef) {
       const owner = owners.get(channelSessionRef);
       if (owner !== undefined) await sessions.endAudio(owner);
+    },
+    async askedToStop(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      if (owner === undefined) return;
+      try {
+        await deps.callerStop.stop(owner);
+      } catch (error) {
+        warn(error, 'a request to stop recording was not fully carried out');
+      }
     },
     audioStarter(sessionId) {
       const ref = refs.get(sessionId);
@@ -242,15 +274,24 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const decided = await mode();
       const owner = owners.get(channelSessionRef);
       const joins = owner !== undefined && sessions.state(owner) !== undefined;
-      sessions.open(sessionId, { mode: decided, ...(joins ? { sharedWith: owner } : {}) });
+      sessions.open(sessionId, {
+        mode: decided,
+        ...(joins ? { sharedWith: owner } : {}),
+        stopped: deps.silenced?.(),
+      });
       if (!joins) owners.set(channelSessionRef, sessionId);
       refs.set(sessionId, channelSessionRef);
       const recorder = deps.recorder;
       let turns = 0;
       let lineKept = true;
       let speaker: string | undefined;
+      /** When the next turn was begun to be said, in the clock's milliseconds, where the channel knows. */
+      let saidAt: number | undefined;
       /** True while a turn is answered whose model calls carry the stop notice. */
       let notice: RecordingChange['reason'] | undefined;
+
+      /** A stop asked for in a conversation without turns, still to be answered. */
+      let answerStop = false;
 
       const startAudio = (): void => {
         if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
@@ -264,8 +305,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
         lineKept = sessions.state(sessionId) !== 'stopped';
-        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker);
+        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
         speaker = undefined;
+        saidAt = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
         // stop. After the operator's, it still makes the stop final.
         if (!sessions.stoppedByCaller(sessionId) && detectStopRequest(said)) {
@@ -310,6 +352,12 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         }
       }
 
+      const noteLine = (role: 'party' | 'assistant', text: string): void => {
+        const line = text.trim();
+        if (role === 'party') lineKept = sessions.state(sessionId) !== 'stopped';
+        if (line !== '') sessions.noteTurn(sessionId, role, line);
+      };
+
       return {
         mode: sessions.mode(sessionId) ?? decided,
         llm: (inner) => {
@@ -335,13 +383,26 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
         },
-        noteLine(role, text) {
-          const line = text.trim();
-          if (role === 'party') lineKept = sessions.state(sessionId) !== 'stopped';
-          if (line !== '') sessions.noteTurn(sessionId, role, line);
-        },
+        noteLine,
         keptLine: () => lineKept,
-        noteSpeaker(label) {
+        heardLine(text) {
+          noteLine('party', text);
+          if (sessions.stoppedByCaller(sessionId) || !detectStopRequest(text)) return;
+          void deps.callerStop.stop(sessionId).then(
+            () => {
+              answerStop = true;
+            },
+            (error: unknown) => warn(error, "a caller's request to stop recording was not fully carried out"),
+          );
+        },
+        dueLine() {
+          if (sessions.takeLateStop(sessionId)) answerStop = true;
+          if (!answerStop) return undefined;
+          answerStop = false;
+          return STOP_ACKNOWLEDGEMENT;
+        },
+        noteSpeaker(label, at) {
+          saidAt = at;
           // A platform's text: one line of it, and not more than a name needs.
           const plain = label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
           speaker = plain === '' ? undefined : plain.slice(0, SPEAKER_MAX_CHARS);

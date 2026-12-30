@@ -212,7 +212,7 @@ const runOutput = z.strictObject({
   recordings: z.strictObject({ due: count, deleted: count, held_by_provider_not_erased: count }),
   contacts: z.strictObject({ people: count, calls: count, messages: count }),
   /** Meetings that ended longer ago than `meetings.keep_days`. */
-  meetings: z.strictObject({ keep_days: z.number().int().positive(), deleted: count }),
+  meetings: z.strictObject({ keep_days: period, deleted: count }),
   notes: z.array(z.string()),
 });
 

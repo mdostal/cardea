@@ -652,6 +652,11 @@ They show only what the operations return.
   (`/calls?type=missed&when=yesterday&line=<id>`), so a view can be kept as a bookmark, and addresses from before
   (`outcome=`, `sort=`) still open. A search with three digits or more may be a phone number, so it stays out of the
   address and is kept for that tab's history entry only.
+- **What was said** (`conversations.search`, PANT-4255, `src/records/SaidLines.tsx`): with words in the search box, the
+  lines of transcripts and notes that hold them stand over the list, each with who said it, when, and the time in the
+  conversation. Five at first, then "Show more lines". A line opens its conversation at that line
+  (`/calls/<id>?of=<receptionist>&at=<line>`), which is marked and brought into view; no sound starts. A line of the
+  notes opens the conversation. A device without `read_sensitive` sees only the list.
 - **People** (`conversations.people`, `src/screens/People.tsx`), the other half of the switch: everyone who called, one
   line each for a company, with the number, the names they gave, how many times, who answered and the last time. The
   phone line and the time narrow it. Callers without a number are one line at the end. Pressing one opens their

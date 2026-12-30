@@ -55,6 +55,8 @@ export interface UpdateTarget {
   readonly homes?: readonly string[];
   /** The home whose service last failed its health check, when the target holds several. */
   unhealthy?(): string | undefined;
+  /** The homes whose service was off when the update began: copied and migrated like the others, never started. */
+  leftOff?(): Promise<readonly string[]>;
   /** What the operator should know about this target before it is updated: homes it leaves alone, and why. */
   readonly notes?: readonly string[];
   /** Puts app.old back in place of app, when the swap began; nothing otherwise. */
@@ -93,6 +95,12 @@ export interface TargetPlan {
   migrate: string;
   stop: string;
   start: string;
+  /**
+   * sh that succeeds while the service runs. Given, a service that was off when the update stopped it stays off:
+   * it is neither started nor asked for its health, after the update or after a rollback (PANT-4304). Without it
+   * the service is always started.
+   */
+  runs?: string;
   /** The Podman Quadlet file whose Image= line follows the code, when the service is a container: a path under the user's config folder. */
   quadlet?: string;
   /** The image of a version, for that Image= line. */
@@ -158,6 +166,7 @@ const PRELUDE = [
   'k="update-backup$5"',
   'r="update-restore$5"',
   's="update-aside$5"',
+  'n="update-was$5"',
   'q=',
   // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
   'if [ -n "$4" ]; then q="${XDG_CONFIG_HOME:-$HOME/.config}/$4"; fi',
@@ -183,6 +192,11 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       throw new UpdateStepError(`${what} failed on ${plan.shell.where} (exit ${result.code})${detail(result)}`);
     }
     return result;
+  };
+  /** Whether the service was off before the update stopped it, as `stop` wrote down. */
+  const wasOff = async (): Promise<boolean> => {
+    if (plan.runs === undefined) return false;
+    return (await run('reading what ran', 'cat "$n" 2>/dev/null || true')).stdout.trim() === 'off';
   };
   const imageLine = (version: string) => (plan.image === undefined ? '' : `Image=${plan.image(version)}`);
   return {
@@ -246,6 +260,7 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           // The copy stays BACKUP_KEEP_DAYS from here, then prune deletes it.
           'if [ -f "$k/data.tar" ]; then date -u > "$k/kept"; fi',
           'rm -rf "$r"',
+          'rm -f "$n"',
           ...(ownsCode ? ['rm -f update-journal'] : []),
         ].join('\n'),
       );
@@ -268,7 +283,13 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       );
     },
     async stop() {
-      await run('stopping the service', plan.stop);
+      // Written before the stop and kept until the update ends: an update that is taken up again finds every
+      // service stopped, and must still know which one a person had switched off.
+      const note =
+        plan.runs === undefined
+          ? []
+          : [`if ${plan.runs}; then echo on > "$n"; elif [ ! -f "$n" ]; then echo off > "$n"; fi`];
+      await run('stopping the service', [...note, plan.stop].join('\n'));
     },
     async backupData() {
       await run(
@@ -319,10 +340,12 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
       await run('migrating the databases', plan.migrate, version);
     },
     async start() {
+      if (await wasOff()) return;
       await run('starting the service', plan.start);
     },
-    healthy: () => plan.healthy(),
-    answers: () => (plan.answers ?? plan.healthy)(),
+    healthy: async () => (await wasOff()) || plan.healthy(),
+    answers: async () => (await wasOff()) || (plan.answers ?? plan.healthy)(),
+    leftOff: async () => ((await wasOff()) ? [plan.home] : []),
     async restoreCode() {
       const lines = ownsCode
         ? [

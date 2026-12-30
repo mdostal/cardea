@@ -21,6 +21,7 @@ import { type Filters, TYPES, useFilters } from '../records/filters';
 import { DURING, LineAndWhen } from '../records/LineAndWhen';
 import { LoadMore, Partly, useNotRead } from '../records/ListParts';
 import { LiveRow } from '../records/LiveRow';
+import { SaidLines, useSaid } from '../records/SaidLines';
 import { PAGE } from '../records/text';
 import { type Line, useLines } from '../records/useLines';
 import { usePages } from '../records/usePages';
@@ -86,7 +87,7 @@ function FilterBar({ filters, lines, search }: { filters: Filters; lines: readon
           <input
             className="field"
             type="search"
-            placeholder="A name, a number or a word"
+            placeholder="A name, a number or what was said"
             maxLength={200}
             value={filters.typed}
             onChange={(event) => filters.search(event.target.value)}
@@ -211,6 +212,9 @@ export function Calls({ now = systemNow }: CallsProps) {
     };
   });
 
+  const said = useSaid(slugs, filters.people ? '' : filters.query, asked, kind);
+  const saidThere = (said.pages?.[0]?.found ?? 0) > 0;
+
   const { pages, retry } = list;
   const first = pages?.[0];
   // A page read again for something new on top repeats rows of the one below it.
@@ -293,6 +297,7 @@ export function Calls({ now = systemNow }: CallsProps) {
           ) : notRead ? (
             <Partly who={notRead} retry={retry} />
           ) : null}
+          {filters.query.length > 1 ? <SaidLines said={said} now={time} by={many} /> : null}
           {live.length > 0 || rows.length > 0 ? (
             <UntrustedCard mark={CALLS_MARK}>
               {live.length > 0 ? (
@@ -321,6 +326,8 @@ export function Calls({ now = systemNow }: CallsProps) {
           {first && !none && rows.length === 0 && live.length === 0 ? (
             nothing ? (
               <NobodyYet lines={lines} />
+            ) : saidThere ? (
+              <p className="small muted">No name, number or subject has these words. The lines above do.</p>
             ) : (
               <EmptyState title={noneWords(filters, lineName(filters.line) ?? null)} level={2}>
                 <Button variant="secondary" onClick={filters.clear}>

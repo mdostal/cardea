@@ -376,6 +376,8 @@ export async function deletePerson(
     [callIds, list(meetings)],
   );
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
+  // The words of a meeting that is still running (PANT-4247); its lines go with the row.
+  await tx.run(`delete from meeting_live where contact_id in ${IN()}`, [contacts]);
   await deleteMeetings(tx, meetings);
   // The person's contact review rows in meetings that stay, and the lines a later extraction would read.
   const chat = list(lines.chat);

@@ -84,12 +84,19 @@ export interface ApiAnswer {
 export interface MeetingsHomeOptions extends FakeInstallOptions {
   /** The way in by link can record the audio of a meeting. */
   linkRecords?: boolean;
+  /** The way in by link hands over the sound of the meeting (PANT-4250). */
+  linkSound?: boolean;
   /** The joiners of this build are ways in too, beside the test ones. */
   realJoiners?: boolean;
 }
 
-export async function meetingsHome({ linkRecords = false, realJoiners = false, ...opts }: MeetingsHomeOptions = {}) {
-  const link = scriptedJoiner({ id: LINK_JOINER, records: linkRecords });
+export async function meetingsHome({
+  linkRecords = false,
+  linkSound = false,
+  realJoiners = false,
+  ...opts
+}: MeetingsHomeOptions = {}) {
+  const link = scriptedJoiner({ id: LINK_JOINER, records: linkRecords, sound: linkSound });
   const spare = scriptedJoiner({ id: SPARE_JOINER });
   const dial = scriptedJoiner({ id: DIAL_JOINER, media: 'runtime' });
   const install = fakeInstall({

@@ -91,7 +91,7 @@ describe('importing a saved meeting chat (PANT-2758)', () => {
       starts_at: '2026-12-10T23:01:00.000Z',
       ends_at: '2026-12-10T23:22:00.000Z',
     });
-    expect(first.kept_until).toBe('2027-01-09T23:22:00.000Z');
+    expect(first.kept_until).toBeNull();
     expect(said(listed.untrusted).map(({ text }) => text)).toContain(TITLE);
 
     // Imported again, nothing new is stored.

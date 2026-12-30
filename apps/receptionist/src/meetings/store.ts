@@ -47,10 +47,11 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
 /**
  * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
  * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
- * `not_ready` waits because the readiness check found something missing (PANT-3284).
+ * `not_ready` waits because the readiness check found something missing (PANT-3284); `your_meeting` is
+ * one of the operator's own, joined to take notes (PANT-4248).
  */
 export type MeetingReason =
-  PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready';
+  PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready' | 'your_meeting';
 
 /** The states whose meeting still needs its way in. In every other state the target is deleted. */
 const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
@@ -158,8 +159,8 @@ const wayInText = ({ link, dialIn }: MeetingTarget): StoredMeeting['wayIn'] => {
 /** One form for every stored time, so times compare as text. */
 const iso = (time: string): string => new Date(time).toISOString();
 
-/** The policy's decision, or the operator's own: they asked to join now. */
-export type MeetingDecision = PolicyDecision | { act: 'join'; reason: 'operator' };
+/** The policy's decision, or the operator's own: they asked to join now, or for notes in their meetings. */
+export type MeetingDecision = PolicyDecision | { act: 'join'; reason: 'operator' | 'your_meeting' };
 
 const STATE_OF = { join: 'scheduled', hold: 'held', skip: 'skipped' } as const;
 const decidedState = (decision: MeetingDecision): MeetingStoreState =>
@@ -206,8 +207,13 @@ export interface MeetingStore extends MeetingStorePort {
    * to join it, one finds it scheduled. Undefined when `decide` moves nothing.
    */
   settle(id: string, decide: DecideStart): Promise<StoredMeeting | undefined>;
-  /** Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. */
-  closeAbandoned(): Promise<StoredMeeting[]>;
+  /**
+   * Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. A meeting
+   * `goesOn` answers true for goes back to `joining`, reason `lost`: it is walked into again (PANT-4247).
+   */
+  closeAbandoned(
+    goesOn?: (tx: Store, meeting: StoredMeeting, target: MeetingTarget | undefined) => Promise<boolean>,
+  ): Promise<StoredMeeting[]>;
   /**
    * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
    * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
@@ -508,13 +514,16 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         return toMeeting(row);
       }),
 
-    closeAbandoned: () =>
+    closeAbandoned: (goesOn) =>
       db.transaction(async (tx) => {
-        const rows = await tx.all<{ id: string }>(
-          "select id from meetings where state in ('joining', 'in_meeting') order by starts_at, id",
+        const rows = await tx.all<Row>(
+          `select ${COLUMNS} from meetings where state in ('joining', 'in_meeting') order by starts_at, id`,
         );
         const closed: StoredMeeting[] = [];
-        for (const { id } of rows) closed.push(await moveIn(tx, id, 'failed', { reason: 'lost' }));
+        for (const row of rows) {
+          const again = (await goesOn?.(tx, toMeeting(row), await readTarget(tx, row.id))) === true;
+          closed.push(await moveIn(tx, row.id, again ? 'joining' : 'failed', { reason: 'lost' }));
+        }
         return closed;
       }),
   };

@@ -439,10 +439,12 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
   [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
   // How many of the operator's own calendars are shown (PANT-3758), never which.
-  [/^meetings\.your_calendars$/, z.string().regex(/^(0|[1-9][0-9]?)$/)],
+  [/^meetings\.(?:your|notes)_calendars$/, z.string().regex(/^(0|[1-9][0-9]?)$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
+  // How long a past meeting stays: days, or no period chosen (PANT-4255).
+  [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [
     /^meetings\.(dial_in\.settle_seconds|[a-z_]+_(seconds|minutes|days|per_day)|max_minutes)$/,

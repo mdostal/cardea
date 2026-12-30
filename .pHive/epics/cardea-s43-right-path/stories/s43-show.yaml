@@ -1,0 +1,17 @@
+id: s43-show
+epic: cardea-s43-right-path
+title: "The facts on the call, on the contact and in the search"
+status: pending
+ticket: PANT-4280
+complexity: medium
+methodology: bdd
+depends_on: ["s43-facts"]
+description: "The call page shows path and facts, the contact page the latest of each, the search finds them."
+acceptance_criteria:
+- "Given a call, then its path and facts stand above the summary, each opens the line it came from, and a missing one says missing or refused."
+- "Given a contact with several calls, then the latest value of each field is shown with its call."
+- "Given a search for a client's name or a pay, then the call is found by the field."
+- "Given a filter by path, then only those calls are listed."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

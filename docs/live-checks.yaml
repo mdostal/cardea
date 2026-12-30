@@ -798,6 +798,24 @@ checks:
       - speaks up
       - room voice
       - room line
+  - id: meeting-survives-kill
+    tickets: [PANT-4247]
+    where: docs/meetings.md (When Cardea is cut off), apps/receptionist/test/meetings/nothing-lost.test.ts (scripted joiner only)
+    title: A Google Meet meeting is one call after the service was killed in it
+    criterion: >-
+      In a consenting test meeting on Google Meet, say a few numbered sentences, kill the service
+      with SIGKILL and start it again within the planned time. It gets back in, the Chrome left
+      behind is gone from the meeting, and after the meeting there is one call with every sentence,
+      one set of notes and the gap marked. Then say "stop recording", kill it again, and check that
+      nothing said after it is stored and that it does not come back.
+    status: passed
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): two runs in Google Meet meetings of our own with invented people, the
+      service killed with SIGKILL in each.
+    claims: [survives a crash]
+    commit: 0948c09db
+    measurements: null
   - id: companion-call-record
     tickets: [PANT-3354]
     where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)
@@ -1101,3 +1119,37 @@ checks:
     evidence: null
     claims:
       - real talk before you do
+  - id: meeting-notes-to-operator
+    tickets: [PANT-4251]
+    where: docs/meetings.md (The notes come to you); apps/receptionist/test/meetings/notes-to.test.ts, test/calls/long-notes.test.ts (stand-ins only)
+    title: The full notes of a real meeting arrive in the operator's own mailbox, once
+    criterion: >-
+      With a real Gmail connection chosen in Settings: after a Google Meet of at least 20 minutes with two or more
+      voices, one mail arrives in that connection's own mailbox with the summary, what was decided and every action
+      item with owner and day, among them one named in the last two minutes; nobody else in the meeting gets
+      anything. After a second meeting nobody let the receptionist into, one mail says so. A restart of Cardea sends
+      neither again.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - full notes of a meeting come to you
+  - id: meeting-sound
+    tickets: [PANT-4250]
+    where: docs/meetings.md (The sound of a meeting); apps/receptionist/test/meetings/sound.test.ts and test/adapters/meet-browser/page-sound.test.ts (scripted joiner, a page of our own)
+    title: The sound of a real Google Meet, kept and played from its transcript
+    criterion: >-
+      In a Google Meet of our own of 20 minutes or more with two or more people, `meetings.record_audio` on and the
+      meeting heard by captions: the opening says that the audio is recorded; afterwards the meeting's page plays the
+      others and Cardea's own voice, once each and without gaps; a line pressed near the beginning and one near the
+      end each play what they say, within two seconds; and the file is about 0.36 MB a minute. In a second meeting,
+      "stop recording" said by a guest deletes the file and the operator is told.
+    status: failed
+    commit: 4af9dbf0a
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): 21 minutes, two voices, 57 lines, 56 of them in the sound
+      and 48 within two seconds of their row. One line is missing from the sound, not from the transcript: the
+      computer was overloaded and Meet itself did not hear it. "Stop recording" deleted the sound in a second meeting.
+    claims:
+      - the sound of your meetings

@@ -102,6 +102,21 @@ export interface CallerSummary {
   receptionists: string[];
 }
 
+/** One line of `conversations.search`; the line, who said it, the name and the meeting's title are in `untrusted`. */
+export interface SaidLine {
+  receptionist: string;
+  conversation: string;
+  type: ConversationType;
+  started_at: string;
+  meeting_id: string | null;
+  kind: 'said' | 'note' | 'action' | 'own_note';
+  /** The transcript line's `idx`; null for notes. */
+  line: number | null;
+  /** Milliseconds from the start; null where no time was kept. */
+  at_ms: number | null;
+  role: 'party' | 'assistant' | 'operator' | null;
+}
+
 export interface ConversationFilter {
   slugs?: string[];
   line?: string;
@@ -397,6 +412,10 @@ export interface CallRecord extends CallSummary {
   more_audio_recording_ids: string[];
   /** Milliseconds from the start of the call to the start of its audio recording; null when none was kept. */
   audio_lead_ms: number | null;
+  /** When the sound ended before the call did, in ms from its start; null or absent when it did not. */
+  audio_end_ms?: number | null;
+  /** The stretches Cardea was out of the meeting, in ms from the start; `to_ms` null: it did not get back in. */
+  gaps: { from_ms: number; to_ms: number | null; why: 'connection' | 'restart' }[];
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -729,6 +748,10 @@ export interface YourCalendarRow {
   shown: boolean;
   /** What is on it counts as busy when times are offered. */
   busy: boolean;
+  /** Notes are taken in its meetings that the operator organised or accepted (PANT-4248). */
+  notes: boolean;
+  /** Whether that can be switched on: the calendar is the operator's own and says what they answered. */
+  can_note: boolean;
 }
 
 /** One coming meeting of the operator's own calendars. */
@@ -741,6 +764,20 @@ export interface YourMeetingRow {
   blocked?: string | null;
   /** What is planned for it or was done; null when nobody goes. */
   planned: { id: string; state: MeetingState } | null;
+  /** What "Take notes in my meetings" makes of it; null when it is not on for this meeting. */
+  notes:
+    | 'goes'
+    | 'soon'
+    | 'busy'
+    | 'daily_cap'
+    | 'left_out'
+    | 'other_receptionist'
+    | 'declined'
+    | 'private'
+    | 'unanswered'
+    | 'unknown'
+    | 'no_meet_link'
+    | null;
 }
 
 /**
@@ -883,7 +920,7 @@ export interface ChatImported {
   authors: number;
   first_at: string;
   last_at: string;
-  kept_until: string;
+  kept_until: string | null;
   preview: { at: string }[];
 }
 
@@ -993,6 +1030,8 @@ export interface CaptureStatus {
   transcribing: boolean | null;
   audio_kept: boolean;
   segments: number;
+  /** Whether a start keeps the sound too; an older service sends none, and keeps none. */
+  keeps_sound?: boolean;
   notice_line: string;
   recent: CaptureSegmentRow[];
 }
@@ -1608,6 +1647,13 @@ export interface PhoneEntry {
   name_lookup_changed_at?: string | null;
 }
 
+/** A connection the full notes of meetings can go to (PANT-4251); never an address. */
+export interface NotesToDestination {
+  kind: 'email' | 'channel';
+  receptionist: string;
+  connection: string;
+}
+
 export interface Operations {
   'numbers.list': { input: Record<string, never>; output: { numbers: PhoneEntry[] } };
   'setup.chat.start': { input: { fresh?: boolean }; output: SetupChat };
@@ -1983,6 +2029,17 @@ export interface Operations {
       not_read: string[];
     };
   };
+  'conversations.search': {
+    input: Omit<ConversationFilter, 'search'> & { words: string; types?: ConversationKind[] };
+    output: {
+      lines: SaidLine[];
+      found: number;
+      conversations: number;
+      waiting: number;
+      next: string | null;
+      not_read: string[];
+    };
+  };
   'conversations.find': {
     input: { id: string };
     output: {
@@ -2020,6 +2077,8 @@ export interface Operations {
       actions?: (Partial<Pick<CallActionItem, 'index' | 'due' | 'done' | 'done_at'>> &
         Omit<CallActionItem, 'index' | 'due' | 'done' | 'done_at' | 'kind' | 'from'> &
         Partial<Pick<CallActionItem, 'kind' | 'from'>>)[];
+      /** What was left out of the notes, as one sentence of Cardea's own (PANT-4251). */
+      left_out?: string;
       /** The operator's own notes from the call screen (s24-own-notes); text under `own_notes[i].text`. */
       own_notes?: OwnNoteRow[];
     };
@@ -2112,7 +2171,7 @@ export interface Operations {
   'meetings.approve': { input: MeetingRef; output: MeetingActed };
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
-  'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.join': { input: { slug: string; way_in: string; notes?: boolean }; output: MeetingActed };
   'meetings.tool': {
     input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
     output: { result: string };
@@ -2143,7 +2202,12 @@ export interface Operations {
   /** A meeting that starts now, with no calendar, to be heard from this computer (PANT-3740). */
   'meetings.start': { input: { slug: string; title?: string }; output: { id: string; starts_at: string } };
   'meetings.capture.start': {
-    input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
+    input: MeetingRef & {
+      tracks?: CaptureTracks;
+      notice?: CaptureNotice;
+      source?: 'auto' | 'pipewire' | 'pulse';
+      sound?: boolean;
+    };
     output: CaptureStarted;
   };
   'meetings.capture.stop': {
@@ -2193,6 +2257,20 @@ export interface Operations {
     output: { id: string; deleted: true; live: boolean };
   };
   // Where private notes go (PANT-3505): naming the DM and typing its code only ask; the code goes with Approve.
+  'meetings.notes_to.show': {
+    input: Record<string, never>;
+    output: {
+      on: boolean;
+      destination: NotesToDestination | null;
+      since: string | null;
+      choices: NotesToDestination[];
+      not_sent: number;
+    };
+  };
+  'meetings.notes_to.set': {
+    input: { to: 'email' | 'channel' | 'off'; receptionist?: string; connection?: string };
+    output: { on: boolean; destination: NotesToDestination | null };
+  };
   'meetings.companion.slack.status': { input: { slug: string }; output: NoteDestination };
   'meetings.companion.slack.set': {
     input: { slug: string; destination: string };
@@ -2230,19 +2308,30 @@ export interface Operations {
   // (`calendars[<i>].name`; `meetings[<i>].title`, `.organiser` and `.calendar`).
   'meetings.yours.calendars': {
     input: { slug: string };
-    output: { problem: CalendarsProblem | null; calendars: YourCalendarRow[] };
+    output: { problem: CalendarsProblem | null; calendars: YourCalendarRow[]; joins_per_day: number };
   };
   'meetings.yours.list': {
     input: { slug: string };
-    output: { chosen: number; unread: number; problem: CalendarsProblem | null; meetings: YourMeetingRow[] };
+    output: {
+      chosen: number;
+      /** For how many calendars "Take notes in my meetings" is on (PANT-4248). */
+      notes_calendars: number;
+      unread: number;
+      problem: CalendarsProblem | null;
+      meetings: YourMeetingRow[];
+    };
   };
   /** The `id` of a row of `meetings.yours.list`; the answer has the id of the planned meeting. */
-  'meetings.yours.send': { input: MeetingRef; output: MeetingActed };
+  'meetings.yours.send': { input: MeetingRef & { instead?: boolean }; output: MeetingActed };
   /** The id of the planned meeting. */
   'meetings.yours.unsend': { input: MeetingRef; output: MeetingActed };
   'meetings.yours.choose': {
     input: { slug: string; show: string[]; busy?: string[] };
     output: { receptionist: string; changed: boolean; shown: number };
+  };
+  'meetings.yours.notes': {
+    input: { slug: string; calendars: string[]; per_day?: number };
+    output: { receptionist: string; changed: boolean; calendars: number };
   };
   'value.ratings.list': {
     input: { slug: string; item?: 'booking' | 'thread'; band?: ValueBand; limit?: number };

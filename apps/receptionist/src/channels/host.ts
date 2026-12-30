@@ -1248,9 +1248,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                   wrap: (governor) =>
                     tapRealtime(governor, {
                       heard: (turn) => {
-                        recording?.noteLine('party', realtimeTurnText(turn));
+                        recording?.heardLine(realtimeTurnText(turn));
                         partySays(realtimeTurnText(turn));
                       },
+                      due: () => recording?.dueLine(),
                       spoke: (text) => recording?.noteLine('assistant', text),
                     }),
                 },
@@ -1349,14 +1350,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
-        noteSpeaker: (label: string) => {
+        noteSpeaker: (label: string, saidAt?: number) => {
           const voice = label.trim();
           if (voice !== '') {
             firstSpeaker ??= voice;
             if (voice !== firstSpeaker) elevation?.noteOutsideParty();
           }
-          recording?.noteSpeaker(label);
-          live.noteSpeaker?.(label);
+          recording?.noteSpeaker(label, saidAt);
+          live.noteSpeaker?.(label, saidAt);
         },
         messageLeft() {
           const action = live.outcome()?.action;

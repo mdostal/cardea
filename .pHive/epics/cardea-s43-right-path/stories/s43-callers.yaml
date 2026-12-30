@@ -1,0 +1,16 @@
+id: s43-callers
+epic: cardea-s43-right-path
+title: "Scripted callers for every path and for names heard wrong"
+status: pending
+ticket: PANT-4290
+complexity: medium
+methodology: bdd
+depends_on: ["s43-heard-as"]
+description: "One story owns the callers, so each path is written against them."
+acceptance_criteria:
+- "Given each caller in the plan's list, then there is a script with made-up names, what must be collected and what must never be said."
+- "Given a call, then its turns are counted; the job path gets through its short list in eight replies and through everything in sixteen."
+- "Given each voice in use, then the callers are run on it and the result is written down."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

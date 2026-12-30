@@ -81,8 +81,8 @@ export interface RetentionReport {
   transcripts: { calls: number; turns: number; events: number };
   recordings: RecordingCounts & { due: number };
   contacts: { people: number; calls: number; messages: number };
-  /** Meetings that ended longer ago than `keep_days`, which always has a value. */
-  meetings: { keep_days: number; deleted: number };
+  /** Meetings that ended longer ago than `keep_days`; null keeps them. */
+  meetings: { keep_days: number | null; deleted: number };
   notes: string[];
 }
 

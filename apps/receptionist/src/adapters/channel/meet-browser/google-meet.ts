@@ -24,6 +24,7 @@ import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
+import { pageSoundReader } from './page-sound.js';
 import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
 import { createEchoGuard } from './speech.js';
@@ -93,6 +94,8 @@ export interface GoogleMeetLiveKit {
 
 type Controls = ReturnType<typeof meetPage>;
 
+/** A look at the page that takes longer than this counts as one that failed; the next one is a new look. */
+const LOOK_LIMIT_MS = 10_000;
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
@@ -208,17 +211,33 @@ export function mediaFor(
     }
   }
 
+  /** One look at the page; one that never answers must not end the listening. */
+  async function look() {
+    let limit: unknown;
+    const late = new Promise<'lost'>((resolve) => {
+      limit = clock.setTimeout(() => resolve('lost'), LOOK_LIMIT_MS);
+    });
+    try {
+      return await Promise.race([page.read().catch(() => 'lost' as const), late]);
+    } finally {
+      clock.clearTimeout(limit);
+    }
+  }
+
   async function poll() {
     try {
       reads += 1;
       if (movers.size > 0 && (rooms.moving() || reads % ROOMS_EVERY === 0)) await lookForRooms();
       if (left.aborted) return;
-      const sample = await page.read().catch(() => 'lost' as const);
+      const sample = await look();
       if (left.aborted) return;
       if (typeof sample === 'string') {
         // Require a stable exit heading. Give unrecognised overlays longer to clear.
         if (rooms.moving() || sample === 'overlay') {
           misses = 0;
+          // Nothing said reaches it from behind a page it does not know; after a while it says so.
+          if (!rooms.moving())
+            for (const cb of hearingListeners) cb({ captionsOn: false, othersSpeaking: false, othersCaptioned: false });
         } else {
           misses = sample === missing ? misses + 1 : 1;
           missing = sample;
@@ -441,9 +460,22 @@ export function googleMeet(
   onJoinError?: (info: JoinErrorInfo) => void,
   liveKit?: GoogleMeetLiveKit,
 ) {
-  let active: { id: string; close: (endForAll?: boolean) => Promise<void> } | undefined;
+  let active:
+    | {
+        id: string;
+        close: (endForAll?: boolean) => Promise<void>;
+        sound?: (heard: (samples: Int16Array, atMs: number) => void) => Promise<() => void>;
+      }
+    | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
+  async function enter({
+    target,
+    meetingId,
+    signal,
+    onWaiting,
+    onKnocks,
+    keepSound,
+  }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -506,7 +538,7 @@ export function googleMeet(
       heardBy = await liveKit?.open().catch(() => undefined);
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
-      page = meetPage(tab, !!stt && !heardBy);
+      page = meetPage(tab, !!stt && !heardBy, keepSound === true);
       cameraCopy = camera ? await cameraOpts?.openCameraCopy?.() : undefined;
       if (left.signal.aborted) {
         cameraCopy?.close();
@@ -621,6 +653,10 @@ export function googleMeet(
         play(true);
         media.pauseRoomSound = (paused) => play(!paused);
       }
+      if (keepSound && active) {
+        const joinedPage = page;
+        active.sound = (heard) => joinedPage.sound(pageSoundReader(clock.now, heard));
+      }
       joined = true;
       return { state: 'joined', media };
     } catch (error) {
@@ -658,6 +694,10 @@ export function googleMeet(
   }
   return {
     enter,
+    async sound(id: string, heard: (samples: Int16Array, atMs: number) => void) {
+      if (active?.id !== id || active.sound === undefined) throw new Error('This meeting hands over no sound');
+      return active.sound(heard);
+    },
     async leave(id: string, reason?: LeaveReason) {
       if (active?.id === id) await active.close(reason === 'asked_to_end');
     },

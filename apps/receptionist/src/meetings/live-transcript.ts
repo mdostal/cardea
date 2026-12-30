@@ -1,0 +1,241 @@
+// The words of a joined meeting, written while it runs (PANT-4247, s42-nothing-lost). The transcript itself is kept
+// in memory (recording/control.ts) and stored with the call when the conversation ends, as every call's is; this is
+// the copy on disk a killed service leaves behind, which the next start turns into the call (unfinished.ts).
+//
+// Rules.
+// - Nothing here is awaited by a turn: a line goes into a queue, and one short write takes whatever waits a moment
+//   later. A write that fails is tried again and never reaches the conversation.
+// - Only what the transcript keeps is queued, so nothing said after "stop recording" is. The stop itself is written
+//   at once, with the meeting's row, and holds for every later conversation of the same meeting.
+// - `recordCall` deletes these rows in the transaction that stores the call: a word is never in both.
+import type { StoredTurn } from '../calls/records.js';
+import type { RecordingSink } from '../recording/control.js';
+import type { Store } from '../store/sqlite.js';
+
+/** How long a line may wait for the ones after it: the most a killed service loses. */
+export const LIVE_WRITE_MS = 500;
+/** How long after a write that failed the next one is tried. */
+const RETRY_MS = 5_000;
+
+/** Who asked that nothing more is kept. A caller's word is final; the operator may start again. */
+export type Silenced = 'caller' | 'operator';
+
+/** What the meeting is there for: an interview is never written here, and never joined again. */
+export type RunPurpose = 'conversation' | 'notes' | 'interview';
+
+export interface LiveFacts {
+  contactId: string;
+  channelId: string;
+  runtimeId: string;
+  modelId: string;
+  rulesHash: string;
+}
+
+export interface LiveTranscript extends RecordingSink {
+  /** What the call record needs besides the words; known a moment after the conversation opened. */
+  described(sessionId: string, facts: LiveFacts): void;
+  /** The conversation is about to be stored as a call: what still waits is written before that, and no more after. */
+  closing(sessionId: string): void;
+  /** The connection dropped: the next conversation goes on with the call of the one before. */
+  dropped(): void;
+  /** The call this conversation goes on with; undefined for one that is a call of its own. */
+  continues(sessionId: string): string | undefined;
+  /** Who said "stop recording" in this meeting; the next conversation begins stopped. */
+  silenced(): Silenced | undefined;
+  /** The meeting is over: no write is tried any more. */
+  close(): void;
+}
+
+export interface LiveTranscriptDeps {
+  store: Pick<Store, 'transaction'>;
+  meetingId: string;
+  clock: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(handle: unknown): void };
+  /** False for a setup interview: its answers are kept in its own draft and nowhere else. */
+  keep: boolean;
+  /** After a restart: the call the first conversation goes on with. */
+  continues?: string;
+  silenced?: Silenced;
+  now?(): number;
+  warn?(error: unknown, message: string): void;
+}
+
+interface Session {
+  openedAt: number;
+  facts?: LiveFacts;
+  continues?: string;
+  written: boolean;
+  closing: boolean;
+}
+
+type Entry =
+  | { sessionId: string; turn: StoredTurn }
+  | { sessionId: string; stoppedAt: number; by: Silenced }
+  | { sessionId: string; resumed: true };
+
+export function createLiveTranscript(deps: LiveTranscriptDeps): LiveTranscript {
+  const { store, meetingId, clock } = deps;
+  const now = deps.now ?? Date.now;
+  const sessions = new Map<string, Session>();
+  let waiting: Entry[] = [];
+  let timer: unknown;
+  let over = false;
+  let silenced = deps.silenced;
+  /** The call that is being held, and whether the next conversation goes on with it. */
+  let call = deps.continues;
+  let goesOn = deps.continues !== undefined;
+
+  const cancel = () => {
+    if (timer !== undefined) clock.clearTimeout(timer);
+    timer = undefined;
+  };
+  const arm = (ms = LIVE_WRITE_MS) => {
+    if (over || !deps.keep || timer !== undefined) return;
+    timer = clock.setTimeout(() => {
+      timer = undefined;
+      write();
+    }, ms);
+  };
+
+  async function writeBatch(tx: Store, batch: readonly Entry[], opened: readonly [string, Session][]): Promise<void> {
+    for (const [id, { facts, openedAt, continues }] of opened) {
+      if (facts === undefined) continue;
+      await tx.run(
+        `insert into meeting_live (call_id, meeting_id, contact_id, started_at, channel_id, runtime_id, model_id,
+           rules_hash, continues) values (?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (call_id) do nothing`,
+        [
+          id,
+          meetingId,
+          facts.contactId,
+          new Date(openedAt).toISOString(),
+          facts.channelId,
+          facts.runtimeId,
+          facts.modelId,
+          facts.rulesHash,
+          continues ?? null,
+        ],
+      );
+    }
+    for (const entry of batch) {
+      if ('turn' in entry) {
+        const { idx, role, text, speaker, atMs } = entry.turn;
+        // Only while its conversation is not stored yet: `recordCall` took the row away with it.
+        await tx.run(
+          `insert into meeting_live_lines (call_id, idx, role, text, speaker, at_ms)
+             select call_id, ?, ?, ?, ?, ? from meeting_live where call_id = ? on conflict (call_id, idx) do nothing`,
+          [idx, role, text, speaker ?? null, atMs ?? 0, entry.sessionId],
+        );
+        continue;
+      }
+      const stop = 'resumed' in entry ? undefined : entry;
+      await tx.run('update meeting_live set stopped_at_turn = ? where call_id = ?', [
+        stop?.stoppedAt ?? null,
+        entry.sessionId,
+      ]);
+      await tx.run('update meeting_runs set silenced = ?, updated_at = ? where meeting_id = ?', [
+        stop?.by ?? null,
+        new Date(now()).toISOString(),
+        meetingId,
+      ]);
+    }
+  }
+
+  /** Asked for now, so it stands in the file's queue before whatever is asked for next. */
+  function write(): void {
+    cancel();
+    if (over || !deps.keep) return;
+    let batch: Entry[] = [];
+    let opened: [string, Session][] = [];
+    void store
+      .transaction(async (tx) => {
+        batch = waiting.filter((entry) => sessions.get(entry.sessionId)?.facts !== undefined);
+        waiting = waiting.filter((entry) => !batch.includes(entry));
+        opened = [...sessions].filter(([, session]) => session.facts !== undefined && !session.written);
+        await writeBatch(tx, batch, opened);
+      })
+      .then(() => {
+        for (const [, session] of opened) session.written = true;
+      })
+      .catch((error: unknown) => {
+        // A conversation that was stored meanwhile has its words in its call.
+        waiting = [...batch.filter((entry) => sessions.get(entry.sessionId)?.closing === false), ...waiting];
+        if (waiting.length > 0) arm(RETRY_MS);
+        if (!over) deps.warn?.(error, 'the words of a running meeting could not be written yet; it is tried again');
+      });
+  }
+
+  const open = (sessionId: string) => {
+    const session = sessions.get(sessionId);
+    return session === undefined || session.closing ? undefined : session;
+  };
+
+  return {
+    opened(sessionId, openedAt) {
+      const continues = goesOn ? call : undefined;
+      goesOn = false;
+      call = continues ?? sessionId;
+      sessions.set(sessionId, {
+        openedAt,
+        ...(continues === undefined ? {} : { continues }),
+        written: false,
+        closing: false,
+      });
+    },
+    described(sessionId, facts) {
+      const session = open(sessionId);
+      if (session === undefined) return;
+      session.facts = facts;
+      arm();
+    },
+    turn(sessionId, turn) {
+      if (!deps.keep || open(sessionId) === undefined) return;
+      waiting.push({ sessionId, turn });
+      arm();
+    },
+    stopped(sessionId, stoppedAt, by) {
+      silenced = by;
+      if (!deps.keep || open(sessionId) === undefined) return;
+      waiting.push({ sessionId, stoppedAt, by });
+      write();
+    },
+    resumed(sessionId) {
+      silenced = undefined;
+      if (!deps.keep || open(sessionId) === undefined) return;
+      waiting.push({ sessionId, resumed: true });
+      write();
+    },
+    closing(sessionId) {
+      const session = open(sessionId);
+      if (session === undefined) return;
+      if (waiting.some((entry) => entry.sessionId === sessionId)) write();
+      session.closing = true;
+    },
+    dropped() {
+      goesOn = call !== undefined;
+    },
+    continues: (sessionId) => sessions.get(sessionId)?.continues,
+    silenced: () => silenced,
+    close() {
+      over = true;
+      cancel();
+    },
+  };
+}
+
+/** Writes that this service is in a meeting, or walks into it; a later start of the same meeting keeps its count. */
+export async function beginRun(db: Store, run: { meetingId: string; purpose: RunPurpose; at: string }): Promise<void> {
+  await db.run(
+    `insert into meeting_runs (meeting_id, purpose, updated_at) values (?, ?, ?)
+       on conflict (meeting_id) do update set purpose = excluded.purpose, leaving = null, updated_at = excluded.updated_at`,
+    [run.meetingId, run.purpose, run.at],
+  );
+}
+
+/** Writes why it is leaving, before it has left; null once it is in again. */
+export async function noteRunLeaving(db: Store, meetingId: string, reason: string | null, at: string): Promise<void> {
+  await db.run('update meeting_runs set leaving = ?, updated_at = ? where meeting_id = ?', [reason, at, meetingId]);
+}
+
+/** The meeting is over and stored: nothing is left to pick up. */
+export async function endRun(db: Store, meetingId: string): Promise<void> {
+  await db.run('delete from meeting_runs where meeting_id = ?', [meetingId]);
+}

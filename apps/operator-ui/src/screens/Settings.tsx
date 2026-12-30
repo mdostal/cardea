@@ -37,6 +37,7 @@ import { StatusLine } from '../components/StatusLine';
 import { customizeRolePath } from '../customize/paths';
 import { BookingSetting } from '../meetings/BookingMode';
 import { NotesDestination } from '../meetings/NotesDestination';
+import { NotesTo } from '../meetings/NotesTo';
 import { hasBrowserJoiner } from '../meetings/text';
 import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { PutThrough } from '../settings/PutThrough';
@@ -385,6 +386,7 @@ function ReceptionistSettings({ slug, area }: { slug: string; area?: Area }) {
         {settings.settings.some((row) => row.setting === 'meetings.joiners' && hasBrowserJoiner(String(row.value))) ? (
           <JoinerSignIn key={slug} slug={slug} />
         ) : null}
+        <NotesTo />
         <NotesDestination key={`notes-${slug}`} slug={slug} />
         <section className="card settings-group" aria-label="adapters" data-group="adapters">
           <h2>adapters</h2>

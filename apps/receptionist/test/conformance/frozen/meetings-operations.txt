@@ -250,6 +250,9 @@
             "pipewire",
             "pulse"
           ]
+        },
+        "sound": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -512,6 +515,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "keeps_sound": {
+          "type": "boolean"
+        },
         "notice_line": {
           "type": "string"
         },
@@ -582,6 +588,7 @@
         "transcribing",
         "audio_kept",
         "segments",
+        "keeps_sound",
         "notice_line",
         "recent"
       ],
@@ -821,7 +828,10 @@
           "type": "string"
         },
         "kept_until": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "preview": {
           "type": "array",
@@ -3948,6 +3958,197 @@
     }
   },
   {
+    "name": "meetings.notes_to.set",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "enum": [
+            "email",
+            "channel",
+            "off"
+          ]
+        },
+        "receptionist": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "connection": {
+          "type": "string",
+          "maxLength": 96
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "email",
+                    "channel"
+                  ]
+                },
+                "receptionist": {
+                  "type": "string"
+                },
+                "connection": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "receptionist",
+                "connection"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "on",
+        "destination"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.notes_to.show",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "email",
+                    "channel"
+                  ]
+                },
+                "receptionist": {
+                  "type": "string"
+                },
+                "connection": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "receptionist",
+                "connection"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "channel"
+                ]
+              },
+              "receptionist": {
+                "type": "string"
+              },
+              "connection": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "receptionist",
+              "connection"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "not_sent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "on",
+        "destination",
+        "since",
+        "choices",
+        "not_sent"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.open",
     "surfaces": {
       "cli": true,
@@ -6153,22 +6354,36 @@
               },
               "busy": {
                 "type": "boolean"
+              },
+              "notes": {
+                "type": "boolean"
+              },
+              "can_note": {
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "name",
               "shown",
-              "busy"
+              "busy",
+              "notes",
+              "can_note"
             ],
             "additionalProperties": false
           }
+        },
+        "joins_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
         "receptionist",
         "problem",
-        "calendars"
+        "calendars",
+        "joins_per_day"
       ],
       "additionalProperties": false
     }
@@ -6278,6 +6493,11 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "notes_calendars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "unread": {
           "type": "integer",
           "minimum": 0,
@@ -6380,6 +6600,29 @@
                   }
                 ]
               },
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "goes",
+                      "soon",
+                      "busy",
+                      "daily_cap",
+                      "left_out",
+                      "other_receptionist",
+                      "declined",
+                      "private",
+                      "unanswered",
+                      "unknown",
+                      "no_meet_link"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "title": {
                 "type": [
                   "string",
@@ -6403,6 +6646,7 @@
               "platform",
               "blocked",
               "planned",
+              "notes",
               "title",
               "organiser",
               "calendar"
@@ -6414,9 +6658,74 @@
       "required": [
         "receptionist",
         "chosen",
+        "notes_calendars",
         "unread",
         "problem",
         "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.yours.notes",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "calendars": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s/?#]{1,254}$"
+          }
+        },
+        "per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "slug",
+        "calendars"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "calendars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "receptionist",
+        "changed",
+        "calendars"
       ],
       "additionalProperties": false
     }
@@ -6444,6 +6753,9 @@
         "id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{32}$"
+        },
+        "instead": {
+          "type": "boolean"
         }
       },
       "required": [

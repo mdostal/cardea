@@ -217,6 +217,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'data-handling.ts'),
       join('core', 'doctor.ts'),
       // Inbound triage reads the `context_asks` lines for the context-first ask (PANT-2946).
+      // Human Review before sending (PANT-3807) reads the `human_review` switches and the `send_approvals` adapter.
+      join('core', 'human-review.ts'),
       join('core', 'inbound-triage.ts'),
       join('core', 'init.ts'),
       // The install storage choice (PANT-2887): `storage_adapter` and the restic repository, install settings only.
@@ -231,6 +233,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Whether a receptionist is ready for a meeting (PANT-3284): these two read everything but `recording`.
       join('core', 'meeting-readiness.ts'),
       join('core', 'meetings-access.ts'),
+      join('core', 'meetings-capture.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
@@ -316,6 +319,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('push', 'delivery.ts'),
       join('push', 'service.ts'),
       READER,
+      // Whether a held reply needs Human Review reads the `human_review` switches only (PANT-3807).
+      join('replies', 'review.ts'),
       // Learn from my calls takes the caller-list form and the urgent-sign cap, to check a suggestion (PANT-3530).
       join('rules-learn', 'suggest.ts'),
       // The call screen's spend reads only the limits of `screen.spend_cents` (s24-points, PANT-3510).

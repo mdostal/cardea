@@ -18,6 +18,7 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
   const { client } = useServices();
   const id = useId();
   const [wayIn, setWayIn] = useState('');
+  const [onlyNotes, setOnlyNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -32,12 +33,22 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
     setResult(null);
     const confirm = ask({
       title: 'Join this meeting now?',
-      detail: 'Cardea goes in, says its opening line and talks to whoever is there.',
+      detail: onlyNotes
+        ? 'Cardea goes in, says that it takes notes, and stays quiet until the others have left.'
+        : 'Cardea goes in, says its opening line and talks to whoever is there.',
       action: 'Join',
     });
     try {
-      const answer = await client.call('meetings.join', { slug, way_in: given }, { confirm });
-      if (answer.kind === 'done') setResult({ tone: 'ok', text: `${stateText(answer.data.state)}.` });
+      const answer = await client.call(
+        'meetings.join',
+        { slug, way_in: given, ...(onlyNotes ? { notes: true } : {}) },
+        { confirm },
+      );
+      if (answer.kind === 'done') {
+        setResult({ tone: 'ok', text: `${stateText(answer.data.state)}.` });
+        // The next meeting is asked about again.
+        setOnlyNotes(false);
+      }
       setWayIn('');
       onJoined();
     } catch (error) {
@@ -71,6 +82,18 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
       />
       <p id={`${id}-help`} className="small muted">
         Such as +14155550100,,0000000000# for a number. It is used once and not kept on this page.
+      </p>
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={onlyNotes}
+          aria-describedby={`${id}-notes`}
+          onChange={(event) => setOnlyNotes(event.target.checked)}
+        />
+        Only take notes
+      </label>
+      <p id={`${id}-notes`} className="small muted">
+        It says that it takes notes, answers only to its name, and stays until the others have left.
       </p>
       <Button type="submit" aria-disabled={busy || wayIn.trim() === ''}>
         Join

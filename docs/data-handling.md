@@ -13,12 +13,13 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
 | Calls | `cardea.db` | times, channel, outcome, the model's summary; for a phone call also the caller's number, or that it was withheld, the name it is listed under, and which of your lines was dialled, by an id (D157) |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
+| Words of a running meeting | `cardea.db` | what is being said in a meeting Cardea is in, written as it is said so that a crash loses nothing; moved into the transcript when it ends or at the next start, gone when the meeting or its contact is erased, and nothing after "stop recording" |
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
-| Recordings | a Twilio line: the carrier, under your account; a Plivo line: `recordings/` on this machine, the carrier's copy being deleted | audio |
+| Recordings | a Twilio line: the carrier, under your account; a Plivo line: `recordings/` on this machine, the carrier's copy being deleted; a meeting: `recordings/` on this machine | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 
 Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
@@ -57,14 +58,24 @@ The file is JSON Lines: one record for every node, key and edge, then a trailer 
 
 The file holds names and numbers, so it is made with mode 0600, is never written over an existing file and is refused inside a git work tree. Over the operator API and MCP an export needs an approval and goes directly under `<home>/exports/`. Text in it may come from callers: treat it as data.
 
+## Finding what was said
+
+The search box on the Conversations page, `cardea conversations search <words>`, and the operation `conversations.search` on the API and MCP find lines of transcripts, of the written notes, action items and your own notes. Every word must be in the line, in any order; parts of words are found, and accents and capitals do not matter. What you type is only ever words: there is no query syntax.
+
+- **Where the words are.** In an index in the receptionist's own database file (migration 0083), nowhere else. It holds no word that is not also in the conversation it came from.
+- **What is deleted is not found.** A line leaves the index in the same transaction that deletes it, whoever does it: `contacts forget`, a period that passed, a deleted meeting or note. The index keeps three-letter pieces of deleted words in its own pages until they are cleaned out. Forgetting and the sweep do that before they finish; for anything else the running service does it within seconds.
+- **When new words are found.** Some seconds after a conversation ends, while Cardea runs. After an upgrade the earlier conversations are added in short steps, newest first; the start does not wait for it, and it stands still while anybody is in a conversation. Until then the answer says in `waiting` how many conversations are not ready.
+- **Who can search.** A token needs `read_sensitive`, as for a transcript, and sees only the receptionists it may reach: neither lines nor their number of any other. A receptionist has no such tool in a conversation.
+
 ## Set how long things are kept
 
-Everything is kept until you set a period, except meetings: a past meeting is deleted after `meetings.keep_days` (30), and its link as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
+Everything is kept until you set a period, meetings too: title, transcript and notes stay unless you set `meetings.keep_days`. Only a meeting's link goes by itself, as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
 
 ```bash
 cardea settings set <slug> retention.transcripts_days 90
 cardea settings set <slug> retention.recordings_days 30
 cardea settings set <slug> retention.contacts_days 365
+cardea settings set <slug> meetings.keep_days 90
 cardea settings set <slug> retention.transcripts_days keep   # back to keeping
 cardea retention run <slug> --dry-run                        # what would be deleted now
 cardea retention run <slug>

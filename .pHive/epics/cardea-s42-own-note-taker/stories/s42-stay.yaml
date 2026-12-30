@@ -1,7 +1,12 @@
 id: s42-stay
 epic: cardea-s42-own-note-taker
 title: "Only notes, and to the end"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/notes-stay.test.ts
+- apps/receptionist/test/meetings/behaviour.leave-rules.test.ts
+- apps/receptionist/test/meetings/join-notes.test.ts
+- apps/operator-ui/test/screens/Meetings.join.test.tsx
 ticket: PANT-4249
 complexity: medium
 methodology: bdd

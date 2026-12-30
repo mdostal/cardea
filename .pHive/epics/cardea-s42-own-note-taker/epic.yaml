@@ -1,6 +1,6 @@
 name: cardea-s42-own-note-taker
 title: "Cardea takes the notes"
-status: planned
+status: in_progress
 ticket: PANT-4246
 target_codebase: .
 methodology: bdd
@@ -61,7 +61,7 @@ stories:
   depends_on: []
 - id: s42-dial-in
   ticket: PANT-4256
-  title: "Into Zoom and Teams by phone"
+  title: "Into a meeting by phone, with Plivo"
   complexity: high
   depends_on: ["s42-stay"]
 - id: s42-this-computer
@@ -69,3 +69,18 @@ stories:
   title: "Ask on this computer when a meeting begins"
   complexity: medium
   depends_on: ["s42-nothing-lost"]
+- id: s42-zoom-guest
+  ticket: PANT-4266
+  title: "Into Zoom as a guest, in Cardea's own browser"
+  complexity: high
+  depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
+- id: s42-zoom-feed
+  ticket: PANT-4298
+  title: "Notes from Zoom's official feed"
+  complexity: high
+  depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
+- id: s42-ways-in
+  ticket: PANT-4299
+  title: "Each meeting says which way in is used and what it can do"
+  complexity: medium
+  depends_on: ["s42-dial-in"]

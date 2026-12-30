@@ -4,12 +4,12 @@
 //
 // - Names, titles and organisers are the operator's private data: they leave only through operations that need
 //   `read_sensitive`, marked as outside text. No prompt, caller or log is given any of it.
+// - "Take notes in my meetings" (PANT-4248) is switched here too; ../meetings/notes-sync.ts plans what it is for.
 // - A calendar is only ever read here. What a caller learns of one that counts as busy is that a time is not free.
 import { createHash } from 'node:crypto';
 import type { Registry } from '@cardea/conversation';
 import { pickMeetingAssistant } from '../assistants/meeting.js';
 import {
-  type CalendarEvent,
   type CalendarOption,
   CalendarReadError,
   type CalendarReader,
@@ -19,21 +19,36 @@ import type { MeetingPlatform } from '../contracts/meeting.js';
 import { CalendarListNotAllowedError, type OtherCalendars, otherCalendarsOf } from '../contracts/other-calendars.js';
 import type { HomePath } from '../home/resolve.js';
 import { type JoinerKinds, joinerChoices, usableWays } from '../meetings/joiners.js';
-import { joinRulesOf } from '../meetings/rules.js';
-import { isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
+import type { NoteClaims } from '../meetings/notes-claims.js';
+import {
+  grouped,
+  type MeetingCopy,
+  type NotesAnswer,
+  type NotesState,
+  notesAnswer,
+  yesOf,
+} from '../meetings/notes-for.js';
+import { isForNotes, markNotes, markPassedOver, notesMarks } from '../meetings/notes-marks.js';
+import { CLAIMS_KEPT, claimsOf, dropNotes, notesLimit } from '../meetings/notes-sync.js';
+import { type JoinRules, joinRulesOf } from '../meetings/rules.js';
+import { clearWithdrawn, isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
 import { createMeetingStore, type MeetingStore, type StoredMeeting } from '../meetings/store.js';
 import { keyOf, occurrenceOf, SYNC_WINDOW_MS, uidOf } from '../meetings/sync.js';
 import { PLATFORM_NAMES } from '../meetings/ways.js';
 import type { ChangeBy, MeetingActionResult, YourCalendarSettings } from '../operations/types.js';
 import { CalendarPolicySchema } from '../policy/schema.js';
 import { readCalendarPolicy, writeCalendarPolicy } from '../policy/store.js';
+import { openInstalledRegistry } from '../settings/install.js';
+import { widensNotes } from '../settings/protected.js';
 import { bookingOf, meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { HomeRuntime } from './adapters.js';
 import { withJoinerCheck } from './meetings.js';
-import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import { assertJoinable, auditMeeting, LIMIT_TEXT, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
 /** The longest one look at the calendars may take. */
 const READ_LIMIT_MS = 25_000;
@@ -76,6 +91,10 @@ export interface YourCalendar {
   name: string | null;
   shown: boolean;
   busy: boolean;
+  /** Notes are taken in the meetings of this one that the operator organised or accepted (PANT-4248). */
+  notes: boolean;
+  /** Whether that can be switched on: the calendar says what the operator answered, and it is their own. */
+  canNote: boolean;
 }
 
 export interface YourMeeting {
@@ -92,19 +111,45 @@ export interface YourMeeting {
   blocked: string | null;
   /** What Cardea already has planned or done for it. */
   meeting: { id: string; state: StoredMeeting['state'] } | null;
+  /** Null when the switch is not on for a calendar it is on, or it is joined as an invitation. */
+  notes: NotesState | null;
 }
 
 export interface YourCalendars {
-  calendars(home: HomePath, slug: Slug): Promise<{ calendars: YourCalendar[]; problem: CalendarsProblem | null }>;
+  calendars(
+    home: HomePath,
+    slug: Slug,
+  ): Promise<{ calendars: YourCalendar[]; perDay: number; problem: CalendarsProblem | null }>;
   /** The coming meetings with a video link, each once however many calendars it is on. */
   meetings(
     home: HomePath,
     slug: Slug,
-  ): Promise<{ chosen: number; unread: number; meetings: YourMeeting[]; problem: CalendarsProblem | null }>;
+  ): Promise<{
+    chosen: number;
+    /** For how many calendars "Take notes in my meetings" is on. */
+    noted: number;
+    unread: number;
+    meetings: YourMeeting[];
+    problem: CalendarsProblem | null;
+  }>;
   /** Sends the receptionist's assistant to one of them. Asking again changes nothing. */
   send(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  /**
+   * Takes notes in one the switch is for but that nobody goes to: it was left out, or another one is at that time.
+   * That other one is then not joined, when it is one of the switch's too.
+   */
+  noteInstead(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   /** Takes it back out before it goes in; it can be sent again. `id` is the planned meeting's. */
   unsend(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  /** Whether this joins more meetings than a person agreed to: one more calendar, or a higher number a day. */
+  joinsMore(home: HomePath, slug: Slug, wanted: { calendars: readonly string[]; perDay?: number }): Promise<boolean>;
+  /** "Take notes in my meetings": for which calendars, none turning it off, and how many joins a day. */
+  takeNotes(
+    home: HomePath,
+    slug: Slug,
+    wanted: { calendars: readonly string[]; perDay?: number },
+    by: ChangeBy,
+  ): Promise<{ ok: true; changed: boolean } | { ok: false; reason: string }>;
   /** Which calendars are shown and, when given, which count as busy. */
   choose(
     home: HomePath,
@@ -123,34 +168,30 @@ export interface YourCalendarsDeps {
   now?: () => number;
 }
 
-/** One meeting as one calendar has it. */
-interface Copy {
+/** One meeting as one calendar of the operator has it. */
+interface Copy extends MeetingCopy {
   id: string;
-  key: string;
   calendar: string;
-  event: CalendarEvent;
-  link: string;
-  platform: MeetingPlatform;
   /** The invitation has a number the receptionist may call. */
   dialIn: boolean;
 }
 
 const idOf = (key: string): string => createHash('sha256').update(key).digest('base64url').slice(0, 32);
 
-/** The same meeting is one group: the same event, or the same link at the same time. */
-function grouped(copies: readonly Copy[]): Copy[][] {
-  let groups: Copy[][] = [];
-  const same = (a: Copy, b: Copy) => a.key === b.key || (a.link === b.link && a.event.start === b.event.start);
-  for (const copy of copies) {
-    // One copy can join two groups that were apart until now.
-    const mine = groups.filter((group) => group.some((other) => same(copy, other)));
-    groups = [...groups.filter((group) => !mine.includes(group)), [...mine.flat(), copy]];
-  }
-  return groups;
-}
-
 /** The states in which it is going in, or is in. */
 const COMING: readonly StoredMeeting['state'][] = ['scheduled', 'joining', 'in_meeting'];
+/** Nothing is planned for it any more. */
+const OVER: readonly StoredMeeting['state'][] = ['declined', 'ended', 'failed', 'missed', 'cancelled'];
+
+/** Why "Take notes here instead" is refused. */
+const NOT_FOR_NOTES: Readonly<Record<Exclude<NotesAnswer, 'yes'> | 'off', string>> = {
+  off: '"Take notes in my meetings" is not on for a calendar with this meeting. Press Send instead.',
+  declined: 'You declined this meeting, so nobody takes notes in it.',
+  private: 'This meeting is marked private, so nobody takes notes in it.',
+  unanswered: 'You have not accepted this meeting yet. Accept it in your calendar first.',
+  unknown: 'Your calendar does not say that you accepted this meeting, so nobody takes notes in it.',
+  no_meet_link: 'Notes are only taken in Google Meet meetings.',
+};
 
 /** What is stored for this meeting: under the name of one of its copies, or with the same link at the same time. */
 async function storedFor(
@@ -213,7 +254,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         continue;
       }
       if (!answer.value.complete) unread += 1;
-      for (const { event } of answer.value.events) {
+      for (const { event, series } of answer.value.events) {
         if (event.status === 'cancelled' || Date.parse(event.end) <= from) continue;
         const { target, platform } = occurrenceOf(event, rules).occurrence;
         if (target.link === undefined) continue;
@@ -225,6 +266,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
           event,
           link: target.link,
           platform,
+          series,
           dialIn: target.dialIn !== undefined,
         });
       }
@@ -284,9 +326,111 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     }
   };
 
+  const withClaims = async <T>(home: HomePath, run: (claims: NoteClaims) => Promise<T>): Promise<T> => {
+    const registry = await openInstalledRegistry(home);
+    try {
+      return await run(registry.noteClaims);
+    } finally {
+      await registry.close();
+    }
+  };
+
+  const withFileAndClaims = <T>(
+    home: HomePath,
+    slug: Slug,
+    run: (store: ReceptionistStore, claims: NoteClaims) => Promise<T>,
+  ): Promise<T> => withClaims(home, (claims) => withReceptionistFile(home, slug, (store) => run(store, claims)));
+
+  /** What "Take notes in my meetings" makes of one meeting of the list. */
+  const notesOf = async (
+    store: ReceptionistStore,
+    claims: NoteClaims,
+    group: readonly Copy[],
+    calendars: readonly string[],
+    known: StoredMeeting | undefined,
+  ): Promise<NotesState | null> => {
+    const theirs = group.filter(({ calendar }) => calendars.includes(calendar));
+    if (theirs.length === 0) return null;
+    const marked = known !== undefined && (await isForNotes(store, known.id));
+    if (known !== undefined && COMING.includes(known.state)) return marked ? 'goes' : null;
+    const answer = notesAnswer(theirs);
+    if (answer !== 'yes') return answer;
+    if (known !== undefined && (await isWithdrawn(store, known.id))) return 'left_out';
+    const claimed = await claims.look(store.receptionistId, claimsOf(theirs));
+    if (claimed === 'left_out') return 'left_out';
+    if (claimed === 'other') return 'other_receptionist';
+    if (known === undefined || known.state === 'cancelled') return 'soon';
+    if (!marked) return known.state === 'held' || known.state === 'skipped' ? 'soon' : null;
+    if (known.reason === 'busy' || known.reason === 'daily_cap') return known.reason;
+    return OVER.includes(known.state) ? null : 'soon';
+  };
+
+  /** The meeting `id` of the list, as the operator's calendars have it now. */
+  const find = async (
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    document: Parameters<typeof joinRulesOf>[0],
+    calendars: readonly string[],
+  ) =>
+    withCalendar(home, slug, async (_reader, others, runtime) => {
+      if (others === undefined) throw new MeetingRefusal(`${NOT_CONNECTED.says} ${NOT_CONNECTED.fix}`);
+      const looked = await look(others, calendars, document);
+      const group = looked.groups.find((copies) => copies.some((copy) => copy.id === id));
+      const [first] = group ?? [];
+      if (group === undefined || first === undefined) {
+        throw new MeetingRefusal(
+          looked.unread > 0
+            ? 'One of your calendars could not be read just now, so nobody was sent. Try again in a minute.'
+            : 'That meeting is not on the calendars you chose any more, so nobody was sent.',
+        );
+      }
+      const platforms = await blockedPlatforms(runtime, slug, document, [first]);
+      return { group, blocked: blockedBy(first, document, platforms) };
+    });
+
+  /** Sending to one that is over, or that was declined, is refused in the same words however it is asked. */
+  const refuseOver = (known: StoredMeeting | undefined): void => {
+    if (known?.state === 'declined') {
+      throw new MeetingRefusal(
+        'You declined this meeting before, and that cannot be taken back. When it begins, join it by its link.',
+      );
+    }
+    if (known?.state === 'ended' || known?.state === 'failed') {
+      throw new MeetingRefusal('The assistant was already sent to this meeting, and that is over.');
+    }
+  };
+
+  /** Makes room for a meeting the operator chose: those at that time it would only take notes in are passed over. */
+  const makeRoom = async (
+    tx: Store,
+    meetings: MeetingStore,
+    wanted: { id?: string; startsAt: string; endsAt: string; wayIn: 'usable' | 'no_way_in' | 'number_not_allowed' },
+    rules: JoinRules,
+  ): Promise<void> => {
+    const [startsAt, endsAt] = [Date.parse(wanted.startsAt), Date.parse(wanted.endsAt)];
+    const limit = async () =>
+      notesLimit({ startsAt, endsAt, wayIn: wanted.wayIn, cancelled: false }, rules, await meetings.day(wanted), now());
+    const others = (await notesMarks(tx, wanted.startsAt)).filter(
+      (mark) => mark.meetingId !== wanted.id && mark.state === 'scheduled' && Date.parse(mark.startsAt) < endsAt,
+    );
+    let stops = await limit();
+    for (const { meetingId } of others) {
+      if (stops !== 'busy') break;
+      await meetings.move(meetingId, 'skipped', { reason: 'busy' });
+      await markPassedOver(tx, meetingId, now());
+      stops = await limit();
+    }
+    if (stops !== undefined) throw new MeetingRefusal(`The meeting cannot be joined: ${LIMIT_TEXT[stops]}`);
+  };
+
   return {
     async calendars(home, slug) {
-      const { your_calendars: shown } = meetingsOf(await documentOf(home, slug));
+      const {
+        your_calendars: shown,
+        notes_calendars: noted,
+        max_joins_per_day: perDay,
+      } = meetingsOf(await documentOf(home, slug));
       const busy = readCalendarPolicy(home, slug)?.policy.busy_calendars ?? [];
       const { listed, problem } = await withCalendar(home, slug, async (_reader, others) => {
         if (others === undefined) return { listed: [] as CalendarOption[], problem: NOT_CONNECTED };
@@ -300,25 +444,36 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         }
       });
       const names = new Map(listed.map(({ id, name }) => [id, name]));
-      const ids = [...new Set([...names.keys(), ...shown, ...busy])];
+      const owned = new Set(listed.filter((one) => one.owned === true).map(({ id }) => id));
+      const ids = [...new Set([...names.keys(), ...shown, ...busy, ...noted])];
       return {
         problem,
+        perDay,
         calendars: ids.map((id) => ({
           id,
           name: names.get(id) ?? null,
           shown: shown.includes(id),
           busy: busy.includes(id),
+          notes: noted.includes(id),
+          canNote: owned.has(id),
         })),
       };
     },
 
     async meetings(home, slug) {
       const document = await documentOf(home, slug);
-      const { your_calendars: chosen } = meetingsOf(document);
-      if (chosen.length === 0) return { chosen: 0, unread: 0, meetings: [], problem: null };
+      const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
+      const chosen = [...new Set([...shown, ...noted])];
+      if (chosen.length === 0) return { chosen: 0, noted: 0, unread: 0, meetings: [], problem: null };
       return withCalendar(home, slug, async (_reader, others, runtime) => {
         if (others === undefined) {
-          return { chosen: chosen.length, unread: chosen.length, meetings: [], problem: NOT_CONNECTED };
+          return {
+            chosen: chosen.length,
+            noted: noted.length,
+            unread: chosen.length,
+            meetings: [],
+            problem: NOT_CONNECTED,
+          };
         }
         const [{ groups, unread, failed, from }, listed] = await Promise.all([
           look(others, chosen, document),
@@ -332,7 +487,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
           document,
           groups.map(([first]) => first as Copy),
         );
-        const meetings = await withReceptionistFile(home, slug, async (store) => {
+        const meetings = await withFileAndClaims(home, slug, async (store, claims) => {
           const kept = createMeetingStore(store, now);
           const stored = await planned(kept, from);
           const rows: YourMeeting[] = [];
@@ -349,6 +504,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               calendars: [...new Set(group.map(({ calendar }) => names.get(calendar) || calendar))],
               blocked: blockedBy(first, document, blocked),
               meeting: known === undefined ? null : { id: known.id, state: known.state },
+              notes: await notesOf(store, claims, group, noted, known),
             });
           }
           return rows;
@@ -356,6 +512,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         meetings.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || (a.id < b.id ? -1 : 1));
         return {
           chosen: chosen.length,
+          noted: noted.length,
           unread,
           meetings: meetings.slice(0, YOUR_MEETINGS_MAX),
           problem: failed === chosen.length ? NOT_READ : null,
@@ -366,23 +523,8 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     send: (home, slug, id, by) =>
       refusing(async () => {
         const document = await documentOf(home, slug);
-        const { your_calendars: chosen } = meetingsOf(document);
-        const { group, unread, blocked } = await withCalendar(home, slug, async (_reader, others, runtime) => {
-          if (others === undefined) throw new MeetingRefusal(`${NOT_CONNECTED.says} ${NOT_CONNECTED.fix}`);
-          const looked = await look(others, chosen, document);
-          const group = looked.groups.find((copies) => copies.some((copy) => copy.id === id));
-          const [first] = group ?? [];
-          if (first === undefined) return { ...looked, group, blocked: null };
-          const platforms = await blockedPlatforms(runtime, slug, document, [first]);
-          return { ...looked, group, blocked: blockedBy(first, document, platforms) };
-        });
-        if (group === undefined) {
-          throw new MeetingRefusal(
-            unread > 0
-              ? 'One of your calendars could not be read just now, so nobody was sent. Try again in a minute.'
-              : 'That meeting is not on the calendars you chose any more, so nobody was sent.',
-          );
-        }
+        const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
+        const { group, blocked } = await find(home, slug, id, document, [...new Set([...shown, ...noted])]);
         return withReceptionistFile(home, slug, async (store) => {
           const rules = joinRulesOf(document, deps.kinds);
           const sent = await store.transaction(async (tx) => {
@@ -391,14 +533,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             if (known !== undefined && COMING.includes(known.state)) {
               return { id: known.id, state: known.state, changed: false };
             }
-            if (known?.state === 'declined') {
-              throw new MeetingRefusal(
-                'You declined this meeting before, and that cannot be taken back. When it begins, join it by its link.',
-              );
-            }
-            if (known?.state === 'ended' || known?.state === 'failed') {
-              throw new MeetingRefusal('The assistant was already sent to this meeting, and that is over.');
-            }
+            refuseOver(known);
             if (blocked !== null) throw new MeetingRefusal(blocked);
             const ways = usableWays(document, deps.kinds);
             const own = known && group.find(({ key }) => key === keyOf(known.eventUid, known.originalStart));
@@ -434,9 +569,121 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         });
       }),
 
+    noteInstead: (home, slug, id, by) =>
+      refusing(async () => {
+        const document = await documentOf(home, slug);
+        const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
+        const { group, blocked } = await find(home, slug, id, document, [...new Set([...shown, ...noted])]);
+        const theirs = group.filter(({ calendar }) => noted.includes(calendar));
+        const answer = theirs.length === 0 ? 'off' : notesAnswer(theirs);
+        const yes = yesOf(theirs);
+        if (answer !== 'yes' || yes === undefined) {
+          throw new MeetingRefusal(NOT_FOR_NOTES[answer === 'yes' ? 'unknown' : answer]);
+        }
+        if (blocked !== null) throw new MeetingRefusal(blocked);
+        const rules = joinRulesOf(document, deps.kinds);
+        return withFileAndClaims(home, slug, async (store, claims) => {
+          const taken = await store.transaction(async (tx) => {
+            const meetings = createMeetingStore(tx, now);
+            const known = await storedFor(meetings, group, await planned(meetings, new Date(now()).toISOString()));
+            if (known !== undefined && COMING.includes(known.state)) {
+              return { id: known.id, state: known.state, changed: false };
+            }
+            refuseOver(known);
+            const own = known && theirs.find(({ key }) => key === keyOf(known.eventUid, known.originalStart));
+            const copy = own ?? yes;
+            const { occurrence, invitation } = occurrenceOf(copy.event, rules);
+            const { startsAt, endsAt } = occurrence;
+            const mine = own === undefined ? {} : { id: (known as StoredMeeting).id };
+            await makeRoom(tx, meetings, { ...mine, startsAt, endsAt, wayIn: invitation.wayIn }, rules);
+            const mark = { calendar: copy.calendar, claims: claimsOf(group) };
+            if (known !== undefined) await clearWithdrawn(tx, known.id);
+            if (mine.id !== undefined) await markNotes(tx, mine.id, mark, now());
+            const put = await meetings.put(
+              occurrence,
+              () => ({ act: 'join', reason: 'operator' }),
+              (inner, added) => markNotes(inner, added, mark, now()),
+            );
+            if (put.state !== 'scheduled') {
+              throw new MeetingRefusal('The meeting cannot be joined: it is over, or it started too long ago.');
+            }
+            await auditMeeting(tx, store.receptionistId, 'send', put.id, by);
+            // Last, so that nothing else can refuse: the operator's "Not this one" is taken back here.
+            const claim = await claims.claim(store.receptionistId, mark.claims, endsAt, true);
+            if (claim === 'other') {
+              throw new MeetingRefusal(
+                'Another of your receptionists takes notes in this meeting. Press "Not this one" there first.',
+              );
+            }
+            return { id: put.id, state: put.state, changed: true };
+          });
+          if (taken.changed) await pickMeetingAssistant(home, slug, store, taken.id).catch(() => undefined);
+          return { ok: true as const, ...taken };
+        });
+      }),
+
+    async joinsMore(home, slug, { calendars, perDay }) {
+      const { notes_calendars: before, max_joins_per_day: now } = meetingsOf(await documentOf(home, slug));
+      return widensNotes({ calendars: before, perDay: now }, { calendars, perDay: perDay ?? now });
+    },
+
+    async takeNotes(home, slug, { calendars, perDay }, by) {
+      const document = await documentOf(home, slug);
+      const { notes_calendars: before } = meetingsOf(document);
+      const added = calendars.filter((id) => !before.includes(id));
+      if (added.length > 0) {
+        if (!usableWays(document, deps.kinds).link) {
+          return {
+            ok: false,
+            reason:
+              'This receptionist has no way into a Google Meet meeting yet, so nothing changed. Set one up under Meetings first.',
+          };
+        }
+        const listed = await withCalendar(home, slug, async (_reader, others) =>
+          others?.list(AbortSignal.timeout(READ_LIMIT_MS)).catch(() => undefined),
+        );
+        if (listed === undefined) {
+          return {
+            ok: false,
+            reason: 'Your calendars could not be read just now, so nothing changed. Try again in a minute.',
+          };
+        }
+        if (!added.every((id) => listed.some((one) => one.id === id && one.owned === true))) {
+          return {
+            ok: false,
+            reason:
+              'Notes can only be taken for a calendar of your own, because only there Cardea sees what you answered. Nothing changed.',
+          };
+        }
+      }
+      const saved = await deps.settings.setNotesCalendars(
+        home,
+        { slug, calendars, ...(perDay === undefined ? {} : { perDay }) },
+        by,
+      );
+      if (!saved.ok) return saved;
+      if (before.some((id) => !calendars.includes(id))) {
+        // Not left to the next look at the calendar: a meeting could begin before it.
+        await withFileAndClaims(home, slug, async (store, claims) => {
+          const from = new Date(now()).toISOString();
+          for (const mark of await notesMarks(store, from)) {
+            if (calendars.includes(mark.calendar) || OVER.includes(mark.state) || mark.state === 'joining') continue;
+            if (mark.state !== 'in_meeting') await store.transaction((tx) => dropNotes(tx, mark.meetingId, now));
+          }
+          const kept = (await notesMarks(store, from)).filter(({ state }) => CLAIMS_KEPT.includes(state));
+          await claims.release(
+            store.receptionistId,
+            kept.flatMap((mark) => mark.claims),
+            now(),
+          );
+        });
+      }
+      return { ok: true, changed: saved.changed };
+    },
+
     unsend: (home, slug, id, by) =>
       refusing(() =>
-        withReceptionistFile(home, slug, (store) =>
+        withFileAndClaims(home, slug, (store, claims) =>
           store.transaction(async (tx) => {
             const meetings = createMeetingStore(tx, now);
             const meeting = await meetings.get(id);
@@ -446,12 +693,16 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             if (state === 'joining' || state === 'in_meeting') {
               throw new MeetingRefusal('It is in the meeting already. Have it leave the meeting instead.');
             }
-            if (state !== 'held' && state !== 'scheduled') {
+            const mark = (await notesMarks(tx, new Date(now()).toISOString())).find((one) => one.meetingId === id);
+            // One it would take notes in if it had the time can be left out for good.
+            if (state !== 'held' && state !== 'scheduled' && !(state === 'skipped' && mark !== undefined)) {
               throw new MeetingRefusal('It is not going to this meeting, so there is nothing to take back.');
             }
             await markWithdrawn(tx, id, now());
             const back = await meetings.move(id, 'cancelled', { reason: 'operator' });
             await auditMeeting(tx, store.receptionistId, 'unsend', id, by);
+            // None of the other receptionists takes notes in it either.
+            if (mark !== undefined) await claims.leaveOut(store.receptionistId, mark.claims, mark.endsAt);
             return { ok: true, id, state: back.state, changed: true };
           }),
         ),

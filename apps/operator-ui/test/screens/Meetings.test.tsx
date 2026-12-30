@@ -39,6 +39,7 @@ describe('J3.111 the Meetings screen', () => {
       'Held 2',
       'Now 2',
       'Upcoming 2',
+      'Take notes in my meetings',
     ]);
     // The next one first; of what is over, the latest first.
     expect(rowsOf('Held')).toEqual(['m-held-1', 'm-held-2']);

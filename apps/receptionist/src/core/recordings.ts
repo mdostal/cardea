@@ -68,3 +68,10 @@ export function startRecordingsCollection(opts: {
     },
   };
 }
+
+/** The recordings a receptionist keeps on this computer. */
+export function localRecordingsOf(home: HomePath, slug: Slug): LocalRecordings {
+  const dir = containedReceptionistDir(home, slug, { mustExist: true });
+  if (!dir.ok) throw new Error(dir.reason);
+  return new LocalRecordings(dir.dir);
+}
