@@ -1,0 +1,18 @@
+id: s47-proof
+epic: cardea-s47-faces
+title: "Ten minutes in a real meeting, in 3D and in 2D"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: ["s47-chip", "s47-choose"]
+description: "Two accounts of our own meet. The guest records the assistant's tile while a script brings out every state, ten minutes in 3D and ten in 2D, on the desktop first and then on a small device."
+acceptance_criteria:
+- "Given the operator's go for that day, then the meeting has only our two accounts, each in its own browser profile, hidden and muted."
+- "Given ten minutes in 3D and ten in 2D, then the guest receives at least 14 frames a second over the whole time, and each step down is explained."
+- "Given the recording, then lips and sound are within 120 ms, nothing is cut, and the reviewer names the states without a sign."
+- "Given the run, then what was announced, frames, size, graphics name, cores, memory and, on the small device, heat are written down; the recording stays outside the repository and is deleted when the operator has seen it."
+- "Given calls or another meeting, then the run does not start or stops at once."
+- "Given a fault, then it becomes a ticket and the run is made again."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

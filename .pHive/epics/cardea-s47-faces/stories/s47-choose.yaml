@@ -1,0 +1,21 @@
+id: s47-choose
+epic: cardea-s47-faces
+title: "Choose and try a face in one place"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s47-frame", "s47-rate", "s47-own-2d"]
+description: "Three cards with live pictures in the shape of the meeting's tile, one press to change, and 'Hear and see it' with the assistant's own voice and opening line, before any meeting."
+acceptance_criteria:
+- "Given an assistant's Face page, then the three choices are the first thing on it, each with its live picture, and the one in use is marked."
+- "Given 'Hear and see it', then the assistant's voice says its opening line and that same face speaks it; each state can be tried."
+- "Given the preview and a meeting with the same settings, then both draw the same tile; a test compares them."
+- "Given 3D, then the page says before the choice what this computer holds, and offers to measure it when nobody has."
+- "Given there is no 3D model yet, then the page says how to bring one and nothing about a price."
+- "Given a planned meeting, then the Meetings page names the face that will go in; a change counts from the next session on."
+- "Given a keyboard, a screen reader, a phone's width, light and dark, then all of it works; a walk in a fresh browser proves it."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

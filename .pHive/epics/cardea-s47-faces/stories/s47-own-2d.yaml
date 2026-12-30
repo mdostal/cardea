@@ -1,0 +1,22 @@
+id: s47-own-2d
+epic: cardea-s47-faces
+title: "Make or bring an own face"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s47-default-2d"]
+description: "A small builder changes the shapes of the default face, and an upload takes layered pictures or a 3D model, with a checker that says what is there and what is missing."
+acceptance_criteria:
+- "Given the builder, when colours, eyes, mouth, brows and an accessory are chosen, then the live picture follows, and saving adds an ordinary character to the library."
+- "Given a set of layers or a model is dropped on the page, then the checker lists each part as found or missing in plain words and shows it moving before it is added."
+- "Given files that are too large, too many, broken or not what they say, then nothing is stored and the reason is said; pictures are written anew and no SVG from outside is taken."
+- "Given an upload, then it is one operation on the operator listener, in the command line, the API and MCP, with the approval that adding a character needs today."
+- "Given the operator says it shows a real person, then it is not added until consent (PANT-2875) can be recorded, and the page says so."
+- "Given any of this, then Cardea calls no paid service and shows no price."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.
+- concern: trust-boundary
+  action: Uploaded files are data from outside; limits, re-encoding and our own reader.

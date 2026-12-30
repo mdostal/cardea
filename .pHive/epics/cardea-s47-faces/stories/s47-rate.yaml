@@ -1,0 +1,21 @@
+id: s47-rate
+epic: cardea-s47-faces
+title: "The real frame rate, and stepping down when it drops"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s47-look"]
+description: "The rate is counted on the frames that leave the camera. When it cannot be held the face steps down: 3D at 15, 3D at 10, 2D at 15, 2D at 10, still. The page, the doctor and the live view say which step is in use and why."
+acceptance_criteria:
+- "Given less than 12 frames a second leave for ten seconds, then the face goes one step down without a black frame; a test with a page slowed outside its own script proves it."
+- "Given a step down, then it does not go up again in that session."
+- "Given a character without a 2D face, then that step is passed over."
+- "Given WebGL is missing or the model cannot be loaded, then the next step is used and the reason is said, never silence."
+- "Given a face is on, then the live view and the assistant's page say the kind, what draws it and the rate, in plain words."
+- "Given the machine is short, then speech is not later with a face than without one by more than 50 ms at the median, or the face steps down."
+- "Given a machine was measured, then the next session starts at the step that held there."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

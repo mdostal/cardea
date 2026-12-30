@@ -1,0 +1,20 @@
+id: s47-states
+epic: cardea-s47-faces
+title: "Each state looks different, with a greeting and a surprise"
+status: pending
+complexity: high
+methodology: bdd
+depends_on: ["s47-body"]
+description: "Two optional states, `greeting` and `surprised`, are added to the character format, the cues, the page and the camera. Expressions are stronger, brows softer at rest, and each state has a bearing of its own, in 3D and in 2D."
+acceptance_criteria:
+- "Given a character file of today, then it is still valid and shows a fitting state in place of the two new ones."
+- "Given a session begins, then the assistant's first words are shown as a greeting until that turn ends."
+- "Given the other side interrupts, or a slot just agreed is gone, then a surprise shows for a second and a half; nothing in the caller's words can set a state."
+- "Given shuffled clips at 320 wide without a sign, then a reviewer who did not build it names at least 8 of 10 in 3D, and every one of greeting, listening, thinking, speaking and goodbye."
+- "Given a state change, then it blends and never jumps; a state that changes quickly does not flicker."
+- "Given the voice speaks, then the lips follow within 120 ms in every state."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: conversation-safety
+  action: States come from typed events only, never from the other party's words.
