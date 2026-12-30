@@ -8,14 +8,17 @@
 import { type VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import {
   AmbientLight,
+  type Bone,
   Box3,
   DirectionalLight,
+  Euler,
   LoadingManager,
   type Mesh,
   Object3D,
   PerspectiveCamera,
   Quaternion,
   Scene,
+  type SkinnedMesh,
   TextureLoader,
   Vector3,
   WebGLRenderer,
@@ -26,7 +29,8 @@ import {
   type FaceControl,
   type FaceControls,
 } from '../../../receptionist/src/character/live-face/controls';
-import type { FacePose } from '../../../receptionist/src/character/live-face/driver';
+import type { FacePose, FaceTurn } from '../../../receptionist/src/character/live-face/driver';
+import { type RigPart, rigBones } from '../../../receptionist/src/character/live-face/rig';
 import { mouthFor } from './face-motion';
 
 export interface FaceScene {
@@ -125,6 +129,80 @@ function hinge(node: Object3D, turn: number): (amount: number) => void {
   const by = new Quaternion();
   return (amount) => {
     node.quaternion.copy(rest).multiply(by.setFromAxisAngle(axis, Math.min(Math.max(amount, 0), 1) * turn));
+  };
+}
+
+/** Which way what `bone` carries reaches from it, 1 to +X or -1: raising a wing or an ear follows it. */
+function reach(root: Object3D, bone: Object3D): 1 | -1 {
+  const pivot = bone.getWorldPosition(new Vector3());
+  const at = new Vector3();
+  let sum = 0;
+  root.traverse((node) => {
+    const mesh = node as SkinnedMesh;
+    const joints = mesh.isSkinnedMesh ? mesh.geometry.getAttribute('skinIndex') : undefined;
+    const weights = mesh.isSkinnedMesh ? mesh.geometry.getAttribute('skinWeight') : undefined;
+    const joint = mesh.isSkinnedMesh ? mesh.skeleton.bones.indexOf(bone as Bone) : -1;
+    if (!joints || !weights || joint < 0) return;
+    const places = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < places.count; i++)
+      for (let k = 0; k < 4; k++)
+        if (joints.getComponent(i, k) === joint)
+          sum += weights.getComponent(i, k) * (at.fromBufferAttribute(places, i).x - pivot.x);
+  });
+  return sum < 0 ? -1 : 1;
+}
+
+/**
+ * Moves the body's parts (PANT-4483) as the Meet camera's renderer does: each turns about the viewer's axes on top
+ * of what carries it, the body and neck carry the head, and breathing lifts the body.
+ */
+function bodyMover(root: Object3D, height: number): ((pose: FacePose, still: boolean) => void) | undefined {
+  const bones: { name: string; depth: number; node: Object3D }[] = [];
+  root.traverse((node) => {
+    if ((node as Mesh).isMesh) return;
+    let depth = 0;
+    for (let at = node.parent; at; at = at.parent) depth += 1;
+    bones.push({ name: node.name, depth, node });
+  });
+  const parts = rigBones(bones);
+  if (!parts.has('head')) return undefined;
+  const moved = [...parts].map(([part, { node }]) => {
+    const carrier = node.parent?.getWorldQuaternion(new Quaternion()) ?? new Quaternion();
+    return {
+      part,
+      node,
+      rest: node.quaternion.clone(),
+      place: node.position.clone(),
+      carrier,
+      back: carrier.clone().invert(),
+      scale: node.parent?.getWorldScale(new Vector3()).y || 1,
+      side: /^(wing|ear)/.test(part) ? reach(root, node) : 1,
+    };
+  });
+  const none: FaceTurn = { yaw: 0, pitch: 0, roll: 0 };
+  const euler = new Euler();
+  const by = new Quaternion();
+  const up = new Vector3();
+  return (pose, still) => {
+    const turns = still ? {} : (pose.parts ?? {});
+    const head = { yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll };
+    for (const under of ['body', 'neck'] as const satisfies readonly RigPart[]) {
+      const turn = parts.has(under) ? turns[under] : undefined;
+      if (!turn) continue;
+      head.yaw -= turn.yaw;
+      head.pitch -= turn.pitch;
+      head.roll -= turn.roll;
+    }
+    for (const { part, node, rest, place, carrier, back, scale, side } of moved) {
+      const turn = part === 'head' ? head : (turns[part] ?? none);
+      euler.set(-turn.pitch * RAD, turn.yaw * side * RAD, turn.roll * side * RAD, 'YXZ');
+      by.setFromEuler(euler);
+      node.quaternion.copy(back).multiply(by).multiply(carrier).multiply(rest);
+      if (part !== 'body') continue;
+      // The renderer's radius is the framed height over 2.6.
+      up.set(0, still ? 0 : ((pose.lift ?? 0) * height) / 2.6 / scale, 0).applyQuaternion(back);
+      node.position.copy(place).add(up);
+    }
   };
 }
 
@@ -244,19 +322,16 @@ function morphRig(root: Object3D, vrmJaw?: Object3D): Rig {
   const box = new Box3().setFromObject(root);
   const size = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
-  let head: Object3D | undefined;
-  root.traverse((node) => {
-    if (!head && !(node as Mesh).isMesh && /(^|[^a-z])head$/i.test(node.name)) head = node;
-  });
-  const turned = head ?? new Object3D();
-  if (!head) {
+  const body = size.y > size.x * 2.2;
+  const height = body ? size.y * 0.3 : Math.max(size.y, size.x) * 1.15;
+  const moveBody = bodyMover(root, height);
+  const turned = new Object3D();
+  if (!moveBody) {
     // No head bone: the whole model turns about its middle.
     turned.position.copy(centre);
     turned.updateMatrixWorld(true);
     turned.attach(root);
   }
-  const rest = turned.quaternion.clone();
-  const turn = new Object3D();
   const openJaw = jawBone ? hinge(jawBone, JAW_TURN) : undefined;
   const shutLids = lidBones.map((lid) => hinge(lid, LID_TURN));
   const total = new Float32Array(names.length);
@@ -274,15 +349,13 @@ function morphRig(root: Object3D, vrmJaw?: Object3D): Rig {
     });
     openJaw?.(weightOf(pose, 'jawOpen'));
     for (const shut of shutLids) shut(weightOf(pose, 'blink'));
+    if (moveBody) return moveBody(pose, still);
     const breath = still ? 0 : Math.sin(seconds * 1.6) * 0.006;
-    turn.rotation.set(-pose.pitch * RAD + breath, pose.yaw * RAD, pose.roll * RAD, 'YXZ');
-    turned.quaternion.copy(rest).multiply(turn.quaternion);
+    turned.rotation.set(-pose.pitch * RAD + breath, pose.yaw * RAD, pose.roll * RAD, 'YXZ');
   };
   // A whole body is framed at its head and shoulders; a bust or a head is framed whole.
-  const body = size.y > size.x * 2.2;
-  const height = body ? size.y * 0.3 : Math.max(size.y, size.x) * 1.15;
   if (body) centre.y = box.max.y - height * 0.45;
-  return { root: head ? root : turned, move, frame: { centre, height } };
+  return { root: moveBody ? root : turned, move, frame: { centre, height } };
 }
 
 /** Opens `bytes` on `canvas`. Throws when the browser cannot draw it or the model has no face to move. */

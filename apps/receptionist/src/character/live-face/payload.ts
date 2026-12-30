@@ -1,11 +1,13 @@
 // Turns a read model into what the Meet page receives (PANT-3170): plain JSON with base64 arrays, only the
 // morphs the controls use, and where to point the camera so the head fills the tile.
 import { bindControls, type FaceControl, MOUTH_SHAPES, PLAIN_MOUTH } from './controls.js';
-import type { FaceModel } from './model.js';
+import type { FaceModel, RigJoint } from './model.js';
 
 /** One drawn part of the model; the arrays are base64 of little-endian Float32/Uint32 data. */
 export interface LiveFacePrimitive {
-  headWeights?: string;
+  /** Base64 bytes, four per vertex: the parts that move it (0 none, n is `rig[n - 1]`) and how much, of 255. */
+  joints?: string;
+  jointWeights?: string;
   positions: string;
   normals: string;
   indices: string;
@@ -19,7 +21,8 @@ export interface LiveFacePrimitive {
 export interface LiveFacePayload {
   /** Shown on the camera when set, such as which stand-in test model is drawn. */
   notice?: string;
-  headPivot?: [number, number, number];
+  /** The parts of the body that move (PANT-4483); without any, the whole model turns as a head. */
+  rig?: RigJoint[];
   primitives: LiveFacePrimitive[];
   /** Base colour textures as data URLs. */
   textures: string[];
@@ -31,10 +34,84 @@ export interface LiveFacePayload {
   frame: { center: [number, number, number]; radius: number };
 }
 
-const b64 = (array: Float32Array | Uint32Array) =>
+const b64 = (array: Float32Array | Uint32Array | Uint8Array) =>
   Buffer.from(array.buffer, array.byteOffset, array.byteLength).toString('base64');
 
-/** Frames the head: a VRM's head bone, the top of a full-size figure, or the whole of a head-only model. */
+/** How far the head may turn while its picture is framed, in degrees: the driver's limits, a little inside. */
+const FRAME_TURNS = { yaw: 14, pitch: 9, roll: 9 };
+/** The tile's shape, and how much of its height the head with its horns or hair may fill. */
+const TILE_ASPECT = 16 / 9;
+const HEAD_SHARE = 0.7;
+/** Free space above the head, as a part of the tile's height. */
+const HEAD_ROOM = 0.045;
+
+/**
+ * The box around everything the head carries (horns, hair, ears), however it turns within `FRAME_TURNS`, so
+ * nothing is cut when it moves. Undefined for a model without a head bone, or where the head is all there is.
+ */
+function headBox(
+  model: FaceModel,
+): { min: number[]; max: number[]; rest: { min: number[]; max: number[] } } | undefined {
+  const rig = model.rig;
+  const head = rig?.findIndex((joint) => joint.part === 'head') ?? -1;
+  if (!rig || head < 0) return undefined;
+  const pivot = rig[head]?.pivot ?? [0, 0, 0];
+  const carried = rig.map((_, i) => {
+    for (let at = i; at >= 0; at = rig[at]?.parent ?? -1) if (at === head) return true;
+    return false;
+  });
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  const rest = { min: [...min], max: [...max] };
+  let others = 0;
+  const grow = (box: { min: number[]; max: number[] }, p: number[]) => {
+    for (let k = 0; k < 3; k++) {
+      box.min[k] = Math.min(box.min[k] ?? 0, p[k] ?? 0);
+      box.max[k] = Math.max(box.max[k] ?? 0, p[k] ?? 0);
+    }
+  };
+  const turns: [number, number, number][] = [];
+  for (const yaw of [-1, 1])
+    for (const pitch of [-1, 1])
+      for (const roll of [-1, 1])
+        turns.push([
+          (yaw * FRAME_TURNS.yaw * Math.PI) / 180,
+          (pitch * FRAME_TURNS.pitch * Math.PI) / 180,
+          (roll * FRAME_TURNS.roll * Math.PI) / 180,
+        ]);
+  for (const { positions, joints, jointWeights } of model.primitives) {
+    for (let i = 0; i * 3 < positions.length; i++) {
+      let share = 0;
+      for (let k = i * 4; k < i * 4 + 4; k++)
+        if (carried[(joints?.[k] ?? 0) - 1]) share += (jointWeights?.[k] ?? 0) / 255;
+      if (share < 0.6) {
+        others += 1;
+        continue;
+      }
+      const at = [positions[i * 3] ?? 0, positions[i * 3 + 1] ?? 0, positions[i * 3 + 2] ?? 0];
+      grow(rest, at);
+      const [x, y, z] = at.map((v, k) => v - (pivot[k] ?? 0)) as [number, number, number];
+      for (const [yaw, pitch, roll] of turns) {
+        // Roll, then pitch, then yaw, as the renderer turns it.
+        const x1 = x * Math.cos(roll) - y * Math.sin(roll);
+        const y1 = x * Math.sin(roll) + y * Math.cos(roll);
+        const y2 = y1 * Math.cos(pitch) + z * Math.sin(pitch);
+        const z2 = -y1 * Math.sin(pitch) + z * Math.cos(pitch);
+        const x3 = x1 * Math.cos(yaw) + z2 * Math.sin(yaw);
+        const z3 = -x1 * Math.sin(yaw) + z2 * Math.cos(yaw);
+        grow({ min, max }, [x3 + pivot[0], y2 + pivot[1], z3 + pivot[2]]);
+      }
+    }
+  }
+  if (!Number.isFinite(rest.min[0]) || others === 0) return undefined;
+  return { min, max, rest };
+}
+
+/**
+ * Head and shoulders (PANT-4485): where a model has a head bone and something below it, the head with its horns
+ * or hair fills most of the tile, nothing of it is cut when it turns, and what is under it runs out of the
+ * bottom. Without a head bone, a full-size figure is framed at its top, and a head alone is framed whole.
+ */
 export function faceFrame(model: FaceModel): LiveFacePayload['frame'] {
   const { min, max } = model.bounds;
   const width = max[0] - min[0];
@@ -42,6 +119,19 @@ export function faceFrame(model: FaceModel): LiveFacePayload['frame'] {
   const depth = max[2] - min[2];
   const centerX = (min[0] + max[0]) / 2;
   const centerZ = (min[2] + max[2]) / 2;
+  const head = headBox(model);
+  if (head) {
+    const of = (box: { min: number[]; max: number[] }, k: number) => (box.max[k] ?? 0) - (box.min[k] ?? 0);
+    // The tile's height in the model's units: by the head's height, or its width where it is broad.
+    const tall = Math.max(of(head.rest, 1) / HEAD_SHARE, of(head, 0) / TILE_ASPECT / 0.92);
+    const top = (head.max[1] ?? 0) + tall * HEAD_ROOM;
+    // The renderer shows 2.6 radii of height, and puts the centre 0.22 of a radius above the middle.
+    const radius = tall / 2.6;
+    // Between the middle of the head and the middle of the figure, so what is beside the head shows too.
+    const middle = ((head.rest.min[0] ?? 0) + (head.rest.max[0] ?? 0)) / 2;
+    const z = ((head.rest.min[2] ?? 0) + (head.rest.max[2] ?? 0)) / 2;
+    return { center: [middle * 0.75 + centerX * 0.25, top - tall / 2 + radius * 0.22, z], radius };
+  }
   if (model.head) {
     const radius = Math.max(height / 9, 0.05);
     return { center: [model.head[0], model.head[1] + radius * 0.35, model.head[2]], radius };
@@ -79,9 +169,9 @@ export function faceModelPayload(model: FaceModel, notice?: string): LiveFacePay
   const text = notice ?? model.testModel;
   return {
     ...(text ? { notice: text } : {}),
-    ...(model.headPivot ? { headPivot: model.headPivot } : {}),
+    ...(model.rig ? { rig: model.rig } : {}),
     primitives: model.primitives.map((p) => ({
-      ...(p.headWeights ? { headWeights: b64(p.headWeights) } : {}),
+      ...(p.joints && p.jointWeights ? { joints: b64(p.joints), jointWeights: b64(p.jointWeights) } : {}),
       positions: b64(p.positions),
       normals: b64(p.normals),
       indices: b64(p.indices),

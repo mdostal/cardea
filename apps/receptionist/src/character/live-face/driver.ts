@@ -1,7 +1,10 @@
 // What moves the live face (PANT-3170, PANT-3422): the conversation state sets an expression the face blends
 // into over 300 ms, the voice's own sound shapes the mouth (aa, ih, ou, ee, oh or closed, from
 // `createVoiceAnalyser`), stress in the voice lifts the brows and nods the head, and the face blinks and
-// moves its eyes at natural times, more at the end of a phrase. Everything random comes from the seed.
+// moves its eyes at natural times, more at the end of a phrase. The head follows the eyes on a soft spring, takes
+// a new bearing now and then, nods while it listens and beats time while it speaks; the body breathes, the neck
+// and chest come after the head, and wings, ears and tail have a life of their own (PANT-4483). Everything random
+// comes from the seed.
 //
 // Both functions here run inside the Meet page: they are sent as source text, so they use nothing from
 // outside their own bodies (no imports, no module constants) and only plain JavaScript.
@@ -10,6 +13,20 @@ export interface FacePose {
   /** Control weights, 0..1, keyed by control name. */
   weights: Record<string, number>;
   /** Head turn in degrees. */
+  yaw: number;
+  pitch: number;
+  roll: number;
+  /**
+   * The body under and around the head (PANT-4483), each part's own turn in degrees: `body`, `neck` (both carry
+   * the head, whose own turn above is the whole of it), `wingLeft`, `wingRight`, `earLeft`, `earRight` (roll
+   * raises them, whichever side they are on) and `tail1` to `tail4`. A model without a part leaves it out.
+   */
+  parts?: Record<string, FaceTurn>;
+  /** How far breathing lifts the body, in parts of the framed head's radius. */
+  lift?: number;
+}
+
+export interface FaceTurn {
   yaw: number;
   pitch: number;
   roll: number;
@@ -65,16 +82,35 @@ export function createFaceDriver(seed = 1): FaceDriver {
   // The controls an expression sets; the rest come from the voice, blinks and gaze.
   const EXPRESSION = ['smile', 'frown', 'browUp', 'browDown', 'eyesWide'];
   const SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh'];
-  // Each state's expression and head pose; anything not named is 0.
-  const PRESETS: Record<string, { w: Record<string, number>; yaw?: number; pitch?: number; roll?: number }> = {
-    idle: { w: { smile: 0.12 } },
-    listening: { w: { smile: 0.18, browUp: 0.15, eyesWide: 0.1 }, pitch: 3, roll: -2 },
-    thinking: { w: { browDown: 0.35, frown: 0.05 }, yaw: -8, pitch: -5, roll: 5 },
-    speaking: { w: { smile: 0.2, browUp: 0.05 } },
-    pleased: { w: { smile: 0.85, browUp: 0.3 }, pitch: 2 },
-    sorry: { w: { frown: 0.5, browUp: 0.45 }, pitch: 6, roll: -3 },
-    confused: { w: { browUp: 0.6, frown: 0.15, browDown: 0.1 }, roll: 9, yaw: 4 },
-    goodbye: { w: { smile: 0.65, browUp: 0.2 }, pitch: 2 },
+  // Each state's expression, and its bearing: the head's turn (yaw to the viewer's right, pitch up), how far the
+  // body leans in, and how the ears and wings are held, in degrees. Anything not named is 0.
+  interface Bearing {
+    w: Record<string, number>;
+    yaw?: number;
+    pitch?: number;
+    roll?: number;
+    lean?: number;
+    ears?: number;
+    wings?: number;
+  }
+  const BEARING = ['yaw', 'pitch', 'roll', 'lean', 'ears', 'wings'] as const;
+  const PRESETS: Record<string, Bearing> = {
+    idle: { w: { smile: 0.15, browUp: 0.25 } },
+    listening: {
+      w: { smile: 0.42, browUp: 0.58, eyesWide: 0.3 },
+      yaw: 3,
+      pitch: 1,
+      roll: -6,
+      lean: 4,
+      ears: 13,
+      wings: 2,
+    },
+    thinking: { w: { browDown: 0.34, browUp: 0.12 }, yaw: -11, pitch: 7, roll: 7, lean: -2, ears: -7, wings: -3 },
+    speaking: { w: { smile: 0.38, browUp: 0.48 }, yaw: 2, lean: 1, ears: 4, wings: 3 },
+    pleased: { w: { smile: 0.85, browUp: 0.55 }, pitch: 3, roll: 4, lean: 2, ears: 12, wings: 13 },
+    sorry: { w: { frown: 0.85, browUp: 0.75 }, yaw: -3, pitch: -8, roll: -5, lean: -3, ears: -12, wings: -10 },
+    confused: { w: { browUp: 0.7, frown: 0.3, browDown: 0.12 }, roll: 11, yaw: 4, lean: 1, ears: 6, wings: -2 },
+    goodbye: { w: { smile: 0.75, browUp: 0.45 }, pitch: 1, roll: -4, lean: 2, ears: 8, wings: 16 },
   };
   // Feelings that stay as a trace while the face speaks after them.
   const MOODS = ['pleased', 'sorry', 'confused', 'goodbye'];
@@ -94,11 +130,10 @@ export function createFaceDriver(seed = 1): FaceDriver {
   };
   const weights: Record<string, number> = {};
   for (const control of CONTROLS) weights[control] = 0;
-  const pose = { yaw: 0, pitch: 0, roll: 0 };
   // The expression blend: where it started, where it goes, and when it started.
-  let from: { w: Record<string, number>; yaw: number; pitch: number; roll: number } | undefined;
+  let from: Bearing | undefined;
   let blendStart: number | undefined;
-  let base = { yaw: 0, pitch: 0, roll: 0 };
+  const base = { yaw: 0, pitch: 0, roll: 0, lean: 0, ears: 0, wings: 0 };
   let jaw = 0;
   // The mouth shapes, eased towards each voice reading as it comes.
   const shapes: Record<string, number> = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
@@ -116,6 +151,39 @@ export function createFaceDriver(seed = 1): FaceDriver {
   const gazeTarget = { x: 0, y: 0 };
   let nextGaze: number | undefined;
 
+  // The head on a soft spring: it starts slowly, passes its goal by a hair and settles, as a neck does.
+  const spring = { yaw: 0, pitch: 0, roll: 0, vYaw: 0, vPitch: 0, vRoll: 0 };
+  let settled = false;
+  /** A bearing of its own that the head takes for a while, so it is never held in one place. */
+  const posture = { yaw: 0, pitch: 0, roll: 0 };
+  let nextPosture: number | undefined;
+  /** The eyes lead; the head sets out a moment later. */
+  const follow = { x: 0, y: 0 };
+  let nodStart = -1;
+  let nodSize = 0;
+  let nextNod: number | undefined;
+  let beat = 0;
+  let stressed = false;
+  // Breathing: where in the breath it is (0..1), and the body that comes after the head.
+  let breath = 0;
+  const body = { yaw: 0, roll: 0, lean: 0 };
+  const neck = { yaw: 0, pitch: 0, roll: 0 };
+  // Ears, wings and tail: held as the state holds them, with a flick, a flutter and a swing of their own.
+  const held = { ears: 0, wings: 0 };
+  const flick = { left: -1, right: -1 };
+  let nextFlick: number | undefined;
+  let flutterStart = -1;
+  let nextFlutter: number | undefined;
+  let tailPhase = 0;
+  let energy = 0;
+
+  const clamp = (value: number, limit: number) => Math.min(Math.max(value, -limit), limit);
+  /** A slow wandering between -1 and 1 that does not repeat to the eye. */
+  const wander = (seconds: number, which: number) =>
+    (Math.sin(seconds * 0.61 + which * 1.7) +
+      Math.sin(seconds * 1.07 + which * 2.9) * 0.6 +
+      Math.sin(seconds * 1.73 + which) * 0.3) /
+    1.9;
   const approach = (from: number, to: number, dt: number, tau: number) =>
     from + (to - from) * (1 - Math.exp(-dt / tau));
   const target = (name: string) => {
@@ -125,12 +193,9 @@ export function createFaceDriver(seed = 1): FaceDriver {
     const mix = (a: number | undefined, b: number | undefined) => (a ?? 0) * (1 - MOOD_TRACE) + (b ?? 0) * MOOD_TRACE;
     const w: Record<string, number> = {};
     for (const control of EXPRESSION) w[control] = mix(preset.w[control], trace.w[control]);
-    return {
-      w,
-      yaw: mix(preset.yaw, trace.yaw),
-      pitch: mix(preset.pitch, trace.pitch),
-      roll: mix(preset.roll, trace.roll),
-    };
+    const mixed: Bearing = { w };
+    for (const name of BEARING) mixed[name] = mix(preset[name], trace[name]);
+    return mixed;
   };
   const shapeOf = (frame: FaceVoice, shape: string) =>
     shape === 'aa'
@@ -166,12 +231,18 @@ export function createFaceDriver(seed = 1): FaceDriver {
   };
   // A new place to look, by state: mostly at the camera, up and aside when thinking.
   const glance = (now: number) => {
-    const towards = state === 'listening' ? 0.75 : state === 'thinking' ? 0.2 : 0.55;
-    if (random() < towards) lookAt(0, 0);
-    else if (state === 'thinking') lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.3), 0.25 + random() * 0.25);
-    else lookAt((random() * 2 - 1) * 0.45, (random() * 2 - 1) * 0.25);
-    nextGaze = now + 1200 + random() * 2600;
+    const towards = state === 'listening' ? 0.72 : state === 'thinking' ? 0.12 : 0.55;
+    const away = gazeTarget.x !== 0 || gazeTarget.y !== 0;
+    if (random() < (away && state !== 'thinking' ? Math.max(towards, 0.8) : towards)) {
+      // At the camera, with the small jumps eyes make between somebody's eyes and mouth.
+      lookAt((random() * 2 - 1) * 0.07, (random() * 2 - 1) * 0.05);
+    } else if (state === 'thinking')
+      lookAt((random() < 0.75 ? 1 : -1) * (0.45 + random() * 0.4), 0.35 + random() * 0.45);
+    else lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.45), (random() * 2 - 1) * 0.4);
+    nextGaze = now + (state === 'thinking' ? 700 : 900) + random() * (state === 'listening' ? 2600 : 1900);
   };
+  /** A bump that rises and falls once while `t` runs from 0 to 1. */
+  const bump = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2);
 
   return {
     get state() {
@@ -184,7 +255,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       // Blend from wherever the face is now, so a change in the middle of a blend does not jump.
       const w: Record<string, number> = {};
       for (const control of EXPRESSION) w[control] = weights[control] ?? 0;
-      from = { w, ...base };
+      from = { ...base, w };
       blendStart = last;
       state = next;
     },
@@ -208,7 +279,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       const goal = target(state);
       if (from === undefined) {
         // The first frame takes the state's expression as it is.
-        from = { w: { ...goal.w }, yaw: goal.yaw ?? 0, pitch: goal.pitch ?? 0, roll: goal.roll ?? 0 };
+        from = { ...goal, w: { ...goal.w } };
       }
       if (blendStart === undefined) blendStart = now;
       const t = Math.min(Math.max((now - blendStart) / BLEND_MS, 0), 1);
@@ -226,11 +297,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
         if (control === 'browUp') w = Math.min(1, w + stress * 0.25);
         weights[control] = w;
       }
-      base = {
-        yaw: blend(from.yaw, goal.yaw),
-        pitch: blend(from.pitch, goal.pitch),
-        roll: blend(from.roll, goal.roll),
-      };
+      for (const name of BEARING) base[name] = blend(from[name], goal[name]);
 
       // The mouth: the voice's shapes when a reading is fresh, otherwise the loudness opening the jaw. Both
       // ways fill both sets of mouth controls; the model's payload keeps the shapes when it can make them,
@@ -270,10 +337,11 @@ export function createFaceDriver(seed = 1): FaceDriver {
       let blink = 0;
       if (blinkStart >= 0) {
         const b = now - blinkStart;
-        blink = b < 70 ? b / 70 : b < 190 ? 1 - (b - 70) / 120 : 0;
-        if (b >= 190) {
+        blink = b < 70 ? b / 70 : b < 110 ? 1 : b < 250 ? 1 - (b - 110) / 140 : 0;
+        if (b >= 250) {
           blinkStart = -1;
-          nextBlink = now + 2500 + random() * 3000;
+          // Now and then two in a row.
+          nextBlink = now + (random() < 0.14 ? 120 : 2300 + random() * 3000);
         }
       }
       weights.blink = blink;
@@ -288,17 +356,128 @@ export function createFaceDriver(seed = 1): FaceDriver {
       weights.lookUp = Math.max(gaze.y, 0);
       weights.lookDown = Math.max(-gaze.y, 0);
 
-      // A slow sway on top of the state's pose, so the face never freezes; stress dips the head.
-      const sway = now / 1000;
-      pose.yaw = approach(pose.yaw, base.yaw - gaze.x * 3 + Math.sin(sway * 0.7) * 2.5, dt, 400);
-      pose.pitch = approach(
-        pose.pitch,
-        base.pitch + gaze.y * 2 + Math.sin(sway * 0.53 + 1) * 1.5 + mouth * 2 - stress * 3,
-        dt,
-        stress > 0.05 ? 150 : 300,
+      // How much is going on: the voice, mostly. It drives the size of what the body does.
+      energy = approach(energy, speaking ? 1 : 0, dt, speaking ? 250 : 900);
+
+      // A new bearing every few seconds, sooner and larger while speaking, small while listening.
+      if (nextPosture === undefined) nextPosture = now + 600 + random() * 1200;
+      if (now >= nextPosture) {
+        const size = state === 'speaking' ? 1.3 : state === 'listening' ? 0.6 : state === 'thinking' ? 0.7 : 0.9;
+        // Away from where it was, so that every change is one.
+        const aside = random() < 0.8 ? (posture.yaw > 0 ? -1 : 1) : random() < 0.5 ? -1 : 1;
+        posture.yaw = aside * (3 + random() * 5) * size;
+        posture.pitch = (random() * 2 - 1) * 4.5 * size;
+        posture.roll = (random() < 0.65 ? -aside : aside) * (1.5 + random() * 4.5) * size;
+        nextPosture = now + (state === 'speaking' ? 600 + random() * 1100 : 2000 + random() * 3200);
+      }
+      // Nods: one or two small ones while listening, one as a goodbye or a pleased answer begins.
+      if (nextNod === undefined) nextNod = now + 1800 + random() * 2500;
+      if (now >= nextNod) {
+        if (state === 'listening' || state === 'goodbye' || state === 'pleased') {
+          nodStart = now;
+          nodSize = 5 + random() * 4;
+        }
+        nextNod = now + 2600 + random() * 3600;
+      }
+      const nodding = nodStart < 0 ? 0 : (now - nodStart) / 950;
+      const nod = nodStart < 0 || nodding >= 1 ? 0 : nodSize * (bump(nodding * 2) + 0.55 * bump(nodding * 2 - 0.95));
+      // Stress in the voice: the head beats down with it, and tips a little to one side.
+      if (stress > 0.35 && !stressed) {
+        stressed = true;
+        beat = (random() < 0.5 ? -1 : 1) * (1 + random() * 1.5);
+      } else if (stress < 0.2) stressed = false;
+      beat = approach(beat, 0, dt, 420);
+
+      follow.x = approach(follow.x, gazeTarget.x, dt, 190);
+      follow.y = approach(follow.y, gazeTarget.y, dt, 190);
+      const seconds = now / 1000;
+      // While it speaks the head is never at rest: a quicker wandering on top, as large as the talk is lively.
+      const talk = (which: number) => wander(seconds * 2.3, which) * energy;
+      // The face's own right is the viewer's left, so looking right turns the head to a smaller yaw.
+      const wantYaw = clamp(base.yaw + posture.yaw - follow.x * 9 + wander(seconds, 0) * 1.8 + talk(6) * 5, 17);
+      const wantPitch = clamp(
+        base.pitch +
+          posture.pitch +
+          follow.y * 6 +
+          wander(seconds, 1) * 1.3 +
+          talk(7) * 3.2 +
+          mouth * 1.8 -
+          stress * 5.5 -
+          nod,
+        14,
       );
-      pose.roll = approach(pose.roll, base.roll + Math.sin(sway * 0.41 + 2) * 1.2, dt, 400);
-      return { weights: { ...weights }, yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll };
+      const wantRoll = clamp(base.roll + posture.roll + beat * 2 + wander(seconds, 2) * 1.5 + talk(8) * 4, 14);
+      if (!settled) {
+        settled = true;
+        spring.yaw = base.yaw;
+        spring.pitch = base.pitch;
+        spring.roll = base.roll;
+      }
+      // Small steps, so the spring is the same at any frame rate; a long gap is walked as a second.
+      for (let left = Math.min(dt, 1000); left > 0; left -= 10) {
+        const h = Math.min(left, 10) / 1000;
+        spring.vYaw += ((wantYaw - spring.yaw) * 52 - spring.vYaw * 11.5) * h;
+        spring.vPitch += ((wantPitch - spring.pitch) * 95 - spring.vPitch * 14.5) * h;
+        spring.vRoll += ((wantRoll - spring.roll) * 48 - spring.vRoll * 11) * h;
+        spring.yaw += spring.vYaw * h;
+        spring.pitch += spring.vPitch * h;
+        spring.roll += spring.vRoll * h;
+      }
+      const turn = { yaw: clamp(spring.yaw, 18), pitch: clamp(spring.pitch, 15), roll: clamp(spring.roll, 15) };
+
+      // Breath: about 15 a minute at rest and 22 while speaking, in faster than out.
+      breath = (breath + dt / (4000 - energy * 1300)) % 1;
+      const fill =
+        breath < 0.4
+          ? (1 - Math.cos((breath / 0.4) * Math.PI)) / 2
+          : (1 + Math.cos(((breath - 0.4) / 0.6) * Math.PI)) / 2;
+      weights.breathe = fill;
+
+      // The body comes after the head, a moment later and less far; the neck takes a third of what is left.
+      body.yaw = approach(body.yaw, turn.yaw * 0.24, dt, 420);
+      body.roll = approach(body.roll, turn.roll * 0.16 + wander(seconds, 3) * 2.2, dt, 480);
+      body.lean = approach(body.lean, base.lean, dt, 500);
+      neck.yaw = approach(neck.yaw, turn.yaw * 0.3, dt, 160);
+      neck.pitch = approach(neck.pitch, turn.pitch * 0.35, dt, 160);
+      neck.roll = approach(neck.roll, turn.roll * 0.32, dt, 180);
+
+      // Ears: up when it listens, back when it is sorry, trailing the head's nods, with a flick now and then.
+      held.ears = approach(held.ears, base.ears + energy * stress * 6, dt, 160);
+      if (nextFlick === undefined) nextFlick = now + 900 + random() * 2200;
+      if (now >= nextFlick) {
+        const which = random();
+        if (which < 0.6) flick.left = now;
+        if (which > 0.45) flick.right = now;
+        nextFlick = now + 1700 + random() * 3600;
+      }
+      const flicked = (at: number) => (at < 0 ? 0 : bump((now - at) / 420) * 13 - bump((now - at - 290) / 420) * 5);
+      const trail = clamp(-spring.vPitch * 0.09, 9);
+      // Wings: they rise with each breath, open on a stressed word, and flutter to settle every few seconds.
+      held.wings = approach(held.wings, base.wings + energy * (2 + stress * 7), dt, 220);
+      if (nextFlutter === undefined) nextFlutter = now + 2500 + random() * 4000;
+      if (now >= nextFlutter) {
+        flutterStart = now;
+        nextFlutter = now + 5000 + random() * 6500;
+      }
+      const fluttering = flutterStart < 0 ? 1 : (now - flutterStart) / 900;
+      const flutter = fluttering >= 1 ? 0 : Math.sin(fluttering * Math.PI * 6) * Math.sin(fluttering * Math.PI) * 9;
+      const wing = clamp(held.wings + fill * 3.2 + wander(seconds, 5) * 1.8, 24);
+      // Tail: a wave that runs to its tip, livelier while it speaks or is pleased.
+      const lively = Math.max(energy, state === 'pleased' || state === 'goodbye' ? 1 : 0);
+      tailPhase += (dt / 1000) * (1.5 + lively * 1.7);
+      const parts: Record<string, FaceTurn> = {
+        body: { yaw: body.yaw, pitch: -body.lean - fill * 0.9, roll: body.roll },
+        neck: { yaw: neck.yaw, pitch: neck.pitch + body.lean * 0.6, roll: neck.roll },
+        wingLeft: { yaw: 0, pitch: 0, roll: wing + flutter },
+        wingRight: { yaw: 0, pitch: 0, roll: wing * 0.85 + flutter * 0.9 },
+        earLeft: { yaw: 0, pitch: 0, roll: clamp(held.ears + flicked(flick.left) + trail, 28) },
+        earRight: { yaw: 0, pitch: 0, roll: clamp(held.ears * 0.9 + flicked(flick.right) + trail, 28) },
+      };
+      for (let i = 1; i <= 4; i++) {
+        const wave = Math.sin(tailPhase - i * 0.75) * (1.2 + i * 1.5) * (1 + lively * 0.5);
+        parts[`tail${i}`] = { yaw: Math.sin(tailPhase * 0.63 - i * 0.6) * i * 2.2, pitch: 0, roll: wave };
+      }
+      return { weights: { ...weights }, ...turn, parts, lift: fill * 0.028 };
     },
   };
 }

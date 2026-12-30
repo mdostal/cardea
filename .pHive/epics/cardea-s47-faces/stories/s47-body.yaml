@@ -1,7 +1,7 @@
 id: s47-body
 epic: cardea-s47-faces
 title: "The whole 3D body moves"
-status: pending
+status: in_progress   # built: body, neck, head, wings, ears and tail in the page and the meeting, tests of movement per second. Open: bone names from the character file, a "calm" setting, arms of a person in the meeting; not proven live
 ticket: PANT-4483
 complexity: high
 methodology: bdd

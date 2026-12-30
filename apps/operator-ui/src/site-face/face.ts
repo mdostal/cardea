@@ -5,7 +5,7 @@
 // the face changes expression and mouth and does not move.
 import { createFaceDriver, type FacePose } from '../../../receptionist/src/character/live-face/driver';
 import { type LayeredFrame, layeredFace } from '../../../receptionist/src/character/live-face/layered';
-import { listeningNod, pretendVoice } from '../live/face-motion';
+import { pretendVoice } from '../live/face-motion';
 
 /** The variants the page's SVG draws. */
 const PARTS = {
@@ -90,9 +90,7 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
 
   const pose = (now: number) => {
     if (state === 'speaking') driver.setVoice(pretendVoice(now), now);
-    const p = driver.update(now);
-    if (!reducedQuery.matches) p.pitch += listeningNod(state, now);
-    return p;
+    return driver.update(now);
   };
   /** A new driver already blended into the state, drawn still: the only frame under reduced motion. */
   const settle = () => {
