@@ -1,4 +1,4 @@
-// Reading the operator's mailboxes by address before something is sent (s46-gmail, D180): what they wrote to a person by
+// Reading the operator's mailboxes by address before something is sent (s46-gmail, s46-imap, D180): what they wrote to a person by
 // hand, in any thread, counts as much as what Cardea sent. The running service has the connections and puts each one's
 // search in here; every other process sees what the last search left in the files (`mail_seen`) and that it is no fresh
 // look. A search is bounded: ten seconds for all of them together, a few addresses, a few mails each. A live answer and
@@ -76,8 +76,7 @@ export async function sweep(store: Store, now: number): Promise<void> {
   await store.run('delete from mail_looks where at < ?', before);
 }
 
-const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
-export const isMail = (channelId: string) => isGmail(channelId) || /^channel\.imap(:|$)/.test(channelId);
+export const isMail = (channelId: string) => /^channel\.(gmail|imap)(:|$)/.test(channelId);
 const BY_HAND = /^channel\.(linkedin-paste|dm-bridge)(:|$)/;
 
 /** Something no search covers. A mark names it by `name`: the same gap with newer mail in it is another one. */
@@ -99,8 +98,6 @@ export interface MailRead {
 export const MAIL_FAILED = (channelIds: readonly string[]) =>
   `Not sent: ${channelIds.join(' and ')} could not be read just now, so it is not known what was last said to this person by mail. Nothing goes out to them until it can be. Look at the connection under Channels, then try again.`;
 
-const GAP_CONNECTION = (channelId: string) =>
-  `Other mail with this person in ${channelId} was not read: only what Cardea itself heard and sent there is known, not what you wrote by hand.`;
 const GAP_MAIL =
   'Other mail with this person was not read: only what Cardea itself heard and sent is known, not what you wrote by hand in another thread.';
 const GAP_ADDRESS =
@@ -271,12 +268,10 @@ export async function readMail(
   });
   if (written.size > addresses.length) unsearched = true;
   if (known.size > 0 || mailIds.size > 0) {
-    const all = await connections(files);
-    const searchable = all.filter((one) => isGmail(one.channelId));
-    for (const { channelId: one } of all) if (!isGmail(one)) gap(GAP_CONNECTION(one));
+    const searchable = await connections(files);
     if (searchable.length > 0) {
       if (unsearched) gap(GAP_ADDRESS);
-    } else if (gaps.length === 0 && (emails.length > 0 || [...on].some(isMail))) gap(GAP_MAIL);
+    } else if (emails.length > 0 || [...on].some(isMail)) gap(GAP_MAIL);
     if (maxAgeMs !== undefined && searchable.length > 0 && addresses.length > 0) {
       const oldest = new Date(now - maxAgeMs).toISOString();
       const open = new Map<string, () => void>();

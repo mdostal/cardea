@@ -1,14 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { ImapFlow, SearchObject } from 'imapflow';
 import PostalMime from 'postal-mime';
 import { handOver } from '../../../outgoing/permit.js';
 import type { MailApi } from '../gmail/channel.js';
 import { draft, header, type Message } from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
+import { hash, mailSearch, messageId, rootOf, sentId } from './search.js';
 
-const hash = (id: string) => createHash('sha256').update(id).digest('hex');
 const maxBytes = 2 * 1024 * 1024;
-const messageId = /<[^<>\s]+@[^<>\s]+>/;
 const uid = { uid: true } as const;
 
 // The runner serializes mailbox operations. Never select another folder during a FETCH.
@@ -19,6 +18,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
   const latest = new Map<string, number>();
   const namespace = JSON.stringify(['imap', s.host, s.port, s.label]);
   const close = () => client?.close();
+  const beside = mailSearch(s, connect);
   async function select(folder: string) {
     return client.mailboxOpen(folder, { readOnly: true });
   }
@@ -45,9 +45,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       mimeType: 'text/plain',
       body: { data: Buffer.from(parsed.text ?? '').toString('base64url') },
     };
-    const root = [header(payload, 'references'), header(payload, 'in-reply-to'), header(payload, 'message-id')]
-      .join(' ')
-      .match(messageId)?.[0];
+    const root = rootOf(payload);
     if (!root) return;
     const labels = [s.label];
     if (row.flags?.has('\\Draft')) labels.push('DRAFT');
@@ -61,7 +59,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     };
   }
   async function related(folder: string, root: string, parent: string) {
-    await select(folder);
+    const box = await select(folder);
     const ids = await search({
       deleted: false,
       or: [{ header: { references: root } }, { header: { 'in-reply-to': parent } }, { header: { 'message-id': root } }],
@@ -75,19 +73,24 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     return Promise.all(
       rows.map(async (row) => {
         const mail = await PostalMime.parse(row.headers ?? Buffer.alloc(0));
+        const headers = mail.headers.map(({ key, value }) => ({ name: key, value }));
         return {
-          id: String(row.uid),
+          id: folder === s.sent ? sentId(s, String(box.uidValidity), row.uid, headers) : String(row.uid),
           threadId: hash(root),
           labelIds: [folder === s.sent ? 'SENT' : 'DRAFT'],
           ...(row.internalDate ? { internalDate: String(new Date(row.internalDate).getTime()) } : {}),
-          payload: { mimeType: 'text/plain', headers: mail.headers.map(({ key, value }) => ({ name: key, value })) },
+          payload: { mimeType: 'text/plain', headers },
         };
       }),
     );
   }
   return {
     namespace,
-    close,
+    search: beside.search,
+    close() {
+      beside.close();
+      close();
+    },
     async profile() {
       if (!client?.usable) {
         close();

@@ -1214,12 +1214,27 @@ checks:
       an answer to it both go out. The real search finds mails to, from and in copy, and names spam and an automatic
       reply rightly. A mail whose sender's name holds a comma is drafted for and counts as an answer; one of ours is
       known by the id Gmail gave it, and one written by hand a minute later stands beside it. How long the search takes is written down, and no live answer waits for it. A promoted reply kind
-      goes out by itself with everything read, and waits once an IMAP mailbox is connected beside it.
+      goes out by itself with everything read.
     status: not_run
     date: null
     evidence: null
     claims:
       - Cardea searches your connected Gmail for your mail with them
+  - id: imap-read-before-sending
+    tickets: [PANT-4342]
+    where: apps/receptionist/test/adapters/channel/imap/search.test.ts and test/outgoing/mailboxes.test.ts (a small server of our own)
+    title: Searching an IMAP mailbox before anything is sent
+    criterion: >-
+      On a real IMAP mailbox of our own, while the first connection waits for new mail: a mail sent by hand from a mail
+      program stops the next message to that person on another channel and stands beside the draft with its day and first
+      words; after an answer to it the message goes out. An unread mail stays unread. A Cardea draft sent from the mail
+      program is not listed a second time as written by hand. With the password changed, nothing goes out to them and the
+      connection is named. How long the search takes is written down.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - The check before sending now reads IMAP mailboxes too
   - id: held-reply-naming-yes
     tickets: [PANT-4340]
     where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)

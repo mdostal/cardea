@@ -2,6 +2,7 @@
 // mail with them. What was written by hand counts, a mailbox that cannot be read stops it, and what no search covers is
 // said. The mailbox is a function here; the real search is in test/adapters/channel/gmail/search.test.ts.
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { imapApi } from '../../src/adapters/channel/imap/api.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -22,6 +23,8 @@ import { ensureContactSalt } from '../../src/store/contact-salt.js';
 import type { ReceptionistStore } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
 import { homeWith } from '../calls-store/fixtures.js';
+import { config } from '../support/fake-imap.js';
+import { imapServer } from '../support/imap-server.js';
 
 const MAIL = 'riley@example.com';
 const START = Date.parse('2026-03-02T10:00:00.000Z'); // a Monday
@@ -337,13 +340,61 @@ it('after a call the page they asked for goes out by itself to the address they 
   expect(await r.send(page)).toBe('it left');
 });
 
-it.each([
-  ['an IMAP mailbox', ['channel.gmail', 'channel.imap'], /Other mail with this person in channel\.imap was not read/],
-  ['no mailbox', [], /^Not sent by itself\. Other mail with this person was not read/],
-] as const)('with %s a setting waits for the operator, whose yes sends', async (_, channels, why) => {
-  const r = await rig([...channels]);
-  expect(await r.send({ automatic: true, channelId: 'channel.gmail' })).toMatch(why);
+it('with no mailbox a setting waits for the operator, whose yes sends', async () => {
+  const r = await rig([]);
+  expect(await r.send({ automatic: true, channelId: 'channel.gmail' })).toMatch(
+    /^Not sent by itself\. Other mail with this person was not read/,
+  );
   expect(await r.send({ channelId: 'channel.gmail' })).toBe('it left');
+});
+
+it('an IMAP mailbox is read like Gmail: its hand-written mail stops, and refused, nothing leaves (s46-imap)', async () => {
+  const r = await rig(['channel.gmail', 'channel.imap']);
+  const server = await imapServer();
+  const api = imapApi(config, server.connect);
+  const close = serveMailbox(r.store, 'channel.imap', api.search as MailSearch);
+  onTestFinished(async () => {
+    await close().catch(() => {});
+    api.close?.();
+    await server.close();
+  });
+  const automatic = { automatic: true, channelId: 'channel.gmail' };
+  server.folders.Sent = [
+    {
+      uid: 5,
+      at: '01-Mar-2026 09:00:00 +0000',
+      raw: `From: desk@example.org\r\nTo: ${MAIL}\r\nMessage-ID: <s5@example.org>\r\n\r\nHere is the offer.`,
+    },
+  ];
+  expect(await r.send()).toMatch(
+    /^Not sent: a mail from your own mailbox \(channel\.imap\) of Sunday 1 March has no answer yet\./,
+  );
+  expect((await r.store.all<{ words: string }>('select words from mail_seen')).map(({ words }) => words)).toEqual([
+    'Here is the offer.',
+  ]);
+  server.folders.INBOX = [
+    {
+      uid: 2,
+      at: '02-Mar-2026 09:00:00 +0000',
+      raw: `From: ${MAIL}\r\nTo: desk@example.org\r\nMessage-ID: <h2@example.com>\r\n\r\nThank you!`,
+    },
+  ];
+  r.time.now += 120_000;
+  expect(await r.send({ ...automatic, to: { emails: [MAIL] } })).toBe('it left');
+  // The second connection is refused from here on.
+  api.close?.();
+  server.most = 0;
+  r.time.now += 120_000;
+  const refused = imapApi(config, server.connect);
+  onTestFinished(() => refused.close?.());
+  await close();
+  const again = serveMailbox(r.store, 'channel.imap', refused.search as MailSearch);
+  onTestFinished(() => again().catch(() => {}));
+  for (const channelId of ['channel.slack', 'channel.gmail'])
+    expect(await r.send({ channelId, to: { emails: ['jo@example.com'] } })).toMatch(
+      /^Not sent: channel\.imap could not be read just now/,
+    );
+  expect(r.left).toEqual(['channel.gmail']);
 });
 
 it('an address nobody can name, or one too many, is said and never counts as read', async () => {

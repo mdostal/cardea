@@ -46,7 +46,7 @@ export function header(p: Part, name: string) {
 }
 
 // Only descend into MIME containers, never attached messages, HTML or attachment references.
-function plain(p: Part): string {
+export function plain(p: Part): string {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return '';
   if (p.mimeType.startsWith('multipart/')) {
     for (const child of p.parts ?? []) {
@@ -310,7 +310,7 @@ export function mailIdentity(sender: string, meta: InboundMail): RecipientIdenti
   };
 }
 
-/** A mail as a search asks for it: its headers, and Gmail's own preview of it. */
+/** A mail as a search asks for it: its headers, and a short preview of it. */
 export const preview = z.object({
   id,
   threadId: id,
@@ -321,6 +321,11 @@ export const preview = z.object({
 });
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 const PREVIEW_MAX = 300;
+export const shorten = (text: string) =>
+  text
+    .replace(/[\p{C}\s]+/gu, ' ')
+    .trim()
+    .slice(0, PREVIEW_MAX);
 
 /**
  * What a found mail is between the mailbox and `who`, names of mailboxes (`mailboxOf`); undefined for one that neither of
@@ -347,10 +352,6 @@ export function between(
     thread: mail.threadId,
     at,
     left,
-    words: mail.snippet
-      .replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')
-      .replace(/[\p{C}\s]+/gu, ' ')
-      .trim()
-      .slice(0, PREVIEW_MAX),
+    words: shorten(mail.snippet.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')),
   };
 }

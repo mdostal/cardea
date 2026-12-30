@@ -44,7 +44,7 @@ export const imapDescriptor: MessageChannelDescriptor<'channel'> = {
     {
       id: 'imap',
       title: 'IMAP mailbox',
-      help: 'Set host, address (also your login), operator and organisation in channel settings. Use implicit TLS (port 993 by default). Check the folder names label (INBOX), drafts (Drafts) and sent (Sent). Enter the app password here. Your model provider reads handled mail. Start in observe mode. With guest replies enabled, review and send drafts yourself in your mail client.',
+      help: 'Set host, address (also your login), operator and organisation in channel settings. Use implicit TLS (port 993 by default). Check the folder names label (INBOX), drafts (Drafts) and sent (Sent): before a message goes out, your mail with that person is read in label and sent, over a second connection. Enter the app password here. Your model provider reads handled mail. Start in observe mode. With guest replies enabled, review and send drafts yourself in your mail client.',
       fields: [{ name: password, label: 'IMAP app password', kind: 'secret', required: true }],
     },
   ],
