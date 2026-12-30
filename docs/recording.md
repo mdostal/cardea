@@ -11,7 +11,7 @@ What Cardea records, where it is kept, how a caller stops it, and what the opera
 | Browser voice (LiveKit) | Never | Kept; the call record says transcript only |
 | Terminal | Never | Kept; the call record says transcript only |
 | Text channels ([channels](channels.md)) | Never | Kept; the call record says transcript only |
-| Meetings ([meetings](meetings.md#recording)) | Only when `meetings.record_audio` is on, and the way in can do it: dialling in (the carrier records), Google Meet in the browser and local capture (Cardea records, on this machine) | Kept, with the speaker's name where the meeting service gives it |
+| Meetings ([meetings](meetings.md#recording)) | Only when `meetings.record_audio` is on, and the way in can do it: dialling in on a Twilio line (the carrier records), dialling in on a Plivo line, Google Meet in the browser and local capture (Cardea records, on this machine) | Kept, with the speaker's name where the meeting service gives it; by phone nobody is named |
 
 The setup wizard's "Call recording" step says the same in five lines: "Phone: the sound can be recorded, by your phone company.", "Voice in the browser: written transcript only.", "Typing at the terminal: written transcript only.", "Text channels: transcript only.", "Meetings: written transcript only, unless you turn on recording for meetings. The Meetings page asks."
 

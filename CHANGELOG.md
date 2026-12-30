@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Your receptionist can join a meeting by the phone number in the invitation on a Plivo line too: it enters the digits, waits for the host, says who it is, takes the notes and stays to the end, and dials again when the line drops. You allow it first. It leaves a line free for your callers, or asks you beforehand, and it keeps the sound itself if you want it (**not proven live**).
 - Keep the sound of your meetings and play it from any line of the transcript: a Google Meet your assistant joined, or one you start on your own computer. The Meetings page asks first and nothing is kept until you say yes. Everyone is told, and "stop recording" stops it and deletes the sound (**not proven live**).
 - A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (not proven live).
 - Find what was said: type words in the search box on Conversations and see the lines of calls, meetings and notes that hold them, who said them and when. A press opens the conversation at that line. Past meetings now stay until you set a period, instead of 30 days (not proven live).

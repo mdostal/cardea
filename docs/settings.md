@@ -20,6 +20,10 @@ Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-br
 
 Install-wide, not per receptionist: `approvals.wait_minutes`, set with `cardea settings install set approvals.wait_minutes <minutes>` (PANT-3542). How long a change an API token, MCP or the setup chat asked for waits for a person before it runs out: 1440 (a day) by default, from 15 to 10080 (7 days). It is read when a request is made, so a change applies to new requests only. A sign-in code and a passphrase keep their own short life. Changing it is protected like every install setting; a helper cannot lengthen a request it already made. A request that ran out is listed for 30 days and can be asked again by a person ([browser-approvals.md](browser-approvals.md)).
 
+## Calls at once
+
+Install-wide, not per receptionist: `phone_calls_at_once`, set with `cardea settings install set phone_calls_at_once <n>` (PANT-4256). How many calls your phone account holds at the same time, 2 by default, from 1 to 500. Cardea dials into no meeting where that would leave no call for a caller ([meetings.md](meetings.md#your-phone-line-while-it-is-in-a-meeting)). It changes nothing at the phone company.
+
 ## Improve for others
 
 Install-wide, not per receptionist: `share.improve_for_others`, set with `cardea share set on|off` ([improve-for-others.md](improve-for-others.md)). Off on a new install. Switching it on is protected (a person at a terminal, or one click in a signed-in browser); switching it off is not, and deletes every share not approved.
