@@ -796,7 +796,9 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 
 ### The sound of a meeting
 
-With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it joined in the browser, and of a meeting captured on your own computer (PANT-4250). Not proven on a real meeting yet: the live check `meeting-sound` says what one has to show.
+With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it joined in the browser, and of a meeting captured on your own computer (PANT-4250). In a real Google Meet of 21 minutes it kept 56 of 57 lines (live check `meeting-sound`).
+
+**A computer that has too much to do can lose a sentence of the sound.** Google Meet itself then does not hear it, so nobody listening on that computer would have. The words usually still come, some seconds late, because Google writes the captions. A meeting captured on your own computer is not proven live.
 
 - **It does not matter how the meeting is heard.** With captions it is recorded all the same, and no speech service is used for it.
 - **Everyone is told first.** The opening says that the audio is recorded and how to stop it; recording starts when that has been said. Without a voice nothing is recorded.

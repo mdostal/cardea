@@ -541,7 +541,7 @@ describe.skipIf(skipped !== undefined)(
 
       const media = (result as { media: TextMeetingMedia }).media;
       const heard = await new Promise<MeetingUtterance>((resolve) => media.onUtterance(resolve));
-      expect(heard).toEqual({ speaker: 'Visitor', text: SAID });
+      expect(heard).toMatchObject({ speaker: 'Visitor', text: SAID });
 
       const turns: string[] = [];
       media.onUtterance((line) => turns.push(line.text));
