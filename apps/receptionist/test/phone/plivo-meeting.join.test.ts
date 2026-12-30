@@ -85,6 +85,37 @@ describe('dialling into a meeting on Plivo (PANT-4256)', () => {
     await rig.stop();
   });
 
+  it('a passcode it refuses and asks for again: it is not in before the bridge had time to refuse that too', async () => {
+    const rig = plivoRig();
+    const { state } = rig.join();
+    await settle();
+    const call = rig.last();
+    await call.pickUp();
+    await call.says('The passcode you entered is not valid. Please enter the meeting passcode followed by pound.');
+    expect(call.pressed).toEqual(['4815162342#']);
+    // A machine that needs its time to answer: longer than the usual wait, and nothing is said to it.
+    await rig.elapse(SETTLE_SECONDS * 1000 + 3_000);
+    expect(state.result).toBeUndefined();
+    await call.says('The passcode you entered is not valid. Goodbye.');
+    await rig.elapse(16_000);
+    expect(state.result).toEqual({ state: 'failed', reason: 'bad_target' });
+    expect(rig.spoken).toEqual([]);
+    await rig.stop();
+
+    // Taken the second time: it is in once that time went by.
+    const taken = plivoRig();
+    const second = taken.join();
+    await settle();
+    await taken.last().pickUp();
+    await taken.last().says('The passcode you entered is not valid.');
+    await taken.last().says('Please enter the meeting passcode followed by pound.');
+    await taken.elapse(SETTLE_SECONDS * 1000 + 500);
+    expect(second.state.result).toBeUndefined();
+    await taken.elapse(7_000);
+    expect(second.state.result).toMatchObject({ state: 'joined' });
+    await taken.stop();
+  });
+
   it('digits it does not take end the call, and the operator reads that the digits are wrong', async () => {
     const rig = plivoRig();
     const { state } = rig.join();

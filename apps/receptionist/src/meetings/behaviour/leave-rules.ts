@@ -15,6 +15,8 @@ export const DEFAULT_MAX_MINUTES = 60;
  * between two announcements (`REPEAT_EVERY_MS`): its own lines count as sound, and it would never leave.
  */
 export const UNCOUNTED_SILENT_MS = 12 * MINUTE;
+/** How long it stays by phone after its line dropped and it called again, while nobody is heard: the host may have ended it. */
+export const UNHEARD_AGAIN_MS = 3 * MINUTE;
 
 export interface StayFacts {
   /** When it was let in. */
@@ -39,6 +41,8 @@ export interface StayFacts {
    * planned end it is no reason to leave; after it, it stays while somebody was heard in the last minutes.
    */
   uncounted?: boolean;
+  /** By phone: when it came back after its line dropped, while nobody was heard since. */
+  unheardSince?: number;
 }
 
 /** Why it must leave at `now`, or undefined while it may stay. */
@@ -46,6 +50,8 @@ export function leaveRule(facts: StayFacts, now: number): LeaveReason | undefine
   if (facts.uncounted === true) {
     if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return 'max_minutes';
     if (facts.quietSince === undefined) return undefined;
+    // A host who ends the meeting looks like a line that dropped: what it called again may be an empty room.
+    if (facts.unheardSince !== undefined && now >= facts.unheardSince + UNHEARD_AGAIN_MS) return 'silent';
     if (facts.scheduledEnd === undefined) return now >= facts.quietSince + UNCOUNTED_SILENT_MS ? 'silent' : undefined;
     return now >= facts.scheduledEnd && now >= facts.quietSince + SILENT_MS ? 'scheduled_end' : undefined;
   }

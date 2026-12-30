@@ -151,7 +151,19 @@ export async function openJoiners(
       if (choice.kind !== 'dial_in') own.push(instance);
       const [problem] = checkJoinerDeclaration(choice.id, instance, [choice.id]);
       if (problem !== undefined) throw new Error(problem);
-      joiners.push({ id: choice.id, joiner: instance });
+      joiners.push({
+        id: choice.id,
+        joiner: instance,
+        // The phone channel is built anew at a settings change; one that no longer joins meetings refuses by itself.
+        ...(choice.kind === 'dial_in'
+          ? {
+              async current() {
+                const now = (await deps.phone()) as Instance;
+                return checkJoinerDeclaration(choice.id, now, [choice.id]).length === 0 ? now : undefined;
+              },
+            }
+          : {}),
+      });
     } catch (error) {
       deps.warn(error, 'a meeting joiner could not be opened');
     }

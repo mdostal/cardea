@@ -142,9 +142,14 @@ it('joins by number, presses the digits, is in, says who it is, keeps words and 
   sound();
   await until(async () => ears.heard.length === 3);
 
-  // The bridge ends the call; the operator does not have it go back in.
+  // A setting is changed meanwhile, which builds the phone channel anew. Then the line drops: it is dialled again,
+  // also with somebody else on the phone, for it held that call a moment ago.
+  await must(['settings', 'set', SLUG, 'meetings.dial_in.settle_seconds', '2']);
+  fake.live.add('call-1');
   line.close();
-  await post({ Event: 'Hangup', CallStatus: 'completed', HangupCause: 'NORMAL_CLEARING' });
+  await post({ Event: 'Hangup', CallStatus: 'completed', HangupCause: 'NETWORK_ERROR' });
+  await waitFor(() => fake.dials.length === 2);
+  expect(fake.dials[1]).toMatchObject({ from: PLIVO_NUMBER, to: BRIDGE });
   await api('meetings.leave', { slug: SLUG, id });
   await until(async () => (await shown()).data.meeting.state === 'ended');
   const kept = await must(['calls', 'show', SLUG, (await shown()).data.meeting.call_id, '--json']);

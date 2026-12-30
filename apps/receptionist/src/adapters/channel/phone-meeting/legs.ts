@@ -147,6 +147,8 @@ export interface Leg {
   waiting: boolean;
   /** The bridge did not take the digits; it is given a moment to ask for them again. */
   wrong: boolean;
+  /** It did not take them once: what is pressed after that is given as long to be refused. */
+  refused: boolean;
   onWaiting(): void;
   settle(result: JoinResult): void;
   relay?: Relay;
@@ -327,10 +329,13 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     const said = bridgePrompt(leg.target.platform, heard);
     const ask = leg.door === undefined ? undefined : bridgeAsk(leg.target.platform, heard);
     if (leg.door !== undefined && ask !== undefined && said !== 'locked' && answer(leg, leg.door, ask)) {
-      // What was pressed is taken or not: the wait for that starts again.
+      // What was pressed is taken or not: the wait for that starts again. A bridge that refused once may refuse this
+      // too, and says so only after a while: until then it is not in, however soon the bridge falls silent.
+      leg.refused ||= leg.wrong || said === 'bad_target';
       leg.wrong = false;
       leg.deadline = undefined;
-      if (!leg.waiting) leg.settleAt = clock.now() + (config?.settleSeconds ?? 0) * 1000;
+      const wait = Math.max((config?.settleSeconds ?? 0) * 1000, leg.refused ? ASK_AGAIN_MS : 0);
+      if (!leg.waiting) leg.settleAt = clock.now() + wait;
       return;
     }
     switch (said) {
@@ -549,6 +554,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
         phase: 'calling',
         waiting: false,
         wrong: false,
+        refused: false,
         presses: 0,
         unmuted: false,
         toldOver: false,

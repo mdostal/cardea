@@ -794,14 +794,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     /** The way in's own recorder, or Cardea's over the sound it hands over. */
     const recorderOf = (joiner: string): CallRecorder | undefined => {
       if (recorders.has(joiner)) return recorders.get(joiner);
-      const own = joiners.find((one) => one.id === joiner)?.joiner;
+      // Looked up again for each connection: after a settings change it may be another instance.
+      const inUse = () => joiners.find((one) => one.id === joiner)?.joiner;
+      const own = inUse();
       const wanted = { ...target, displayName: displayName ?? receptionistName };
       const made =
         own?.recorder ??
         (keepsSound && own?.sound?.possible(wanted)
           ? createMeetingRecorder({
               files: localRecordingsOf(home, slug),
-              open: (heard) => own.sound?.open(id, heard) ?? Promise.reject(new Error('no sound')),
+              open: (heard) => inUse()?.sound?.open(id, heard) ?? Promise.reject(new Error('no sound')),
               note: meetingSoundNote(store, id),
               clock,
               warn,
@@ -1213,7 +1215,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       maxMinutes: stays,
       ...(justNotes ? { onlyNotes: true } : {}),
       ...(keepsSound ? { keepSound: true } : {}),
-      ...((await lastCallAllowed(store, id)) ? { lastCall: true } : {}),
+      // Back after a restart it takes the call it held before, as after a line that dropped.
+      ...(again !== undefined || (await lastCallAllowed(store, id)) ? { lastCall: true } : {}),
       onCall: (meetingId, callId) =>
         void noteCall(store, meetingId, callId, clock.now()).catch((error: unknown) =>
           warn(error, 'the call into a meeting could not be written down'),

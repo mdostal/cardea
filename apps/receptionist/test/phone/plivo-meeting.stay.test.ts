@@ -179,18 +179,72 @@ describe('in a meeting over a Plivo line (PANT-4256)', () => {
     await rig.stop();
   });
 
-  it('a line that goes after the planned end, or once the bridge said so, is the end', async () => {
-    const late = await inMeeting({ minutes: 10 });
+  it('a line that drops while they run over is dialled again; when that is used up, it was lost', async () => {
+    const { rig, over } = await inMeeting({ minutes: 10 });
     for (let i = 0; i < 12; i += 1) {
-      await late.rig.last().says('The example plan goes on.');
-      await late.rig.pass(MINUTE);
+      await rig.last().says('The example plan goes on.');
+      await rig.pass(MINUTE);
     }
-    await late.rig.last().over();
-    await late.rig.pass(MINUTE);
-    expect(late.over.reason).toBe('ended');
-    expect(late.rig.calls).toHaveLength(1);
-    await late.rig.stop();
+    for (let placed = 2; placed <= 4; placed += 1) {
+      await rig.last().over();
+      await rig.pass(31_000, 1_000);
+      expect(rig.calls).toHaveLength(placed);
+      expect(over.reason).toBeUndefined();
+      await rig.letIn();
+      await rig.last().says('We were at the example plan.');
+    }
+    await rig.last().over();
+    await rig.pass(MINUTE);
+    // The operator reads that the line was lost, not that the meeting ended.
+    expect(over.reason).toBe('lost');
+    expect(rig.calls).toHaveLength(4);
+    await rig.stop();
+  });
 
+  it('called again into a room where nobody is heard, it leaves after three minutes', async () => {
+    const { rig, over } = await inMeeting({ minutes: 60 });
+    await rig.last().says('That was all, goodbye everybody.');
+    await rig.last().over();
+    await settle(90);
+    await rig.letIn();
+    expect(rig.calls).toHaveLength(2);
+    // What the bridge says is nobody.
+    await rig.last().says('You are the only participant in this meeting.');
+    await rig.pass(2.5 * MINUTE, 10_000);
+    expect(over.reason).toBeUndefined();
+    await rig.pass(MINUTE, 10_000);
+    expect(over.reason).toBe('silent');
+    expect(rig.last().ended).toBe(true);
+    await rig.stop();
+  });
+
+  it('called again into a meeting that goes on, it stays through the quiet as before', async () => {
+    const { rig, over } = await inMeeting({ minutes: 60 });
+    await rig.last().over();
+    await settle(90);
+    await rig.letIn();
+    await rig.last().says('Where were we with the example plan?');
+    await rig.pass(20 * MINUTE);
+    expect(over.reason).toBeUndefined();
+    await rig.stop();
+  });
+
+  it('it takes the last call to go back in, for it held one a moment ago', async () => {
+    const asked: boolean[] = [];
+    const { rig } = await inMeeting({
+      minutes: 60,
+      lineFree: async (lastCall) => {
+        asked.push(lastCall);
+        return true;
+      },
+    });
+    await rig.last().over();
+    await settle(90);
+    expect(asked).toEqual([false, true]);
+    await rig.stop();
+  });
+
+  it('a line that goes once the bridge said that it is over is the end', async () => {
     const told = await inMeeting({ minutes: 60 });
     await told.rig.last().says('The host has ended this meeting. Goodbye.');
     await told.rig.last().over();
@@ -216,6 +270,22 @@ describe('in a meeting over a Plivo line (PANT-4256)', () => {
     await call.over();
     await gone;
     expect(over.reason).toBe('ended');
+    await next.stop();
+  });
+
+  it('a settings change during the meeting takes no redial away: the line set up now places it', async () => {
+    const { rig, over } = await inMeeting({ minutes: 60 });
+    const next = rig.build();
+    const gone = rig.release();
+    await settle();
+    await rig.last().over('NETWORK_ERROR');
+    await settle(90);
+    expect(rig.calls).toHaveLength(2);
+    await rig.letIn();
+    await rig.last().says('There you are again.');
+    await rig.pass(10 * MINUTE);
+    expect(over.reason).toBeUndefined();
+    await gone;
     await next.stop();
   });
 

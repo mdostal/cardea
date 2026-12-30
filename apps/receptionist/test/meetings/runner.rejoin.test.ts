@@ -9,7 +9,11 @@ import { LINK_TARGET, MEETING_ID, meetingRig, settle } from './rig.js';
 
 const JOINER = 'channel.meeting-a';
 
-function start(steps: NonNullable<Parameters<typeof scriptedJoiner>[0]>['steps'], rejoinSeconds?: number) {
+function start(
+  steps: NonNullable<Parameters<typeof scriptedJoiner>[0]>['steps'],
+  rejoinSeconds?: number,
+  minutes?: number,
+) {
   const joiner = scriptedJoiner({ id: JOINER, steps });
   const second = scriptedJoiner({ id: 'channel.meeting-b' });
   const rig = meetingRig(
@@ -19,7 +23,12 @@ function start(steps: NonNullable<Parameters<typeof scriptedJoiner>[0]>['steps']
     ],
     rejoinSeconds === undefined ? {} : { rejoinSeconds },
   );
-  const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'evt-rejoin' }, target: LINK_TARGET });
+  const run = rig.runner.start({
+    meetingId: MEETING_ID,
+    source: { eventUid: 'evt-rejoin' },
+    target: LINK_TARGET,
+    ...(minutes === undefined ? {} : { scheduledEnd: rig.clock.now() + minutes * 60_000 }),
+  });
   const media = (i: number) => joiner.media[i] as ScriptedTextMedia;
   const states = () => rig.events.map((e) => e.data.state);
   const stored = () => rig.store.rows.map((row) => [row.state, row.reason]);
@@ -71,6 +80,16 @@ describe('kick recovery (PANT-2764)', () => {
     expect(t.states()).toEqual(['joining', 'in_meeting', 'rejoining', 'in_meeting', 'left']);
     expect(t.rig.events.at(-1)?.data).toEqual({ state: 'left', joinerId: JOINER, reason: 'lost' });
     expect(t.rig.store.latest(MEETING_ID)).toMatchObject({ state: 'ended', reason: 'lost' });
+  });
+
+  it('a drop after the planned end is rejoined too: this way in sees who is there', async () => {
+    const t = start([{ state: 'joined' }, { state: 'joined' }], undefined, 1);
+    await expect.poll(() => t.states()).toContain('in_meeting');
+    t.rig.clock.elapse(2 * 60_000);
+    t.media(0).signal('lost');
+    await expect.poll(() => t.states().filter((s) => s === 'in_meeting')).toHaveLength(2);
+    expect(t.joiner.joinCalls).toBe(2);
+    await t.run.leave('operator');
   });
 
   it('a rejoin that is not let in within `rejoin_seconds` ends `lost`, with no timer left', async () => {

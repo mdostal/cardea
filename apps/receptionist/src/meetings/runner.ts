@@ -51,7 +51,7 @@ import { MEETING_PEOPLE_MAX, type MeetingState, untrustedText } from '../events/
 import { NAMELESS_ASSISTANT } from '../store/answers-for.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
-import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
+import { DEFAULT_MAX_MINUTES, leaveRule, SILENT_MS } from './behaviour/leave-rules.js';
 import {
   meetingCannotHearLine,
   meetingLeavingLine,
@@ -96,6 +96,11 @@ export interface MeetingRunnerClock extends TextSessionTimers {
 export interface OrderedJoiner {
   id: string;
   joiner: MeetingJoiner;
+  /**
+   * The same way in as it is set up now, where a settings change replaces it while a meeting runs (the phone channel):
+   * a rejoin goes through that one, for the one before takes nothing new. Undefined when there is none any more.
+   */
+  current?(): Promise<MeetingJoiner | undefined>;
 }
 
 /** One log entry: ids and enums only. */
@@ -346,8 +351,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       /** How often it went back in after a dropped connection (PANT-2764, PANT-4256). */
       let rejoined = 0;
       const mostRejoins = ({ joiner }: OrderedJoiner) => (rejoinMs > 0 ? (joiner.rejoins?.times ?? 1) : 0);
-      /** After its planned end a meeting that dropped is over. */
-      const stillRuns = () => request.scheduledEnd === undefined || deps.clock.now() < request.scheduledEnd;
+      /** When somebody was last heard, on whichever connection. */
+      let lastHeard: number | undefined;
+      /**
+       * Whether a meeting by phone, where nobody can be counted, still runs: until its planned end, and after it
+       * while somebody was heard in the last minutes. A way in that sees people needs no such guess.
+       */
+      const stillRuns = () => {
+        const now = deps.clock.now();
+        if (request.scheduledEnd === undefined || now < request.scheduledEnd) return true;
+        return lastHeard !== undefined && now < lastHeard + SILENT_MS;
+      };
       /** When it first came in: its longest stay counts from there, however often the line dropped. */
       let cameIn: number | undefined;
 
@@ -396,6 +410,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         entry: OrderedJoiner,
         target: MeetingJoinTarget,
         waitMs = admitWaitMs,
+        lastCall = deps.lastCall === true,
       ): Promise<JoinResult | { state: 'stopped'; reason: LeaveReason }> {
         const abort = new AbortController();
         let timedOut = false;
@@ -418,7 +433,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               target,
               signal: abort.signal,
               ...(deps.keepSound === true ? { keepSound: true } : {}),
-              ...(deps.lastCall === true ? { lastCall: true } : {}),
+              ...(lastCall ? { lastCall: true } : {}),
               ...(deps.maxMinutes === undefined ? {} : { stayMinutes: deps.maxMinutes }),
               onCall: (callId) => deps.onCall?.(meetingId, callId),
               onWaiting: () => {
@@ -531,7 +546,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (stopReason !== undefined) return end(stopReason);
           publish('rejoining', { joinerId: entry.id, reason: 'lost' });
           await store('joining', { joinerId: entry.id, reason: 'lost' });
-          const result = await joinOnce(entry, target, waitMs);
+          const now = await entry.current?.().catch(() => undefined);
+          if (now !== undefined) entry.joiner = now;
+          // It held this call a moment ago: going back takes nothing that a caller had.
+          const result = await joinOnce(entry, target, waitMs, true);
           if (result.state === 'joined') {
             const stay = await inMeeting(entry, result.media);
             if (stay.state !== 'dropped') return stay;
@@ -705,6 +723,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             async *handler(turn, signal) {
               heard = true;
               quietSince = deps.clock.now();
+              lastHeard = quietSince;
               for await (const event of begun.handler(turn, signal)) {
                 if (event.type === 'end' && (event.reason === ASKED_TO_LEAVE || event.reason === ASKED_TO_END)) {
                   // Before the conversation's record is written, which says why it left.
@@ -949,17 +968,15 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           tool = undefined;
           noteLeaving(wanted);
           // Sitting in, the conversation was handed over: the meeting ends for its own reason.
-          const why = sitting === undefined ? (leavingFor ?? wanted) : wanted;
-          // By phone the host's end is a line that goes: after the planned end that is all it was.
-          const reason = why === 'lost' && over === 'lost' && uncounted && !stillRuns() ? 'ended' : why;
-          // The joiner reported the connection dropped, nothing else was ending it, the meeting still runs and a
-          // rejoin is left: it goes back in (PANT-2764). A removal is the host's decision and never is.
+          const reason = sitting === undefined ? (leavingFor ?? wanted) : wanted;
+          // The joiner reported the connection dropped, nothing else was ending it and a rejoin is left: it goes back
+          // in (PANT-2764), by phone while the meeting still runs. A removal is the host's decision and never is.
           const drop =
             reason === 'lost' &&
             over === 'lost' &&
             rejoinMs > 0 &&
             rejoined < mostRejoins(entry) &&
-            stillRuns() &&
+            (!uncounted || stillRuns()) &&
             stopReason === undefined &&
             sitting === undefined;
           result = (async (): Promise<StayResult> => {
@@ -1187,6 +1204,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             {
               joinedAt: stayedFrom,
               ...(uncounted ? { uncounted } : {}),
+              ...(rejoined > 0 && !heard ? { unheardSince: joinedAt } : {}),
               maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),

@@ -357,7 +357,8 @@ export function plivoRig(opts: PlivoRigOptions = {}) {
     receptionistName: 'Example Desk',
     answersFor: 'Example Studio',
     salt: 'meeting-test-salt',
-    joiners: [{ id: 'channel.phone-plivo', joiner }],
+    // As the service opens them: after a settings change the channel is another one.
+    joiners: [{ id: 'channel.phone-plivo', joiner, current: async () => current as Channel & MeetingJoiner }],
     clock,
     store,
     host: behaviour?.wrap(host) ?? host,
