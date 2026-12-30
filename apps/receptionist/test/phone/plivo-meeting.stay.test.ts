@@ -244,6 +244,51 @@ describe('in a meeting over a Plivo line (PANT-4256)', () => {
     await rig.stop();
   });
 
+  it('the bridge says that it is over and keeps the line: it leaves after a few quiet seconds', async () => {
+    for (const said of [
+      'The host has ended this meeting.',
+      'This meeting has been ended by the host. Goodbye.',
+      'Bye. The host has ended this meeting.',
+    ]) {
+      const { rig, over } = await inMeeting({ minutes: 60 });
+      await rig.last().says('Thank you all, that was the example plan.');
+      await rig.last().says(said);
+      await rig.pass(5_000, 1_000);
+      expect(over.reason).toBeUndefined();
+      // Saying it again, or goodbye, puts nothing off.
+      await rig.last().says(said);
+      await rig.last().says('Goodbye.');
+      await rig.pass(7_000, 1_000);
+      expect(over.reason, said).toBe('ended');
+      expect(rig.last().ended).toBe(true);
+      expect(rig.calls).toHaveLength(1);
+      await rig.stop();
+    }
+  });
+
+  it('somebody who says such a sentence, or goes on talking after it, does not throw it out', async () => {
+    const { rig, over } = await inMeeting({ minutes: 60 });
+    for (const said of [
+      'I heard that the host has ended this meeting last week.',
+      'Okay, the meeting is over.',
+      'The meeting is over.',
+    ]) {
+      await rig.last().says(said);
+      await rig.pass(MINUTE, 5_000);
+      expect(over.reason, said).toBeUndefined();
+    }
+    await rig.last().says('The host has ended this meeting.');
+    await rig.pass(5_000, 1_000);
+    await rig.last().says('No, we are still here, let us go on with the shelves.');
+    await rig.pass(2 * MINUTE, 5_000);
+    expect(over.reason).toBeUndefined();
+    // And the line dropping after that is a line that dropped.
+    await rig.last().over('NETWORK_ERROR');
+    await settle(90);
+    expect(rig.calls).toHaveLength(2);
+    await rig.stop();
+  });
+
   it('a line that goes once the bridge said that it is over is the end', async () => {
     const told = await inMeeting({ minutes: 60 });
     await told.rig.last().says('The host has ended this meeting. Goodbye.');

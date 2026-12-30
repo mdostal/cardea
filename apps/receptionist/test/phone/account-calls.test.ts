@@ -38,9 +38,13 @@ describe('the calls of the phone account (PANT-4256)', () => {
     expect(calls.up()).toBe(1);
   });
 
-  it('an account that does not answer counts as what is known here', async () => {
-    const { calls } = rig(2);
-    expect(await calls.lineFree(false, async () => Promise.reject(new Error('down')))).toBe(true);
+  it('an account that does not answer leaves no call for a meeting, unless it may take the last one', async () => {
+    const { calls } = rig(5);
+    const down = () => Promise.reject(new Error('down'));
+    expect(await calls.lineFree(false, down)).toBe(false);
+    expect(await calls.lineFree(true, down)).toBe(true);
+    // Looked at again, it answers.
+    expect(await calls.lineFree(false, async () => 0)).toBe(true);
   });
 
   it('two meetings that start together do not both take the last one', async () => {

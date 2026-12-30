@@ -14,7 +14,8 @@ export interface AccountCalls {
   up(): number;
   /**
    * Whether one more call may be made. `lastCall`: also when it leaves none for a caller. `live` asks the account what
-   * is up, other programs' calls included; an account that does not answer counts as what is known here.
+   * is up, other programs' calls included; where it does not answer, nobody knows that a caller would
+   * have one left, so only `lastCall` goes ahead, on what is known here.
    */
   lineFree(lastCall: boolean, live?: () => Promise<number>): Promise<boolean>;
 }
@@ -25,9 +26,10 @@ export function createAccountCalls(deps: { limit(): Promise<number>; now(): numb
   let placing: { until: number; up: number } | undefined;
   let turn: Promise<unknown> = Promise.resolve();
   const free = async (lastCall: boolean, live?: () => Promise<number>) => {
-    const [limit, there] = await Promise.all([deps.limit(), live === undefined ? 0 : live().catch(() => 0)]);
+    const [limit, there] = await Promise.all([deps.limit(), live === undefined ? 0 : live().catch(() => undefined)]);
+    if (there === undefined && !lastCall) return false;
     const now = deps.now();
-    const busy = Math.max(up(), there, placing !== undefined && placing.until > now ? placing.up : 0);
+    const busy = Math.max(up(), there ?? 0, placing !== undefined && placing.until > now ? placing.up : 0);
     if (busy + (lastCall ? 1 : 2) > limit) return false;
     placing = { until: now + PLACING_MS, up: busy + 1 };
     return true;

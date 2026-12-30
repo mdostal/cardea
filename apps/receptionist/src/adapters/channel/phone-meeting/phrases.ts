@@ -269,6 +269,26 @@ const OVER = [
   'you have been removed from',
 ];
 
+const FAREWELL = /^(thank you for (calling|joining|using( \p{L}+){1,3}))?( ?good ?bye)?$/u;
+/** A service's whole sentence. "The meeting is over" is not among them: that is what people say. */
+const ENDS =
+  /^((this |the |your )?(meeting|conference)( call)? has (ended|been ended( by (the )?(host|organizer))?)|(the )?(meeting )?(host|organizer) has ended (this|the) (meeting|conference)( for (all|everyone))?|you have been removed from (this|the) (meeting|conference)( by (the )?(host|organizer))?)$/;
+
+/** Whether these are only the words a service says goodbye with. */
+export const isFarewell = (text: string): boolean => FAREWELL.test(normalise(text));
+
+/**
+ * Whether what was said last is a service's own sentence that the meeting is over, whole and by itself: a person who
+ * mentions it says more. Somebody may still say exactly this, so whoever speaks after it is listened to.
+ */
+export function endsMeeting(text: string): boolean {
+  const last = text
+    .split(/[.!?]+/)
+    .filter((sentence) => !isFarewell(sentence))
+    .at(-1);
+  return last !== undefined && ENDS.test(normalise(last));
+}
+
 /** Whether the bridge says that this meeting is over, or that the caller was put out of it. */
 export function saysOver(text: string): boolean {
   const heard = ` ${normalise(text)} `;

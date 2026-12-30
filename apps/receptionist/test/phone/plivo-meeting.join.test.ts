@@ -102,6 +102,20 @@ describe('dialling into a meeting on Plivo (PANT-4256)', () => {
     expect(rig.spoken).toEqual([]);
     await rig.stop();
 
+    // The passcode by itself, refused in two sentences each time: one more try, and no third.
+    const twice = plivoRig();
+    const third = twice.join();
+    await settle();
+    await twice.last().pickUp();
+    for (let i = 0; i < 2; i += 1) {
+      await twice.last().says('The passcode you entered is not valid.');
+      await twice.last().says('Please enter the meeting passcode followed by pound.');
+    }
+    await twice.elapse(1_000);
+    expect(third.state.result).toEqual({ state: 'failed', reason: 'bad_target' });
+    expect(twice.last().pressed).toEqual(['4815162342#']);
+    await twice.stop();
+
     // Taken the second time: it is in once that time went by.
     const taken = plivoRig();
     const second = taken.join();

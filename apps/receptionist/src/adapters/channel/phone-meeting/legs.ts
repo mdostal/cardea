@@ -32,7 +32,17 @@ import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/ru
 import type { RelayEnd, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
 import type { PhoneCallReports } from '../phone-twilio/handlers.js';
 import { MeetingDialError, type MeetingDialer } from './dialer.js';
-import { type BridgeAsk, bridgeAsk, bridgePrompt, isBridgeSpeech, keysFor, saysOver, UNMUTE_KEYS } from './phrases.js';
+import {
+  type BridgeAsk,
+  bridgeAsk,
+  bridgePrompt,
+  endsMeeting,
+  isBridgeSpeech,
+  isFarewell,
+  keysFor,
+  saysOver,
+  UNMUTE_KEYS,
+} from './phrases.js';
 
 /** How long the bridge's phone rings. */
 export const BRIDGE_RING_SECONDS = 30;
@@ -53,6 +63,11 @@ const ASK_AGAIN_MS = 15_000;
 const BRIDGE_PAUSE_MS = 2_000;
 /** What a bridge asks for again is answered this often; after that it is left to say what is wrong. */
 export const MOST_PRESSES = 4;
+
+/** The bridge said that the meeting is over and keeps the line: it is, once nobody spoke for so long. */
+export const OVER_QUIET_MS = 10_000;
+/** Speech that never becomes a sentence, such as the bridge repeating itself, keeps the line no longer than this. */
+const OVER_MOST_MS = 60_000;
 
 const WS_POLICY_VIOLATION = 1008;
 
@@ -162,6 +177,8 @@ export interface Leg {
   unmuted: boolean;
   /** The bridge said that the meeting is over or that it was put out: the line going is no accident. */
   toldOver: boolean;
+  /** Since when it has said so while the line stays up, and when the leg ends for it. */
+  ending?: { since: number; at: number };
   /** Listening or speaking failed here: once its last words are said the line counts as gone. */
   broke: boolean;
   /** The opening line was heard to its end. */
@@ -274,6 +291,8 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     for (const leg of [...legs.values()]) {
       if (leg.settleAt !== undefined && leg.settleAt <= now) {
         letIn(leg);
+      } else if (leg.phase === 'talking' && leg.ending !== undefined && leg.ending.at <= now) {
+        void finish(leg, { signal: 'ended', hangUp: true });
       } else if (leg.deadline !== undefined && leg.deadline <= now) {
         void finish(leg, {
           hangUp: true,
@@ -327,6 +346,11 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     const heard = decoded.message.voicePrompt;
     if (heard.trim() === '') return;
     const said = bridgePrompt(leg.target.platform, heard);
+    // It was given what it asked for once more, and refused that too: no third try.
+    if (said === 'bad_target' && leg.refused) {
+      void finish(leg, { result: { state: 'failed', reason: 'bad_target' }, hangUp: true });
+      return;
+    }
     const ask = leg.door === undefined ? undefined : bridgeAsk(leg.target.platform, heard);
     if (leg.door !== undefined && ask !== undefined && said !== 'locked' && answer(leg, leg.door, ask)) {
       // What was pressed is taken or not: the wait for that starts again. A bridge that refused once may refuse this
@@ -381,11 +405,29 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     }
   };
 
+  /** Whether the bridge ended the meeting and keeps the line, or somebody goes on talking after it said so. */
+  const goesOn = (leg: Leg, heard: string, whole: boolean): void => {
+    if (heard.trim() === '') return;
+    const now = clock.now();
+    if (!whole) {
+      if (leg.ending !== undefined)
+        leg.ending.at = Math.max(leg.ending.at, Math.min(now + OVER_QUIET_MS, leg.ending.since + OVER_MOST_MS));
+    } else if (endsMeeting(heard)) {
+      leg.toldOver = true;
+      leg.ending ??= { since: now, at: now + OVER_QUIET_MS };
+    } else if (leg.ending !== undefined && !isFarewell(heard) && !isBridgeSpeech(leg.target.platform, heard)) {
+      leg.ending = undefined;
+      leg.toldOver = false;
+    }
+  };
+
   /** The relay as the speech runtime gets it: what the bridge itself says never reaches it. */
   const guestSocket = (leg: Leg, relay: Relay): RelaySocket => ({
     onMessage(cb) {
       relay.deliver = (text) => {
         const decoded = decodeInbound(text);
+        if (decoded.ok && decoded.message.type === 'prompt')
+          goesOn(leg, decoded.message.voicePrompt, decoded.message.last);
         if (
           decoded.ok &&
           decoded.message.type === 'prompt' &&
