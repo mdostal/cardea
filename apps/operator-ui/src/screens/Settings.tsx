@@ -493,7 +493,7 @@ function Areas({ slug, addAnother }: { slug: string | null; addAnother: string }
               Whether calls are recorded, what callers hear and how long the sound is kept.
             </AreaLink>
             <AreaLink href={MEETING_WAYS_PATH} title="Ways into your meetings">
-              For Google Meet, Zoom, Teams and Webex: what is tried first, and what comes next when it fails.
+              For each meeting service: what is tried first, and what comes next when it fails.
             </AreaLink>
             <AreaLink href={THINKING_PATH} title="How it thinks">
               A quick model, with or without a deeper one behind it.
