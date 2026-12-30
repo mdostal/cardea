@@ -1,22 +1,25 @@
 id: s48-be-quiet
 epic: cardea-s48-meeting-manners
-title: "'Be quiet' works"
+title: "'Be quiet' works, for who may say it"
 status: pending
 ticket: PANT-0
 complexity: high
 methodology: bdd
 depends_on: []
-description: "Told in the room to be quiet, the assistant says 'Okay.' and nothing more in that meeting, and goes on taking notes. Only the operator lifts it."
+description: "One module decides who gave a command and whether they may. The operator quiets it by voice or with one tap on the page and lifts it the same ways; others have no lasting effect."
 acceptance_criteria:
-- "Given 'Robin, be quiet for the rest of the call, please', in every stance and from anybody, then it says 'Okay.' and nothing after it, also not when a question with its name follows; the notes go on."
-- "Given it is speaking when it is told, then it stops at once."
+- "Given the operator says 'Robin, be quiet for the rest of the call, please' in any stance, then it says 'Okay.' and nothing more; the notes go on, and the same words 44 seconds into a meeting hold through a guest's sentences with pauses."
+- "Given it is speaking when it is told, then it stops at once, whoever said it."
+- "Given the operator asks it something by name while it is quiet, then it answers that one turn, knowing what was said meanwhile, and is quiet again; a guest who does the same gets nothing."
+- "Given 'quiet for now', then it is quiet for three minutes and goes on as before."
+- "Given the operator says by voice, or taps on the page, that it may speak again, then it is as before."
+- "Given a guest or a voice without a name tells it to be quiet, then nothing lasts; one short line, once in the meeting, says whom to ask."
 - "Given such words within ten seconds after its own, without any name, then they count; given another person's name in them, or a story about being quiet, then they do not."
-- "Given it is quieted, then these fixed lines still pass, and nothing else: the notice to whoever comes later, the answers to 'are you a person?' and 'stop recording', and its goodbye when asked to leave."
+- "Given 'take part' or 'run it' by voice, then nothing changes; on the page it does."
+- "Given it is quieted, then the notice to whoever comes later, the answers to 'are you a person?' and 'stop recording', and its goodbye still pass, and nothing else."
 - "Given it left and came back, or the service restarted in the meeting, then it is still quieted."
-- "Given the operator lifts it in the live view, the command line, the operator API or MCP, then it is as before; words in the room never lift it."
-- "Given it was running the meeting, then the operator gets one message with the link to the live view."
-- "Given a runtime that answers by itself, then its link is closed from that moment."
-- "Given a setup interview, then nothing changes."
+- "Given the live view on a phone's width, then 'Quiet' is one tap; the same commands are on the command line, the operator API and MCP."
+- "Given a runtime that answers by itself, then its link is closed from that moment; given a setup interview, then nothing changes."
 cross_cutting:
 - concern: generic-core
   action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

@@ -11,7 +11,8 @@ acceptance_criteria:
 - "Given the operator is there from the start, then for ten minutes nothing is said but the opening and answers to its name, and the words of both people are in the record."
 - "Given the guest comes first and the operator late, then it listens from the moment the operator is seen, or from the start when expected."
 - "Given the operator is away and it was sent to run the meeting, then it runs it from the first guest on."
-- "Given 'be quiet' by voice, then 'Okay.' and nothing more."
+- "Given 'be quiet' by the operator's voice, and again by the page, then nothing more until it is lifted; given a guest says it, then nothing lasts."
+- "Given the small device that will run it, then one part of the rehearsal runs there, with its own sign-in."
 - "Given the record, then a script counts every word that was not allowed; the number is 0."
 - "Given the rehearsal, then nobody from outside is in it, nothing opens on the desktop, and nothing is heard there."
 cross_cutting:

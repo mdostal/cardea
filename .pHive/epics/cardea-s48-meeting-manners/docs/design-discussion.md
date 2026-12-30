@@ -8,10 +8,30 @@ Not in this epic: phone calls, setup interviews (they are taken out of every rul
 ## 2. Everybody is heard (s48-all-heard)
 Being called by name helps only somebody who is heard. The sound of all three outputs is connected since PANT-4250; the path that listens (`remote-audio.ts`) gets its own test, two voices at once. One loss is still in the code: a caption is thrown away when *any* voice without a name was recognized around then (`ears.ts`). A caption is dropped only when its own words, or most of them, were recognized. Whether one person stays unheard is watched later, in section 9, when lines have names.
 
-## 3. Told to be quiet (s48-be-quiet)
-A fixed matcher in code, no model: a request to be quiet with the assistant's name in it, or within ten seconds after its own words when no other name is in it. Silence by mistake is a small harm, talking on is not. It stops its line, says "Okay.", and from then on is *quieted*: a state of the meeting beside the stance, kept through a return and a restart.
+## 3. Who may say what (s48-be-quiet, s48-operator-proof, s48-chat-commands, s48-host-pause)
+The operator set this on 30 December, after the first draft. One closed set of commands: *quiet for the rest*, *quiet for now*, *speak again*, *only take notes*, *take part*, *run it*, *leave*. One module decides who gave it and whether they may, whatever way it came in: by voice, on the page, in the meeting's chat.
 
-Quieted, only these are still said, all fixed lines: the notice that it takes notes, to whoever comes later (D51); the answer to "are you a person?" and to "stop recording"; its goodbye when asked to leave. It takes notes all the time. The quiet is lifted only by the operator, in the live view or by the same operation on the other surfaces; not from the room, where nobody can prove who they are. When it was running the meeting, the operator gets one message that it was told to be quiet, with the link to the live view.
+| Who | May |
+|---|---|
+| The operator on the page, the command line, the operator API or MCP | everything, also a free sentence of instruction |
+| The operator by voice or in the meeting's chat | quiet, quiet for now, speak again, only take notes; leave as it works today |
+| A host of the meeting who is not the operator | a pause of three minutes, then it goes on as before; no lasting change |
+| Anybody else, or a voice without a name | nothing that lasts. Once in a meeting, one short line: ask the operator or the host. For everybody it stops when talked over, and "stop recording" and "are you a person?" work as they do |
+
+**How sure is it that this is the operator?** Three steps, and the live view says which one holds:
+1. *Proven:* Google's Meet API lists who is in the running meeting with the id of the signed-in account. One of them has the id of the operator's own connected account, and exactly one person in the room has that shown name. Only somebody in the meeting or its owner can read the list, so it needs the assistant's or the operator's own connection. Documented by Google; not tried here yet.
+2. *Likely:* no such list, but the meeting came from the operator's own calendar or was sent for by the operator, and exactly one tile has one of the operator's names.
+3. *Unknown:* everything else.
+
+Proven and likely are both enough for the four small commands, because a mistake there is harmless. Neither is enough, by voice or in the chat, for *take part*, *run it*, or anything that sends, books, shares or shows private knowledge: that stays with the page. A name can be changed during a call, so step 1 is read again when a name in the room changes.
+
+**Quiet.** A fixed matcher in code, no model: a request with the assistant's name, or within ten seconds after its own words when no other name is in it. It stops its line at once and says "Okay."; if it was only listening and silent anyway, it says nothing. *For now* is three minutes. Quieted, it follows the whole conversation and takes notes, and only these still pass: one answer when the *operator* asks it something by name, after which it is quiet again; the notice to whoever comes later (D51); the answers to "are you a person?" and "stop recording"; its goodbye. Kept through a return and a restart. When somebody other than the operator paused it while it ran the meeting, the operator gets one message.
+
+**The page.** One tap for "Quiet" in the live view, "Speak again" beside it, usable on a phone.
+
+**The meeting's chat.** Meet has no message to one person: everybody in the call reads it. So a command there is a plain word to the assistant ("Robin, quiet"), read by the same matcher, carried out without an answer in the chat; the help text says that everybody sees it and that the page is the private way. Chat stays data (D98): only a line of the operator, sure as above, that is a command in full, is taken as one. This changes D98 in that one point.
+
+**The host.** Google's help does not say whether others see who is host. The story begins with a look at our own meeting. Without a mark that can be read, a host is "anybody else", and the plan says so instead of guessing.
 
 ## 4. When the operator is there (s48-with-me)
 One new module answers "is the operator there?" with *seen*, *expected*, *away* or *no sign*:
@@ -31,6 +51,8 @@ One new module answers "is the operator there?" with *seen*, *expected*, *away* 
 - **Before the meeting** the page says in one line what it will do and why: "Will only listen, because you are expected. Change". So nobody finds a silent assistant with a waiting guest by surprise.
 - **Cover for me on:** its rules decide about a late operator, as today; the new sign does not switch it off. **Cover off** and the operator not seen five minutes after the first guest: one message with the link to the live view. Choosing "take part" or "run it" there really lifts the rule that it answers only to its name, which today stays from the start of the meeting.
 - The sit-in assistant, the research in calls and putting people through keep reading the old, narrow sign (`operatorAttends`).
+
+**Listening is not absent (s48-anything-to-add).** Asked by the operator "Robin, is there anything I should add?", it gives one or two points taken from *this* conversation: something said and not answered, a number or a date that does not fit another one, a question of the guest that was passed over, or a fact it may tell this guest. Never what only the operator may know, never a line that would fit any meeting; with nothing to say it says so in a few words. The model gets the whole conversation so far, also what was said while it was quiet. Greeting, leading and closing belong to running a meeting, not to taking part.
 
 **Only by name, strictly.** Listening, there is no window for follow-ups. So that nobody is left hanging, code takes questions out of its answers while it listens, and the read-back of a name does not run. "Are you a person?" gets a fixed answer when it is asked with its name, or about "the assistant", "the bot" or "the AI".
 
@@ -59,12 +81,12 @@ The stretches of `call_gaps` get two more kinds beside `not_heard`: `quiet` (nob
 When it was removed or asked to leave, the notes of a meeting begin with when and why; a lost connection is told already. A remark about somebody's own set-up is no task in the notes of a *meeting*; the notes of calls and setup interviews keep every complaint (PANT-3400).
 
 ## 11. The proof (s48-first-rehearsal, s48-rehearsal)
-Our own meeting, two of our accounts, played and invented voices. The first rehearsal is a story of its own after the first six; it is what lets the assistant into a meeting with outsiders again. Four scenes: operator there from the start; guest first, operator late; operator away, the assistant runs it; "be quiet" by voice. Counted as allowed: the opening, the notice to newcomers, "Okay.", the fixed answers, and an answer to its name. Everything else is a fault. The second comes at the end, for names, stretches and half sentences.
+Our own meeting, two of our accounts, played and invented voices. The first rehearsal is a story of its own after the first six and the proof of the operator; it is what lets the assistant into a meeting with outsiders again. Four scenes: operator there from the start; guest first, operator late; operator away, the assistant runs it; "be quiet" by the operator's voice, by the page, and by a guest, who gets no lasting effect. Counted as allowed: the opening, the notice to newcomers, "Okay.", the fixed answers, and an answer to its name. Everything else is a fault. The second comes at the end, for names, stretches and half sentences.
 
 Who holds a real meeting back until then: whoever sends the assistant; the build thread says yes or no in writing.
 
 ## 12. Order
-all-heard and be-quiet, with-me, opening, not-mine, language-once, first rehearsal; then let-them-finish, refusal, who-spoke, quiet-or-deaf, notes-cut, second rehearsal.
+Before 6 January: all-heard, be-quiet (voice and page), with-me, opening, not-mine, language-once, first rehearsal, one part of it from the small device that will run it. Aimed for, not promised: anything-to-add, operator-proof. Right after: chat-commands, host-pause, let-them-finish, refusal, who-spoke, quiet-or-deaf, notes-cut, second rehearsal.
 
 ## 13. Risks
 - Too quiet: its name is misheard. Known mishearings of a name count as the name, from a tested list built from the name; the operator can type or choose in the live view.
@@ -74,11 +96,12 @@ all-heard and be-quiet, with-me, opening, not-mine, language-once, first rehears
 ## 14. Open questions, with the default taken
 1. Is expected enough to be quiet? Yes.
 2. May it ask something back while it listens? No.
-3. May the room lift a "be quiet"? No, only the operator.
-4. The operator's own words about this meeting are still to come and win over all of this.
+3. May the room lift a "be quiet"? Only the operator, by voice, chat or page.
+4. How long is "for now"? Three minutes.
+5. Is a likely operator enough for the small commands? Yes; a mistake there is harmless.
 
 ## 15. Scale
-Medium. Thirteen stories, no new service. Migrations: receptionist 0104 (be-quiet), 0105 (with-me), 0106 (quiet-or-deaf); 0099 is a planted number in a test and stays unused.
+Medium. Seventeen stories, no new service. Migrations: receptionist 0104 (be-quiet), 0105 (with-me), 0106 (quiet-or-deaf); 0099 is a planted number in a test and stays unused.
 
 ## 16. The grill, and what became of it
 | Finding | Answer |
@@ -89,7 +112,7 @@ Medium. Thirteen stories, no new service. Migrations: receptionist 0104 (be-quie
 | U2 cover, and "take part" | Cover keeps its place; the choice really lifts the name rule; no second button (4) |
 | V1 "chosen" | Only a choice for the meeting or its calendar; "decide" is no choice against the order (4) |
 | H3 who was not heard | The watch moved behind the names; the lost captions are mended first (2, 9) |
-| U3 not a word after it | The lines that still pass are named; only the operator lifts it (3) |
+| U3 not a word after it | The lines that still pass are named; the operator lifts it, in any of three ways (3, changed by the operator's words of 30 December) |
 | H4 tracks | Not people, no "Speaker 1" (6, 9) |
 | H5 interviews, own calls | Interviews are out; its own calls it runs unless the operator is seen (1, 4) |
 | P1 a typed name | "Shown with your name", never "you" (9) |

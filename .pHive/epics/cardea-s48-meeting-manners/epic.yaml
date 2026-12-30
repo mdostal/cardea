@@ -12,8 +12,8 @@ git_flow:
 decisions: ["D38", "D51", "D170"]
 proposed_decisions:
 - "D198: when the operator is in the meeting, or expected there, the assistant only listens and takes notes, and speaks only when called by name; a choice for that meeting or its calendar wins, and calls it booked itself it runs until the operator is seen"
-- "D199: told in the room to be quiet, the assistant is silent for the rest of the meeting but for fixed duties, and only the operator lifts it"
-- "D200: a name shown in a meeting is no proof of who somebody is; a line is marked as shown with that name"
+- "D199: only the operator changes how the assistant behaves in a meeting, by voice or chat for quiet and notes, on the page for everything; a host gets a pause, others nothing that lasts"
+- "D200: a name shown in a meeting is no proof of who somebody is; it is enough for harmless commands only, and an account confirmed by the service is the proof"
 done_when: "In a meeting of our own with two accounts, the assistant opens with one short line, says nothing more until its name is said, and its notes name both people and say where and why they begin, pause and end."
 stories:
 - id: s48-all-heard
@@ -23,7 +23,7 @@ stories:
   depends_on: []
 - id: s48-be-quiet
   ticket: PANT-0
-  title: "'Be quiet' works"
+  title: "'Be quiet' works, for who may say it"
   complexity: high
   depends_on: []
 - id: s48-with-me
@@ -46,11 +46,31 @@ stories:
   title: "The language line once, and never to somebody who speaks the language"
   complexity: medium
   depends_on: ["s48-with-me"]
+- id: s48-anything-to-add
+  ticket: PANT-0
+  title: "'Is there anything I should add?' gets a real answer"
+  complexity: high
+  depends_on: ["s48-with-me"]
+- id: s48-operator-proof
+  ticket: PANT-0
+  title: "Google confirms that the operator is in the room"
+  complexity: medium
+  depends_on: ["s48-be-quiet"]
 - id: s48-first-rehearsal
   ticket: PANT-0
   title: "A first meeting of our own shows that it keeps quiet and hears everybody"
   complexity: medium
   depends_on: ["s48-all-heard", "s48-opening", "s48-not-mine", "s48-language-once"]
+- id: s48-chat-commands
+  ticket: PANT-0
+  title: "The operator tells it in the meeting's chat"
+  complexity: medium
+  depends_on: ["s48-operator-proof", "s48-first-rehearsal"]
+- id: s48-host-pause
+  ticket: PANT-0
+  title: "A host may ask for a few minutes"
+  complexity: low
+  depends_on: ["s48-chat-commands"]
 - id: s48-let-them-finish
   ticket: PANT-0
   title: "It waits until a sentence is over"

@@ -1,0 +1,17 @@
+id: s48-host-pause
+epic: cardea-s48-meeting-manners
+title: "A host may ask for a few minutes"
+status: pending
+ticket: PANT-0
+complexity: low
+methodology: bdd
+depends_on: ["s48-chat-commands"]
+description: "Somebody the page marks as host, who is not the operator, gets a pause of three minutes and nothing more."
+acceptance_criteria:
+- "Given our own meeting, then the story writes down first whether and how others can see who is host."
+- "Given a marked host says 'Robin, give us a minute', then it is quiet for three minutes and goes on as before; the operator sees it in the live view."
+- "Given a host asks for the rest of the call, then it is still a pause, and one line says that the operator can do that."
+- "Given no mark can be read, then a host is treated like anybody else and the docs say so."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.
