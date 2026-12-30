@@ -102,6 +102,15 @@ describe('how it is in a meeting', () => {
     ]);
   });
 
+  it('with the operator there it says that it holds back, and why (PANT-4528)', async () => {
+    choice({ id: 'm-1' }, { ...USUAL, stance: 'meeting', stance_from: 'operator', operator: 'expected' });
+    expect(
+      await screen.findByText(
+        /because you are expected\. It answers when somebody calls it by name, and seldom adds something by itself\./,
+      ),
+    ).toBeTruthy();
+  });
+
   it('quiet for a few minutes, it says until when', async () => {
     const until = '2031-05-06T10:03:00.000Z';
     choice(

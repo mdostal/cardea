@@ -502,7 +502,7 @@ export const MEETING_STANCE = STANCE_SETTINGS;
 export const MEETING_WITH_OPERATOR = ['polite', 'listen', 'take_part'] as const;
 export type MeetingWithOperator = (typeof MEETING_WITH_OPERATOR)[number];
 /** The one place that says which it is where nobody chose. */
-export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'listen';
+export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'polite';
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;

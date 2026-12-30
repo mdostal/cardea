@@ -530,7 +530,13 @@ Chosen in the middle of a meeting, it holds within a few seconds, whatever is on
 
 #### When you are there
 
-In a meeting you are in yourself, or are expected in, you speak for yourself and the assistant holds back (PANT-4525). The setting `meetings.with_operator` says how: `listen` (it only listens, and answers when somebody says its name) or `take_part` (as in any other meeting).
+In a meeting you are in yourself, or are expected in, you speak for yourself and the assistant holds back (PANT-4525). The setting `meetings.with_operator` says how:
+
+- `polite` (the default, PANT-4528): it opens with its one short line, answers when somebody says its name, and now and then adds one short thing by itself in a real pause. See [Adding something by itself](#adding-something-by-itself).
+- `listen`: it only listens, and answers when somebody says its name.
+- `take_part`: as in any other meeting.
+
+Whatever you choose, with you there it does not greet people one by one, ask who is who, lead with questions or say a fixed line twice.
 
 Code decides whether you are there, from signs, never from anything said in the meeting:
 
@@ -544,11 +550,24 @@ Code decides whether you are there, from signs, never from anything said in the 
 - A stance chosen for the meeting, or for its calendar, wins, unless it is **Decide for me**. The receptionist's own `meetings.stance` does not.
 - A call the assistant booked or organises is its own to run; there it holds back only once you are seen in it.
 - With [cover for me](#cover-for-me) on, those rules decide about a late operator.
-- The meeting's card says beforehand what it will do and why: "Listen only, because you are expected." You change it right there. The live view says when it does not see you, with **I am here** beside it.
+- The meeting's card says beforehand what it will do and why, for example "because you are expected". You change it right there. The live view says when it does not see you, with **I am here** beside it.
 - With cover off, and you expected and not seen five minutes after the first guest, you get one message with a link to the live view. Nothing is said in the room, and there is no message when it cannot tell.
 - **Take part** or **Run the meeting**, chosen while the meeting runs, also lifts the rule that it answers only to its name.
 
 Not proven live.
+
+#### Adding something by itself
+
+With `polite`, the assistant never answers a line that was not said to it. The one exception: whoever it has just answered can go on without saying its name, for 20 seconds and until somebody else speaks. By itself it says something only when code finds all of this true:
+
+- nobody was shown speaking for 4 seconds, and what was said last is a finished sentence. A question counts only when nobody took it for 8 seconds, and never when it was put to somebody by name;
+- its own last words are at least 3 minutes ago, it has been in the meeting for 2 minutes, and it has added fewer than 3 things in this meeting.
+
+Only then is the model asked, at most once a minute, for one short fact from this conversation or from what it may tell guests. "Nothing" is the usual answer. At most two sentences are said, never a question. If somebody starts to speak before its first sound, it is dropped and not said later; if they start while it speaks, it stops.
+
+It adds nothing where the way in does not show who is speaking (only Google Meet in the browser does), with a voice that speaks by itself, and with **Answers when spoken to by name** off. A receptionist whose own stance is `notes` only listens here too. Told to be quiet, it only listens from then on, also after a pause of three minutes, until you let it speak again. Like one that only listens, it stays to the end of the meeting and puts nobody through.
+
+Asking the model in such pauses costs a little, also when it has nothing to say. Not proven live: tested with played conversations only, among them one of ten minutes.
 
 #### Be quiet
 
@@ -1288,7 +1307,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
 | `meetings.tools` | `default` | comma-separated permissions | yes | See Host controls. |
 | `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen`, `notes` | yes, except for `notes` | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), screens it as a call (`screen`), or just takes notes (`notes`): it says who it is and that it takes notes, and answers only its name. `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
-| `meetings.with_operator` | `listen` | `polite`, `listen`, `take_part` | all but `listen` | How it is in a meeting you are in yourself, or expected in: see [When you are there](#when-you-are-there). |
+| `meetings.with_operator` | `polite` | `polite`, `listen`, `take_part` | all but `listen` | How it is in a meeting you are in yourself, or expected in: see [When you are there](#when-you-are-there). |
 | `meetings.answer_to_name` | `true` | `true`, `false` | only for `true` | Whether it answers when it is spoken to by name while it only listens (`notes`). `false`: not a word after its first line. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | Running a meeting, how long it hears nobody, at the least, before it says so and joins again (never before about 35 seconds: 20 to be certain and 15 to mend it). `0`: it does neither. See [When it cannot hear](#when-it-cannot-hear). |
 | `meetings.dial_in.allowed` | not chosen | `true`, `false` | yes | Whether it may call a meeting's phone number. Not chosen, a Twilio line may and a Plivo line may not. |

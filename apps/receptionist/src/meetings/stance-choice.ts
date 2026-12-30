@@ -27,6 +27,8 @@ export interface EffectiveStance {
   stanceFrom: StanceFrom;
   answersToName: boolean;
   answersFrom: Exclude<StanceFrom, 'notes' | 'operator'>;
+  /** It holds back because the operator is there (PANT-4528): `meetings.with_operator` is `polite`. */
+  polite?: true;
   /** For one meeting: whether the operator is there themselves. */
   operator?: OperatorThere;
   /** They said they would not be there: a name on a tile is no proof of them then. */
@@ -127,10 +129,14 @@ export async function effectiveStance(
   const own = meeting === undefined ? {} : await readStanceChoice(db, { meetingId: meeting.id });
   const theirs = calendar === undefined ? {} : await readStanceChoice(db, { calendar });
   const self = meeting === undefined ? undefined : await withOperator(db, role, meeting.id);
+  // A receptionist that never answers, or that only listens anywhere, says no more because the operator is there.
+  const answers = own.answersToName ?? theirs.answersToName ?? role.answer_to_name;
+  const polite = role.with_operator === 'polite' && role.stance !== 'notes' && answers;
+  const besideThem: [StanceSetting, StanceFrom] = [polite ? 'meeting' : 'notes', 'operator'];
   const [stance, stanceFrom]: [StanceSetting, StanceFrom] =
     // "Decide for me" is decided by who is there.
     self?.quieter && (own.stance ?? theirs.stance) === 'auto'
-      ? ['notes', 'operator']
+      ? besideThem
       : own.stance !== undefined
         ? [own.stance, 'meeting']
         : theirs.stance !== undefined
@@ -138,7 +144,7 @@ export async function effectiveStance(
           : meeting?.notes === true
             ? ['notes', 'notes']
             : self?.quieter
-              ? ['notes', 'operator']
+              ? besideThem
               : [role.stance, 'receptionist'];
   const [answersToName, answersFrom]: [boolean, EffectiveStance['answersFrom']] =
     own.answersToName !== undefined
@@ -149,6 +155,7 @@ export async function effectiveStance(
   return {
     stance,
     stanceFrom,
+    ...(stanceFrom === 'operator' && polite ? { polite: true as const } : {}),
     answersToName,
     answersFrom,
     ...(self === undefined ? {} : { operator: self.operator, operatorAway: self.operatorAway }),

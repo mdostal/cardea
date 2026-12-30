@@ -133,7 +133,7 @@ describe('your calendars (PANT-3758)', () => {
     const row = (await list()).data.meetings[0].id as string;
     const send = (extra = {}) => service.confirmed('meetings.yours.send', { slug: SLUG, id: row, ...extra });
     expect((await send()).body.data).toMatchObject({ id, state: 'scheduled', changed: false });
-    expect(await how()).toMatchObject({ stance: 'notes', stance_from: 'operator', operator: 'expected' });
+    expect(await how()).toMatchObject({ stance: 'meeting', stance_from: 'operator', operator: 'expected' });
     // "Will you be there yourself?" answered with no.
     await send({ operator_there: 'no' });
     expect(await how()).toMatchObject({ stance_from: 'receptionist', operator: 'away' });

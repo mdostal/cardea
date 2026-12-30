@@ -1168,6 +1168,24 @@ checks:
       computer was overloaded and Meet itself did not hear it. "Stop recording" deleted the sound in a second meeting.
     claims:
       - the sound of your meetings
+  - id: meeting-operator-there
+    tickets: [PANT-4524, PANT-4525, PANT-4526, PANT-4527, PANT-4528]
+    where: >-
+      docs/meetings.md (When you are there; Adding something by itself; Be quiet; When a question is not for it);
+      apps/receptionist/test/meetings/polite.test.ts, with-operator.test.ts, be-quiet.test.ts and not-mine.test.ts
+      (scripted joiner)
+    title: Holding back in a real Google Meet with the operator there
+    criterion: >-
+      In a Google Meet of our own with the operator and at least one guest, ten minutes or more: one short line at the
+      beginning, then answers only to its name; nothing it adds by itself falls into or on top of somebody's words, and
+      there are at most three such lines. "Be quiet for the rest of the call" from the operator holds to the end, and
+      "Speak again" on the page lifts it within seconds. A question put to somebody else by name gets no answer. The
+      same once with a voice that speaks by itself.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - now holds back
   - id: meeting-listen-or-run
     tickets: [PANT-4301]
     where: docs/meetings.md (Listen only, take part, or run the meeting; When it cannot hear); apps/receptionist/test/meetings/listen-or-run.test.ts and deaf.test.ts (scripted joiner)

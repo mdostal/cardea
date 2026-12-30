@@ -66,6 +66,9 @@ export function stanceText(view: StanceView): string {
         ? ' It speaks only when somebody calls it by name.'
         : ' After its first line it says nothing at all.'
       : '';
+  // The operator is there and speaks for themselves (PANT-4528).
+  if (view.stance === 'meeting' && view.stance_from === 'operator')
+    return 'It answers when somebody calls it by name, and seldom adds something by itself.';
   return `${DOES[view.stance]}${says}`;
 }
 

@@ -295,6 +295,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
           operatorChars += operatorCharsOf(line);
           return conversation.noteExchange(line);
         },
+        aside: (turn: Turn, notice: string, signal: AbortSignal) => conversation.aside(turn, notice, signal),
         usage: () => usageOf(conversation, operatorChars),
         finish(how: EndHow) {
           finished ??= finishWith(how, { sessionId: conversation.sessionId, contact: init.contact }, conversation);

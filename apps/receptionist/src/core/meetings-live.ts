@@ -974,13 +974,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     await beginRun(store, {
       meetingId: id,
       purpose: intake !== undefined ? 'interview' : notes === true ? 'notes' : 'conversation',
-      listened: chosen.stance === 'notes' || again?.quiet?.kind === 'rest',
+      listened: chosen.stance === 'notes' || chosen.polite === true || again?.quiet?.kind === 'rest',
       at: new Date(clock.now()).toISOString(),
     });
     // Once it has only listened here it stays by those rules to the end: told to take part after an hour, it does not
     // find that the hour of a guest was over long ago.
     let listened =
-      (intake === undefined && (chosen.stance === 'notes' || again?.quiet?.kind === 'rest')) ||
+      (intake === undefined &&
+        (chosen.stance === 'notes' || chosen.polite === true || again?.quiet?.kind === 'rest')) ||
       again?.listened === true;
     const stays = (): number => maxMinutes ?? staysFor(document, listened || hushed());
     const covering =
@@ -1193,6 +1194,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       greetArrivals: settings.greet_arrivals,
       stance: intake === undefined ? stance : 'host',
       answersToName: chosen.answersToName,
+      ...(chosen.polite === true && intake === undefined && presence === undefined ? { polite: true } : {}),
       ...(intake === undefined ? {} : { interview: true }),
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
@@ -1349,7 +1351,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               // Taking notes only, it puts nobody through either.
               // Over a Plivo line it cannot bring anybody into the meeting either.
-              mayForward: !presence && !justNotes() && joinerId !== PLIVO && expected?.operatorAttends !== true,
+              mayForward:
+                !presence &&
+                !justNotes() &&
+                chosen.polite !== true &&
+                joinerId !== PLIVO &&
+                expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
@@ -1717,23 +1724,26 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           // Chosen here while it runs: from now on it speaks without being called by its name.
           const speaks = next.stanceFrom === 'meeting' && (next.stance === 'meeting' || next.stance === 'host');
           const withoutName = speaks && (chosen.stanceFrom !== 'meeting' || next.stance !== chosen.stance);
-          if (next.stance === chosen.stance && next.answersToName === chosen.answersToName && !withoutName) {
+          const same = next.stance === chosen.stance && next.polite === chosen.polite;
+          if (same && next.answersToName === chosen.answersToName && !withoutName) {
             chosen = next;
             return;
           }
           const covers = presence !== undefined && next.stance === chosen.stance;
           chosen = next;
+          if (chosen.polite === true) onlyListens();
           if (chosen.stance === 'notes') {
             onlyListens();
             // Nobody is stood in for either: the cover waiting to start, or hosting, is over (s19-ask-first).
             asking?.listenOnly();
           }
           // Joined to screen, it keeps those rules to the end: only listening is open to it then.
-          const kept = stance === 'screen' && next.stance !== 'notes' ? stance : next.stance;
+          const kept = stance === 'screen' && next.stance !== 'notes' && next.polite !== true ? stance : next.stance;
           behaviour.choose({
             stance: covers ? 'meeting' : kept,
             answersToName: next.answersToName,
             ...(withoutName ? { withoutName } : {}),
+            ...(next.polite === true && !covers ? { polite: true } : {}),
           });
         })
         .catch((error: unknown) => warn(error, 'how it should be in this meeting could not be read again'))

@@ -1038,7 +1038,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           return {
             guests: text.guests,
             name: receptionistName,
-            asks: () => !behaviour.listens(),
+            asks: () => !behaviour.listens() && !behaviour.holdsBack(),
             expected: deps.expectedGuests ?? 0,
             lines: behaviour.welcomeLines,
             greeted() {
@@ -1569,7 +1569,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             deaf.since() !== undefined
               ? undefined
               : presence?.question());
-          if (line === undefined) return;
+          if (line === undefined) {
+            addSomething();
+            return;
+          }
           const right = notice === undefined ? undefined : 'required';
           const spoken =
             session?.say(line, { whole: true, right }) ??
@@ -1582,6 +1585,27 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             },
             () => {},
           );
+        };
+        /** In a real pause it may add one short thing by itself (PANT-4528); a voice that speaks by itself never does. */
+        const addSomething = (): void => {
+          const held = session;
+          if (held === undefined || duplex !== undefined || held.speaking() || aloneSince !== undefined) return;
+          if (deaf.since() !== undefined || !behaviour.holdsBack()) return;
+          void behaviour
+            .remark(stopper.signal)
+            .then(async (remark) => {
+              if (remark === undefined) return;
+              let begun = false;
+              const words = () => {
+                begun = held === session && remark.stands();
+                return begun ? remark.text : '';
+              };
+              await held.say(words, { right: remark.stands }).catch(() => {});
+              const whole = begun && remark.stands();
+              if (whole) said(remark.text);
+              remark.over(whole);
+            })
+            .catch(() => {});
         };
         rules = deps.clock.setInterval(look, RULES_TICK_MS);
 
@@ -1661,6 +1685,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 }
               });
               onHearing((sample) => {
+                const speaking = sample.othersSpeaking || sample.othersCaptioned === true;
+                // Somebody begins to speak while it adds something nobody asked for: not a word more of it.
+                if (behaviour.sees(speaking) && media.kind === 'text') media.interrupt();
                 // Counted only while several people are there and their words would show.
                 if (welcoming || changing || (around ?? 0) < 2 || !sample.captionsOn) wordless = undefined;
                 else wordless ??= deps.clock.now();

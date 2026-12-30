@@ -132,8 +132,9 @@ export interface TextSession {
   /**
    * Says a line outside a turn. With `whole`, somebody who speaks meanwhile does not cut it off. Rejects with
    * `LineRefused` when it only listens by the time the line is due and `right` does not let it through.
+   * A function is asked for its words when it is their turn.
    */
-  say(line: string, opts?: { whole?: boolean; right?: LineRight }): Promise<void>;
+  say(line: string | (() => string), opts?: { whole?: boolean; right?: LineRight }): Promise<void>;
   /** True while a line is being said, or waits to be. */
   speaking(): boolean;
   /** Settles with the conversation's one outcome. */

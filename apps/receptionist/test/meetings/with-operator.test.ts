@@ -36,7 +36,8 @@ async function atDoor({ tiles = [GUEST], sent, answer, ...opts }: Room = {}) {
   const home = await behaviourHome({
     decisions: [talk(HELPS), talk('The plan is on page two.'), talk('It starts on Monday.')],
     ...opts,
-    settings: { 'meetings.stance': 'meeting', ...opts.settings },
+    // Where it is polite there: polite.test.ts.
+    settings: { 'meetings.stance': 'meeting', 'meetings.with_operator': 'listen', ...opts.settings },
   });
   open.push(home);
   let tell: ((names: string[], complete: boolean) => void) | undefined;
