@@ -567,6 +567,6 @@ tickets:
   PANT-4295:
     kind: fix
     why: "A caller who says goodbye is asked nothing more by a fixed line, and what they left is stored with the number the call came from (or a note that it was withheld), also when they hang up during or after it. Proved by packages/conversation/test/loop/goodbye.test.ts and apps/receptionist/test/channels/goodbye.test.ts; not proven live."
-  PANT-4292:
-    kind: feature
-    why: "A caller with a new project answers a set number of real questions (house_rules.questions_first_<kind>, default 2 for a project, 0 for the rest) before a put-through or a booking, on the turn loop and on live speech; and a put-through nobody took is a missed call with a push, a notice and a summary that starts with who, what about and the answers. Proved by apps/receptionist/test/screening/talk-first.test.ts, test/channels/real-talk.test.ts, test/channels/notices.test.ts, test/calls/finish.test.ts and test/push/missed-push.test.ts; not proven live."
+  PANT-4274:
+    kind: fix
+    why: "A tie to a company, denied or claimed, is said only when the caller asked about that name or the operator made it public: more wordings, replies with an action, and live speech, where the reply is cut before it. Proved by apps/receptionist/test/screening/invented-ties.test.ts and test/channels/real-talk.test.ts; not proven live."

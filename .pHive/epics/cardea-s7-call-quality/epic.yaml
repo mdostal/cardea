@@ -35,6 +35,10 @@ tracks:
     stories:
     - s7-quiet-and-names
     - s7-listening-again
+  R:
+    name: A real talk before the put-through (PANT-4292)
+    stories:
+    - s7-real-talk
 critical_path:
 - s7-circleback-compare
 grill:

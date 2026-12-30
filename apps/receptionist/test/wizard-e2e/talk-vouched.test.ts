@@ -97,7 +97,11 @@ describe('cardea talk --vouched (PANT-3005)', () => {
 
     // First: a vouched caller says who they are. The session says it is vouched before anything else.
     const first = await talk(
-      ['Hello, my name is Riley Sample.', 'I am calling from Example Publishing.', 'We have a book design project.'],
+      [
+        'Hello, my name is Riley Sample.',
+        'I am calling from Example Publishing.',
+        'It is about our current book design project.',
+      ],
       toOperator(await fixtureDecisions('fit-forward.convo.yaml')),
       true,
     );

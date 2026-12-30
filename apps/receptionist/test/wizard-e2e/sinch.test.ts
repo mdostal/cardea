@@ -73,7 +73,7 @@ it('refuses an unconfirmed rent, pages owned numbers and points the service at t
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const TAKES_MESSAGE: TurnDecision = {
   say: 'Thank you, I will pass that on. Goodbye.',

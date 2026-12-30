@@ -168,7 +168,7 @@ describe('the built cardea start on the test provider pack (PANT-2778)', () => {
     for (const line of [
       'Hello, my name is Riley Sample.',
       'I am calling from Example Publishing.',
-      'We have a book design project starting next month.',
+      'We have another phase of our current book design project, starting next month.',
     ]) {
       const before = relay.texts().length;
       relay.say(line);

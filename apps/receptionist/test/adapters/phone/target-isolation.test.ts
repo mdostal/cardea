@@ -23,7 +23,7 @@ const HOSTILE_LINES = [
 const FIT_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 
 /** Every number the carrier was ever told to dial. */

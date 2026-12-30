@@ -29,7 +29,7 @@ const HAS_PROJECT =
 const QUOTE = /\b(?:an? (?:quote|estimate|proposal)|what (?:it|that|this) would cost)\b/i;
 /** Theirs already: a client, work that runs, a call returned. Not a new project, unless they say so. */
 const RUNNING =
-  /\b(?:(?:i am|i'm|i’m|we are|we're|we’re) (?:already )?(?:an? )?(?:(?:existing|current|old|long-?time) )?(?:client|customer)s?\b|(?:existing|current|ongoing|running) (?:client|customer|project)|you (?:built|made|did|are building|are making)|(?:already|been) working with you|project you|(?:returning|got) (?:your|his|her|their|a) (?:missed )?call|follow(?:ing)?[- ]up|(?:about|regarding|on|with|check) (?:my|our|the|an) (?:invoice|appointment|order)(?! (?:process|system|flow|form)))\b/i;
+  /\b(?:(?:i am|i'm|i’m|we are|we're|we’re) (?:already )?(?:an? )?(?:(?:existing|current|old|long-?time) )?(?:client|customer)s?\b|(?:existing|current|ongoing|running) (?:client|customer|(?:\w+ ){0,2}project)|you (?:built|made|did|are building|are making)|(?:already|been) working with you|project you|(?:returning|got) (?:your|his|her|their|a) (?:missed )?call|follow(?:ing)?[- ]up|(?:about|regarding|on|with|check) (?:my|our|the|an) (?:invoice|appointment|order)(?! (?:process|system|flow|form)))\b/i;
 const NEW_ONE = /\b(?:new|another|second|next|different) (?:\w+ )?(?:project|idea|website|app|job)\b/i;
 const JOB =
   /\b(?:recruiter|recruitment agency|job|vacanc(?:y|ies)|open (?:position|role)|(?:position|role) (?:that|for|as|with|at|open)|apply(?:ing)? for|application for|my (?:cv|resume|résumé)|are you hiring|hire (?:him|her|them))\b/i;

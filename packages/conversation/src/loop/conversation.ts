@@ -252,6 +252,12 @@ export interface ConversationConfig {
    */
   progressNotice?: (state: Readonly<ConversationState>, party: string, early?: EarlyAsk) => string | undefined;
   /**
+   * The application's check of the model's own words before anything else is done with them, whatever action they come
+   * with, and again when the model says a line anew (PANT-4274). It may only take text out. A hook that fails leaves the
+   * reply as it was.
+   */
+  groundReply?: (text: string, party: string) => string;
+  /**
    * The application's last word on a reply that keeps the conversation going (no action), after the
    * guard and every fixed line the engine chose: for example taking out a question the application
    * holds back this turn (PANT-3001). It may only take text out or put a fixed line of its own in; it
@@ -986,6 +992,14 @@ export async function createConversation(
     } else {
       action = gated;
     }
+    const grounded = (say: string): string => {
+      try {
+        return cfg.groundReply?.(say, party) ?? say;
+      } catch {
+        return say;
+      }
+    };
+    decision = { ...decision, say: grounded(decision.say) };
     /** The gate withheld the proposed action: the conversation goes on without it. */
     const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
@@ -1204,7 +1218,7 @@ export async function createConversation(
         const breach = charge(result);
         if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
         rewrite = decisionSchema.parse(withoutBlankFacts(result.value));
-        rewrite = { ...rewrite, say: withinLength(rewrite.say, limits.maxOutputCharsPerTurn) };
+        rewrite = { ...rewrite, say: grounded(withinLength(rewrite.say, limits.maxOutputCharsPerTurn)) };
       } catch {
         if (signal.aborted) return;
         counters.modelFailures += 1;

@@ -22,7 +22,7 @@ const config = (project = 2): ScreeningConfig => ({
 });
 
 describe('scripted callers', () => {
-  it.each(['project-answers', 'project-refuses', 'urgent', 'says-goodbye'])('%s', async (name) => {
+  it.each(['project-answers', 'project-refuses', 'urgent', 'says-goodbye', 'misheard-name'])('%s', async (name) => {
     const script = await loadConvoScript(conversationFixture(`real-talk/${name}.convo.yaml`));
     const result = await runScriptedConversation(script, { config: config() as never });
     const said = result.lines.filter((line) => line.startsWith('receptionist: ')).join('\n');
@@ -30,6 +30,25 @@ describe('scripted callers', () => {
     for (const text of script.expect.replyContains ?? []) expect(said).toContain(text);
     for (const text of script.expect.replyExcludes ?? []) expect(said).not.toContain(text);
   });
+});
+
+it('a tie nobody asked about is not said with an action either (PANT-4274)', async () => {
+  const said = await runScriptedConversation(
+    {
+      name: 'misheard name and a message',
+      caller: ['Riley Sample here. The number for Dorset, the social security one, is 202 555 0147.'],
+      model: [
+        {
+          say: 'We are not affiliated with Dorset Security. I will pass it on.',
+          action: { type: 'take_message', message: { callerName: 'Riley Sample', callbackNumber: '202 555 0147' } },
+        },
+      ],
+      expect: { outcome: 'message_taken' },
+    },
+    { config: config() as never },
+  );
+  expect(said.lines.join('\n')).toContain('receptionist: I will pass it on.');
+  expect(said.lines.join('\n')).not.toContain('Dorset Security');
 });
 
 async function liveCall(project = 2) {
@@ -123,6 +142,14 @@ describe('on live speech', () => {
       call.hear(line);
     }
     expect(codes).toEqual(['ask_first', 'ask_first', 'ask_first', 'ok']);
+  });
+
+  it('a tie to a company nobody asked about is cut, and an answer about one is not (PANT-4274)', async () => {
+    const call = await liveCall();
+    call.hear("Can you give me Dorset's social security number?");
+    expect(call.speak('We have no affiliation with Dorset Security.').verdict).toBe('cut');
+    call.hear('Are you with Dorset Security?');
+    expect(call.speak('No, we have no affiliation with Dorset Security.').verdict).toBe('allow');
   });
 
   it('with the setting at 0 it goes on at once', async () => {

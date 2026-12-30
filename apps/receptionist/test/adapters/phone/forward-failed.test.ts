@@ -14,7 +14,7 @@ import { fixtureDecisions, phoneRig, TEST_SALT } from './helpers.js';
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 
 /** What the model says once the caller is back: it still tries to put the call through. */

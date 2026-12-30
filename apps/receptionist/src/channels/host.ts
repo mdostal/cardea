@@ -72,7 +72,7 @@ import {
   speechHold,
   speechRulesText,
 } from '../screening/index.js';
-import { withoutInventedTies } from '../screening/invented-ties.js';
+import { type KnownTies, tieHold, withoutInventedTies } from '../screening/invented-ties.js';
 import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
@@ -701,6 +701,19 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         talksFirst && config.houseRules && !policy.takingPart && (forwardTargets.length > 0 || booking !== undefined)
           ? talkState(config.houseRules, lines, sellers?.kind ?? (sellers?.pitch === true ? 'seller' : undefined))
           : undefined;
+      /** Public entries of this conversation so far: what they say of a tie may be said in any later turn. */
+      const madePublic = new Set<string>();
+      const knownTies = (): KnownTies => ({
+        publicTexts: [
+          ...madePublic,
+          ...brainTexts,
+          ...config.operatorSegments,
+          ...config.fitCriteria,
+          config.greeting,
+          ...(config.desk?.purpose === undefined ? [] : [config.desk.purpose]),
+        ],
+        own: [config.receptionistName, config.assistantName ?? '', ...config.forwardTargets.map(({ label }) => label)],
+      });
       /** How the name question was answered in this turn. */
       let nameAnswer: NameAnswer | undefined;
       /** Whether code kept the name, because the model did not. */
@@ -865,6 +878,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           publicTexts = texts.filter((text) =>
             kept.some((part) => part.type === 'text' && part.origin === 'memory' && part.text.includes(text)),
           );
+          for (const text of publicTexts) madePublic.add(text);
         }
         return parts;
       };
@@ -1054,11 +1068,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const goodbye = endsOnGoodbye && saysGoodbye(party) ? GOODBYE_NOTICE : undefined;
               return [progress, ...(goodbye === undefined ? [turn] : [goodbye])].filter(Boolean).join(' ');
             },
+            // A tie to a company nobody asked about is not said, whatever the reply does besides (PANT-4274).
+            groundReply: (text) => (policy.takingPart ? text : withoutInventedTies(text, partySaid, knownTies())),
             shapeReply: (text, state, party) => {
               if (policy.takingPart) return text;
               // The model kept no name, so its line was written for something else: thanks, and on.
-              const grounded = withoutInventedTies(text, partySaid);
-              const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, grounded) : grounded;
+              const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
               const shaped = asked.shape(line, state.facts, party, weighing);
               const goesOn = nameAnswer === undefined ? shaped : asked.goOn(shaped, state.facts, party);
               // A put-through or a time that is not coming yet is not offered either.
@@ -1120,8 +1135,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                   instructions: speechRulesText(rules.text),
                   // The re-ask check on speech (PANT-3009): a question the card answers or that was let go is
                   // not released; what the caller heard is counted, as `shapeReply` counts on the turn path.
-                  checkReply: (text, state) =>
-                    speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text),
+                  checkReply: (text, state) => {
+                    const repeated = speechHold(effective, new Set([...known, ...asked.letGo(state.facts)]), text);
+                    const tie = policy.takingPart ? text.length : tieHold(text, partySaid, knownTies());
+                    return repeated === 'cut' || tie === 'cut' ? 'cut' : Math.min(repeated, tie);
+                  },
                   noteSaid: (text) => asked.noteSaid(text),
                   // The transcript keeps what the caller said and heard, as the handler does on the turn path.
                   wrap: (governor) =>

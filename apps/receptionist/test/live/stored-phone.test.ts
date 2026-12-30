@@ -181,13 +181,13 @@ describe('live events on the stored phone path', () => {
     h.script([
       {
         say: 'I will put you through.',
-        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
         action: { type: 'forward', targetId: 'operator' },
       },
     ]);
     const call = await carrier.call();
     const relay = await call.connect();
-    relay.say('I am Riley Sample from Example Publishing, it is about a book design project.');
+    relay.say('I am Riley Sample from Example Publishing, it is about the book design proofs.');
     await waitFor(() => relay.handoff() !== undefined && !relay.isOpen());
     const id = (await phone.live())[0]?.session_id ?? '';
     await call.sessionEnded();
@@ -221,13 +221,13 @@ describe('live events on the stored phone path', () => {
     h.script([
       {
         say: 'One moment.',
-        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+        facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
         action: { type: 'forward', targetId: 'operator' },
       },
     ]);
     const call = await carrier.call();
     const relay = await call.connect();
-    relay.say('I am Riley Sample from Example Publishing, it is about a book design project.');
+    relay.say('I am Riley Sample from Example Publishing, it is about the book design proofs.');
     await waitFor(() => relay.handoff() !== undefined && !relay.isOpen());
     const id = (await phone.live())[0]?.session_id ?? '';
     await call.sessionEnded();

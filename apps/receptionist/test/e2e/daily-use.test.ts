@@ -148,7 +148,7 @@ it.runIf(process.env.CARDEA_DAILY_USE === '1').each(['calcom', 'calendly'])(
       20000,
     );
     for (const line of [
-      'Alex Example from Example Retail, can I book a time for a design project next month?',
+      'Alex Example from Example Retail, can I book a time for our current design project, next month?',
       'The first one please.',
       'alex at example dot com',
       'Yes, that is right.',

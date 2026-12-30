@@ -89,6 +89,7 @@ describe('what they bring', () => {
     ['We could send each other clients, a kind of partnership.', 'partner'],
     ['We help companies improve their website.', 'other'],
     ['I am a client of yours, calling about our website.', undefined],
+    ['We have another phase of our current book design project, starting next month.', undefined],
     ['I have a question about your website.', undefined],
     ['I want to set up a call.', undefined],
   ])('%s', (line, kind) => expect(talkState(RULES, talk(line)).kind).toBe(kind));

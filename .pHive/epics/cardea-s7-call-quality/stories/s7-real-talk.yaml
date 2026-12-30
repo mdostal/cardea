@@ -1,0 +1,21 @@
+id: s7-real-talk
+epic: cardea-s7-call-quality
+title: "A real talk with a project caller before the put-through, and an alert when nobody takes it"
+status: done
+ticket: PANT-4292
+proof:
+- apps/receptionist/test/screening/talk-first.test.ts
+- apps/receptionist/test/channels/real-talk.test.ts
+- apps/receptionist/test/channels/notices.test.ts
+- apps/receptionist/test/calls/finish.test.ts
+- apps/receptionist/test/push/missed-push.test.ts
+- apps/receptionist/test/settings/house-rules.test.ts
+description: |
+  Code holds a put-through and a booking until a set number of real questions about the enquiry was answered. The model
+  is told what is still missing and asks in its own words. When nobody takes the put-through, the operator is told, with
+  who it was, what about and the answers in the summary. Not proven live.
+acceptance_criteria:
+- "Given a caller with a new project, when the model puts them through or books too early, then it does not happen and the model is asked for a fitting question, turn by turn and on live speech."
+- "Given house_rules.questions_first_<kind>, then the number is 2 for a project and 0 for the rest until it is changed, also for existing receptionists, and 0 holds nothing."
+- "Given an urgent caller, one on the always-through list, one who asks again or one who will not answer, then nothing is held."
+- "Given a put-through nobody took and no message, then it is a missed call with a push and a notice, and the summary starts with who, what about and the answers."

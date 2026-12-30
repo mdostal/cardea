@@ -27,7 +27,7 @@ afterEach(() => {
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing, on 512 555 0177 ext. 4417.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const MESSAGE_LINE = 'Please ask them to call me back about the book project.';
 const TAKES_MESSAGE: TurnDecision = {
