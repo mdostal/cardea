@@ -178,15 +178,18 @@ export function checkStories(root, merged = mergedTickets(root), waitingStories 
       if (waitsFor !== undefined) {
         if (live === undefined) problems.push(`${file}: waits for "${waitsFor}", which is not in ${LIVE_CHECKS_FILE}`);
         else if (!about) problems.push(`${file}: waits for ${waitsFor}, which does not name its ticket`);
-        else if (live === 'failed')
-          problems.push(`${file}: waits for ${waitsFor}, which failed: repair it, then set the check to not_run`);
         else if (live === 'passed' && !FINISHED.has(status))
           problems.push(`${file}: says ${status} but waits for ${waitsFor}, which has passed`);
         else if (live !== 'passed' && status === 'done')
           problems.push(`${file}: says done but waits for ${waitsFor}, which has not passed`);
       }
-      const waiting = status === 'in_review' && about && live === 'not_run';
-      if (waiting) waitingStories.push(`${file} waits for the live check ${waitsFor}, which nobody has run yet`);
+      const waiting = status === 'in_review' && about && (live === 'not_run' || live === 'failed');
+      if (waiting)
+        waitingStories.push(
+          live === 'failed'
+            ? `${file}: its live check ${waitsFor} FAILED; repair it and run the check again`
+            : `${file} waits for the live check ${waitsFor}, which nobody has run yet`,
+        );
       const tickets = storyTickets(story);
       for (const ticket of tickets) {
         if (typeof ticket !== 'string' || !TICKET.test(ticket)) {

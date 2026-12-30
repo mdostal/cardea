@@ -249,6 +249,7 @@ describe('in a meeting over a Plivo line (PANT-4256)', () => {
       'The host has ended this meeting.',
       'This meeting has been ended by the host. Goodbye.',
       'Bye. The host has ended this meeting.',
+      'This meeting has ended. Please hang up.',
     ]) {
       const { rig, over } = await inMeeting({ minutes: 60 });
       await rig.last().says('Thank you all, that was the example plan.');
@@ -283,6 +284,17 @@ describe('in a meeting over a Plivo line (PANT-4256)', () => {
     await rig.pass(2 * MINUTE, 5_000);
     expect(over.reason).toBeUndefined();
     // And the line dropping after that is a line that dropped.
+    await rig.last().over('NETWORK_ERROR');
+    await settle(90);
+    expect(rig.calls).toHaveLength(2);
+    await rig.stop();
+  });
+
+  it('a remark that the meeting is over, with the talk going on, does not stop a later redial', async () => {
+    const { rig } = await inMeeting({ minutes: 60 });
+    await rig.last().says('I think the meeting is over.');
+    await rig.last().says('No, we still have the shelves to talk about.');
+    await rig.pass(2 * MINUTE, 5_000);
     await rig.last().over('NETWORK_ERROR');
     await settle(90);
     expect(rig.calls).toHaveLength(2);

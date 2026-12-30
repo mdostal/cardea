@@ -161,7 +161,8 @@ async function talk(member) {
   }
   if (gone.has(member)) return say('whoever came in has left');
   await speakTo('the end', 'The host has ended this meeting.', 'WOMAN');
-  await wait(15);
+  // It hears the sentence, then waits ten quiet seconds before it hangs up.
+  for (let s = 0; s < 30 && !gone.has(member); s += 5) await wait(5);
   // It should have left by itself; if not, this ends its call, so nothing stays up and costs money.
   if (!gone.has(member)) {
     say('it is still in: the bridge ends the conference');

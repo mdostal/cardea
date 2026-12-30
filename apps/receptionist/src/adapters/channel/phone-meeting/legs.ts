@@ -415,7 +415,8 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     } else if (endsMeeting(heard)) {
       leg.toldOver = true;
       leg.ending ??= { since: now, at: now + OVER_QUIET_MS };
-    } else if (leg.ending !== undefined && !isFarewell(heard) && !isBridgeSpeech(leg.target.platform, heard)) {
+    } else if (!isFarewell(heard) && !isBridgeSpeech(leg.target.platform, heard)) {
+      // Whoever goes on talking is still in the meeting: a line that drops later is dialled again.
       leg.ending = undefined;
       leg.toldOver = false;
     }
@@ -431,7 +432,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
         if (
           decoded.ok &&
           decoded.message.type === 'prompt' &&
-          isBridgeSpeech(leg.target.platform, decoded.message.voicePrompt)
+          (isBridgeSpeech(leg.target.platform, decoded.message.voicePrompt) || endsMeeting(decoded.message.voicePrompt))
         ) {
           if (decoded.message.last) told(leg, decoded.message.voicePrompt);
           return;

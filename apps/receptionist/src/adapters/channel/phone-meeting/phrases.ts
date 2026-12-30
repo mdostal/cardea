@@ -269,7 +269,8 @@ const OVER = [
   'you have been removed from',
 ];
 
-const FAREWELL = /^(thank you for (calling|joining|using( \p{L}+){1,3}))?( ?good ?bye)?$/u;
+const FAREWELL =
+  /^(thank you for (calling|joining|using( \p{L}+){1,3}))?( ?(please|you (may|can)( now)?) (hang up|disconnect)( now)?)?( ?good ?bye)?$/u;
 /** A service's whole sentence. "The meeting is over" is not among them: that is what people say. */
 const ENDS =
   /^((this |the |your )?(meeting|conference)( call)? has (ended|been ended( by (the )?(host|organizer))?)|(the )?(meeting )?(host|organizer) has ended (this|the) (meeting|conference)( for (all|everyone))?|you have been removed from (this|the) (meeting|conference)( by (the )?(host|organizer))?)$/;

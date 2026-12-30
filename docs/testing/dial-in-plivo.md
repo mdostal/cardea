@@ -88,7 +88,7 @@ Every run is `cardea meetings join studio --notes`, with `<second number>,,00000
 | 4 | `--host-after 600` | It waits `meetings.admit_wait_seconds`, leaves, and you get a message that it was not let in. |
 | 5 | `--minutes 12`. When it is in, end Cardea's call in Plivo's console. | It is back within a minute, in the same meeting on the page. |
 | 6 | `--minutes 12 --quiet-from 0`. When it is in, end Cardea's call in Plivo's console. | It dials again, hears nobody, and leaves after about three minutes. |
-| 7 | Run `--calls` first, it must say 0: a settings change ends calls in progress. `cardea settings install set phone_calls_at_once 1`, then join without `--last-call` | It is refused and says why, and nothing is dialled. With `--last-call` it goes. Set the number back to what your account holds. |
+| 7 | Run `--calls` first, it must say 0: a settings change ends calls in progress. `cardea settings install set phone_calls_at_once 1`, then join without `--last-call`. The bridge: `--minutes 5` | It is refused and says why, and nothing is dialled. With `--last-call` it goes. Then **Leave**, run `--calls` until it says 0, and only then set the number back to what your account holds. |
 | 8 | Only when the account holds exactly two. `--minutes 5`. When it is in, ring the receptionist from another phone. | Write down what the caller hears (Plivo says: no ring, no connection), and that Cardea shows nothing of it. |
 
 The remarks are numbered. A number is missing where a voice called the receptionist by its name or asked to stop recording; the log shows which.

@@ -182,9 +182,11 @@ describe('story-status', () => {
     expect(waiting.stdout).toContain(
       'x-greeting.yaml waits for the live check greeting-live, which nobody has run yet',
     );
-    // A check that failed is not waited for, and one of another ticket proves nothing here.
+    // An honest failure can be written down, and is said loudly. A check of another ticket proves nothing here.
     check('failed');
-    expect(run(repo).stderr).toContain('x-greeting.yaml: waits for greeting-live, which failed');
+    const failed = run(repo);
+    expect(failed).toMatchObject({ status: 0, stderr: '' });
+    expect(failed.stdout).toContain('x-greeting.yaml: its live check greeting-live FAILED');
     check('not_run', 'PANT-2');
     expect(run(repo).stderr).toContain('waits for greeting-live, which does not name its ticket');
     check('not_run');
@@ -198,6 +200,8 @@ describe('story-status', () => {
     expect(run(repo).stderr).toContain('waits for greeting-live, which has passed');
     open('status: done\nwaits_for: greeting-live\nproof:\n- test/greeting.test.ts\n');
     check('not_run');
+    expect(run(repo).stderr).toContain('says done but waits for greeting-live, which has not passed');
+    check('failed');
     expect(run(repo).stderr).toContain('says done but waits for greeting-live, which has not passed');
   });
 

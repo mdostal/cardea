@@ -29,6 +29,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
 - Turn on "Take notes in my meetings" and your assistant goes by itself into the Google Meet meetings you organised or accepted, only to take notes for you. It never joins what you did not answer, declined or marked private, tells you beforehand when two meetings overlap, and you can leave out any single one (not proven live).
 - When your assistant only takes notes, it stays to the end: neither quiet nor the planned end makes it leave while others are there, it goes within a minute of them leaving, and it leaves a meeting that runs over when your next one begins. "Only take notes" can be ticked when you send it into a meeting from the page (not proven live).
+- With your receptionist's own voice on a Plivo line, a call whose announcement was followed at once by the greeting was never recorded, though the caller had been told. Now it is (**not proven live**).
 - Record phone calls on a Plivo line and play them back from the list or the call's page, with the caller and the receptionist on separate sides. Callers hear it first and can stop it. The sound is kept on your computer, Plivo's copy is deleted, and Settings says for how long it is kept (not proven live).
 
 ## 0.1.0 (2026-12-28)
