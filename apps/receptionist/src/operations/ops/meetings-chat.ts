@@ -111,8 +111,8 @@ const importOutput = z.strictObject({
   authors: z.number().int().nonnegative(),
   first_at: z.string(),
   last_at: z.string(),
-  /** When the meeting and its chat are deleted (meetings.keep_days after it ended). */
-  kept_until: z.string(),
+  /** When the meeting and its chat are deleted (meetings.keep_days after it ended); null without a period. */
+  kept_until: z.string().nullable(),
   /** The first messages, so you can see that the chat was read right. */
   preview: z.array(z.strictObject(chatLine)),
 });

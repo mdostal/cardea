@@ -38,6 +38,13 @@ export interface CallRow {
   caller_name: string | null;
 }
 
+/** The name the caller of call `c` gave, in a message or a booking. */
+export const CALLER_NAME = `coalesce(
+    (select m.caller_name from messages m where m.call_id = c.id and m.caller_name is not null limit 1),
+    (select b.attendee_name from booking_requests b
+      where b.contact_id = c.contact_id and b.origin = 'caller' and b.created_at between c.started_at and c.ended_at
+      order by b.created_at desc limit 1))`;
+
 export const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
@@ -45,12 +52,7 @@ export const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at,
   c.caller_number, c.number_withheld, c.line_id, c.assistant,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
   (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
-  coalesce(
-    (select m.caller_name from messages m where m.call_id = c.id and m.caller_name is not null limit 1),
-    (select b.attendee_name from booking_requests b
-      where b.contact_id = c.contact_id and b.origin = 'caller' and b.created_at between c.started_at and c.ended_at
-      order by b.created_at desc limit 1)
-  ) as caller_name from calls c`;
+  ${CALLER_NAME} as caller_name from calls c`;
 
 export const toStoredCall = (row: CallRow): StoredCall => ({
   id: row.id,

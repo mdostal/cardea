@@ -39,7 +39,7 @@ const DEFAULTS = {
   max_minutes: 60,
   max_joins_per_day: 8,
   max_concurrent_meetings: 1,
-  keep_days: 30,
+  keep_days: null,
   deaf_notice_seconds: 90,
   rejoin_seconds: 30,
   ai_clients_may_join: true,
