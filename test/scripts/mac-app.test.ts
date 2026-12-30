@@ -296,7 +296,7 @@ describe('Install Cardea.app run-install', () => {
       [
         'cardea install: downloading Cardea 1.2.3',
         'cardea install: Cardea 1.2.3 is signed by a trusted release key',
-        'cardea install: building Cardea (a few minutes the first time)',
+        'cardea install: making Cardea ready (a few minutes the first time)',
         'cardea install: installed: 1.2.3 (signed release 1.2.3)',
         'cardea install: starting Cardea and opening it in your browser',
       ],
@@ -443,7 +443,7 @@ describe('Install Cardea.app run-install', () => {
 
   it('moves the step on with the lines of the install', () => {
     const a = app(
-      ['cardea install: building Cardea (a few minutes the first time)', 'cardea install: something odd'],
+      ['cardea install: making Cardea ready (a few minutes the first time)', 'cardea install: something odd'],
       1,
     );
     const { status } = run(a);
