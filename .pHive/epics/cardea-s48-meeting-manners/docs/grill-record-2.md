@@ -7,7 +7,7 @@
 **unresolved_count:** 0  (16 when written; answered at the end of section 16 of design-discussion.md)
 **Generated:** 2026-12-30T12:21:35-06:00
 
-Read in the code only; nothing was run, and no page of Google's was opened. "Draft" is the design discussion. Code paths are below `apps/receptionist/src/` in this worktree. `quiet:` marks the uncommitted work of the builder in `/pantheon/code/worktrees/cardea/quiet`, as it was at the time above; it is being edited, so its line numbers move. The first record is `grill-record.md`; what it settled is not repeated.
+Read in the code only; nothing was run, and no page of Google's was opened. "Draft" is the design discussion. Code paths are below `apps/receptionist/src/` in this worktree. `quiet:` marks the uncommitted work of the builder in `the worktree `quiet``, as it was at the time above; it is being edited, so its line numbers move. The first record is `grill-record.md`; what it settled is not repeated.
 
 ## Summary
 
