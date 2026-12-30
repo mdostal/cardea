@@ -253,6 +253,9 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 161. **D173 — the words as heard are never overwritten (PROPOSED 2026-12-29, epic s43; nothing built).** A list of spellings the names of the operator and the company are heard as corrects messages and what is shown, never the name of the caller. The speech recognition gets names only where a measurement shows that similar names of callers do not suffer.
 162. **D174 — Cardea reads the operator's own Slack and drafts, and cannot send there (operator, 2026-12-29; epic s44; nothing built).** Off until switched on. The user token has rights to read only. Plan: [design discussion](../../.pHive/epics/cardea-s44-own-slack/docs/design-discussion.md).
 163. **D175 — a connected Slack workspace belongs to one assistant (operator, 2026-12-29: each sees only its own; epic s44; nothing built).** No other assistant finds its messages, and nothing of it enters the memory of people that an install shares. Another company is another install.
+164. **D176 — the ways into a meeting are ordered per service, one live way at a time (PROPOSED 2026-12-29, epic s45; nothing built).** A way that breaks gives over to the next; a wait at the door that ran out does too. A person's no ends all of them for that meeting. Nobody's order changes at an update. Plan: [design discussion](../../.pHive/epics/cardea-s45-ways-into-meetings/docs/design-discussion.md).
+165. **D177 — a transcript the service made is fetched afterwards, as a named source (PROPOSED 2026-12-29, epic s45; nothing built).** It is never mixed into Cardea's own words, and not fetched after an objection.
+166. **D178 — each operator makes the meeting app in their own account (PROPOSED 2026-12-29, epic s45; nothing built).** The wizard walks through it and files the manifest. Cardea ships no shared app (D8).
 
 ## Decision History (D3–D7 as presented at kickoff)
 

@@ -1,0 +1,19 @@
+id: s45-teams-guest
+epic: cardea-s45-ways-into-meetings
+title: "Into Teams as an honest guest in the browser"
+status: pending
+ticket: PANT-4317
+complexity: high
+methodology: bdd
+depends_on: ["s45-order"]
+description: "Only after a look at the real page in a meeting of our own. Dropped if a guest cannot come in honestly."
+acceptance_criteria:
+- "Given a meeting of our own, then it is first written down what the page asks of a guest; given a robot check, then the story ends there."
+- "Given a Teams link, then it gives its name with (AI assistant), keeps the camera off, and waits in the lobby up to the set time, and the operator is told to let it in."
+- "Given it is refused or removed, then it does not try again and no other way is tried."
+- "Given it is in, then it says that it takes notes, hears with names where the page shows them, and speaks when asked."
+- "Given the page changed, then the join fails with a reason and the next way is tried, never an empty record."
+- "Given one browser per receptionist, then a Google Meet and a Teams meeting at the same time are told beforehand, as two Meets are."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

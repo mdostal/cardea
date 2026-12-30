@@ -1,0 +1,19 @@
+id: s45-zoom-after
+epic: cardea-s45-ways-into-meetings
+title: "Zoom's cloud transcript, after the meeting"
+status: pending
+ticket: PANT-4314
+complexity: medium
+methodology: bdd
+depends_on: ["s45-after"]
+description: "A private Zoom app in the operator's own account, the same one as the feed's where that is set up: the transcript of the cloud recording for meetings the operator hosts."
+acceptance_criteria:
+- "Given the start of the work, then Zoom's documents on the rights, the plan and the file are saved and named in the story before code is written."
+- "Given a hosted meeting that was recorded in the cloud with a transcript, then it is taken in with speakers and times."
+- "Given no cloud recording, no transcript or no plan for it, then the page says which one is missing and nothing is asked again without end."
+- "Given a file at an address outside Zoom, too large or not a transcript, then it is refused."
+- "Given only notes are wanted, then picture and sound of the recording are never fetched."
+- "Given no run against the real service, then the page and the docs say 'not proven live'."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

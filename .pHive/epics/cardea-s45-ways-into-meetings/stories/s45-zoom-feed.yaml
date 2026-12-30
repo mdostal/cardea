@@ -1,11 +1,11 @@
-id: s42-zoom-feed
-epic: cardea-s42-own-note-taker
+id: s45-zoom-feed
+epic: cardea-s45-ways-into-meetings
 title: "Notes from Zoom's official feed"
 status: pending
 ticket: PANT-4298
 complexity: high
 methodology: bdd
-depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
+depends_on: ["s45-order"]
 description: "Zoom's Realtime Media Streams: sound per person and a transcript with names, over websockets, from a private app in the operator's own Zoom account. It listens only, adds nobody to the meeting, and runs on a small Arm device because it speaks the protocol itself instead of using Zoom's package."
 acceptance_criteria:
 - "Given a signed notice that a stream began, then Cardea connects to both sockets, answers the keep-alives and writes each line with its speaker while the meeting runs."
@@ -15,6 +15,8 @@ acceptance_criteria:
 - "Given our own rule on telling people (D97), then nothing is stored, also not the sound Zoom delivers from before the connection, until the operator said how everyone is told. The feed cannot say it itself, and Zoom's own notice does not replace it."
 - "Given nothing was switched on, then no request goes to Zoom, and the wizard names what it needs at Zoom before anything else, a paid plan included."
 - "Given the wizard, then it lists what a stream needs: the plan, the app, auto-start for meetings hosted inside and outside, an address Zoom can reach, and the operator present in the meeting."
+- "Given no stream began three minutes after the start, then the next way is used, and a notice that comes later opens nothing while that one is live."
+- "Given the operator has given no standing answer on how everyone is told, then the feed counts as not set up."
 - "Given the operator leaves the meeting, then the stream ends and the notes say from when to when they reach."
 - "Given a right is withdrawn (revoked), then what was received of that meeting is deleted at once and the page says so."
 - "Given a sentence is corrected, or the stream is paused and goes on, then the transcript follows and marks the pause."

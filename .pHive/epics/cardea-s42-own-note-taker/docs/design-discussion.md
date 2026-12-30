@@ -86,8 +86,8 @@ period, 30 days.
 
 | Way | Hears | Speaks | Names | Needs | Order |
 |---|---|---|---|---|---|
-| By phone with Plivo (s42-dial-in) | yes, telephone sound, all in one | yes | no | a number in the invitation; the host's plan with dial-in; one of the calls the account holds | 1 |
-| Zoom's official feed (s42-zoom-feed) | yes, each person | no | yes | a private app in the operator's own Zoom account on a paid plan; the operator in the meeting; the host's side may refuse | 2 |
+| By phone with Plivo (s45-dial-in) | yes, telephone sound, all in one | yes | no | a number in the invitation; the host's plan with dial-in; one of the calls the account holds | 1 |
+| Zoom's official feed (s45-zoom-feed) | yes, each person | no | yes | a private app in the operator's own Zoom account on a paid plan; the operator in the meeting; the host's side may refuse | 2 |
 | This computer (Start a meeting) | yes | no | no | the operator at that computer | there today |
 | Google Meet in the signed-in browser | yes | yes | yes | as today | there today |
 
@@ -101,7 +101,7 @@ period, 30 days.
 
 By phone Cardea cannot see who is there. It leaves after the scheduled end once nobody has spoken for five minutes, or at four hours. A meeting uses one way in at a time; phone and
 feed together are not part of this. Every meeting
-shows its way in and what that way can do (s42-ways-in).
+shows its way in and what that way can do (s45-shown).
 
 ### 8. The old notes
 
@@ -186,3 +186,6 @@ Medium: eleven stories over calendar, meetings, recording, notes, search and pho
 | W10 | One way at a time |
 | W11 | Done means fakes and, for the phone, our own bridge; the feed stays "not proven live" until somebody pays for it |
 | W12 | No service was tried but Google Meet. That a caller by phone passes a Teams lobby is an assumption |
+
+The ways into Zoom, Teams and Webex (section 7) moved to the epic `cardea-s45-ways-into-meetings`, with their stories renamed: s42-dial-in, s42-zoom-feed and
+s42-ways-in are s45-dial-in, s45-zoom-feed and s45-shown there.
