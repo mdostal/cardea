@@ -1,5 +1,6 @@
 // Sounds of one's own behind the voice (PANT-4293): a file, or two minutes of the room this computer is in. What
-// is added stays on the machine Cardea runs on. Nobody hears it before a receptionist is set to it.
+// is added stays on the machine Cardea runs on. The sounds are the whole install's: no name is given twice, and a
+// receptionist set to any of them can play a new one from its next call.
 import { useEffect, useId, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import { useServices } from '../app/services';
@@ -24,6 +25,9 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
   const [sound, setSound] = useState<OwnSound>();
   const [name, setName] = useState('');
   const [recording, setRecording] = useState(false);
+  /** The browser is asking whether the microphone may be used. */
+  const [asking, setAsking] = useState(false);
+  const pressed = useRef(false);
   const [elapsed, setElapsed] = useState(0);
   const [busy, setBusy] = useState<'reading' | 'keeping' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -77,6 +81,10 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
   }, [recording]);
 
   const record = async () => {
+    // One microphone at a time, also for two presses before the page has drawn the first.
+    if (pressed.current) return;
+    pressed.current = true;
+    setAsking(true);
     setProblem(null);
     setSaid(null);
     setSound(undefined);
@@ -87,6 +95,9 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
       setRecording(true);
     } catch {
       if (!gone.current) setProblem('The microphone could not be used. Allow it in the browser, or choose a file.');
+    } finally {
+      pressed.current = false;
+      if (!gone.current) setAsking(false);
     }
   };
 
@@ -99,7 +110,7 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
       if (result.kind !== 'done') return;
       setSound(undefined);
       setName('');
-      setSaid('Kept. It is in the list above, to hear and to use.');
+      setSaid('Kept. It is among the sounds above, to hear and to use.');
       onAdded(result.data.name);
     } catch (error) {
       setProblem(error instanceof OperationError ? error.message : 'Could not keep it. Try again.');
@@ -108,7 +119,7 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
     }
   };
 
-  const replaces = taken.includes(name.trim().toLowerCase());
+  const used = taken.includes(name.trim().toLowerCase());
   return (
     <details className="own-sound">
       <summary>Add a sound of your own</summary>
@@ -145,7 +156,7 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
               <input
                 type="file"
                 accept="audio/*"
-                disabled={busy !== null}
+                disabled={busy !== null || asking}
                 aria-describedby={`${base}-hint`}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -155,8 +166,8 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
               />
             </label>
             {canRecord() ? (
-              <Button variant="secondary" disabled={busy !== null} onClick={() => void record()}>
-                Record this room
+              <Button variant="secondary" disabled={busy !== null || asking} onClick={() => void record()}>
+                {asking ? 'Asking for the microphone...' : 'Record this room'}
               </Button>
             ) : (
               <p className="small muted">
@@ -171,9 +182,13 @@ export function AddOwnSound({ taken, onAdded }: { taken: readonly string[]; onAd
               <span>What to call it</span>
               <input value={name} maxLength={48} onChange={(event) => setName(event.target.value)} />
             </label>
-            {replaces ? <p className="small muted">You have one with this name: it is replaced.</p> : null}
+            {used ? (
+              <p className="small">
+                You already have a sound with this name, and an assistant may be using it. Give this one another name.
+              </p>
+            ) : null}
             <div className="row">
-              <Button disabled={busy !== null || !/[a-z0-9]/i.test(name)} onClick={() => void keep()}>
+              <Button disabled={busy !== null || used || !/[a-z0-9]/i.test(name)} onClick={() => void keep()}>
                 {busy === 'keeping' ? 'Keeping it...' : 'Keep it'}
               </Button>
               <Button variant="quiet" disabled={busy !== null} onClick={() => setSound(undefined)}>

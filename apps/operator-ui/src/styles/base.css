@@ -7544,8 +7544,15 @@ details.card[open] > summary::before {
   list-style: none;
 }
 
+.sound-row,
 .own-sounds li {
   flex-wrap: wrap;
+}
+
+/* the question before a delete has a line of its own */
+.sound-row > .confirm-here,
+.own-sounds li > .confirm-here {
+  flex: 0 0 100%;
 }
 
 .sound-field {

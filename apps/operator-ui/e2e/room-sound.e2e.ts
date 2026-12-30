@@ -190,19 +190,20 @@ it('hear a sound under the voice, add one, choose it, and delete it', async () =
   await part.getByText('0:12 ready.').waitFor();
   await shoot(page, 'sound-own', '#sound .own-sound');
   await part.getByRole('button', { name: 'Keep it' }).click();
-  await part.getByRole('list', { name: 'Your own sounds' }).waitFor();
+  await part.getByRole('button', { name: 'Play Kitchen' }).waitFor();
   const kept = join(phone.h.home, 'room-sound', 'own', 'kitchen.wav');
   expect(existsSync(kept)).toBe(true);
   // It is on the machine, and no page of the public listener has it.
   expect((await realFetch(new URL('/room-sound/own/kitchen.wav', phone.publicUrl))).status).toBe(404);
   await part.getByRole('button', { name: 'Play Kitchen' }).click();
   await expect.poll(() => state.textContent()).toContain('Playing: Kitchen');
-  await part.getByRole('radio', { name: /^Your own/ }).check();
-  await shoot(page, 'sound-list', '#sound .sound-level');
+  await part.getByRole('radio', { name: /^Kitchen/ }).check();
+  await shoot(page, 'sound-list', '#sound fieldset');
   await part.getByRole('button', { name: 'Use this sound' }).click();
   await part.getByText('Saved. The next call has it.').waitFor();
   expect((await phone.api('room_sound.show', { slug: SLUG })).body.data).toMatchObject({
     choice: 'own',
+    own: 'kitchen.wav',
     level_dbfs: -45,
   });
   step('an own sound is added, heard, chosen and saved');
@@ -216,8 +217,9 @@ it('hear a sound under the voice, add one, choose it, and delete it', async () =
   expect(await sounding()).toBe(0);
   await page.goBack();
   await part.getByRole('button', { name: 'Delete Kitchen' }).click();
+  await shoot(page, 'sound-delete', '#sound fieldset');
   await part.getByRole('button', { name: 'Confirm' }).click();
-  await part.getByText('It is set to a sound of your own and there is none').waitFor();
+  await part.getByText('It is set to a sound of your own that is not here any more.').waitFor();
   expect(existsSync(kept)).toBe(false);
   await shoot(page, 'sound-gone', '#sound');
   step('leaving the page ends the sound, and a deleted sound is gone from the disk');

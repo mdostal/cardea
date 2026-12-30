@@ -1734,12 +1734,22 @@ export interface Operations {
       choice: string;
       kinds: string;
       level_dbfs: number;
+      /** The one own sound that is played, or `any`. */
+      own: string;
       clips: { kind: string; name: string; source: 'shipped' | 'operator' }[];
     };
   };
   'room_sound.set': {
-    input: { slug: string; choice?: RoomSoundKind | 'none' | 'random'; kinds?: string; level?: number };
-    output: { receptionist: string; choice: string; kinds: string; level_dbfs: number; changed: string[] };
+    input: { slug: string; choice?: RoomSoundKind | 'none' | 'random'; kinds?: string; level?: number; own?: string };
+    output: {
+      receptionist: string;
+      choice: string;
+      kinds: string;
+      level_dbfs: number;
+      own: string;
+      changed: string[];
+      note?: string;
+    };
   };
   'room_sound.preview': {
     input: {
@@ -1768,7 +1778,7 @@ export interface Operations {
   };
   'room_sound.upload': {
     input: { name: string; audio: string };
-    output: { kind: string; name: string; seconds: number; replaced: boolean; next: string };
+    output: { kind: string; name: string; seconds: number; next: string };
   };
   'room_sound.remove': {
     input: { name: string; kind?: RoomSoundKind };

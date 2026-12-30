@@ -86,18 +86,34 @@ export async function recordRoom(): Promise<RoomRecording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
+  const close = () => {
+    for (const track of stream.getTracks()) track.stop();
+  };
   const parts: Blob[] = [];
-  const recorder = new MediaRecorder(stream);
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream);
+  } catch (error) {
+    close();
+    throw error;
+  }
   recorder.ondataavailable = (event) => parts.push(event.data);
   const done = new Promise<Blob>((resolve) => {
     recorder.onstop = () => {
-      for (const track of stream.getTracks()) track.stop();
+      close();
       resolve(new Blob(parts, { type: recorder.mimeType }));
     };
   });
-  recorder.start();
+  try {
+    recorder.start();
+  } catch (error) {
+    close();
+    throw error;
+  }
   const end = () => {
     if (recorder.state !== 'inactive') recorder.stop();
+    // The microphone is let go whatever the recorder does.
+    close();
   };
   return {
     stop() {

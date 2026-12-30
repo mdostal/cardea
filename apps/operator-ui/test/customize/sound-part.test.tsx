@@ -44,16 +44,17 @@ function show(
   over: {
     clips?: object[];
     choice?: string;
+    own?: string;
     preview?: (asked: OperationInput<'room_sound.preview'>) => Partial<Preview>;
   } = {},
 ) {
   let clips = over.clips ?? [];
-  const stored = { choice: over.choice ?? 'none', level_dbfs: -46 };
+  const stored = { choice: over.choice ?? 'none', level_dbfs: -46, own: over.own ?? 'any' };
   const handlers: Handlers = {
     'room_sound.show': () =>
       ({ receptionist: 'studio', kinds: 'fan,home', ...stored, clips }) as OperationOutput<'room_sound.show'>,
-    'room_sound.set': ({ choice, level }) => {
-      Object.assign(stored, { choice, level_dbfs: level });
+    'room_sound.set': ({ choice, level, own }) => {
+      Object.assign(stored, { choice, level_dbfs: level, ...(own ? { own } : {}) });
       return { receptionist: 'studio', kinds: 'fan,home', ...stored, changed: [] } as never;
     },
     'room_sound.preview': (asked) =>
@@ -178,17 +179,71 @@ it('saves the sound and its level, and nothing before that', async () => {
   });
 });
 
-it("lists the operator's own sounds, plays one by name and deletes it", async () => {
-  const { asked, calls } = show({ clips: [{ kind: 'own', name: 'kitchen', source: 'operator' }] });
-  const list = await screen.findByRole('list', { name: 'Your own sounds' });
-  fireEvent.click(within(list).getByRole('button', { name: 'Play Kitchen' }));
+const mine = (...names: string[]) => names.map((name) => ({ kind: 'own', name, source: 'operator' }));
+
+it('lets one own sound be heard, chosen by itself and deleted', async () => {
+  const { asked, calls } = show({ clips: mine('kitchen.wav', 'yard.wav'), choice: 'own' });
+  // What was stored before one could be named still means any of them.
+  const any = (await screen.findByRole('radio', { name: /^Any of yours/ })) as HTMLInputElement;
+  expect(any.checked).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Play Kitchen' }));
   await waitFor(() => expect(state()).toContain('Playing: Kitchen'));
-  expect(asked().at(-1)).toMatchObject({ sound: 'own', name: 'kitchen' });
-  fireEvent.click(within(list).getByRole('button', { name: 'Delete Kitchen' }));
-  await waitFor(() => expect(screen.queryByRole('list', { name: 'Your own sounds' })).toBeNull());
+  expect(asked().at(-1)).toMatchObject({ sound: 'own', name: 'kitchen.wav' });
+
+  fireEvent.click(screen.getByRole('radio', { name: /^Kitchen/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use this sound' }));
+  await screen.findByText('Saved. The next call has it.');
+  const sent = () => calls.filter((one) => one.name === 'room_sound.set').at(-1)?.input;
+  expect(sent()).toMatchObject({ choice: 'own', own: 'kitchen.wav' });
+  fireEvent.click(screen.getByRole('radio', { name: /^Any of yours/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use this sound' }));
+  await waitFor(() => expect(sent()).toMatchObject({ choice: 'own', own: 'any' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Kitchen' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Play Kitchen' })).toBeNull());
   expect(sounding()).toBe(0);
-  expect(calls.find((one) => one.name === 'room_sound.remove')?.input).toEqual({ name: 'kitchen', kind: 'own' });
-  expect((screen.getByRole('radio', { name: /^Your own/ }) as HTMLInputElement).disabled).toBe(true);
+  expect(calls.find((one) => one.name === 'room_sound.remove')?.input).toEqual({ name: 'kitchen.wav', kind: 'own' });
+});
+
+it('says so when the chosen own sound is not here any more', async () => {
+  show({ clips: mine('yard.wav'), choice: 'own', own: 'kitchen.wav' });
+  await screen.findByText(/a sound of your own that is not here any more/);
+});
+
+it('opens one microphone for two presses, and lets it go', async () => {
+  let allow: (stream: unknown) => void = () => {};
+  const getUserMedia = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        allow = resolve;
+      }),
+  );
+  const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { mediaDevices: { getUserMedia } }));
+  vi.stubGlobal(
+    'MediaRecorder',
+    class {
+      state = 'inactive';
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+      }
+    },
+  );
+  show();
+  fireEvent.click(await screen.findByText('Add a sound of your own'));
+  const button = screen.getByRole('button', { name: 'Record this room' });
+  act(() => {
+    button.click();
+    button.click();
+  });
+  expect(getUserMedia).toHaveBeenCalledTimes(1);
+  expect((screen.getByRole('button', { name: /^Asking for the microphone/ }) as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => allow({ getTracks: () => tracks }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  for (const track of tracks) expect(track.stop).toHaveBeenCalled();
 });
 
 it("asks for no other people's voices where a sound is added", async () => {

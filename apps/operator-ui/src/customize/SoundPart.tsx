@@ -35,6 +35,10 @@ export function levelWords(level: number): string {
   return 'loud: only for a busy sales floor';
 }
 
+/** The choice as the page holds it: a kind, or `own/<file>` for one sound of one's own. */
+const chosenIn = (shown: Shown): string =>
+  shown.choice === 'own' && shown.own !== 'any' ? `own/${shown.own}` : shown.choice;
+
 const titleOf = (file: string): string => {
   const words = file.replace(/\.wav$/, '').replace(/[-_]+/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -70,7 +74,7 @@ export function SoundPart({
         if (result.kind !== 'done') return;
         setShown(result.data);
         if (keep) return;
-        setChoice(result.data.choice);
+        setChoice(chosenIn(result.data));
         setLevel(result.data.level_dbfs);
       } catch (error) {
         setProblem(error instanceof OperationError ? error.message : 'Could not read its background sound. Try again.');
@@ -109,7 +113,11 @@ export function SoundPart({
 
   const mine = shown?.clips.filter((clip) => clip.source === 'operator') ?? [];
   const own = mine.filter((clip) => clip.kind === 'own');
-  const changed = shown !== undefined && (choice !== shown.choice || level !== shown.level_dbfs);
+  const instead = mine.filter((clip) => clip.kind !== 'own');
+  /** It is set to a sound of one's own that is not here any more. */
+  const gone =
+    shown?.choice === 'own' && (shown.own === 'any' ? own.length === 0 : !own.some((clip) => clip.name === shown.own));
+  const changed = shown !== undefined && (choice !== chosenIn(shown) || level !== shown.level_dbfs);
   useUnsaved('sound', changed);
 
   const titled = (kind: string): string =>
@@ -118,8 +126,10 @@ export function SoundPart({
       : kind === 'random'
         ? 'a different one each call'
         : kind === 'own'
-          ? 'your own'
+          ? 'any of yours'
           : (SOUNDS.find((one) => one.kind === kind)?.title.toLowerCase() ?? kind);
+  const nowWords = (now: Shown): string =>
+    now.choice === 'own' && now.own !== 'any' ? titleOf(now.own) : titled(now.choice);
   const heardAs = new Map<string, string>([
     ...SOUNDS.map((one) => [one.kind, one.title] as const),
     ...mine.map((clip) => [`${clip.kind}/${clip.name}`, titleOf(clip.name)] as const),
@@ -140,6 +150,23 @@ export function SoundPart({
       onPlay={() => press(key, sound, file)}
     />
   );
+  const remove = (clip: Shown['clips'][number]) => (
+    <ConfirmButton
+      label={`Delete ${titleOf(clip.name)}`}
+      short="Delete"
+      variant="quiet"
+      run={async (confirm) => {
+        if (preview.at === `${clip.kind}/${clip.name}`) preview.stop();
+        try {
+          await client.call('room_sound.remove', { name: clip.name, kind: clip.kind as Kind }, { confirm });
+        } catch (error) {
+          if (!(error instanceof OperationError) || error.code !== 'confirm_declined')
+            setProblem(error instanceof OperationError ? error.message : 'Could not delete it.');
+        }
+        await load(true);
+      }}
+    />
+  );
   const change = (update: () => void) => {
     setSaved(false);
     update();
@@ -149,10 +176,12 @@ export function SoundPart({
     setBusy(true);
     setProblem(null);
     try {
+      const [kind, file] = choice.split('/');
       const result = await client.call('room_sound.set', {
         slug,
-        choice: choice as NonNullable<OperationInput<'room_sound.set'>['choice']>,
+        choice: kind as NonNullable<OperationInput<'room_sound.set'>['choice']>,
         level,
+        ...(kind === 'own' ? { own: file ?? 'any' } : {}),
       });
       if (result.kind !== 'done') return;
       await load();
@@ -165,13 +194,12 @@ export function SoundPart({
   };
 
   const now = preview.at === null ? '' : (heardAs.get(preview.at) ?? 'The sound');
-  const radio = (value: string, title: string, about: string, disabled = false) => (
+  const radio = (value: string, title: string, about: string) => (
     <label className="choice">
       <input
         type="radio"
         name={`${base}-sound`}
         checked={choice === value}
-        disabled={disabled}
         onChange={() => change(() => setChoice(value))}
       />
       <span>
@@ -182,7 +210,7 @@ export function SoundPart({
   );
 
   return (
-    <Fold part="sound" title="Background sound" now={shown ? titled(shown.choice) : undefined}>
+    <Fold part="sound" title="Background sound" now={shown ? nowWords(shown) : undefined}>
       <section className="custom-part" aria-labelledby="sound-title">
         <header>
           <h2 id="sound-title">Background sound</h2>
@@ -193,36 +221,42 @@ export function SoundPart({
         </header>
         {shown ? (
           <>
+            {gone ? (
+              <StatusLine tone="warn">
+                It is set to a sound of your own that is not here any more. Callers hear the soft fan until you choose
+                another.
+              </StatusLine>
+            ) : null}
             <fieldset>
               <legend className="sr-only">Background sound</legend>
               <div className="sound-row">{radio('none', 'None', 'Silence between sentences.')}</div>
               {SOUNDS.map(({ kind, title, about }) => {
-                const instead = mine.filter((clip) => clip.kind === kind);
+                const played = instead.filter((clip) => clip.kind === kind);
                 return (
                   <div className="sound-row" key={kind}>
                     {radio(
                       kind,
                       title,
-                      instead.length > 0
-                        ? `Plays yours in its place: ${instead.map((clip) => titleOf(clip.name)).join(', ')}.`
+                      played.length > 0
+                        ? `Plays yours in its place: ${played.map((clip) => titleOf(clip.name)).join(', ')}.`
                         : about,
                     )}
                     {play(kind, kind)}
                   </div>
                 );
               })}
-              <div className="sound-row">
-                {radio(
-                  'own',
-                  'Your own',
-                  own.length === 0
-                    ? 'Add one below first.'
-                    : own.length === 1
-                      ? 'The one you added below.'
-                      : 'One of yours below, a different one each call.',
-                  own.length === 0 && choice !== 'own',
-                )}
-              </div>
+              {own.map((clip) => (
+                <div className="sound-row" key={clip.name}>
+                  {radio(`own/${clip.name}`, titleOf(clip.name), 'Your own.')}
+                  {play(`own/${clip.name}`, 'own', clip.name)}
+                  {remove(clip)}
+                </div>
+              ))}
+              {own.length > 1 || choice === 'own' ? (
+                <div className="sound-row">
+                  {radio('own', 'Any of yours', 'A different one each call, also of those you add later.')}
+                </div>
+              ) : null}
               <div className="sound-row">
                 {radio('random', 'A different one each call', 'One of the soft sounds, picked for each call.')}
               </div>
@@ -280,49 +314,24 @@ export function SoundPart({
             ) : saved ? (
               <StatusLine tone="ok">Saved. The next call has it.</StatusLine>
             ) : null}
-            {mine.length > 0 ? (
-              <ul className="own-sounds" aria-label="Your own sounds">
-                {mine.map((clip) => {
+            {instead.length > 0 ? (
+              <ul className="own-sounds" aria-label="Your sounds in place of others">
+                {instead.map((clip) => {
                   const key = `${clip.kind}/${clip.name}`;
                   return (
                     <li key={key}>
                       <span>
                         {titleOf(clip.name)}
-                        {clip.kind === 'own' ? null : (
-                          <span className="small muted"> in place of {titled(clip.kind)}</span>
-                        )}
+                        <span className="small muted"> in place of {titled(clip.kind)}</span>
                       </span>
                       {play(key, clip.kind as Kind, clip.name)}
-                      <ConfirmButton
-                        label={`Delete ${titleOf(clip.name)}`}
-                        short="Delete"
-                        variant="quiet"
-                        run={async (confirm) => {
-                          if (preview.at === key) preview.stop();
-                          try {
-                            await client.call(
-                              'room_sound.remove',
-                              { name: clip.name, kind: clip.kind as Kind },
-                              { confirm },
-                            );
-                          } catch (error) {
-                            if (!(error instanceof OperationError) || error.code !== 'confirm_declined')
-                              setProblem(error instanceof OperationError ? error.message : 'Could not delete it.');
-                          }
-                          await load(true);
-                        }}
-                      />
+                      {remove(clip)}
                     </li>
                   );
                 })}
               </ul>
             ) : null}
             <AddOwnSound taken={own.map((clip) => titleOf(clip.name).toLowerCase())} onAdded={() => void load(true)} />
-            {shown.choice === 'own' && own.length === 0 ? (
-              <StatusLine tone="warn">
-                It is set to a sound of your own and there is none, so callers hear none.
-              </StatusLine>
-            ) : null}
             <p className="small muted">
               It is heard on Plivo phone lines and in Google Meet. A Twilio line and the talk on this page do not have
               it. It stops when a person takes the call.
