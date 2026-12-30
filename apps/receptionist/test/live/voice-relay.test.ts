@@ -78,6 +78,15 @@ const until = async (check: () => boolean, ms: number) => {
   }
 };
 
+/** `work`, or a failure naming `what` after `ms`: a stalled step says which one it was, not just the test's timeout. */
+const within = <T>(what: string, ms: number, work: Promise<T>) => {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms} ms`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+};
+
 describe('the voice relay, without a browser', () => {
   it('gives a late listener the header and the cluster in progress, then live chunks', () => {
     const bus = createEventBus({ clock });
@@ -230,13 +239,17 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
       if (event.type === 'media.available') available.push(event.data);
     });
     const { server, url } = await operatorListener(media);
-    const page = await meetWithVoice(media);
+    const page = await within('opening the Meet page', 20_000, meetWithVoice(media));
     try {
       bus.publish(started('s-meet'));
       await until(() => available.length > 0, 2_000);
       expect(available.at(-1)).toEqual({ camera: false, room: false, voice: true });
 
-      const response = await fetch(url('s-meet'), { headers: { authorization: `Bearer ${TOKEN}` } });
+      const response = await within(
+        'the voice route answering',
+        10_000,
+        fetch(url('s-meet'), { headers: { authorization: `Bearer ${TOKEN}` } }),
+      );
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toBe(VOICE_CONTENT_TYPE);
       expect(response.headers.get('cache-control')).toBe('no-store');
@@ -251,12 +264,16 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
       const seen = body.pieces.length;
       // Start at the page's PCM input, excluding fixture creation and Playwright transfer.
       // Chromium and the Node reader have different performance time origins on the same host.
-      const from = await page.evaluate(async (data) => {
-        const { cardeaVoice } = globalThis as unknown as { cardeaVoice: { pcm(d: string): Promise<void> } };
-        const start = performance.timeOrigin + performance.now();
-        await cardeaVoice.pcm(data);
-        return start;
-      }, line());
+      const from = await within(
+        'the page taking the spoken line',
+        10_000,
+        page.evaluate(async (data) => {
+          const { cardeaVoice } = globalThis as unknown as { cardeaVoice: { pcm(d: string): Promise<void> } };
+          const start = performance.timeOrigin + performance.now();
+          await cardeaVoice.pcm(data);
+          return start;
+        }, line()),
+      );
       // The spoken line is much larger than quiet Opus: the first such chunk arrives within a second.
       await until(() => body.pieces.slice(seen).some((p) => p.bytes.byteLength > quiet * 3), 3_000);
       const first = body.pieces.slice(seen).find((p) => p.bytes.byteLength > quiet * 3);
@@ -265,8 +282,8 @@ describe.skipIf(!browserPath)('the voice of a fake Meet page', () => {
       expect(latency).toBeLessThan(1_000);
       body.cancel();
     } finally {
-      await page.close().catch(() => {});
-      await server.close();
+      await within('closing the Meet page', 10_000, page.close()).catch(() => {});
+      await within('closing the operator listener', 10_000, server.close());
       media.dispose();
     }
     expect(readdirSync(scratch)).toEqual([]);

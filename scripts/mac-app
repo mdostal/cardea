@@ -88,7 +88,9 @@ chmod 0644 "$app/Contents/Info.plist" "$app/Contents/PkgInfo" "$app/Contents/Res
 zip_app() {
   rm -f "$1"
   if command -v ditto >/dev/null 2>&1; then
-    # ditto keeps what codesign and the staple store in extended attributes.
+    # ditto keeps what codesign and the staple store in extended attributes. It also stores each file's
+    # times, so they are set to one fixed date first: the same files give the same zip, whenever it is built.
+    find "$work/$APP" -exec touch -h -t 202601010000 {} +
     (cd "$work" && ditto -c -k --sequesterRsrc --keepParent "$APP" "$1")
   else
     node "$root/scripts/zip-folder.mjs" "$work" "$APP" "$1"
