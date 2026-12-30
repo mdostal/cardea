@@ -28,7 +28,12 @@ import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetin
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
 import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
-import { meetingAnnouncement, meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
+import {
+  backAgainLine,
+  meetingAnnouncement,
+  meetingLeavingLine,
+  meetingTakeoverLines,
+} from '../meetings/behaviour/lines.js';
 import { plain } from '../meetings/behaviour/text.js';
 import { permissions, type ToolRequest, type ToolResult } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
@@ -789,7 +794,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             return undefined;
           });
     const greetingPart = (text: string) => renderGreeting(text, answersFor, receptionistName);
-    const names = {
+    const firstNames = {
       receptionistName,
       answersFor,
       ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
@@ -804,6 +809,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           }),
       ...(about === undefined ? {} : { about }),
     };
+    // Cut off and in again: the people there heard the whole opening already.
+    const names =
+      again === undefined ? firstNames : { ...firstNames, greeting: undefined, openingLine: backAgainLine(firstNames) };
     // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
     const organises =
       settings.stance === 'auto' &&

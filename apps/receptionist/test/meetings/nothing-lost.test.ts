@@ -123,6 +123,10 @@ describe('a service that is killed in a meeting (PANT-4247)', () => {
     await home.open();
     await expect.poll(() => home.link.joinCalls).toBe(2);
     await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+    // The people there heard its opening: it says that it is back, who it is and what is kept.
+    await expect
+      .poll(() => home.media().spoken[0])
+      .toMatch(/^I was cut off for a moment and am back\. .*I take notes\./);
     // Nothing is written of notes while the meeting goes on.
     expect(await writeNotes(home)).toBeUndefined();
     await say(home, numbered(4, 6));

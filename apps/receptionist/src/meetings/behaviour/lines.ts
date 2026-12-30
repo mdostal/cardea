@@ -83,6 +83,10 @@ export function helloOf(names: MeetingNames): string | undefined {
         .trim();
 }
 
+/** The first words of a receptionist that is in again after it was cut off: that it was, and who it is. */
+export const backAgainLine = (names: MeetingNames): string =>
+  `I was cut off for a moment and am back. ${helloOf(names) ?? renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names)}`;
+
 /**
  * Says the opening line (operator's or default) followed by what is kept. It is also all that is said again for
  * whoever joins later: what it is and that it takes notes, without the question (PANT-3285).
