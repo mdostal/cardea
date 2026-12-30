@@ -242,6 +242,15 @@ describe('R0.5 start and status on a real home', () => {
     expect(service.listeners.public).toBeUndefined();
     const health = await fetch(`${service.operatorUrl}/health`);
     expect(health.status).toBe(200);
+    const url = `${service.operatorUrl}/.well-known/pantheon-update`;
+    expect((await fetch(url)).status).toBe(401);
+    const updates = await fetch(url, { headers: { authorization: `Bearer ${tokenOf(home)}` } });
+    expect(await updates.json()).toMatchObject({
+      schema: 'pantheon.update-status/v1',
+      updates: 'off',
+      latest: null,
+      last_result: null,
+    });
     expect(await health.json()).toMatchObject({ status: 'ok', service: 'cardea' });
     expect(await status(service, tokenOf(home))).toEqual({ status: 200, body: { receptionists: [] } });
     expect((await status(service)).status).toBe(401);

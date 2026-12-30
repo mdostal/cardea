@@ -49,6 +49,7 @@ import { type SendResult, sendRelease } from './send.js';
 import { sharedSource } from './shared.js';
 import type { ReleaseDetails } from './source.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
+import { recordUpdate } from './status.js';
 import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget, withNotes } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
 import { compareVersions } from './version.js';
@@ -701,6 +702,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       return warnings.length === 0 ? { quiet: true } : { quiet: true, warning: warnings.join(' ') };
     };
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
+    const active = (await settings(home)).mode !== 'off';
     const result = await applyUpdate({
       current,
       source: await source(home, current),
@@ -714,6 +716,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
     });
+    if (input.host === undefined) recordUpdate(home, result, !!input.whenQuiet, active);
     if (input.host === undefined && result.outcome === 'updated') await store(home, UPDATE_KEYS.failed, '', undefined);
     return result;
   }
