@@ -19,6 +19,7 @@ interface Context {
   destination: Node;
   createMediaStreamSource(stream: Stream): Node;
   createGain(): Node & { gain: { value: number } };
+  createMediaStreamDestination(): Node & { stream: { getAudioTracks(): Track[] }; channelCount: number };
   createScriptProcessor(
     size: number,
     inputs: number,
@@ -26,6 +27,18 @@ interface Context {
   ): Node & {
     onaudioprocess?: ((event: { inputBuffer: { getChannelData(channel: number): Float32Array } }) => void) | null;
   };
+}
+/** Ten milliseconds of sound; `timestamp` is its beginning, in microseconds. */
+interface Piece {
+  readonly timestamp: number;
+  readonly sampleRate: number;
+  readonly numberOfFrames: number;
+  copyTo(into: Float32Array, options: { planeIndex: 0; format: 'f32-planar' }): void;
+  close(): void;
+}
+interface Pieces {
+  read(): Promise<{ done: boolean; value?: Piece }>;
+  cancel(): Promise<void>;
 }
 interface Sink {
   muted: boolean;
@@ -42,6 +55,10 @@ declare const window: {
   RTCPeerConnection?: new (
     ...args: unknown[]
   ) => { addEventListener(event: 'track', fn: (event: { track: Track }) => void): void };
+  MediaStreamTrackProcessor?: new (options: {
+    track: Track | undefined;
+    maxBufferSize: number;
+  }) => { readable: { getReader(): Pieces } };
   AudioWorkletNode?: new (
     context: { createMediaStreamDestination(): { stream: Stream } },
     name: string,
@@ -59,8 +76,9 @@ const PACKET = 4096;
 export function installPageSound() {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const size = 4096;
-  // About ten seconds on their way to Cardea. A page that is further behind drops some; the gap is silent.
-  const mostWaiting = 60;
+  const rate = 24_000;
+  // About a hundred seconds on their way to Cardea. A page that is further behind drops some; the gap is silent.
+  const mostWaiting = 600;
   const heard: { stream: Stream; track?: Track }[] = [];
   let decodes = false;
   let peers = true;
@@ -113,22 +131,17 @@ export function installPageSound() {
       if (running) return;
       const send = window.cardeaSoundFrame;
       if (!send) throw new Error('No way to hand over the sound');
-      const context = new AudioContext({ sampleRate: 24000 });
+      const context = new AudioContext({ sampleRate: rate });
       const all = context.createGain();
       const tracks = context.createGain();
       tracks.connect(all);
-      const mixer = context.createScriptProcessor(size, 1, 1);
-      all.connect(mixer);
-      // Its output stays silent; connected, it runs all the time, also while nobody speaks.
-      mixer.connect(context.destination);
       const sinks: Sink[] = [];
       let waiting = 0;
-      mixer.onaudioprocess = ({ inputBuffer }) => {
-        tracks.gain.value = decodes ? 0 : 1;
+      let over = () => {};
+      /** `at`: when its last sample was heard, in ms of a clock that only has to run evenly. */
+      const hand = (samples: Float32Array, at: number) => {
         if (waiting >= mostWaiting) return;
-        const pcm = Int16Array.from(inputBuffer.getChannelData(0), (x) =>
-          Math.round(Math.max(-1, Math.min(1, x)) * 32767),
-        );
+        const pcm = Int16Array.from(samples, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
         const bytes = new Uint8Array(pcm.buffer);
         let text = '';
         for (let at = 0; at < bytes.length; at += 4096) text += String.fromCharCode(...bytes.subarray(at, at + 4096));
@@ -136,8 +149,71 @@ export function installPageSound() {
         const done = () => {
           waiting--;
         };
-        void send({ at: performance.now(), audio: btoa(text) }).then(done, done);
+        void send({ at, audio: btoa(text) }).then(done, done);
       };
+      const mix = () => {
+        const mixer = context.createScriptProcessor(size, 1, 1);
+        all.connect(mixer);
+        // Its output stays silent; connected, it runs all the time, also while nobody speaks.
+        mixer.connect(context.destination);
+        mixer.onaudioprocess = ({ inputBuffer }) => {
+          tracks.gain.value = decodes ? 0 : 1;
+          hand(inputBuffer.getChannelData(0), performance.now());
+        };
+        over = () => {
+          mixer.onaudioprocess = null;
+        };
+      };
+      // On a busy computer the page can stand still for many seconds. The browser goes on hearing meanwhile, and keeps
+      // it here with its time, two minutes at most; a script processor of the page would lose it.
+      const keep = (Processor: NonNullable<typeof window.MediaStreamTrackProcessor>) => {
+        const out = context.createMediaStreamDestination();
+        out.channelCount = 1;
+        all.connect(out);
+        const pieces = new Processor({
+          track: out.stream.getAudioTracks()[0],
+          maxBufferSize: 12_000,
+        }).readable.getReader();
+        let open = true;
+        over = () => {
+          open = false;
+          void pieces.cancel().catch(() => {});
+        };
+        const packet = new Float32Array(size);
+        let filled = 0;
+        void (async () => {
+          while (open) {
+            const { done, value: piece } = await pieces.read();
+            if (done || !piece || !open) return piece?.close();
+            tracks.gain.value = decodes ? 0 : 1;
+            if (piece.sampleRate !== rate) throw new Error('Another rate than asked for');
+            const samples = new Float32Array(piece.numberOfFrames);
+            piece.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+            const began = piece.timestamp / 1000;
+            piece.close();
+            for (let from = 0; from < samples.length; ) {
+              const some = samples.subarray(from, from + size - filled);
+              packet.set(some, filled);
+              filled += some.length;
+              from += some.length;
+              if (filled < size) break;
+              hand(packet, began + (from * 1000) / rate);
+              filled = 0;
+            }
+          }
+        })().catch(() => {
+          if (!open) return;
+          over();
+          mix();
+        });
+      };
+      if (window.MediaStreamTrackProcessor)
+        try {
+          keep(window.MediaStreamTrackProcessor);
+        } catch {
+          mix();
+        }
+      else mix();
       running = {
         context,
         add({ stream, track }) {
@@ -151,7 +227,7 @@ export function installPageSound() {
           context.createMediaStreamSource(stream).connect(track ? tracks : all);
         },
         close() {
-          mixer.onaudioprocess = null;
+          over();
           for (const sink of sinks) {
             sink.pause();
             sink.srcObject = null;

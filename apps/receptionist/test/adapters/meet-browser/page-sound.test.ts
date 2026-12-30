@@ -77,6 +77,53 @@ describe.skipIf(!browserPath)('the sound of the room in the page', () => {
     await page.close();
   }, 60_000);
 
+  it('loses nothing while the page itself stands still', async () => {
+    const page = await browser.newPage();
+    const packets: { samples: Int16Array; atMs: number }[] = [];
+    await page.exposeFunction(
+      'cardeaSoundFrame',
+      pageSoundReader(Date.now, (samples, atMs) => packets.push({ samples, atMs })),
+    );
+    await page.addInitScript(installPageSound);
+    await page.route('https://meet.google.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Meet' }),
+    );
+    await page.goto('https://meet.google.com/abc-defg-hij');
+    await page.evaluate(() =>
+      (globalThis as unknown as { cardeaSound: { start(): Promise<void> } }).cardeaSound.start(),
+    );
+    await page.evaluate(`(async () => {
+      const context = new AudioContext();
+      const code = \`registerProcessor('neteq-processor', class extends AudioWorkletProcessor {
+        process(inputs, outputs) {
+          for (const channel of outputs[0]) channel.fill(0.1 + currentTime / 100);
+          return true;
+        }
+      })\`;
+      await context.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+      window.decoder = new AudioWorkletNode(context, 'neteq-processor', { numberOfInputs: 0 });
+      await context.resume();
+    })()`);
+    // The level says when a sample was made: ten seconds are a tenth.
+    const madeAt = (one?: { samples: Int16Array }) => ((one?.samples[4_095] ?? 0) / 32_767 - 0.1) * 100;
+    await expect.poll(() => madeAt(packets.at(-1)), { timeout: 15_000 }).toBeGreaterThan(1);
+    const before = packets.length - 1;
+    // As on a busy computer: nothing in the page runs for five seconds, and they go on speaking.
+    await page.evaluate(`{ const until = Date.now() + 5000; while (Date.now() < until); }`);
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const during = packets.slice(before);
+    const steps = during.slice(1).map((one, i) => ({
+      made: madeAt(one) - madeAt(during[i]),
+      put: (one.atMs - (during[i]?.atMs ?? 0)) / 1_000,
+    }));
+    expect(madeAt(during.at(-1)) - madeAt(during[0])).toBeGreaterThan(5);
+    // Every sixth of a second is there, once, and where it belongs.
+    expect(Math.max(...steps.map(({ made }) => made))).toBeLessThan(0.3);
+    expect(Math.min(...steps.map(({ made }) => made))).toBeGreaterThan(0.05);
+    expect(Math.max(...steps.map(({ put }) => put))).toBeLessThan(0.4);
+    await page.close();
+  }, 60_000);
+
   it('has what the others say, runs through silence, and stops when told', async () => {
     const page = await browser.newPage();
     const packets: { samples: Int16Array; atMs: number }[] = [];
