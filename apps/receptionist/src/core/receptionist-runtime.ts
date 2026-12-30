@@ -80,6 +80,7 @@ import type { LiveTranscript } from '../meetings/live-transcript.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import { readOperatorPhone } from '../operator-call/store.js';
+import { freeDay } from '../outgoing/free-day.js';
 import { withOwnPhone } from '../phone/forward-targets.js';
 import {
   type CalendarPolicy,
@@ -1265,6 +1266,20 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           receptionistId: store.receptionistId,
           ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
+          // On a call or in a meeting the booking session offers times; here somebody reads the answer first.
+          ...(deps.path.channelKind === 'message' && deps.trial === undefined
+            ? {
+                freeDay: (contactId: string, words: string) =>
+                  freeDay(store, {
+                    contactId,
+                    words,
+                    salt,
+                    now: clock.now(),
+                    policy: readCalendarPolicy(home, slug)?.policy,
+                    warn,
+                  }),
+              }
+            : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
           earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
           // Only this line has a voice of ours that can start before the reply is whole (PANT-4120).

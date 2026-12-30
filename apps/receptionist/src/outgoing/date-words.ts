@@ -192,6 +192,10 @@ function ownNames(zone: string): RegExp {
   return names;
 }
 
+/** Whether a text names the zone its times are in. */
+export const namesZone = (text: string, zone: string): boolean =>
+  text.search(ownNames(zone)) >= 0 || new RegExp(`\\b(?:${ZONE_FULL}|${ZONE_SHORT})`).test(text);
+
 function zoneOf(words: string): string | undefined {
   const offset = /^(?:UTC|GMT)\s?([+-])\s?(\d{1,2})(?::?(\d{2}))?$/.exec(words);
   if (offset) {

@@ -9,7 +9,6 @@ import {
   daysToAsk,
   finding,
   judgeDates,
-  needsChecking,
   openDays,
   type SaidLine,
   TOO_FAR,
@@ -46,7 +45,7 @@ export interface DateCheck {
   ): Promise<DateFinding[]>;
 }
 
-async function linesOf(files: readonly InstallFile[], ids: string): Promise<SaidLine[]> {
+export async function linesOf(files: readonly InstallFile[], ids: string): Promise<SaidLine[]> {
   const lines: SaidLine[] = [];
   for (const [n, { db }] of files.entries()) {
     const rows = await db.all<{ at: string; direction: string; words: string | null }>(
@@ -82,7 +81,7 @@ async function linesOf(files: readonly InstallFile[], ids: string): Promise<Said
     .reverse();
 }
 
-async function bookingsOf(files: readonly InstallFile[], ids: string, emails: ReadonlySet<string>, now: number) {
+export async function bookingsOf(files: readonly InstallFile[], ids: string, emails: ReadonlySet<string>, now: number) {
   const booked: Booked[] = [];
   const taken: { start: string; end: string | null }[] = [];
   for (const [n, { db }] of files.entries()) {
@@ -125,7 +124,6 @@ export function createDateCheck(text: string, deps: DateCheckDeps): DateCheck {
       if (own === undefined) return [];
       const zone = bookingOf((await readSettings(own.db)).document).time_zone;
       const read = datesOf(text, now, zone);
-      if (!needsChecking(read)) return [];
       const people = [];
       const open = new Set<Day>();
       for (const person of persons) {

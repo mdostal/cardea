@@ -303,7 +303,7 @@ describe('PANT-2985 inbound triage on a Gmail connection', () => {
     const t = triageWith({
       domains: fakeDomains({ 'tallowmere.example': 3000 }),
       asks,
-      fallbacks: policyFallbacks(examplePolicy(), Date.now()),
+      fallbacks: policyFallbacks(examplePolicy(), 1_000_000), // the clock of the rig
     });
     const r = await mailRig(only(stranger()), {}, undefined, { triage: t.make });
     onTestFinished(() => r.close());
