@@ -10,6 +10,8 @@ export const SILENT_MS = 5 * MINUTE;
 /** How long it stays once everybody who was there has gone (recorders do not count as people). */
 export const DESERTED_MS = 30_000;
 export const DEFAULT_MAX_MINUTES = 60;
+/** How long it stays by phone where nothing is heard and nobody knows when the meeting is over. */
+export const UNCOUNTED_SILENT_MS = 15 * MINUTE;
 
 export interface StayFacts {
   /** When it was let in. */
@@ -29,10 +31,21 @@ export interface StayFacts {
    * over, is still their meeting. Only its longest stay, and everybody having gone, end it.
    */
   notesToTheEnd?: boolean;
+  /**
+   * The way in cannot count people (a phone call, PANT-4256): silence says nothing about who is there. Before the
+   * planned end it is no reason to leave; after it, it stays while somebody was heard in the last minutes.
+   */
+  uncounted?: boolean;
 }
 
 /** Why it must leave at `now`, or undefined while it may stay. */
 export function leaveRule(facts: StayFacts, now: number): LeaveReason | undefined {
+  if (facts.uncounted === true) {
+    if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return 'max_minutes';
+    if (facts.quietSince === undefined) return undefined;
+    if (facts.scheduledEnd === undefined) return now >= facts.quietSince + UNCOUNTED_SILENT_MS ? 'silent' : undefined;
+    return now >= facts.scheduledEnd && now >= facts.quietSince + SILENT_MS ? 'scheduled_end' : undefined;
+  }
   if (facts.notesToTheEnd !== true && facts.scheduledEnd !== undefined && now >= facts.scheduledEnd + OVERTIME_MS)
     return 'scheduled_end';
   if (now >= facts.joinedAt + facts.maxMinutes * MINUTE) return 'max_minutes';

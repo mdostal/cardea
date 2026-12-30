@@ -1,7 +1,7 @@
 // J3.135: a bridge that talks only to itself is not a guest: its prompts are no turns, and a meeting in
 // which nobody spoke leaves no message behind.
 import { describe, expect, it } from 'vitest';
-import { bridgePrompt, isBridgeSpeech } from '../../src/adapters/channel/phone-twilio/meeting-phrases.js';
+import { bridgePrompt, isBridgeSpeech } from '../../src/adapters/channel/phone-meeting/phrases.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import type { MeetingPlatform } from '../../src/contracts/index.js';
 import { meetingOpening } from '../../src/meetings/behaviour/lines.js';
@@ -30,8 +30,11 @@ describe('a meeting with nobody in it (J3.135)', () => {
       await rig.elapse(30_000);
     }
     expect(over).toBe(false);
-    // Nobody speaks: it leaves after five silent minutes, counted from the announcement and not from a prompt.
-    for (let i = 0; i < 6 && !over; i += 1) await rig.elapse(60_000);
+    // Nobody speaks and nobody knows when it is over: it leaves after a quarter of an hour, counted from the
+    // announcement and not from a prompt. By phone five silent minutes say nothing about who is there (PANT-4256).
+    for (let i = 0; i < 5; i += 1) await rig.elapse(60_000);
+    expect(over).toBe(false);
+    for (let i = 0; i < 11 && !over; i += 1) await rig.elapse(60_000);
 
     await rig.twilio.last().call?.sessionEnded();
     expect(await run.done).toMatchObject({ state: 'ended', reason: 'silent' });

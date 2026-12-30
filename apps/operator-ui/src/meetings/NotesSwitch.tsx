@@ -147,7 +147,8 @@ export function NotesSwitch({
       </p>
       <p className="small muted">
         A meeting you have not answered, declined or marked private is never joined, so nobody can send {who} anywhere
-        by putting something on your calendar.
+        by putting something on your calendar. Zoom, Teams and other meetings with a phone number are joined by phone
+        when you allow that too: Settings, under Meetings, has the command (meetings.dial_in.notes).
       </p>
       {approval ? (
         <div className="pending-approval" data-approval={approval.id}>

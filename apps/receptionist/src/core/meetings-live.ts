@@ -7,6 +7,7 @@
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
 import { meetingDuplex } from '../adapters/voice-runtime/gemini-live/meeting.js';
 import type { GeminiLiveRuntime } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -57,7 +58,14 @@ import { effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { coverSummary } from '../meetings/cover/summary.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
-import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
+import {
+  dialInCountries,
+  dialInNotAllowed,
+  type JoinerKinds,
+  joinerChoices,
+  meetingSpeech,
+  openJoiners,
+} from '../meetings/joiners.js';
 import {
   beginRun,
   createLiveTranscript,
@@ -71,8 +79,10 @@ import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { isForNotes } from '../meetings/notes-marks.js';
 import { uncoveredText } from '../meetings/notes-told.js';
 import { organisedByAccount } from '../meetings/people.js';
+import { allowLastCall, clearCalls, forgetCall, lastCallAllowed, noteCall, openCalls } from '../meetings/phone-line.js';
 import { missingText } from '../meetings/readiness.js';
 import { readMeetingResearch } from '../meetings/research.js';
+import { joinRulesOf } from '../meetings/rules.js';
 import {
   createMeetingRunner,
   type MeetingRun,
@@ -125,10 +135,17 @@ import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
+import { callsAtOnceOf } from './calls-at-once.js';
 import type { LiveSide } from './live-side.js';
 import { lookupOf } from './lookup.js';
 import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-readiness.js';
-import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import {
+  assertJoinable,
+  auditMeeting,
+  LAST_CALL_TEXT,
+  MeetingRefusal,
+  withReceptionistFile,
+} from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { heldSecretsOf, openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
 import { localRecordingsOf } from './recordings.js';
@@ -583,7 +600,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   const begin = async (
     slug: Slug,
-    { way: given, intake, notes }: HandJoin,
+    { way: given, intake, notes, lastCall }: HandJoin,
     by: ChangeBy,
     feedback?: string,
   ): Promise<MeetingActionResult> => {
@@ -604,6 +621,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const ways = {
         link: joiners.some(({ id }) => deps.kinds(id) !== 'dial_in'),
         dialIn: joiners.some(({ id }) => deps.kinds(id) === 'dial_in'),
+        ...(dialInNotAllowed(document, deps.kinds) ? { dialInOff: true } : {}),
       };
       // Only what the number policy allows is stored and handed to a joiner.
       const { platform, link, dialIn } = withinPolicy(given, dialInCountries(document));
@@ -612,6 +630,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ...(link === undefined ? {} : { link }),
         ...(dialIn === undefined ? {} : { dialIn }),
       };
+      // Said before anything is dialled: on an account of one call, nobody could ring while it is in there.
+      const rules = joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
+      if (lastCall !== true && rules.takesLastCall(way)) {
+        throw new MeetingRefusal(`The meeting was not called: ${LAST_CALL_TEXT}`);
+      }
       const { id } = await meetings.put(
         {
           origin: 'operator',
@@ -627,7 +650,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           assertJoinable({ startsAt, endsAt, way: given }, document, ways, day, startsAt);
           return { act: 'join', reason: 'operator' };
         },
-        (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
+        async (tx, meetingId) => {
+          if (lastCall === true) await allowLastCall(tx, meetingId, startsAt);
+          await auditMeeting(tx, store.receptionistId, 'join', meetingId, by);
+        },
       );
       // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
       const pick = await pickMeetingAssistant(home, slug, store, id);
@@ -931,10 +957,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             runtimeId: speech?.runtimeId ?? 'meeting',
             ...(speech ? { realtime: { costMapping: speech.costMapping } } : {}),
             speech: () =>
-              meetingSpeech(joinerId, deps.kinds(joinerId), target.platform, async () => {
-                const voice = await runtime.resolver.get(slug, 'tts');
-                return voice.ok ? voice.adapterId : undefined;
-              }),
+              meetingSpeech(
+                joinerId,
+                deps.kinds(joinerId),
+                target.platform,
+                async () => {
+                  const voice = await runtime.resolver.get(slug, 'tts');
+                  return voice.ok ? voice.adapterId : undefined;
+                },
+                async () => (await runtime.choose(slug, 'stt'))?.adapterId,
+              ),
             runtimeAudioRecording: recorder !== undefined,
             // The assistant the operator named for this meeting (PANT-3337, D108), or the one a mixed role picked
             // at booking (PANT-3387); never the invitation's text.
@@ -957,7 +989,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               recordAudio: keepsSound,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               // Taking notes only, it puts nobody through either.
-              mayForward: !presence && !justNotes && expected?.operatorAttends !== true,
+              // Over a Plivo line it cannot bring anybody into the meeting either.
+              mayForward: !presence && !justNotes && joinerId !== PLIVO && expected?.operatorAttends !== true,
               speakingName: receptionistName,
               stance:
                 intake !== undefined
@@ -979,7 +1012,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             },
           },
           ...(recorder === undefined ? {} : { recorder }),
-          limits: meetingLimits(stays, justNotes),
+          // By phone a quiet meeting is no reason to go; the runner's own rules say when it is (PANT-4256).
+          limits: meetingLimits(stays, justNotes || joiners.some((one) => deps.kinds(one.id) === 'dial_in')),
           clock,
           warn,
           live,
@@ -1169,6 +1203,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       maxMinutes: stays,
       ...(justNotes ? { onlyNotes: true } : {}),
       ...(keepsSound ? { keepSound: true } : {}),
+      ...((await lastCallAllowed(store, id)) ? { lastCall: true } : {}),
+      onCall: (meetingId, callId) =>
+        void noteCall(store, meetingId, callId, clock.now()).catch((error: unknown) =>
+          warn(error, 'the call into a meeting could not be written down'),
+        ),
       onAnnounced: (meetingId) => {
         const hooks = held?.recording;
         hooks?.announced(meetingId);
@@ -1273,6 +1312,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (deps.fallback !== undefined) {
           await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
         }
+        await clearCalls(store, id).catch((error: unknown) => warn(error, 'the calls of a meeting were not cleared'));
         await endRun(store, id).catch((error: unknown) => warn(error, 'a meeting that is over could not be cleared'));
         await closeAll(slug, opened);
         runs.delete(id);
@@ -1788,6 +1828,34 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  /**
+   * A service that was killed leaves its calls in the meetings (PANT-4256): each is ended by its id before anything is
+   * dialled again, so that nobody sits in a meeting twice. One that cannot be ended is said, and written off: its own
+   * stream is gone, and so it ends.
+   */
+  const endOldCalls = async (
+    slug: Slug,
+    store: ReceptionistStore,
+    document: SettingsDocument,
+    warn: (error: unknown, message: string) => void,
+  ): Promise<void> => {
+    const calls = await openCalls(store);
+    if (calls.length === 0) return;
+    const phones = joinerChoices(document, deps.kinds).filter(({ kind }) => kind === 'dial_in');
+    const opened = await openedJoiners(slug, deps.runtime(), document, warn);
+    try {
+      const phone = opened.joiners.find(({ id }) => phones.some((one) => one.id === id))?.joiner;
+      for (const callId of calls) {
+        await phone
+          ?.endCall?.(callId)
+          .catch((error: unknown) => warn(error, 'an old call into a meeting was not ended'));
+        await forgetCall(store, callId);
+      }
+    } finally {
+      await opened.close();
+    }
+  };
+
   let timer: unknown;
   let checking = false;
   const checkFollowUps = async () => {
@@ -1846,6 +1914,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             const settings = meetingsOf(document);
             const rejoins = settings.rejoin_seconds > 0;
             const stays = (purpose: RunPurpose) => staysFor(document, onlyNotes(settings, purpose));
+            await endOldCalls(slug, store, document, warn);
             const again: Resumed[] = [];
             const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
               async (tx, meeting, target) => {

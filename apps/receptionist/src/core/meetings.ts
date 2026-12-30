@@ -20,6 +20,7 @@ import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
+import { allowLastCall } from '../meetings/phone-line.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -321,6 +322,8 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
             assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
+            // It waited because it takes the last call: this is the operator's yes to that, for this one.
+            if (meeting.reason === 'no_line_free') await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });
           return { state: approved.state, changed: true };
@@ -353,12 +356,13 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const live = liveOf(home);
       if (live !== undefined) return live.join(slug, wanted, by);
       // The service asks for the confirmation the operator gave here, in the same words.
-      const confirm = handJoinConfirmation(slug, wanted.way);
+      const confirm = handJoinConfirmation(slug, wanted.way, wanted.lastCall);
       return forwarded(home, 'meetings.join', {
         slug,
         way_in: wanted.text,
         ...(wanted.intake === undefined ? {} : { intake: wanted.intake }),
         ...(wanted.notes === true ? { notes: true } : {}),
+        ...(wanted.lastCall === true ? { last_call: true } : {}),
         confirm,
       });
     },

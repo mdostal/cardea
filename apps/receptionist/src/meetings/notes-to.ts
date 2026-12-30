@@ -78,6 +78,8 @@ export const CHAT_NOTES_MAX = 3_500;
 const REASONS: Partial<Record<MeetingReason, string>> = {
   no_way_in: 'it has no link or number this receptionist can use',
   number_not_allowed: 'this receptionist may not call its number',
+  dial_in_off:
+    'calling meetings is not allowed to this receptionist yet; Settings, under Meetings, says how to allow it',
   daily_cap: 'the day already had as many meetings as it may join',
   busy: 'another meeting was at the same time',
   too_late: 'it had started too long ago',
@@ -92,6 +94,7 @@ const REASONS: Partial<Record<MeetingReason, string>> = {
   no_display: 'Chrome had no hidden display to draw on',
   profile_in_use: "the receptionist's Chrome profile was open in another window",
   no_voice: 'the receptionist has no voice set',
+  no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
   asked_to_leave: 'somebody asked it to leave',

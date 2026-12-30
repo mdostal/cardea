@@ -32,12 +32,17 @@ export function readHandJoin(text: string): HandWay | undefined {
 }
 
 /** What the operator confirms: the platform or the number, never the link or the digits. */
-export function handJoinConfirmation(slug: string, way: HandWay | undefined): string {
+export function handJoinConfirmation(slug: string, way: HandWay | undefined, lastCall = false): string {
   const number = way?.dialIn === undefined ? undefined : `the number ${way.dialIn.e164}`;
   const link = way?.link === undefined ? undefined : `a ${PLATFORM_NAMES[way.platform]} link`;
   const by = [link, number].filter((part) => part !== undefined).join(' or ');
   const cost = number === undefined ? '' : ' Calling a number costs money.';
-  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}`;
+  // The word is of no use where nothing is called.
+  const last =
+    lastCall && number !== undefined
+      ? ' It may take the last call your phone account holds: whoever calls meanwhile gets no ring.'
+      : '';
+  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It never claims to be a person.${cost}${last}`;
 }
 
 /** `way` without a number the receptionist may not call, and the policy's reason when nothing is left. */

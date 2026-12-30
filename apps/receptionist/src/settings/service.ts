@@ -877,6 +877,14 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
   },
 });
 
+/** Calling a meeting's phone number (PANT-4256): whether it may at all, and whether for notes alone. */
+const dialInFlag = (key: 'allowed' | 'notes'): Settable<boolean | undefined> => ({
+  allowed: 'true or false',
+  parse: bool,
+  read: (document) => meetingsOf(document).dial_in[key],
+  write: (document, value) => withMeetings(document, { dial_in: { ...document.meetings?.dial_in, [key]: value } }),
+});
+
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <
   K extends
@@ -1809,6 +1817,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.companion.role_max_notes': companionRoleNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
   'meetings.companion.role_gap_seconds': companionRoleNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
   'meetings.companion.role_spend_cents': companionRoleNumber('role_spend_cents', COMPANION_SPEND_CENTS),
+  'meetings.dial_in.allowed': dialInFlag('allowed'),
+  'meetings.dial_in.notes': dialInFlag('notes'),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -2280,6 +2290,8 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
+    { setting: 'meetings.dial_in.allowed', value: dial_in.allowed ?? 'not chosen' },
+    { setting: 'meetings.dial_in.notes', value: dial_in.notes },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),

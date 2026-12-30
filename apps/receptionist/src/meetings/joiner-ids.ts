@@ -7,6 +7,7 @@ import type { ChannelFeature } from '@cardea/conversation';
 /** Channel adapter ids whose instances join meetings. */
 export const MEETING_JOINER_IDS: readonly string[] = Object.freeze([
   'channel.phone-twilio',
+  'channel.phone-plivo',
   'channel.meet-browser',
   'channel.meet-hosted',
 ]);

@@ -283,13 +283,15 @@ const joinInput = z.strictObject({
   intake: intakeNameField.optional(),
   /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
   notes: z.boolean().optional(),
+  /** By its number, it may take the last call the phone account holds (PANT-4256); a caller then gets no ring. */
+  last_call: z.boolean().optional(),
 });
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
   name: 'meetings.join',
   description:
-    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name.',
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name. With last_call, a call to its number may take the last call the phone account holds.',
   input: joinInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -298,11 +300,11 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
+    describe: ({ slug, way_in, last_call }) => handJoinConfirmation(slug, readHandJoin(way_in), last_call),
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in, intake, notes }) {
+  async handler(ctx, { slug, way_in, intake, notes, last_call }) {
     // Refused here, not in the schema, so an API or MCP caller is told why (a schema refusal reads "invalid input").
     if (notes === true && intake !== undefined) {
       throw new RefusedOperationError('A setup interview asks questions, so it cannot also just take notes.');
@@ -314,6 +316,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
       way: readHandJoin(way_in) as HandWay,
       ...(intake === undefined ? {} : { intake }),
       ...(notes === true ? { notes } : {}),
+      ...(last_call === true ? { lastCall: true } : {}),
     };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },

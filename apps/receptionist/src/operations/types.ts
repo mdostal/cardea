@@ -1190,6 +1190,8 @@ export interface HandJoin {
   intake?: string;
   /** Just take notes there, whatever the receptionist's own stance (s29-just-take-notes). */
   notes?: boolean;
+  /** It may take the last call the phone account holds (PANT-4256). */
+  lastCall?: boolean;
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;
