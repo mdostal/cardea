@@ -11,6 +11,7 @@ import { slackOperatorReplies } from '../../src/meetings/companion/slack-replies
 import { flushTicks, memoryScope, scriptedHost } from '../adapters/channel/slack/_helpers.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from '../meetings/rig.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../support/fake-slack.js';
+import { openGate } from '../support/permits.js';
 import type { ScriptedTextMedia } from '../support/scripted-joiner.js';
 import { scriptedJoiner } from '../support/scripted-joiner.js';
 import { CHANNEL, COLLEAGUE, COLLEAGUE_DM, fakeSlack, memorySecrets, OPERATOR, OPERATOR_DM } from './fake-slack.js';
@@ -57,6 +58,7 @@ async function slackRig() {
     {
       salt: 'salt-front-desk',
       audience: () => 'guests',
+      gate: openGate,
       limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
       clock: { now: () => 1_700_000_000_000 },
       resolveContact: (id) => id,

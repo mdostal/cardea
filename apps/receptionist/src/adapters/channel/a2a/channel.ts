@@ -2,11 +2,13 @@
 // party is another agent. A peer's message is one turn, its context one session, its task the answer.
 // The platform answers requests and posts nothing by itself, so a line nobody asked for (the operator's
 // own, or a closing line between two messages) waits until the peer asks again.
+
 import { TEXT_LINES } from '../../../channels/text/lines.js';
 import type { TextTimers } from '../../../channels/text/runner.js';
 import type { AgentPeers } from '../../../contracts/agent-peers.js';
 import type { InboundSink, MessageChannelParts } from '../../../contracts/index.js';
 import type { PublicHttpHandler } from '../../../contracts/public-routes.js';
+import { handOver } from '../../../outgoing/permit.js';
 import { createEndpoint } from './endpoint.js';
 import type { A2aSettings } from './settings.js';
 import { PeerTasks } from './tasks.js';
@@ -68,7 +70,8 @@ export function createA2aChannel(deps: A2aChannelDeps): A2aChannel {
         await new Promise<void>((resolve) => ended.addEventListener('abort', () => resolve(), { once: true }));
         sink = undefined;
       },
-      async deliver(to, text, inReplyTo) {
+      async deliver(to, text, permit, inReplyTo) {
+        await handOver(permit, { thread: to.id, text });
         tasks.line(to.id, text, inReplyTo);
         lines += 1;
         return { messageRef: `${to.id}#${lines}` };

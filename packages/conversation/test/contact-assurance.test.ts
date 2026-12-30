@@ -145,6 +145,7 @@ describe('contact assurance (B4.35)', () => {
       'testScope',
       'toyAdapter',
       'ttsConformance',
+      'writingLlm', // A model for tests that writes its answer bit by bit (PANT-4120).
     ]);
 
     const names = [...Object.keys(engine), ...Object.keys(testing)];

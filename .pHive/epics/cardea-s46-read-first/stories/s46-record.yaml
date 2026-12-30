@@ -1,7 +1,7 @@
 id: s46-record
 epic: cardea-s46-read-first
 title: "What we heard and what really left, on record"
-status: pending
+status: done
 ticket: PANT-4338
 complexity: high
 methodology: bdd
@@ -19,3 +19,7 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/record.test.ts
+- apps/receptionist/test/data-handling/retention-transcripts.test.ts
+- apps/receptionist/test/data-handling/forget.test.ts

@@ -1,7 +1,11 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
 // Schema is created by migration 0019_booking_requests.sql (links: 0028_booking_links.sql); kept in the receptionist's own SQLite
 // database so receptionists never share records (D10).
+
 import { randomUUID } from 'node:crypto';
+import type { SendPermit } from '../contracts/outgoing.js';
+import { calendarWrite } from '../outgoing/calendar.js';
+import type { OutgoingTo } from '../outgoing/message.js';
 import type { Store } from '../store/sqlite.js';
 
 export const BOOKING_STATES = [
@@ -151,6 +155,13 @@ function toRecord(row: BookingRow): StoredBooking {
 export const STUCK_AFTER_MS = 60_000;
 
 export interface BookingStore {
+  /** Every write to the calendar service goes through here (s46-gate): never stopped, always on the record. */
+  outgoing<T>(
+    act: 'book' | 'move' | 'cancel' | 'link',
+    of: unknown,
+    to: OutgoingTo,
+    call: (permit: SendPermit) => Promise<T>,
+  ): Promise<T>;
   upcoming(contactId: string, eventTypeId: string, now: number): Promise<StoredBooking | undefined>;
   create(record: NewBookingRecord): Promise<StoredBooking>;
   get(id: string): Promise<StoredBooking | undefined>;
@@ -200,6 +211,7 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
   };
 
   return {
+    outgoing: (act, of, to, call) => calendarWrite(store, act, of, to, call),
     async upcoming(contactId, eventTypeId, now) {
       const rows = await store.all<BookingRow>(
         `SELECT * FROM booking_requests WHERE contact_id=? AND origin='caller'

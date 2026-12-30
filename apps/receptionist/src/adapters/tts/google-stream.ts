@@ -1,6 +1,7 @@
 // Google speech as it is made. The AI SDK (ai 7.1.5, @ai-sdk/google 4.0.139) streams no Google voice, so
 // this asks the same Gemini API for server-sent events. The rest of the application sees `TtsAdapter` only.
 import type { SpeechRequest } from '@cardea/conversation';
+import { keptFetch } from '../kept-fetch.js';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -26,7 +27,7 @@ export async function* googleSpeechSamples(
       : older
         ? { text: `${style}: ${req.text}` }
         : { text: req.text, speechMetadata: { style } };
-  const response = await (opts.fetchImpl ?? fetch)(url, {
+  const response = await (opts.fetchImpl ?? keptFetch)(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.apiKey },
     body: JSON.stringify({

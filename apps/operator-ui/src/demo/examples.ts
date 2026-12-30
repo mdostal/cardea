@@ -423,6 +423,7 @@ export const EXAMPLES: Examples = {
     },
   }),
   'replies.list': () => ({ data: { replies: [] } }),
+  'outgoing.list': () => ({ data: { sends: [] } }),
   'inbound.list': () => ({ data: { threads: [] } }),
   'channels.list': () => ({ data: { channels: [{ adapter: 'phone', state: 'ready' }] } }),
   'knowledge.list': () => ({ data: { count: FACTS.length } }),

@@ -10,7 +10,8 @@ import { TelegramAdapter } from '@chat-adapter/telegram';
 import { Chat } from 'chat';
 import type { ChannelIdentity } from '../../../contracts/contact.js';
 import type { InboundEvent, InboundSink, MessageChannelParts, ThreadRef } from '../../../contracts/index.js';
-import { sanitizeError } from './redact.js';
+import { handOver } from '../../../outgoing/permit.js';
+import { deliveryError, sanitizeError } from './redact.js';
 import type {
   ChatSdkChannelResult,
   ChatSdkTimers,
@@ -296,7 +297,7 @@ export function createTelegramBoundaryChannel(options: TelegramChatSdkConfig): C
     try {
       return await sender.post(to, text);
     } catch (error) {
-      throw sanitizeError(error, secrets);
+      throw deliveryError(error, secrets);
     }
   };
 
@@ -387,7 +388,8 @@ export function createTelegramBoundaryChannel(options: TelegramChatSdkConfig): C
       }
     },
 
-    async deliver(to, text) {
+    async deliver(to, text, permit) {
+      await handOver(permit, { thread: to.id, text });
       return { messageRef: await post(to.id, text) };
     },
 

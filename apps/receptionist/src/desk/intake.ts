@@ -28,6 +28,7 @@
 // A worker claims an item with a short lease, so two arrivals of one item cannot both deliver it and an item
 // whose worker died is picked up again once its lease runs out. Events hold ids, enums and fixed reason codes
 // only, never the sender's text.
+
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
@@ -56,6 +57,7 @@ import {
   unsureNote,
   vettedNote,
 } from './screener.js';
+import { deskThreadKey } from './thread-key.js';
 
 export const DESK_ITEM_STATES = ['received', 'assigned', 'screening', 'delivered', 'held', 'quarantined'] as const;
 export type DeskItemState = (typeof DESK_ITEM_STATES)[number];
@@ -430,13 +432,6 @@ export function readDeskItem(home: HomePath, id: string): Promise<{ item: DeskIt
       })),
     };
   });
-}
-
-/** Groups items of one sender on one connection; a hash, so the sender's address is not a key. */
-export function deskThreadKey(connectionId: string, profile: string): string {
-  return createHash('sha256')
-    .update(JSON.stringify([connectionId, profile]))
-    .digest('hex');
 }
 
 async function rulesAt(store: Store, revision: number): Promise<DeskRules | undefined> {

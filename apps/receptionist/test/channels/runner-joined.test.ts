@@ -6,6 +6,8 @@ import { Secret, type TurnDecision } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TEXT_CONVERSATION_LIMITS, TEXT_LIMIT_MAXIMUMS, TEXT_LINES } from '../../src/channels/text/index.js';
 import { scriptedTextChannel } from '../../src/channels/text/scripted.js';
+import { readReceptionistFile } from '../../src/store/receptionist-store.js';
+import type { Slug } from '../../src/store/slug.js';
 import { type FakeInstall, fakeInstall, SLUG } from '../support/fake-providers.js';
 import { CHAT, TYPED_TOKEN } from './harness.js';
 import { newProbe, textChannel } from './support.js';
@@ -45,6 +47,12 @@ describe('connected channels run on the text session runner', () => {
     await expect.poll(() => h.started[0]?.channels()[0]?.channels[0]?.audience, { timeout: 8_000 }).toBe('guests');
     await post('Hello again, I have a project.', 'U-second');
     await expect.poll(said, { timeout: 8_000 }).toContain('Thank you. What is it about?');
+
+    // On the durable record too, though this channel keeps nothing of its own in the file (s46-gate).
+    const rows = await readReceptionistFile(h.home, SLUG as Slug, (db) =>
+      db.all<{ direction: string }>('select direction from message_record order by seq'),
+    );
+    expect(rows.map((row) => row.direction)).toEqual(['heard', 'left', 'heard', 'left']);
 
     await h.started[0]?.close();
     const calls = await h.run(['calls', 'list', SLUG, '--json']);

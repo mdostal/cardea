@@ -1,6 +1,7 @@
 // Channel contracts (s1-contracts, D30, D32): one adapter capability, two
 // kinds. A channel turns its sessions into engine turns through the
 // `ConversationHost`; identity is the contact, never the channel session.
+
 import type {
   ChannelTraits,
   ContactRef,
@@ -15,6 +16,7 @@ import type {
 import type { PhoneEnds } from './caller-number.js';
 import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
+import type { SendPermit } from './outgoing.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
 /**
@@ -200,6 +202,11 @@ export interface LiveConversation {
    */
   anticipate?(turn: Turn): void;
   /**
+   * `cb` is told of the first sentence of a reply while the model still writes the rest (PANT-4120), so that a voice can
+   * start making it. Nothing has checked it: it is never played before a reply that begins with the same words arrives.
+   */
+  onWordsAhead?(cb: (words: string) => void): void;
+  /**
    * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
    * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not
    * waiting. Optional; absent means it never waits.
@@ -223,6 +230,11 @@ export interface LiveConversation {
    * monitor do too; a verdict that ended the conversation is returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /**
+   * What may be kept of a line now, before anything answers it (s46-record): the words as the transcript keeps
+   * them, or undefined while nothing is kept. Optional; absent means no words are kept.
+   */
+  keptWords?(line: ExchangedLine): string | undefined;
   /**
    * A person holds the conversation (`true`) or the model answers again (`false`): the engine's
    * silence and turn limits do not apply while a person answers; the duration limit does. Optional
@@ -285,7 +297,7 @@ export interface MessageKindChannel extends ChannelAdapterBase {
  * a decision. It changes `test/contracts/frozen/message-channel.txt`, and this number when an adapter written
  * against the old one would no longer fit.
  */
-export const MESSAGE_CHANNEL_CONTRACT = 1;
+export const MESSAGE_CHANNEL_CONTRACT = 2;
 
 /** A conversation place on a text platform (a direct message or a thread). Opaque to the runner apart from its id. */
 export interface ThreadRef {
@@ -373,9 +385,10 @@ export interface MessageChannelParts {
   /**
    * Posts one message, already past the output guard, to a thread. `inReplyTo` is the reference of the
    * message it answers; absent for a line nobody asked for (the operator's, or a limit that ended the
-   * session between two messages).
+   * session between two messages). It spends `permit` with `handOver` right before the platform is called,
+   * and posts nothing when that throws.
    */
-  deliver(to: ThreadRef, text: string, inReplyTo?: string): Promise<{ messageRef: string }>;
+  deliver(to: ThreadRef, text: string, permit: SendPermit, inReplyTo?: string): Promise<{ messageRef: string }>;
   /**
    * The runner is finished with a message: everything it answers was delivered. `refused` is the fixed
    * line that says why it got no turn, given even when the runner did not send it again. For a platform

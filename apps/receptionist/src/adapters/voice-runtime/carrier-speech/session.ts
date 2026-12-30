@@ -43,6 +43,8 @@ export interface RelaySocket {
   send(text: string): void;
   close(code: number): void;
   isOpen(): boolean;
+  /** Starts making the sound of words that are probably said next, and plays nothing (PANT-4120). */
+  prepare?(words: string): void;
 }
 
 /** Interval timers, injected so tests drive them with a fake clock. */
@@ -215,6 +217,10 @@ export function createRelaySession(
       closing,
     );
   };
+
+  conversation.onWordsAhead?.((words) => {
+    if (!ended && inFlight?.signal.aborted === false && socket.isOpen()) socket.prepare?.(words);
+  });
 
   const waits = waitLines();
   /** What was heard and is in no turn yet: whole turns waiting for the one before, and words still being said (PANT-4295). */

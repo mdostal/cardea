@@ -69,6 +69,11 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id],
     options: [
       { flags: '--text <text>', field: 'text', description: 'optional edited text to send instead of the draft' },
+      {
+        flags: '--seen <mark>',
+        field: 'seen',
+        description: 'you read what they wrote since: the mark from cardea replies show',
+      },
     ],
   });
   registerOperationCommand(replies, repliesEditOperation, { name: 'edit', arguments: [slug, id, text] });

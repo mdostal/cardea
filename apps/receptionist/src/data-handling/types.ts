@@ -90,7 +90,8 @@ export interface RetentionReport {
 export interface DataHandlingAccess {
   /** What `forget` would delete. Changes nothing; refuses for the same reasons. */
   count(person: PersonRef): Promise<PersonCounts & { adapter: string }>;
-  forget(person: PersonRef, by: DataHandlingBy): Promise<ForgetResult>;
+  /** `approvalId`: the approval that is being carried out; every other one that names the person goes. */
+  forget(person: PersonRef, by: DataHandlingBy, approvalId?: string): Promise<ForgetResult>;
   exportKnowledge(input: ExportInput): Promise<ExportResult>;
   retention(opts: { dryRun: boolean }, by: DataHandlingBy): Promise<RetentionReport>;
   close(): Promise<void>;

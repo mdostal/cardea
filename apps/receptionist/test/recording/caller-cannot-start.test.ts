@@ -93,6 +93,7 @@ describe('S1.114 a caller cannot start recording or change a setting', () => {
       | 'keptLine'
       | 'heardLine'
       | 'dueLine'
+      | 'keptWords'
       | 'finish'
     >();
     // The host is handed the recording; the operator's port is not part of it.

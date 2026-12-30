@@ -117,7 +117,7 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
       }),
   },
   async handler(ctx, input) {
-    const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx)));
+    const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx), ctx.approvalId));
     // Database copies kept from earlier updates still hold the person: they go too (PANT-3318).
     const copies = result.found ? await discardUpdateCopies(ctx) : [];
     return {

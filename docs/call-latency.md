@@ -38,3 +38,45 @@ The latest successful run replaces MODEL--SPEECHMODEL--VOICE.json in the output
 directory. Only the model and synthesis use live services. Recognition, interruptions
 and playback stay scripted. The fixed wait line is delayed to isolate model reply
 latency. Live results are for comparison and have no pass threshold.
+
+## Where the time of a turn goes (PANT-4120)
+
+`apps/receptionist/test/speed/turn-speed.live.test.ts` plays four invented calls through the phone bridge, the relay
+session, the host and the engine with the real Gemini model and voice, and times each step from the caller's final
+words. It needs a key and costs a few cents, so it runs only by hand; its head says how. Measured on 30 December 2026
+from a desktop, with `gemini-3.6-flash` and `gemini-3.8-flash-tts`, middle and 95 % of the turns:
+
+| Step | Before | With the head start |
+| --- | --- | --- |
+| First sentence written | not known | 1.23 s / 1.55 s |
+| Whole answer there | 1.48 s / 1.79 s | 1.40 s / 1.74 s |
+| Voice asked | 1.50 s / 1.80 s | 1.23 s / 1.55 s |
+| First sound | 2.13 s / 2.46 s | 2.01 s / 2.26 s |
+
+These are 16 turns before and 7 after, so the table shows a direction, not a promise; most of the difference between
+the columns of one step is chance. On the same 16 turns the voice could have started 0.06 to 0.37 s sooner, 0.2 s on average.
+The end of speech comes on top: Deepgram waits 400 ms of quiet, Google's listening 400 ms (1200 ms after a sentence
+that sounds unfinished).
+
+What was done:
+
+- **The voice gets a head start.** The model answers with what to say before the facts, and Cardea reads the answer
+  while it is written. The first sentence goes to the voice at once. Nothing of it is played: when the reply has passed
+  the guard, the action gate and every other check, and it begins with exactly those words, the sound that is already
+  there is played. Otherwise it is thrown away. A model that does not stream, another carrier and the typed channels
+  work as before. The voice service sees the first sentence before the checks do, and a sentence that is thrown away
+  may still be charged by it.
+- **Connections to Google stay open** for 30 seconds. Node closes an idle one after four, so a caller who spoke longer
+  paid for a new one. It saves about 75 ms for each connection here, too little to show in the table.
+
+What was tried and left out:
+
+- **Saying the first sentence before the rest is there.** A reply is refused as a whole, so only words that state
+  nothing ("Thanks, Riley.") could go ahead. That was 2 of 16 turns, 0.1 s each.
+- **A shorter prompt.** A request of four tokens needs 1.2 s to its first token too; the wait is the model's own.
+  Gemini's prompt cache took effect in about one request of ten.
+- **Other models.** `gemini-3.5-flash-lite` answers in 0.9 s, `gemini-3.8-flash-lite-tts` speaks after 0.45 s instead of
+  0.87 s. Both sound and answer differently, so they are the operator's choice, not a new default.
+
+`speech.early_answer` (off by default) can start the model before the end of the turn is certain. With Google's listening
+that is the largest gain left on the same model. It costs extra model calls, and Deepgram gives no sign to start on.

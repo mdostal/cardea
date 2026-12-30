@@ -1,7 +1,7 @@
 id: s46-gate
 epic: cardea-s46-read-first
 title: "No message leaves without the check"
-status: pending
+status: done
 ticket: PANT-4339
 complexity: high
 methodology: bdd
@@ -20,3 +20,19 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/gate.test.ts
+- apps/receptionist/test/outgoing/seen.test.ts
+- apps/receptionist/test/replies/stopped.test.ts
+- apps/receptionist/test/data-handling/forget-everywhere.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/receptionist/test/channels/text/half-sent.test.ts
+- apps/receptionist/test/control/outgoing-settle.test.ts
+- apps/receptionist/test/store/migration-0043.test.ts
+- apps/receptionist/test/adapters/channel/slack/real-client.test.ts
+- apps/receptionist/test/adapters/channel/discord/real-client.test.ts
+- apps/receptionist/test/boundary/outgoing-gate.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/conformance/booking.test.ts
+- apps/receptionist/test/channels/runner-joined.test.ts
+- apps/operator-ui/test/screens/held-reasons.test.tsx

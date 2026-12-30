@@ -28,7 +28,14 @@ import { projectionReader } from '../knowledge/projection.js';
 export interface ReceptionistStore extends Store {
   readonly install?: Pick<
     SystemStore,
-    'home' | 'instanceId' | 'listReceptionists' | 'installSettings' | 'publicEntries' | 'syncPublic'
+    | 'home'
+    | 'instanceId'
+    | 'listReceptionists'
+    | 'installSettings'
+    | 'publicEntries'
+    | 'syncPublic'
+    | 'outgoing'
+    | 'forgetPerson'
   >;
   readonly receptionistId: string;
   readonly slug: Slug;

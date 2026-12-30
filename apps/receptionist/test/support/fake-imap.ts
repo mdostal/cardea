@@ -4,6 +4,7 @@ import { gmailChannel, type MailboxContext } from '../../src/adapters/channel/gm
 import { imapApi } from '../../src/adapters/channel/imap/api.js';
 import { ImapSettings } from '../../src/adapters/channel/imap/descriptor.js';
 import { fakeGmail, intervals } from './fake-gmail.js';
+import { openGate } from './permits.js';
 
 export const config = ImapSettings.parse({
   host: 'imap.example.org',
@@ -90,6 +91,7 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
   const api = imapApi(config, () => client as unknown as ImapFlow);
   const ctx: MailboxContext = {
     audience: () => 'guests',
+    gate: openGate,
     stayOut: async () => false,
     async settled() {},
     resume() {},

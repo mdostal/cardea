@@ -278,6 +278,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // Messages whose end nobody knows (s46-gate): settling one sends nothing.
+  'outgoing.list': 'run',
+  'outgoing.settle': 'run',
   // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
   // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
   'inbound.list': 'run',
@@ -413,6 +416,12 @@ function asksForApproval(op: AnyOperation): boolean {
 export function browserAsksOnly(op: AnyOperation): boolean {
   return BROWSER_OPERATIONS[op.name] === 'request' && asksForApproval(op);
 }
+
+/**
+ * Asked of the person themselves: they looked in the service and say what they saw, so a signed-in browser does not
+ * ask for the approval a client with a token needs (s46-gate).
+ */
+export const browserDecides = (op: AnyOperation): boolean => op.name === 'outgoing.settle';
 
 /**
  * A fixed refusal of what a browser may not send to an operation it may call: `character.import` through another

@@ -208,15 +208,26 @@ const anyFacts: z.ZodType<ModelDecision> = z.strictObject({ facts: FactsSchema, 
  */
 export function modelDecisionSchema(
   factKeys: readonly string[] = [],
-  opts: { thought?: boolean } = {},
+  opts: {
+    thought?: boolean;
+    /**
+     * What to say comes before the facts (PANT-4120), so that its first sentence is there while the rest is still being
+     * written. The answer is the same object; only a caller that uses the head start asks for this order.
+     */
+    sayFirst?: boolean;
+  } = {},
 ): z.ZodType<ModelDecision> {
   // With a brain, `thought` comes after the facts and before the action: the model notes, then
   // decides what to think about, then acts and speaks (PANT-2904).
-  const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> =>
-    opts.thought === true
-      ? z.strictObject({ facts, thought: ModelThoughtSchema, ...decisionFields })
-      : z.strictObject({ facts, ...decisionFields });
-  if (factKeys.length === 0) return opts.thought === true ? withFacts(FactsSchema) : anyFacts;
+  const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> => {
+    const thought = opts.thought === true ? { thought: ModelThoughtSchema } : {};
+    return (
+      opts.sayFirst === true
+        ? z.strictObject({ ...thought, ...decisionFields, facts })
+        : z.strictObject({ facts, ...thought, ...decisionFields })
+    ) as z.ZodType<ModelDecision>;
+  };
+  if (factKeys.length === 0) return opts.thought === true || opts.sayFirst === true ? withFacts(FactsSchema) : anyFacts;
   const value = capped(DECISION_CAPS.factValue).nullish();
   const facts = z.object(Object.fromEntries(factKeys.map((key) => [key, value]))).meta({
     description:
