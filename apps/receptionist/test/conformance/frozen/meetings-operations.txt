@@ -6710,6 +6710,76 @@
     }
   },
   {
+    "name": "meetings.transcript.auto",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "meeting": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "says": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receptionist",
+        "meeting",
+        "state",
+        "says"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.transcript.fetch",
     "surfaces": {
       "cli": true,
@@ -6809,6 +6879,9 @@
         },
         "can_ask": {
           "type": "boolean"
+        },
+        "can_switch": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -6822,7 +6895,8 @@
         "until",
         "lines",
         "call_id",
-        "can_ask"
+        "can_ask",
+        "can_switch"
       ],
       "additionalProperties": false
     }
@@ -6927,6 +7001,9 @@
         },
         "can_ask": {
           "type": "boolean"
+        },
+        "can_switch": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -6940,7 +7017,8 @@
         "until",
         "lines",
         "call_id",
-        "can_ask"
+        "can_ask",
+        "can_switch"
       ],
       "additionalProperties": false
     }

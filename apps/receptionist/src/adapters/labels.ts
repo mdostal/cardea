@@ -266,6 +266,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Meetings by link, through a paid service',
     about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
   },
+  'meeting_transcript.google-meet': {
+    label: "Google Meet's own transcript",
+    about: 'Reads what Google Meet wrote down, after a meeting your receptionist could not hear.',
+  },
   'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
   'channel.imap': { label: 'IMAP', about: 'Reads mail and leaves replies in Drafts for you to send.' },
   'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },

@@ -83,6 +83,8 @@ const PLAN = [
   // The meeting service's own transcript (PANT-4312).
   ['meetings.transcript.status', 'read', 'read', true, ONE],
   ['meetings.transcript.fetch', 'plain', 'write', true, ONE],
+  // Having the service write one by itself changes a meeting there (PANT-4313).
+  ['meetings.transcript.auto', 'approval_required', 'write', true, { ...ONE, state: 'on' }],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],

@@ -277,6 +277,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings fallback status': 'meetings.fallback.status',
       'meetings transcript status': 'meetings.transcript.status',
       'meetings transcript fetch': 'meetings.transcript.fetch',
+      'meetings transcript auto': 'meetings.transcript.auto',
       'meetings ways': 'meetings.ways',
       'meetings contacts extract': 'meetings.contacts.extract',
       'meetings contacts list': 'meetings.contacts.list',
