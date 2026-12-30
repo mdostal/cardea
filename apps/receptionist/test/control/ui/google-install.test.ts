@@ -20,12 +20,14 @@ import {
   GOOGLE_TOKEN_URL,
 } from '../../../src/adapters/calendar/google/settings.js';
 import { ADAPTERS } from '../../../src/adapters/index.js';
+import { MEET_RIGHTS, MEET_TRANSCRIPTS } from '../../../src/adapters/meeting-transcript/google-meet/index.js';
 import { createLocalSecretBackend } from '../../../src/adapters/secrets-local.js';
 import { cliWiring } from '../../../src/cli/services.js';
 import { GOOGLE_RETURN_ROUTE } from '../../../src/control/ui/google-consent.js';
 import { GOOGLE_ROUTE } from '../../../src/control/ui/google-route.js';
 import type { HomePath } from '../../../src/home/resolve.js';
-import { receptionistSettings } from '../../../src/settings/service.js';
+import { readSettings, receptionistSettings, writeSettings } from '../../../src/settings/service.js';
+import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { captureLogger } from '../../http/support.js';
 import {
@@ -57,7 +59,8 @@ function fakeGoogle(challenges: string[]) {
   const traded: URLSearchParams[] = [];
   const revoked: string[] = [];
   const made: string[] = [];
-  const state = { revokeFails: false };
+  // What it gives for the next code: the calendar's right, or the one for Google Meet.
+  const state = { revokeFails: false, scope: GOOGLE_CONCIERGE_SCOPE, refresh: REFRESH };
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -70,7 +73,7 @@ function fakeGoogle(challenges: string[]) {
       const form = new URLSearchParams(String(init?.body));
       if (form.get('client_id') !== CLIENT_ID || form.get('client_secret') !== CLIENT_SECRET)
         return json({ error: 'invalid_client' }, 401);
-      const scope = GOOGLE_CONCIERGE_SCOPE;
+      const { scope } = state;
       if (form.get('grant_type') === 'refresh_token') {
         return form.get('refresh_token') === REFRESH && !revoked.includes(REFRESH)
           ? json({ access_token: ACCESS, expires_in: 3600, scope, token_type: 'Bearer' })
@@ -81,7 +84,7 @@ function fakeGoogle(challenges: string[]) {
         .update(form.get('code_verifier') ?? '')
         .digest('base64url');
       return form.get('code') === CODE && challenges.includes(challenge)
-        ? json({ access_token: ACCESS, refresh_token: REFRESH, scope, expires_in: 3600, token_type: 'Bearer' })
+        ? json({ access_token: ACCESS, refresh_token: state.refresh, scope, expires_in: 3600, token_type: 'Bearer' })
         : json({ error: 'invalid_grant' }, 400);
     }
     if (new Headers(init?.headers).get('authorization') !== `Bearer ${ACCESS}`) return json({ error: {} }, 401);
@@ -242,8 +245,8 @@ it('one consent reads and books for every receptionist chosen, and the page name
   expect(view.receptionists).toHaveLength(2);
   expect(view.receptionists).toEqual(
     expect.arrayContaining([
-      { slug: 'studio', reading: true, booking: true },
-      { slug: 'annex', reading: true, booking: true },
+      expect.objectContaining({ slug: 'studio', reading: true, booking: true }),
+      expect.objectContaining({ slug: 'annex', reading: true, booking: true }),
     ]),
   );
 
@@ -320,8 +323,78 @@ it('removing gives the grant up at Google and removes it for every receptionist;
   // The client stays, so connecting again is one consent.
   expect(await installGoogle(home)).toMatchObject({ client: true, granted: false, account: null });
   expect((await post({})).json().receptionists).toEqual(
-    expect.arrayContaining([{ slug: 'studio', reading: false, booking: false }]),
+    expect.arrayContaining([expect.objectContaining({ slug: 'studio', reading: false, booking: false })]),
   );
+});
+
+it("reading Google Meet's transcripts is a right of its own: a no leaves the calendar, a yes adds it, and it goes alone", async () => {
+  const { home, app, post, consentOf, google, stored, lines } = await setUp();
+  const { client_id, client_secret } = { client_id: CLIENT_ID, client_secret: CLIENT_SECRET };
+  await post({ client_id, client_secret });
+  const calendar = consentOf((await post({ connect: ['studio', 'annex'] })).json());
+  expect((await back(app, { state: calendar.state, code: CODE })).statusCode).toBe(200);
+  expect((await post({})).json().transcripts).toMatchObject({ read: false, auto: false });
+
+  const asked = consentOf((await post({ transcripts: ['studio'] })).json());
+  expect(asked.url.searchParams.get('scope')).toBe(MEET_RIGHTS.read.scope);
+  const refused = await back(app, { state: asked.state, error: 'access_denied' });
+  expect(refused.statusCode).toBe(400);
+  expect(refused.body).toContain('your calendar goes on as before');
+  expect((await installGoogle(home)).granted).toBe(true);
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
+
+  const MEET_GRANT = '1//SENTINEL0MEET0000000000000000000';
+  Object.assign(google.state, { scope: MEET_RIGHTS.read.scope, refresh: MEET_GRANT });
+  // One set up before that order had the way: nothing reads them there until it is put in, and the page says so.
+  const file = await openReceptionistFile(home, 'annex' as Slug);
+  const { document } = await readSettings(file.store);
+  const { orders: _none, ...meetings } = document.meetings ?? {};
+  await writeSettings(file.store, { ...document, meetings });
+  await file.close();
+  const again = consentOf((await post({ transcripts: ['studio', 'annex'] })).json());
+  const done = await back(app, { state: again.state, code: CODE });
+  expect(done.statusCode, done.body).toBe(200);
+  expect(done.body).toContain('studio reads them after a meeting it could not hear');
+  expect(done.body).toContain('One step is left for annex');
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBe(MEET_GRANT);
+  expect(await stored('studio', 'calendar.google', 'REFRESH_TOKEN')).toBe(REFRESH);
+  const view = await post({});
+  expect(view.json().transcripts).toMatchObject({ read: true, auto: false });
+  expect(view.json().receptionists).toEqual(
+    expect.arrayContaining([
+      { slug: 'studio', reading: true, booking: true, transcripts: true, transcripts_in_order: true },
+      { slug: 'annex', reading: true, booking: true, transcripts: true, transcripts_in_order: false },
+    ]),
+  );
+  for (const text of [view.body, done.body, JSON.stringify(lines)]) expect(text).not.toContain(MEET_GRANT);
+
+  Object.assign(google.state, { scope: MEET_RIGHTS.switch.scope });
+  const auto = consentOf((await post({ transcripts_auto: true })).json());
+  expect(auto.url.searchParams.get('scope')).toBe(MEET_RIGHTS.switch.scope);
+  expect((await back(app, { state: auto.state, code: CODE })).statusCode).toBe(200);
+  expect((await post({})).json().transcripts).toMatchObject({ read: true, auto: true });
+
+  // A new secret of the same client counts for it too.
+  await post({ client_id, client_secret: 'GOCSPX-SENTINEL0OTHER0SECRET00000' });
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'CLIENT_SECRET')).toBe('GOCSPX-SENTINEL0OTHER0SECRET00000');
+
+  // Taking it away alone gives nothing up at Google, because that would end the calendar's right too.
+  const { removed } = (await post({ transcripts_remove: true })).json();
+  expect([...removed].sort()).toEqual(['annex', 'studio']);
+  expect(google.revoked).toEqual([]);
+  expect((await installGoogle(home)).granted).toBe(true);
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
+});
+
+it('removing Google gives up the right on Google Meet as well', async () => {
+  const { app, post, consentOf, google, stored } = await setUp();
+  await post({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+  Object.assign(google.state, { scope: MEET_RIGHTS.read.scope, refresh: '1//SENTINEL0MEET0000000000000000000' });
+  const { state } = consentOf((await post({ transcripts: ['annex'] })).json());
+  expect((await back(app, { state, code: CODE })).statusCode).toBe(200);
+  expect((await post({ remove: true })).json()).toEqual({ removed: ['annex'] });
+  expect(google.revoked).toEqual(['1//SENTINEL0MEET0000000000000000000']);
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
 });
 
 it('only a session that reaches every receptionist gives the client or removes; no token has a form of it', async () => {
@@ -335,6 +408,8 @@ it('only a session that reaches every receptionist gives the client or removes; 
     403,
   );
   expect((await post({ remove: true }, SAME_ORIGIN, partial)).statusCode).toBe(403);
+  for (const one of [{ transcripts: ['annex'] }, { transcripts_auto: true }, { transcripts_remove: true }])
+    expect((await post(one, SAME_ORIGIN, partial)).statusCode).toBe(403);
   const view = (await post({}, SAME_ORIGIN, partial)).json();
   expect(view.may_change).toBe(false);
   expect((view.receptionists as { slug: string }[]).map((one) => one.slug)).toEqual(['annex']);

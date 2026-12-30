@@ -958,6 +958,8 @@ export interface ServiceTranscriptStatus {
   lines: number | null;
   call_id: string | null;
   can_ask: boolean;
+  /** Whether the service can be asked to write one by itself (PANT-4313). */
+  can_switch: boolean;
 }
 
 export interface MeetingRef {
@@ -2375,6 +2377,10 @@ export interface Operations {
   'meetings.ways': { input: { slug: string }; output: { receptionist: string; services: ServiceWaysRow[] } };
   'meetings.transcript.status': { input: MeetingRef; output: ServiceTranscriptStatus };
   'meetings.transcript.fetch': { input: MeetingRef; output: ServiceTranscriptStatus };
+  'meetings.transcript.auto': {
+    input: MeetingRef & { state: 'on' | 'off' };
+    output: { receptionist: string; meeting: string; state: 'on' | 'off'; says: string };
+  };
   'meetings.cover': {
     input: MeetingRef & { mode?: CoverMode | 'unset'; after_minutes?: number | 'unset' };
     output: { cover: CoverView; changed: boolean };

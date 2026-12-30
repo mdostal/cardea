@@ -20,7 +20,7 @@ import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
-import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import { type JoinerKinds, linkJoiner, transcriptChoices, usableWays } from '../meetings/joiners.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
 import { allowLastCall, lastCallAllowed } from '../meetings/phone-line.js';
 import {
@@ -39,7 +39,7 @@ import {
 } from '../meetings/store.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
-import { askForTranscript, transcriptStatus } from '../meetings/transcripts/status.js';
+import { askForTranscript, SWITCH_SAYS, SWITCHED, transcriptStatus } from '../meetings/transcripts/status.js';
 import { objectionTo, triesOf } from '../meetings/way-claims.js';
 import { hasWayIn, type WayIn, wayInOf } from '../meetings/way-in.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
@@ -68,6 +68,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ReadReadiness } from './meeting-readiness.js';
+import { openTranscripts } from './meeting-transcripts.js';
 import {
   assertJoinable,
   auditMeeting,
@@ -130,6 +131,10 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
   }
   return findings;
 }
+
+/** A meeting that is ahead: its service can be asked to write a transcript of it by itself (PANT-4313). */
+const SWITCH_STATES: readonly MeetingStoreState[] = ['held', 'scheduled'];
+const SWITCH_MS = 30_000;
 
 /**
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
@@ -378,6 +383,46 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           if (asked.ok) await auditMeeting(store, store.receptionistId, 'transcript_fetch', id, by);
           return asked.ok ? { ok: true, status: await transcriptStatus(store, meeting, now()) } : asked;
         }),
+      canSwitch: (home, slug, id) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          if (meeting === undefined || !SWITCH_STATES.includes(meeting.state)) return false;
+          const { document } = await readSettings(store);
+          return transcriptChoices(document, kinds, meeting.platform).length > 0;
+        }),
+      async switchOn(home, slug, { id, on }, by) {
+        const about = await reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          return (
+            meeting && { meeting, target: await meetings.target(id), document: (await readSettings(store)).document }
+          );
+        });
+        if (about === undefined) return undefined;
+        const { meeting, target, document } = about;
+        const link = target?.link;
+        if (!SWITCH_STATES.includes(meeting.state) || link === undefined)
+          return { ok: false, reason: 'Only a meeting that is still ahead, and that has a link, can be set to it.' };
+        const deadline = AbortSignal.timeout(SWITCH_MS);
+        const runtime = deps.open(home);
+        const { opened, close } = await openTranscripts(
+          { registry, joinerKinds: kinds, runtime, slug },
+          document,
+          meeting.platform,
+        );
+        try {
+          const one = opened.find(({ transcripts }) => transcripts.switchOn !== undefined);
+          if (one === undefined)
+            return { ok: false, reason: 'No service that can do this is set up for this receptionist and meeting.' };
+          const answer = await one.transcripts.switchOn?.({ link, on, signal: deadline });
+          if (answer !== 'done') return { ok: false, reason: SWITCH_SAYS[answer ?? 'unreachable'] };
+        } finally {
+          await close();
+        }
+        await reading(home, slug, (_meetings, store) =>
+          auditMeeting(store, store.receptionistId, on ? 'transcript_auto_on' : 'transcript_auto_off', id, by),
+        );
+        return { ok: true, says: SWITCHED[on ? 'on' : 'off'] };
+      },
     },
 
     waysIn: (home, slug, listed) =>

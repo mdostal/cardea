@@ -19,11 +19,13 @@ export const JOINER_KINDS: Readonly<Record<string, WayKind>> = Object.freeze({
   'channel.phone-plivo': 'dial_in',
   'channel.meet-browser': 'browser',
   'channel.meet-hosted': 'hosted',
+  'meeting_transcript.google-meet': 'afterwards',
 });
 
 /** The meeting services an adapter is only for; one that is not here takes any link, and refuses for itself. */
 export const JOINER_SERVICES: Readonly<Record<string, readonly MeetingService[]>> = Object.freeze({
   'channel.meet-browser': ['google_meet', 'zoom', 'teams'],
+  'meeting_transcript.google-meet': ['google_meet'],
 });
 
 /** The way in of a joiner adapter, or undefined for any other adapter. Tests pass their own. */

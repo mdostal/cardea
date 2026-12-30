@@ -187,6 +187,9 @@ export const MEETING_ACTIONS = [
   'fallback_dismiss',
   /** The meeting service's own transcript was asked for by hand (PANT-4312). */
   'transcript_fetch',
+  /** The service was asked to write one of this meeting by itself, or no more (PANT-4313). */
+  'transcript_auto_on',
+  'transcript_auto_off',
   // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
   'cover_notes',
   'cover_cover',

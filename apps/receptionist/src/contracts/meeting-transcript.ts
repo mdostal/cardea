@@ -4,7 +4,8 @@
 // a meeting is `notes_source` and stays apart.
 //
 // What an adapter promises (test/conformance/meeting-transcript.suite.ts holds each to it):
-// - it never joins, records or changes anything at the service, and starts no transcription there;
+// - asked for a transcript it never joins, records or changes anything at the service; only `switchOn`, which the
+//   operator approves for one meeting at a time, has the service write one (PANT-4313);
 // - it answers `found` only once the service has finished the transcript, never with half of one: until then `not_ready`;
 // - it answers for the meeting it was asked about only: a link that is used every week has many transcripts;
 // - it never throws, and its answer holds no text of the service: only the closed words below, and what was said;
@@ -39,9 +40,18 @@ export interface ServiceTranscript {
 
 /**
  * Why there is none. Only `not_ready` may change by itself. `withdrawn`: a right that was given for this meeting was
- * taken back, which is a person's no and ends everything for it.
+ * taken back, which is a person's no and ends everything for it. `sign_in_ended`: the operator's own permission is
+ * missing or ran out, which is nobody's no. `api_off`: the service's API is not enabled for the operator's client.
  */
-export const TRANSCRIPT_MISSING = ['not_ready', 'transcription_off', 'no_right', 'plan_has_none', 'withdrawn'] as const;
+export const TRANSCRIPT_MISSING = [
+  'not_ready',
+  'transcription_off',
+  'no_right',
+  'plan_has_none',
+  'withdrawn',
+  'sign_in_ended',
+  'api_off',
+] as const;
 export type TranscriptMissing = (typeof TRANSCRIPT_MISSING)[number];
 
 export type TranscriptAnswer =
@@ -51,7 +61,17 @@ export type TranscriptAnswer =
   /** Asked again later. `retryAfterMs`: the service said how long to wait. */
   | { kind: 'failed'; reason: 'unreachable' | 'provider_error'; retryAfterMs?: number };
 
+/**
+ * What came of having the service write a transcript by itself. `done`: it took it. `not_included`: it did not, which is
+ * how the operator learns that their plan has none. `refused`: the service does not say whether that is the plan, the
+ * administrator, or that somebody else runs the meeting. `no_permission`: Cardea was not given the right for it.
+ */
+export type SwitchAnswer =
+  'done' | 'not_included' | 'refused' | 'no_permission' | 'sign_in_ended' | 'api_off' | 'unreachable';
+
 export interface MeetingTranscripts {
   find(meeting: TranscriptRequest): Promise<TranscriptAnswer>;
+  /** Has the service write a transcript of this one meeting, or no more. Absent where it cannot be asked to. */
+  switchOn?(meeting: { link: string; on: boolean; signal: AbortSignal }): Promise<SwitchAnswer>;
   dispose?(): Promise<void> | void;
 }

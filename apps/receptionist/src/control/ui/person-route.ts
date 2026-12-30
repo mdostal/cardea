@@ -251,6 +251,14 @@ const CONSENT_WORDS: Record<
       'Approving sends you to Google: sign in as the concierge account and allow Cardea to manage its calendars. Cardea then makes this receptionist its own calendar there.',
     short: 'Google did not give the permission to manage calendars',
   },
+  // One right more on the same Google client (PANT-4313): the calendar's own permission is another one.
+  meet: {
+    failed: 'That right was not given, and your calendar goes on as before',
+    again: 'ask for it again there',
+    allow: 'allow that one right',
+    purpose: 'Google asks for one right: to read your meetings.',
+    short: 'Google did not give that right',
+  },
   google: {
     failed: 'Google was not connected',
     again: 'press Connect Google again',
@@ -905,7 +913,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           signal: AbortSignal.timeout(30_000),
         });
       } catch {
-        if (consent.kind === 'google') {
+        if (consent.kind === 'google' || consent.kind === 'meet') {
           return page(
             400,
             `${words.failed}: Google did not accept the client secret or the return address ${consent.redirectUri}. Nothing changed.`,

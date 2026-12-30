@@ -86,6 +86,7 @@ import {
   meetingsTestCallsOperation,
 } from '../../operations/ops/meetings-test-call.js';
 import {
+  meetingsTranscriptAutoOperation,
   meetingsTranscriptFetchOperation,
   meetingsTranscriptStatusOperation,
 } from '../../operations/ops/meetings-transcript.js';
@@ -522,6 +523,10 @@ export function registerCommands(program: Command): void {
     .description('The transcript a meeting service made itself, for what a receptionist did not hear.');
   registerOperationCommand(transcript, meetingsTranscriptStatusOperation, { name: 'status', arguments: [slug, id] });
   registerOperationCommand(transcript, meetingsTranscriptFetchOperation, { name: 'fetch', arguments: [slug, id] });
+  registerOperationCommand(transcript, meetingsTranscriptAutoOperation, {
+    name: 'auto',
+    arguments: [slug, id, { name: 'state', field: 'state', description: 'on or off; asks a person at this terminal' }],
+  });
   const contacts = meetings.command('contacts').description('Extract and review held meeting contacts.');
   const contact = { name: 'contact', field: 'contact', description: 'contact row id' } as const;
   registerOperationCommand(contacts, extract, { name: 'extract', arguments: [slug, id] });

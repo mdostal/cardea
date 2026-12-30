@@ -1260,6 +1260,14 @@ export interface MeetingsServices {
       id: string,
       by: ChangeBy,
     ): Promise<{ ok: true; status: TranscriptStatus } | { ok: false; reason: string } | undefined>;
+    /** Whether the service can be asked to write one of this meeting by itself (PANT-4313). */
+    canSwitch(home: HomePath, slug: Slug, id: string): Promise<boolean>;
+    switchOn(
+      home: HomePath,
+      slug: Slug,
+      change: { id: string; on: boolean },
+      by: ChangeBy,
+    ): Promise<{ ok: true; says: string } | { ok: false; reason: string } | undefined>;
   };
   /** The way into each of these meetings that is ahead or on (PANT-4299); absent in a stub. */
   waysIn?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlyMap<string, WayIn>>;

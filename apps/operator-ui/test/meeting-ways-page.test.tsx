@@ -119,6 +119,7 @@ const status = (over: Partial<ServiceTranscriptStatus>): ServiceTranscriptStatus
   lines: null,
   call_id: null,
   can_ask: false,
+  can_switch: false,
   ...over,
 });
 
@@ -184,6 +185,24 @@ describe('how it got into one meeting', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Look for that transcript now' }));
     expect(await screen.findByText('Cardea is looking for it.')).toBeTruthy();
     expect(asked).toEqual([{ slug: SLUG, id: 'm1' }]);
+  });
+
+  it('Google writes one by itself only after a yes, with what that means said first (PANT-4313)', async () => {
+    const asked: unknown[] = [];
+    const { client } = clientOver({
+      'meetings.transcript.status': () => ok(status({ can_switch: true })),
+      'meetings.transcript.auto': (input: unknown) => {
+        asked.push(input);
+        return pending('ap-0011');
+      },
+    });
+    renderScreen(<MeetingRecords slug={SLUG} meeting={{ id: 'm1' } as MeetingRecord} />, {
+      services: fakeServices({ client }),
+    });
+    expect(await screen.findByText(/It is off unless you switch it on/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Have Google write a transcript' }));
+    await waitFor(() => expect(document.querySelector('[data-approval="ap-0011"]')).toBeTruthy());
+    expect(asked).toEqual([{ slug: SLUG, id: 'm1', state: 'on' }]);
   });
 
   it('a fetched line says where it is from, and stays text', () => {

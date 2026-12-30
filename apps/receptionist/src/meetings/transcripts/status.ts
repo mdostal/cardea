@@ -2,11 +2,30 @@
 // Fixed words, times and counts only: what the transcript says is in the call it is stored in.
 
 import type { MeetingPlatform } from '../../contracts/meeting.js';
+import type { SwitchAnswer } from '../../contracts/meeting-transcript.js';
 import type { Store } from '../../store/sqlite.js';
 import { serviceName } from '../platform-names.js';
 import { objectionTo } from '../way-claims.js';
 import { OBJECTION_TEXT } from '../ways-list.js';
 import { ASK_AGAIN_MS, type NoTranscript, type TranscriptRow, type TranscriptState, transcriptOf } from './store.js';
+
+/** What came of asking the service to write a transcript by itself (PANT-4313), and what works without. */
+export const SWITCH_SAYS: Record<Exclude<SwitchAnswer, 'done'>, string> = {
+  not_included:
+    'Your Google plan does not include transcripts, so Google writes none. Everything else goes on: your receptionist hears the meeting itself where it can go in.',
+  refused:
+    'Google did not allow it. Either somebody else organises this meeting, or your Google plan or its administrator does not allow transcripts. Whoever organises it can still turn on transcripts in the meeting, if their plan has them, and your receptionist can still hear the meeting itself.',
+  no_permission:
+    'Cardea may not change your Google meetings yet. Open Calendar in Cardea, choose Google, and give that one right. Reading transcripts goes on without it.',
+  sign_in_ended: "Cardea's permission at Google has ended. Give it again: Calendar in Cardea, then Google.",
+  api_off:
+    'The Google Meet API is not enabled for your client. Enable it in Google Cloud, in the project of your client.',
+  unreachable: 'Google did not answer as expected. Nothing is known to have changed; try again in a few minutes.',
+};
+export const SWITCHED = {
+  on: 'Google writes a transcript of the meetings in this room by itself, and tells everybody in them. It stays on for this room, also for later meetings there, until you turn it off here.',
+  off: 'Google no longer writes a transcript in this room by itself. Somebody in the meeting can still turn it on.',
+} as const;
 
 export interface TranscriptStatus {
   state: TranscriptState | 'none';
@@ -26,10 +45,15 @@ export interface TranscriptStatus {
 
 const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
   transcription_off: (s) =>
-    `transcription was off in ${s} for this meeting. Whoever runs the meeting turns it on there`,
+    `transcription was off in ${s} for this meeting. Whoever runs the meeting turns it on there; where that cannot be found, their plan has none`,
   no_right: (s) => `the account you connected may not read ${s}'s transcript of this meeting`,
   plan_has_none: (s) => `the ${s} plan of this meeting makes no transcripts`,
-  not_in_time: (s) => `${s} did not have it ready within a day`,
+  sign_in_ended: (s) =>
+    `Cardea's permission to read ${s}'s transcripts is missing or has ended. Give it again: Calendar in Cardea, then Google`,
+  api_off: (s) =>
+    `the ${s} API is not enabled for your client. Enable it in the project of your client, then look again`,
+  not_in_time: (s) =>
+    `${s} did not have it ready within a day. Some services show it only to whoever organised the meeting`,
   unreachable: (s) => `${s} could not be reached within a day`,
   not_set_up: (s) => `nothing is connected that can read ${s}'s transcripts`,
   empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
