@@ -393,6 +393,19 @@ const unreadableText = (other: string): string =>
 const SIGN_IN_LOST_TEXT =
   'I am not signed in to the meeting service any more, so I could not join your meeting that way. If another way in is set up, I tried it. To sign me in again, open Meetings in Cardea.';
 
+/**
+ * At the door, and at a locked one, for the operator at once (PANT-4299): the organiser is who can do something. Turned
+ * away or left waiting, the offer to record here says so (fallback/types.ts).
+ */
+const doorText = (came: string, title: string | undefined): string | undefined => {
+  const meeting = title ? `the meeting "${title}"` : 'your meeting';
+  if (came === 'waiting')
+    return `I am waiting to be let into ${meeting}, under my own name. Only its organiser can let me in: ask them to, if they do not see me.`;
+  if (came === 'locked')
+    return `I did not get into ${meeting}: it is locked. I do not try again. Its organiser has to unlock it; then send me there by hand.`;
+  return undefined;
+};
+
 interface Opened {
   store: ReceptionistStore;
   meetings: MeetingStore;
@@ -1075,7 +1088,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if (intake === undefined) await planTranscript(store, deps.kinds, document, { id, ...target }, clock.now());
       for (const way of notSetUp(document, deps.kinds, target.platform)) noted({ way, came: 'not_set_up' });
     }
-    let toldOfSignIn = false;
+    /** What the operator was told of the ways into this meeting: each once. */
+    const told = new Set<string>();
     const host: ConversationHost = {
       async begin(init) {
         const recorder = recorderOf(joinerId);
@@ -1354,11 +1368,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       },
       onWay: ({ joinerId: way, came }) => {
         noted({ way, came });
-        if (came !== 'sign_in_required' || toldOfSignIn) return;
-        toldOfSignIn = true;
+        const { title } = invitation ?? {};
+        const text = came === 'sign_in_required' ? SIGN_IN_LOST_TEXT : doorText(came, title && oneLine(title));
+        if (text === undefined || told.has(came)) return;
+        told.add(came);
         void deps
-          .notify?.(slug, SIGN_IN_LOST_TEXT)
-          .catch((error: unknown) => warn(error, 'the operator could not be told that a sign-in is lost'));
+          .notify?.(slug, text)
+          .catch((error: unknown) => warn(error, 'the operator could not be told what came of a way into a meeting'));
       },
       clock,
       store: port,

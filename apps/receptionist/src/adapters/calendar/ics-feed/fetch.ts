@@ -22,6 +22,26 @@ export interface FetchIcsOptions {
   request?: { method: string; headers: Readonly<Record<string, string>>; body?: string };
   /** The reason for a status that is not a 2xx; `http_error` when not given. */
   statusReason?: (status: number) => CalendarErrorReason;
+  /** Reads an answer that is not a 2xx, for its closed codes only: at most 16 KB of it. It never goes into an error. */
+  refused?: (answer: { status: number; text: string; retryAfter: string | null }) => void;
+}
+
+const REFUSAL_MAX = 16 * 1024;
+
+/** The start of an answer's body; what cannot be read is empty. */
+async function startOf(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  try {
+    while (reader !== undefined && text.length < REFUSAL_MAX) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch {}
+  await reader?.cancel().catch(() => {});
+  return text.slice(0, REFUSAL_MAX);
 }
 
 export interface FetchIcsResult {
@@ -110,6 +130,12 @@ export async function fetchIcsFeed(initialUrl: URL, opts: FetchIcsOptions): Prom
       throw new CalendarReadError('unreachable');
     }
     if (response.status < 200 || response.status >= 300) {
+      if (opts.refused !== undefined)
+        opts.refused({
+          status: response.status,
+          retryAfter: response.headers.get('retry-after'),
+          text: await startOf(response),
+        });
       await response.body?.cancel().catch(() => {});
       throw new CalendarReadError(opts.statusReason?.(response.status) ?? 'http_error');
     }

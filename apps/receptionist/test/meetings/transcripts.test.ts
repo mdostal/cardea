@@ -71,8 +71,8 @@ async function world() {
     },
     status: () => transcriptStatus(db, { id, platform: 'google_meet' }, clock.now),
     ask: () => askForTranscript(db, { id, platform: 'google_meet' }, clock.now),
-    ready: (said: TranscriptLine[], transcript = 'conf-1') =>
-      service.held.push({ id: transcript, link: LINK, from: START, to: END, lines: said, ready: true }),
+    ready: (said: TranscriptLine[], transcript = 'conf-1', from = START) =>
+      service.held.push({ id: transcript, link: LINK, from, to: END, lines: said, ready: true }),
     /** A conversation Cardea was in, with these lines of its own. */
     async heard(callId: string, own: [minute: number, text: string][], more: { off?: boolean } = {}) {
       await recordCall(db, {
@@ -193,6 +193,8 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     const [own, theirs] = await w.calls();
     expect(await w.turns(own?.id as string)).toEqual([['Good morning.', null]]);
     expect(await w.turns(theirs?.id as string)).toEqual([['Good morning, said the service.', ID]]);
+    // The notes are Cardea's own already: none are made a second time.
+    expect(await w.db.all('select call_id from call_notes')).toEqual([{ call_id: 'own-1' }]);
     expect(await w.ask()).toMatchObject({ ok: false });
   });
 
@@ -387,7 +389,8 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await w.store.move(before.id, 'ended', { reason: 'scheduled_end' });
     w.clock.now = END;
     await w.over('failed', 'unreachable');
-    w.ready(lines([5, 'Early.'], [15, 'Late.']));
+    // Cardea was in the room for the other one until then, so this one's began after that.
+    w.ready(lines([5, 'Early.'], [15, 'Late.']), 'conf-1', START + MINUTE);
     await w.pass(5 * MINUTE);
     const [call] = await w.calls();
     expect((await w.turns(call?.id as string)).map(([text]) => text)).toEqual(['Early.', 'Late.']);
@@ -421,7 +424,7 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     const said = [
       [
         'transcription_off',
-        'There is no transcript from Google Meet: transcription was off in Google Meet for this meeting. Whoever runs the meeting turns it on there.',
+        'There is no transcript from Google Meet: transcription was off in Google Meet for this meeting. Whoever runs the meeting turns it on there; where that cannot be found, their plan has none.',
       ],
       [
         'no_right',
@@ -444,7 +447,7 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await late.over();
     await late.pass(25 * HOUR);
     expect((await late.status()).says).toBe(
-      'There is no transcript from Google Meet: Google Meet did not have it ready within a day.',
+      'There is no transcript from Google Meet: Google Meet did not have it ready within a day. Some services show it only to whoever organised the meeting.',
     );
   });
 
@@ -540,6 +543,82 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await w.pass(HOUR);
     expect(w.service.asked).toEqual([]);
     expect(await w.status()).toMatchObject({ canAsk: false });
+  });
+
+  it("somebody is forgotten after it was fetched: the service's lines with their words go too, and no others", async () => {
+    const w = await world();
+    await w.heard('own-1', [[1, 'Before.']]);
+    await openGap(w.db, 'own-1', 5 * MINUTE, 'connection');
+    await w.over();
+    w.ready([
+      ...lines([6, 'Mine, by the service.'], [8, 'Mine too.']),
+      { at: START + 7 * MINUTE, text: 'Somebody else.', speaker: 'Robin Example' },
+    ]);
+    await w.pass(3 * MINUTE);
+    expect(await w.turns('own-1')).toHaveLength(4);
+    const forget = (contactIds: string[], addresses: string[] = []) =>
+      w.db.transaction((tx) =>
+        deletePerson(
+          tx,
+          'example-salt',
+          { contactIds, nodeIds: [], localNodeIds: [], organisers: addresses, addresses },
+          async () => undefined,
+        ),
+      );
+    // Known from one of those lines, by their address.
+    const evidence = [
+      { source: 'transcript', message: 'own-1:1', field: 'email', value: 'dana@example.com', text: 'dana@example.com' },
+    ];
+    await w.db.run("insert into meeting_contacts (id, meeting_id, state, evidence) values ('p-1', ?, 'approved', ?)", [
+      w.id,
+      JSON.stringify(evidence),
+    ]);
+    await forget([], ['dana@example.com']);
+    expect((await w.turns('own-1')).map(([text]) => text)).toEqual(['Before.', 'Somebody else.']);
+    // The one the call was with: all of it goes, whoever wrote it down.
+    await forget(['contact-1']);
+    expect(await w.db.all('select * from call_turns')).toEqual([]);
+    expect(await w.ask()).toMatchObject({ ok: false });
+  });
+
+  it('a no that is written down after it was fetched takes the lines out again, and the notes made of them', async () => {
+    const alone = await world();
+    await alone.over('failed', 'unreachable');
+    alone.ready(lines([1, 'Good morning.']));
+    await alone.pass(3 * MINUTE);
+    expect(await alone.calls()).toHaveLength(1);
+    await objectTo(alone.db, alone.id, 'notetaker', alone.clock.now);
+    expect(await alone.calls()).toEqual([]);
+    expect(await alone.db.all('select * from call_notes')).toEqual([]);
+    expect(await alone.status()).toMatchObject({ state: 'objected', lines: null, stays: null, canAsk: false });
+
+    const beside = await world();
+    await beside.heard('own-1', [[1, 'Before.']]);
+    await openGap(beside.db, 'own-1', 5 * MINUTE, 'connection');
+    await beside.over();
+    beside.ready(lines([6, 'In the gap.']));
+    await beside.pass(3 * MINUTE);
+    await beside.notes();
+    await objectTo(beside.db, beside.id, 'notetaker', beside.clock.now);
+    expect(await beside.turns('own-1')).toEqual([['Before.', null]]);
+    expect(await beside.db.get('select state, result from call_notes')).toEqual({ state: 'waiting', result: null });
+    expect(await beside.notes()).toHaveLength(1);
+    expect(JSON.stringify(beside.requests)).not.toContain('In the gap.');
+  });
+
+  it('it gives nothing for a day: the reason is what happened', async () => {
+    for (const [why, says] of [
+      ['busy', 'too many requests'],
+      ['provider_error', 'an error of its own'],
+      ['not_understood', 'does not understand'],
+      ['unreachable', 'could not be reached'],
+    ] as const) {
+      const w = await world();
+      await w.over();
+      w.service.down = { why };
+      await w.pass(25 * HOUR);
+      expect((await w.status()).says).toContain(says);
+    }
   });
 
   it('sent away with a goodbye, and cut off before it was out: that no is kept; a "wait" leaves none', async () => {

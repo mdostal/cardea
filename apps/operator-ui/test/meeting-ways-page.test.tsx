@@ -4,9 +4,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
-import type { MeetingRecord, ServiceTranscriptStatus, ServiceWaysRow } from '../src/api/operations';
+import type { MeetingGoesIn, MeetingRecord, ServiceTranscriptStatus, ServiceWaysRow } from '../src/api/operations';
 import { Transcript } from '../src/components/Transcript';
 import { MeetingRecords } from '../src/meetings/MeetingRecords';
+import { MeetingWayIn } from '../src/meetings/MeetingWayIn';
 import { turnEvents } from '../src/records/turns';
 import { MEETING_WAYS_PATH, Settings } from '../src/screens/Settings';
 import { fakeServices } from './support/render';
@@ -118,7 +119,32 @@ const status = (over: Partial<ServiceTranscriptStatus>): ServiceTranscriptStatus
   lines: null,
   call_id: null,
   can_ask: false,
+  can_switch: false,
   ...over,
+});
+
+describe('the way into one meeting (PANT-4299)', () => {
+  const goesIn: MeetingGoesIn = {
+    way: 'dial_in',
+    says: 'It calls the number. It does not know who says what.',
+    hears: true,
+    speaks: true,
+    names: false,
+    at_door: false,
+    passed: [{ way: 'browser', says: 'nothing is set up for it' }],
+    helps: [],
+  };
+
+  it('is said with what it can do there, and why none before it is used', () => {
+    renderScreen(<MeetingWayIn goesIn={goesIn} />);
+    expect(screen.getByText(goesIn.says)).toBeTruthy();
+    expect(screen.getByText('In a browser of its own: nothing is set up for it')).toBeTruthy();
+  });
+
+  it('where there is none, the page says what would give one', () => {
+    renderScreen(<MeetingWayIn goesIn={{ ...goesIn, way: null, says: 'No way in.', helps: ['Ask for a number.'] }} />);
+    expect(within(screen.getByRole('list', { name: 'What would help' })).getByText('Ask for a number.')).toBeTruthy();
+  });
 });
 
 describe('how it got into one meeting', () => {
@@ -159,6 +185,24 @@ describe('how it got into one meeting', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Look for that transcript now' }));
     expect(await screen.findByText('Cardea is looking for it.')).toBeTruthy();
     expect(asked).toEqual([{ slug: SLUG, id: 'm1' }]);
+  });
+
+  it('Google writes one by itself only after a yes, with what that means said first (PANT-4313)', async () => {
+    const asked: unknown[] = [];
+    const { client } = clientOver({
+      'meetings.transcript.status': () => ok(status({ can_switch: true })),
+      'meetings.transcript.auto': (input: unknown) => {
+        asked.push(input);
+        return pending('ap-0011');
+      },
+    });
+    renderScreen(<MeetingRecords slug={SLUG} meeting={{ id: 'm1' } as MeetingRecord} />, {
+      services: fakeServices({ client }),
+    });
+    expect(await screen.findByText(/It is off unless you switch it on/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Have Google write a transcript' }));
+    await waitFor(() => expect(document.querySelector('[data-approval="ap-0011"]')).toBeTruthy());
+    expect(asked).toEqual([{ slug: SLUG, id: 'm1', state: 'on' }]);
   });
 
   it('a fetched line says where it is from, and stays text', () => {

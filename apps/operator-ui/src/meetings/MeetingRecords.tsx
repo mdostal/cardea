@@ -3,6 +3,7 @@
 // service it is from.
 import { useCallback, useEffect, useState } from 'react';
 import type { MeetingRecord, ServiceTranscriptStatus } from '../api/operations';
+import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
@@ -14,6 +15,8 @@ export function MeetingRecords({ slug, meeting }: { slug: string; meeting: Meeti
   const { id } = meeting;
   const [status, setStatus] = useState<ServiceTranscriptStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const load = useCallback(
     () =>
       client.call('meetings.transcript.status', { slug, id }).then(
@@ -37,7 +40,18 @@ export function MeetingRecords({ slug, meeting }: { slug: string; meeting: Meeti
   };
   const tried = meeting.ways_tried ?? [];
   const told = status !== null && status.state !== 'none' && status.state !== 'objected';
-  if (tried.length === 0 && !meeting.nothing_more && !told) return null;
+  const auto = async (state: 'on' | 'off') => {
+    setProblem(null);
+    setDone(null);
+    try {
+      const result = await client.call('meetings.transcript.auto', { slug, id, state });
+      if (result.kind === 'pending_approval') setWaiting(result.approval.id);
+    } catch (error) {
+      setProblem(refusal(error, 'It was not asked for; try again.'));
+    }
+  };
+  const canSwitch = status?.can_switch === true;
+  if (tried.length === 0 && !meeting.nothing_more && !told && !canSwitch) return null;
   return (
     <section aria-label="How it got in">
       {tried.length > 0 ? (
@@ -57,6 +71,33 @@ export function MeetingRecords({ slug, meeting }: { slug: string; meeting: Meeti
           {status.can_ask ? <Button onClick={() => void ask()}>Look for that transcript now</Button> : null}
         </div>
       ) : null}
+      {canSwitch && waiting === null ? (
+        <div data-transcript-auto>
+          <p className="small">
+            Google can write a transcript of this meeting by itself. It is off unless you switch it on, everybody in the
+            meeting is told, and it stays on for this room. Only some paid Google plans have it: Google's answer tells.
+          </p>
+          <Button variant="secondary" onClick={() => void auto('on')}>
+            Have Google write a transcript
+          </Button>{' '}
+          <Button variant="secondary" onClick={() => void auto('off')}>
+            Stop that
+          </Button>
+        </div>
+      ) : null}
+      {waiting !== null ? (
+        <ApproveHere
+          key={waiting}
+          id={waiting}
+          label="Google's own transcript"
+          onApproved={(data) => {
+            setWaiting(null);
+            setDone((data as { says?: string } | null)?.says ?? 'Done.');
+          }}
+          onRefused={() => setWaiting(null)}
+        />
+      ) : null}
+      {done ? <StatusLine tone="ok">{done}</StatusLine> : null}
       {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}
     </section>
   );

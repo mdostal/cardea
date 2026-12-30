@@ -207,6 +207,7 @@ const GRANT_PROBLEMS = {
   wrong_reply: 'a reply came that does not belong to this request.',
   too_late: 'nobody answered in the browser in time.',
   not_enough: 'the permission to read events was left out; tick it when the browser asks.',
+  too_much: 'Google gave more rights than Cardea asked for, so none of it was kept.',
   no_listener: 'Cardea could not listen on this machine for the answer of the browser.',
 } as const;
 

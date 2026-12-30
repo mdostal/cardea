@@ -1182,7 +1182,12 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       lines: null,
       call_id: null,
       can_ask: true,
+      can_switch: false,
     },
+  },
+  'meetings.transcript.auto': {
+    input: { slug: 'studio', id: 'meeting-1', state: 'on' },
+    output: { receptionist: 'studio', meeting: 'meeting-1', state: 'on', says: 'Google writes one.' },
   },
   'meetings.chat.live': {
     input: {

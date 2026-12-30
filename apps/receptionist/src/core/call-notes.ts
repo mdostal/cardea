@@ -9,6 +9,7 @@ import type { CallNotes } from '../calls/notes.js';
 import { sourceOf } from '../calls/sourced.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Store } from '../store/sqlite.js';
 
 /** How many tries a call's notes get before the row is `failed`. */
 export const NOTES_MAX_FAILURES = 3;
@@ -24,6 +25,12 @@ interface Dependencies {
   written?(callId: string, notes: CallNotes): void;
 }
 
+/** The lines of a call as they are now, to tell whether they changed. */
+const linesOf = async (db: Pick<Store, 'all'>, callId: string): Promise<string> =>
+  JSON.stringify(
+    await db.all('select idx, role, text, speaker from call_turns where call_id = ? order by idx', [callId]),
+  );
+
 export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependencies): Promise<void> {
   // A meeting whose connection dropped may go on (PANT-4247): its one set of notes is written once it is over.
   const jobs = await store.all<{ call_id: string }>(
@@ -33,6 +40,7 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
   const records = createCallRecordsAccess(store);
   for (const { call_id: id } of jobs) {
     if (deps.signal.aborted) return;
+    const made = await linesOf(store, id);
     const found = await records.getCall(id);
     if (!found) continue;
     try {
@@ -42,20 +50,36 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
       const notes = missing === '' ? written : { ...written, summary: `${written.summary} ${missing}`.trim() };
       // The action items get rows of their own in the same write (PANT-3658), where their ticks are kept.
       const stored = await store.transaction(async (tx) => {
-        const written = await tx.run(
-          "update call_notes set state = 'written', result = ? where call_id = ? and state = 'waiting'",
-          [JSON.stringify(notes), id],
+        const before = await tx.get<{ result: string | null }>(
+          "select result from call_notes where call_id = ? and state = 'waiting'",
+          [id],
         );
-        if (written.changes) await addItems(tx, id, notes.actions);
-        return written;
+        // A line came or was taken away while the model wrote: these notes are of something else. Made again next round.
+        if (before === undefined || (await linesOf(tx, id)) !== made) return false;
+        await tx.run("update call_notes set state = 'written', result = ? where call_id = ?", [
+          JSON.stringify(notes),
+          id,
+        ]);
+        if (before.result !== null) {
+          // They take the place of older ones, and go out once more to where the operator has them sent.
+          await tx.run('delete from call_action_items where call_id = ?', [id]);
+          await tx.run(
+            `update note_deliveries set calls = max(calls - 1, 0)
+               where meeting_id = (select meeting_id from calls where id = ?)`,
+            [id],
+          );
+        }
+        await addItems(tx, id, notes.actions);
+        return true;
       });
-      if (stored.changes) deps.written?.(id, notes);
+      if (stored) deps.written?.(id, notes);
     } catch {
       // Never log provider errors: the count is the record of what went wrong.
       if (deps.signal.aborted) return;
+      // Older notes that were to be written again are better than none.
       await store.run(
-        `update call_notes set failures = failures + 1,
-           state = case when failures + 1 >= ? then 'failed' else 'waiting' end
+        `update call_notes set failures = failures + 1, state = case when failures + 1 < ? then 'waiting'
+             when result is null then 'failed' else 'written' end
          where call_id = ? and state = 'waiting'`,
         [NOTES_MAX_FAILURES, id],
       );

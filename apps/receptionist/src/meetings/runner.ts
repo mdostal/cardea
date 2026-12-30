@@ -124,7 +124,8 @@ export interface MeetingLogEntry {
 /** What came of one way into a meeting, for the operator: a closed word only. */
 export interface WayTried {
   joinerId: string;
-  came: 'joined' | 'dropped' | 'cannot_take' | 'only_listens' | JoinRefusal | JoinFailure;
+  /** `waiting`: it is at the door now, and what came of that follows. */
+  came: 'joined' | 'waiting' | 'dropped' | 'cannot_take' | 'only_listens' | JoinRefusal | JoinFailure;
 }
 
 export interface MeetingRunnerDeps {
@@ -507,6 +508,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 if (waited || abort.signal.aborted) return;
                 waited = true;
                 publish('waiting', { joinerId: entry.id });
+                deps.onWay?.({ joinerId: entry.id, came: 'waiting' });
               },
             }),
           )

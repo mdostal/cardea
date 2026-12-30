@@ -233,6 +233,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.test_call.result" },
   { "method": "POST", "url": "/api/v1/operations/meetings.test_calls" },
   { "method": "POST", "url": "/api/v1/operations/meetings.tool" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.transcript.auto" },
   { "method": "POST", "url": "/api/v1/operations/meetings.transcript.fetch" },
   { "method": "POST", "url": "/api/v1/operations/meetings.transcript.status" },
   { "method": "POST", "url": "/api/v1/operations/meetings.ways" },

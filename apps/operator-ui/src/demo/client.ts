@@ -482,6 +482,8 @@ export function createDemoPerson(): PersonClient {
     giveGoogleClient: refuse,
     connectGoogle: refuse,
     removeGoogle: refuse,
+    askMeetRight: refuse,
+    removeMeetTranscripts: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
     removeSetupHelper: refuse,

@@ -38,6 +38,8 @@ export interface ServiceWays {
   notes: boolean;
 }
 
+export const ONLY_LISTENS_TEXT = 'It only listens, so it is used where the receptionist only takes notes.';
+
 /** The capabilities whose adapters are ways to a meeting's words. */
 const WAY_CAPABILITIES = ['channel', 'meeting_transcript'] as const;
 
@@ -79,10 +81,7 @@ export function servicesWays(
           adapter,
           setUp,
           needs: setUp ? null : needs(service, way),
-          passedOver:
-            way === 'feed' && settings.stance !== 'notes'
-              ? 'It only listens, so it is used where the receptionist only takes notes.'
-              : null,
+          passedOver: way === 'feed' && settings.stance !== 'notes' ? ONLY_LISTENS_TEXT : null,
         };
       }),
       recommended,
@@ -95,6 +94,7 @@ export function servicesWays(
 /** What came of one way, in the operator's words. */
 const CAME: Readonly<Record<string, string>> = {
   joined: 'it was in the meeting this way',
+  waiting: 'it waited to be let in',
   dropped: 'the connection dropped',
   not_set_up: 'nothing is set up for it',
   cannot_take: 'it cannot join with the link or number this meeting has',

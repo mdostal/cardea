@@ -36,6 +36,7 @@ import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting
 import type { SyncFailure } from '../meetings/sync-state.js';
 import type { TranscriptStatus } from '../meetings/transcripts/status.js';
 import type { Objection, StoredTry } from '../meetings/way-claims.js';
+import type { WayIn } from '../meetings/way-in.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { ServiceWays } from '../meetings/ways-list.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
@@ -1259,7 +1260,17 @@ export interface MeetingsServices {
       id: string,
       by: ChangeBy,
     ): Promise<{ ok: true; status: TranscriptStatus } | { ok: false; reason: string } | undefined>;
+    /** Whether the service can be asked to write one of this meeting by itself (PANT-4313). */
+    canSwitch(home: HomePath, slug: Slug, id: string): Promise<boolean>;
+    switchOn(
+      home: HomePath,
+      slug: Slug,
+      change: { id: string; on: boolean },
+      by: ChangeBy,
+    ): Promise<{ ok: true; says: string } | { ok: false; reason: string } | undefined>;
   };
+  /** The way into each of these meetings that is ahead or on (PANT-4299); absent in a stub. */
+  waysIn?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlyMap<string, WayIn>>;
   /** Which of these meetings can still be given the last call of the phone account; absent in a stub. */
   canTakeLastCall?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlySet<string>>;
   /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */

@@ -2,10 +2,12 @@
 // growing pauses, and only while there is something Cardea lacks. When and how often is written down before the service
 // is asked, so a restart asks no sooner and no more often, and a crash in the middle costs one try. A person's no ends
 // it here, before every question and once more in the write that would store the answer.
+import { isDeepStrictEqual } from 'node:util';
 import type { MeetingTranscripts, TranscriptAnswer } from '../../contracts/meeting-transcript.js';
 import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import { createMeetingStore, type MeetingReason, type StoredMeeting } from '../store.js';
-import { objectionTo, objectTo, wordOfTwins } from '../way-claims.js';
+import { entriesBeside, objectionTo, objectTo, wordOfTwins } from '../way-claims.js';
+import { type OwnTime, ownTime } from './own.js';
 import {
   dueTranscripts,
   forgetLateLinks,
@@ -31,10 +33,13 @@ const MAY_GO_ON: ReadonlySet<MeetingReason | null> = new Set([
   'cancelled',
 ]);
 
+const mayHaveGoneOn = (meeting: StoredMeeting) => meeting.state === 'failed' || MAY_GO_ON.has(meeting.reason);
+
 /** When the meeting is over as far as Cardea knows; the end of one joined by hand was never planned. */
 export function endOf(meeting: StoredMeeting, overAt: number): number {
-  const wentOn = meeting.state === 'failed' || MAY_GO_ON.has(meeting.reason);
-  return meeting.origin === 'invitation' && wentOn ? Math.max(overAt, Date.parse(meeting.endsAt)) : overAt;
+  return meeting.origin === 'invitation' && mayHaveGoneOn(meeting)
+    ? Math.max(overAt, Date.parse(meeting.endsAt))
+    : overAt;
 }
 
 export interface OpenedTranscripts {
@@ -58,7 +63,7 @@ async function ask(
   { transcripts }: OpenedTranscripts,
   row: TranscriptRow,
   meeting: StoredMeeting,
-  over: number,
+  own: OwnTime,
   deps: LookDeps,
 ): Promise<TranscriptAnswer> {
   const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(deps.askMs ?? ASK_MS)]);
@@ -68,8 +73,7 @@ async function ask(
       transcripts.find({
         platform: meeting.platform,
         link: row.link as string,
-        startsAt: Date.parse(meeting.startsAt),
-        endedAt: over,
+        own,
         signal,
       }),
       new Promise<TranscriptAnswer>((resolve) => {
@@ -79,32 +83,60 @@ async function ask(
       }),
     ]);
   } catch {
-    return { kind: 'failed', reason: 'provider_error' };
+    return { kind: 'failed', reason: 'not_understood' };
   }
 }
 
 /**
  * What was decided under another entry for the same room at that time counts here too: a no, and "not after". While the
- * file of another receptionist cannot be read, nobody knows: nothing is fetched, and it is looked at again. True to go on.
+ * file of another receptionist cannot be read, nobody knows: nothing is fetched, and it is looked at again. To go on it
+ * answers which time in the room is this meeting's.
  */
-async function heedTwins(store: ReceptionistStore, id: string, now: number, until: number): Promise<boolean> {
+async function heedTwins(
+  store: ReceptionistStore,
+  meeting: StoredMeeting,
+  overAt: number,
+  now: number,
+  until: number,
+): Promise<OwnTime | undefined> {
+  const { id } = meeting;
   let unread = false;
   const { why, notAfter } = await wordOfTwins(store, id, store, () => (unread = true));
   if (why !== undefined) {
     await settle(store, id, now, { state: 'not_there', reason: 'another_entry' });
-    return false;
+    return undefined;
   }
+  const startsAt = Date.parse(meeting.startsAt);
+  const others = await entriesBeside(store, id, startsAt, () => (unread = true));
   if (unread) {
     const nextAt = Math.min(until, now + pauseAfter(1));
     await settle(store, id, now, now < until ? { state: 'waiting', nextAt, until } : NOT_CHECKED);
-    return false;
+    return undefined;
   }
   if (notAfter !== undefined)
     await store.run(
       'update meeting_transcripts set not_after = min(coalesce(not_after, ?1), ?1) where meeting_id = ?2',
       [notAfter, id],
     );
-  return true;
+  const known = await store.get<{ since: string | null; not_after: string | null }>(
+    `select (select not_after from meeting_transcripts where meeting_id = ?1) as not_after, min(at) as since from (
+       select at from meeting_states where meeting_id = ?1 and state = 'in_meeting'
+         union all select started_at from meeting_captures where meeting_id = ?1)`,
+    [id],
+  );
+  const time = (at: string | null | undefined) => (at == null ? undefined : Date.parse(at));
+  return ownTime(
+    {
+      byHand: meeting.origin === 'operator',
+      startsAt,
+      endsAt: Date.parse(meeting.endsAt),
+      overAt,
+      wentOn: mayHaveGoneOn(meeting),
+      since: time(known?.since),
+      notAfter: time(known?.not_after),
+    },
+    others,
+  );
 }
 
 async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: LookDeps): Promise<void> {
@@ -120,7 +152,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     await settle(store, id, now, { state: 'waiting', nextAt: overAt + SETTLE_MS, until });
     return;
   }
-  if (!(await heedTwins(store, id, now, until))) return;
+  if ((await heedTwins(store, meeting, overAt, now, until)) === undefined) return;
   const missing = await lacks(store, id);
   if (missing.kind === 'off') return void (await settle(store, id, now, { state: 'not_there', reason: 'off' }));
   if (missing.kind === 'nothing' && !asked) return void (await settle(store, id, now, { state: 'own_words', until }));
@@ -148,16 +180,29 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     for (const one of opened) {
       if (deps.signal.aborted) return;
       // Somebody may have said no since the last question.
-      if ((await objectionTo(store, id)) !== undefined || !(await heedTwins(store, id, deps.now(), until))) return;
-      const answer = await ask(one, row, meeting, over, deps);
+      const heed = async () =>
+        (await objectionTo(store, id)) === undefined
+          ? await heedTwins(store, meeting, overAt, deps.now(), until)
+          : undefined;
+      const own = await heed();
+      if (own === undefined) return;
+      const answer = await ask(one, row, meeting, own, deps);
       if (deps.signal.aborted) return;
       if (answer.kind === 'found') {
-        const kept = await keepTranscripts(store, id, one.id, answer.transcripts, deps.now());
+        const still = await heed();
+        if (still === undefined) return;
+        if (!isDeepStrictEqual(still, own)) {
+          // What is known of the room changed on the way: this answer was cut for another time.
+          later = true;
+          reason = 'not_in_time';
+          continue;
+        }
+        const kept = await keepTranscripts(store, id, one.id, answer.transcripts, own, deps.now());
         if (kept !== 'empty') return;
         reason = 'empty';
       } else if (answer.kind === 'failed') {
         later = true;
-        reason = 'unreachable';
+        reason = answer.reason;
         wait = Math.max(wait, answer.retryAfterMs ?? 0);
       } else if (answer.reason === 'withdrawn') {
         await objectTo(store, id, 'right_withdrawn', deps.now());

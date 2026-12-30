@@ -3825,6 +3825,95 @@
                   "none"
                 ]
               },
+              "goes_in": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "way": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "browser",
+                              "dial_in",
+                              "hosted",
+                              "feed",
+                              "this_computer",
+                              "afterwards"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "says": {
+                        "type": "string"
+                      },
+                      "hears": {
+                        "type": "boolean"
+                      },
+                      "speaks": {
+                        "type": "boolean"
+                      },
+                      "names": {
+                        "type": "boolean"
+                      },
+                      "at_door": {
+                        "type": "boolean"
+                      },
+                      "passed": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "way": {
+                              "type": "string",
+                              "enum": [
+                                "browser",
+                                "dial_in",
+                                "hosted",
+                                "feed",
+                                "this_computer",
+                                "afterwards"
+                              ]
+                            },
+                            "says": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "way",
+                            "says"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "helps": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "way",
+                      "says",
+                      "hears",
+                      "speaks",
+                      "names",
+                      "at_door",
+                      "passed",
+                      "helps"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "joiner": {
                 "type": [
                   "string",
@@ -3889,6 +3978,7 @@
               "fix",
               "platform",
               "way_in",
+              "goes_in",
               "joiner",
               "can_take_last_call",
               "missing",
@@ -4429,6 +4519,95 @@
                 "none"
               ]
             },
+            "goes_in": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "way": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "browser",
+                            "dial_in",
+                            "hosted",
+                            "feed",
+                            "this_computer",
+                            "afterwards"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "says": {
+                      "type": "string"
+                    },
+                    "hears": {
+                      "type": "boolean"
+                    },
+                    "speaks": {
+                      "type": "boolean"
+                    },
+                    "names": {
+                      "type": "boolean"
+                    },
+                    "at_door": {
+                      "type": "boolean"
+                    },
+                    "passed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "way": {
+                            "type": "string",
+                            "enum": [
+                              "browser",
+                              "dial_in",
+                              "hosted",
+                              "feed",
+                              "this_computer",
+                              "afterwards"
+                            ]
+                          },
+                          "says": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "way",
+                          "says"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "helps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "way",
+                    "says",
+                    "hears",
+                    "speaks",
+                    "names",
+                    "at_door",
+                    "passed",
+                    "helps"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "joiner": {
               "type": [
                 "string",
@@ -4585,6 +4764,7 @@
             "fix",
             "platform",
             "way_in",
+            "goes_in",
             "joiner",
             "can_take_last_call",
             "missing",
@@ -6530,6 +6710,76 @@
     }
   },
   {
+    "name": "meetings.transcript.auto",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "meeting": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "says": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receptionist",
+        "meeting",
+        "state",
+        "says"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.transcript.fetch",
     "surfaces": {
       "cli": true,
@@ -6629,6 +6879,9 @@
         },
         "can_ask": {
           "type": "boolean"
+        },
+        "can_switch": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -6642,7 +6895,8 @@
         "until",
         "lines",
         "call_id",
-        "can_ask"
+        "can_ask",
+        "can_switch"
       ],
       "additionalProperties": false
     }
@@ -6747,6 +7001,9 @@
         },
         "can_ask": {
           "type": "boolean"
+        },
+        "can_switch": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -6760,7 +7017,8 @@
         "until",
         "lines",
         "call_id",
-        "can_ask"
+        "can_ask",
+        "can_switch"
       ],
       "additionalProperties": false
     }

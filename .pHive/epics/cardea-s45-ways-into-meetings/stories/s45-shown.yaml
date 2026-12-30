@@ -1,8 +1,12 @@
 id: s45-shown
 epic: cardea-s45-ways-into-meetings
 title: "Each meeting says which way in is used and what it can do"
-status: pending
+status: done
 ticket: PANT-4299
+proof:
+- apps/receptionist/test/meetings/way-in.test.ts
+- apps/receptionist/test/operations/meetings-ways.test.ts
+- apps/operator-ui/test/meeting-ways-page.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: ["s45-dial-in"]

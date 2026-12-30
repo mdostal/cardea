@@ -1,6 +1,7 @@
-// Every `meeting_transcript` adapter of this build passes the one suite. There is none yet: the fake one in the tests
-// proves that the suite can be passed, and the adapters of the services add themselves here.
+// Every `meeting_transcript` adapter of this build passes the one suite. The fake one in the tests
+// proves that the suite can be passed; the adapters of the services add themselves here.
 import { describe, expect, it } from 'vitest';
+import { fakeMeet, meetTranscripts } from '../support/fake-google-meet.js';
 import { fakeTranscriptService, fakeTranscripts } from '../support/fake-transcripts.js';
 import { meetingTranscriptConformance, type TranscriptSubject } from './meeting-transcript.suite.js';
 
@@ -29,4 +30,28 @@ const fake: TranscriptSubject = {
   },
 };
 
-for (const subject of [fake]) meetingTranscriptConformance(subject, { describe, it, expect });
+const googleMeet: TranscriptSubject = {
+  id: 'meeting_transcript.google-meet',
+  async create() {
+    const meet = fakeMeet();
+    return {
+      platform: 'google_meet',
+      transcripts: meetTranscripts(meet),
+      links: ['https://meet.google.com/aaa-bbbb-ccc', 'https://meet.google.com/ddd-eeee-fff'],
+      hold: ({ link, from, to, lines, ready }) =>
+        meet.hold({ code: link.slice(-12), from, to, lines, state: ready ? 'FILE_GENERATED' : 'ENDED' }),
+      refuse: (reason) => meet.refuse(reason),
+      setDown(down) {
+        meet.answers = down ? () => new Response('{}', { status: 503 }) : undefined;
+      },
+      setSilent() {
+        meet.answers = (_url, signal) =>
+          new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+      },
+      changes: () => meet.changes,
+      dispose: async () => {},
+    };
+  },
+};
+
+for (const subject of [fake, googleMeet]) meetingTranscriptConformance(subject, { describe, it, expect });

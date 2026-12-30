@@ -20,6 +20,7 @@ import { meetingPagePath } from './MeetingPage';
 import { MeetingRecords } from './MeetingRecords';
 import { MeetingStance } from './MeetingStance';
 import { MeetingText } from './MeetingText';
+import { MeetingWayIn } from './MeetingWayIn';
 import {
   fixCommand,
   fixText,
@@ -178,6 +179,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
         </p>
       ) : null}
       {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
+      {meeting.goes_in ? <MeetingWayIn goesIn={meeting.goes_in} /> : null}
       {meeting.missing !== undefined && meeting.missing.length > 0 ? (
         <div className="small" data-missing>
           <p>The receptionist is not ready for it:</p>

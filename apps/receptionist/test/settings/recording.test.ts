@@ -290,6 +290,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Which transcript adapter serves a meeting (PANT-4312).
       join('meetings', 'transcripts', 'plan.ts'),
       // What the operator reads of the ways into each service's meetings (PANT-4311).
+      join('meetings', 'way-in.ts'),
       join('meetings', 'ways-list.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),

@@ -90,16 +90,14 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         row.adapter === null || row.state === PLANNED,
       );
     }
-    expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual([
-      'email',
-      'meeting_transcript',
-    ]);
+    expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(['email']);
     expect(Object.fromEntries(adapters.map((r) => [r.adapter, r.choose]))).toMatchObject({
       'llm.openai': 'cardea settings wizard <slug> llm',
       'calendar.google': 'cardea settings wizard <slug> calendar',
       'channel.phone-twilio': 'cardea settings wizard <slug> channel',
       'channel.meet-browser': 'cardea meetings joiners add <slug> channel.meet-browser',
       'channel.meet-hosted': 'cardea meetings joiners add <slug> channel.meet-hosted',
+      'meeting_transcript.google-meet': 'cardea meetings joiners add <slug> meeting_transcript.google-meet',
       'channel.slack': 'cardea channels connect <slug> channel.slack',
       'channel.a2a': 'cardea channels connect <slug> channel.a2a',
     });

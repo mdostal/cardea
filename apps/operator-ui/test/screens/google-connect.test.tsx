@@ -1,7 +1,7 @@
 // PANT-3661: Google Calendar by one sign-in for the whole install. The client is asked once with numbered steps and
 // the exact return address to copy; then choosing Google goes straight to Google's page; the account is named; a
 // return address Google may refuse is shown with what to change; removing is one button.
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { PersonClient } from '../../src/api/person';
 import { ReceptionistsProvider } from '../../src/app/receptionists';
@@ -10,6 +10,7 @@ import { createFakeClient, type Handlers } from '../support/fake-client';
 import { fakeGoogle, fakeServices, GOOGLE_CLIENT_ID } from '../support/render';
 import { renderScreen } from '../support/screens';
 
+const NO_TRANSCRIPTS = { transcripts: false, transcripts_in_order: true };
 const RETURN = 'https://cardea.example.test/api/v1/ui/google/return';
 const CONSENT = 'https://accounts.google.com/o/oauth2/v2/auth?state=example';
 
@@ -45,8 +46,8 @@ it('asks for the client once, in numbered steps, then goes straight to Google wi
       client_id: GOOGLE_CLIENT_ID,
       steps: [],
       receptionists: [
-        { slug: 'studio', reading: false, booking: false },
-        { slug: 'annex', reading: false, booking: false },
+        { slug: 'studio', reading: false, booking: false, ...NO_TRANSCRIPTS },
+        { slug: 'annex', reading: false, booking: false, ...NO_TRANSCRIPTS },
       ],
     }),
   );
@@ -115,7 +116,7 @@ it('once granted names the account, connects without Google again, and removes f
     client_id: GOOGLE_CLIENT_ID,
     granted: true,
     steps: [],
-    receptionists: [{ slug: 'studio', reading: true, booking: true }],
+    receptionists: [{ slug: 'studio', reading: true, booking: true, ...NO_TRANSCRIPTS }],
     untrusted: { account: 'concierge@example.com' },
   });
   const removeGoogle = vi.fn(async () => ({ removed: ['studio'] }));
@@ -135,4 +136,36 @@ it('once granted names the account, connects without Google again, and removes f
   fireEvent.click(screen.getByRole('button', { name: REMOVE_GOOGLE }));
   await waitFor(() => expect(removeGoogle).toHaveBeenCalled());
   expect(await screen.findByText(/given up and removed for studio/)).toBeTruthy();
+});
+
+it("reading Google Meet's transcripts is asked for by itself, says what for, and goes alone", async () => {
+  const askMeetRight = vi.fn(async () => ({ consent_url: CONSENT }));
+  const removeMeetTranscripts = vi.fn(async () => ({ removed: ['studio'] }));
+  let read = false;
+  const one = { slug: 'studio', reading: true, booking: true, transcripts: true, transcripts_in_order: false };
+  const google = async () =>
+    fakeGoogle({
+      client: true,
+      granted: true,
+      receptionists: [{ ...one, transcripts: read }],
+      transcripts: { read, auto: false, steps: [{ text: 'Enable "Google Meet REST API".' }] },
+    });
+  const { goTo } = show({ google, askMeetRight, removeMeetTranscripts });
+  const card = await screen.findByRole('region', { name: "Google Meet's own transcripts" });
+  expect(card.textContent).toContain('the calendar goes on');
+  expect(card.textContent).toContain('Enable "Google Meet REST API".');
+  expect(within(card).queryByRole('button', { name: /by itself/ })).toBeNull();
+  fireEvent.click(within(card).getByRole('button', { name: 'Let Cardea read meeting transcripts' }));
+  await waitFor(() => expect(goTo).toHaveBeenCalledWith(CONSENT));
+  expect(askMeetRight).toHaveBeenCalledWith({ read: ['studio'] }, false);
+
+  read = true;
+  cleanup();
+  show({ google, askMeetRight, removeMeetTranscripts });
+  const given = await screen.findByRole('region', { name: "Google Meet's own transcripts" });
+  expect(within(given).getByRole('link', { name: 'Ways into your meetings' })).toBeTruthy();
+  fireEvent.click(within(given).getByRole('button', { name: 'Let Cardea have Google write them by itself' }));
+  await waitFor(() => expect(askMeetRight).toHaveBeenCalledWith('auto', false));
+  fireEvent.click(within(given).getByRole('button', { name: 'Stop reading transcripts' }));
+  await waitFor(() => expect(removeMeetTranscripts).toHaveBeenCalled());
 });

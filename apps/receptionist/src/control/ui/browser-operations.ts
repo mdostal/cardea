@@ -193,6 +193,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The meeting service's own transcript (PANT-4312): a read, and asking for it once more.
   'meetings.transcript.status': 'run',
   'meetings.transcript.fetch': 'run',
+  // Having Google write one by itself (PANT-4313) changes a meeting there: it waits for Approve.
+  'meetings.transcript.auto': 'request',
   // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',

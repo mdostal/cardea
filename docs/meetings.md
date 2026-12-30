@@ -785,7 +785,7 @@ Each meeting service (Google Meet, Zoom, Teams, Webex) has its own order of ways
 | `hosted` | A [paid bot service](#joining-by-link-with-a-hosted-bot) joins by the link. |
 | `feed` | The service hands over what is said while the meeting runs. It only listens, so it is used only where the receptionist [just takes notes](#only-taking-notes-it-stays-to-the-end). No adapter does this yet. |
 | `this_computer` | [Local capture](#local-capture-on-your-own-machine). It never starts by itself: when nothing before it worked you are asked, once. |
-| `afterwards` | [The service's own transcript](#the-services-own-transcript), after the meeting. No adapter does this yet. |
+| `afterwards` | [The service's own transcript](#the-services-own-transcript), after the meeting. Google Meet only, so far. |
 
 A new receptionist gets the recommended orders:
 
@@ -815,18 +815,41 @@ cardea settings set studio meetings.orders.zoom default      # by meetings.order
 - **After a crash** Cardea waits until the copy that was in the meeting has not been heard of for 30 seconds, looks once more 10 seconds later, and then [goes back in](#when-cardea-is-cut-off). A computer or container with a new name makes no difference. A copy that was only paused and wakes up after that leaves without a word and writes nothing more about the meeting. **The limit:** while a copy is paused, a browser it opened may go on by itself, so for that time two of yours can be in the meeting. Cardea cannot see that from outside.
 - **The meeting's page** and `cardea meetings show` list each way that was tried and what came of it (`ways_tried`), and why nothing more is tried (`nothing_more`).
 
+### Which way it takes, and what it can do there
+
+Each meeting that is ahead or on says how it is gone into, on the Meetings page, in `cardea meetings list` and `show`, and the same over the API and MCP (`goes_in`, PANT-4299; not proven live).
+
+| Way | Hears | Speaks | Knows who says what |
+|---|---|---|---|
+| `browser`, `hosted` | yes | yes | yes |
+| `dial_in` | yes | yes | no: everybody comes over one line |
+| `feed` | yes | no | yes |
+| `this_computer` | yes | no | no |
+| `afterwards` | not there | no | yes, from the service |
+
+- **Why no other way:** `passed` lists the ways before it in the order and why each is not used: nothing is set up for it, the invitation has no phone number, it only listens, or, while the meeting runs, what came of trying it.
+- **No way in:** `way` is null and `helps` says what would give one: an invitation with a phone number, a yes to calling, a way to join by the link, or **Start a meeting** on this computer.
+- **At the door:** you get a message at once that the organiser has to let it in, one per meeting. It waits under its own name (`at_door`), for as long as `meetings.admit_wait_seconds` allows. Turned away, or at a locked meeting, you are told what the organiser has to do. It never comes back under another name or tries again after a no.
+
 A second join by hand of the same link, after somebody said no, is a new meeting: you asked for it.
 
 ### The service's own transcript
 
-Some meeting services write a transcript themselves. With an adapter for it set up and `afterwards` in the order, Cardea looks for it when it lacks words of its own (PANT-4312). **No service has an adapter yet**: Google Meet, Zoom and Teams come one by one.
+Some meeting services write a transcript themselves. With an adapter for it set up and `afterwards` in the order, Cardea looks for it when it lacks words of its own (PANT-4312). [Google Meet](#google-meets-own-transcript) has an adapter; Zoom and Teams have none yet.
 
 - **When.** From two minutes after the end of the meeting, at growing pauses (3 minutes at first, 2 hours at most), for 24 hours, also after a restart. When no way in worked, from the planned end. When the service names a longer wait, Cardea keeps to it.
-- **What.** Cardea heard the whole meeting: nothing is fetched, unless you press **Look for that transcript now**. It heard nothing: the notes are made from the service's transcript and say so. There is a marked gap: only the lines of that gap are put in. Each fetched line names its source.
-- **It is not there.** The page says why: transcription was off, there is no right to read it, the plan has none, or it was not ready within the day.
+- **What.** Cardea heard the whole meeting: nothing is fetched, unless you press **Look for that transcript now**. It heard nothing: the notes are made from the service's transcript and say so. There is a marked gap: only the lines of that gap are put in, the notes are written again (the ones there are stay until the new ones exist), and where you have [the notes sent](#the-notes-come-to-you) the new version goes out once more. Asked for beside Cardea's own words, it is kept beside them and makes no second notes. Each fetched line names its source.
+- **Only this meeting's words.** A room is often used back to back, so only what was said in this meeting's own time is taken: from its planned start, or from when Cardea was in it, at most 5 minutes early and 5 minutes late, and never into the time of another meeting Cardea knows in that room.
+  - A group that was there before and only ran over is another meeting. When nothing shows that people came for yours (a session of its own, Cardea in the room, or somebody who came in for it), nothing is taken, and the page says so. Where Cardea knows of no meeting before it, people who came up to 15 minutes early and stayed came for yours.
+  - The room was never empty between two meetings: lines count from when the first person came in for yours. Whoever comes in during the last 5 minutes is taken to come for the next one, unless Cardea was there.
+  - Somebody said no in the meeting before, and the room was never empty in between: nothing is taken, however short that meeting was.
+  - When a part was left out, the page says from when to when the lines are.
+  - In doubt nothing is taken. So a few words of yours can be missing, at the start or the end.
+  - **What cannot be told apart.** When Cardea was not in the room, it knows only who came and went. Words of others can then still get in: when somebody of the group before leaves and comes back as a new guest during your time; when that group opens the room again after your start; when a meeting before it that Cardea does not know of runs well into your time and one of its people came late; or when the next group comes in more than 5 minutes before your meeting is over. Delete the meeting here, and they are gone.
+- **It is not there.** The page says why: transcription was off, there is no right to read it, the plan has none, or it was not ready within the day. When the service gave nothing all day, it says which it was: too many requests, an error at the service, an answer Cardea does not understand, or not reached.
 - **You took it out, or it had to go by your settings** (`meetings.max_minutes`, or the planned end): only what it missed before that is fetched, and nothing that was said afterwards, also when you ask for it by hand. The same when you took over from it. It counts for every calendar entry for that room at that time.
 - **An entry that stayed out** because something else of yours was in there, or because somebody there said no (`already_there`, `kept_out`), fetches nothing of its own. While the records of another of your receptionists cannot be read, Cardea waits and looks again, for up to the day.
-- **After somebody's no,** "stop recording" or a right that was withdrawn, nothing is fetched. The same when you stopped the recording yourself, also if you started it again later: what was said in between stays out, so Cardea does not ask for that meeting at all. And the same when you forget somebody who was in it.
+- **After somebody's no,** "stop recording" or a right that was withdrawn, nothing is fetched. A no to this meeting that is written down later takes out what was fetched already, and the notes are made again without it. The same when you stopped the recording yourself, also if you started it again later: what was said in between stays out, so Cardea does not ask for that meeting at all. And the same when you forget somebody who was in it.
 - **A setup interview** is never looked for.
 - **It is text from outside:** data in every prompt, under `untrusted` on the API and MCP. The notes go to you only.
 - **Deleting the meeting deletes what was fetched.** The file at the service stays; delete it there.
@@ -837,6 +860,34 @@ cardea meetings transcript fetch studio <id>      # look for it now
 ```
 
 The link of such a meeting is kept until the transcript was found or the day after the meeting is over, and is then deleted, whatever came of the looking. When there is nothing to look for, because recording was off or was stopped, it goes at the first look.
+
+### Google Meet's own transcript
+
+`meeting_transcript.google-meet` reads the transcript Google Meet wrote, with who said what (PANT-4313; **not proven live**: it is written from Google's documentation and tested against a stand-in). It asks Google after the meeting; nothing of yours has to be reachable from outside.
+
+**Set it up.** You need Google connected for the [calendar](calendar.md#the-calendargoogle-adapter) first.
+
+1. In Google Cloud, in the project of the same client, enable "Google Meet REST API" ([API library](https://console.developers.google.com/apis/library/meet.googleapis.com)).
+2. In Cardea open **Connect your calendar**, choose **Google Calendar**, tick the receptionists, and press **Let Cardea read meeting transcripts**. Sign in with the same Google account as for the calendar.
+3. Google asks for one right: to read your meetings (`meetings.space.readonly`). Say no, and the calendar goes on as before.
+4. If the page says that one step is left, put `afterwards` into the order of Google Meet, under **Ways into your meetings**.
+
+**Does your Google plan have transcripts?** Only some paid Workspace plans do. Cardea does not know yours and does not guess: it learns it from what Google answers.
+
+- After a meeting: transcription was off there. Whoever runs a meeting turns it on in Google Meet; when there is no such button, the plan has none.
+- When you let Google write one by itself (below) and Google does not take it: Cardea says your plan does not include it, or, when Google gives no reason, that it is the plan, its administrator, or somebody else's meeting.
+- Everything else works without: the receptionist hears the meeting itself in Chrome or by phone, and [local capture](#local-capture-on-your-own-machine) works too.
+
+**Let Google write one by itself.** For a coming meeting you organise, press **Have Google write a transcript** on its page, or run `cardea meetings transcript auto studio <id> on`. It is off unless you do that, and each time waits for your yes. It needs a second right (`meetings.space.settings`), which the Google card asks for apart. Google tells everybody in the meeting. It is a setting of the room: a weekly meeting on the same link keeps it until you turn it off. Cardea says that it is off only when Google's answer says so; otherwise take it that it is still on.
+
+- **Several meetings in one room:** [only this meeting's words](#the-services-own-transcript) are taken, also when people left and opened it again during its time. When somebody came in, Cardea has from Google.
+- **Names** are the ones Google shows: a phone caller has the label Google gives, partly hidden, and somebody without a label has no name.
+- **Whose meetings.** Google shows them to whoever organised the meeting. For somebody else's, Cardea finds nothing within the day and says so.
+- **Which Google account gave the right** is not shown: Google does not name it without one more permission, and Cardea does not ask for that. Sign in with the account that organises your meetings; if transcripts are never found, stop reading them and give the right again.
+- **You changed your mind while you were at Google:** an answer that comes back after **Stop reading transcripts**, **Remove Google** or a change of the client is not stored, and the page says so. Your Google account may still list the permission.
+- **Google deletes a transcript's lines after 30 days.** Cardea looks within a day and keeps its own copy with the meeting.
+- **When something is wrong,** the meeting's page says what to do: give the right again, enable the API, or that Google was busy. Cardea asks again only within the day, at growing pauses, and waits as long as Google asks it to.
+- **Stop reading transcripts** on the Google card takes it away from every receptionist, and the calendar goes on. Google lists the permission until you press **Remove Google**: giving one up at Google would end the calendar's too.
 
 ## Joining by phone
 

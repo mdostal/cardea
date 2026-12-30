@@ -494,6 +494,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
             lines: null,
             call_id: null,
             can_ask: false,
+            can_switch: false,
           },
           untrusted: {},
         };

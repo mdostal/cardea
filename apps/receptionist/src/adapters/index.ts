@@ -47,6 +47,7 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { lookupHomepage } from './lookup/homepage.js';
 import { lookupNone } from './lookup/none.js';
+import { googleMeetTranscriptDescriptor } from './meeting-transcript/google-meet/index.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
@@ -193,6 +194,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   bookingGoogleDescriptor(),
   meetBrowserUnwired,
   meetHostedUnwired,
+  googleMeetTranscriptDescriptor(),
   slackChannelDescriptor(),
   gmailDescriptor,
   imapDescriptor,

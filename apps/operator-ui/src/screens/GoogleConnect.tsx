@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
+import { MeetTranscripts } from './MeetTranscripts';
 import { useStep, words } from './step';
 
 export const CONNECT_GOOGLE = 'Connect Google';
@@ -204,7 +205,7 @@ export function GoogleConnect({
               </label>
             ))}
           </fieldset>
-          {state.granted || state.ready ? null : (
+          {state.ready || (state.granted && !state.may_change) ? null : (
             <div className="google-consent">
               <p className="small">{state.register}</p>
               {state.redirect_uri ? <Copy text={state.redirect_uri} /> : null}
@@ -234,6 +235,15 @@ export function GoogleConnect({
             <p className="small muted">
               Removing gives the permission up at Google and takes Google away from every receptionist.
             </p>
+          ) : null}
+          {state.may_change && (state.granted || state.transcripts.read) ? (
+            <MeetTranscripts
+              state={state}
+              chosen={chosen}
+              registered={registered}
+              goTo={goTo}
+              onChanged={async () => setState(await person.google())}
+            />
           ) : null}
         </>
       ) : null}

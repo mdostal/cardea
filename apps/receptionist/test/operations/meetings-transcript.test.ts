@@ -1,9 +1,18 @@
 // PANT-4312 (s45-after) through the whole service: the adapter is added by a person, the look-up is planned when the
 // receptionist goes in, the watcher fetches it afterwards, and what strangers said comes back marked. A fake service only.
+
+import { Secret } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  googleMeetTranscriptDescriptor,
+  MEET_TRANSCRIPTS,
+  storeMeetRight,
+} from '../../src/adapters/meeting-transcript/google-meet/index.js';
+import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { watchTranscriptsOnce } from '../../src/core/meeting-transcripts.js';
 import { slug as toSlug } from '../store/fixtures.js';
+import { fakeMeet } from '../support/fake-google-meet.js';
 import { SLUG } from '../support/fake-providers.js';
 import { fakeTranscriptService, TRANSCRIPT_ADAPTER, transcriptAdapter } from '../support/fake-transcripts.js';
 import { LINK, type MeetingsHome, meetingsHome, person } from './meetings-home.js';
@@ -106,5 +115,49 @@ describe("the meeting service's own transcript, through the service (PANT-4312)"
     expect(status.body.data).toMatchObject({ state: 'objected', can_ask: false });
     expect((await service.call('meetings.transcript.fetch', { slug: SLUG, id })).status).toBe(400);
     expect(cloud.asked).toEqual([]);
+  });
+
+  it('Google writes one by itself only after a yes for that meeting, and says so when the plan has none (PANT-4313)', async () => {
+    const meet = fakeMeet();
+    const home = await meetingsHome({
+      newOrders: true,
+      adapters: [googleMeetTranscriptDescriptor({ fetchImpl: meet.fetch })],
+      kinds: { [MEET_TRANSCRIPTS]: 'afterwards' },
+    });
+    h = home;
+    const add = ['meetings', 'joiners', 'add', SLUG, MEET_TRANSCRIPTS];
+    // Without the right it is not added, and nobody is asked to type a permission.
+    const early = await home.run(add, {
+      ...person,
+      ask: async (question) => (question.includes('type "stop"') ? 'stop' : 'yes'),
+      askSecret: async () => {
+        throw new Error('nothing is typed for it');
+      },
+    });
+    expect(early.out).toContain('press "Let Cardea read meeting transcripts"');
+    expect(early.err).toContain('nothing changed');
+    const given = { clientId: '1234-example.apps.googleusercontent.com', clientSecret: Secret.of('example-secret') };
+    const backend = createLocalSecretBackend({ home: home.home, env: {} });
+    await storeMeetRight(backend, 'read', { ...given, grant: Secret.of('read-grant') });
+    await home.must(add, person);
+
+    const id = await home.hold({ platform: 'google_meet', target: { link: 'https://meet.google.com/aaa-bbbb-ccc' } });
+    const input = { slug: SLUG, id };
+    expect((await home.api('meetings.transcript.status', input)).body.data).toMatchObject({ can_switch: true });
+    // Over the API it only waits for a yes; nothing was asked of Google.
+    expect((await home.api('meetings.transcript.auto', { ...input, state: 'on' })).status).toBe(202);
+    expect(meet.asked).toEqual([]);
+
+    const auto = (on: boolean) => home.run(['meetings', 'transcript', 'auto', SLUG, id, on ? 'on' : 'off'], person);
+    // The right to change a meeting is another one.
+    expect((await auto(true)).err).toContain('may not change your Google meetings yet');
+    await storeMeetRight(backend, 'switch', { ...given, grant: Secret.of('settings-grant') });
+    const done = await auto(true);
+    expect(done.err).toBe('');
+    expect(done.out).toContain('also for later meetings there');
+    expect(meet.changes).toHaveLength(1);
+    meet.takes = () => undefined;
+    expect((await auto(true)).err).toContain('Your Google plan does not include transcripts');
+    expect((await home.audit()).map(({ reason }) => reason)).toEqual(['transcript_auto_on']);
   });
 });

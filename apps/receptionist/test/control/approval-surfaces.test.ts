@@ -206,6 +206,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "stance other than notes, or answer_to_name other than off",
         },
         {
+          "operation": "meetings.transcript.auto",
+          "when": "always",
+        },
+        {
           "operation": "meetings.yours.choose",
           "when": "busy leaves out a calendar that counts as busy now",
         },
