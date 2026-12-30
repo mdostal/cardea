@@ -591,3 +591,6 @@ tickets:
   PANT-4434:
     kind: epic
     why: "Epic ticket for faces end to end; its work is in the stories of cardea-s47-faces."
+  PANT-4559:
+    kind: fix
+    why: "cardea ui pair prints the address the running service of that home wrote down; proved by apps/receptionist/test/cli/ui-pair-address.test.ts."
