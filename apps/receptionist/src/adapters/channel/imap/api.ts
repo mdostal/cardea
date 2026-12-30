@@ -67,7 +67,11 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       or: [{ header: { references: root } }, { header: { 'in-reply-to': parent } }, { header: { 'message-id': root } }],
     });
     if (!ids.length) return [];
-    const rows = await client.fetchAll(ids, { headers: ['In-Reply-To', 'Message-ID', 'References'] }, uid);
+    const rows = await client.fetchAll(
+      ids,
+      { headers: ['In-Reply-To', 'Message-ID', 'References'], internalDate: true },
+      uid,
+    );
     return Promise.all(
       rows.map(async (row) => {
         const mail = await PostalMime.parse(row.headers ?? Buffer.alloc(0));
@@ -75,6 +79,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
           id: String(row.uid),
           threadId: hash(root),
           labelIds: [folder === s.sent ? 'SENT' : 'DRAFT'],
+          ...(row.internalDate ? { internalDate: String(new Date(row.internalDate).getTime()) } : {}),
           payload: { mimeType: 'text/plain', headers: mail.headers.map(({ key, value }) => ({ name: key, value })) },
         };
       }),

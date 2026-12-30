@@ -44,7 +44,7 @@ it.each(['cli', 'api', 'mcp'] as const)(
   async (via) => {
     const r = await rig();
     await expect(r.approve(via)).rejects.toThrow(
-      /Not sent: our message ans_\S+ on channel\.text-scripted of \w+ \d+ \w+ has no answer yet\. It stays here until they answer\./,
+      /Not sent: our message ans_\S+ on channel\.text-scripted of \w+ \d+ \w+ has no answer yet\. It stays here until they answer, or until you look at what is out and approve this there/,
     );
     expect(r.texts('t1')).toEqual(['We are, from nine.']);
     expect(await getHeldReply(r.store, r.id)).toMatchObject({

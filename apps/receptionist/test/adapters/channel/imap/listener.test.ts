@@ -126,7 +126,7 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   await expect(channel.sendHeld('held')).rejects.toThrow('mail client');
   client.sent.push('In-Reply-To: <m1@example.org>');
   await channel.poll(async () => {});
-  expect(finish).toHaveBeenCalledWith('held', true, undefined);
+  expect(finish).toHaveBeenCalledWith('held', true, undefined, undefined);
 });
 
 it('refuses outbound dispatch before opening the mailbox', async () => {

@@ -205,7 +205,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       }
       // IMAP reconciles with headers alone, so the final text may be unknown.
       const text = sent ? outgoing(sent.payload).text : undefined;
-      await ctx.mailbox.finish(item.held, !!sent, text || undefined);
+      // It counts from when it was sent, not from this look: their answer may be here already.
+      const sentAt = Number(sent?.internalDate);
+      const at = sentAt > 0 ? new Date(Math.min(sentAt, Date.now())) : undefined;
+      await ctx.mailbox.finish(item.held, !!sent, text || undefined, at);
       waiting = waiting.filter((w) => w !== item);
       await save();
       ctx.resume(item.session);

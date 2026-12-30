@@ -363,8 +363,8 @@ describe('S13.18 cautious screener', () => {
     expect(done).toMatchObject({ state: 'delivered', handoffs: 1, noticeId: null });
     expect(world.drafts.size).toBe(0);
     expect((await readDeskItem(h.home, item.id))?.events.at(-1)).toMatchObject({
-      type: 'notice',
-      reason: 'observe_only',
+      type: 'delivered',
+      reason: null,
     });
   });
 

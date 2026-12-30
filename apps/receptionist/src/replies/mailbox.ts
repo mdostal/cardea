@@ -118,7 +118,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
       await markHeldReplySent(store, id, sent.text, new Date(), { automatic: true });
       return true;
     },
-    async finish(id: string, sent: boolean, text?: string) {
+    async finish(id: string, sent: boolean, text?: string, at?: Date) {
       const now = new Date().toISOString();
       const salt = await ensureContactSalt(store);
       // The operator may have rewritten the draft. Never claim the generated text was sent.
@@ -127,7 +127,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
           sent
             ? "UPDATE held_replies SET state='sent', sent_text=?, sent_at=?,updated_at=? WHERE channel_id=? AND id=? AND state='held'"
             : "UPDATE held_replies SET state='dropped', dropped_at=?,updated_at=?,drop_reason=CASE WHEN channel_id LIKE 'channel.imap%' THEN 'imap' ELSE 'gmail' END WHERE channel_id=? AND id=? AND state='held'",
-          sent ? [text ?? null, now, now, channelId, id] : [now, now, channelId, id],
+          sent ? [text ?? null, at?.toISOString() ?? now, now, channelId, id] : [now, now, channelId, id],
         );
         if (sent && changes > 0) await recordSentReply(tx, salt, id);
         if (changes > 0) await tidyReply(tx, salt, id);
