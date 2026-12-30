@@ -811,6 +811,7 @@ checks:
     status: not_run
     date: null
     evidence: null
+    claims: [survives a crash]
     commit: null
     measurements: null
   - id: companion-call-record
