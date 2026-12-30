@@ -20,6 +20,9 @@ export const MOMENT_MS = 20_000;
 const ASKS_FOR_A_MOMENT =
   /\b(?:hold on|hang on|bear with me|(?:one|just a|give me a|wait a) (?:moment|minute|second|sec|min))\b[^?]*$/i;
 
+/** Whether they asked for a moment, wherever in the line. */
+export const asksForAMoment = (said: string): boolean => ASKS_FOR_A_MOMENT.test(said);
+
 export interface QuietWatch {
   /** The party said something: the line may be said again, and what they said may ask for a moment. */
   heard(text: string): void;
@@ -38,7 +41,7 @@ export function createQuietWatch(quiet: QuietLines | undefined, maxSilenceMs: nu
   return {
     heard(text) {
       asked = false;
-      moment = quiet !== undefined && ASKS_FOR_A_MOMENT.test(text) ? MOMENT_MS : 0;
+      moment = quiet !== undefined && asksForAMoment(text) ? MOMENT_MS : 0;
     },
     due: (silentMs) => !asked && after < maxSilenceMs && silentMs >= after + moment,
     said() {

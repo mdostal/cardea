@@ -75,7 +75,7 @@ it.each([
   const lines = [
     'Hello, my name is Riley Sample.',
     'I am calling from Example Publishing.',
-    'We have a book design project starting next month.',
+    'We have another phase of our current book design project, starting next month.',
   ];
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
     listen(receive) {

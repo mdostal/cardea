@@ -27,7 +27,7 @@ afterEach(() => {
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing, on 512 555 0177 ext. 4417.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const MESSAGE_LINE = 'Please ask them to call me back about the book project.';
 const TAKES_MESSAGE: TurnDecision = {
@@ -249,21 +249,38 @@ it('a caller who gives the details and hangs up at once has left a message all t
       expect(messages).toHaveLength(1);
       expect(messages[0].caller_name).toBe('Riley Sample');
       expect(messages[0].callback_number).toBe('512 555 0148 extension 4417');
-      expect(JSON.stringify(messages[0])).toContain('Example Publishing. They hung up after saying: Have them call me');
+      expect(JSON.stringify(messages[0])).toContain('Example Publishing. They said: Have them call me');
       expect(JSON.stringify(messages[0])).toContain('512 555 0148 extension 4417');
     },
     { says: [words], decides: [{ say: 'Thank you. Is there anything else?', action: null, facts: {} }] },
   );
 });
 
-it('a caller who only declines before hanging up has left no message (PANT-4102)', async () => {
+it('the service stops while the message is left: the words are kept (PANT-4292)', async () => {
+  await screenedToForward(
+    async ({ h, nobody, stream, stored }) => {
+      await nobody();
+      await stream.say();
+      await h.started.splice(0)[0]?.close();
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].note).toContain('The gate code has changed.');
+    },
+    { says: ['The gate code has changed.'], decides: [{ say: 'All right. What else?', action: null, facts: {} }] },
+  );
+});
+
+it('a caller who only declines a message has still left what they said before (PANT-4295)', async () => {
   await screenedToForward(
     async ({ h, nobody, stream, stored }) => {
       await nobody();
       await stream.say();
       stream.hangsUp();
-      expect((await stored(1))[0]?.outcome.kind).toBe('ended');
-      expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].note).toContain('another phase of our current book design project');
     },
     { says: ['No thanks, bye.'], decides: [{ say: 'Is there anything else?', action: null, facts: {} }] },
   );
@@ -311,12 +328,14 @@ it('with booking on, the caller is offered a time and picks one without saying a
   }
 });
 
-it('a caller who hangs up while the phone rings: it stops ringing, and no message is made up', async () => {
+it('a caller who hangs up while the phone rings: it stops ringing, and what they said is kept (PANT-4295)', async () => {
   await screenedToForward(async ({ h, operator, stream, stored }) => {
     stream.hangsUp();
     const calls = await stored(1);
-    expect(calls[0]?.outcome.kind).not.toBe('message_taken');
-    expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
+    expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+    const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].note).toContain('They were not asked to confirm this.');
     expect((await operator()).body).not.toContain('<Conference');
   });
 });

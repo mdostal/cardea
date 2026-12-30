@@ -90,6 +90,7 @@ describe('S1.114 a caller cannot start recording or change a setting', () => {
       | 'openingLine'
       | 'noteSpeaker'
       | 'noteLine'
+      | 'keptLine'
       | 'heardLine'
       | 'dueLine'
       | 'keptWords'

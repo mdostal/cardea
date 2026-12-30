@@ -45,17 +45,20 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
+import { GOODBYE_WAIT_MS, mayBeLeaving, onlyAMoment, onlyGoodbye, onlyParting, saysGoodbye } from './goodbye.js';
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
-import { createQuietWatch, type QuietLines } from './quiet.js';
-import type {
-  ActionGate,
-  Clock,
-  ConversationCounters,
-  ConversationOutcome,
-  ConversationState,
-  TargetRef,
+import { asksForAMoment, createQuietWatch, type QuietLines } from './quiet.js';
+import {
+  type ActionGate,
+  type Clock,
+  type ConversationCounters,
+  type ConversationOutcome,
+  type ConversationState,
+  type GateHold,
+  isHold,
+  type TargetRef,
 } from './types.js';
 import { withinLength } from './within-length.js';
 
@@ -123,6 +126,8 @@ export interface ScriptedLines {
   emptyReply?: string;
   /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
   emptyClose?: Partial<Record<DecisionAction['type'], string>>;
+  /** In place of a reply `groundReply` left no words of (PANT-4274); `emptyReply` when absent. The conversation goes on. */
+  ungrounded?: string;
   /** In place of a reply that was only another holding line (PANT-3537). */
   keepTalking?: string;
   /** Added to a closing line that leaves a question open without saying so (PANT-3537). */
@@ -228,6 +233,17 @@ export interface ConversationConfig {
     /** What the other party said this turn, which the history of `state` does not hold yet. */
     party: string,
   ) => string | undefined;
+  /**
+   * What the conversation ends with when the other party said goodbye, or hung up (PANT-4295). Nothing is asked of
+   * them then, by the application's hooks or by a fixed line; the reply is a goodbye. `proposed` is the action of
+   * this turn, else a message the model took earlier that still waited for one more answer, else null. Undefined
+   * leaves things as they would be without this hook.
+   */
+  onLeaving?: (
+    state: Readonly<ConversationState>,
+    how: 'goodbye' | 'hung_up',
+    proposed: DecisionAction | null,
+  ) => DecisionAction | undefined;
   /** Structured turn outcomes, without model or party text. */
   onSignal?: (signal: 'refused' | 'ask_again') => void;
   /**
@@ -237,6 +253,12 @@ export interface ConversationConfig {
    * other party said this turn, for the application to read; it is never copied into the notice.
    */
   progressNotice?: (state: Readonly<ConversationState>, party: string, early?: EarlyAsk) => string | undefined;
+  /**
+   * The application's check of the model's own words before anything else is done with them, whatever action they come
+   * with, and again when the model says a line anew (PANT-4274). It may only take text out. A hook that fails leaves the
+   * reply as it was.
+   */
+  groundReply?: (text: string, party: string) => string;
   /**
    * The application's last word on a reply that keeps the conversation going (no action), after the
    * guard and every fixed line the engine chose: for example taking out a question the application
@@ -529,6 +551,10 @@ export async function createConversation(
   /** Closing decisions asked again because something was still open (PANT-3537). */
   let notYet = 0;
   let askedBeforeMessage = false;
+  /** A message the model took that still waited for one more answer: they may leave before they give it. */
+  let waiting: DecisionAction | null = null;
+  /** What the conversation ends with once it is quiet after a goodbye (PANT-4295); anything they say takes it back. */
+  let leavesWith: DecisionAction | undefined;
   let current: ConversationOutcome | undefined;
   const quiet = createQuietWatch(cfg.quiet, limits.maxSilenceMs);
   const history: HistoryMessage[] = [];
@@ -626,9 +652,9 @@ export async function createConversation(
 
   /**
    * Validates a proposed action: forward only to a configured id, then the gate, then the same check again.
-   * `null` when the gate withheld it.
+   * `null` when the gate withheld it, a hold when it comes too early.
    */
-  const validate = (proposed: DecisionAction): DecisionAction | null => {
+  const validate = (proposed: DecisionAction): DecisionAction | GateHold | null => {
     const check = (action: DecisionAction): DecisionAction => {
       if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
       if (action.type === 'forward' && !allowed.has(action.targetId)) {
@@ -641,7 +667,7 @@ export async function createConversation(
     if (!cfg.gate) return action;
     try {
       const gated = cfg.gate(action, state());
-      return gated === null ? null : check(gated);
+      return gated === null || isHold(gated) ? gated : check(gated);
     } catch {
       return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
     }
@@ -741,8 +767,22 @@ export async function createConversation(
     return { context, seen: [...memoryParts, ...remembered, ...added], thinking };
   };
 
+  /** What a party who is leaving leaves behind, by the application's word; a hook that fails changes nothing. */
+  const leavingWith = (how: 'goodbye' | 'hung_up', proposed: DecisionAction | null): DecisionAction | undefined => {
+    try {
+      const action = cfg.onLeaving?.(state(), how, proposed);
+      return action === undefined || !ActionSchema.safeParse(action).success ? undefined : action;
+    } catch {
+      return undefined;
+    }
+  };
+
   async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
+    const moment = cfg.onLeaving !== undefined && onlyAMoment(party);
+    const leaving = cfg.onLeaving !== undefined && !asksForAMoment(party) && saysGoodbye(party);
+    /** An end the model chooses on this turn waits for the quiet too. */
+    const mayLeave = leavesWith !== undefined || (cfg.onLeaving !== undefined && mayBeLeaving(party));
 
     /** Ends the conversation with a scripted line: one reply, then the end event. */
     function* close(
@@ -772,6 +812,14 @@ export async function createConversation(
       cfg.onSignal?.('refused');
       return yield* say(lines.refusal);
     }
+
+    // Nothing is said to somebody who asked for a moment, nor to a thanks after the goodbyes.
+    if (moment || (leavesWith !== undefined && onlyParting(party))) {
+      if (moment) leavesWith = undefined;
+      history.push({ role: 'party', text: party });
+      return;
+    }
+    leavesWith = undefined;
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
     // Something worth thinking about starts the deep model now, beside the front and never before it (PANT-3537):
@@ -833,6 +881,12 @@ export async function createConversation(
         if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
         if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
       }
+      // Somebody who is leaving is not asked to say it once more.
+      const goodbye = leaving ? leavingWith('goodbye', waiting) : undefined;
+      if (goodbye) {
+        leavesWith = goodbye;
+        return yield* say(lines.emptyClose?.[goodbye.type] ?? onlyGoodbye(''));
+      }
       if (consecutiveFailures >= 2) return yield* close(lines.handoff, TAKE_MESSAGE, 'model_failure');
       askedAgain = true;
       return yield* say(failed?.noted && lines.noted ? lines.noted : lines.apology);
@@ -892,10 +946,13 @@ export async function createConversation(
 
     let decision = response.value;
     const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
-    for (const [key, value] of Object.entries(decision.facts ?? {})) {
-      if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
-      if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
-    }
+    const keepFacts = (stated: Readonly<Record<string, string>> | undefined): void => {
+      for (const [key, value] of Object.entries(stated ?? {})) {
+        if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
+        if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+      }
+    };
+    keepFacts(decision.facts);
     for (const [key, value] of Object.entries(cfg.heardFacts?.(party, state()) ?? {})) {
       if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
       if (Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
@@ -906,7 +963,7 @@ export async function createConversation(
     // 4. Validate the action, then run the guard on the whole reply before anything leaves.
     const turnOptions = new Set(cfg.allowedOptions?.(state()) ?? []);
     let invalidSelect = false;
-    let action: DecisionAction | null = null;
+    let gated: DecisionAction | GateHold | null = null;
     if (decision.action) {
       if (decision.action.type === 'select' || decision.action.type === 'booking_reschedule') {
         const { optionId } = decision.action;
@@ -916,18 +973,35 @@ export async function createConversation(
           turnOptions.has(meant) &&
           (decision.action.type === 'select' || cfg.onBookingReschedule)
         ) {
-          action = validate({ ...decision.action, optionId: meant });
+          gated = validate({ ...decision.action, optionId: meant });
         } else {
           invalidSelect = true;
-          action = null;
         }
       } else if (decision.action.type === 'send_link' && !cfg.onSendLink) {
         invalidSelect = true;
-        action = null;
       } else {
-        action = validate(decision.action);
+        gated = validate(decision.action);
       }
     }
+    let action: DecisionAction | null = null;
+    if (isHold(gated)) {
+      // Right, but too early (PANT-4292): what it said announced something that does not happen, so the application's
+      // question is said instead. The model is not asked again.
+      decision = { ...decision, say: gated.ask, action: null };
+    } else {
+      action = gated;
+    }
+    const grounded = (say: string): string => {
+      try {
+        return cfg.groundReply?.(say, party) ?? say;
+      } catch {
+        return say;
+      }
+    };
+    const proposed = decision.say;
+    decision = { ...decision, say: grounded(proposed) };
+    /** The whole reply was a sentence that may not be said: the model did not lose its words, and nobody is told so. */
+    const nothingLeft = decision.say.trim() === '' && proposed.trim() !== '';
     /** The gate withheld the proposed action: the conversation goes on without it. */
     const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
@@ -965,7 +1039,7 @@ export async function createConversation(
       (decision.action?.type === 'select' || decision.action?.type === 'booking_reschedule') &&
       action?.type === 'take_message'
     ) {
-      const ask = cfg.askBeforeForward?.(state());
+      const ask = leaving ? undefined : cfg.askBeforeForward?.(state());
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
         text = ask;
@@ -1011,13 +1085,27 @@ export async function createConversation(
 
     // A forward that was turned down is never announced in the model's words: it would promise a connection.
     if (decision.action?.type === 'forward' && action?.type === 'take_message') {
-      const ask = allowed.has(decision.action.targetId) ? cfg.askBeforeForward?.(state()) : undefined;
+      const ask = !leaving && allowed.has(decision.action.targetId) ? cfg.askBeforeForward?.(state()) : undefined;
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
         text = ask;
         action = null;
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
+      }
+    }
+
+    // They said goodbye: a goodbye is all they get, and what they left is kept (PANT-4295). A put-through or a time
+    // they chose in the same breath goes on.
+    if (leaving && action?.type !== 'forward' && action?.type !== 'select' && action?.type !== 'booking_reschedule') {
+      const done = decision.action?.type === 'select' && !invalidSelect ? decision.action : null;
+      const goodbye = leavingWith('goodbye', action?.type === 'take_message' ? action : (waiting ?? action ?? done));
+      if (goodbye) {
+        action = goodbye.type === 'select' ? { type: 'end', reason: 'completed' } : goodbye;
+        // Not the refusal, and not a connection that was announced and does not happen.
+        const unfit = text === lines.refusal || (decision.action?.type === 'forward' && text === decision.say);
+        const words = unfit || text.trim() === '' ? (lines.emptyClose?.[action.type] ?? '') : text;
+        text = withinLength(onlyGoodbye(words), limits.maxOutputCharsPerTurn);
       }
     }
 
@@ -1037,6 +1125,7 @@ export async function createConversation(
       ASKS.test(text)
     ) {
       heldQuestions += 1;
+      if (action.type === 'take_message') waiting = action;
       action = null;
       // A held reply that already asked how to reach them was the one more ask (PANT-3423).
       if (CONTACT_ASK.test(text)) askedBeforeMessage = true;
@@ -1049,7 +1138,7 @@ export async function createConversation(
         : brain !== undefined && action?.type === 'end' && action.reason === 'completed'
           ? {}
           : undefined;
-    if (parting !== undefined && !askedBeforeMessage && cfg.askBeforeMessage) {
+    if (parting !== undefined && !leaving && !askedBeforeMessage && cfg.askBeforeMessage) {
       askedBeforeMessage = true;
       let ask: string | undefined;
       try {
@@ -1062,12 +1151,18 @@ export async function createConversation(
         // An answer in the same reply stays; only the parting makes way for the question (PANT-3537).
         const answer = brain !== undefined && ownWords ? beforeParting(text) : '';
         text = answer === '' ? ask : withinLength(`${answer} ${ask}`, limits.maxOutputCharsPerTurn);
+        if (action?.type === 'take_message') waiting = action;
         action = null;
       }
     }
 
     // A fixed line or a hook's line in place of the model's: the model's thought did not reach the caller.
     if (text !== decision.say) ownWords = false;
+
+    if (action === null && nothingLeft && ownWords && lines.ungrounded !== undefined) {
+      text = lines.ungrounded;
+      ownWords = false;
+    }
 
     // Never two holding lines running, and never the same one twice (PANT-3537).
     if (action === null && holding && ownWords) {
@@ -1130,7 +1225,7 @@ export async function createConversation(
         const breach = charge(result);
         if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
         rewrite = decisionSchema.parse(withoutBlankFacts(result.value));
-        rewrite = { ...rewrite, say: withinLength(rewrite.say, limits.maxOutputCharsPerTurn) };
+        rewrite = { ...rewrite, say: grounded(withinLength(rewrite.say, limits.maxOutputCharsPerTurn)) };
       } catch {
         if (signal.aborted) return;
         counters.modelFailures += 1;
@@ -1176,6 +1271,13 @@ export async function createConversation(
       if (stop) return yield* close(stop.line, stop.action, 'guard', failed);
     }
 
+    // A goodbye is only heard, never known: the end waits for the quiet after it (`tick`).
+    if (mayLeave && (action?.type === 'end' || action?.type === 'take_message')) {
+      if (action.type === 'take_message') waiting = action;
+      leavesWith = action;
+      action = null;
+    }
+
     // 6. One reply; when an action ends the session, the end event names it.
     counters.outputChars += text.length;
     history.push({ role: 'party', text: party }, { role: 'assistant', text });
@@ -1191,7 +1293,7 @@ export async function createConversation(
       };
       if (ownWords) brain.apply(spoken.thought, { ...now, reply: text, offered: thinking?.offered });
       // Notes are the code's to start, so a reply that was replaced does not lose them.
-      if (!action) brain.prepare(now);
+      if (!action && !leavesWith) brain.prepare(now);
     }
     if (action) finish(action, 'decision');
     yield event;
@@ -1226,6 +1328,12 @@ export async function createConversation(
     const now = cfg.clock.now();
     // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
     const idle = activeTurns === 0 && !held;
+    if (leavesWith && idle && quiet.counted(now - lastActivity) >= GOODBYE_WAIT_MS) {
+      // Our goodbye was said: nothing is said again.
+      finish(leavingWith('goodbye', leavesWith) ?? leavesWith, 'decision', undefined, '');
+      session.abort();
+      return undefined;
+    }
     const silentMs = quiet.counted(now - lastActivity);
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
@@ -1247,7 +1355,7 @@ export async function createConversation(
   };
 
   const quietLine = (): string | undefined => {
-    if (current || held || activeTurns > 0 || !cfg.quiet) return undefined;
+    if (current || held || activeTurns > 0 || leavesWith || !cfg.quiet) return undefined;
     if (!quiet.due(cfg.clock.now() - lastActivity)) return undefined;
     const line = cfg.quiet.line(state());
     quiet.said();
@@ -1272,6 +1380,7 @@ export async function createConversation(
 
   const hold = (next: boolean): void => {
     held = next;
+    leavesWith = undefined;
     lastActivity = cfg.clock.now();
   };
 
@@ -1279,6 +1388,7 @@ export async function createConversation(
     if ('party' in line) checkTurn(line.party);
     if (current) return undefined;
     lastActivity = cfg.clock.now();
+    leavesWith = undefined;
     if ('said' in line) {
       if (line.said.length > 0) history.push({ role: 'assistant', text: line.said });
       return undefined;
@@ -1331,7 +1441,12 @@ export async function createConversation(
   };
 
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
-    const outcome = finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
+    const outcome = finish(
+      cause === 'caller_ended'
+        ? (leavingWith('hung_up', leavesWith ?? waiting) ?? { type: 'end', reason: 'caller_request' })
+        : TAKE_MESSAGE,
+      cause,
+    );
     session.abort();
     return outcome;
   };

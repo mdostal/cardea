@@ -21,7 +21,8 @@ export interface MessageFields {
 export const MESSAGE_CAPS = Object.freeze({
   callerName: DECISION_CAPS.messageField,
   reason: DECISION_CAPS.messageField,
-  note: DECISION_CAPS.messageNote,
+  /** What the receptionist noted, and beside it the caller's own words (PANT-4295). */
+  note: 2000,
   callbackNumber: 40,
 });
 

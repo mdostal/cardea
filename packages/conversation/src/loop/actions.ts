@@ -31,7 +31,8 @@ export const DECISION_CAPS = Object.freeze({
  * instructions, and `callbackNumber` is never dialled.
  */
 export type DecisionAction =
-  | { type: 'forward'; targetId: string }
+  /** `urgent`: the model's own word that it cannot wait. It never says who may be put through. */
+  | { type: 'forward'; targetId: string; urgent?: boolean }
   | { type: 'select'; optionId: string }
   | { type: 'booking_reschedule'; optionId: string }
   | { type: 'send_link' }
@@ -91,11 +92,16 @@ export interface TurnDecision {
 
 const capped = (max: number) => z.string().max(max);
 
+/** What `urgent` on a put-through means, for every model that is asked for it (PANT-4292). */
+export const URGENT_MEANS =
+  'true when something is broken, somebody is hurt or in danger, money or data is being lost now, or it must be settled within hours; otherwise false.';
+
 /** The strict schema for `DecisionAction`. */
 export const ActionSchema: z.ZodType<DecisionAction> = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('forward'),
     targetId: z.string().regex(/^[a-z0-9-]{1,32}$/),
+    urgent: z.boolean().optional().meta({ description: URGENT_MEANS }),
   }),
   z.strictObject({
     type: z.literal('select'),

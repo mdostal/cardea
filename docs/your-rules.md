@@ -28,6 +28,10 @@ These are read in code as each call starts (`screening/through.ts`). A call carr
 - **Always through** (`house_rules.always_through`): a listed caller is put through to the first target without the screening questions, but only when the line vouches for the number (`carrier_attested` or `verified`), because a caller id can be faked. A number the line only claims gets the usual screening. Never wins when a caller is on both lists. This holds for every choice of `handover.through` except `nobody`. The rules tell the model to forward; the forward itself goes the usual way (your phone, or a signed-in browser first when `handover.ring` says so).
 - **Urgent** (`house_rules.urgent_signs`, `house_rules.urgent_hours`): the signs go into the rules. Code works out from the booking time zone whether the call is inside the urgent hours. Inside them, a caller who shows a sign is put through at once, unless `handover.through` is `always_list` or `nobody`. Outside them, or with nobody to put through, the receptionist takes a message whose note starts with `URGENT:`. An unknown time zone counts as outside. Whether a caller shows a sign is the model's call; the hours are not.
 
+## Questions before a put-through
+
+`house_rules.questions_first_project`, `_job`, `_partner` and `_other` say how many real questions somebody with that kind of enquiry answers before they are put through or booked. The default is 2 for a new project and 0, which means no waiting, for the rest. It applies to receptionists that existed before as well. What counts and who is not held up is in [screening.md](screening.md#a-real-talk-before-the-put-through).
+
 ## After a seller or partner call
 
 `sellers.handling` picks one path, so one call files one contact and holds at most one email:
@@ -72,6 +76,8 @@ Nothing applies without a yes. Each suggestion is a `settings.set` key and value
 | `house_rules.never_through.add` / `.remove` | empty | no |
 | `house_rules.urgent_signs.add` / `.remove` | three general signs | no |
 | `house_rules.urgent_hours` | `08:00-20:00` | no |
+| `house_rules.questions_first_project` | `2` | no |
+| `house_rules.questions_first_job` / `_partner` / `_other` | `0` | no |
 | `house_rules.delivery` | `now` | no |
 | `house_rules.delivery_score` | `70` | no |
 

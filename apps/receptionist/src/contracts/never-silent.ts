@@ -28,7 +28,8 @@ export function closingWords(
   outcome: { readonly finalLine?: string; readonly action: { readonly type: string } } | undefined,
   farewell: string = NEVER_SILENT_LINES.farewell,
 ): string[] {
-  if (outcome?.finalLine !== undefined) return [outcome.finalLine];
+  // Empty: the goodbye was said already.
+  if (outcome?.finalLine !== undefined) return outcome.finalLine === '' ? [] : [outcome.finalLine];
   return outcome?.action.type === 'forward' ? [] : [farewell];
 }
 

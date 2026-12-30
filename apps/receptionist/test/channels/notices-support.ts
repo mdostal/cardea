@@ -26,6 +26,10 @@ export function noticesOver(h: Awaited<ReturnType<typeof channelsHome>>, summary
       summaryReads.push(messageId);
       return summaryText;
     },
+    async callSummary(_name, callId) {
+      summaryReads.push(callId);
+      return summaryText;
+    },
     operatorUrl: () => 'http://127.0.0.1:4100/',
     warn: (fields, message) => warnings.push({ fields, message }),
   });
@@ -45,5 +49,14 @@ export function noticesOver(h: Awaited<ReturnType<typeof channelsHome>>, summary
         turns: 6,
       },
     });
-  return { bus, dispatcher, warnings, summaryReads, messageTaken };
+  /** A phone call that was put through and that nobody took, as the call host ends it. */
+  const notTaken = (sessionId = 'call-0003') =>
+    bus.publish({
+      scopeId: 'studio',
+      sessionId,
+      channel: { id: 'channel.phone-example', kind: 'live' },
+      type: 'session.ended',
+      data: { outcome: 'ended', why: 'completed', endedBy: 'forward_result', durationMs: 42_000, turns: 3 },
+    });
+  return { notTaken, bus, dispatcher, warnings, summaryReads, messageTaken };
 }

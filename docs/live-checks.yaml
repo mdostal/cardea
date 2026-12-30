@@ -1119,6 +1119,21 @@ checks:
     evidence: null
     claims:
       - helper programs on Windows
+  - id: real-talk-on-a-call
+    tickets: [PANT-4292, PANT-4295, PANT-4274]
+    where: docs/screening.md; apps/receptionist/test/channels/real-talk.test.ts (scripted model only)
+    title: A project caller on a real phone line is asked about their work first
+    criterion: >-
+      On a real call, once with a turn-by-turn model and once with a live voice, a caller who wants help with their
+      processes is asked two fitting questions, hears one short idea and is put through; when nobody takes it the push
+      and the notice arrive and the summary starts with who, what about and the answers. A second caller says goodbye
+      and hangs up: they are asked nothing more, and the message has the number they called from. A third says "one
+      moment, bye" to somebody in the room and then goes on: the line stays silent, and the call goes on with them.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - real talk before you do
   - id: meeting-notes-to-operator
     tickets: [PANT-4251]
     where: docs/meetings.md (The notes come to you); apps/receptionist/test/meetings/notes-to.test.ts, test/calls/long-notes.test.ts (stand-ins only)

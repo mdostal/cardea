@@ -9,7 +9,8 @@
 //     --seconds 60            how long each part measures, 5 to 90 (default 50)
 //     --work <folder>         where the throwaway installs and the results go; on the disk the homes are on
 //                             (default: cardea-load-test in the cache folder of this account)
-//     --chrome <path>         the Chrome or Chromium for the meeting parts
+//     --chrome <path>         the Chrome or Chromium for the meeting parts (default: the one `cardea setup chrome` put
+//                             into a Cardea home of this account, then one on the PATH)
 //
 // It works from any built program folder, on Linux, without root. It runs real `cardea start` processes of that
 // folder on homes it makes itself, on ports the system hands out. The phone company, the listening, the text model
@@ -19,10 +20,11 @@
 // limits of scripts/load/limits.mjs. What it starts runs at normal processor and disk priority, or the figures would
 // be too kind; what makes the live install win is that stop, and that the system is told to end the test's processes
 // first when memory runs out (oom_score_adj). Exit codes: 0 done, 1 failed, 2 refused, 3 stopped by itself, 130 Ctrl-C.
-import { accessSync, constants, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findChrome, homesOf } from './load/chrome.mjs';
 import { claim, endAll, onlyOne, Refused, startOwn, workFolder } from './load/claim.mjs';
 import { percentile, STAND_IN_MS, soundOf, table } from './load/figures.mjs';
 import { bareEnv, CALLS_PER_INSTALL, CLI, ROOT, SLUG, startInstall, tail } from './load/install.mjs';
@@ -84,21 +86,6 @@ function options(args) {
       'Name the install that answers real calls with --live-home <path>, or say --no-live-home when there is none on this machine.',
     );
   return chosen;
-}
-
-function findChrome(given) {
-  const names = ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser'];
-  const files = given
-    ? [given]
-    : (process.env.PATH ?? '').split(delimiter).flatMap((dir) => names.map((name) => join(dir, name)));
-  return files.find((file) => {
-    try {
-      accessSync(file, constants.X_OK);
-      return true;
-    } catch {
-      return false;
-    }
-  });
 }
 
 if (process.platform !== 'linux') refuse('The load test reads /proc and works on Linux only.');
@@ -420,7 +407,16 @@ async function partOf(part) {
     halt(problem, 3);
     return unlessHalted(halted);
   }
-  const chrome = part.meetings ? findChrome(opts.chrome) : undefined;
+  const chrome = part.meetings
+    ? findChrome({
+        given: opts.chrome,
+        homes: [
+          ...(opts.liveHome === undefined ? [] : [opts.liveHome]),
+          ...homesOf(process.env.XDG_CONFIG_HOME || join(homedir(), '.config')),
+        ],
+        path: process.env.PATH,
+      })
+    : undefined;
   if (part.meetings && !chrome)
     return { name: part.name, not_run: 'no Chrome or Chromium was found; name one with --chrome' };
   const calls = part.calls ?? 0;

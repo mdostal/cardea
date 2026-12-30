@@ -2,7 +2,7 @@
 // working, and dispose resolves only after it ends.
 import { describe, expect, it } from 'vitest';
 import { FakeRelayClient, settle } from '../../support/fake-relay.js';
-import { createScriptedConversation, scriptedModel } from '../../support/scripted-conversation.js';
+import { createScriptedConversation, type FakeModel, scriptedModel } from '../../support/scripted-conversation.js';
 import { CONTACT, rig } from './helpers.js';
 
 describe('carrier speech drain', () => {
@@ -42,5 +42,25 @@ describe('carrier speech drain', () => {
     relay.hangUp();
     await disposing;
     expect(disposed).toBe(true);
+  });
+});
+
+describe('what they said when the line closed (PANT-4295)', () => {
+  it('a turn that waited for the one before, and words still being said, are handed on once', async () => {
+    // A model that never answers: the second turn waits, and the third is not finished.
+    const stuck: FakeModel = () => new Promise(() => {});
+    const { call } = rig();
+    const { relay, conversation } = await call(stuck);
+    const last: string[] = [];
+    (conversation as { lastWords?: (text: string) => void }).lastWords = (text) => void last.push(text);
+    relay.say('Hello, I call about the van.');
+    await settle();
+    relay.say('It is ready.');
+    relay.say('Tell Robin the gate', { last: false });
+    await settle();
+    relay.hangUp();
+    await settle();
+    expect(conversation.turns).toHaveLength(1);
+    expect(last).toEqual(['It is ready.', 'Tell Robin the gate']);
   });
 });

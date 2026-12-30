@@ -40,7 +40,8 @@ export function onePagerKindOf(states: CallTurnStates | undefined): HeardKind | 
   return undefined;
 }
 
-const NOTE_EMAIL = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>]+?)>?[.,;]?\s*(?:\n|$)/i;
+/** At the start of the note or of a line in it; the caller's own words may follow (PANT-4295). */
+const NOTE_EMAIL = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>]+?)>?[.,;]?(?=\s|$)/i;
 
 /** The address in a taken message's note (`Email: <address>`), lower-cased, or undefined. */
 export function emailFromNote(note: string | undefined): string | undefined {

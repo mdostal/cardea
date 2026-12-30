@@ -9,6 +9,7 @@
 // throws is logged without any text and changes nothing. Text written back to a notice is never a
 // command; nothing here reads it.
 import type { StoredBooking } from '../booking/store.js';
+import { missedKindOf } from '../calls/missed.js';
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
 
 /** The longest summary a notice carries, in characters (code points). */
@@ -36,6 +37,8 @@ export interface NoticeDeps {
   includeSummary(slug: string): Promise<boolean>;
   /** The stored summary of a taken message; read only when the summary is on. */
   summary?(slug: string, messageId: string): Promise<string | undefined>;
+  /** The stored summary of a call; read only for a put-through nobody took, when the summary is on (PANT-4292). */
+  callSummary?(slug: string, callId: string): Promise<string | undefined>;
   /** The operator UI's address, for the link. */
   operatorUrl?(): string | undefined;
   /** Receives failures; never given anything a party wrote. */
@@ -51,9 +54,16 @@ export interface NoticeDispatcher {
   close(): void;
 }
 
+export type NoticeKind = 'message_taken' | 'not_taken' | 'needs_attention';
+
+/** Whether they were put through and nobody took it, with or without a message left afterwards. */
+const nobodyTookIt = (event: Extract<ConversationEvent, { type: 'session.ended' }>): boolean =>
+  event.data.why === 'forward_failed' || missedKindOf(event) === 'forward_failed';
+
 /** What a notice is about, from one `session.ended` event; undefined when it needs no notice. */
-export function noticeKind(event: ConversationEvent): 'message_taken' | 'needs_attention' | undefined {
+export function noticeKind(event: ConversationEvent): NoticeKind | undefined {
   if (event.type !== 'session.ended') return undefined;
+  if (missedKindOf(event) === 'forward_failed') return 'not_taken';
   if (event.data.outcome === 'message_taken') return 'message_taken';
   const why = event.data.why;
   if (why !== undefined && (ATTENTION.has(why) || why.startsWith('limit_') || why.startsWith('guard_')))
@@ -70,16 +80,36 @@ export function plainSummary(text: string): string {
 }
 
 export function noticeText(
-  kind: 'message_taken' | 'needs_attention',
+  kind: NoticeKind,
   event: ConversationEvent,
   link: string | undefined,
   summary: string | undefined,
 ): string {
-  const what = kind === 'message_taken' ? 'A message was taken' : 'A conversation needs your attention';
+  const after = event.type === 'session.ended' && nobodyTookIt(event);
+  const what = {
+    message_taken: after ? 'Nobody took a call that was put through, and a message was taken' : 'A message was taken',
+    not_taken: 'Nobody took a call that was put through, and no message was left',
+    needs_attention: 'A conversation needs your attention',
+  }[kind];
   const lines = [`${what} on ${event.channel.id} at ${event.at}.`];
   if (link !== undefined) lines.push(link);
   if (summary !== undefined && summary !== '') lines.push(`Summary: ${plainSummary(summary)}`);
   return lines.join('\n');
+}
+
+/**
+ * Reads what a call stored, waiting a moment for it: the end of a conversation is told just before its record is
+ * written. Undefined when it is still not there.
+ */
+export async function onceStored<T>(
+  read: () => Promise<T | undefined>,
+  { tries = 20, everyMs = 250 }: { tries?: number; everyMs?: number } = {},
+): Promise<T | undefined> {
+  for (let left = tries; ; left -= 1) {
+    const found = await read();
+    if (found !== undefined || left <= 1) return found;
+    await new Promise((resolve) => setTimeout(resolve, everyMs).unref?.());
+  }
 }
 
 export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
@@ -112,7 +142,7 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     return settledJob.finally(() => void pending.delete(settledJob));
   };
 
-  const send = async (event: ConversationEvent, kind: 'message_taken' | 'needs_attention'): Promise<void> => {
+  const send = async (event: ConversationEvent, kind: NoticeKind): Promise<void> => {
     const slug = event.scopeId;
     const targets = targetsOf(slug);
     if (targets.length === 0) return;
@@ -121,13 +151,18 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     try {
       if (messageId !== undefined && deps.summary !== undefined && (await deps.includeSummary(slug))) {
         summary = await deps.summary(slug, messageId);
+      } else if (kind === 'not_taken' && deps.callSummary !== undefined && (await deps.includeSummary(slug))) {
+        summary = await deps.callSummary(slug, event.sessionId);
       }
     } catch (error) {
       deps.warn({ receptionist: slug, channel: event.channel.id, error }, 'notice summary could not be read');
     }
     const base = deps.operatorUrl?.();
     // The operator UI's own pages: the messages list, or the call when it was stored.
-    const callId = event.type === 'session.ended' ? event.data.callId : undefined;
+    const callId =
+      event.type === 'session.ended'
+        ? (event.data.callId ?? (kind === 'not_taken' ? event.sessionId : undefined))
+        : undefined;
     const link =
       base === undefined
         ? undefined

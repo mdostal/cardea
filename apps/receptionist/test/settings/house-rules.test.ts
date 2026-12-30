@@ -21,6 +21,10 @@ describe('PANT-3530 house rules', () => {
       never_through: [],
       urgent_signs: ['It is urgent or an emergency', 'Something is down or broken right now', 'A deadline is today'],
       urgent_hours: '08:00-20:00',
+      questions_first_project: 2,
+      questions_first_job: 0,
+      questions_first_partner: 0,
+      questions_first_other: 0,
       delivery: 'now',
       delivery_score: 70,
     });
@@ -56,6 +60,7 @@ describe('PANT-3530 house rules', () => {
       'house_rules.never_through.remove',
       'house_rules.urgent_signs.add',
       'house_rules.urgent_hours',
+      'house_rules.questions_first_project',
       'house_rules.delivery',
       'house_rules.delivery_score',
     ])
@@ -73,6 +78,8 @@ describe('PANT-3530 house rules', () => {
       ['house_rules.urgent_hours', '8-20'],
       ['house_rules.delivery', 'weekly'],
       ['house_rules.delivery_score', '101'],
+      ['house_rules.questions_first_project', '6'],
+      ['house_rules.questions_first_other', 'two'],
     ])
       expect((await h.run(['settings', 'set', 'studio', key as string, value as string])).code, value).toBe(1);
     expect(await snapshot(h)).toEqual(before);
@@ -86,6 +93,8 @@ describe('PANT-3530 house rules', () => {
     await set('house_rules.urgent_hours', '07:30-22:00');
     await set('house_rules.delivery', 'above_score');
     await set('house_rules.delivery_score', '80');
+    await set('house_rules.questions_first_project', '0');
+    await set('house_rules.questions_first_job', '3');
     const rules = houseRulesOf((await h.stored('studio')).document as object);
     expect(rules).toMatchObject({
       prices_from_knowledge: false,
@@ -94,6 +103,8 @@ describe('PANT-3530 house rules', () => {
       urgent_hours: '07:30-22:00',
       delivery: 'above_score',
       delivery_score: 80,
+      questions_first_project: 0,
+      questions_first_job: 3,
     });
     expect(rules.urgent_signs).toContain('The site is down');
     const shown = (await h.run(['settings', 'show', 'studio'])).out;
