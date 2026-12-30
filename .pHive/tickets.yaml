@@ -567,6 +567,9 @@ tickets:
   PANT-4305:
     kind: decision
     why: "The epic of s45 (several ways into a meeting): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4304:
+    kind: fix
+    why: "An update of the shared program folder starts again only the homes that were running before it; proved by apps/receptionist/test/update/two-homes.test.ts."
   PANT-4273:
     kind: decision
     why: "The epic of s43 (the right path for each call): so far a plan only; each behaviour has a story and a ticket of its own. The plan of s44 came with it."

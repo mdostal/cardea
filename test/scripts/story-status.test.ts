@@ -107,11 +107,14 @@ describe('story-status', () => {
     write(repo, 'notes.md', 'a fix\n');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'fix(PANT-4): a fix');
+    // A docs commit only plans it.
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'docs(PANT-6): a plan');
 
     const result = run(repo);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('PANT-3 has merged but has no story file');
     expect(result.stderr).toContain('PANT-4 has merged but has no story file');
+    expect(result.stderr).not.toContain('PANT-6');
 
     write(
       repo,

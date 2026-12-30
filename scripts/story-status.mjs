@@ -66,7 +66,8 @@ export function mergedTickets(root) {
   for (const subject of log.stdout.split('\n')) {
     const pr = subject.match(/^Merge pull request #\d+ from [^/\s]+\/(\S+)/);
     if (pr) for (const [, n] of pr[1].matchAll(/pant-(\d+)(?!\d)/gi)) merged.add(`PANT-${n}`);
-    const scope = subject.match(/^[a-z]+\(([^)]*)\)!?:/);
+    // A docs commit may only plan the ticket it names.
+    const scope = subject.match(/^(?!docs\()[a-z]+\(([^)]*)\)!?:/);
     if (scope) for (const [, n] of scope[1].matchAll(/PANT-(\d+)(?!\d)/g)) merged.add(`PANT-${n}`);
   }
   const branch = spawnSync('git', ['-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD'], { encoding: 'utf8' });
