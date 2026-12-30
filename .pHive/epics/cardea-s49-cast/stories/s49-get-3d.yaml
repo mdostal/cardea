@@ -1,0 +1,26 @@
+id: s49-get-3d
+epic: cardea-s49-cast
+title: "Fetch the 3D version of a look"
+status: pending
+part_of: PANT-4580
+complexity: medium
+methodology: bdd
+depends_on: ["s49-choose-cast"]
+needs_first:
+- "the operator's yes to publishing the 3D files; it cannot be taken back"
+- "at least one finished 3D file"
+description: "One press fetches the 3D file of a shipped look, from the release page it belongs to. It is not part of the install and is kept in a folder of its own, not inside the character."
+acceptance_criteria:
+- "Given no press, then no request for a 3D file leaves the computer, whatever look is chosen."
+- "Given 'Get 3D', then the size is said before, progress during, and it can be stopped."
+- "Given the file, then size and SHA-256 must match the list inside the signed release; else it is deleted and 2D stays."
+- "Given the release page passes the request on to its file store, then one such step is followed, over https and only to the hosts in that list; any other is refused."
+- "Given a restore or a move, then the file is not in the backup; 2D is used and the page offers to fetch it again."
+- "Given no internet, a stop or a full disk, then 2D stays, nothing half is left, and the page says what to do."
+- "Given a file that is here, then it works offline, survives an update that did not change it, and can be removed."
+- "Given files that are not published, then the button is not there and nothing speaks of them, of a price or of a plan."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

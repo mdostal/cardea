@@ -1,0 +1,24 @@
+id: s49-ship
+epic: cardea-s49-cast
+title: "The ten in the box"
+status: pending
+part_of: PANT-4580
+complexity: medium
+methodology: bdd
+depends_on: ["s49-check", "s49-bg-defaults"]
+needs_first:
+- "the ten finished 2D characters, made in Flayr; they may come a few at a time"
+- "the operator's yes to the list and to CC0"
+description: "The finished 2D characters become part of the program, under fixed ids beside `default`, with licence, credits and record. They are read from the program and never copied into an install's library. No code here makes or changes a picture."
+acceptance_criteria:
+- "Given each shipped character, then the check for publishing passes: every look, all layers, an adult age, CC0, and a record with date, tools, findings and decision."
+- "Given a new install without internet, then every shipped character works as still and in 2D."
+- "Given the finished release archive, then it is at most 8 MB larger than without them and holds each file once; today what lies in `src` ships a second time in `dist`, and the copy step leaves WebP out."
+- "Given an install from that archive, not the source folder, then every shipped character can be shown."
+- "Given a version that does not hold a chosen character (withdrawn, rolled back, restored on an older one), then the Doorway is shown, the page names the reason, and the choice comes back with the character."
+- "Given listening, thinking, speaking, pleased and goodbye, then each of them was looked at moving, at 1280 and 320 wide, on the standard background and on the lightest and darkest one, and the result is in the pull request."
+- "Given fewer than ten are ready, then those are shipped and shown, and nothing speaks of missing ones."
+- "Given CLAUDE.md, docs/character-format.md and the credits, then they say that ten made elsewhere ship with the core, how they were made, and that Cardea itself still makes none."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.

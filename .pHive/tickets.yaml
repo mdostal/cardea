@@ -603,3 +603,9 @@ tickets:
   PANT-4228:
     kind: chore
     why: "The list of test suites for the test policy, in .vulcan/settings.yaml; no behaviour of Cardea."
+  PANT-4580:
+    kind: epic
+    why: "Epic ticket for the ten characters that ship with Cardea; so far a plan only, its work is in the stories of cardea-s49-cast."
+  PANT-4582:
+    kind: epic
+    why: "Ticket for a background per assistant; so far a plan only, its work is in the s49-bg stories of cardea-s49-cast."

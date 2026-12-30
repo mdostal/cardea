@@ -1,0 +1,25 @@
+id: s49-bg-assistant
+epic: cardea-s49-cast
+title: "A background for each assistant"
+status: pending
+part_of: PANT-4582
+complexity: medium
+methodology: bdd
+depends_on: ["s47-frame"]
+description: "The background becomes a setting of the assistant, not of the character in the library. This story alone makes the operation and its storage; s47-frame draws, s47-choose shows. Until s47-choose is there, the choice stands on the assistant's page of today."
+acceptance_criteria:
+- "Given two assistants with the same face, then each has its own background, and changing one leaves the other."
+- "Given a new assistant, then it has the standard; the backgrounds a character brings are offered as choices and never taken by themselves."
+- "Given an update, then the background each assistant shows at that moment is written down once as its own choice, also when it came from the character file, and its picture is the same before and after."
+- "Given a background that shipped, or one a person has approved, then choosing it needs no approval, applies from the next session, and can be undone; any other asks."
+- "Given the background part of `character.place`, then it is gone from the page and still works for scripts, with its approval, for the assistants that wear the character; docs say what to use instead."
+- "Given a token that reaches only some receptionists, then it can set the background of their assistants only."
+- "Given the page, Talk and the meeting's camera, then all show the same background, drawn by the same code."
+- "Given the chosen background is gone, then the standard is drawn and the page says so; a meeting never fails for it."
+- "Given the backup of one receptionist, or a move of the whole install, then look and background come back with it."
+- "Given the command line, the API or MCP, then the same operation sets it."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.
