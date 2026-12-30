@@ -47,6 +47,8 @@ export interface Resumed {
   /** The call its words so far are in; undefined when it was still at the door. */
   continues?: string;
   silenced?: Silenced;
+  /** It only listened at some time in this meeting (PANT-4301). */
+  listened?: true;
 }
 
 /**
@@ -152,8 +154,8 @@ export async function goesOn(
   facts: {
     now: number;
     rejoins: boolean;
-    /** How many minutes it may stay in this meeting. */
-    stays(tx: Store, meetingId: string): Promise<number>;
+    /** How many minutes it may stay in this meeting; `listened`: it only listened there at some time. */
+    stays(tx: Store, meetingId: string, listened: boolean): Promise<number>;
     calls: ReadonlyMap<string, string>;
   },
 ): Promise<Resumed | undefined> {
@@ -162,12 +164,13 @@ export async function goesOn(
     leaving: string | null;
     silenced: Silenced | null;
     restarts: number;
-  }>('select purpose, leaving, silenced, restarts from meeting_runs where meeting_id = ?', [meeting.id]);
+    listened: number;
+  }>('select purpose, leaving, silenced, restarts, listened from meeting_runs where meeting_id = ?', [meeting.id]);
   if (
     run === undefined ||
     target === undefined ||
     !facts.rejoins ||
-    facts.now >= plannedEnd(meeting, await facts.stays(tx, meeting.id)) ||
+    facts.now >= plannedEnd(meeting, await facts.stays(tx, meeting.id, Number(run.listened) === 1)) ||
     // Whoever has a reason for it to be gone keeps it: only a dropped connection was nobody's wish.
     (run.leaving !== null && run.leaving !== 'lost') ||
     run.silenced === 'caller' ||
@@ -193,5 +196,6 @@ export async function goesOn(
     purpose: run.purpose,
     ...(continues === undefined ? {} : { continues }),
     ...(run.silenced === null ? {} : { silenced: run.silenced }),
+    ...(Number(run.listened) === 1 ? { listened: true as const } : {}),
   };
 }

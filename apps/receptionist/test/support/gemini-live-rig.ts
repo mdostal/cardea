@@ -83,6 +83,8 @@ export interface LiveRig {
   now(): number;
   /** Moves the fake clock in steps of `STEP_MS`, letting due work run after each. */
   advance(ms: number): Promise<void>;
+  /** Lets a long quiet time go by in one step. */
+  wait(ms: number): void;
 }
 
 export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
@@ -187,6 +189,7 @@ export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
     events,
     ttsLines,
     now: () => time.clock.now(),
+    wait: (ms) => time.elapse(ms),
     async advance(ms) {
       await settle();
       for (let gone = 0; gone < ms; gone += STEP_MS) {

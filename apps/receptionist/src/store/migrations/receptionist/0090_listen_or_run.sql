@@ -2,6 +2,8 @@
 -- `meeting_stance` is the choice made on one meeting (`meetings.stance`): how Cardea is there, and whether it answers
 -- its name while it only listens. A null column takes the calendar's choice, then the receptionist's. Deleting the
 -- meeting deletes the row.
+-- `meeting_runs.listened`: it only listened at some time in this meeting, and so stays by those leave rules to the end,
+-- also after a restart.
 -- `call_gaps` takes a third reason, `not_heard`: Cardea was in the meeting and no word reached it. SQLite cannot
 -- change a check in place, so the table is written again with the same rows.
 -- Forward-only: never edit this file after it ships; add the next number instead. (0086 to 0089 are kept for others.)
@@ -11,6 +13,8 @@ create table meeting_stance (
   answer_to_name integer check (answer_to_name in (0, 1)),
   updated_at text not null
 ) strict;
+
+alter table meeting_runs add column listened integer not null default 0 check (listened in (0, 1));
 
 create table call_gaps_next (
   call_id text not null references calls (id) on delete cascade,

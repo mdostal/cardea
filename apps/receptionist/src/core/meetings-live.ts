@@ -66,6 +66,7 @@ import {
   endRun,
   type LiveTranscript,
   noteRunLeaving,
+  noteRunListened,
   type RunPurpose,
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -379,7 +380,7 @@ interface Entering {
   notes?: boolean;
   feedback?: string;
   /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
-  again?: Pick<Resumed, 'continues' | 'silenced'>;
+  again?: Pick<Resumed, 'continues' | 'silenced' | 'listened'>;
   /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
   maxMinutes?: number;
 }
@@ -846,11 +847,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     await beginRun(store, {
       meetingId: id,
       purpose: intake !== undefined ? 'interview' : notes === true ? 'notes' : 'conversation',
+      listened: justNotes(),
       at: new Date(clock.now()).toISOString(),
     });
     // Once it has only listened here it stays by those rules to the end: told to take part after an hour, it does not
     // find that the hour of a guest was over long ago.
-    let listened = justNotes();
+    let listened = justNotes() || again?.listened === true;
     const stays = (): number => maxMinutes ?? staysFor(document, listened);
     const covering =
       intake === undefined &&
@@ -1321,6 +1323,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           const covers = presence !== undefined && next.stance === chosen.stance;
           chosen = next;
           if (justNotes()) {
+            if (!listened)
+              void noteRunListened(store, id, new Date(clock.now()).toISOString()).catch((error: unknown) =>
+                warn(error, 'that it only listens now could not be written'),
+              );
             listened = true;
             // Nobody is stood in for either: the cover waiting to start, or hosting, is over (s19-ask-first).
             asking?.listenOnly();
@@ -1800,7 +1806,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const resumed = again === undefined ? {} : { again, notes: again.purpose === 'notes' };
       if (meeting.origin === 'operator') {
         // Joined by hand: it has no invitation, and its time runs from when it was asked for.
-        const until = plannedEnd(meeting, staysFor(from.document, await onlyNotes(from.store, from.settings, id)));
+        const until = plannedEnd(
+          meeting,
+          staysFor(from.document, again?.listened === true || (await onlyNotes(from.store, from.settings, id))),
+        );
         const left = Math.max(1, Math.ceil((until - clock.now()) / MINUTE));
         const way = { platform, ...target };
         await enter(slug, from, { id, source: sourceOf(way), target: way, maxMinutes: left, ...resumed });
@@ -1927,7 +1936,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             const { document } = await readSettings(store);
             const settings = meetingsOf(document);
             const rejoins = settings.rejoin_seconds > 0;
-            const stays = async (db: Store, id: string) => staysFor(document, await onlyNotes(db, settings, id));
+            const stays = async (db: Store, id: string, listened: boolean) =>
+              staysFor(document, listened || (await onlyNotes(db, settings, id)));
             const again: Resumed[] = [];
             const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
               async (tx, meeting, target) => {

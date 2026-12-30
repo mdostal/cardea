@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { MeetingHearingSample } from '../../src/contracts/meeting.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
 import { MEETING_AUDIO_REJOIN_LINE, meetingBackLine } from '../../src/meetings/behaviour/lines.js';
+import { createMeetingNetworkingStore } from '../../src/meetings/networking/store.js';
 import { fakeLlm, notesAnswer } from '../calls/support.js';
 import { CHAT } from '../channels/harness.js';
 import { newProbe, textChannel } from '../channels/support.js';
@@ -12,6 +13,7 @@ import { person } from '../operations/meetings-home.js';
 import { invite } from '../support/calendar-double.js';
 import { SLUG } from '../support/fake-providers.js';
 import { type BehaviourHome, behaviourHome, type MeetingOptions, talk } from './behaviour-rig.js';
+import { kill } from './kill.js';
 import { type CalendarHome, calendarHome } from './service-rig.js';
 import { MINUTE } from './store-rig.js';
 
@@ -136,6 +138,50 @@ describe('the choice of one meeting (PANT-4301)', () => {
     await home.pass(20 * MINUTE);
     expect((await home.states())[0]?.[0]).toBe('in_meeting');
   }, 60_000);
+
+  it('that it has listened here is known after a restart too: it stays', async () => {
+    const home = await inMeeting({ settings: { 'meetings.stance': 'notes' } });
+    home.media().people(2);
+    const id = await home.meetingId();
+    expect(await chosen(home, { id, stance: 'meeting' })).toEqual({ waited: true, error: undefined });
+    await home.pass(MINUTE);
+    const listened = () =>
+      home.withStore((_meetings, store) => store.get('select purpose, listened from meeting_runs'));
+    expect(await listened()).toEqual({ purpose: 'conversation', listened: 1 });
+    await kill(home);
+    await home.open();
+    await expect.poll(() => home.link.joinCalls).toBe(2);
+    await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+    expect(await listened()).toEqual({ purpose: 'conversation', listened: 1 });
+    home.media().people(2);
+    for (let i = 0; i < 7; i += 1) await home.pass(10 * MINUTE);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+  }, 60_000);
+
+  for (const stance of ['notes', 'meeting'] as const)
+    it(`${stance}: asked for introductions in the chat, it ${stance === 'notes' ? 'asks the owner first' : 'posts its own'}`, async () => {
+      const home = await behaviourHome({
+        settings: {
+          'meetings.stance': stance,
+          'meetings.networking.intro_text': 'Hi all, I run a small example studio.',
+          'meetings.networking.intro_post': 'auto',
+        },
+      });
+      open.push(home);
+      const posted: string[] = [];
+      home.link.textExtras = () => ({ sendChat: async (line) => void posted.push(line) });
+      await home.arrive();
+      const id = await home.meetingId();
+      await home.withStore((_meetings, store) =>
+        createMeetingNetworkingStore(store, home.clock.now).setMode(id, 'networking'),
+      );
+      await home.say("Let's go around and introduce ourselves.", 'Avery Example');
+      const rooms = () => home.withStore((_meetings, store) => createMeetingNetworkingStore(store).rooms(id));
+      await expect
+        .poll(async () => (await rooms()).map(({ outcome }) => outcome))
+        .toEqual([stance === 'notes' ? 'asked' : 'posted']);
+      expect(posted).toEqual(stance === 'notes' ? [] : ['Hi all, I run a small example studio.']);
+    });
 
   for (const listens of [false, true])
     it(`${listens ? 'told to only listen, it does not start' : 'left alone, it starts'} to cover for the owner`, async () => {
