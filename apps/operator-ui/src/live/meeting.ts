@@ -18,6 +18,8 @@ export interface LiveMeeting {
    * `hearing_restored`, a move to another room, or the end. It never replaces the state.
    */
   deaf?: string;
+  /** When that was told (PANT-4301). */
+  deafAt?: string;
   /**
    * The internal assistant sitting in stopped listening (`listening_stopped`, s18-sit-in), and why; told on top
    * of the state, and kept for the rest of the meeting.
@@ -50,10 +52,10 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
     if (type !== 'meeting.state' || !id || typeof data.state !== 'string') continue;
     if (HEARING.includes(data.state)) {
       if (current?.id !== id || current.over) continue;
-      const { deaf: _was, ...rest } = current;
+      const { deaf: _was, deafAt: _at, ...rest } = current;
       current =
         data.state === 'hearing_lost'
-          ? { ...rest, deaf: typeof data.reason === 'string' ? data.reason : 'unknown' }
+          ? { ...rest, deaf: typeof data.reason === 'string' ? data.reason : 'unknown', deafAt: event.at }
           : rest;
       continue;
     }
@@ -69,7 +71,7 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
     // Still deaf in the same room; a new room, or the end, starts over.
     const kept =
       current?.id === id && current.deaf !== undefined && !over && !NEW_ROOM.includes(data.state)
-        ? { deaf: current.deaf }
+        ? { deaf: current.deaf, ...(current.deafAt === undefined ? {} : { deafAt: current.deafAt }) }
         : {};
     const stopped = current?.id === id && current.stopped !== undefined && !over ? { stopped: current.stopped } : {};
     current = { id, state: data.state, over, ...reason, ...kept, ...stopped };

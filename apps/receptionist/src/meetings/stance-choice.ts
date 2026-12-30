@@ -1,0 +1,114 @@
+// Which way it is in one meeting, and who chose that (PANT-4301): listen only, take part, run the meeting or decide.
+// The meeting's own choice comes first, then its calendar's, then the receptionist's (`meetings.stance`). Between the
+// last two stands "just take notes", said when it was sent there: a meeting of "Take notes in my meetings", or a join
+// by hand with --notes. This is the one module that reads and writes `meeting_stance` and `calendar_stance`. They hold
+// no word of any meeting; a calendar's id is often an address, so it stays out of logs and audit rows.
+import type { Store } from '../store/sqlite.js';
+import { STANCE_SETTINGS, type StanceSetting } from './behaviour/stance.js';
+
+export { STANCE_SETTINGS };
+
+/** What was chosen for one meeting or one calendar; a part left out follows what comes after it. */
+export interface StanceChoice {
+  stance?: StanceSetting;
+  /** Only listening: whether it answers when it is spoken to by name. */
+  answersToName?: boolean;
+}
+
+export type StanceFrom = 'meeting' | 'calendar' | 'notes' | 'receptionist';
+
+export interface EffectiveStance {
+  stance: StanceSetting;
+  stanceFrom: StanceFrom;
+  answersToName: boolean;
+  answersFrom: Exclude<StanceFrom, 'notes'>;
+}
+
+export type StanceOwner = { meetingId: string } | { calendar: string };
+
+const placeOf = (owner: StanceOwner) =>
+  'meetingId' in owner
+    ? { table: 'meeting_stance', key: 'meeting_id', id: owner.meetingId }
+    : { table: 'calendar_stance', key: 'calendar', id: owner.calendar };
+
+interface Row {
+  stance: StanceSetting | null;
+  answer_to_name: number | null;
+}
+
+const choiceOf = (row: Row | undefined): StanceChoice => ({
+  ...(row?.stance == null ? {} : { stance: row.stance }),
+  ...(row?.answer_to_name == null ? {} : { answersToName: Number(row.answer_to_name) === 1 }),
+});
+
+export async function readStanceChoice(db: Pick<Store, 'get'>, owner: StanceOwner): Promise<StanceChoice> {
+  const { table, key, id } = placeOf(owner);
+  return choiceOf(await db.get<Row>(`select stance, answer_to_name from ${table} where ${key} = ?`, [id]));
+}
+
+/** Stores a choice; an empty one deletes the row, so what comes after it holds again. */
+export async function writeStanceChoice(tx: Store, owner: StanceOwner, choice: StanceChoice, now: number) {
+  const { table, key, id } = placeOf(owner);
+  if (choice.stance === undefined && choice.answersToName === undefined) {
+    await tx.run(`delete from ${table} where ${key} = ?`, [id]);
+    return;
+  }
+  await tx.run(
+    `insert into ${table} (${key}, stance, answer_to_name, updated_at) values (?, ?, ?, ?)
+       on conflict (${key}) do update set stance = excluded.stance, answer_to_name = excluded.answer_to_name,
+         updated_at = excluded.updated_at`,
+    [
+      id,
+      choice.stance ?? null,
+      choice.answersToName === undefined ? null : Number(choice.answersToName),
+      new Date(now).toISOString(),
+    ],
+  );
+}
+
+/** It is sent there just to take notes: one of the operator's own meetings, or a running one joined with --notes. */
+export async function sentForNotes(db: Pick<Store, 'get'>, meetingId: string): Promise<boolean> {
+  const row = await db.get(
+    `select 1 as found from meeting_notes_for where meeting_id = ?1
+       union all select 1 from meeting_runs where meeting_id = ?1 and purpose = 'notes' limit 1`,
+    [meetingId],
+  );
+  return row !== undefined;
+}
+
+/** The operator's calendar a stored meeting was read from; undefined for any other meeting. */
+async function calendarOf(db: Pick<Store, 'get'>, meetingId: string): Promise<string | undefined> {
+  const row = await db.get<{ calendar: string }>(
+    `select calendar from meeting_notes_for where meeting_id = ?1
+       union all select calendar from meeting_sent_for where meeting_id = ?1 and withdrawn = 0 and calendar is not null
+       limit 1`,
+    [meetingId],
+  );
+  return row?.calendar;
+}
+
+/** How it is in a meeting, or in any meeting when none is named. `notes`: it was sent there just to take notes. */
+export async function effectiveStance(
+  db: Pick<Store, 'get'>,
+  role: { stance: StanceSetting; answer_to_name: boolean },
+  meeting?: { id: string; notes: boolean },
+): Promise<EffectiveStance> {
+  const calendar = meeting === undefined ? undefined : await calendarOf(db, meeting.id);
+  const own = meeting === undefined ? {} : await readStanceChoice(db, { meetingId: meeting.id });
+  const theirs = calendar === undefined ? {} : await readStanceChoice(db, { calendar });
+  const [stance, stanceFrom]: [StanceSetting, StanceFrom] =
+    own.stance !== undefined
+      ? [own.stance, 'meeting']
+      : theirs.stance !== undefined
+        ? [theirs.stance, 'calendar']
+        : meeting?.notes === true
+          ? ['notes', 'notes']
+          : [role.stance, 'receptionist'];
+  const [answersToName, answersFrom]: [boolean, EffectiveStance['answersFrom']] =
+    own.answersToName !== undefined
+      ? [own.answersToName, 'meeting']
+      : theirs.answersToName !== undefined
+        ? [theirs.answersToName, 'calendar']
+        : [role.answer_to_name, 'receptionist'];
+  return { stance, stanceFrom, answersToName, answersFrom };
+}

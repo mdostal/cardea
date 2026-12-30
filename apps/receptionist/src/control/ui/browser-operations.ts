@@ -191,6 +191,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',
   'meetings.cover.status': 'run',
+  'meetings.stance': 'run',
+  'meetings.stance.status': 'run',
   // Cover for me, ask first (s19-ask-first): the ask's buttons in the live view, and late or wait on the card.
   'meetings.cover.reply': 'run',
   'meetings.cover.say': 'run',

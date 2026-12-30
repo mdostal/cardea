@@ -23,6 +23,14 @@ import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
 import { allowLastCall, lastCallAllowed } from '../meetings/phone-line.js';
 import {
+  effectiveStance,
+  readStanceChoice,
+  type StanceChoice,
+  type StanceOwner,
+  sentForNotes,
+  writeStanceChoice,
+} from '../meetings/stance-choice.js';
+import {
   createMeetingStore,
   MEETING_STORE_STATES,
   type MeetingStore,
@@ -41,14 +49,16 @@ import type {
   ChangeBy,
   JoinerSettings,
   MeetingActionResult,
+  MeetingStanceView,
   MeetingSyncResult,
   MeetingsServices,
   SettingsChangeResult,
 } from '../operations/types.js';
-import { meetingsOf } from '../settings/schema.js';
+import { type MeetingSettings, meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { type ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
@@ -209,6 +219,26 @@ export async function joinerDoctorFindings(
 }
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
+
+/** How it is for whom the choice was asked, and where each part comes from (PANT-4301). */
+async function stanceView(
+  db: Store,
+  role: Pick<MeetingSettings, 'stance' | 'answer_to_name'>,
+  owner: StanceOwner | undefined,
+): Promise<MeetingStanceView> {
+  if (owner === undefined) return effectiveStance(db, role);
+  if ('meetingId' in owner) {
+    const { meetingId: id } = owner;
+    return { id, ...(await effectiveStance(db, role, { id, notes: await sentForNotes(db, id) })) };
+  }
+  const own = await readStanceChoice(db, owner);
+  const usual = await effectiveStance(db, role);
+  return {
+    ...usual,
+    ...(own.stance === undefined ? {} : { stance: own.stance, stanceFrom: 'calendar' as const }),
+    ...(own.answersToName === undefined ? {} : { answersToName: own.answersToName, answersFrom: 'calendar' as const }),
+  };
+}
 
 /** The states in which a meeting's mode can be set: before it, and while it runs. */
 const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
@@ -553,6 +583,63 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             );
             return { ok: true as const, cover, changed: true };
           });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async stance(home, slug, { owner, stance, answersToName }, by) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          if ('meetingId' in owner) {
+            const meeting = await found(createMeetingStore(store, now), slug, owner.meetingId);
+            if (!MODE_STATES.includes(meeting.state)) {
+              throw new MeetingRefusal(
+                `Only for a coming or running meeting can you choose how it is there; this one is ${meeting.state}.`,
+              );
+            }
+            if (stance === 'screen' && ['joining', 'in_meeting'].includes(meeting.state)) {
+              throw new MeetingRefusal('Screening can only be chosen before the meeting; this one is running.');
+            }
+          }
+          const role = meetingsOf((await readSettings(store)).document);
+          return store.transaction(async (tx) => {
+            const was = await readStanceChoice(tx, owner);
+            const next: StanceChoice = { ...was };
+            if (stance === 'unset') delete next.stance;
+            else if (stance !== undefined) next.stance = stance;
+            if (answersToName === 'unset') delete next.answersToName;
+            else if (answersToName !== undefined) next.answersToName = answersToName === 'on';
+            const changed = next.stance !== was.stance || next.answersToName !== was.answersToName;
+            if (changed) {
+              await writeStanceChoice(tx, owner, next, now());
+              // The running service reads it again within seconds. An audit row never names a calendar, whose id is
+              // often an address: a choice for one is a row about the receptionist itself.
+              const subject = 'meetingId' in owner ? owner.meetingId : store.receptionistId;
+              const audit = (action: Parameters<typeof auditMeeting>[2]) =>
+                auditMeeting(tx, store.receptionistId, action, subject, by);
+              if (stance !== undefined) await audit(`stance_${stance}`);
+              if (answersToName !== undefined) await audit(`answers_name_${answersToName}`);
+            }
+            return { ok: true as const, view: await stanceView(tx, role, owner), changed };
+          });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async stanceStatus(home, slug, owner) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          if (owner !== undefined && 'meetingId' in owner) {
+            await found(createMeetingStore(store, now), slug, owner.meetingId);
+          }
+          const role = meetingsOf((await readSettings(store)).document);
+          return { ok: true as const, view: await stanceView(store, role, owner) };
         });
       } catch (error) {
         if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };

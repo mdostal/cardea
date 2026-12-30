@@ -37,6 +37,31 @@ export function cleanText(value: unknown, max: number): string | undefined {
   return [...text].slice(0, max).join('').trim();
 }
 
+const NUMBER = '(?:call[- ]?back|phone|telephone|contact|return)(?: (?:phone|contact|telephone))? (?:number|details?)';
+/** "Callback number: not said.", "No phone number was given.", "They did not leave a callback number." */
+const NO_NUMBER = [
+  new RegExp(
+    `\\b${NUMBER}\\b[\\s:=(-]*(?:(?:was|were|is|are|has been)\\s+)?(?:not (?:been )?(?:said|given|provided|stated|left|known|available|mentioned|specified)|unknown|none|missing|n/?a)\\b`,
+    'i',
+  ),
+  new RegExp(`\\b(?:no|without an?) ${NUMBER}\\b(?! (?:on|in|at|for) )`, 'i'),
+  new RegExp(
+    `\\b(?:did not|didn['’]t|has not|hasn['’]t|have not|haven['’]t) (?:say|said|give|given|leave|left|provide|provided|state|stated|mention|mentioned)\\b[^.;!?]{0,20}\\b${NUMBER}\\b`,
+    'i',
+  ),
+];
+
+/**
+ * A text a model wrote about a call, without the part that says there is no number to call back on. The model is never
+ * told the number the call came from (D157), so it says that also of a message that has one.
+ */
+export function withoutNoNumber(text: string): string {
+  return (text.match(/[^.;!?\n]+(?:[.;!?\n]+|$)/g) ?? [])
+    .filter((part) => !NO_NUMBER.some((says) => says.test(part)))
+    .join('')
+    .trim();
+}
+
 /** E.164 when the text is a valid number; otherwise the cleaned, capped text. Never dialled. */
 export function cleanCallbackNumber(value: unknown): string | undefined {
   const text = cleanText(value, MESSAGE_CAPS.callbackNumber);

@@ -174,14 +174,18 @@ export function mediaBridge(
   /** Ends the wait for the line being played; `played` when the carrier says that it was. */
   let completed: ((played?: boolean) => void) | undefined;
   let sequence = 0;
+  /** Parts of replies that wait or play, and parts of lines said whole. */
   let queued = 0;
-  /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
-  let held = false;
+  let wholes = 0;
+  /** What is playing, or about to. */
+  let playing: 'reply' | 'whole' | undefined;
+  /** Lines said whole now, which nobody can talk over: the opening, or one the meeting gave it. */
+  let held = 0;
   /**
    * Set while that line is handed over: its parts, and how many of them the carrier played to their end. A reply to
    * somebody who speaks meanwhile waits behind the line and is no part of it.
    */
-  let whole: { parts: number; played: number } | undefined;
+  let whole: { parts: number; played: number; stands?: () => boolean } | undefined;
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -199,17 +203,22 @@ export function mediaBridge(
     socket.close(1011);
   };
   const play = (part: string) => {
-    if (++queued > 32) return fail();
     const turn = generation;
     const line = whole;
-    if (line) line.parts++;
-    const signal = AbortSignal.any([controller.signal, cut.signal]);
-    const live = () => turn === generation && socket.isOpen();
+    if (line) {
+      line.parts++;
+      wholes++;
+    } else queued++;
+    if (queued + wholes > 32) return fail();
+    // A cut ends the replies and never a line said whole.
+    const signal = line ? controller.signal : AbortSignal.any([controller.signal, cut.signal]);
+    const live = () => socket.isOpen() && (line !== undefined || turn === generation);
     const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
     synthesis = audio.then((one) => one?.done);
     playback = playback
       .then(async () => {
-        if (!live()) return;
+        if (!live() || line?.stands?.() === false) return;
+        playing = line ? 'whole' : 'reply';
         let sent = 0;
         let held: Buffer[] = [];
         const send = () => {
@@ -221,11 +230,11 @@ export function mediaBridge(
             heardAt = undefined;
           }
           speaking = true;
-          if (sent === 0) heard.push({ text: part, from: Date.now(), ms: 0 });
+          if (sent === 0 && !line) heard.push({ text: part, from: Date.now(), ms: 0 });
           sent += spoken.length;
           // Eight bytes are a millisecond of the line.
-          const playing = heard.at(-1);
-          if (playing) playing.ms = sent / 8;
+          const saying = line ? undefined : heard.at(-1);
+          if (saying) saying.ms = sent / 8;
           const bytes = spokenOnLine(bed, spoken);
           for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         };
@@ -253,10 +262,12 @@ export function mediaBridge(
           };
           socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
         });
-        if (turn === generation) queued--;
       })
       .catch(fail)
       .finally(() => {
+        if (line) wholes--;
+        else if (turn === generation) queued--;
+        playing = undefined;
         speaking = false;
         bedUntil = 0;
       });
@@ -272,20 +283,25 @@ export function mediaBridge(
       })
       .filter(Boolean)
       .join(' ');
-  const listener = speech.listen((voicePrompt, last, quiet) => {
-    if (closing || !voicePrompt.trim()) return;
-    const cuts = typeof interruptible === 'function' ? interruptible(voicePrompt) : interruptible;
-    if (cuts && !held && queued > 0) {
-      generation++;
-      queued = 0;
-      cut.abort();
-      cut = new AbortController();
+  /** Drops the reply being said and those that wait; a line said whole, playing or waiting, stays. */
+  const cutOff = () => {
+    if (queued === 0) return;
+    generation++;
+    queued = 0;
+    cut.abort();
+    cut = new AbortController();
+    if (playing !== 'whole') {
       socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
       tap?.cleared();
       completed?.();
-      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
-      heard = [];
     }
+    deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
+    heard = [];
+  };
+  const listener = speech.listen((voicePrompt, last, quiet) => {
+    if (closing || !voicePrompt.trim()) return;
+    const cuts = typeof interruptible === 'function' ? interruptible(voicePrompt) : interruptible;
+    if (cuts && held === 0) cutOff();
     if (last) {
       heardAt = Date.now();
       answeredAt = undefined;
@@ -390,13 +406,16 @@ export function mediaBridge(
       socket.close(1000);
     },
     roomSound: startBed,
+    /** Stops the replies, also while a line said whole plays or waits; that one is still heard (PANT-4301). */
+    cut: cutOff,
     /**
      * Runs `say` and waits until what it said has been heard whole. False when the call ended first, when a part made
-     * no sound, or when the carrier did not say that it was played.
+     * no sound, or when the carrier did not say that it was played. `stands` is asked right before each part: told no,
+     * the rest is not said.
      */
-    async sayWhole(say: () => void): Promise<boolean> {
-      held = true;
-      const line = { parts: 0, played: 0 };
+    async sayWhole(say: () => void, stands?: () => boolean): Promise<boolean> {
+      held++;
+      const line = { parts: 0, played: 0, ...(stands === undefined ? {} : { stands }) };
       try {
         whole = line;
         try {
@@ -407,7 +426,7 @@ export function mediaBridge(
         await playback;
         return line.parts > 0 && line.played === line.parts && !closing && socket.isOpen();
       } finally {
-        held = false;
+        held--;
       }
     },
     frame(text: string) {

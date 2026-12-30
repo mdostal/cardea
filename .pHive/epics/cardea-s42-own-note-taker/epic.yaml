@@ -69,3 +69,8 @@ stories:
   title: "Into Zoom as a guest, in Cardea's own browser"
   complexity: high
   depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
+- id: s42-listen-or-run
+  ticket: PANT-4301
+  title: "Listen only, take part or run the meeting, and hearing nobody"
+  complexity: high
+  depends_on: ["s42-nothing-lost", "s42-stay"]

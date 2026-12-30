@@ -1103,6 +1103,19 @@ export type MeetingCompanionResult = ({ ok: true; changed: boolean } & MeetingCo
 /** The switch of one meeting (`meetings.companion.status`), or why there is none, in fixed text. */
 export type MeetingCompanionStatusResult = ({ ok: true } & MeetingCompanionView) | Refused;
 
+/** A choice of how it is in a meeting (PANT-4301): `unset` follows what comes after it again. */
+export interface MeetingStanceChange {
+  owner: import('../meetings/stance-choice.js').StanceOwner;
+  stance?: import('../meetings/behaviour/stance.js').StanceSetting | 'unset';
+  answersToName?: 'on' | 'off' | 'unset';
+}
+
+/** How it is in a meeting, and who chose it; `id` is the meeting asked for. */
+export type MeetingStanceView = import('../meetings/stance-choice.js').EffectiveStance & { id?: string };
+
+/** The choice that holds after `meetings.stance`, or why it was not made, in fixed text. */
+export type MeetingStanceResult = { ok: true; view: MeetingStanceView; changed: boolean } | Refused;
+
 /** One meeting's own cover setting as it is asked for (s19): `unset` follows the role again. */
 export interface MeetingCoverChange {
   id: string;
@@ -1270,6 +1283,14 @@ export interface MeetingsServices {
   ): Promise<MeetingCompanionResult>;
   /** Whether the internal assistant sits in on one meeting, and where that comes from (s18-sit-in). */
   companionStatus(home: HomePath, slug: Slug, meeting: { id: string }): Promise<MeetingCompanionStatusResult>;
+  /** Chooses how it is in one meeting, or in the meetings of one of the operator's calendars (PANT-4301). */
+  stance(home: HomePath, slug: Slug, change: MeetingStanceChange, by: ChangeBy): Promise<MeetingStanceResult>;
+  /** How it is in a meeting, a calendar's meetings or any other, and who chose that. */
+  stanceStatus(
+    home: HomePath,
+    slug: Slug,
+    owner?: import('../meetings/stance-choice.js').StanceOwner,
+  ): Promise<{ ok: true; view: MeetingStanceView } | Refused>;
   /** Gives one meeting its own cover mode or N, or puts it back on the role's (s19). */
   cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
   /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */

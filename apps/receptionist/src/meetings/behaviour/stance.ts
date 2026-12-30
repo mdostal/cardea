@@ -45,7 +45,8 @@ export interface StanceKeeper {
 }
 
 export function createStanceKeeper(deps: {
-  setting: StanceSetting;
+  /** Asked each time: the operator may choose another one while the meeting runs (PANT-4301). */
+  setting: () => StanceSetting;
   organises: boolean;
   /** How many people besides the receptionist the invitation names. */
   invited: number | undefined;
@@ -59,7 +60,7 @@ export function createStanceKeeper(deps: {
     now() {
       const others = present();
       // Before anybody came, the invitation says who is expected.
-      return decideStance(deps.setting, {
+      return decideStance(deps.setting(), {
         organises: deps.organises,
         others: others === undefined || others === 0 ? deps.invited : others,
       });

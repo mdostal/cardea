@@ -4570,6 +4570,209 @@
     }
   },
   {
+    "name": "meetings.stance",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "calendar": {
+          "type": "string",
+          "pattern": "^[^\\s/?#]{1,254}$"
+        },
+        "stance": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "host",
+            "meeting",
+            "screen",
+            "notes",
+            "unset"
+          ]
+        },
+        "answer_to_name": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "unset"
+          ]
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "meeting": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "stance": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "host",
+                "meeting",
+                "screen",
+                "notes"
+              ]
+            },
+            "stance_from": {
+              "type": "string",
+              "enum": [
+                "meeting",
+                "calendar",
+                "notes",
+                "receptionist"
+              ]
+            },
+            "answer_to_name": {
+              "type": "boolean"
+            },
+            "answer_to_name_from": {
+              "type": "string",
+              "enum": [
+                "meeting",
+                "calendar",
+                "receptionist"
+              ]
+            }
+          },
+          "required": [
+            "stance",
+            "stance_from",
+            "answer_to_name",
+            "answer_to_name_from"
+          ],
+          "additionalProperties": false
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "meeting",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.stance.status",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "calendar": {
+          "type": "string",
+          "pattern": "^[^\\s/?#]{1,254}$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "meeting": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "stance": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "host",
+                "meeting",
+                "screen",
+                "notes"
+              ]
+            },
+            "stance_from": {
+              "type": "string",
+              "enum": [
+                "meeting",
+                "calendar",
+                "notes",
+                "receptionist"
+              ]
+            },
+            "answer_to_name": {
+              "type": "boolean"
+            },
+            "answer_to_name_from": {
+              "type": "string",
+              "enum": [
+                "meeting",
+                "calendar",
+                "receptionist"
+              ]
+            }
+          },
+          "required": [
+            "stance",
+            "stance_from",
+            "answer_to_name",
+            "answer_to_name_from"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "meeting"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "meetings.start",
     "surfaces": {
       "cli": true,

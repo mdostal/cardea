@@ -202,6 +202,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },
         {
+          "operation": "meetings.stance",
+          "when": "stance other than notes, or answer_to_name other than off",
+        },
+        {
           "operation": "meetings.yours.choose",
           "when": "busy leaves out a calendar that counts as busy now",
         },
@@ -327,7 +331,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.{allowed,notes,allowed_countries},order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>",
+          "when": "response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.{allowed,notes,allowed_countries},order,max_minutes,max_joins_per_day,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.stance=<all but notes> | meetings.answer_to_name=true | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>",
         },
         {
           "operation": "settings.wizard",
