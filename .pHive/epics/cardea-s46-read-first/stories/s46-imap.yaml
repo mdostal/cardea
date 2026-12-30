@@ -1,7 +1,7 @@
 id: s46-imap
 epic: cardea-s46-read-first
 title: "Other mailboxes read by address"
-status: pending
+status: done
 ticket: PANT-4342
 complexity: medium
 methodology: bdd
@@ -16,3 +16,7 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/adapters/channel/imap/search.test.ts
+- apps/receptionist/test/adapters/channel/imap/listener.test.ts
+- apps/receptionist/test/outgoing/mailboxes.test.ts

@@ -1,4 +1,4 @@
-// Reading the operator's mailboxes by address before something is sent (s46-gmail, D180): what they wrote to a person by
+// Reading the operator's mailboxes by address before something is sent (s46-gmail, s46-imap, D180): what they wrote to a person by
 // hand, in any thread, counts as much as what Cardea sent. The running service has the connections and puts each one's
 // search in here; every other process sees what the last search left in the files (`mail_seen`) and that it is no fresh
 // look. A search is bounded: ten seconds for all of them together, a few addresses, a few mails each. A live answer and
@@ -10,7 +10,7 @@ import { readSettings } from '../settings/service.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { emailsIn } from './emails.js';
-import type { MailFound, MailSearch } from './found-mail.js';
+import { gapFolder, type MailFound, type MailGap, type MailSearch, MailUnreadError } from './found-mail.js';
 import type { InstallFile, Person } from './person.js';
 import { addressIds, threadKey } from './record.js';
 
@@ -32,7 +32,7 @@ interface Served {
   readonly store: ReceptionistStore;
   readonly search: MailSearch;
   /** Of the people whose search failed: how often, and when it is tried again. */
-  readonly pauses: Map<string, { times: number; until: number }>;
+  readonly pauses: Map<string, { times: number; until: number; why?: string }>;
   /** Searches under way, for those who may share one. */
   readonly running: Map<string, Promise<void>>;
 }
@@ -76,8 +76,7 @@ export async function sweep(store: Store, now: number): Promise<void> {
   await store.run('delete from mail_looks where at < ?', before);
 }
 
-const isGmail = (channelId: string) => /^channel\.gmail(:|$)/.test(channelId);
-export const isMail = (channelId: string) => isGmail(channelId) || /^channel\.imap(:|$)/.test(channelId);
+export const isMail = (channelId: string) => /^channel\.(gmail|imap)(:|$)/.test(channelId);
 const BY_HAND = /^channel\.(linkedin-paste|dm-bridge)(:|$)/;
 
 /** Something no search covers. A mark names it by `name`: the same gap with newer mail in it is another one. */
@@ -90,23 +89,45 @@ export interface Gap {
 export interface MailRead {
   /** Mailboxes that should have been read and were not: nothing goes out. */
   readonly failed: readonly string[];
+  /** What a failed one said about it and what to do, where it did, a clause each. */
+  readonly why: ReadonlyMap<string, string>;
   /** Those that this process has no connection to: the service will read them. */
   readonly away: readonly string[];
   /** What no search covers, a sentence each: a yes may be given with that shown, a setting never sends. */
   readonly gaps: readonly Gap[];
 }
 
-export const MAIL_FAILED = (channelIds: readonly string[]) =>
-  `Not sent: ${channelIds.join(' and ')} could not be read just now, so it is not known what was last said to this person by mail. Nothing goes out to them until it can be. Look at the connection under Channels, then try again.`;
+const LOOK = 'Look at the connection under Channels, then try again.';
+export const MAIL_FAILED = (channelIds: readonly string[], why?: ReadonlyMap<string, string>) => {
+  const said = [...new Set(channelIds.flatMap((channelId) => why?.get(channelId) ?? LOOK))];
+  return `Not sent: ${channelIds.join(' and ')} could not be read just now, so it is not known what was last said to this person by mail. Nothing goes out to them until it can be. ${said.join(' ')}`;
+};
+const SLOW = (channelId: string) =>
+  `${channelId} did not answer in time. Try again in a minute; if it stays so, look at the connection under Channels.`;
+/** What was wrong and what the operator can do about it, in words of ours. */
+function troubleOf(channelId: string, error: unknown): string | undefined {
+  if (!(error instanceof MailUnreadError)) return undefined;
+  if (error.trouble === 'sign_in')
+    return `The mail server of ${channelId} refused the sign-in. Enter the app password again under Channels, then try again.`;
+  if (error.trouble === 'connections')
+    return `The mail server of ${channelId} allows no further connection just now: Cardea needs two at the same time. Close another mail program that uses this mailbox, or ask your mail provider for more connections, then try again.`;
+  return `${channelId} has no folder "${error.folder ?? ''}". Set the exact name of the folder in the settings of this connection under Channels, then try again.`;
+}
 
-const GAP_CONNECTION = (channelId: string) =>
-  `Other mail with this person in ${channelId} was not read: only what Cardea itself heard and sent there is known, not what you wrote by hand.`;
 const GAP_MAIL =
   'Other mail with this person was not read: only what Cardea itself heard and sent is known, not what you wrote by hand in another thread.';
 const GAP_ADDRESS =
   'This person has a mail address that was not searched, so other mail with them may exist that nobody read.';
 const GAP_UNCLEAR = (channelId: string) =>
   `In ${channelId} there is mail with this person that Cardea cannot tell apart, so a newer one may exist that was not read.`;
+const GAP_SAID: Readonly<Record<Exclude<MailGap, `folder:${string}`>, (channelId: string) => string>> = {
+  folders: (channelId) =>
+    `Not every folder of ${channelId} could be searched, so mail with this person may lie in one that was not read.`,
+  spelling: (channelId) =>
+    `In ${channelId} mail with this person may stand under their address with other dots or a tag, which this mail server cannot be asked for.`,
+};
+const GAP_FOLDERS = (channelId: string, names: readonly string[]) =>
+  `In ${channelId} ${names.length === 1 ? 'the folder' : 'the folders'} ${names.map((name) => `"${name}"`).join(', ')} could not be read, so mail with this person may lie there.`;
 const GAP_HAND = 'LinkedIn and pasted messages cannot be read: only what was pasted here is known.';
 
 interface Connection {
@@ -141,7 +162,7 @@ async function replace(
   salt: string,
   channelId: string,
   { ids }: Address,
-  { mails, unclear }: MailFound,
+  { mails, unclear, gaps = [] }: MailFound,
   now: number,
 ) {
   await sweep(reader.store, now);
@@ -169,7 +190,7 @@ async function replace(
         channelId,
         contactId,
         new Date(now).toISOString(),
-        unclear ?? null,
+        [...(unclear === undefined ? [] : [unclear]), ...gaps].join(' ') || null,
       ]);
     }
   });
@@ -251,6 +272,7 @@ export async function readMail(
   const gaps: Gap[] = [];
   const gap = (text: string, more = '') => gaps.push({ text, name: `gap:${text}${more}` });
   const failed = new Set<string>();
+  const why = new Map<string, string>();
   const away = new Set<string>();
   const written = new Map<string, Set<string>>();
   let unsearched = [...mailIds].some((id) => !have.has(id));
@@ -271,12 +293,10 @@ export async function readMail(
   });
   if (written.size > addresses.length) unsearched = true;
   if (known.size > 0 || mailIds.size > 0) {
-    const all = await connections(files);
-    const searchable = all.filter((one) => isGmail(one.channelId));
-    for (const { channelId: one } of all) if (!isGmail(one)) gap(GAP_CONNECTION(one));
+    const searchable = await connections(files);
     if (searchable.length > 0) {
       if (unsearched) gap(GAP_ADDRESS);
-    } else if (gaps.length === 0 && (emails.length > 0 || [...on].some(isMail))) gap(GAP_MAIL);
+    } else if (emails.length > 0 || [...on].some(isMail)) gap(GAP_MAIL);
     if (maxAgeMs !== undefined && searchable.length > 0 && addresses.length > 0) {
       const oldest = new Date(now - maxAgeMs).toISOString();
       const open = new Map<string, () => void>();
@@ -297,12 +317,14 @@ export async function readMail(
         const failure = pauses.get(name);
         if (patient && failure !== undefined && failure.until > now) {
           failed.add(channel);
+          if (failure.why !== undefined) why.set(channel, failure.why);
           return;
         }
-        const lost = () => {
+        const lost = (said = SLOW(channel)) => {
           failed.add(channel);
+          why.set(channel, said);
           const times = (failure?.times ?? 0) + 1;
-          pauses.set(name, { times, until: now + Math.min(PAUSE_MS * 2 ** (times - 1), PAUSE_MAX_MS) });
+          pauses.set(name, { times, until: now + Math.min(PAUSE_MS * 2 ** (times - 1), PAUSE_MAX_MS), why: said });
         };
         const one = `${file.receptionistId} ${channel} ${name}`;
         open.set(one, lost);
@@ -328,7 +350,7 @@ export async function readMail(
         } catch (error) {
           if (signal.aborted) return;
           open.delete(one);
-          lost();
+          lost(troubleOf(channel, error) ?? LOOK);
           warn(error, 'a mailbox could not be searched before sending');
         }
       };
@@ -348,17 +370,22 @@ export async function readMail(
             and contact_id in (select value from json_each(?)) order by unclear`,
         [channel, ids],
       );
-      if (odd.length > 0) gap(GAP_UNCLEAR(channel), odd.map((one) => ` ${one.unclear}`).join(''));
+      const said = [...new Set(odd.flatMap((one) => one.unclear.split(' ')))];
+      const apart = said.filter((one) => !(one in GAP_SAID) && gapFolder(one) === undefined);
+      if (apart.length > 0) gap(GAP_UNCLEAR(channel), apart.map((one) => ` ${one}`).join(''));
+      const named = said.flatMap((one) => gapFolder(one) ?? []).sort();
+      if (named.length > 0) gap(GAP_FOLDERS(channel, named));
+      for (const name of ['folders', 'spelling'] as const) if (said.includes(name)) gap(GAP_SAID[name](channel));
     }
   }
   if ([...on].some((one) => BY_HAND.test(one))) gap(GAP_HAND);
-  return { failed: [...failed], away: [...away], gaps };
+  return { failed: [...failed], why, away: [...away], gaps };
 }
 
 /** Throws when a mailbox that has to be read was not. */
-export function mustBeRead({ failed, away }: MailRead): void {
+export function mustBeRead({ failed, away, why }: MailRead): void {
   const missing = [...failed, ...away];
-  if (missing.length > 0) throw new StoppedError(MAIL_FAILED(missing));
+  if (missing.length > 0) throw new StoppedError(MAIL_FAILED(missing, why));
 }
 
 /** A mail a search found; one that the record already has as heard is left out. */
