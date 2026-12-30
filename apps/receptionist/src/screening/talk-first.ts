@@ -358,11 +358,34 @@ const openTopics = (lines: readonly HistoryMessage[]) => {
   return TOPICS.filter((topic) => !topic.seen.test(said));
 };
 
+/** Words that ask for somebody or name the matter without saying anything about it: "a new project, put me through". */
+const NO_MATTER =
+  /\b(?:project|new|put|through|now|here|the|and|for|you|your|our|are|got|get|see|speak\w*|talk\w*|connect\w*|transfer\w*|person|human|some(?:one|body)|any(?:one|body)|directly|straight|right|away|immediately|discuss|regarding|quote|estimate|proposal|start\w*|idea|day|morning|afternoon|evening|name|company)\b/gi;
+/** "My name is Riley Sample", "this is Riley Sample from Example Works": who they are, not what it is about. */
+const WHO_THEY_ARE =
+  /\b(?:[Mm]y name is|[Tt]his is|I am|I['’]m|[Ii]t['’]s) \p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*(?:,? (?:from|at|with|of) \p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*)?/gu;
+const WHAT_IS_IT = 'What is the project about?';
+/** Somebody with a project who has said nothing yet of what it is: anything more exact would be asked out of nowhere. */
+const saidNothingOfIt = (lines: readonly HistoryMessage[]): boolean =>
+  !lines.some(
+    (line) =>
+      line.role === 'party' &&
+      line.text
+        .replace(WHO_THEY_ARE, ' ')
+        .replace(NO_MATTER, ' ')
+        .toLowerCase()
+        .match(/\p{L}{3,}/gu)
+        ?.some((word) => !COMMON.has(word)),
+  );
+
 const MORE = 'Could you tell me a little more about it?';
 const RESULT = 'What would a good result look like for you?';
 /** The question said in place of a put-through that comes too early: one that was not said yet, while there is one. */
 export function fallbackQuestion(kind: EnquiryKind | undefined, lines: readonly HistoryMessage[]): string {
-  const all = kind === 'project' ? [...openTopics(lines).map((topic) => topic.ask), RESULT, MORE] : [MORE, RESULT];
+  const all =
+    kind === 'project'
+      ? [...(saidNothingOfIt(lines) ? [WHAT_IS_IT] : []), ...openTopics(lines).map((topic) => topic.ask), RESULT, MORE]
+      : [MORE, RESULT];
   const said = lines.map((line) => (line.role === 'assistant' ? line.text : '')).join(' ');
   return all.find((one) => !said.includes(one)) ?? (all.at(-1) as string);
 }
@@ -378,9 +401,15 @@ export function talkNotice(talk: TalkState, lines: readonly HistoryMessage[]): s
   )
     return `They answered questions about this in an earlier conversation. Do not ask them again: in one short question ask only whether anything changed since.${talk.left > 0 ? ' Do not put them through, offer it, or offer a time before they answered that.' : ''}`;
   if (talk.left > 0) {
-    const topics = talk.kind === 'project' ? openTopics(lines).map((topic) => topic.about) : [];
-    const about = topics.length === 0 ? '' : ` Not talked about yet: ${topics.join('; ')}.`;
-    return `Before you put them through or book a time, they answer ${count(talk.left)} about what they need. Ask one now, in your own words, that fits what they just said; a name, a company, a number to reach them or "is that right?" does not count.${about} One question at a time. Do not put them through, offer it, or offer a time yet, unless it is urgent: then put them through now, with urgent set to true.`;
+    // One subject only: given two, a model reads both out as one question (first real call, 30 December).
+    const next =
+      talk.kind !== 'project'
+        ? undefined
+        : saidNothingOfIt(lines)
+          ? 'what the project is about, because they have not said it'
+          : openTopics(lines)[0]?.about;
+    const about = next === undefined ? '' : ` The next thing to find out: ${next}. These are not words to say.`;
+    return `Before you put them through or book a time, they answer ${count(talk.left)} about what they need. Ask one now, in your own words, that fits what they just said; a name, a company, a number to reach them or "is that right?" does not count.${about} One plain, short question about one thing, never two joined by "or", and no examples. Do not put them through, offer it, or offer a time yet, unless it is urgent: then put them through now, with urgent set to true.`;
   }
   if (talk.kind === 'project' && talk.justAnswered)
     return 'You know enough about their project now. In one short sentence give one idea that fits what they told you, with no price and no promise, then do what the rules call for next.';

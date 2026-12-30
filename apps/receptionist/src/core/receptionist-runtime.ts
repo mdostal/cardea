@@ -1547,6 +1547,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 facts: {},
                 confirmed: message !== undefined,
                 how: ended,
+                from: call.ends?.from,
               }),
             withWayBack: wayBackFrom(call.ends?.from, () => []),
           },
