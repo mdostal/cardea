@@ -95,6 +95,7 @@ export function defaultHandlers(): Handlers {
     'receptionist.list': () => ({ receptionists: SAMPLE_RECEPTIONISTS }),
     'calls.list': () => ({ calls: [] }),
     'conversations.list': conversations([]),
+    'conversations.search': () => ({ lines: [], found: 0, conversations: 0, waiting: 0, next: null, not_read: [] }),
     'numbers.list': () => ({ numbers: [] }),
     'update.pending': () => ({ pending: false }),
   };

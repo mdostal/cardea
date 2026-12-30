@@ -102,6 +102,21 @@ export interface CallerSummary {
   receptionists: string[];
 }
 
+/** One line of `conversations.search`; the line, who said it, the name and the meeting's title are in `untrusted`. */
+export interface SaidLine {
+  receptionist: string;
+  conversation: string;
+  type: ConversationType;
+  started_at: string;
+  meeting_id: string | null;
+  kind: 'said' | 'note' | 'action' | 'own_note';
+  /** The transcript line's `idx`; null for notes. */
+  line: number | null;
+  /** Milliseconds from the start; null where no time was kept. */
+  at_ms: number | null;
+  role: 'party' | 'assistant' | 'operator' | null;
+}
+
 export interface ConversationFilter {
   slugs?: string[];
   line?: string;
@@ -883,7 +898,7 @@ export interface ChatImported {
   authors: number;
   first_at: string;
   last_at: string;
-  kept_until: string;
+  kept_until: string | null;
   preview: { at: string }[];
 }
 
@@ -1979,6 +1994,17 @@ export interface Operations {
       people: CallerSummary[];
       total: number;
       withheld: { calls: number; last_at: string | null };
+      next: string | null;
+      not_read: string[];
+    };
+  };
+  'conversations.search': {
+    input: Omit<ConversationFilter, 'search'> & { words: string; types?: ConversationKind[] };
+    output: {
+      lines: SaidLine[];
+      found: number;
+      conversations: number;
+      waiting: number;
       next: string | null;
       not_read: string[];
     };

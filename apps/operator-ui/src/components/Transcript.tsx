@@ -4,6 +4,7 @@
 // call, and shows it as `mm:ss`; a live line and a line of a call stored before times were kept show none.
 // With `playback` (a call page with a recording), each timed line has a play button and the line
 // playing is marked.
+import { useEffect, useRef } from 'react';
 import type { StreamEvent } from '../api/events';
 import { firstUntrusted, UntrustedText } from './UntrustedText';
 
@@ -21,7 +22,21 @@ export interface TranscriptPlayback {
   playingSeq: number | null;
 }
 
-export function Transcript({ events, playback }: { events: readonly StreamEvent[]; playback?: TranscriptPlayback }) {
+export function Transcript({
+  events,
+  playback,
+  found = null,
+}: {
+  events: readonly StreamEvent[];
+  playback?: TranscriptPlayback;
+  /** The `seq` of the line a search opened: brought into view and marked. */
+  found?: number | null;
+}) {
+  const mark = useRef<HTMLLIElement>(null);
+  const there = found !== null && events.some((event) => event.seq === found);
+  useEffect(() => {
+    if (there) mark.current?.scrollIntoView?.({ block: 'center' });
+  }, [there]);
   const lines = events.filter((event) => SPOKEN.has(event.type));
   if (lines.length === 0) return null;
   return (
@@ -32,14 +47,18 @@ export function Transcript({ events, playback }: { events: readonly StreamEvent[
         const ours = event.type === 'reply.spoken';
         const atMs = typeof event.data.atMs === 'number' && event.data.atMs >= 0 ? event.data.atMs : null;
         const playing = playback !== undefined && playback.playingSeq === event.seq;
-        const classes = [ours ? 'cardea' : '', playing ? 'playing' : ''].filter(Boolean).join(' ');
+        const classes = [ours ? 'cardea' : '', playing ? 'playing' : '', event.seq === found ? 'found' : '']
+          .filter(Boolean)
+          .join(' ');
         return (
           <li
             key={event.seq}
+            ref={event.seq === found ? mark : undefined}
             className={classes || undefined}
             data-seq={event.seq}
             aria-current={playing ? 'true' : undefined}
           >
+            {event.seq === found ? <span className="visually-hidden">The line you searched for. </span> : null}
             {atMs !== null && playback ? (
               <span className="when">
                 <button

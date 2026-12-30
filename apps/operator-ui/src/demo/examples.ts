@@ -120,6 +120,8 @@ const TRANSCRIPTS: Record<string, { role: 'party' | 'assistant'; text: string }[
   ],
 };
 
+export const exampleLines = (id: string) => TRANSCRIPTS[id] ?? [];
+
 function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.show'> {
   const { calls, untrusted } = exampleCalls(context.now);
   const index = calls.findIndex((call) => call.id === id);

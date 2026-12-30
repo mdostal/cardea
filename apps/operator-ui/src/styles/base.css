@@ -460,6 +460,13 @@ textarea.field {
   border-radius: var(--radius-small);
 }
 
+/* the line a search opened */
+.transcript li.found {
+  outline: 2px solid var(--color-accent);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-small);
+}
+
 .call-recording {
   margin: 0 0 var(--space-3);
 }
@@ -3641,6 +3648,14 @@ textarea.field {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
+}
+
+.said-lines {
+  margin-bottom: var(--space-6);
+}
+
+.said-lines h2 {
+  margin: 0 0 var(--space-1);
 }
 
 .people-withheld {
