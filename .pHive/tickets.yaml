@@ -507,6 +507,10 @@ tickets:
     kind: fix
     status: done
     why: "No key travels when an install moves. The meeting bot's env file holds a key value and was copied into every backup and into the folder of cardea where pack; both leave it out now (apps/receptionist/src/lifecycle/backup-restore.ts). The Google sign-in of the whole install is named among the keys to enter again (apps/receptionist/src/lifecycle/install-pack.ts). Proved by apps/receptionist/test/lifecycle/install-pack.test.ts."
+  PANT-4262:
+    kind: fix
+    status: done
+    why: "Packing never leaves Cardea stopped. Before it stops the service it makes a small service of its own that starts Cardea again as soon as the command is gone, also after a kill or a closed terminal; where that cannot be made, nothing is stopped. A move marks this install as moved only once the copy is whole, and --keep stops nothing (apps/receptionist/src/where/whole-install.ts). Proved by apps/receptionist/test/lifecycle/install-pack.test.ts."
   PANT-3762:
     kind: fix
     status: done

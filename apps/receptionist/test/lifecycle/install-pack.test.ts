@@ -195,4 +195,55 @@ describe('PANT-2886 moving a whole install', () => {
     expect(movedAway(after.settings)).toBeUndefined();
     expect(after.rows[0]?.state).toBe('ready');
   });
+
+  describe('PANT-4262 packing never leaves Cardea stopped', () => {
+    const serving = () => {
+      const local = fakeHost();
+      local.files.set('systemd/user/cardea.service', '');
+      local.active.add('cardea.service');
+      return { local, running: () => local.active.has('cardea.service') };
+    };
+    const lines = (local: ReturnType<typeof fakeHost>) => local.calls.map((call) => call.argv.join(' '));
+
+    it('makes the helper that starts it again before it stops it, and parks it only once the copy is whole', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
+      const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
+      const ran = lines(local);
+      const helper = ran.findIndex((line) => line.startsWith('systemd-run --user'));
+      const stop = ran.indexOf('systemctl --user stop cardea.service');
+      expect(helper).toBeGreaterThan(-1);
+      expect(helper).toBeLessThan(stop);
+      expect(ran[helper]).toContain(`kill -0 ${process.pid} `);
+      expect(ran[helper]).toMatch(/exec systemctl --user start cardea\.service$/);
+      expect(ran.lastIndexOf('systemctl --user start cardea.service')).toBeGreaterThan(stop);
+      expect(movedAway((await facts(h.home)).settings)).toBeDefined();
+      const server = elsewhere('moved');
+      expect((await server.whole.unpack(server.home, { from: folder }, BY)).answers).toBe(true);
+      expect(movedAway((await facts(server.home)).settings)).toBeUndefined();
+    });
+
+    it('stops nothing when the helper cannot be made', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const run = local.run;
+      local.run = async (argv, opts) =>
+        argv[0] === 'systemd-run' ? { code: 1, stdout: '', stderr: 'no' } : run(argv, opts);
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
+      const move = whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
+      await expect(move).rejects.toThrow('Nothing was stopped');
+      expect(lines(local)).not.toContain('systemctl --user stop cardea.service');
+      expect(movedAway((await facts(h.home)).settings)).toBeUndefined();
+    });
+
+    it('a copy with keep stops nothing, also while a call is live', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 1 });
+      const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'copy'), keep: true }, BY);
+      expect(existsSync(join(folder, 'install.json'))).toBe(true);
+      expect(lines(local).filter((line) => /systemd-run|stop|start/.test(line))).toEqual([]);
+    });
+  });
 });
