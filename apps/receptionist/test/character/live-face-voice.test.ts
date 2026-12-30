@@ -104,6 +104,9 @@ function play(driver: ReturnType<typeof createFaceDriver>, sound: Float32Array, 
   return poses;
 }
 
+// How far an eye turns at full weight, as the driver counts it.
+const EYE_DEGREES = 32;
+
 describe('the face driver with the voice (PANT-3422)', () => {
   it('gives each vowel its own mouth, and closes within 80 ms of silence', () => {
     const rate = 48000;
@@ -231,9 +234,10 @@ describe('the face driver with the voice (PANT-3422)', () => {
         const pose = driver.update(at);
         if (at === 1200) before = pose;
         if (at > 1380 && at <= 1700 && before) {
-          const gaze = ['lookLeft', 'lookRight', 'lookUp', 'lookDown'].some(
-            (k) => Math.abs((pose.weights[k] ?? 0) - (before?.weights[k] ?? 0)) > 0.05,
-          );
+          // Where it looks, not how the eyes sit in the head: they turn against the head to stay on the viewer.
+          const x = (p: FacePose) => (p.weights.lookRight ?? 0) - (p.weights.lookLeft ?? 0) - p.yaw / EYE_DEGREES;
+          const y = (p: FacePose) => (p.weights.lookUp ?? 0) - (p.weights.lookDown ?? 0) + p.pitch / EYE_DEGREES;
+          const gaze = Math.abs(x(pose) - x(before)) > 0.15 || Math.abs(y(pose) - y(before)) > 0.15;
           if ((pose.weights.blink ?? 0) > 0.3 || gaze) changed = true;
         }
       }

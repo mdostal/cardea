@@ -413,19 +413,19 @@ export function createFaceDriver(seed = 1): FaceDriver {
       // While it speaks the head is never at rest: a quicker wandering on top, as large as the talk is lively.
       const talk = (which: number) => wander(seconds * 2.3, which) * energy;
       // The face's own right is the viewer's left, so looking right turns the head to a smaller yaw.
-      const wantYaw = clamp(base.yaw + posture.yaw - follow.x * 9 + wander(seconds, 0) * 1.8 + talk(6) * 5, 17);
+      const wantYaw = clamp(base.yaw + posture.yaw - follow.x * 9 + wander(seconds, 0) * 2.4 + talk(6) * 5, 17);
       const wantPitch = clamp(
         base.pitch +
           posture.pitch +
           follow.y * 6 +
-          wander(seconds, 1) * 1.3 +
+          wander(seconds, 1) * 1.8 +
           talk(7) * 3.2 +
           mouth * 1.8 -
           stress * 5.5 -
           nod,
         14,
       );
-      const wantRoll = clamp(base.roll + posture.roll + beat * 2 + wander(seconds, 2) * 1.5 + talk(8) * 4, 14);
+      const wantRoll = clamp(base.roll + posture.roll + beat * 2 + wander(seconds, 2) * 2 + talk(8) * 4, 14);
       if (!settled) {
         settled = true;
         spring.yaw = base.yaw;
@@ -458,7 +458,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       body.lean = approach(body.lean, base.lean, dt, 500);
       neck.yaw = approach(neck.yaw, turn.yaw * 0.3, dt, 160);
       neck.pitch = approach(neck.pitch, turn.pitch * 0.35, dt, 160);
-      neck.roll = approach(neck.roll, turn.roll * 0.32, dt, 180);
+      neck.roll = approach(neck.roll, turn.roll * 0.35, dt, 180);
 
       // Ears: up when it listens, back when it is sorry, trailing the head's nods, with a flick now and then.
       held.ears = approach(held.ears, base.ears + energy * stress * 6, dt, 160);

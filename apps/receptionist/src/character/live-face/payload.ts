@@ -41,7 +41,7 @@ const b64 = (array: Float32Array | Uint32Array | Uint8Array) =>
 const FRAME_TURNS = { yaw: 14, pitch: 9, roll: 9 };
 const TILE_ASPECT = 16 / 9;
 /** Free space above the head however it turns, and below the chin with the mouth wide open, in tile heights. */
-const HEAD_ROOM = 0.01;
+const HEAD_ROOM = 0.045;
 const CHIN_ROOM = 0.1;
 
 /**
