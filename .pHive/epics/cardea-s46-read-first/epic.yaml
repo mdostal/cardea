@@ -1,6 +1,6 @@
 name: cardea-s46-read-first
 title: "Read the conversation before every message"
-status: planned
+status: in_progress
 ticket: PANT-4269
 target_codebase: .
 methodology: bdd

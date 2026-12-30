@@ -8,6 +8,7 @@ import { discordChannelDescriptor } from '../../../../src/adapters/channel/disco
 import { DISCORD_SECRETS, DiscordSettingsSchema } from '../../../../src/adapters/channel/discord/settings.js';
 import { openSqlite } from '../../../../src/store/sqlite.js';
 import { FakeDiscordHarness, fakeDiscordBotToken } from '../../../support/fake-discord.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from '../slack/_helpers.js';
 
 const scratch: string[] = [];
@@ -39,6 +40,7 @@ describe('channel.discord identity', () => {
       const channel = await desc.create(scope, settingsDoc, {
         salt,
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,

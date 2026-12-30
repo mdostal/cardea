@@ -1,7 +1,9 @@
 // PANT-4098 (review of PANT-3807): with `human_review.reply` on, every channel Cardea sends itself holds
 // its replies so none goes out live, whatever `replies.hold` says; and the Human Review sender reads and
 // sends only through a running channel, never from stored text while the channel is stopped.
+
 import { describe, expect, it } from 'vitest';
+import type { ApprovedReply } from '../../src/channels/text/runner.js';
 import { NotSentError } from '../../src/contracts/send-approvals.js';
 import type { ChannelInstance } from '../../src/core/connected-channels.js';
 import { holdsReplies } from '../../src/core/connected-channels.js';
@@ -66,14 +68,14 @@ describe('PANT-4098 Human Review sender', () => {
   it('delivers the approved text on a chat channel, and refuses one that can only send its own draft', async () => {
     const delivered: string[] = [];
     const chat = {
-      async deliver(to: { id: string }, text: string, inReplyTo?: string) {
-        delivered.push(`${to.id}|${text}|${inReplyTo}`);
+      async sendReply({ id, thread, text, inReplyTo }: ApprovedReply) {
+        delivered.push(`${id}|${thread.id}|${text}|${inReplyTo}`);
       },
     } as unknown as ChannelInstance;
     const sender = channelReviewSender(() => chat);
     expect(await sender.content(reply)).toEqual({ text: 'Stored text', to: ['contact-0001'] });
     await sender.send(reply, { text: 'Approved', to: ['contact-0001'] });
-    expect(delivered).toEqual(['thread-1|Approved|m1']);
+    expect(delivered).toEqual(['held-1|thread-1|Approved|m1']);
 
     const draftsOnly = {
       async sendHeld() {

@@ -71,7 +71,7 @@ export const meetingsTranscriptFetchOperation: Operation<typeof input, typeof ou
   mutates: true,
   async handler(ctx, { slug, id }) {
     const { typedConfirmation: _none, ...by } = changedBy(ctx);
-    const asked = await transcriptOf(ctx).fetch(ctx.home, slug, id, by);
+    const asked = await transcriptOf(ctx).lookFor(ctx.home, slug, id, by);
     if (asked !== undefined && !asked.ok) throw new RefusedOperationError(asked.reason);
     return shown(slug, id, asked?.status);
   },

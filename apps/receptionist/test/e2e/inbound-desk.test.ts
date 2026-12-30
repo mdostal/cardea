@@ -61,6 +61,7 @@ import { baseInput } from '../screening/fixtures.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 import { fakeGmail, incoming, intervals, settings } from '../support/fake-gmail.js';
+import { openGate } from '../support/permits.js';
 import { ESTABLISHED, FREE_MAIL, fakeClassifier, fakeDomains, RECEIVED } from '../triage/fixtures.js';
 
 const CHANNEL = 'channel.gmail';
@@ -336,6 +337,7 @@ async function desk(variant: Variant, messages: Message[]) {
       limits: () => TEXT_LIMIT_DEFAULTS,
       resolveContact: (id) => id,
       audience: () => 'guests',
+      gate: openGate,
       autonomy: () => 'draft_only',
       stayOut: (person, thread) => stayOut(store, CHANNEL, thread, person, async () => undefined),
       mailbox: mailboxReplies(store, CHANNEL, 7),

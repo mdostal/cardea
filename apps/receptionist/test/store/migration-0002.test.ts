@@ -164,6 +164,9 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0085',
       '0089',
       '0090',
+      '0091',
+      '0092',
+      '0093',
       '0095',
       '0096',
       '0097',
@@ -171,6 +174,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(await tables(store)).toEqual([
       'a2a_peers',
       'adapter_kv',
+      'address_ties',
       'assistant_picks',
       'audit_log',
       'booking_requests',
@@ -270,6 +274,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'memory_conversations_fts_data',
       'memory_conversations_fts_docsize',
       'memory_conversations_fts_idx',
+      'message_record',
       'messages',
       'meta',
       'note_deliveries',
@@ -399,6 +404,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0037_name_lookup_changed.sql',
       '0038_meeting_note_claims.sql',
       '0039_notes_to.sql',
+      '0043_outgoing.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -441,6 +447,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'operator_calls',
       'operator_phone',
       'operator_update',
+      'outgoing_send_people',
+      'outgoing_sends',
       'phone_lines',
       'receptionists',
       'role_assistants',

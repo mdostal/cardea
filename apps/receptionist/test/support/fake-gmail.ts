@@ -57,6 +57,8 @@ export function fakeGmail() {
     drafts: [] as { threadId?: string; raw: string }[],
     /** The drafts sent with `drafts.send`, by id (PANT-2940). */
     sent: [] as string[],
+    /** The bytes each went out as (s46-gate). */
+    sentRaw: [] as string[],
     /** What the operator changed in the draft in Gmail before it was approved. */
     edited: undefined as Edits | undefined,
     exists: true,
@@ -75,8 +77,9 @@ export function fakeGmail() {
       if (init?.method === 'POST') {
         fake.writes.push(path ?? '');
         if (path === 'drafts/send') {
-          const { id } = JSON.parse(String(init.body)) as { id: string };
+          const { id, message } = JSON.parse(String(init.body)) as { id: string; message?: { raw: string } };
           if (!fake.exists) return new Response(null, { status: 404 });
+          fake.sentRaw.push(Buffer.from(message?.raw ?? '', 'base64url').toString());
           fake.sent.push(id);
           fake.exists = false;
           return Response.json({ id: 's' + fake.sent.length, threadId: 'thread1' });
@@ -111,6 +114,14 @@ export function fakeGmail() {
           });
         case 'drafts/d1':
           if (!fake.exists) return new Response(null, { status: 404 });
+          if (url.searchParams.get('format') === 'raw')
+            return Response.json({
+              id: 'd1',
+              message: {
+                id: 'dm1',
+                raw: Buffer.from(fake.edited?.text ?? fake.drafts[0]?.raw ?? '').toString('base64url'),
+              },
+            });
           return url.searchParams.get('format') === 'full'
             ? Response.json({
                 id: 'd1',

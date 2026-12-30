@@ -33,6 +33,8 @@ import { LAST_CALL_KEY } from './memory-writer.js';
 export interface CallHostDeps {
   /** The engine configuration, without memory: the host supplies a read-only view. */
   engine: Omit<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'>;
+  /** The conversations tell of the first sentence while the rest is written (`LiveConversation.onWordsAhead`, PANT-4120). */
+  wordsAhead?: boolean;
   /** The receptionist's memory. Only `finish` writes to it. */
   memory?: MemoryCapability;
   /** The receptionist id, used to filter install memory when `callers.shared_memory` is off. */
@@ -258,8 +260,13 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       if (deps.realtime !== undefined) return beginRealtime(init, deps.realtime);
       // Read before the engine starts its own clock, so the limit is never later than this says.
       const endsAt = deps.engine.clock.now() + deps.engine.limits.maxDurationMs;
+      let wordsAhead: (words: string) => void = () => {};
       const conversation = await createConversation(
-        { ...deps.engine, ...startWith(init.contact) },
+        {
+          ...deps.engine,
+          ...(deps.wordsAhead === true ? { onWordsAhead: (words: string) => wordsAhead(words) } : {}),
+          ...startWith(init.contact),
+        },
         { sessionId: deps.newSessionId(), contact: init.contact },
       );
       let finished: Promise<CallOutcome> | undefined;
@@ -276,6 +283,9 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
         noteActivity: () => conversation.noteActivity(),
         anticipate: (turn: Turn) => conversation.anticipate(turn),
+        onWordsAhead: (cb: (words: string) => void) => {
+          wordsAhead = cb;
+        },
         hold: (held: boolean) => {
           deps.finish.heldByOperator?.(held);
           conversation.hold(held);

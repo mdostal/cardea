@@ -4,6 +4,7 @@ import type { ChannelContext } from '../../../../src/channels/kind.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../../../src/channels/text/limits.js';
 import type { ConversationHost } from '../../../../src/contracts/index.js';
 import type { OutreachCheck } from '../../../../src/contracts/outreach.js';
+import { createGate, gateOf } from '../../../../src/outgoing/gate.js';
 import { mailboxReplies } from '../../../../src/replies/mailbox.js';
 import { stayOut } from '../../../../src/replies/outreach.js';
 import { listHeldReplies } from '../../../../src/replies/store.js';
@@ -47,6 +48,7 @@ export async function mailRig(
       resolveContact: (id) => id,
       audience: () => rig.audience.now,
       stayOut: (person, thread) => stayOut(rig.store, channelId, thread, person, async () => tool),
+      gate: gateOf(createGate(rig.store, { salt: TEXT_SALT, now: () => rig.time.clock.now() }), channelId),
       mailbox: mailboxReplies(rig.store, channelId, 7),
       threads: threadOwners(rig.store, channelId),
       ...(opts.triage === undefined ? {} : { triage: opts.triage(rig.store, channelId) }),

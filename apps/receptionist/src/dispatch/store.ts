@@ -87,6 +87,8 @@ export interface ItemRow {
   readonly contactId: string;
   readonly state: ItemState;
   readonly skipReason: SkipReason | null;
+  /** Why the check before sending holds this person back for now (s46-gate). */
+  readonly waitReason: string | null;
   readonly thread: string | null;
   readonly replyId: string | null;
   readonly autonomy: string | null;
@@ -111,6 +113,7 @@ interface ItemDb {
   contact_id: string;
   state: ItemState;
   skip_reason: SkipReason | null;
+  wait_reason: string | null;
   thread: string | null;
   reply_id: string | null;
   autonomy: string | null;
@@ -135,6 +138,7 @@ const toItem = (r: ItemDb): ItemRow => ({
   contactId: r.contact_id,
   state: r.state,
   skipReason: r.skip_reason,
+  waitReason: r.state === 'queued' || r.state === 'sent' ? r.wait_reason : null,
   thread: r.thread,
   replyId: r.reply_id,
   autonomy: r.autonomy,

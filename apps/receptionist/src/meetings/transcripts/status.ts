@@ -1,17 +1,12 @@
 // What the operator reads of a meeting's transcript at its service, and asking for it by hand (PANT-4312, s45-after).
 // Fixed words, times and counts only: what the transcript says is in the call it is stored in.
+
 import type { MeetingPlatform } from '../../contracts/meeting.js';
 import type { Store } from '../../store/sqlite.js';
+import { serviceName } from '../platform-names.js';
 import { objectionTo } from '../way-claims.js';
 import { OBJECTION_TEXT } from '../ways-list.js';
-import {
-  ASK_AGAIN_MS,
-  type NoTranscript,
-  serviceName,
-  type TranscriptRow,
-  type TranscriptState,
-  transcriptOf,
-} from './store.js';
+import { ASK_AGAIN_MS, type NoTranscript, type TranscriptRow, type TranscriptState, transcriptOf } from './store.js';
 
 export interface TranscriptStatus {
   state: TranscriptState | 'none';

@@ -2,10 +2,12 @@
 // 4.10). A join by hand goes through the invitation parser and the number policy, like an invitation.
 // What is shown of a way in is fixed text for its platform and the last digits of a number: never the
 // link, the rest of the number or the digits sent after it.
+
 import { getCountries } from 'libphonenumber-js';
 import type { MeetingPlatform } from '../contracts/meeting.js';
 import { allowed } from './invite/number-policy.js';
 import { type InviteResult, parseInvite } from './invite/parse.js';
+import { PLATFORM_NAMES } from './platform-names.js';
 import type { MeetingTarget } from './store.js';
 
 /** The most text `meetings.join` reads: the cap of an invitation's location, which it is parsed as. */
@@ -13,14 +15,6 @@ export const HAND_JOIN_MAX = 2_000;
 
 /** What the parser recognised in the text of a join by hand: a link, a number with digits, or both. */
 export type HandWay = Pick<InviteResult, 'platform' | 'link' | 'dialIn'>;
-
-export const PLATFORM_NAMES: Readonly<Record<MeetingPlatform, string>> = Object.freeze({
-  zoom: 'Zoom',
-  google_meet: 'Google Meet',
-  teams: 'Microsoft Teams',
-  webex: 'Webex',
-  unknown: 'meeting',
-});
 
 /**
  * The way in of a join by hand, or undefined when the text holds none. Every country is read here, so

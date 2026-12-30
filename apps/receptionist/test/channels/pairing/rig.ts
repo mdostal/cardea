@@ -19,6 +19,8 @@ import type { ConversationEvent } from '../../../src/events/types.js';
 import { contactIdFor } from '../../../src/knowledge/contact-id.js';
 import { type ContactLink, listContactLinks } from '../../../src/knowledge/contact-links.js';
 import { CONTACT_LINK_ACTION } from '../../../src/log/audit.js';
+import { channelRecord } from '../../../src/outgoing/channel.js';
+import { createGate, gateOf } from '../../../src/outgoing/gate.js';
 import { readSettings } from '../../../src/settings/service.js';
 import { openReceptionistFile, readReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Store } from '../../../src/store/sqlite.js';
@@ -162,6 +164,8 @@ export async function pairingRig({ on = true }: { on?: boolean } = {}) {
     /** Connects the chat platform. By default its accounts are people's, attested by the platform. */
     async chat(adapter: ScriptedTextOptions = PERSON) {
       const { parts, platform } = scriptedTextChannel(adapter);
+      const file = await openReceptionistFile(h.home, SLUG);
+      onCleanup(() => file.close());
       const channel = runTextChannel(parts, {
         salt,
         audience: () => 'guests',
@@ -169,6 +173,8 @@ export async function pairingRig({ on = true }: { on?: boolean } = {}) {
         timers: time.timers,
         resolveContact: pairing.resolveContact,
         pairing: pairing.text,
+        record: channelRecord(file.store, salt, CHAT),
+        gate: gateOf(createGate(file.store, { salt, now: () => time.clock.now(), wait: async () => {} }), CHAT),
         onError: (error) => warn(error, 'the chat channel'),
       });
       const running = new AbortController();

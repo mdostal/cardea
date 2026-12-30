@@ -5,6 +5,7 @@ import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/
 import { discordChannelDescriptor } from '../../../../src/adapters/channel/discord/descriptor.js';
 import { DISCORD_SECRETS } from '../../../../src/adapters/channel/discord/settings.js';
 import { FakeDiscordHarness, fakeDiscordBotToken } from '../../../support/fake-discord.js';
+import { openGate, post } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from '../slack/_helpers.js';
 
 describe('channel.discord secrets', () => {
@@ -31,6 +32,7 @@ describe('channel.discord secrets', () => {
       {
         salt: 'salt-sec',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,
@@ -61,7 +63,7 @@ describe('channel.discord secrets', () => {
     });
 
     try {
-      await parts.deliver({ id: '200000000000000077' }, 'hello');
+      await post(parts, { id: '200000000000000077' }, 'hello');
     } catch (err) {
       captured.push(err instanceof Error ? err.message : String(err));
     }

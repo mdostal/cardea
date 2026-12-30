@@ -2,6 +2,8 @@
 // filed as, the text and conversation it was filed for, and what came of it; and per conversation, the last
 // message heard, so an approval stops counting once someone writes again.
 import { createHash } from 'node:crypto';
+import { threadKey } from '../outgoing/record.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import type { ReviewOutcome, ReviewState } from './store.js';
 
@@ -30,6 +32,17 @@ export const contentHashOf = (content: {
     ]),
   );
 
+/**
+ * How a thread or message is named in `thread_heard`. On a chat platform the id of a private chat is the account of the
+ * person in it, so it is kept as a digest (D58); a mail thread says nobody's name and stays as it always was, so an
+ * approval that was waiting before this still counts.
+ */
+async function keptAs(store: Store, channelId: string): Promise<(id: string) => string> {
+  if (/^channel\.(gmail|imap)(?![\w-])/.test(channelId)) return (id) => id;
+  const salt = await ensureContactSalt(store);
+  return (id) => threadKey(salt, channelId, id);
+}
+
 /** Notes that `messageRef` was heard in a conversation; every message heard changes its state. */
 export async function noteHeard(
   store: Store,
@@ -38,27 +51,33 @@ export async function noteHeard(
   messageRef: string,
   now: Date,
 ): Promise<void> {
+  const kept = await keptAs(store, channelId);
   await store.run(
     `insert into thread_heard (channel_id, thread_id, message_ref, heard, at) values (?, ?, ?, 1, ?)
      on conflict (channel_id, thread_id) do update set message_ref = excluded.message_ref, heard = heard + 1, at = excluded.at`,
-    [channelId, threadId, messageRef, now.toISOString()],
+    [channelId, kept(threadId), kept(messageRef), now.toISOString()],
   );
 }
 
-/** The conversation's state now, and the last message heard in it; none heard yet is its own state. */
+/**
+ * The conversation's state now, whether anything was heard in it, and whether `ref` is not the last of it. None heard yet
+ * is its own state.
+ */
 export async function threadStateOf(
   store: Store,
   channelId: string,
   threadId: string,
-): Promise<{ state: string; lastRef: string | null }> {
+): Promise<{ state: string; any: boolean; newerThan(ref: string): boolean }> {
+  const kept = await keptAs(store, channelId);
   const row = await store.get<{ message_ref: string; heard: number }>(
     'select message_ref, heard from thread_heard where channel_id = ? and thread_id = ?',
-    [channelId, threadId],
+    [channelId, kept(threadId)],
   );
   const parts = [channelId, threadId, row?.message_ref ?? '', String(row?.heard ?? 0)];
   return {
     state: createHash('sha256').update(parts.join('\u0000'), 'utf8').digest('hex').slice(0, 32),
-    lastRef: row?.message_ref ?? null,
+    any: row !== undefined,
+    newerThan: (ref) => row !== undefined && row.message_ref !== kept(ref),
   };
 }
 

@@ -585,3 +585,6 @@ tickets:
   PANT-4269:
     kind: decision
     why: "The epic of s46 (read the conversation before every message): so far a plan only; each behaviour has a story and a ticket of its own."
+  PANT-4120:
+    kind: fix
+    why: "The voice makes the first sentence while the model writes the rest, and connections to Google stay open between turns; proved by apps/receptionist/test/adapters/phone-plivo/voice-ahead.test.ts and packages/conversation/test/loop/words-ahead.test.ts, measured by apps/receptionist/test/speed/turn-speed.live.test.ts."

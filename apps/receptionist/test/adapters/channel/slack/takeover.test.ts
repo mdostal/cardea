@@ -5,6 +5,7 @@ import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.j
 import { createEventBus } from '../../../../src/events/bus.js';
 import type { ConversationEvent } from '../../../../src/events/types.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack takeover', () => {
@@ -25,6 +26,7 @@ describe('channel.slack takeover', () => {
       {
         salt: 'salt-takeover',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         events: { bus, scopeId: 'studio', channelId: 'channel.slack' },

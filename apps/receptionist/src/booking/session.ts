@@ -17,7 +17,13 @@ import {
   type ReplyEvent,
   systemNotice,
 } from '@cardea/conversation';
-import { type BookingAdapter, BookingError, BookingLinkSchema, type BookingSlot } from '../contracts/booking.js';
+import {
+  type BookingAdapter,
+  BookingError,
+  BookingLinkSchema,
+  type BookingRequest,
+  type BookingSlot,
+} from '../contracts/booking.js';
 import { CHECKING_TIMES, FREE_TIMES, NO_CALENDAR, NO_FREE_TIMES } from '../screening/free-times.js';
 import { emailFrom, givesNone, yesOrNo } from './email.js';
 import {
@@ -698,20 +704,23 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       // Written down before the provider is asked, so a booking made there is never without a record here.
       const { id } = await store.create({ ...record, state: 'booking' });
       try {
-        const booked = await adapter.book(
-          {
-            slot: chosen.slot,
-            attendee: {
-              name: record.attendeeName,
-              email: email.address,
-              ...(record.attendeePhone ? { phone: record.attendeePhone } : {}),
-              timeZone: displayTimeZone,
-            },
-            ...(record.note ? { note: record.note } : {}),
-            ...(settings.meet_link === undefined ? {} : { meetingLink: settings.meet_link }),
-            reference: id,
+        const request: BookingRequest = {
+          slot: chosen.slot,
+          attendee: {
+            name: record.attendeeName,
+            email: email.address,
+            ...(record.attendeePhone ? { phone: record.attendeePhone } : {}),
+            timeZone: displayTimeZone,
           },
-          AbortSignal.timeout(10_000),
+          ...(record.note ? { note: record.note } : {}),
+          ...(settings.meet_link === undefined ? {} : { meetingLink: settings.meet_link }),
+          reference: id,
+        };
+        const booked = await store.outgoing(
+          'book',
+          request,
+          { contactIds: [contact.contactId], emails: [email.address] },
+          (permit) => adapter.book(request, AbortSignal.timeout(10_000), permit),
         );
         // The video link is kept with the booking so the app shows it (PANT-3416).
         await store.finishBooking(id, booked.bookingId, undefined, booked.meetingUrl);
@@ -783,9 +792,14 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       const name = state.facts.name?.trim() || state.facts.caller_name?.trim() || 'Caller';
       let delivered = true;
       try {
-        await sender.send(
-          { to: email.address, url: link.url, name, ...(link.expiresAt ? { expiresAt: link.expiresAt } : {}) },
-          AbortSignal.timeout(10_000),
+        const message = {
+          to: email.address,
+          url: link.url,
+          name,
+          ...(link.expiresAt ? { expiresAt: link.expiresAt } : {}),
+        };
+        await store.outgoing('link', message, { contactIds: [contact.contactId], emails: [email.address] }, (permit) =>
+          sender.send(message, AbortSignal.timeout(10_000), permit),
         );
       } catch {
         delivered = false;

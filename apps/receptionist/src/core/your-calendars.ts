@@ -26,17 +26,16 @@ import {
   type NotesAnswer,
   type NotesState,
   notesAnswer,
-  phoneKeyOf,
   yesOf,
 } from '../meetings/notes-for.js';
 import { isForNotes, markNotes, markPassedOver, notesMarks } from '../meetings/notes-marks.js';
 import { CLAIMS_KEPT, claimsOf, dropNotes, notesLimit } from '../meetings/notes-sync.js';
+import { PLATFORM_NAMES } from '../meetings/platform-names.js';
 import type { WayIn } from '../meetings/policy.js';
 import { type JoinRules, joinRulesOf } from '../meetings/rules.js';
 import { clearWithdrawn, isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
 import { createMeetingStore, type MeetingStore, type StoredMeeting } from '../meetings/store.js';
 import { keyOf, occurrenceOf, SYNC_WINDOW_MS, uidOf } from '../meetings/sync.js';
-import { PLATFORM_NAMES } from '../meetings/ways.js';
 import type { ChangeBy, MeetingActionResult, YourCalendarSettings } from '../operations/types.js';
 import { CalendarPolicySchema } from '../policy/schema.js';
 import { readCalendarPolicy, writeCalendarPolicy } from '../policy/store.js';

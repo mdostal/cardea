@@ -6,6 +6,7 @@
 // off, nothing here runs and held replies are approved as before.
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import {
   type ApprovalAsk,
   ApprovalError,
@@ -16,8 +17,10 @@ import {
   type HeldDraftContent,
   NotSentError,
 } from '../contracts/send-approvals.js';
+import { threadKey } from '../outgoing/record.js';
 import type { HumanReviewKind } from '../settings/protected.js';
 import { readSettings } from '../settings/service.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import { readConversationLines } from './conversation.js';
 import {
@@ -38,7 +41,9 @@ import {
   type ReviewState,
   releaseHeldReplyClaim,
   type StoredHeldReply,
+  settleFailedSend,
 } from './store.js';
+import { tidyReply } from './tidy.js';
 
 /** Why `replies.approve` refuses a reply that waits for Human Review. */
 export const HUMAN_REVIEW_REASON = 'This reply waits for an approval in Human Review; approve it there.';
@@ -149,7 +154,7 @@ async function ask(
   // A request stops counting once a new message arrives; one that already arrived is never asked for.
   const kind = reviewKindOf(reply);
   const heard = await threadStateOf(store, reply.channelId, reply.threadId);
-  if (kind === 'reply' && heard.lastRef !== null && reply.inReplyTo !== null && heard.lastRef !== reply.inReplyTo) {
+  if (kind === 'reply' && reply.inReplyTo !== null && heard.newerThan(reply.inReplyTo)) {
     await move(store, reply, record, deps, 'stale', 'A newer message arrived in the conversation.', { textHash });
     return;
   }
@@ -160,9 +165,10 @@ async function ask(
   const lines = await conversationOf(store, reply, kind);
   // A follow-up of a dispatch is written into the thread of the earlier mail: that conversation is filed with
   // it, and a reply there makes its approval stop counting. Only a first mail in a new thread has none.
-  const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.lastRef !== null));
+  const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.any));
   const request: ApprovalAsk = {
-    key: `${reply.id}:${textHash.slice(0, 16)}`,
+    // One that came back after its approval was used needs an approval of its own, for the same text too.
+    key: `${reply.id}:${textHash.slice(0, 16)}${reply.stopReason === null ? '' : `:${Date.parse(reply.updatedAt).toString(36)}`}`,
     channel: reply.channelId.slice(0, 60),
     account: accountOf(reply.channelId).slice(0, 200),
     to: content.to.length > 0 ? content.to.slice(0, 50) : [reply.contactId],
@@ -289,7 +295,7 @@ async function sendApproved(
   if (current === undefined || current.textHash !== contentHashOf(content)) return;
   const heardNow = await threadStateOf(store, reply.channelId, reply.threadId);
   // Filed as a new conversation: anything heard in its thread since means the approval no longer counts.
-  if (current.threadState === NO_THREAD && heardNow.lastRef !== null) {
+  if (current.threadState === NO_THREAD && heardNow.any) {
     await setReview(store, reply.id, {
       state: 'thread_changed',
       note: 'A message arrived in the conversation before it was sent.',
@@ -339,6 +345,19 @@ async function sendApproved(
   try {
     sent = await deps.sender.send(claim.reply, exact);
   } catch (error) {
+    if (error instanceof StoppedError) {
+      // The check before sending held it back: the reply stays, and a new text is asked for again.
+      await settleFailedSend(store, reply.id, error, deps.now());
+      await report(store, reply, client, 'failed', error.message, deps);
+      await setReview(store, reply.id, { state: 'thread_changed', note: error.message, now: deps.now() });
+      return;
+    }
+    if (error instanceof SendUnknownError) {
+      await settleFailedSend(store, reply.id, error, deps.now());
+      await report(store, reply, client, 'unknown', error.message, deps);
+      deps.resume?.(claim.reply);
+      return;
+    }
     if (error instanceof NotSentError) {
       await releaseHeldReplyClaim(store, reply.id, deps.now());
       await dropHeldReply(store, reply.id, { reason: 'human_review_not_sent', now: deps.now() });
@@ -347,10 +366,15 @@ async function sendApproved(
       return;
     }
     // It may have left before the error: never sent again, and reported as unknown.
-    await store.run(
-      "update held_replies set state = 'dropped', dropped_at = ?, drop_reason = 'human_review_send_unknown', updated_at = ? where id = ? and state = 'sending'",
-      [deps.now().toISOString(), deps.now().toISOString(), reply.id],
-    );
+    const at = deps.now().toISOString();
+    const salt = await ensureContactSalt(store);
+    await store.transaction(async (tx) => {
+      await tx.run(
+        "update held_replies set state = 'dropped', dropped_at = ?, drop_reason = 'human_review_send_unknown', updated_at = ? where id = ? and state = 'sending'",
+        [at, at, reply.id],
+      );
+      await tidyReply(tx, salt, reply.id);
+    });
     await report(store, reply, client, 'unknown', `The send may or may not have gone out: ${messageOf(error)}`, deps);
     deps.resume?.(claim.reply);
     return;
@@ -442,9 +466,14 @@ async function conversationOf(store: Store, reply: StoredHeldReply, kind: HumanR
   if (kind === 'reply' || reply.threadId === '') return kept;
   const earlier = await store.all<{ text: string; at: string }>(
     `SELECT sent_text AS text, sent_at AS at FROM held_replies
-      WHERE channel_id = ? AND thread_id = ? AND id <> ? AND state = 'sent' AND sent_text IS NOT NULL
+      WHERE channel_id = ? AND thread_id IN (?, ?) AND id <> ? AND state = 'sent' AND sent_text IS NOT NULL
       ORDER BY sent_at`,
-    [reply.channelId, reply.threadId, reply.id],
+    [
+      reply.channelId,
+      reply.threadId,
+      threadKey(await ensureContactSalt(store), reply.channelId, reply.threadId),
+      reply.id,
+    ],
   );
   return [...earlier.map((line) => ({ speaker: 'receptionist' as const, ...line })), ...kept].sort((a, b) =>
     a.at < b.at ? -1 : a.at > b.at ? 1 : 0,

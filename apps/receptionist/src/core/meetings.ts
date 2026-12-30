@@ -369,7 +369,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           const meeting = await meetings.get(id);
           return meeting === undefined ? undefined : transcriptStatus(store, meeting, now());
         }),
-      fetch: (home, slug, id, by) =>
+      lookFor: (home, slug, id, by) =>
         reading(home, slug, async (meetings, store) => {
           const meeting = await meetings.get(id);
           if (meeting === undefined) return undefined;

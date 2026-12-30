@@ -31,6 +31,7 @@ import { operationsForScopes } from '../guards.js';
 import {
   BROWSER_ASKS_AS,
   browserAsksOnly,
+  browserDecides,
   browserMayCall,
   browserRefusal,
   heldCalendarLink,
@@ -215,17 +216,20 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               const gateOp = (askedAs !== undefined ? ops.get(askedAs) : undefined) ?? op;
               let gated: Awaited<ReturnType<typeof gateApprovalRequired>>;
               try {
-                gated = await gateApprovalRequired({
-                  op: gateOp,
-                  input: bodyWithoutConfirm,
-                  surface: 'api',
-                  approvals,
-                  check: { home: deps.home, services: deps.services },
-                  ...(held !== undefined ? { held } : {}),
-                  ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
-                  // Who asked, so a person can approve several from one helper together (PANT-3542).
-                  requester: caller.kind === 'ui' ? 'ui' : `token:${binding.id}`,
-                });
+                gated =
+                  caller.kind === 'ui' && browserDecides(op)
+                    ? { gated: false }
+                    : await gateApprovalRequired({
+                        op: gateOp,
+                        input: bodyWithoutConfirm,
+                        surface: 'api',
+                        approvals,
+                        check: { home: deps.home, services: deps.services },
+                        ...(held !== undefined ? { held } : {}),
+                        ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
+                        // Who asked, so a person can approve several from one helper together (PANT-3542).
+                        requester: caller.kind === 'ui' ? 'ui' : `token:${binding.id}`,
+                      });
               } catch (error) {
                 if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
                 throw error;

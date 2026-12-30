@@ -7,6 +7,7 @@
 // events through the SDK's own handlers. The socket here is Node's, for one connection at a time, and it
 // takes a dropped session up again so that a message sent meanwhile still arrives.
 import { DiscordAdapter } from '@chat-adapter/discord';
+import { NotSentError } from '../../../contracts/send-approvals.js';
 import type { DiscordRawEvent, DiscordTransport } from './types.js';
 
 const NOOP_LOGGER = {
@@ -124,7 +125,12 @@ class DiscordClient extends DiscordAdapter {
       } catch (error) {
         if (refusal(error)?.code === UNKNOWN_CHANNEL && channelId === to) {
           // An operator asks for notices by account number: Discord opens the conversation with it.
-          const opened = await this.call<{ id: string }>('/users/@me/channels', 'POST', { recipient_id: to });
+          const opened = await this.call<{ id: string }>('/users/@me/channels', 'POST', { recipient_id: to }).catch(
+            (failed: unknown) => {
+              // Nothing was posted yet, whatever became of the opening.
+              throw new NotSentError(failed instanceof Error ? failed.message : 'Discord opened no conversation.');
+            },
+          );
           channelId = opened.id;
           this.#opened.set(to, channelId);
           continue;

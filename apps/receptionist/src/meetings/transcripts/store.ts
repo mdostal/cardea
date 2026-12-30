@@ -2,7 +2,7 @@
 // records. Everything found is a stranger's text: stored as text, with the adapter it came from on every line.
 
 import { cleanText } from '../../calls/message.js';
-import type { MeetingPlatform } from '../../contracts/meeting.js';
+import { TRANSCRIPT_CHANNEL } from '../../calls/sourced.js';
 import type { ServiceTranscript, TranscriptMissing } from '../../contracts/meeting-transcript.js';
 import { newOpaqueId, writeAudit } from '../../log/audit.js';
 import { ensureContactSalt } from '../../store/contact-salt.js';
@@ -10,7 +10,6 @@ import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import type { Store } from '../../store/sqlite.js';
 import { meetingContact } from '../contact.js';
 import { objectionTo } from '../way-claims.js';
-import { PLATFORM_NAMES } from '../ways.js';
 
 export type TranscriptState = 'planned' | 'waiting' | 'found' | 'not_there' | 'own_words' | 'objected';
 
@@ -22,9 +21,6 @@ export type NoTranscript =
   | 'not_set_up'
   | 'empty'
   | 'off';
-
-/** The channel of a call that holds nothing but a service's transcript: Cardea was in no conversation. */
-export const TRANSCRIPT_CHANNEL = 'channel.transcript';
 
 const MINUTE = 60_000;
 /** How long it is looked for after the meeting. */
@@ -313,23 +309,4 @@ export async function keepTranscripts(
     );
     return 'stored';
   });
-}
-
-/** The name of the service, as it stands in a sentence. */
-export const serviceName = (platform: MeetingPlatform): string =>
-  platform === 'unknown' ? 'the meeting service' : PLATFORM_NAMES[platform];
-
-/** What the notes of a call say about lines of it that a service wrote down; undefined when there are none. */
-export async function sourceOf(
-  db: Pick<Store, 'get'>,
-  callId: string,
-): Promise<{ platform: MeetingPlatform; service: string; whole: boolean } | undefined> {
-  const row = await db.get<{ platform: MeetingPlatform | null; whole: number }>(
-    `select m.platform, c.channel_id = ?2 as whole from calls c left join meetings m on m.id = c.meeting_id
-       where c.id = ?1 and exists (select 1 from call_turns t where t.call_id = c.id and t.source is not null)`,
-    [callId, TRANSCRIPT_CHANNEL],
-  );
-  if (row === undefined) return undefined;
-  const platform = row.platform ?? 'unknown';
-  return { platform, service: serviceName(platform), whole: Number(row.whole) === 1 };
 }

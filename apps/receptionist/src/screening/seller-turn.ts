@@ -215,6 +215,7 @@ export function sellerTurn(
   };
   return {
     id: model.id,
+    ...(model.streams === undefined ? {} : { streams: model.streams }),
     ...early,
     async generate<T>(request: LlmRequest<T>) {
       const pitched = withPitch(request);

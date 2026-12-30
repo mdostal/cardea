@@ -14,6 +14,7 @@ import type { FetchLike } from '../../../src/adapters/calendar/ics-feed/index.js
 import { BookingError } from '../../../src/contracts/booking.js';
 import { startFakeCalendarServer } from '../../support/fake-calendar.js';
 import { CLIENT_ID } from '../../support/fake-google-calendar.js';
+import { bookIt } from '../../support/permits.js';
 
 interface StoredEvent {
   id: string;
@@ -151,7 +152,8 @@ describe('S10.13: secondary Google Calendar booking isolation', () => {
     const slotStart = '2026-12-15T14:00:00.000Z';
     const slotEnd = '2026-12-15T14:30:00.000Z';
 
-    const booked = await alphaBooking.book(
+    const booked = await bookIt(
+      alphaBooking,
       {
         slot: { eventTypeId: 'google-secondary-30m', start: slotStart, end: slotEnd },
         attendee: { name: 'Visitor One', email: 'visitor@example.com', timeZone: 'UTC' },
@@ -194,7 +196,8 @@ describe('S10.13: secondary Google Calendar booking isolation', () => {
 
     // Double-booking alpha's occupied slot fails with slot_taken.
     await expect(
-      alphaBooking.book(
+      bookIt(
+        alphaBooking,
         {
           slot: { eventTypeId: 'google-secondary-30m', start: slotStart, end: slotEnd },
           attendee: { name: 'Visitor Two', timeZone: 'UTC' },

@@ -27,7 +27,6 @@ import type { CompanionEvent } from '../events/types.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import { readCompanion, writeCompanion } from '../meetings/companion/record.js';
 import { findingUses } from '../meetings/findings.js';
-import { sourceOf, TRANSCRIPT_CHANNEL } from '../meetings/transcripts/store.js';
 import { createScreenNoteStore } from '../screen/notes.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -54,7 +53,7 @@ import type {
   StoredMessage,
   StoredTurn,
 } from './records.js';
-import { placed } from './sourced.js';
+import { placed, sourceOf, TRANSCRIPT_CHANNEL } from './sourced.js';
 import { listUsage } from './usage.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */

@@ -6,6 +6,7 @@ import { discordChannelDescriptor } from '../../../../src/adapters/channel/disco
 import { DISCORD_SECRETS } from '../../../../src/adapters/channel/discord/settings.js';
 import { TEXT_LINES } from '../../../../src/channels/text/lines.js';
 import { FakeDiscordHarness, fakeDiscordBotToken } from '../../../support/fake-discord.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from '../slack/_helpers.js';
 
 describe('channel.discord conversation', () => {
@@ -23,6 +24,7 @@ describe('channel.discord conversation', () => {
       {
         salt: 'salt-conv-guests',
         audience: () => 'guests',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,
@@ -97,6 +99,7 @@ describe('channel.discord conversation', () => {
       {
         salt: 'salt-conv-op',
         audience: () => 'operator_only',
+        gate: openGate,
         limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
         clock: { now: () => 1_700_000_000_000 },
         resolveContact: (id) => id,

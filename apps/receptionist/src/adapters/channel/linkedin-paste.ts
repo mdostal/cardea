@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { INBOUND_TEXT_CAP } from '../../channels/text/limits.js';
 import { normaliseProfile } from '../../channels/text/linkedin-profile.js';
-import { type HeldReplyDraft, runTextChannel } from '../../channels/text/runner.js';
+import { type HeldReplyDraft, runTextChannel, type TextRecord } from '../../channels/text/runner.js';
 import type { ConversationHost, MessageChannelParts } from '../../contracts/channel.js';
 import { deriveContactId } from '../../contracts/contact.js';
 import { type DirectMessage, party } from './dm-bridge.js';
@@ -24,6 +24,8 @@ export async function draftMessage(
   message: DirectMessage,
   /** A stable reference for the message, so a retried hand-off finds its reply (S13.17); else a new one. */
   messageRef: string = randomUUID(),
+  /** Where the message pasted is written down. */
+  record?: TextRecord,
 ): Promise<HeldReplyDraft> {
   const sender = party(message);
   if (!sender) throw new Error('Expected a LinkedIn profile address.');
@@ -53,6 +55,7 @@ export async function draftMessage(
   const channel = runTextChannel(parts, {
     salt,
     clock: Date,
+    ...(record === undefined ? {} : { record }),
     audience: () => 'guests',
     repliesHold: () => true,
     async onHoldReply(draft) {

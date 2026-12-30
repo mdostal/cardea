@@ -11,8 +11,8 @@ import {
   type WayKind,
 } from '../settings/schema.js';
 import { dialInNotAllowed, type JoinerKinds, orderFor, servesPlatform, wayChoices } from './joiners.js';
+import { PLATFORM_NAMES } from './platform-names.js';
 import type { Objection } from './way-claims.js';
-import { PLATFORM_NAMES } from './ways.js';
 
 export interface WayRow {
   way: WayKind;

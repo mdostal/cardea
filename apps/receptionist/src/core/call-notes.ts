@@ -6,8 +6,8 @@ import { addItems } from '../calls/action-items.js';
 import { gapClock, gapsText, listGaps } from '../calls/gaps.js';
 import { writeCallNotes } from '../calls/long-notes.js';
 import type { CallNotes } from '../calls/notes.js';
+import { sourceOf } from '../calls/sourced.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
-import { sourceOf } from '../meetings/transcripts/store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 
 /** How many tries a call's notes get before the row is `failed`. */

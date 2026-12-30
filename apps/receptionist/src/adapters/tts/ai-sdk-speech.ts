@@ -17,6 +17,7 @@ import {
   type TtsErrorKind,
 } from '@cardea/conversation';
 import { APICallError, generateSpeech, NoSpeechGeneratedError, type SpeechModel } from 'ai';
+import { keptFetch } from '../kept-fetch.js';
 import { classifySdkError } from '../llm/ai-sdk.js';
 import type { LlmFailure } from '../llm/errors.js';
 import { googleSpeechSamples } from './google-stream.js';
@@ -200,7 +201,7 @@ export function createGoogleSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
   return createSpeechAdapter(
     opts,
     (apiKey, fetchImpl) =>
-      throughSdk(createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model), opts.voice),
+      throughSdk(createGoogleGenerativeAI({ apiKey, fetch: fetchImpl ?? keptFetch }).speech(opts.model), opts.voice),
     (apiKey, req, signal) => googleSpeechSamples({ ...opts, apiKey, refused }, req, signal),
   );
 }

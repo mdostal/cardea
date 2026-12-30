@@ -821,6 +821,7 @@ export interface RepliesServices {
     slug: Slug,
     id: string,
     text?: string,
+    how?: import('../replies/store.js').SendHow,
   ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
   drop(
     home: HomePath,
@@ -1252,7 +1253,7 @@ export interface MeetingsServices {
   transcript?: {
     status(home: HomePath, slug: Slug, id: string): Promise<TranscriptStatus | undefined>;
     /** Has it looked for now. */
-    fetch(
+    lookFor(
       home: HomePath,
       slug: Slug,
       id: string,

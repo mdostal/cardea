@@ -32,6 +32,7 @@ const TOKEN = 'parity-test-token-placeholder';
  */
 const EXPECTED_EXCLUSIONS = [
   // PANT-4293: the page sends a recording as bytes; the CLI and MCP name a file with room_sound.add.
+  'outgoing.settle',
   'room_sound.upload',
   'dm.intake',
   'desk.intake',

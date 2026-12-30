@@ -4,6 +4,8 @@
 // them, through a `LinkSender`. Sending is its own adapter, so the way it reaches the caller (mail, a
 // text message) can change without touching the conversation.
 
+import type { SendPermit } from '../contracts/outgoing.js';
+
 /** One link to deliver. `to` is an address the caller confirmed; `url` comes from the booking provider. */
 export interface BookingLinkMessage {
   to: string;
@@ -15,7 +17,8 @@ export interface BookingLinkMessage {
 
 /** Delivers a booking link to the caller. Throws when it could not be handed over. */
 export interface LinkSender {
-  send(message: BookingLinkMessage, signal: AbortSignal): Promise<void>;
+  /** Spends `permit` (`handOver` with `calendarText('link', message)`) before it hands the message over. */
+  send(message: BookingLinkMessage, signal: AbortSignal, permit: SendPermit): Promise<void>;
 }
 
 /** How long a link stays valid when the provider takes an expiry. */

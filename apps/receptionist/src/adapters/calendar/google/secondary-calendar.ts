@@ -4,6 +4,7 @@
 // Each receptionist owns one secondary calendar inside the shared concierge account. Bookings
 // made by a receptionist are written only to its own secondary calendar, and free/busy checks
 // query only that secondary calendar, so one receptionist's bookings never block another's time.
+
 import { randomUUID } from 'node:crypto';
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
@@ -22,6 +23,8 @@ import {
   type BookingSlot,
 } from '../../../contracts/booking.js';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
+import type { SendPermit } from '../../../contracts/outgoing.js';
+import { calendarText, handOver } from '../../../outgoing/permit.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
 import { CARDEA_BOOKING_PROPERTY, CARDEA_RECEPTIONIST_PROPERTY } from './events.js';
 import { createGoogleReader, googleSource } from './reader.js';
@@ -504,7 +507,8 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       }
     },
 
-    async book(request, signal): Promise<BookedAppointment> {
+    async book(request, signal, permit): Promise<BookedAppointment> {
+      await handOver(permit, { thread: '', text: calendarText('book', request) });
       try {
         const startMs = Date.parse(request.slot.start);
         const endIso = request.slot.end ?? new Date(startMs + slotMs).toISOString();
@@ -526,7 +530,8 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       throw new BookingError('invalid_request');
     },
 
-    async cancel(bookingId: string, signal: AbortSignal): Promise<void> {
+    async cancel(bookingId: string, signal: AbortSignal, permit: SendPermit): Promise<void> {
+      await handOver(permit, { thread: '', text: calendarText('cancel', bookingId) });
       try {
         const url = eventsUrl(bookingId);
         url.searchParams.set('sendUpdates', GOOGLE_SEND_UPDATES);
@@ -536,7 +541,12 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       }
     },
 
-    async reschedule(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment> {
+    async reschedule(
+      request: BookingRescheduleRequest,
+      signal: AbortSignal,
+      permit: SendPermit,
+    ): Promise<BookedAppointment> {
+      await handOver(permit, { thread: '', text: calendarText('move', request) });
       try {
         const startMs = Date.parse(request.slot.start);
         const endIso = request.slot.end ?? new Date(startMs + slotMs).toISOString();

@@ -1,11 +1,12 @@
 // Runs Human Review for one receptionist in the running service (PANT-3807): every held reply whose kind
 // needs an approval is filed, followed and, once approved, sent exactly once through its channel. Nothing
 // runs while no `human_review` kind is on; the approvals adapter is opened only when one is.
+import type { ApprovedReply } from '../channels/text/runner.js';
 import type { ApprovalsClient, HeldDraftContent } from '../contracts/send-approvals.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { type ReviewSender, reviewHeldReplies } from '../replies/review.js';
 import { type RepliesServiceDeps, replySentFrom } from '../replies/service.js';
-import type { StoredHeldReply } from '../replies/store.js';
+import type { SendHow, StoredHeldReply } from '../replies/store.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
@@ -43,12 +44,21 @@ export function channelReviewSender(instance: (channelId: string) => ChannelInst
       if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved);
       if (channel.sendHeld !== undefined)
         throw new NotSentError('This channel can only send its draft as it holds it.');
-      if (channel.deliver === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
-      await channel.deliver({ id: reply.threadId }, approved.text, reply.inReplyTo ?? undefined);
-      return { text: approved.text };
+      if (channel.sendReply === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
+      return channel.sendReply(approvedReply(reply, approved.text));
     },
   };
 }
+
+/** A held reply as its channel sends it. */
+export const approvedReply = (reply: StoredHeldReply, text: string, how: SendHow = {}): ApprovedReply => ({
+  id: reply.id,
+  thread: { id: reply.threadId },
+  contactId: reply.contactId,
+  text,
+  ...(reply.inReplyTo === null ? {} : { inReplyTo: reply.inReplyTo }),
+  ...how,
+});
 
 /** One pass for one receptionist; the dispatch ticker runs it every few seconds. */
 export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> {
