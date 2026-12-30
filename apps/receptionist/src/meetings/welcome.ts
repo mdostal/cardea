@@ -4,12 +4,15 @@ import type { TextMeetingMedia } from '../contracts/meeting.js';
 import { detectStopRequest } from '../recording/stop-detector.js';
 import { asksToLeave } from './behaviour/leave-phrase.js';
 import type { TextSessionTimers } from './text-session.js';
+import { LineRefused, type LineRight } from './voice-gate.js';
 
 export interface Welcome {
   guests(): number | undefined;
   expected: number;
   name: string;
   lines(): { notice: string; purpose: string };
+  /** It may ask who else is coming; only listening, it says what it is and nothing more (PANT-4301). */
+  asks?(): boolean;
   greeted(): void;
   started(): void;
 }
@@ -34,10 +37,10 @@ export async function welcomeRoom(
   welcome: Welcome,
   timers: TextSessionTimers,
   stop: AbortSignal,
-  media: TextMeetingMedia,
+  media: Pick<TextMeetingMedia, 'onUtterance'>,
   conversation: LiveConversation,
   contact: ContactRef,
-  say: (line: string) => Promise<void>,
+  say: (line: string, right?: LineRight) => Promise<void>,
 ) {
   const ended = new AbortController();
   const signal = AbortSignal.any([stop, conversation.signal, ended.signal]);
@@ -89,7 +92,7 @@ export async function welcomeRoom(
           signal,
         )) {
           if (event.type === 'reply')
-            await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
+            await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), 'required');
           if (event.type === 'end') ended.abort();
         }
       })
@@ -102,19 +105,27 @@ export async function welcomeRoom(
     const present = count();
     const more = welcome.expected - present;
     const hello = welcome.lines();
+    if (welcome.asks?.() === false) {
+      await say(`${hello.notice} ${hello.purpose}`.trim(), 'required');
+      if (!signal.aborted) welcome.started();
+      return !signal.aborted;
+    }
     if (more <= 0) {
-      await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`);
+      await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`, 'required');
       if (!signal.aborted) welcome.started();
       return !signal.aborted;
     }
     const missing = more === 1 ? 'one more person' : `${more} more people`;
     await say(
       `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
+      'required',
     );
     if (signal.aborted) return false;
     welcome.greeted();
     waiting = true;
-    await until(() => start || !count() || count() >= welcome.expected, 120_000);
+    // Told to only listen, it waits for nobody: what is said from now on is written down.
+    const listens = () => welcome.asks?.() === false;
+    await until(() => start || !count() || count() >= welcome.expected || listens(), 120_000);
     waiting = false;
     await controls;
     if (signal.aborted) return false;
@@ -125,8 +136,11 @@ export async function welcomeRoom(
     // Guests arriving during the wait missed the disclosure. Use the current
     // recording state in case someone has asked to stop in the meantime.
     const { notice, purpose } = welcome.lines();
-    const line = count() > present ? `${notice} ${purpose}`.trim() : purpose;
-    if (line) await say(line);
+    if (count() > present) await say(`${notice} ${purpose}`.trim(), 'required');
+    else if (purpose && !listens())
+      await say(purpose).catch((error: unknown) => {
+        if (!(error instanceof LineRefused)) throw error;
+      });
     if (!signal.aborted) welcome.started();
     return !signal.aborted;
   }

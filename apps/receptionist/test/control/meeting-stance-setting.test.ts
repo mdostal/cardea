@@ -75,6 +75,26 @@ describe('meetings.stance and meetings.deaf_notice_seconds (PANT-2716)', () => {
     });
     expect(seconds.isError).toBeFalsy();
     expect(await meetingSettings(h)).toMatchObject({ stance: 'screen', deaf_notice_seconds: 45 });
+
+    // Only quieter, for all its meetings: straight through on every surface (PANT-4301). Speaking again waits.
+    for (const [key, value] of [
+      ['meetings.answer_to_name', 'false'],
+      ['meetings.stance', 'notes'],
+    ]) {
+      const quieter = await mcp.callTool('settings.set', { slug: 'studio', key, value });
+      expect(quieter.isError, key).toBeFalsy();
+      expect(quieter.content[0]?.text, key).not.toContain('pending_approval');
+    }
+    expect(await meetingSettings(h)).toMatchObject({ stance: 'notes', answer_to_name: false });
+    const louder = await mcp.callTool('settings.set', {
+      slug: 'studio',
+      key: 'meetings.answer_to_name',
+      value: 'true',
+    });
+    expect(louder.content[0]?.text).toContain('pending_approval');
+    await h.run(['settings', 'set', 'studio', 'meetings.stance', 'meeting'], yes);
+    expect((await h.run(['settings', 'set', 'studio', 'meetings.stance', 'notes'])).code).toBe(0);
+    expect(await meetingSettings(h)).toMatchObject({ stance: 'notes', answer_to_name: false });
     await mcp.close();
   });
 });

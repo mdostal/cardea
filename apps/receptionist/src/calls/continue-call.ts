@@ -4,7 +4,7 @@
 import { writeCompanion } from '../meetings/companion/record.js';
 import { findingUses } from '../meetings/findings.js';
 import type { Store } from '../store/sqlite.js';
-import { closeGaps, openGap } from './gaps.js';
+import { closeGaps, openGap, stillUnheard, writeUnheard } from './gaps.js';
 import type { StoredTurn } from './records.js';
 import type { CallWrite } from './sqlite-store.js';
 
@@ -85,7 +85,9 @@ export async function continueCall(
     callId,
     shift,
   ]);
-  if (meeting.leaveReason === 'lost') {
+  const unheard = meeting.unheard ?? [];
+  await writeUnheard(tx, callId, Date.parse(earlier.started_at), unheard);
+  if (meeting.leaveReason === 'lost' && !stillUnheard(unheard)) {
     await openGap(tx, callId, Date.parse(call.endedAt) - Date.parse(earlier.started_at), meeting.gap ?? 'connection');
   }
 

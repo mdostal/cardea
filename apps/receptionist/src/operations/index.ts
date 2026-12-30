@@ -111,6 +111,7 @@ import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
 import { MEETING_NOTES_TO_OPERATIONS } from './ops/meetings-notes-to.js';
 import { meetingsResearchOperation } from './ops/meetings-research.js';
+import { meetingsStanceOperation, meetingsStanceStatusOperation } from './ops/meetings-stance.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
 import { MEETINGS_YOURS_OPERATIONS } from './ops/meetings-yours.js';
@@ -309,6 +310,8 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETINGS_COVER_OPERATIONS,
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
   ...MEETINGS_COMPANION_OPERATIONS,
   ...SCREEN_OPERATIONS,
   ...MEETINGS_COMPANION_SLACK_OPERATIONS,

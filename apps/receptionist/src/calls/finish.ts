@@ -36,8 +36,8 @@ import type { CallMemoryNote, CallOutcome, EndHow, HeardKind, MessageRecord, Out
 import { type HeardOut, hearOutIntake } from './hear-out-intake.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { rememberCall } from './memory-writer.js';
-import { buildMessageRecord, type MessageFields } from './message.js';
-import { type SummaryDeps, summarise, withFollowUps, withNote } from './summary.js';
+import { buildMessageRecord, type MessageFields, withoutNoNumber } from './message.js';
+import { type SummaryDeps, summarise, templateSummary, withFollowUps, withNote } from './summary.js';
 
 export interface FinishDeps {
   summary: SummaryDeps;
@@ -251,7 +251,7 @@ export async function finishCall(
     how.by === 'forward_result' && how.result.reached === 'no'
       ? deps.notTaken?.(conversation.state().history)
       : undefined;
-  const summary = notTaken === undefined ? written : withNote(notTaken, written);
+  let summary = notTaken === undefined ? written : withNote(notTaken, written);
 
   let outcome = mapped.outcome;
   const endedWhy =
@@ -264,6 +264,8 @@ export async function finishCall(
     let taken = mapped.message === undefined ? undefined : (deps.completeMessage?.(mapped.message) ?? mapped.message);
     if (taken !== undefined && deps.withWayBack !== undefined)
       ({ message: taken, lineNumber } = deps.withWayBack(taken));
+    if ((taken?.callbackNumber?.match(/\d/g)?.length ?? 0) >= 7)
+      summary = withoutNoNumber(summary) || templateSummary(undefined);
     message = buildMessageRecord({
       id: deps.newMessageId(),
       contactId: conversation.contact.contactId,

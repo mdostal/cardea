@@ -168,6 +168,13 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
    * a call is not put before it.
    */
   ownAnnouncement?: boolean;
+  /**
+   * Nothing may be said here (a meeting it only listens in, PANT-4301): a request to stop is carried out without the
+   * words that say so. Whoever wires this tells the operator.
+   */
+  silent?(): boolean;
+  /** What is said now is not to be written down: the meeting was told goodbye (PANT-4301). */
+  unkept?(text: string): boolean;
   sessions: RecordingSessions;
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
@@ -374,9 +381,10 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         turns += 1;
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
+        const unkept = deps.unkept?.(said) === true;
         // The turn that asks to stop is kept; nothing after it is.
-        lineKept = sessions.state(sessionId) !== 'stopped';
-        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
+        lineKept = !unkept && sessions.state(sessionId) !== 'stopped';
+        if (!unkept) sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
         speaker = undefined;
         saidAt = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
@@ -394,6 +402,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         }
         // The carrier confirmed the caller's stop after the turn that asked: now it can be said.
         if (sessions.takeLateStop(sessionId)) acknowledge = true;
+        if (deps.silent?.() === true) acknowledge = false;
         notice = sessions.takeNotice(sessionId);
         try {
           for await (const event of inner(turn, signal)) {
@@ -425,8 +434,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
 
       const noteLine = (role: 'party' | 'assistant', text: string): void => {
         const line = text.trim();
-        if (role === 'party') lineKept = sessions.state(sessionId) !== 'stopped';
-        if (line !== '') sessions.noteTurn(sessionId, role, line);
+        const unkept = role === 'party' && deps.unkept?.(line) === true;
+        if (role === 'party') lineKept = !unkept && sessions.state(sessionId) !== 'stopped';
+        if (line !== '' && !unkept) sessions.noteTurn(sessionId, role, line);
       };
 
       return {
@@ -475,6 +485,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           if (sessions.takeLateStop(sessionId)) answerStop = true;
           if (!answerStop) return undefined;
           answerStop = false;
+          if (deps.silent?.() === true) return undefined;
           return STOP_ACKNOWLEDGEMENT;
         },
         noteSpeaker(label, at) {

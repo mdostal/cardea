@@ -222,12 +222,21 @@ export function createLiveTranscript(deps: LiveTranscriptDeps): LiveTranscript {
 }
 
 /** Writes that this service is in a meeting, or walks into it; a later start of the same meeting keeps its count. */
-export async function beginRun(db: Store, run: { meetingId: string; purpose: RunPurpose; at: string }): Promise<void> {
+export async function beginRun(
+  db: Store,
+  run: { meetingId: string; purpose: RunPurpose; listened?: boolean; at: string },
+): Promise<void> {
   await db.run(
-    `insert into meeting_runs (meeting_id, purpose, updated_at) values (?, ?, ?)
-       on conflict (meeting_id) do update set purpose = excluded.purpose, leaving = null, updated_at = excluded.updated_at`,
-    [run.meetingId, run.purpose, run.at],
+    `insert into meeting_runs (meeting_id, purpose, listened, updated_at) values (?, ?, ?, ?)
+       on conflict (meeting_id) do update set purpose = excluded.purpose, leaving = null,
+         listened = max(listened, excluded.listened), updated_at = excluded.updated_at`,
+    [run.meetingId, run.purpose, Number(run.listened === true), run.at],
   );
+}
+
+/** It was told to only listen while the meeting runs (PANT-4301): it stays by those rules, also after a restart. */
+export async function noteRunListened(db: Store, meetingId: string, at: string): Promise<void> {
+  await db.run('update meeting_runs set listened = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }
 
 /** Writes why it is leaving, before it has left; null once it is in again. */

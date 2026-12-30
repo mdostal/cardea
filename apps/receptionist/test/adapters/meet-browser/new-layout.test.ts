@@ -63,6 +63,15 @@ describe.skipIf(!browserPath)('the captions switch', () => {
     await page.setContent(call('<button>Decide</button>'));
     expect(await meetPage(page).read()).toMatchObject(heard);
     expect(await page.locator('#hint').count()).toBe(1);
+    // Other pop-ups, as the one of 29 December 2026, are put away by the answer that decides nothing (PANT-4301).
+    for (const answer of ['Not now', 'Dismiss', 'No thanks', 'Maybe later', 'Skip']) {
+      const close = "hint.remove();call.removeAttribute('aria-hidden')";
+      const yes = '<button onclick="window.said=\'yes\'">Try it</button>';
+      await page.setContent(call(`${yes}<button onclick="${close}">${answer}</button>`));
+      expect(await meetPage(page).read(), answer).toMatchObject(heard);
+      expect(await page.locator('#hint').count(), answer).toBe(0);
+      expect(await page.evaluate('window.said'), answer).toBeUndefined();
+    }
     // With no call behind it, it is an overlay.
     await page.setContent('<div role="dialog">Something else</div>');
     expect(await meetPage(page).read()).toBe('overlay');

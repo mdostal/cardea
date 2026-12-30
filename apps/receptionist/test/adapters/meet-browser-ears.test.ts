@@ -209,13 +209,23 @@ it('reports 20 seconds of audio without words only once until hearing returns', 
   ears.close();
 });
 
-it('counts voiced time across pauses without counting silence or overlapping voices twice', () => {
+it('counts sound that goes on, quiet takes it off again, and two voices at once count once', () => {
   const { ears, clock, speak, report } = hearingProbe();
-  for (let turn = 0; turn < 4; turn++) {
+  // Five seconds of sound and four of quiet: a second is left of each turn.
+  for (let turn = 0; turn < 10; turn++) {
     speak(234, 2);
-    clock.elapse(3000);
+    clock.elapse(4000);
     ears.frame({ id: 1, at: clock.now(), audio: Buffer.alloc(1024).toString('base64') });
   }
+  expect(report).not.toHaveBeenCalled();
+  // A second in every half minute never adds up, however long it goes on.
+  clock.elapse(30_000);
+  for (let turn = 0; turn < 60; turn++) {
+    speak(47);
+    clock.elapse(29_000);
+  }
+  expect(report).not.toHaveBeenCalled();
+  speak(937);
   expect(report).not.toHaveBeenCalled();
   speak(2);
   expect(report.mock.calls).toEqual([[{ fallback: 'no_utterance' }]]);

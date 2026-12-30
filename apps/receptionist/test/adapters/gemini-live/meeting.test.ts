@@ -1,9 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { type ConversationLimits, defaultLimits } from '@cardea/conversation';
+import { describe, expect, it, vi } from 'vitest';
 import { downsample, meetingDuplex } from '../../../src/adapters/voice-runtime/gemini-live/meeting.js';
+import { LOST_AGAIN_MS } from '../../../src/adapters/voice-runtime/gemini-live/session.js';
+import { NEVER_SILENT_LINES } from '../../../src/contracts/index.js';
 import type { MeetingPcm, MeetingUtterance, StreamingStt } from '../../../src/contracts/meeting.js';
 import { type ConversationEvent, createEventBus, withEvents } from '../../../src/events/index.js';
 import { createMeetingBehaviour } from '../../../src/meetings/behaviour/behaviour.js';
 import { startTextSession } from '../../../src/meetings/text-session.js';
+import { createVoiceGate } from '../../../src/meetings/voice-gate.js';
 import { meetingClock, settle } from '../../meetings/rig.js';
 import { LIVE_CONTACT, liveRig } from '../../support/gemini-live-rig.js';
 import { scriptedTextMedia } from '../../support/scripted-joiner.js';
@@ -13,8 +17,8 @@ it('carries 24 to 16 kHz phase across three packets', () => {
   const convert = downsample();
   expect([convert(frame).length, convert(frame).length, convert(frame).length]).toEqual([680, 684, 684]);
 });
-async function meeting(addressed = false) {
-  const rig = await liveRig({ meeting: true, openingLine: 'This is the AI desk.' });
+async function meeting(addressed = false, limits?: ConversationLimits) {
+  const rig = await liveRig({ ...(limits ? { limits } : {}), meeting: true, openingLine: 'This is the AI desk.' });
   const media = scriptedTextMedia();
   media.holdSpeech = true;
   let stream!: StreamingStt;
@@ -51,13 +55,21 @@ async function meeting(addressed = false) {
     opening: (line) => line,
   });
   const conversation = await host.begin({ channelSessionRef: 'fixture', contact: LIVE_CONTACT });
+  // As the runner does it: every line and every sound passes the gate.
+  const gate = createVoiceGate(behaviour.listens);
+  behaviour.onListens(gate.changed);
+  const gated = gate.around(media);
+  if (gated.kind !== 'text') throw new Error('unreachable');
   const session = startTextSession({
-    media,
+    media: gated,
     conversation,
     contact: LIVE_CONTACT,
     timers: meetingClock(),
     duplex: meetingDuplex(rig.runtime, rig.now),
     mayInterrupt: behaviour.mayInterrupt,
+    onlyListens: behaviour.listens,
+    onListens: behaviour.onListens,
+    answerRight: behaviour.answerRight,
     heard,
   });
   await settle();
@@ -66,7 +78,7 @@ async function meeting(addressed = false) {
   media.release();
   await session.announced;
   await rig.advance(60);
-  return { events, rig, session, media, play, heard, stream, caption, barge };
+  return { behaviour, events, rig, session, media, play, heard, stream, caption, barge };
 }
 it('selects one labelled receiver, checks audio, rotates on goAway and answers again without repeating disclosure', async () => {
   const { events, rig, session, stream, media, play, heard, barge } = await meeting();
@@ -137,3 +149,112 @@ it('keeps unrelated audio and captions local in addressed meetings', async () =>
   expect(live.received).toContainEqual({ realtimeInput: { text: 'Desk, are you there?' } });
   await session.end({ by: 'caller_hung_up' });
 });
+
+describe('told to only listen while it runs (PANT-4301)', () => {
+  const QUIET = { stance: 'notes', answersToName: false } as const;
+
+  it('the captions are written down, and the link to the model is closed without ending anything', async () => {
+    const { behaviour, events, rig, stream, media, caption, session } = await meeting();
+    const track = stream(vi.fn(), vi.fn());
+    track.push(frame, { name: 'A', voiced: true });
+    await rig.advance(100);
+    const live = rig.fake.latest();
+    const sent = live.audioFrames();
+    expect(sent).toBeGreaterThan(0);
+    behaviour.choose(QUIET);
+    track.push(frame, { name: 'A', voiced: true });
+    media.hear('The example plan is ready.', 'A');
+    caption({ text: 'The example plan is ready.', speaker: 'A' });
+    await settle();
+    await rig.advance(100);
+    expect(live.closed).toBe(true);
+    expect(live.audioFrames()).toBe(sent);
+    expect(live.clientTurns().filter(({ role }) => role === 'user')).toEqual([]);
+    expect(events.filter(({ type }) => type === 'turn.heard')).toHaveLength(1);
+    // An hour later nothing was opened again, and it still hears.
+    await rig.advance(3_000);
+    expect(rig.fake.sessions).toHaveLength(1);
+    media.hear('We go on with the example plan.', 'A');
+    await settle();
+    expect(events.filter(({ type }) => type === 'turn.heard')).toHaveLength(2);
+    expect(rig.conversation.signal.aborted).toBe(false);
+    await session.end({ by: 'operator_ended' });
+  });
+
+  it('an answer that is playing stops, and not a piece of it is played after', async () => {
+    const { behaviour, rig, media, play, session } = await meeting();
+    const live = rig.fake.latest();
+    live.hear('What does the example plan cost?');
+    void live.reply('The example plan costs ninety dollars a month, and the longer one is a little more than that.');
+    for (let i = 0; i < 100 && play.mock.calls.length < 5; i += 1) await rig.advance(100);
+    expect(play.mock.calls.length).toBeGreaterThanOrEqual(5);
+    const played = play.mock.calls.length;
+    const interrupts = media.interrupts;
+    behaviour.choose(QUIET);
+    await rig.advance(3_000);
+    expect(play.mock.calls.length).toBe(played);
+    expect(media.interrupts).toBe(interrupts + 1);
+    await session.end({ by: 'operator_ended' });
+  });
+
+  it('after a link that was lost before, it goes on listening, and answers the captions when it may speak again', async () => {
+    const { behaviour, rig, media, session } = await meeting();
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    expect(rig.fake.sessions).toHaveLength(2);
+    behaviour.choose(QUIET);
+    await rig.advance(200);
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    media.hear('The example plan is ready.', 'A');
+    await settle();
+    expect(rig.handled).toEqual([]);
+    behaviour.choose({ stance: 'host' });
+    media.hear('Can you hear us again?', 'A');
+    await settle();
+    expect(rig.handled).toHaveLength(1);
+    await session.end({ by: 'operator_ended' });
+  });
+});
+
+it('a second loss of the link long after the first is mended like the first (PANT-4301)', async () => {
+  const { rig, session } = await meeting(false, {
+    ...defaultLimits,
+    maxCostUnits: 1_000_000,
+    maxSilenceMs: 10 * LOST_AGAIN_MS,
+    maxDurationMs: 10 * LOST_AGAIN_MS,
+  });
+  rig.fake.latest().close(1011);
+  await rig.advance(200);
+  rig.wait(LOST_AGAIN_MS);
+  await rig.advance(200);
+  rig.fake.latest().close(1011);
+  await rig.advance(200);
+  expect(rig.fake.sessions).toHaveLength(3);
+  rig.fake.latest().close(1011);
+  await rig.advance(200);
+  expect(rig.fake.sessions).toHaveLength(3);
+  await session.done;
+});
+
+for (const long of [false, true])
+  it(`on an ordinary call, a second loss ${long ? 'ten minutes after the first is mended too' : 'soon after the first ends it'} (PANT-4301)`, async () => {
+    const rig = await liveRig({
+      limits: {
+        ...defaultLimits,
+        maxCostUnits: 1_000_000,
+        maxSilenceMs: 10 * LOST_AGAIN_MS,
+        maxDurationMs: 10 * LOST_AGAIN_MS,
+      },
+    });
+    await rig.advance(200);
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    expect(rig.fake.sessions).toHaveLength(2);
+    rig.wait(long ? LOST_AGAIN_MS : 1_000);
+    await rig.advance(200);
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    expect(rig.fake.sessions).toHaveLength(long ? 3 : 2);
+    expect(rig.ttsLines.filter((line) => line === NEVER_SILENT_LINES.failure)).toHaveLength(long ? 0 : 1);
+  });

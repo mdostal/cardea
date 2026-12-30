@@ -182,6 +182,10 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** Not a word is said after the announcement (PANT-4301), not even that a recording was stopped. */
+  silent?(): boolean;
+  /** What is said after it said goodbye is not written down. */
+  unkept?(text: string): boolean;
   /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
   announcement?(): string;
   /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
@@ -775,6 +779,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           : { ...chosen, audioDefault: meeting.recordAudio };
       },
       ...(meeting === undefined ? {} : { meeting: true, ownAnnouncement: true }),
+      ...(meeting?.silent === undefined ? {} : { silent: meeting.silent }),
+      ...(meeting?.unkept === undefined ? {} : { unkept: meeting.unkept }),
       channelId: deps.path.channelId,
       runtimeAudioRecording: deps.path.runtimeAudioRecording,
       sessions,
@@ -1546,6 +1552,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 facts: {},
                 confirmed: message !== undefined,
                 how: ended,
+                from: call.ends?.from,
               }),
             withWayBack: wayBackFrom(call.ends?.from, () => []),
           },

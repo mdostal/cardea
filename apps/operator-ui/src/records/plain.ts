@@ -62,8 +62,16 @@ export function recordingWords(state: CallSummary['recording_state']): string {
 
 const minuteOf = (ms: number): number => Math.floor(ms / 60_000) + 1;
 
-/** What is missing from a meeting's transcript because Cardea was out of it (PANT-4247), one line for each time. */
-export function gapWords({ from_ms, to_ms }: CallRecord['gaps'][number]): string {
+/**
+ * What is missing from a meeting's transcript, one line for each time: Cardea was out of it (PANT-4247), or was there
+ * and heard nobody (PANT-4301), then as times on the clock like the notes say it.
+ */
+export function gapWords({ from_ms, to_ms, why }: CallRecord['gaps'][number], startedAt: string): string {
+  if (why === 'not_heard') {
+    const at = (ms: number) =>
+      new Date(Date.parse(startedAt) + ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return `Nothing heard from ${at(from_ms)} to ${to_ms === null ? 'the end' : at(to_ms)}.`;
+  }
   const from = minuteOf(from_ms);
   if (to_ms === null)
     return `Cardea dropped out in minute ${from} and did not get back in. Anything said later is missing.`;
