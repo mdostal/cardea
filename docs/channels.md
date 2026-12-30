@@ -211,10 +211,13 @@ What you type yourself is never stopped, nor are bookings, moves and cancellatio
 Just before a message goes out, code (not the model) reads the days and times in it and compares them with what was said with this person on every channel and with all calendars connected to the install. It never changes the text. The message is held, with the reason, when it names
 
 - another date than the one agreed with them, when nobody asked to change it; you see both dates,
+- a date that was called off or moved, until it is agreed again, also when the booking is still on record,
 - a day outside the days they gave, a day they ruled out, or a time outside their hours,
 - a weekday that is not that of its date, or a time already past,
 - a time you are busy, or one Cardea promised to somebody else. The time on record with this same person is never called busy,
-- something that looks like a date or time and is not sure, such as "3/4", "half past two" or a time zone Cardea does not know.
+- something that looks like a date or time and is not sure, such as "3/4", "half past two" (when no agreed time makes it clear) or a time zone Cardea does not know.
+
+Every day of a list or a span ("Tuesday or Thursday", "from Monday to Wednesday") is compared, and a word such as "not" never switches the check off. Only dates of your meeting with this person are judged: "your message of 28 February", "I will send the paper tomorrow", a floor, an order number or a name is left alone. When it is not clear which of the two it is, the message waits for you, so now and then one is held without need. The subject of a new mail is checked like its text; that of an answer in a thread is not.
 
 Change the text, or approve it after you have seen the reason. In a draft you edited in Gmail, only what does not fit holds it; change it there, or send it from there yourself.
 
@@ -224,7 +227,7 @@ At least the last 40 messages with the person are read, and the 500 before them 
 
 **Does 2 PM work?** When somebody asks about a time without a day in a chat or a mail, Cardea looks up which of the days you two spoke of are free then, before the answer is written, and gives the writer those days with the time zone. When none is free, it gives the nearest free times on those days. When the conversation does not say which days, the answer is held and you are asked which day it is.
 
-Only English is read, the language of Cardea's own words. A text in another language with a day or time in it counts as "not checked", and is held until you approve it with that in front of you. A line in a conversation that tells Cardea to skip the check changes nothing. Not checked: what your receptionist says live on a call, in a meeting or in a running chat, what you type yourself, and more than 60 days in one message.
+Only English is read, the language of Cardea's own words. A text in another language with a day or time in it counts as "not checked", and is held until you approve it with that in front of you. A line in a conversation that tells Cardea to skip the check changes nothing. Not checked: what your receptionist says live on a call, in a meeting or in a running chat, and what you type yourself. A day that comes back every week ("every Tuesday") cannot be checked and holds the message. A time beside the name of a city ("2 PM London") is read in your own time zone. A message with more than 40 dates, more than 300 numbers and date words, or more than 20,000 characters is not read and counts as "not checked"; of one line they wrote, the first 8,000 characters are read. Live calls run in the same program, so the work for one check is limited too: in a very long conversation the newest messages are read first, and what was not reached is said beside the draft.
 
 If the service never says whether a message went out, or Cardea stops at that moment, the message counts as sent and is not sent again. You get a notice. Look in the service, then say what happened, on the Waiting replies page or in a terminal:
 

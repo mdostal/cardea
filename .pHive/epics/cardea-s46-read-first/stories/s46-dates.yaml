@@ -23,4 +23,8 @@ proof:
 - apps/receptionist/test/outgoing/date-words.test.ts
 - apps/receptionist/test/outgoing/own-labels.test.ts
 - apps/receptionist/test/outgoing/date-check.test.ts
+- apps/receptionist/test/outgoing/date-judge.test.ts
+- apps/receptionist/test/outgoing/date-sentences-agreed.test.ts
+- apps/receptionist/test/outgoing/date-sentences-plain.test.ts
+- apps/receptionist/test/outgoing/date-sentences-theirs.test.ts
 - apps/receptionist/test/core/diary.test.ts
