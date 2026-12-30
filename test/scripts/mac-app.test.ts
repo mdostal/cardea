@@ -144,9 +144,11 @@ describe('scripts/mac-app', () => {
     expect(window).toContain('run-install');
   });
 
-  it('builds the same zip from the same files', () => {
+  it('builds the same zip from the same files, whenever it is built', () => {
     const t = setup();
     build(t, {}, repoVersion, '--out', join(t.out, 'a'));
+    // On a Mac the zip is made by ditto, which stores file times: the second build lands in a later second.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);
     build(t, {}, repoVersion, '--out', join(t.out, 'b'));
     const name = `Install-Cardea-${repoVersion}.zip`;
     expect(readFileSync(join(t.out, 'a', name)).equals(readFileSync(join(t.out, 'b', name)))).toBe(true);
