@@ -1,6 +1,7 @@
 // M5.70 and what goes with it: one person is erased everywhere Cardea stores them, and nobody else is.
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import { addressIds, recordHeard, recordTie } from '../../src/outgoing/record.js';
 import {
   bytesUnder,
@@ -195,5 +196,32 @@ describe('contacts.forget (M5.70)', () => {
     expect(await rows(r, 'calls')).toBe(0);
     // Not in the instance database either, nor in any other file of the home.
     for (const file of bytesUnder(r.home)) expect(file.text.includes(PHONE), file.path).toBe(false);
+  });
+
+  it('a second request that names them goes too; the one being carried out ends as applied (PANT-4339)', async () => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    const { createTerminalApprovals } = await import('../../src/control/approvals/terminal.js');
+    const { operations } = await import('../../src/operations/index.js');
+    const port = createTerminalApprovals({ home: r.home, ops: operations, services: r.services });
+    const ask = (named: Record<string, string>) =>
+      port.request({
+        operation: 'contacts.forget',
+        receptionistSlug: 'studio',
+        input: { slug: 'studio', ...named },
+        summary: `Erase ${Object.values(named)[0]}`,
+        surface: 'api',
+      });
+    const contact = r.contactId(PHONE);
+    const [first, second] = [await ask({ phone: PHONE }), await ask({ contact })];
+    const { out, code } = await r.cli(['approve', first.id], 'approve');
+    expect(code).toBe(0);
+    expect(out).toContain('1 change(s) that waited');
+    const statuses = await Promise.all(
+      [first, second].map(async ({ id }) => (await withApprovalsStore(r.home, (store) => store.get(id)))?.status),
+    );
+    expect(statuses).toEqual(['applied', 'expired']);
+    for (const file of bytesUnder(r.home).filter(({ path }) => path.includes('instance.db')))
+      for (const theirs of [PHONE, contact]) expect(file.text.includes(theirs), file.path).toBe(false);
   });
 });

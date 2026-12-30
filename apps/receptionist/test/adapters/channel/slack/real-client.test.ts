@@ -136,13 +136,21 @@ describe('channel.slack over Slack’s own clients', () => {
   it('a post whose answer is lost is made once, and nobody can say whether it went out', async () => {
     const r = await listening();
     const sending = () => post(r.parts, { id: 'D0EXAMPLE1' }, 'Tuesday works.').catch((error: Error) => error);
-    for (const answer of ['lost', { status: 503 }, { error: 'internal_error' }] as const) {
+    for (const answer of [
+      'lost',
+      { status: 503 },
+      { error: 'internal_error' },
+      // Not Slack's answer: a proxy on the way, or one cut off.
+      { body: '<html>Please sign in</html>' },
+      { body: '{"ok":tr' },
+      { body: '' },
+    ] as const) {
       r.slack.answerPost(answer);
       const end = await sending();
       expect(end).toBeInstanceOf(Error);
       expect(end).not.toBeInstanceOf(NotSentError);
     }
-    expect(r.slack.posted()).toHaveLength(3);
+    expect(r.slack.posted()).toHaveLength(6);
   });
 
   it('a post refused for its rate goes again after the wait; any other refusal is surely not sent', async () => {

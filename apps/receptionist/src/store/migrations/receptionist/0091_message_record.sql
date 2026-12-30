@@ -36,8 +36,13 @@ create index address_ties_other on address_ties (other_id);
 
 -- What was on record before this version, without words where a transcript keeps them already. A text conversation
 -- ends long after its last word, so it is dated at its start: too early asks the operator once more, too late never would.
+-- What was sent while a conversation was off the record ("stop recording") comes without its words.
 insert or ignore into message_record (contact_id, channel_id, thread_id, kind, direction, message_ref, session_id, purpose, at, words)
-  select contact_id, channel_id, '', 'message', 'left', id, session_id, 'reply', coalesce(sent_at, updated_at), sent_text
+  select contact_id, channel_id, '', 'message', 'left', id, session_id, 'reply', coalesce(sent_at, updated_at),
+         case when (select a.to_value from audit_log a
+                     where a.kind = 'recording_state_changed' and a.session_id = held_replies.session_id
+                       and a.at <= coalesce(held_replies.sent_at, held_replies.updated_at)
+                     order by a.at desc, a.rowid desc limit 1) = 'stopped' then null else sent_text end
     from held_replies where state = 'sent';
 insert or ignore into message_record (contact_id, channel_id, thread_id, kind, direction, message_ref, session_id, purpose, at, words)
   select c.contact_id, c.channel_id, '', case when c.runtime_id = 'text' then 'message' else 'call' end, 'heard',

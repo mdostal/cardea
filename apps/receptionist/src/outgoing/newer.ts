@@ -1,7 +1,9 @@
 // What a person wrote after a message to them was written (s46-gate, D180). A reply that waited is judged against the
 // message it answers, not against the moment it is approved: whoever approves may not have seen what came in between.
 // They say that they have with the mark `replies.show` gives, which names the last row of every record at that moment.
-import { createHmac } from 'node:crypto';
+// The mark is signed with the install's own key for that one reply and that person: a changed number, or a mark of
+// another reply, says nothing.
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 import type { InstallFile } from './person.js';
 import { threadKey } from './record.js';
@@ -11,6 +13,15 @@ export interface Basis {
   readonly at: string;
   /** The row of the receptionist's own record; without it the time decides. */
   readonly seq?: number;
+  /** The held reply it is, and who it was held for: a mark counts for these alone. */
+  readonly held?: HeldFor;
+  /** How many parts of this very reply left before the rest was held. */
+  readonly partsLeft?: number;
+}
+
+export interface HeldFor {
+  readonly replyId: string;
+  readonly contactId: string;
 }
 
 export interface NewerMessage {
@@ -28,12 +39,16 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
     answers: string | null;
     seq: number | null;
     at: string;
+    contact: string;
+    left: number;
   }>(
-    `select channel_id as channel, thread_id as thread, in_reply_to as answers, record_seq as seq, created_at as at
+    `select channel_id as channel, thread_id as thread, in_reply_to as answers, record_seq as seq, created_at as at,
+            contact_id as contact, parts_left as left
        from held_replies where id = ?`,
     [replyId],
   );
   if (reply === undefined) return undefined;
+  const of = { held: { replyId, contactId: reply.contact }, partsLeft: Number(reply.left) };
   const heard =
     reply.answers === null
       ? undefined
@@ -42,24 +57,38 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
             where channel_id = ? and thread_id = ? and direction = 'heard' and message_ref = ?`,
           [reply.channel, threadKey(salt, reply.channel, reply.thread), threadKey(salt, reply.channel, reply.answers)],
         );
-  if (heard !== undefined) return { at: heard.at, seq: Number(heard.seq) };
-  return { at: reply.at, ...(reply.seq === null ? {} : { seq: Number(reply.seq) }) };
+  if (heard !== undefined) return { ...of, at: heard.at, seq: Number(heard.seq) };
+  return { ...of, at: reply.at, ...(reply.seq === null ? {} : { seq: Number(reply.seq) }) };
 }
 
 const keyOf = (salt: string, receptionistId: string) =>
   createHmac('sha256', salt).update(`seen:${receptionistId}`, 'utf8').digest('hex').slice(0, 12);
 
-/** The mark for everything on record now. */
-export async function seenMark(files: readonly InstallFile[], salt: string): Promise<string> {
+const signature = (salt: string, { replyId, contactId }: HeldFor, rows: string) =>
+  createHmac('sha256', salt)
+    .update(JSON.stringify(['seen', replyId, contactId, rows]), 'utf8')
+    .digest('hex');
+
+/** The mark for everything on record now, for whoever approves this one reply. */
+export async function seenMark(files: readonly InstallFile[], salt: string, held: HeldFor): Promise<string> {
   const parts: string[] = [];
   for (const { receptionistId, db } of files) {
     const row = await db.get<{ seq: number }>('select coalesce(max(seq), 0) as seq from message_record');
     parts.push(`${keyOf(salt, receptionistId)}-${Number(row?.seq ?? 0)}`);
   }
-  return parts.join('.');
+  const rows = parts.join('.');
+  return `${rows}_${signature(salt, held, rows)}`;
 }
 
-export const SEEN_MARK = /^[0-9a-f]{12}-\d{1,15}(\.[0-9a-f]{12}-\d{1,15})*$/;
+export const SEEN_MARK = /^[0-9a-f]{12}-\d{1,15}(\.[0-9a-f]{12}-\d{1,15})*_[0-9a-f]{64}$/;
+
+/** The rows a mark names; none for one this install did not give for this reply and this person. */
+function rowsSeen(salt: string, held: HeldFor | undefined, mark: string | undefined): Map<string, string> {
+  if (held === undefined || mark === undefined || !SEEN_MARK.test(mark)) return new Map();
+  const [rows, signed] = mark.split('_') as [string, string];
+  if (!timingSafeEqual(Buffer.from(signed, 'hex'), Buffer.from(signature(salt, held, rows), 'hex'))) return new Map();
+  return new Map(rows.split('.').map((part) => part.split('-') as [string, string]));
+}
 
 /** Everything heard from these ids after `basis` that `seen` does not name, newest first. */
 export async function newerThan(
@@ -68,10 +97,10 @@ export async function newerThan(
   salt: string,
   people: Iterable<string>,
   basis: Basis,
-  seen = '',
+  seen?: string,
 ): Promise<NewerMessage[]> {
   const ids = JSON.stringify([...people]);
-  const marks = new Map(seen.split('.').map((part) => part.split('-') as [string, string]));
+  const marks = rowsSeen(salt, basis.held, seen);
   const found: NewerMessage[] = [];
   for (const { receptionistId, db } of files) {
     const bySeq = receptionistId === own && basis.seq !== undefined;

@@ -154,6 +154,8 @@ export interface HoldReplyInput {
   stopReason?: string | undefined;
   /** Whether its words may be kept once it is sent, as the recording policy said when it was written. */
   keepWords?: boolean | undefined;
+  /** How many parts of this reply left already, when it is the rest of one. */
+  partsLeft?: number | undefined;
   now?: Date;
 }
 
@@ -177,8 +179,8 @@ export async function holdReply(
     await store.run(
       `INSERT INTO held_replies (
         id, session_id, channel_id, thread_id, thread_kind, in_reply_to, contact_id,
-        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, keep_words, record_seq, route, reply_kind
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?, ?, (SELECT coalesce(max(seq), 0) FROM message_record),
+        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, keep_words, parts_left, record_seq, route, reply_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(seq), 0) FROM message_record),
       (SELECT route FROM inbound_threads WHERE channel_id=? AND thread_id=? AND session_id=? AND message_id=? AND held=0 AND route<>'quarantine_scam'), ?)`,
       [
         id,
@@ -194,6 +196,7 @@ export async function holdReply(
         expiresAt,
         input.stopReason ?? null,
         input.keepWords === undefined ? null : Number(input.keepWords),
+        input.partsLeft ?? 0,
         input.channelId,
         input.threadId,
         input.sessionId,

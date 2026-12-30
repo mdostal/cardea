@@ -14,6 +14,8 @@ export interface PersonInRegistry {
   readonly addresses: readonly string[];
   readonly replyIds: readonly string[];
   readonly rated: readonly RatedItem[];
+  /** The approval that is being carried out: it wipes itself when it is done. */
+  readonly approvalId?: string | undefined;
 }
 
 /** Returns how many changes that waited for an approval went with the person. */
@@ -55,11 +57,12 @@ export async function forgetInRegistry(store: Store, person: PersonInRegistry): 
     }
 
     // A change that waits for a yes and names them, or one of their replies, is not made any more: what it holds cannot
-    // be taken out of it. The approval that erases them is being carried out now, and wipes itself.
+    // be taken out of it. That goes for a second request to forget them too.
     const names = [...person.replyIds, ...person.contactIds];
     const waiting = (
       await tx.all<{ id: string; input: string }>(
-        "select id, input_json as input from approvals where input_json <> '{}' and operation <> 'contacts.forget'",
+        "select id, input_json as input from approvals where input_json <> '{}' and id is not ?",
+        [person.approvalId ?? null],
       )
     ).filter(
       ({ input }) =>

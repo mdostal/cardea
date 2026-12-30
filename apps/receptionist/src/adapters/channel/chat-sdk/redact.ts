@@ -34,6 +34,9 @@ const REFUSED = new Set([
   'ENOTFOUND',
 ]);
 
+/** How Slack spells a refusal. Its client puts any other answer there as it came: a page of a proxy, say. */
+const SLACK_REFUSAL = /^[a-z][a-z0-9_]*$/;
+
 /** Slack's own failures: it says of these that part of the work may have been done. */
 const HALF_DONE = new Set(['fatal_error', 'internal_error', 'service_unavailable', 'request_timeout']);
 
@@ -60,5 +63,8 @@ export function deliveryError(err: unknown, secrets: readonly (string | undefine
     err instanceof NotSentError ||
     refusedBy(originalError?.status ?? statusCode) ||
     [name, code, cause?.code, original?.code].some((known) => typeof known === 'string' && REFUSED.has(known));
-  return refused && !HALF_DONE.has(String(data?.error)) ? new NotSentError(clean.message) : clean;
+  // Not an answer of Slack's at all: nobody can say what was done with the message.
+  const garbled =
+    code === 'slack_webapi_platform_error' && !(typeof data?.error === 'string' && SLACK_REFUSAL.test(data.error));
+  return refused && !garbled && !HALF_DONE.has(String(data?.error)) ? new NotSentError(clean.message) : clean;
 }

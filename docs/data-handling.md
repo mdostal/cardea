@@ -43,7 +43,7 @@ The command shows how much it found, then asks. It cannot be undone and `--yes` 
 
 It erases the contact with its notes and interactions, remembered calls and card, calls with their number, transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
-- **Their messages go in every receptionist of the install.** Replies held and sent, mail that came in, the lists they were on, bookings and the record of who wrote last. A reply that was waiting can no longer be sent. A change that waited for an approval and names the person is dropped, and the command says so. Calls and contacts are erased only in the receptionist you name.
+- **Their messages go in every receptionist of the install.** Replies held and sent, mail that came in, the lists they were on, bookings and the record of who wrote last. A reply that was waiting can no longer be sent. A change that waited for an approval and names the person is dropped, a second request to forget them included, and the command says so. Calls and contacts are erased only in the receptionist you name.
 - **"Do not write to me" stays.** Of a person who asked that on a list, only the derived id and that wish are kept, so that no later list reaches them.
 - **Drafts in your mailbox stay there.** Cardea does not send them any more; the command reminds you to delete them.
 - **A receptionist whose file cannot be opened is named.** Repair it and run the command again.
@@ -94,7 +94,9 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 | --- | --- | --- |
 | `transcripts_days` | transcript, events, summary, the caller's number and the name it is listed under, and [score](scorecard.md) of calls that ended longer ago, also from the search of earlier conversations, and the operator's own call-screen notes of those calls' meetings (and any older than the period) | the call with its times, outcome and dialled line, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
-| `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does; also which greeting and which assistant a caller had last, when that is older than the period | every contact you gave another relation, and every contact with no relation stored |
+| `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message, mail or interaction in the period and nothing open with them (a reply that waits, a place on a list), erased from this receptionist only, see below; also which greeting and which assistant a caller had last, when that is older than the period | every contact you gave another relation, and every contact with no relation stored |
+
+`contacts_days` looks at one receptionist, so it erases there and nowhere else: the shared desk, messages of your other receptionists, messages whose end is not known and changes that wait for your approval stay as they are, also when they name the person. To take those out too, use `cardea contacts forget`, which tells you what went.
 
 The card of a caller holds what was worth keeping from their calls, so it outlives the transcripts. To let its lines go with the transcripts they came from:
 

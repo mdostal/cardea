@@ -254,7 +254,7 @@ it('what another assistant heard after the reply was written stops it too', asyn
   await r.heard('m2', 'D1', r.other);
   expect(await why(r.send({ replyId: id }))).toMatch(/a new message came in from this person on channel\.slack/);
   const files = [r.store, r.other].map((db) => ({ receptionistId: db.receptionistId, db }));
-  await r.send({ replyId: id, seen: await seenMark(files, r.salt) });
+  await r.send({ replyId: id, seen: await seenMark(files, r.salt, { replyId: id, contactId: r.id }) });
   expect(r.left).toEqual(['Tuesday works.']);
 });
 

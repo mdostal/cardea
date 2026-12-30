@@ -65,7 +65,19 @@ export function assertCanErase(scope: Pick<DataScope, 'adapterId' | 'memory'>): 
   );
 }
 
-type PendingPerson = Omit<FoundPerson, 'organisers'> & Partial<Pick<FoundPerson, 'organisers'>>;
+type PendingPerson = Omit<FoundPerson, 'organisers'> &
+  Partial<Pick<FoundPerson, 'organisers'>> & {
+    /** Set when the operator asked for it, with the addresses they named: what the install's own file holds goes too. */
+    readonly asked?: readonly string[];
+  };
+
+/** What only an erase the operator asked for has; the retention sweep has none of it. */
+interface Asked {
+  readonly addresses: readonly string[];
+  readonly elsewhere: { waiting: number; failed: readonly string[]; inMailbox: boolean };
+  /** The approval that is being carried out, which must outlive what it does. */
+  readonly approvalId?: string | undefined;
+}
 
 async function readPending(db: Store): Promise<PendingPerson | undefined> {
   const row = await db.get<{ value: string }>('select value from meta where key = ?', [PENDING_KEY]);
@@ -128,6 +140,7 @@ async function forgetElsewhere(
   scope: DataScope,
   contactIds: readonly string[],
   addresses: readonly string[],
+  approvalId?: string,
 ): Promise<{ messages: number; waiting: number; failed: string[]; inMailbox: boolean }> {
   const done = { messages: 0, waiting: 0, failed: [] as string[], inMailbox: false };
   for (const slug of await otherReceptionists(scope.db)) {
@@ -144,6 +157,7 @@ async function forgetElsewhere(
             addresses: union(addresses, found.addresses),
             replyIds: found.replyIds,
             rated: found.rated,
+            approvalId,
           })) ?? 0;
         await file.store.transaction((tx) => forgetMessages(tx, scope.salt, ids, [], found));
         done.messages += countMessages(found);
@@ -160,14 +174,19 @@ async function forgetElsewhere(
 }
 
 /** Erases one person everywhere Cardea stores them. */
-export async function erasePerson(scope: DataScope, person: PersonRef, by: DataHandlingBy): Promise<ForgetResult> {
+export async function erasePerson(
+  scope: DataScope,
+  person: PersonRef,
+  by: DataHandlingBy,
+  approvalId?: string,
+): Promise<ForgetResult> {
   assertCanErase(scope);
   const found = await findPerson(scope.db, scope, person);
   const addresses = [person.email, person.phone].filter((address) => address !== undefined);
   // First, while this file still says which other addresses are theirs.
   const { contactIds } = await withPending(scope.db, found);
-  const elsewhere = await forgetElsewhere(scope, contactIds, addresses);
-  const result = await eraseFound(scope, found, by, addresses, elsewhere);
+  const elsewhere = await forgetElsewhere(scope, contactIds, addresses, approvalId);
+  const result = await eraseFound(scope, found, by, { addresses, elsewhere, approvalId });
   // Their words cannot be found any more; this takes the last pieces of them out of the index's pages.
   await scrubIndex(scope.db);
   await clearWriteAheadLog(scope.db);
@@ -178,24 +197,32 @@ export async function erasePerson(scope: DataScope, person: PersonRef, by: DataH
   };
 }
 
-/** The erase itself, for a person already found (the command and the retention sweep). */
+/** Finishes an erase the operator asked for that stopped half way, before a sweep takes up its place in `meta`. */
+export async function finishAsked(scope: DataScope, by: DataHandlingBy): Promise<void> {
+  const addresses = (await readPending(scope.db))?.asked;
+  if (addresses === undefined) return;
+  const nobody = { contactIds: [], nodeIds: [], localNodeIds: [], organisers: [] };
+  await eraseFound(scope, nobody, by, { addresses, elsewhere: { waiting: 0, failed: [], inMailbox: false } });
+}
+
+/**
+ * The erase itself, for a person already found (the command and the retention sweep). Without `asked` the install's own
+ * file is left alone: that a person was idle with one receptionist says nothing about the shared desk, a send of
+ * another receptionist or a change that waits for a yes, and nobody would read a note about it.
+ */
 export async function eraseFound(
   scope: DataScope,
   person: FoundPerson,
   by: DataHandlingBy,
-  addresses: readonly string[] = [],
-  elsewhere: { waiting: number; failed: readonly string[]; inMailbox: boolean } = {
-    waiting: 0,
-    failed: [],
-    inMailbox: false,
-  },
+  asked?: Asked,
 ): Promise<ForgetResult> {
   const { db, memory, adapterId, salt } = scope;
   const found = await withPending(db, person);
+  const addresses = asked && union((await readPending(db))?.asked ?? [], asked.addresses);
   const before = await countPerson(db, salt, found);
   await db.run('insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value', [
     PENDING_KEY,
-    JSON.stringify(found),
+    JSON.stringify({ ...found, ...(addresses === undefined ? {} : { asked: addresses }) }),
   ]);
 
   const remembered = { knowledge: 0, memory: 0 };
@@ -232,16 +259,20 @@ export async function eraseFound(
     calls.map((call) => call.id),
   );
   const { install, slug } = db as Partial<ReceptionistStore>;
-  const waiting =
-    elsewhere.waiting +
-    ((await install?.forgetPerson({
-      slug: slug ?? '',
-      salt,
-      contactIds: found.contactIds,
-      addresses: union(union(addresses, found.organisers), written.addresses),
-      replyIds: written.replyIds,
-      rated: written.rated,
-    })) ?? 0);
+  const here =
+    asked === undefined
+      ? 0
+      : ((await install?.forgetPerson({
+          slug: slug ?? '',
+          salt,
+          contactIds: found.contactIds,
+          addresses: union(union(addresses ?? [], found.organisers), written.addresses),
+          replyIds: written.replyIds,
+          rated: written.rated,
+          approvalId: asked.approvalId,
+        })) ?? 0);
+  const waiting = here + (asked?.elsewhere.waiting ?? 0);
+  const failed = asked?.elsewhere.failed ?? [];
 
   const erased = await db.transaction(async (tx) => {
     const deleted = await deletePerson(tx, salt, found, unprojectNode);
@@ -278,9 +309,9 @@ export async function eraseFound(
       NOTES.live,
       ...(heldRecordingIds.length > 0 ? [NOTES.held] : []),
       NOTES.logs,
-      ...(written.inMailbox || elsewhere.inMailbox ? [NOTES.mailbox] : []),
+      ...(written.inMailbox || asked?.elsewhere.inMailbox ? [NOTES.mailbox] : []),
       ...(waiting > 0 ? [NOTES.waiting(waiting)] : []),
-      ...(elsewhere.failed.length > 0 ? [NOTES.elsewhere(elsewhere.failed)] : []),
+      ...(failed.length > 0 ? [NOTES.elsewhere(failed)] : []),
       ...(cleared ? [] : [NOTES.busy]),
     ],
   };

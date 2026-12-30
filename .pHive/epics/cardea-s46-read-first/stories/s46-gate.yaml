@@ -25,6 +25,8 @@ proof:
 - apps/receptionist/test/outgoing/seen.test.ts
 - apps/receptionist/test/replies/stopped.test.ts
 - apps/receptionist/test/data-handling/forget-everywhere.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/receptionist/test/channels/text/half-sent.test.ts
 - apps/receptionist/test/control/outgoing-settle.test.ts
 - apps/receptionist/test/store/migration-0043.test.ts
 - apps/receptionist/test/adapters/channel/slack/real-client.test.ts

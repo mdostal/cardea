@@ -79,7 +79,7 @@ export async function openDataHandling(
     ];
     return {
       count: async (person) => ({ ...(await countForErase(scope, person)), adapter: scope.adapterId }),
-      forget: (person, by) => erasePerson(scope, person, by),
+      forget: (person, by, approvalId) => erasePerson(scope, person, by, approvalId),
       exportKnowledge: (input) => exportKnowledge(home, scope, stores, input),
       async retention(opts, by) {
         const { document } = await readSettings(db);

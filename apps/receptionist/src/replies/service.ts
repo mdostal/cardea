@@ -94,6 +94,7 @@ export interface RepliesService {
       expireDays: number;
       stopReason?: string | undefined;
       keepWords?: boolean | undefined;
+      partsLeft?: number | undefined;
     },
   ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }>;
   list(home: HomePath, slug: Slug, opts?: { state?: HeldReplyState; limit?: number }): Promise<StoredHeldReply[]>;
@@ -221,9 +222,9 @@ async function readNewer(
   const salt = await ensureContactSalt(store);
   try {
     return await withInstallFiles(store, async (files) => {
-      const seen = await seenMark(files, salt);
       const basis = await basisOf(store, salt, reply.id);
-      if (basis === undefined) return { newer: [] };
+      if (basis?.held === undefined) return { newer: [] };
+      const seen = await seenMark(files, salt, basis.held);
       const person = await personOf(files, salt, [reply.contactId]);
       return { newer: await newerThan(files, store.receptionistId, salt, person.maybe, basis), seen };
     });
@@ -317,6 +318,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
           expireDays: input.expireDays,
           stopReason: input.stopReason,
           keepWords: input.keepWords,
+          partsLeft: input.partsLeft,
           now: nowDate(),
         }),
       );

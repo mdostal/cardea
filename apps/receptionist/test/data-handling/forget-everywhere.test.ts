@@ -435,13 +435,13 @@ const CLEANED = `
   caller_last_receptionist contact_levels contacts_outbox handovers`;
 /** Tables that name nobody who writes or calls, with the reason. */
 const NOBODY: Record<string, string> = {
-  'a2a_peers dispatch_webhook existing_numbers operator_phone operator_calls phone_lines line_assistants desk_connections desk_cursors':
-    "the operator's own accounts, numbers and calls",
+  'a2a_peers calendar_stance dispatch_webhook existing_numbers operator_phone operator_calls phone_lines line_assistants desk_connections desk_cursors':
+    "the operator's own accounts, calendars, numbers and calls",
   'assistants assistant_faces assistant_greetings role_assistants route_bindings receptionists profile settings install_settings meta schema_migrations daily_brief_config notes_to_config operator_update desk_rule_revisions value_policy_revisions value_autonomy share_config setup_chats':
     'settings, and words the operator wrote for everybody',
   'install_knowledge kg_public kg_public_fts knowledge_reads knowledge_pages knowledge_facts knowledge_looks':
     "the business's own public facts",
-  'meeting_states meeting_targets meeting_networking meeting_intro meeting_assistants meeting_cover meeting_cover_say meeting_research meeting_companion meeting_companion_series meeting_sent_for meeting_notes_for meeting_note_claims note_deliveries meeting_runs meeting_phone meeting_phone_calls':
+  'meeting_states meeting_targets meeting_networking meeting_intro meeting_assistants meeting_cover meeting_cover_say meeting_research meeting_companion meeting_companion_series meeting_sent_for meeting_notes_for meeting_note_claims note_deliveries meeting_runs meeting_phone meeting_phone_calls meeting_stance':
     'how a meeting is run, by its id',
   'daily_routes daily_notices daily_brief_days daily_brief_requests reply_trust find_state dm_receipts':
     'counts, days and hashes of a message',

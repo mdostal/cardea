@@ -21,7 +21,7 @@ import type {
 import { StoppedError } from '../../contracts/outgoing.js';
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { ObserveReasonNote, TextChannelNote } from '../../events/types.js';
-import type { ChannelGate, FIXED_PARTS, Outgoing } from '../../outgoing/message.js';
+import { type ChannelGate, type FIXED_PARTS, type Outgoing, replyPart } from '../../outgoing/message.js';
 import { RecordingNotChosenError } from '../../recording/host.js';
 import type { TextPairing } from '../pairing.js';
 import { INBOUND_TEXT_CAP, type TextChannelLimits, textLimits } from './limits.js';
@@ -68,6 +68,8 @@ export interface HeldReplyDraft {
   readonly keep?: boolean;
   /** Why it was not sent, when the check before sending stopped it. */
   readonly stopped?: string;
+  /** How many parts of the same reply were given to the platform before it: this is the rest of it. */
+  readonly partsLeft?: number;
 }
 
 /** An approved reply, sent through the running channel. */
@@ -477,7 +479,12 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   }
 
   /** Keeps a reply for the operator; the conversation takes no next turn until they have dealt with it. */
-  async function hold(session: Session, inReplyTo: string, text: string, stopped?: string) {
+  async function hold(
+    session: Session,
+    inReplyTo: string,
+    text: string,
+    rest?: { stopped: string; partsLeft: number },
+  ) {
     if (deps.onHoldReply === undefined) throw new Error('a reply could not be kept for the operator');
     session.waitingForReply = true;
     try {
@@ -488,7 +495,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         contactId: session.contact.contactId,
         text,
         keep: session.live.keptWords?.({ said: text }) !== undefined,
-        ...(stopped === undefined ? {} : { stopped }),
+        ...rest,
       });
     } catch (error) {
       session.waitingForReply = false;
@@ -503,10 +510,13 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     for (const [at, text] of replies.entries()) {
       const split = splitReply(text, parts.limits.maxTextLength);
       for (const [from, part] of split.parts.entries()) {
-        const result = await deliver(to, part, `reply:${n++}`);
-        if (typeof result !== 'object') continue;
+        const result = await deliver(to, part, replyPart(n));
+        if (typeof result !== 'object') {
+          n++;
+          continue;
+        }
         const rest = [split.parts.slice(from).join('\n'), ...replies.slice(at + 1)].join('\n\n');
-        if (deps.onHoldReply !== undefined) await hold(session, inReplyTo, rest, result.stopped);
+        if (deps.onHoldReply !== undefined) await hold(session, inReplyTo, rest, { ...result, partsLeft: n });
         return;
       }
       if (split.cut) note({ note: 'reply_cut', sessionId: session.live.sessionId, parts: split.parts.length });

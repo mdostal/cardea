@@ -1018,6 +1018,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               expireDays: repliesExpireDaysOf(document),
               stopReason: draft.stopped,
               keepWords: draft.keep,
+              partsLeft: draft.partsLeft,
             });
             if (!held.ok) throw new Error(held.reason);
           },

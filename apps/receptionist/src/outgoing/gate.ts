@@ -23,9 +23,10 @@ import {
   type Outgoing,
   type OutgoingGate,
   type OutgoingTo,
+  replyPart,
   surelyNotSent,
 } from './message.js';
-import { basisOf, newerThan } from './newer.js';
+import { type Basis, basisOf, newerThan } from './newer.js';
 import { mintPermit } from './permit.js';
 import { type InstallFile, type Person, personOf } from './person.js';
 import { type Purpose, RECORD_COLUMNS, type RecordRow, recordLeft, threadKey } from './record.js';
@@ -92,14 +93,20 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     person: Person,
     message: Pick<Outgoing, 'channelId' | 'thread' | 'answers'>,
     sendId: string,
+    partsLeft = 0,
   ): Promise<Known> {
     const people = JSON.stringify([...person.maybe]);
     let heard: { at: string; key: string } | undefined;
     let ours: Known['open'];
-    // The fixed lines of the message this one answers belong to it, so they are not "on top of" anything.
+    // The fixed lines of the message this one answers belong to it, and so do the parts of this very reply that left
+    // before its rest was held: they are not "on top of" anything.
     const { answers, channelId, thread } = message;
     const together = new Set(
-      answers === undefined ? [] : FIXED_PARTS.map((part) => answerId({ channelId, thread }, answers.ref, part)),
+      answers === undefined
+        ? []
+        : [...FIXED_PARTS, ...Array.from({ length: partsLeft }, (_, n) => replyPart(n))].map((part) =>
+            answerId({ channelId, thread }, answers.ref, part),
+          ),
     );
     const seen = new Set<string>();
     for (const { receptionistId, db } of files) {
@@ -160,7 +167,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
 
   /** Throws when the message may not go; the state it was judged on otherwise. */
   async function judge(message: Outgoing, persons: Person[], sendId: string): Promise<string> {
-    const basis =
+    const basis: Basis | undefined =
       message.replyId === undefined
         ? message.seenAt === undefined
           ? undefined
@@ -170,7 +177,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     return withFiles(async (files) => {
       const heard: string[] = [];
       for (const person of persons) {
-        const known = await between(files, person, message, sendId);
+        const known = await between(files, person, message, sendId, basis.partsLeft);
         if (known.open) throw new StoppedError(`Not sent: ${onTopOf(known.open)}. It stays here until they answer.`);
         const [newer] = await newerThan(files, store.receptionistId, salt(), person.maybe, basis, message.seen);
         if (newer !== undefined)
@@ -233,7 +240,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const { ids, persons } = await people(message.to, !checked);
     const sendId =
       purpose === 'answer' && message.answers !== undefined
-        ? answerId(message, message.answers.ref, message.answers.part ?? 'reply:0')
+        ? answerId(message, message.answers.ref, message.answers.part ?? replyPart(0))
         : `snd_${newOpaqueId()}`;
     const claim = () =>
       outgoing.claim(

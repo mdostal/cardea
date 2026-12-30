@@ -102,6 +102,9 @@ export const FIXED_PARTS = [
   'pairing:3',
 ] as const;
 
+/** The name of one part of the reply to a message, counted from nought. */
+export const replyPart = (n: number): string => `reply:${n}`;
+
 /** Every id of each one it goes to; the mailbox's own address is nobody. */
 export function idsOf(salt: string, to: OutgoingTo): string[][] {
   const own = to.own?.toLowerCase();

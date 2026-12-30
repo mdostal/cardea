@@ -16,7 +16,7 @@ export async function fakeSlackServer() {
   let refuse: string | undefined;
   let seq = 0;
   /** What the next posts get in place of an answer. */
-  const next: ('lost' | { retryAfter: number } | { status: number } | { error: string })[] = [];
+  const next: ('lost' | { retryAfter: number } | { status: number } | { error: string } | { body: string })[] = [];
 
   const app = Fastify();
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
@@ -45,6 +45,7 @@ export async function fakeSlackServer() {
       return reply.hijack();
     }
     if (instead !== undefined) {
+      if ('body' in instead) return reply.type('text/html').send(instead.body);
       if ('error' in instead) return { ok: false, error: instead.error };
       if ('status' in instead) return reply.status(instead.status).send('');
       return reply.status(429).header('retry-after', String(instead.retryAfter)).send('');

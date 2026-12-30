@@ -1,6 +1,6 @@
 import type { Store } from '../store/sqlite.js';
 
-/** The `meta` row that holds the ids of a person while their erase runs; gone when it is finished. */
+/** The `meta` row that holds the ids of a person, and the addresses they were named by, while their erase runs; gone when it is finished. */
 export const ERASE_PENDING_KEY = 'erase_pending';
 
 /** True when the call, and so the person, was erased or is being erased now. */

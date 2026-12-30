@@ -15,6 +15,12 @@ async function recordingStopped(tx: Store, sessionId: string): Promise<boolean> 
   return last?.now === 'stopped';
 }
 
+/** The same at the moment a finished reply left or was dropped: what was sent before the stop was on the record. */
+const ENDED_OFF_RECORD = `(select a.to_value from audit_log a where a.kind = '${RECORDING_STATE_CHANGED}'
+    and a.session_id = held_replies.session_id
+    and a.at <= coalesce(held_replies.sent_at, held_replies.dropped_at, held_replies.updated_at)
+  order by a.at desc, a.rowid desc limit 1) = 'stopped'`;
+
 /** Whether the words of a sent reply may be written down: what the policy said of it, and nothing after a stop. */
 export async function mayKeepWords(
   tx: Store,
@@ -42,9 +48,9 @@ const NAMES_NOBODY = `channel_id in ('${DM}', '${LINKEDIN}') or channel_id = 'ch
  * A reply whose end is unknown keeps both until the operator says what became of it.
  */
 export async function tidyReply(tx: Store, salt: string, id: string): Promise<void> {
-  const reply = await tx.get<{ session: string; channel: string; thread: string; answers: string | null; raw: number }>(
-    `select session_id as session, channel_id as channel, thread_id as thread, in_reply_to as answers,
-            not (${NAMES_NOBODY}) as raw
+  const reply = await tx.get<{ channel: string; thread: string; answers: string | null; raw: number; off: number }>(
+    `select channel_id as channel, thread_id as thread, in_reply_to as answers,
+            not (${NAMES_NOBODY}) as raw, coalesce(${ENDED_OFF_RECORD}, 0) as off
        from held_replies where id = ? and state in ('sent', 'dropped') and send_unknown = 0`,
     [id],
   );
@@ -57,15 +63,16 @@ export async function tidyReply(tx: Store, salt: string, id: string): Promise<vo
       id,
     ]);
   }
-  if (await recordingStopped(tx, reply.session))
+  if (Number(reply.off) === 1)
     await tx.run("update held_replies set draft_text = '', edited_text = null, sent_text = null where id = ?", [id]);
 }
 
-/** The same for every reply that ended before this was done at once. */
+/** The same for every reply that ended before this was done at once, mail and direct messages too. */
 export async function tidyFinished(store: Store, salt: string): Promise<void> {
   const rows = await store.all<{ id: string }>(
-    `select id from held_replies where state in ('sent', 'dropped') and send_unknown = 0 and thread_id <> ''
-        and thread_id not glob 'th_*' and not (${NAMES_NOBODY})`,
+    `select id from held_replies where state in ('sent', 'dropped') and send_unknown = 0
+        and ((thread_id <> '' and thread_id not glob 'th_*' and not (${NAMES_NOBODY}))
+          or (draft_text || coalesce(edited_text, '') || coalesce(sent_text, '') <> '' and ${ENDED_OFF_RECORD}))`,
   );
   for (const { id } of rows) await store.transaction((tx) => tidyReply(tx, salt, id));
 }

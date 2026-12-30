@@ -10,6 +10,14 @@ export interface RatedItem {
   readonly id: string;
 }
 
+/** The contact ids a written address (mail, phone number or profile link) can have. */
+export function idsOfAddress(salt: string, raw: string | null): string[] {
+  const address = raw?.trim() ?? '';
+  if (address === '') return [];
+  if (address.startsWith('https://')) return [deriveContactId(salt, 'linkedin', address)];
+  return addressIds(salt, address.includes('@') ? { email: address } : { phone: address });
+}
+
 /** Whether a written address (mail, phone number or profile link) is one of these contacts. */
 export function addressTest(salt: string, contactIds: Iterable<string>): (address: string | null) => boolean {
   const ids = new Set(contactIds);
@@ -19,11 +27,7 @@ export function addressTest(salt: string, contactIds: Iterable<string>): (addres
     if (address === '') return false;
     let theirs = known.get(address);
     if (theirs === undefined) {
-      theirs = (
-        address.startsWith('https://')
-          ? [deriveContactId(salt, 'linkedin', address)]
-          : addressIds(salt, address.includes('@') ? { email: address } : { phone: address })
-      ).some((id) => ids.has(id));
+      theirs = idsOfAddress(salt, address).some((id) => ids.has(id));
       known.set(address, theirs);
     }
     return theirs;

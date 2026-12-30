@@ -9,9 +9,11 @@ import { indexLine } from '../calls/recall-index.js';
 import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
 import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
+import { addressIds } from '../outgoing/record.js';
 import { LocalRecordings } from '../recording/local-recordings.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
-import { type DataScope, eraseFound, NOTES } from './erase.js';
+import { type DataScope, eraseFound, finishAsked, NOTES } from './erase.js';
+import { idsWithWork } from './messages.js';
 import {
   callsOf,
   countPerson,
@@ -45,32 +47,42 @@ async function idlePeople(
   if (!memory.features().erase || memory.forget === undefined) return undefined;
   const read = await readPeople(memory, scope.salt);
   if (read === undefined) return undefined;
+  // A mail address has ids of its own, which the numbers of a card do not give.
+  const people = read.people.map(({ node, contactIds, emails }) => ({
+    node,
+    contactIds,
+    ids: [...contactIds, ...emails.flatMap((email) => addressIds(scope.salt, { email }))],
+  }));
   const privileged = new Set<string>();
-  for (const { node, contactIds } of read.people) {
-    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) for (const id of contactIds) privileged.add(id);
+  for (const { node, ids } of people) {
+    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) for (const id of ids) privileged.add(id);
   }
-  const idle: FoundPerson[] = [];
-  for (const { node, contactIds } of read.people) {
-    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) continue;
-    // A number shared with somebody the operator gave a relation to keeps both.
-    if (contactIds.some((id) => privileged.has(id))) continue;
+  const working = await idsWithWork(scope.db, scope.salt, cutoff);
+  /** Nothing heard of these ids since `cutoff`, nothing open with them, and no address of somebody who stays. */
+  const quiet = async (ids: readonly string[]): Promise<boolean> => {
+    if (ids.some((id) => privileged.has(id) || working.has(id))) return false;
     const last = await scope.db.get<{ at: string | null }>(
       `select max(at) as at from (
          select max(ended_at) as at from calls where contact_id in (select value from json_each(?))
          union all select max(created_at) from messages where contact_id in (select value from json_each(?))
          union all select max(created_at) from booking_requests where contact_id in (select value from json_each(?))
-         union all select max(at) from message_record where contact_id in (select value from json_each(?))
-         union all select max(updated_at) from held_replies where contact_id in (select value from json_each(?)))`,
-      Array.from({ length: 5 }, () => JSON.stringify(contactIds)),
+         union all select max(at) from message_record where contact_id in (select value from json_each(?)))`,
+      Array.from({ length: 4 }, () => JSON.stringify(ids)),
     );
-    const heard = [node.created_at, last?.at ?? '', ...contactIds.map((id) => read.lastInteraction.get(id) ?? '')];
-    if (heard.some((at) => at >= cutoff)) continue;
+    return [last?.at ?? '', ...ids.map((id) => read.lastInteraction.get(id) ?? '')].every((at) => at < cutoff);
+  };
+  const idle: FoundPerson[] = [];
+  for (const { node, contactIds, ids } of people) {
+    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) continue;
+    if (node.created_at >= cutoff || !(await quiet(ids))) continue;
     const [first] = contactIds;
-    const found =
-      first === undefined
-        ? { contactIds: [], nodeIds: [node.id], localNodeIds: scope.ownGraph ? [node.id] : [], organisers: [] }
-        : await findPerson(scope.db, scope, { contact: first });
-    idle.push(found);
+    if (first === undefined) {
+      idle.push({ contactIds: [], nodeIds: [node.id], localNodeIds: scope.ownGraph ? [node.id] : [], organisers: [] });
+      continue;
+    }
+    // Judged once more with everything that would go: linked accounts, and whoever shares the number.
+    const found = await findPerson(scope.db, scope, { contact: first });
+    if (await quiet(found.contactIds)) idle.push(found);
   }
   return { idle, privileged };
 }
@@ -168,6 +180,7 @@ export async function sweep(
   }
   if (opts.dryRun) return report;
 
+  if (people.length > 0) await finishAsked(scope, by);
   for (const person of people) await eraseFound(scope, person, by);
 
   for (const call of recorded) {

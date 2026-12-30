@@ -8,6 +8,7 @@ import { type ConversationLimits, firstNumberLimits } from '@cardea/conversation
 import { type CallFacts, UNKNOWN_CALL_FACTS } from '../../../src/calls/sqlite-store.js';
 import { createConversationHost } from '../../../src/channels/host.js';
 import {
+  type HeldReplyDraft,
   runTextChannel,
   type TextAudience,
   type TextChannelLimits,
@@ -25,6 +26,7 @@ import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
 import { channelRecord } from '../../../src/outgoing/channel.js';
 import { createGate, gateOf } from '../../../src/outgoing/gate.js';
+import type { ChannelOutgoing } from '../../../src/outgoing/message.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -66,6 +68,10 @@ export interface TextRigOptions {
   ownSalt?: boolean;
   /** The channel id the sessions are on; the scripted channel's by default. */
   channelId?: string;
+  /** Where a reply goes that the check stopped; nowhere by default. */
+  onHoldReply?: (draft: HeldReplyDraft) => Promise<void>;
+  /** Seen before the check of every message that leaves. */
+  beforeGate?: (message: ChannelOutgoing) => Promise<void>;
 }
 
 export async function textRig(opts: TextRigOptions = {}) {
@@ -208,6 +214,7 @@ export async function textRig(opts: TextRigOptions = {}) {
           },
         }),
   };
+  const gate = gateOf(createGate(store, { salt, now: () => time.clock.now(), wait: async () => {} }), channelId);
   channel = runTextChannel(watched, {
     salt,
     audience: () => audience.now,
@@ -216,7 +223,14 @@ export async function textRig(opts: TextRigOptions = {}) {
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     events: { bus, scopeId: slug, channelId },
     record: channelRecord(store, salt, channelId),
-    gate: gateOf(createGate(store, { salt, now: () => time.clock.now(), wait: async () => {} }), channelId),
+    gate: {
+      ...gate,
+      async send(message, deliver) {
+        await opts.beforeGate?.(message);
+        return gate.send(message, deliver);
+      },
+    },
+    ...(opts.onHoldReply === undefined ? {} : { onHoldReply: opts.onHoldReply }),
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });
