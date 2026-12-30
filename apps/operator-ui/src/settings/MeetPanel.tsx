@@ -116,7 +116,8 @@ export function MeetPanel({ slug }: { slug: string }) {
           <p className="small muted">
             Type only a code you see in your own Google Meet. That browser can then send {slug} into any Google Meet
             whose code it knows, read and stop the notes there, and ask about them. It cannot change settings, approve
-            anything or see your calls. After 30 days it asks again; signing out this browser closes it at once.
+            anything or see your calls. After 30 days it asks again; signing out here closes what you opened since you
+            last signed in. Withdraw the others below.
           </p>
           {shown.passes.length > 0 ? (
             <ul aria-label="Browsers with the panel">

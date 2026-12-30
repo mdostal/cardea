@@ -1,7 +1,7 @@
 // What the Google Meet side panel may see and do in the one meeting it is open in (PANT-4315, D197).
 //
 // - The meeting is the one whose link holds the code Google's kit gave the page. No answer names a meeting's id, title,
-//   link or time, says that there is another meeting, or that another receptionist of the install is in this one.
+//   link or time, or says that another receptionist of the install is in this one; a refusal may say how many run.
 // - What it does are the operations the operator's own page calls, under the pass's receptionist and only the scopes
 //   those need: join to take notes, leave, stop hearing from this computer, ask. So the rules on telling everybody,
 //   on a "no" and on limits are the same ones, and the audit names the pass.
