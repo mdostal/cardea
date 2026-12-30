@@ -41,7 +41,7 @@ export const roomSoundClipsDescriptor: AdapterDescriptor<typeof ROOM_SOUND_CAPAB
   capability: ROOM_SOUND_CAPABILITY,
   title: 'Room sound from clips',
   summary:
-    'Optional and off by default: a quiet looping background (home, coffee shop, traffic, music, office, call centre) under the voice on calls and in meetings.',
+    'Optional and off by default: a quiet looping background (a fan, a home, an office, a coffee shop, or your own) under the voice on calls and in meetings.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: z.strictObject({}),
@@ -50,7 +50,7 @@ export const roomSoundClipsDescriptor: AdapterDescriptor<typeof ROOM_SOUND_CAPAB
     {
       id: 'room-sound-clips',
       title: 'Room sound',
-      help: 'Nothing to set up here. Choose the sound with cardea room_sound set, and add your own clips with cardea room_sound add.',
+      help: 'Nothing to set up here. Hear and choose the sound on the Customize page or with cardea room_sound set, and add your own there or with cardea room_sound add.',
       fields: [],
     },
   ],

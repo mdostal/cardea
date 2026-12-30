@@ -1,0 +1,47 @@
+id: s33-recording-words
+epic: cardea-s33-installed-app
+title: "The operator chooses how callers are told that a call is recorded"
+status: done
+ticket: PANT-4294
+complexity: medium
+methodology: tdd
+depends_on: [s33-call-sound]
+description: |
+  One fixed long sentence was said before every greeting. The wording becomes a setting, recording.wording: short,
+  as part of the greeting ("..., on a recorded line."), the long sentence, or the operator's own. Fixed code weaves
+  the short one in and reads every opening back before it is said; no model has a part in it.
+acceptance_criteria:
+- "Given a call that is recorded, whatever the wording and the greeting, then the caller is told so before anything is asked."
+- "Given an own sentence or greeting that code does not know as a plain English statement (another language, a may, a condition), then the long sentence is said as well, first."
+- "Given a sentence that denies the recording, then it cannot be stored, and in a greeting it is left out while the call is recorded."
+- "Given any greeting (with or without a name, a question, several sentences, none, taken in turn, for a known caller, for a holiday), then the short words read as part of it or stand before it."
+- "Given a caller who says stop recording, then it stops, whether or not the wording names it."
+- "Given a recording that starts later in a call, then the chosen words are said as a sentence of their own first."
+- "Given the wording or the recording choice changes while a call is being answered, then the record keeps the words that were said, and a call told nothing is not recorded."
+- "Given a receptionist from before, then it keeps the long sentence; given a new one, then it starts with the short words."
+- "Given the CLI, the API, MCP, the page and the setup, then the exact words are shown before they are chosen, and a change waits for a person."
+- "Meetings keep their own words."
+test_plan:
+- "apps/receptionist/test/recording/wording.test.ts and wording-calls.test.ts"
+- "apps/receptionist/test/settings/recording-wording.test.ts and test/wizard/recording-step.test.ts"
+- "apps/operator-ui/test/recording-list.test.tsx"
+context:
+  key_files:
+  - path: apps/receptionist/src/recording/wording.ts
+    purpose: "The words, the check and the weaving"
+  - path: apps/receptionist/src/recording/host.ts
+    purpose: "What each call was told, kept for its record"
+  - path: apps/operator-ui/src/settings/RecordingWords.tsx
+    purpose: "The choice on the page, with the exact words"
+files_to_modify:
+- file: docs/recording.md
+  change: "The announcement: three wordings, and who is responsible for the law"
+proof:
+- apps/receptionist/test/recording/wording.test.ts
+- apps/receptionist/test/recording/wording-calls.test.ts
+- apps/receptionist/test/settings/recording-wording.test.ts
+- apps/operator-ui/test/recording-list.test.tsx
+result:
+- "The check knows English statements only. An own sentence in another language is said after the long English one."
+- "Not changed: the words of the hosted phone agents (another company runs those calls) and of meetings."
+- "Not proven: a real call. docs/live-checks.yaml, recording-words."

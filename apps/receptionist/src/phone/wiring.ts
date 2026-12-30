@@ -45,7 +45,7 @@ export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
   clock: Clock;
   timers: RelayTimers;
   log?: RelayLog;
-  /** The receptionist's recording (s1-recording-minimum): supplies the announcement spoken before the greeting. */
+  /** The receptionist's recording (s1-recording-minimum): puts the announcement into the greeting. */
   recording?: Pick<HostRecording, 'announcement' | 'announced' | 'leaving'>;
 }
 
@@ -81,8 +81,17 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     ...(recordingHooks === undefined
       ? {}
       : {
-          recordingAnnouncement: () => recordingHooks.announcement(),
-          recordingAnnounced: (channelSessionRef: string) => recordingHooks.announced(channelSessionRef),
+          recordingAnnouncement: (channelSessionRef: string, greeting: string | undefined, contact?: ContactRef) =>
+            recordingHooks.announcement({
+              channelSessionRef,
+              greeting,
+              names: async () => {
+                const { receptionistName, assistantName } = await settings.screening(contact);
+                return [receptionistName, assistantName];
+              },
+            }),
+          recordingAnnounced: (channelSessionRef: string, heard?: boolean) =>
+            recordingHooks.announced(channelSessionRef, heard),
           recordingLeaves: (channelSessionRef: string) => recordingHooks.leaving(channelSessionRef),
         }),
     runtime: deps.runtime,

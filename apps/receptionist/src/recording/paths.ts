@@ -52,10 +52,3 @@ export function callRecordingOf(channel: string | null, runtime: string | null):
   const kept = KEPT_HERE.includes(channel) ? 'this_computer' : 'phone_company';
   return { possible: runtime === null || runtime === HEARS_STOP ? 'yes' : 'not_this_way', kept };
 }
-
-/**
- * Spoken before the greeting whenever audio is recorded. Fixed text: it names the phrase that
- * stops the recording, because the stop detector only knows a short list of phrases.
- */
-export const RECORDING_ANNOUNCEMENT =
-  'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';

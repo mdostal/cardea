@@ -24,6 +24,7 @@ tracks:
     stories:
     - s7-warm-never-pushover
     - s7-room-sound
+    - s7-soft-room
   N:
     name: Notes like a note taker (PANT-3308)
     stories:

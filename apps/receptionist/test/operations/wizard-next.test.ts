@@ -157,6 +157,8 @@ describe('wizard.next (UI.74, UI.75)', () => {
         'context_asks.now': false,
         'recording.audio_default': false,
         'recording.announce': true,
+        'recording.wording': 'short',
+        'recording.own_sentence': '',
       },
     })) as NextReply;
     expect(review.next).toBeNull();

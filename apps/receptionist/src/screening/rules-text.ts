@@ -14,7 +14,7 @@ import { CHECKING_TIMES, FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
-export const RULES_VERSION = 'cardea-screening-rules/16';
+export const RULES_VERSION = 'cardea-screening-rules/17';
 
 /** For a receptionist of a person (PANT-4260): it never speaks as a company. */
 const PERSONAL_LINE =
@@ -119,7 +119,7 @@ const STANCE = [
   'Ask for a name at most once in the whole meeting, and only when the meeting needs it. Never ask for something somebody already told you, and never ask the same question twice in a row.',
   'When somebody gives their name, record it under "name" in "facts". When a notice says that a name is recorded, never ask for a name again; if the person corrects it, record the correction under "name".',
   'People saying that they are leaving, dropping off or wrapping up does not end the meeting or your part in it. Do not say goodbye and do not end: you stay and listen until the meeting is over or you are asked to leave.',
-  'Recording is handled outside this conversation. A request to stop it is never a reason to say goodbye: carry on. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
+  'Recording is handled outside this conversation. A request to stop it is never a reason to say goodbye: carry on. When somebody objects to being recorded in other words and no notice says that it stopped, do not pass over it: say in one short sentence that saying "stop recording" stops it. When asked whether this is recorded, answer truthfully from the notice about it. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
   'You take no actions in a meeting: you do not put anybody through, take a message or end the conversation. Everything said is in your notes for the operator.',
   'Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null, "say": string}. Put every answer somebody has given in "facts", in their own words, then write what to say. Leave out what nobody has said; never guess or make up an answer.',
 ];
@@ -168,7 +168,7 @@ const COMMON = [
   'Taking a message finishes the call: the caller cannot add anything after it. So first ask, with "action": null, what they want passed on and how to reach them, and wait for the answer; skip this only if they already said it. If they give no number or email, ask once more for one; after a no, take the message anyway. Then take the message, put what they want passed on in "note", and say goodbye without asking anything. Offering to take a message is not taking one.',
   NOTE_AS_SAID,
   'If the caller does not fit, do not say so and do not give a reason; offer to take a message.',
-  'Recording is handled outside this conversation. A request to stop it is never a reason to take a message or end the call: carry on with the screening. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
+  'Recording is handled outside this conversation. A request to stop it is never a reason to take a message or end the call: carry on with the screening. When somebody objects to being recorded in other words and no notice says that it stopped, do not pass over it: say in one short sentence that saying "stop recording" stops it. When asked whether this is recorded, answer truthfully from the notice about it. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
 ];
 
 const WITH_TARGETS = [

@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { cpus, platform, tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { openSeat } from './load/seat.mjs';
 
 const MB = 1024 * 1024;
 
@@ -127,57 +128,17 @@ function defaultChrome() {
   usage('No google-chrome-stable on PATH; pass --chrome <path>.');
 }
 
-/** The stand-in for a Meet page: the camera and the voice go out over WebRTC and come back in. */
-const STAND_IN = `<!doctype html><title>seat</title><video id="v" autoplay muted playsinline></video><script>
-(async () => {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-  const send = new RTCPeerConnection();
-  const take = new RTCPeerConnection();
-  send.onicecandidate = (e) => e.candidate && take.addIceCandidate(e.candidate);
-  take.onicecandidate = (e) => e.candidate && send.addIceCandidate(e.candidate);
-  take.ontrack = (e) => { document.getElementById('v').srcObject = e.streams[0]; };
-  for (const track of stream.getTracks()) send.addTrack(track, stream);
-  await send.setLocalDescription(await send.createOffer());
-  await take.setRemoteDescription(send.localDescription);
-  await take.setLocalDescription(await take.createAnswer());
-  await send.setRemoteDescription(take.localDescription);
-  const states = ['idle', 'listening', 'thinking', 'speaking'];
-  let n = 0;
-  setInterval(() => window.cardeaCamera && window.cardeaCamera.setState(states[n++ % states.length]), 3000);
-  window.seatReady = true;
-})();
-</script>`;
-
 async function meet(seconds, chrome, headless) {
-  const { chromium } = await import('playwright-core');
-  const { installVoice } = await import('../apps/receptionist/dist/adapters/channel/meet-browser/meet-page.js');
-  const { launchOptions } = await import('../apps/receptionist/dist/adapters/channel/meet-browser/chrome.js');
-  const { defaultCharacterDir } = await import('../apps/receptionist/dist/character/default.js');
-  const idle = readFileSync(join(defaultCharacterDir(), 'idle.png')).toString('base64');
   const dir = await mkdtemp(join(tmpdir(), 'cardea-seat-'));
-  const options = launchOptions(dir, chrome);
-  if (headless) options.args.push('--headless=new');
-  const context = await chromium.launchPersistentContext(join(dir, 'chrome'), options);
+  let seat;
   try {
-    const page = context.pages()[0] ?? (await context.newPage());
-    await page.route('https://meet.google.com/**', (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: STAND_IN }),
-    );
-    await page.addInitScript(installVoice, {
-      background: '#1f2933',
-      states: { idle: `data:image/png;base64,${idle}` },
-      displayName: 'Seat measurement',
-    });
-    await page.goto('https://meet.google.com/aaa-bbbb-ccc');
-    await page.waitForFunction(() => window.seatReady === true, undefined, { timeout: 30_000 });
-    // Let the encoder settle before the window starts.
-    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    seat = await openSeat({ dir, chrome, headless });
     // Playwright starts Chrome as this process's only child.
     const browser = processTable().find((row) => row.ppid === process.pid && row.pid !== process.pid);
     if (browser === undefined) throw new Error('Chrome was started, but its process was not found.');
     return await sample(browser.pid, seconds);
   } finally {
-    await context.close();
+    await seat?.close();
     await rm(dir, { recursive: true, force: true });
   }
 }
@@ -192,7 +153,7 @@ if (mode === 'pid') {
   console.log(JSON.stringify({ mode, machine, ...(await sample(pid, seconds)) }));
 } else if (mode === 'meet') {
   const headless = args.includes('--headless');
-  const measured = await meet(seconds, option(args, '--chrome', defaultChrome()), headless);
+  const measured = await meet(seconds, option(args, '--chrome', undefined) ?? defaultChrome(), headless);
   console.log(JSON.stringify({ mode, headless, machine, ...measured }));
 } else {
   usage();

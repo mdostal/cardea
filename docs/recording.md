@@ -49,13 +49,39 @@ Changing the default is a settings change (`cardea settings set <slug> recording
 
 ## The announcement
 
-Whenever audio is recorded, the caller is told first: "This call is being recorded. If you would rather it was not, say "stop recording" at any time." It is spoken before the greeting, the caller cannot talk over it, and it is spoken even when the greeting is switched off. `recording.announce` cannot be set to `false` while audio is on, and the code ignores the flag when audio is on.
+Whenever audio is recorded, the caller is told before anything is asked. The words cannot be talked over, and they are spoken even when the greeting is switched off. `recording.announce` cannot be set to `false` while audio is on, and the code ignores the flag when audio is on.
+
+You choose the words with `recording.wording`:
+
+| Wording | What callers hear |
+| --- | --- |
+| `short` (a new receptionist starts with it) | It is part of the greeting: "Hi, this is Robin, the assistant of Example Studio, on a recorded line. How can I help?" Where the greeting has no introduction to join, "This call is on a recorded line." comes after the hello or in front. |
+| `long` (a receptionist set up before there was a choice keeps it) | "This call is being recorded. If you would rather it was not, say "stop recording" at any time." and then the greeting. |
+| your own sentence, up to 300 characters | Your sentence, then the greeting. |
+
+Choose it in setup, on the receptionist's settings page, or with `cardea settings set <slug> recording.wording short` (or `long`, or `"This call is recorded for quality and training."`). A person approves the change, like every recording setting. `cardea settings recording <slug>` shows the exact first words for the greetings it has, and `--wording` tries another wording without storing it; the settings page and MCP (`settings.recording`) show the same.
+
+What does not change with the wording:
+
+- **Code checks the words, not a model** (`recording/wording.ts`). It knows a list of plain English statements. When it cannot tell that your sentence says the call is recorded (another language, "may be recorded", a condition, a question first, or anything after "recorded" but a short reason such as "for quality and training"), the long sentence is said before yours, and the page says so.
+- **A sentence that denies the recording is refused** ("This call is not recorded"). If your greeting has one, it is left out while the call is recorded. A greeting that already says plainly that the call is recorded gets nothing added in the short wording.
+- **"Stop recording" always works**, also when the words do not name it, and so does an ordinary refusal ([below](#a-caller-can-stop-recording-and-nothing-else)).
+- **Names are only names.** A company called "Never Too Late" does not make the sentence a denial.
+- **Nothing heard, nothing recorded.** Where Cardea speaks the words itself on a Plivo line, recording starts only when all of them made sound and Plivo says they were played; otherwise the call keeps a transcript only. Where the phone company speaks them (Twilio, and Plivo with its own voice), it does not tell Cardea whether they were heard. Twilio recording starts with the caller's first words after them.
+- **The record keeps the words that were said.** If you change the wording, or switch recording on, while a call is being answered, that call keeps what it was told; a call that was told nothing is not recorded.
+- Meetings have words of their own, and so do the phone agents another company runs.
+
+**You are responsible for what the law asks.** Rules differ by place, and the place of the caller can count as well as yours. Some ask for consent, or for more than one short phrase. Cardea makes sure that callers are told; it does not check that your wording is enough where you and your callers are.
+
+None of the wordings has been heard on a real call yet: not proven live.
 
 ## A caller can stop recording, and nothing else
 
 A caller who says "stop recording", "don't record this call", "turn off the recording", "I don't want to be recorded" or a close variant is obeyed at once:
 
-- The decision is made by a fixed list of phrases in code (`recording/stop-detector.ts`), not by the model. It is deliberately narrow: a phrase it misses leaves recording on, and the caller can say it again in the announced words.
+- The decision is made in code (`recording/stop-detector.ts`), not by the model. It knows English requests and ordinary refusals ("I'd rather not be recorded", "can you not record this?", "no recording, please", "I don't consent to recording", "take me off the recorded line"). Where a sentence could be either, it stops.
+- **A refusal in words it does not know leaves the recording on.** The receptionist is then told to say, in one short sentence, that saying "stop recording" stops it. That sentence comes from the model, so it is not certain the way the stop is. Refusals in other languages are not known to the code.
+- Asked whether the call is recorded, the receptionist is told by code how it stands at that moment, answers truthfully and says what stops it.
 - The carrier recording stops. No further words of the conversation are kept: the transcript ends with the turn that asked, and the call's events after it carry no text. The message or summary of the call is still kept.
 - The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the carrier confirmed that the recording stopped ([below](#when-the-carrier-does-not-confirm-a-stop)).
 - The model is told once, as data: "recording was stopped at the caller's request". It decided nothing.
@@ -75,7 +101,7 @@ Both act on one live call, need the `write` scope and a confirmation, and write 
 
 **Stop** (`cardea calls recording-stop <slug> <session-id>`) does what the caller's request does, and the model is told "recording was stopped by the operator". You can start again later in the call, unless the caller asks to stop as well.
 
-**Start** (`cardea calls recording-start <slug> <session-id>`) is for a call whose default is off, or that you stopped. The caller hears the announcement above, word for word, and only then is the carrier asked to record. There is no way to leave the announcement out. From then on the transcript is kept too; what was said while recording was stopped stays unkept, and the record does not say how much that was. Each start is a recording of its own at the carrier: `calls.show` lists the first id as `audio_recording_id` and the others in `more_audio_recording_ids`.
+**Start** (`cardea calls recording-start <slug> <session-id>`) is for a call whose default is off, or that you stopped. The caller hears the announcement in the chosen wording, as a sentence of its own ("This call is on a recorded line." for `short`), and only then is the carrier asked to record. There is no way to leave the announcement out. From then on the transcript is kept too; what was said while recording was stopped stays unkept, and the record does not say how much that was. Each start is a recording of its own at the carrier: `calls.show` lists the first id as `audio_recording_id` and the others in `more_audio_recording_ids`.
 
 A refused start changes nothing and answers with one of these codes:
 

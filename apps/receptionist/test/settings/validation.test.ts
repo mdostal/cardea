@@ -14,7 +14,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(unknown.code).toBe(1);
     expect(unknown.err).toBe(
       'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
-        'recording.audio_default, recording.per_call_override, recording.announce, ' +
+        'recording.audio_default, recording.per_call_override, recording.announce, recording.wording, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, human_review.reply, human_review.new_message, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed, handover.ring, handover.wait_seconds, handover.through, handover.ring_seconds, handover.unanswered, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
@@ -46,7 +46,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'house_rules.partner_direction, house_rules.always_through.add, house_rules.always_through.remove, ' +
         'house_rules.never_through.add, house_rules.never_through.remove, house_rules.urgent_signs.add, ' +
         'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.questions_first_project, house_rules.questions_first_job, house_rules.questions_first_partner, house_rules.questions_first_other, house_rules.delivery, house_rules.delivery_score, ' +
-        'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
+        'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, room_sound.own, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +
         'context_asks.opening, context_asks.compensation, context_asks.scope, context_asks.role, context_asks.general, ' +

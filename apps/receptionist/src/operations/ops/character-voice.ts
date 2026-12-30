@@ -8,7 +8,7 @@
 // and writes a cache file in the receptionist's directory. It therefore needs the `write` scope, so a
 // read-only token, the default read-only MCP server and `read` API tokens cannot spend credits, and each
 // call writes an `operation_executed` audit row (mutates: true).
-import { type AdapterDescriptor, SPEECH_FORMATS, TtsError } from '@cardea/conversation';
+import { type AdapterDescriptor, SPEECH_FORMATS, type SpeechFormat, TtsError } from '@cardea/conversation';
 import { z } from 'zod';
 import { cartesiaSpeech, TTS_CARTESIA_ID } from '../../adapters/tts/cartesia.js';
 import { deepgramSpeech, TTS_DEEPGRAM_ID } from '../../adapters/tts/deepgram.js';
@@ -196,13 +196,17 @@ export const characterVoicesOperation: Operation<typeof voicesInput, typeof voic
   },
 };
 
-const sampleInput = z.strictObject({
-  slug: slugField,
+/** One voice and how it speaks, as an operation takes it. */
+export const voiceFields = z.strictObject({
   voice: voiceField,
   provider: providerField.optional(),
   model: modelField.optional(),
   /** How the voice speaks, for a style not saved yet; '' for none. Absent uses the character's own. */
   instructions: z.string().trim().max(CHARACTER_CAPS.voiceInstructions).optional(),
+});
+const sampleInput = z.strictObject({
+  slug: slugField,
+  ...voiceFields.shape,
   /** What to say; the receptionist's opening line when left out. A longer one is refused. */
   text: z
     .string()
@@ -257,6 +261,76 @@ const TTS_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
   empty_text: 'There is no line to say.',
 });
 
+type SampleInput = z.infer<typeof sampleInput>;
+
+/** One voice saying one line with the receptionist's own key, from the cache when it was said before. */
+export async function speakSample(
+  ctx: OperationContext,
+  { slug, voice, provider, model, instructions: style, text }: SampleInput,
+  format?: SpeechFormat,
+) {
+  const installed = readInstalledCharacter(ctx.home, slug);
+  const character = installed?.manifest.voice;
+  const adapterId = adapterFor(provider, character?.provider);
+  const descriptor = registryOf(ctx)(adapterId);
+  if (descriptor === undefined) throw new RefusedOperationError('This build has no such speech adapter.');
+  const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
+  const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
+  const wanted = model ?? (own ? character?.model : undefined);
+  // A speech server's address is the receptionist's stored one; the speaker adds it (PANT-3533).
+  const schema =
+    adapterId === TTS_OPENAI_COMPATIBLE_ID
+      ? SpeechServerSettingsSchema.omit({ baseUrl: true })
+      : descriptor.settingsSchema;
+  const parsed = schema.safeParse({
+    voice,
+    ...(wanted === undefined ? {} : { model: wanted }),
+    ...(instructions === undefined ? {} : { instructions }),
+  });
+  if (!parsed.success) {
+    throw new RefusedOperationError(
+      'The speech adapter does not take that model or voice. Run cardea character voices.',
+    );
+  }
+  const settings = parsed.data as Record<string, unknown>;
+  const resolvedModel =
+    typeof settings.model === 'string'
+      ? settings.model
+      : adapterId === TTS_GOOGLE_ID
+        ? GOOGLE_SPEECH_MODELS[0]
+        : 'default';
+  const line = sampleText(text ?? (await openingLine(ctx, slug, installed)));
+  if (line.text === '') throw new RefusedOperationError('There is no line to say.');
+  const speech = ctx.services.speech;
+  let sample: Awaited<ReturnType<typeof makeVoiceSample>>;
+  try {
+    sample = await makeVoiceSample({
+      home: ctx.home,
+      slug,
+      request: {
+        adapterId,
+        model: resolvedModel,
+        voice,
+        ...(instructions === undefined ? {} : { instructions }),
+        text: line.text,
+      },
+      ...(format === undefined ? {} : { format }),
+      speaker: async () => {
+        if (speech === undefined) throw new RefusedOperationError('This process cannot make voice samples.');
+        return speech(ctx.home, slug, adapterId, settings);
+      },
+    });
+  } catch (error) {
+    if (error instanceof RefusedOperationError) throw error;
+    if (error instanceof TtsError) {
+      throw new RefusedOperationError(TTS_REFUSALS[error.kind] ?? 'The speech provider gave no sample.');
+    }
+    if (error instanceof Error && error.name === 'SampleSpeakerError') throw new RefusedOperationError(error.message);
+    throw error;
+  }
+  return { adapterId, resolvedModel, line, sample, own: own && character !== undefined };
+}
+
 /** Has one voice say a short line, cached in the receptionist's directory (D41: see the file header). */
 export const characterSampleOperation: Operation<typeof sampleInput, typeof sampleOutput> = {
   name: 'character.sample',
@@ -269,65 +343,9 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
   scopes: ['write'],
   mutates: true,
   outputByteCap: SAMPLE_OUTPUT_BYTE_CAP,
-  async handler(ctx, { slug, voice, provider, model, instructions: style, text, audio }) {
-    const installed = readInstalledCharacter(ctx.home, slug);
-    const character = installed?.manifest.voice;
-    const adapterId = adapterFor(provider, character?.provider);
-    const descriptor = registryOf(ctx)(adapterId);
-    if (descriptor === undefined) throw new RefusedOperationError('This build has no such speech adapter.');
-    const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
-    const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
-    const wanted = model ?? (own ? character?.model : undefined);
-    // A speech server's address is the receptionist's stored one; the speaker adds it (PANT-3533).
-    const schema =
-      adapterId === TTS_OPENAI_COMPATIBLE_ID
-        ? SpeechServerSettingsSchema.omit({ baseUrl: true })
-        : descriptor.settingsSchema;
-    const parsed = schema.safeParse({
-      voice,
-      ...(wanted === undefined ? {} : { model: wanted }),
-      ...(instructions === undefined ? {} : { instructions }),
-    });
-    if (!parsed.success) {
-      throw new RefusedOperationError(
-        'The speech adapter does not take that model or voice. Run cardea character voices.',
-      );
-    }
-    const settings = parsed.data as Record<string, unknown>;
-    const resolvedModel =
-      typeof settings.model === 'string'
-        ? settings.model
-        : adapterId === TTS_GOOGLE_ID
-          ? GOOGLE_SPEECH_MODELS[0]
-          : 'default';
-    const line = sampleText(text ?? (await openingLine(ctx, slug, installed)));
-    if (line.text === '') throw new RefusedOperationError('There is no line to say.');
-    const speech = ctx.services.speech;
-    let sample: Awaited<ReturnType<typeof makeVoiceSample>>;
-    try {
-      sample = await makeVoiceSample({
-        home: ctx.home,
-        slug,
-        request: {
-          adapterId,
-          model: resolvedModel,
-          voice,
-          ...(instructions === undefined ? {} : { instructions }),
-          text: line.text,
-        },
-        speaker: async () => {
-          if (speech === undefined) throw new RefusedOperationError('This process cannot make voice samples.');
-          return speech(ctx.home, slug, adapterId, settings);
-        },
-      });
-    } catch (error) {
-      if (error instanceof RefusedOperationError) throw error;
-      if (error instanceof TtsError) {
-        throw new RefusedOperationError(TTS_REFUSALS[error.kind] ?? 'The speech provider gave no sample.');
-      }
-      if (error instanceof Error && error.name === 'SampleSpeakerError') throw new RefusedOperationError(error.message);
-      throw error;
-    }
+  async handler(ctx, input) {
+    const { slug, voice, audio } = input;
+    const { adapterId, resolvedModel, line, sample, own } = await speakSample(ctx, input);
     const mime = sample.format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
     return {
       receptionist: slug,
@@ -341,10 +359,9 @@ export const characterSampleOperation: Operation<typeof sampleInput, typeof samp
       bytes: sample.audio.byteLength,
       file: sample.file,
       audio: audio === true ? `data:${mime};base64,${Buffer.from(sample.audio).toString('base64')}` : null,
-      next:
-        own && character !== undefined
-          ? `To use ${voice}, set voice.voice in the character's character.yaml and run cardea character import ${slug} --folder <path>`
-          : `To use ${voice}, run cardea settings wizard ${slug} tts`,
+      next: own
+        ? `To use ${voice}, set voice.voice in the character's character.yaml and run cardea character import ${slug} --folder <path>`
+        : `To use ${voice}, run cardea settings wizard ${slug} tts`,
     };
   },
 };
