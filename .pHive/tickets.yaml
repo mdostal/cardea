@@ -561,3 +561,6 @@ tickets:
   PANT-4145:
     kind: fix
     why: "The GigRadar wizard help (CRM and contacts) says \"Cardea runs its server\" instead of naming MCP, so the plain-labels walk passes whichever steps it picks; no behaviour change."
+  PANT-4166:
+    kind: fix
+    why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
