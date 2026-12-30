@@ -248,6 +248,12 @@ function everyText(p: Part): string[] {
   return [Buffer.from(p.body.data, 'base64url').toString('utf8').replaceAll('\r', '')];
 }
 
+/** How many attachments a mail carries: an approval holds text only, so a draft with any is never sent on it. */
+export function attachmentsOf(p: Part): number {
+  if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return 1;
+  return (p.parts ?? []).reduce((n, child) => n + attachmentsOf(child), 0);
+}
+
 const ADDRESS = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/g;
 
 /**

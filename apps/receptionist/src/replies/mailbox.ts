@@ -1,7 +1,8 @@
 // A mailbox owns its drafts. Give the adapter only the two transitions for its own channel.
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { Store } from '../store/sqlite.js';
-import { claimHeldReplyForSend, holdReply, markHeldReplySent, releaseHeldReplyClaim } from './store.js';
+import { reviewNeeded } from './review.js';
+import { claimHeldReplyForSend, getHeldReply, holdReply, markHeldReplySent, releaseHeldReplyClaim } from './store.js';
 import { maySend } from './trust.js';
 
 export function mailboxReplies(store: Store, channelId: string, expireDays: number) {
@@ -33,6 +34,9 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
     ) {
       const allowed = () => maySend(store, id, channelId);
       if (!(await allowed())) return false;
+      // An approval in Human Review is never skipped by sending on its own (PANT-3807).
+      const held = await getHeldReply(store, id);
+      if (held !== undefined && (await reviewNeeded(store, held))) return false;
       const claim = await claimHeldReplyForSend(store, id);
       if (!claim.ok) return false;
       let sent: { text: string };

@@ -9,7 +9,9 @@ import type { ThreadRef } from '../contracts/channel.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { type ConversationLine, readConversationLines } from './conversation.js';
 import { outreachSkips } from './outreach.js';
+import { HUMAN_REVIEW_REASON, reviewNeeded } from './review.js';
 import {
   claimHeldReplyForSend,
   dropHeldReply,
@@ -24,11 +26,7 @@ import {
   type StoredHeldReply,
 } from './store.js';
 
-export interface ConversationLine {
-  readonly speaker: 'party' | 'receptionist' | 'operator';
-  readonly text: string;
-  readonly at: string;
-}
+export type { ConversationLine };
 
 export interface HeldReplyWithConversation {
   readonly reply: StoredHeldReply;
@@ -106,22 +104,6 @@ export interface RepliesService {
     id: string,
   ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }>;
   expire(home: HomePath, slug: Slug): Promise<StoredHeldReply[]>;
-}
-
-/** The recording policy controls which turns were kept. For manual pastes,
- * group the per-turn call records by their durable profile thread. */
-async function readConversationLines(store: Store, reply: StoredHeldReply): Promise<ConversationLine[]> {
-  return store.all<ConversationLine>(
-    `SELECT CASE t.role WHEN 'assistant' THEN 'receptionist' ELSE t.role END AS speaker,
-            t.text, c.started_at AS at
-       FROM calls c JOIN call_turns t ON t.call_id = c.id
-      WHERE c.recording_state != 'off' AND c.contact_id = ? AND c.channel_id = ?
-        AND (c.id = ? OR (? IN (?,?) AND c.id IN (
-          SELECT session_id FROM held_replies WHERE channel_id = ? AND thread_id = ?
-        )))
-      ORDER BY c.started_at, c.rowid, t.idx`,
-    [reply.contactId, reply.channelId, reply.sessionId, reply.channelId, LINKEDIN, DM, reply.channelId, reply.threadId],
-  );
 }
 
 async function runExpiry(
@@ -314,6 +296,12 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     },
 
     async approve(home, slug, id, text) {
+      // With Human Review on for this kind, the approval is given there, for the exact text (PANT-3807).
+      const waits = await withStore(home, slug, async (store) => {
+        const held = await getHeldReply(store, id);
+        return held !== undefined && held.state === 'held' && (await reviewNeeded(store, held));
+      });
+      if (waits) return { ok: false, reason: HUMAN_REVIEW_REASON };
       const mail = await withStore(home, slug, (store) => mailSendCheck(store, slug, id, deps.mailConnections));
       if (mail !== undefined) {
         if (!mail.ok) return mail;

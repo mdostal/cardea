@@ -15,6 +15,29 @@ export const QUARANTINED_REPLY_REASON = 'This conversation is quarantined; nothi
 export const HELD_REPLY_STATES = ['held', 'sent', 'dropped'] as const;
 export type HeldReplyState = (typeof HELD_REPLY_STATES)[number];
 
+/**
+ * Where a held reply's approval in Human Review stands (PANT-3807, migration 0079):
+ * `unavailable` the service could not be reached or is not set up, `refused` it refused the request,
+ * `asked` waiting for the owner, `denied`/`expired`/`cancelled` as the owner or service left it, `stale` a new
+ * message came in before it was filed, `thread_changed` one came in after, `used` the approval was taken and the
+ * send is under way, `done` the result was recorded.
+ */
+export const REVIEW_STATES = [
+  'unavailable',
+  'refused',
+  'asked',
+  'denied',
+  'expired',
+  'cancelled',
+  'stale',
+  'thread_changed',
+  'used',
+  'done',
+] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+export const REVIEW_OUTCOMES = ['sent', 'failed', 'unknown'] as const;
+export type ReviewOutcome = (typeof REVIEW_OUTCOMES)[number];
+
 /** Internal DB state includes `sending` as the atomic in-flight lock. */
 type StoredState = HeldReplyState | 'sending';
 
@@ -36,6 +59,13 @@ export interface StoredHeldReply {
   readonly sentAt: string | null;
   readonly droppedAt: string | null;
   readonly dropReason: string | null;
+  /** Where its approval in Human Review stands (PANT-3807); null when none was needed. */
+  readonly reviewState: ReviewState | null;
+  readonly reviewRequestId: string | null;
+  /** What happened when the approved text was sent: reported back to Human Review too. */
+  readonly reviewOutcome: ReviewOutcome | null;
+  readonly reviewNote: string | null;
+  readonly reviewAt: string | null;
 }
 
 interface HeldReplyRow {
@@ -56,6 +86,14 @@ interface HeldReplyRow {
   sent_at: string | null;
   dropped_at: string | null;
   drop_reason: string | null;
+  review_state: ReviewState | null;
+  review_request_id: string | null;
+  review_request_hash: string | null;
+  review_text_hash: string | null;
+  review_thread_state: string | null;
+  review_outcome: ReviewOutcome | null;
+  review_note: string | null;
+  review_at: string | null;
 }
 
 const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
@@ -76,6 +114,11 @@ const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
   sentAt: row.sent_at,
   droppedAt: row.dropped_at,
   dropReason: row.drop_reason,
+  reviewState: row.review_state ?? null,
+  reviewRequestId: row.review_request_id ?? null,
+  reviewOutcome: row.review_outcome ?? null,
+  reviewNote: row.review_note ?? null,
+  reviewAt: row.review_at ?? null,
 });
 
 export interface HoldReplyInput {

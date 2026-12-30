@@ -28,6 +28,7 @@ tracks:
     - s6-gmail
     - s6-linkedin-paste
     - s6-who-else-is-talking
+    - s6-human-review-before-sending
   S:
     name: Sellers
     stories:

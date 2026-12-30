@@ -162,7 +162,15 @@ import {
   taggedText,
 } from './persona.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { isCoverOn, isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
+import {
+  type HumanReviewKind,
+  isCoverOn,
+  isHumanReviewOff,
+  isKeepPeriod,
+  isRepliesHoldKey,
+  isRepliesHoldOff,
+  protectedBlockOf,
+} from './protected.js';
 import {
   DEFAULT_RESEARCH,
   RESEARCH_DEPTHS,
@@ -1171,6 +1179,24 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
   ];
 }
 
+/** `human_review.<kind>` (PANT-3807): on or off; off is the default and widens what goes out unasked. */
+function humanReviewSettable(kind: HumanReviewKind): Record<string, Settable<boolean>> {
+  return {
+    [`human_review.${kind}`]: {
+      allowed: 'on or off (or true or false)',
+      parse: (value) => {
+        const v = value.trim().toLowerCase();
+        if (v === 'on' || v === 'true') return true;
+        if (v === 'off' || v === 'false') return false;
+        return INVALID;
+      },
+      read: (document) => document.human_review?.[kind] ?? false,
+      write: (document, value) => ({ ...document, human_review: { ...document.human_review, [kind]: value } }),
+      raises: (from, to) => from && !to,
+    },
+  };
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
 const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   type: {
@@ -1281,6 +1307,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, replies: { ...document.replies, hold: value } }),
     raises: (from, to) => from && !to,
   } satisfies Settable<boolean>,
+  // PANT-3807: with one on, that kind of message waits for an approval of its exact text in Human Review.
+  // Turning one off is protected like `replies.hold` (isHumanReviewOff).
+  ...humanReviewSettable('reply'),
+  ...humanReviewSettable('new_message'),
   'replies.expire_days': {
     allowed: `a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
     parse: (value) => {
@@ -2655,7 +2685,10 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
         const isProtected =
-          protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value) || isCoverOn(key, value);
+          protectedBlockOf(key) !== undefined ||
+          isRepliesHoldOff(key, value) ||
+          isHumanReviewOff(key, value) ||
+          isCoverOn(key, value);
         if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {

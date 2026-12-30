@@ -253,6 +253,15 @@ const replies = z.strictObject({
     .optional(),
 });
 
+/**
+ * What waits for an approval in Human Review before it goes out in the owner's name (PANT-3807), per kind of
+ * message: `reply` answers a message that came in; `new_message` is one Cardea starts. Absent or off: as before.
+ */
+const humanReview = z.strictObject({
+  reply: flag('human_review.reply').optional(),
+  new_message: flag('human_review.new_message').optional(),
+});
+
 const channels = z
   .array(channelEntry)
   .max(CHANNELS_MAX, `channels holds at most ${CHANNELS_MAX} text channels`)
@@ -925,6 +934,7 @@ export const settingsDocument = z.strictObject({
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),
+  human_review: humanReview.optional(),
   sellers: sellers.optional(),
   /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
   house_rules: houseRulesBlock.optional(),

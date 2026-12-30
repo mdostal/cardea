@@ -215,6 +215,7 @@ import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
+import { workHumanReview } from './human-review.js';
 import {
   closeCoreStores,
   coreServices,
@@ -962,6 +963,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              humanReviewReply: document.human_review?.reply === true,
               responding: respondingOf(document),
             };
           },
@@ -1580,6 +1582,23 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       }),
     log: logger,
   });
+  // Messages in the owner's name that wait for an approval in Human Review (PANT-3807): filed, followed and
+  // sent once approved. Idle while no `human_review` kind is on.
+  const humanReviews = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      workHumanReview({
+        home,
+        slug: slug as Slug,
+        open: () => mechanism.open(home),
+        instance: (channelId) => connected?.get(slug)?.instance(channelId),
+        mailConnections: storedMailConnections,
+        notify: async (text) => notices?.tell(slug, text),
+        now: () => new Date(),
+      }),
+    log: logger,
+    everyMs: 15_000,
+  });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
     mechanism,
@@ -1688,6 +1707,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           briefs.stop(),
           value.stop(),
           dispatches.stop(),
+          humanReviews.stop(),
         ]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
