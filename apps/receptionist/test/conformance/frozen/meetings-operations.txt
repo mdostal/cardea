@@ -3955,6 +3955,10 @@
                   "additionalProperties": false
                 }
               },
+              "from_panel": {
+                "type": "boolean",
+                "const": true
+              },
               "title": {
                 "type": [
                   "string",
@@ -4870,6 +4874,10 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "from_panel": {
+              "type": "boolean",
+              "const": true
             },
             "title": {
               "type": [
