@@ -35,6 +35,12 @@ export interface LlmRequest<T> {
    * little as the model can, because a caller is waiting. Thinking counts against `maxOutputTokens`.
    */
   thinking?: 'low' | 'medium' | 'high';
+  /**
+   * Told of the answer while it is being written (PANT-4120), by an adapter that `streams`; others ignore it. The value
+   * has not passed `schema`, and its last field may be half written: a field is whole once another follows it. What
+   * `generate` returns stays the answer, and a wrapper may still change it: nothing told here may be said.
+   */
+  onPartial?: (soFar: Readonly<Record<string, unknown>>) => void;
 }
 
 /** A parsed model answer with its usage. `value` has passed `schema`. */
@@ -66,6 +72,8 @@ export interface LlmAdapter {
   readonly id: string;
   /** The model name this adapter was created with, when it names one. */
   readonly model?: string;
+  /** It calls `LlmRequest.onPartial`. A wrapper that does not pass the calls on leaves this out. */
+  readonly streams?: boolean;
   generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>>;
   /**
    * Gets a model that has to be loaded ready to answer, so the first turn does not wait for it.
