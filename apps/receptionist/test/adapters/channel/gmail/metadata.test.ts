@@ -6,6 +6,7 @@ import { authResults } from '../../../../src/adapters/channel/gmail/mail.js';
 import { GmailSettings } from '../../../../src/adapters/channel/gmail/settings.js';
 import { type InboundEvent, MESSAGE_CHANNEL_CONTRACT } from '../../../../src/contracts/index.js';
 import { fakeGmail, incoming, intervals, settings } from '../../../support/fake-gmail.js';
+import { mailboxStub } from '../../../support/mailbox.js';
 import { openGate } from '../../../support/permits.js';
 
 const GOOGLE_AR =
@@ -33,7 +34,7 @@ async function firstEvent(headers: { name: string; value: string }[]) {
     onError(e) {
       throw e;
     },
-    mailbox: { hold: async () => 'h1', async finish() {} },
+    mailbox: mailboxStub({ hold: async () => 'h1', async finish() {} }),
   });
   const events: InboundEvent[] = [];
   const stop = new AbortController();
@@ -108,7 +109,7 @@ describe('poll interval (PANT-2937)', () => {
         async settled() {},
         resume() {},
         onError() {},
-        mailbox: { hold: async () => 'h1', async finish() {} },
+        mailbox: mailboxStub({ hold: async () => 'h1', async finish() {} }),
         random: () => random,
       }).interval();
     expect(at(0)).toBe(81_000);

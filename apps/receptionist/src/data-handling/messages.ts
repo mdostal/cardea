@@ -246,6 +246,8 @@ export async function forgetMessages(
   await tx.run(`delete from message_record where contact_id in ${IN}`, [ids]);
   // What somebody else wrote in one of their conversations: that it was, so nobody writes on top of it, without words.
   await tx.run(`update message_record set words = null where session_id in ${IN}`, [list(callIds)]);
+  for (const table of ['mail_seen', 'mail_looks'])
+    await tx.run(`delete from ${table} where contact_id in ${IN}`, [ids]);
   await tx.run(`delete from address_ties where contact_id in ${IN} or other_id in ${IN}`, [ids, ids]);
   const subjects = list([...auditIds(found), ...contactIds]);
   await tx.run(`delete from audit_log where subject_id in ${IN} or session_id in ${IN} or contact_id in ${IN}`, [

@@ -31,6 +31,7 @@ import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
 import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
+import { clearMail } from '../outgoing/mailboxes.js';
 import { clipFileName, clipsFor, listRoomSoundClips, operatorClipsDir } from '../room-sound/clips.js';
 import { ROOM_SOUND_KINDS } from '../room-sound/kinds.js';
 import { roomSoundOf } from '../settings/schema.js';
@@ -243,7 +244,10 @@ export async function backupReceptionist(
       let providerRecordingsCount = 0;
       try {
         // Nothing here is encrypted at rest, so no meeting link or dial-in code goes into the copy.
+        // What is taken out is overwritten, or its words would stay in the free pages of the file.
+        await copyStore.exec('pragma secure_delete = on');
         await deleteAllTargets(copyStore);
+        await clearMail(copyStore);
         rowCounts = await collectRowCounts(copyStore);
         const mig = await copyStore.get<{ v: string | null }>('select max(version) as v from schema_migrations');
         schemaVersion = mig?.v ?? '0000';
@@ -269,6 +273,7 @@ export async function backupReceptionist(
           'secrets.env',
           'secret values',
           'meeting links and dial-in codes',
+          'previews of your mail',
           'external memory data',
           'provider-held recordings',
           'phone number rentals',

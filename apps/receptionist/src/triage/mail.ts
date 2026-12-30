@@ -6,6 +6,7 @@
 // the message for the operator; it never lets it through undecided and never quarantines it.
 import { z } from 'zod';
 import type { InboundMail } from '../contracts/channel.js';
+import { readAddresses } from '../contracts/mail-address.js';
 import type { NewConversationEvent, SessionRef } from '../events/types.js';
 import type { ContactLevelLookup } from '../policy/identity.js';
 import type { CalendarPolicy } from '../policy/schema.js';
@@ -96,12 +97,11 @@ export interface MailTriageDeps {
 const DISPLAY_NAME_MAX = 200;
 const MAX_OFFSET_MINUTES = 14 * 60;
 
-const DISPLAY_NAME = /^\s*"?([^"<>]*?)"?\s*<[^<>]+>\s*$/;
 const NUMERIC_ZONE = /\s([+-])(\d{2})(\d{2})$/;
 
 /** The display name of a From header (`"Avery Stone" <a@b.example>` → `Avery Stone`), or undefined. */
 export function displayNameOf(from: string | undefined): string | undefined {
-  const name = (from ?? '').match(DISPLAY_NAME)?.[1]?.trim();
+  const { name } = readAddresses(from ?? '');
   return name ? name.slice(0, DISPLAY_NAME_MAX) : undefined;
 }
 

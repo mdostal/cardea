@@ -2,9 +2,12 @@ import { expect, it, vi } from 'vitest';
 import { gmailChannel } from '../../../../src/adapters/channel/gmail/channel.js';
 import { ImapSettings, imapDescriptor } from '../../../../src/adapters/channel/imap/descriptor.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
+import type { KeptMail } from '../../../../src/contracts/outgoing.js';
 import { heldReplySentFrom } from '../../../../src/replies/service.js';
 import { memoryThreadOwners } from '../../../../src/threads/owners.js';
 import { config, fakeImap } from '../../../support/fake-imap.js';
+import { mailboxStub } from '../../../support/mailbox.js';
+import { openGate } from '../../../support/permits.js';
 
 it('keeps credentials out of settings and enforces the polling bounds', () => {
   expect(imapDescriptor.wizardSteps?.[0]?.fields[0]).toMatchObject({ kind: 'secret', name: 'IMAP_PASSWORD' });
@@ -97,12 +100,12 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   const finish = vi.fn(async () => {});
   const { channel, post, appended, client } = fakeImap({
     autonomy: () => 'approve_before_send',
-    mailbox: {
+    mailbox: mailboxStub({
       async hold() {
         return 'held';
       },
       finish,
-    },
+    }),
   });
   post('Can we meet?');
   await channel.poll(async (e) => {
@@ -125,7 +128,7 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   await expect(channel.sendHeld('held')).rejects.toThrow('mail client');
   client.sent.push('In-Reply-To: <m1@example.org>');
   await channel.poll(async () => {});
-  expect(finish).toHaveBeenCalledWith('held', true, undefined);
+  expect(finish).toHaveBeenCalledWith('held', true, undefined, undefined, undefined);
 });
 
 it('refuses outbound dispatch before opening the mailbox', async () => {
@@ -136,4 +139,58 @@ it('refuses outbound dispatch before opening the mailbox', async () => {
   ).rejects.toThrow('only drafts replies');
   expect(client.usable).toBe(false);
   expect(appended).toHaveLength(0);
+});
+
+it('takes back a draft that a later message of ours makes wrong, and writes it again after a yes (s46-approve)', async () => {
+  let kept: KeptMail | undefined;
+  let why: string | undefined;
+  const told: string[] = [];
+  const placed = vi.fn(async () => {});
+  const {
+    channel,
+    post,
+    appended,
+    kept: drafts,
+  } = fakeImap(
+    {
+      autonomy: () => 'draft_only',
+      gate: { ...openGate, onTop: async () => why },
+      tell: (text) => void told.push(text),
+      mailbox: mailboxStub({
+        placed,
+        async keep(_id, mail) {
+          kept = mail;
+          return true;
+        },
+        kept: async () => kept && { mail: kept, text: 'Yes', thread: 't', session: 'session', contactId: 'guest' },
+      }),
+    },
+    true,
+  );
+  post('Can we meet?');
+  await channel.poll(async (e) => {
+    if (e.type === 'message')
+      await channel.hold({
+        thread: e.thread,
+        inReplyTo: e.messageRef,
+        sessionId: 'session',
+        contactId: 'guest',
+        text: 'Yes',
+      });
+  });
+  await channel.poll(async () => {});
+  expect([drafts.size, told]).toEqual([1, []]);
+  why = 'our message out-1 on channel.slack of Monday 2 March has no answer yet';
+  await channel.poll(async () => {});
+  expect(drafts.size).toBe(0);
+  expect(told).toEqual([expect.stringContaining('taken out of your mailbox: our message out-1')]);
+  expect(kept).toMatchObject({ to: 'guest@example.org', parent: '<m1@example.org>' });
+  why = undefined;
+  await channel.writeHeld('held');
+  expect(appended).toHaveLength(2);
+  expect(appended[1]).toMatchObject({
+    folder: 'Drafts',
+    raw: expect.stringContaining('In-Reply-To: <m1@example.org>'),
+  });
+  expect(placed).toHaveBeenCalledWith('held', 't', expect.stringContaining('send it there by hand'), undefined);
 });

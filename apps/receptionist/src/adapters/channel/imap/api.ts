@@ -67,7 +67,11 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       or: [{ header: { references: root } }, { header: { 'in-reply-to': parent } }, { header: { 'message-id': root } }],
     });
     if (!ids.length) return [];
-    const rows = await client.fetchAll(ids, { headers: ['In-Reply-To', 'Message-ID', 'References'] }, uid);
+    const rows = await client.fetchAll(
+      ids,
+      { headers: ['In-Reply-To', 'Message-ID', 'References'], internalDate: true },
+      uid,
+    );
     return Promise.all(
       rows.map(async (row) => {
         const mail = await PostalMime.parse(row.headers ?? Buffer.alloc(0));
@@ -75,6 +79,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
           id: String(row.uid),
           threadId: hash(root),
           labelIds: [folder === s.sent ? 'SENT' : 'DRAFT'],
+          ...(row.internalDate ? { internalDate: String(new Date(row.internalDate).getTime()) } : {}),
           payload: { mimeType: 'text/plain', headers: mail.headers.map(({ key, value }) => ({ name: key, value })) },
         };
       }),
@@ -136,6 +141,17 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       if (sent.some((row) => header(row.payload, 'in-reply-to') === id)) return [...sent, ...drafts];
       return [...sent, ...drafts, m];
     },
+    async drafts(_to, parent) {
+      await select(s.drafts);
+      const found = await search({ deleted: false, header: { 'in-reply-to': parent } });
+      const box = await select(s.drafts);
+      const all = [];
+      for (const n of found) {
+        const message = await read(n);
+        if (message) all.push({ draft: randomUUID(), stamp: `${box.uidValidity}:${n}`, message });
+      }
+      return all;
+    },
     async exists(_ref, parent) {
       await select(s.drafts);
       return (await search({ deleted: false, header: { 'in-reply-to': parent } })).length > 0;
@@ -143,8 +159,22 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     async create(mail, address, text, permit) {
       await handOver(permit, { thread: mail.thread, text });
       const raw = Buffer.from(draft(mail, address, text).message.raw, 'base64url');
-      if (!(await client.append(s.drafts, raw, ['\\Draft']))) throw new Error('Draft append failed');
-      return randomUUID();
+      const made = await client.append(s.drafts, raw, ['\\Draft']);
+      if (!made) throw new Error('Draft append failed');
+      // A mail in a folder never changes: an edited draft is another one, with another number.
+      const stamp = made.uid && made.uidValidity ? `${made.uidValidity}:${made.uid}` : undefined;
+      return { draft: randomUUID(), stamp };
+    },
+    async unchanged(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await select(s.drafts);
+      return String(box.uidValidity) === epoch ? read(Number(n)) : undefined;
+    },
+    async remove(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await client.mailboxOpen(s.drafts, { readOnly: false });
+      if (String(box.uidValidity) !== epoch || !(await read(Number(n)))) return false;
+      return client.messageDelete(String(n), uid);
     },
     async wait(signal) {
       const box = await select(s.label);

@@ -1,7 +1,7 @@
 id: s46-gmail
 epic: cardea-s46-read-first
 title: "Gmail read by address, and the checked text is what leaves"
-status: pending
+status: done
 ticket: PANT-4341
 complexity: medium
 methodology: bdd
@@ -18,3 +18,15 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/mailboxes.test.ts
+- apps/receptionist/test/adapters/channel/gmail/search.test.ts
+- apps/receptionist/test/adapters/channel/gmail/trust.test.ts
+- apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/outgoing/record.test.ts
+- apps/receptionist/test/contracts/mail-address.test.ts
+- apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts
+- apps/receptionist/test/adapters/channel/gmail/kept.test.ts
+- apps/receptionist/test/lifecycle/backup.test.ts
+- apps/receptionist/test/replies/human-review-elsewhere.test.ts
+- apps/receptionist/test/replies/naming-yes.test.ts

@@ -17,7 +17,7 @@ async function composed(onTestFinished: (fn: () => void) => void) {
     },
     {},
     undefined,
-    { autonomy: () => 'approve_before_send', outbound: async () => true },
+    { connected: true, autonomy: () => 'approve_before_send', outbound: async () => true },
   );
   onTestFinished(() => r.close());
   const made = await r.channel.compose(begin);

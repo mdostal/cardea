@@ -1204,3 +1204,35 @@ checks:
     evidence: null
     claims:
       - on a Plivo line too
+  - id: mail-read-before-sending
+    tickets: [PANT-4341]
+    where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)
+    title: Searching the mail with a person before anything is sent to them
+    criterion: >-
+      Between two accounts of our own, on a real Gmail mailbox and one chat channel: a mail written by hand in Gmail, in
+      a thread of its own, stops the next chat message and the next mail to that person and stands beside the draft; after
+      an answer to it both go out. The real search finds mails to, from and in copy, and names spam and an automatic
+      reply rightly. A mail whose sender's name holds a comma is drafted for and counts as an answer; one of ours is
+      known by the id Gmail gave it, and one written by hand a minute later stands beside it. How long the search takes is written down, and no live answer waits for it. A promoted reply kind
+      goes out by itself with everything read, and waits once an IMAP mailbox is connected beside it.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Cardea searches your connected Gmail for your mail with them
+  - id: held-reply-naming-yes
+    tickets: [PANT-4340]
+    where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)
+    title: Approving a reply on top of a message without an answer
+    criterion: >-
+      Between two accounts of our own, on a real Gmail mailbox and one chat channel: a message goes out on the chat
+      channel and stays without an answer; the next mail draft for that person is not in the mailbox, waits in Cardea
+      with that message, its channel and its day, and goes out in its thread after a yes there. A draft that already
+      lies in the mailbox is gone from it within one look after the chat message, and one changed by hand stays with a
+      notice. The same once on an IMAP mailbox, where the yes writes the draft, and once with Human Review on, where the
+      request says what is out.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - A held mail draft is no longer put into your mailbox

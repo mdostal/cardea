@@ -52,7 +52,7 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   expect(await claimReport(db, day())).toBeUndefined();
 });
 
-it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
+it.for(['send', 'not connected', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
   'auto-screen routing with %s',
   async (mode, { onTestFinished }) => {
     let demote: () => Promise<boolean>;
@@ -65,6 +65,8 @@ it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send',
       undefined,
       {
         triage,
+        ownSalt: true,
+        connected: mode !== 'not connected',
         autonomy: () => (mode === 'approve_before_send' ? mode : 'auto_screen'),
         before: async ({ store }) => {
           await store.run('INSERT INTO reply_trust(route,kind,approved,clean,promoted) VALUES(?,?,5,5,?)', [
@@ -82,13 +84,14 @@ it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send',
     );
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
-    // Even an earned kind waits: only this thread was read, not the other mail with the person (s46-gate, D179).
-    expect(r.fake.sent).toEqual([]);
+    // An earned kind goes out by itself where all mail with the person was read, and nowhere else (s46-gmail, D180).
+    const sends = mode === 'send';
+    expect(r.fake.sent).toEqual(sends ? ['d1'] : []);
     const [held] = await r.replies();
-    expect(held?.state).toBe('held');
-    if (mode === 'send') expect(held?.stopReason).toMatch(/^Not sent by itself: only this thread was read/);
+    expect(held?.state).toBe(sends ? 'sent' : 'held');
+    if (mode === 'not connected') expect(held?.stopReason).toMatch(/^Not sent by itself\. Other mail with this person/);
     expect((await trustList(r.store))[0]?.approved).toBe(5);
-    expect((await dailyReport(r.store, day())).automatic).toBe(0);
+    expect((await dailyReport(r.store, day())).automatic).toBe(sends ? 1 : 0);
   },
 );
 

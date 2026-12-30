@@ -59,6 +59,7 @@ const ALLOWED: Record<string, string> = {
   'adapters/channel/chat-sdk/slack-connection.ts postMessage': 'the Slack connection itself',
   'adapters/channel/chat-sdk/telegram.ts "sendMessage"': 'the Telegram connection itself',
   'adapters/channel/gmail/api.ts "drafts/send"': 'after the permit is spent',
+  'adapters/channel/gmail/api.ts "messages/send"': 'after the permit is spent',
   'adapters/channel/gmail/channel.ts compose': 'toSelf',
   'booking/service.ts book': 'inside calendarWrite',
   'booking/service.ts reschedule': 'inside calendarWrite',
@@ -70,6 +71,8 @@ const ALLOWED: Record<string, string> = {
   'adapters/channel/gmail/channel.ts create(permit)': 'a draft in the mailbox, inside the check',
   'adapters/channel/gmail/channel.ts draft(permit)': 'a draft in the mailbox, inside the check',
   'adapters/channel/gmail/channel.ts send(permit)': 'inside the check',
+  'adapters/channel/gmail/channel.ts post(permit)': 'a draft Cardea kept, inside the check',
+  'adapters/channel/gmail/channel.ts start(permit)': 'a kept draft written into the mailbox, inside the check',
   'adapters/channel/phone-twilio/meeting-dial.ts calls.create':
     'the phone line of a meeting it was invited to, not a person',
   'booking/service.ts cancel(permit)': 'inside calendarWrite',

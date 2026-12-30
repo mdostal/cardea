@@ -25,6 +25,7 @@ import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
 import { fakeGmail, settings as gmailSettings } from '../support/fake-gmail.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
+import { mailboxStub } from '../support/mailbox.js';
 
 const NY = 'America/New_York';
 const CHANNEL = { kind: 'channel', receptionist: SLUG, connection: 'channel.slack' } as const;
@@ -277,7 +278,7 @@ describe('who can receive it', () => {
       async settled() {},
       resume() {},
       onError() {},
-      mailbox: { hold: async () => 'h1', async finish() {} },
+      mailbox: mailboxStub({ hold: async () => 'h1', async finish() {} }),
     });
     const channels: BriefChannels = { instance: () => mail, running: () => [] };
     await deliverDailyBrief(
