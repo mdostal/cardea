@@ -1082,14 +1082,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
         callerStated: () => callerStated(stated),
-        noteSpeaker: (label: string) => {
+        noteSpeaker: (label: string, saidAt?: number) => {
           const voice = label.trim();
           if (voice !== '') {
             firstSpeaker ??= voice;
             if (voice !== firstSpeaker) elevation?.noteOutsideParty();
           }
-          recording?.noteSpeaker(label);
-          live.noteSpeaker?.(label);
+          recording?.noteSpeaker(label, saidAt);
+          live.noteSpeaker?.(label, saidAt);
         },
         messageLeft() {
           const left = messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid);

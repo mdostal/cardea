@@ -164,7 +164,7 @@ export interface SessionRecording {
   /** The session's opening line, announced when audio is recorded, and kept as the transcript's first line. */
   openingLine(line: string): string;
   /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
-  noteSpeaker(label: string): void;
+  noteSpeaker(label: string, saidAt?: number): void;
   /**
    * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime,
    * PANT-2921): what the caller said, or what they heard.
@@ -282,6 +282,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const recorder = deps.recorder;
       let turns = 0;
       let speaker: string | undefined;
+      /** When the next turn was begun to be said, in the clock's milliseconds, where the channel knows. */
+      let saidAt: number | undefined;
       /** True while a turn is answered whose model calls carry the stop notice. */
       let notice: RecordingChange['reason'] | undefined;
 
@@ -299,8 +301,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
-        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker);
+        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
         speaker = undefined;
+        saidAt = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
         // stop. After the operator's, it still makes the stop final.
         if (!sessions.stoppedByCaller(sessionId) && detectStopRequest(said)) {
@@ -392,7 +395,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           answerStop = false;
           return STOP_ACKNOWLEDGEMENT;
         },
-        noteSpeaker(label) {
+        noteSpeaker(label, at) {
+          saidAt = at;
           // A platform's text: one line of it, and not more than a name needs.
           const plain = label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
           speaker = plain === '' ? undefined : plain.slice(0, SPEAKER_MAX_CHARS);

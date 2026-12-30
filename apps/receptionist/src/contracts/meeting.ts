@@ -112,6 +112,8 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 export interface MeetingUtterance {
   /** Local page clock only. Never part of a model turn. */
   speechEnd?: number;
+  /** When it was begun to be said, in the joiner's clock (ms), where the way of hearing knows. Never part of a model turn. */
+  saidAt?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';

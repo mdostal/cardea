@@ -37,6 +37,46 @@ describe.skipIf(!browserPath)('the sound of the room in the page', () => {
   }, 60_000);
   afterAll(() => browser?.close());
 
+  it('has everybody: each output of the decoder Meet brings, not the first alone', async () => {
+    const page = await browser.newPage();
+    const packets: Int16Array[] = [];
+    await page.exposeFunction(
+      'cardeaSoundFrame',
+      pageSoundReader(Date.now, (samples) => packets.push(samples)),
+    );
+    await page.addInitScript(installPageSound);
+    await page.route('https://meet.google.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Meet' }),
+    );
+    await page.goto('https://meet.google.com/abc-defg-hij');
+    await page.evaluate(() =>
+      (globalThis as unknown as { cardeaSound: { start(): Promise<void> } }).cardeaSound.start(),
+    );
+    // As Meet's own: three outputs, and the person who speaks now is on the one `speaks` names.
+    await page.evaluate(`(async () => {
+      const context = new AudioContext();
+      const code = \`registerProcessor('neteq-processor', class extends AudioWorkletProcessor {
+        constructor() { super(); this.speaks = -1; this.port.onmessage = (event) => { this.speaks = event.data; }; }
+        process(inputs, outputs) {
+          for (const channel of outputs[this.speaks] ?? []) channel.forEach((_, i) => { channel[i] = i % 40 < 20 ? 0.4 : -0.4; });
+          return true;
+        }
+      })\`;
+      await context.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+      window.decoder = new AudioWorkletNode(context, 'neteq-processor', { numberOfInputs: 0, numberOfOutputs: 3 });
+      decoder.connect(context.destination, 0);
+      await context.resume();
+    })()`);
+    const loudest = () => Math.max(0, ...packets.slice(-2).flatMap((samples) => [...samples]));
+    for (const output of [0, 1, 2]) {
+      await page.evaluate(`decoder.port.postMessage(${output})`);
+      await expect.poll(loudest, { timeout: 15_000, message: `output ${output}` }).toBeGreaterThan(3_000);
+      await page.evaluate(`decoder.port.postMessage(-1)`);
+      await expect.poll(loudest, { timeout: 15_000 }).toBeLessThan(500);
+    }
+    await page.close();
+  }, 60_000);
+
   it('has what the others say, runs through silence, and stops when told', async () => {
     const page = await browser.newPage();
     const packets: { samples: Int16Array; atMs: number }[] = [];

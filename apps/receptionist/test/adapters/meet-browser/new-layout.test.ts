@@ -133,8 +133,9 @@ it("listens to the page's own audio decoder, and no longer to the receivers it l
     }
   }
   class Worklet {
-    connect(to: unknown) {
-      connected.push(to);
+    readonly numberOfOutputs = 3;
+    connect(to: unknown, output: number) {
+      connected.push([to, output]);
     }
   }
   const audioTrack = (id: string) => ({ kind: 'audio', id, addEventListener: vi.fn() });
@@ -185,12 +186,14 @@ it("listens to the page's own audio decoder, and no longer to the receivers it l
   expect(packets.map((p) => p.id)).toEqual([1]);
 
   new top.AudioWorkletNode(context, 'neteq-processor');
-  expect(connected).toEqual([destination]);
-  expect(processors).toHaveLength(2);
+  // One output for each voice heard at once: all of them, or one person is all it hears.
+  expect(connected).toEqual([0, 1, 2].map((output) => [destination, output]));
+  expect(processors).toHaveLength(4);
   packets.length = 0;
   send(0, 0);
   send(1, 0.5);
-  expect(packets.map((p) => p.id)).toEqual([2]);
+  send(3, 0.5);
+  expect(packets.map((p) => p.id)).toEqual([2, 4]);
   expect(Buffer.from(packets[0]?.audio ?? '', 'base64').readInt16LE(0)).toBe(16384);
   toggleCapture(false);
 });

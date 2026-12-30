@@ -33,6 +33,20 @@ describe('captions that Meet goes back over (PANT-3265)', () => {
     ).toEqual(['Fair enough.', 'you sound pretty good.']);
   });
 
+  it('tells when a line was begun, not when its caption stood still', () => {
+    const read = captionReader();
+    const lines = [];
+    const shown = (now: number) =>
+      now < 5000 ? 'We'.padEnd(2 + now / 100, ' o') : now < 9000 ? 'We open.' : 'We open. And we close';
+    for (let now = 2000; now <= 12_000; now += 200) {
+      lines.push(...read([{ id: 1, speaker: 'Guest', text: shown(now) }], now));
+    }
+    expect(lines.map(({ text, saidAt }) => [text, saidAt])).toEqual([
+      ['We open.', 1000],
+      ['And we close', 8000],
+    ]);
+  });
+
   it('waits for the rest of a number that is read out slowly', () => {
     expect(
       heard([

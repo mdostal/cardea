@@ -7,6 +7,7 @@ import { sameName } from '../../character/meeting-name.js';
 import { fillAnswersFor } from '../../store/answers-for.js';
 import type { MeetingAbout } from './about.js';
 import type { Stance } from './stance.js';
+import { sentencesOf } from './turns.js';
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -61,6 +62,25 @@ export function meetingRecordingNotice({ notes, audio }: Kept): string {
   }
   if (notes) return 'I take notes. Say "stop recording" and I stop.';
   return 'Nothing said here is being recorded.';
+}
+
+/**
+ * The part of an opening line for whoever comes later: up to the sentence that says who speaks. An opening may go
+ * on with a joke or a question, and said again at every arrival that stops the meeting. Undefined, for the
+ * default line, where it never says who speaks.
+ */
+export function helloOf(names: MeetingNames): string | undefined {
+  if (names.openingLine === undefined) return undefined;
+  const sentences = sentencesOf(renderOpeningLine(names.openingLine, names));
+  const says = (sentence: string) =>
+    [names.receptionistName, names.answersFor].some((name) => name.trim() !== '' && sentence.includes(name));
+  const at = sentences.findIndex((sentence) => says(sentence));
+  return at === -1
+    ? undefined
+    : sentences
+        .slice(0, at + 1)
+        .join(' ')
+        .trim();
 }
 
 /**

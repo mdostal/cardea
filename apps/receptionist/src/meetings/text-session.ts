@@ -179,6 +179,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       text,
       speechEnd: utterance.speechEnd,
       ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }),
+      ...(utterance.saidAt === undefined ? {} : { saidAt: utterance.saidAt }),
     });
     kick();
   });
@@ -260,7 +261,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         modality: 'text',
         parts: [{ type: 'text', text: heard.text, origin: 'party' }],
       };
-      if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker);
+      if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker, heard.saidAt);
       let speechEnd = heard.speechEnd;
       for await (const event of current.handler(turn, stop)) {
         if (event.type === 'reply') {

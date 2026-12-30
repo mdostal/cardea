@@ -204,7 +204,12 @@ const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
  * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
  */
-export function serviceCommands(names: ServiceNames): { stop: string; start: string; runs: string; podmanHealth: string } {
+export function serviceCommands(names: ServiceNames): {
+  stop: string;
+  start: string;
+  runs: string;
+  podmanHealth: string;
+} {
   return {
     stop: `systemctl --user stop ${names.unit}`,
     start: `systemctl --user start ${names.unit}`,

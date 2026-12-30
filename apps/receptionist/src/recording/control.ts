@@ -94,7 +94,7 @@ export interface RecordingSessions {
   /** True while the recording that was started is not getting any sound. */
   audioLost(sessionId: string): boolean;
   /** Keeps one line of the transcript, stamped with its offset from the session's start; a no-op once recording stopped. */
-  noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string): void;
+  noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string, saidAt?: number): void;
   /**
    * Starts the carrier recording for a session, once, unless recording already stopped. A start
    * that fails leaves the session transcript only. Resolves when the start settled; never rejects.
@@ -301,13 +301,17 @@ export function createRecordingSessions(
     },
     mode: (sessionId) => entries.get(sessionId)?.mode,
     audioLost: (sessionId) => entries.get(sessionId)?.handle?.lostAtMs?.() !== undefined,
-    noteTurn(sessionId, role, text, speaker) {
+    noteTurn(sessionId, role, text, speaker, saidAt) {
       const entry = entries.get(sessionId);
       if (!entry?.live || entry.state !== 'recording' || text === '') return;
-      // A line is stamped when the runtime hands it over (a text channel: when it arrived), and never
+      // A line is stamped when it was begun to be said, where the channel knows (captions of a meeting come
+      // seconds later), else when the runtime hands it over (a text channel: when it arrived), and never
       // earlier than the line before it, so the times rise with the order even when the clock steps back.
       const last = entry.turns.at(-1)?.atMs ?? 0;
-      const atMs = Math.max(last, Math.round(clock.now() - entry.openedAt));
+      const atMs = Math.max(
+        last,
+        Math.round(Math.min(clock.now(), saidAt ?? Number.POSITIVE_INFINITY) - entry.openedAt),
+      );
       const turn = { idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs };
       entry.turns.push(turn);
       opts.sink?.turn(entry.owner, turn);

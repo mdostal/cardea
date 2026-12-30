@@ -50,7 +50,8 @@ interface PageStream {
   getTracks?(): unknown[];
 }
 interface PageNode {
-  connect(destination: unknown): void;
+  connect(target: unknown, output?: number): void;
+  readonly numberOfOutputs?: number;
   disconnect(): void;
 }
 interface PageDelay extends PageNode {
@@ -799,10 +800,13 @@ export function installVoice(camera?: MeetCameraBoot) {
           const node = Reflect.construct(target, args, newTarget);
           if (args[1] === 'neteq-processor')
             try {
-              const out = args[0].createMediaStreamDestination();
-              node.connect(out);
-              peerTracks.gain.value = 0;
-              hear(out.stream, heard);
+              // One output for each voice heard at once: the first alone is one person.
+              for (let i = 0; i < (node.numberOfOutputs ?? 1); i++) {
+                const out = args[0].createMediaStreamDestination();
+                node.connect(out, i);
+                peerTracks.gain.value = 0;
+                hear(out.stream, heard);
+              }
             } catch {}
           return node;
         },
@@ -1218,6 +1222,9 @@ export function snapshot() {
 const SETTLED_MS = 600;
 const NUMBER_SETTLED_MS = 1800;
 
+/** How long after somebody starts to speak Meet shows the first words. */
+const CAPTION_LAG_MS = 1000;
+
 /**
  * What `text` adds to what was already passed on. Meet goes back over a caption: a full stop becomes a comma,
  * a capital goes. That is not said again; another word or another number is, with its sentence.
@@ -1230,7 +1237,7 @@ function added(sent: string, text: string): string {
 }
 
 export function captionReader() {
-  const rows = new Map<number, { text: string; sent: string; since: number }>();
+  const rows = new Map<number, { text: string; sent: string; since: number; began: number }>();
   return (captions: ReturnType<typeof snapshot>['captions'], now: number): MeetingUtterance[] => {
     const fresh: MeetingUtterance[] = [];
     const visible = new Set(captions.map((row) => row.id));
@@ -1239,11 +1246,13 @@ export function captionReader() {
       if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
       const last = rows.get(id);
       if (!last || last.text !== text) {
-        rows.set(id, { text, sent: last?.sent ?? '', since: now });
+        // Its time is that of its first words: it is passed on only once it stands still, many seconds later.
+        const began = last && last.sent !== last.text ? last.began : now;
+        rows.set(id, { text, sent: last?.sent ?? '', since: now, began });
       } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
         const delta = added(last.sent, text);
         last.sent = text;
-        if (delta) fresh.push({ speaker, text: delta });
+        if (delta) fresh.push({ speaker, text: delta, saidAt: last.began - CAPTION_LAG_MS });
       }
     }
     return fresh;

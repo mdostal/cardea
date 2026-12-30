@@ -10,7 +10,8 @@ interface Track {
 }
 type Stream = object;
 interface Node {
-  connect(target: unknown): void;
+  readonly numberOfOutputs?: number;
+  connect(target: unknown, output?: number): void;
 }
 interface Context {
   resume(): Promise<void>;
@@ -73,17 +74,20 @@ export function installPageSound() {
     } catch {}
   };
   // Meet decodes the people's sound in a worklet of its own: that is where it is. The tracks of its connections are
-  // then silent or the same again, and count only while it does not.
+  // then silent or the same again, and count only while it does not. It has one output for each voice heard at once
+  // (three today): taking the first alone keeps one person and loses everybody else.
   if (window.AudioWorkletNode)
     window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
       construct(target, args, newTarget) {
         const node = Reflect.construct(target, args, newTarget);
         if (args[1] === 'neteq-processor')
           try {
-            const out = args[0].createMediaStreamDestination();
-            node.connect(out);
-            decodes = true;
-            hear(out.stream);
+            for (let i = 0; i < (node.numberOfOutputs ?? 1); i++) {
+              const out = args[0].createMediaStreamDestination();
+              node.connect(out, i);
+              decodes = true;
+              hear(out.stream);
+            }
           } catch {}
         return node;
       },
