@@ -44,3 +44,21 @@ it('places all eight approved conversation faces without manual mapping', async 
     Object.fromEntries(names.map((name, i) => [name, `expression-${i + 2}.png`])),
   );
 });
+
+it('PANT-2872 imports from a single /export manifest with top-level wiki and tagged states', async () => {
+  const { routes, requests, assets } = fakeFlayr();
+  (routes['/api/v2/characters/two/export'] as Record<string, unknown>).wiki = [
+    { slug: 'lore', title: 'Lore', content: 'Lives on a sunny hill.' },
+  ];
+  assets.push({
+    role: 'expression',
+    approved: true,
+    url: 'https://images.example/listening',
+    tags: ['role:expression', 'state:listening'],
+  } as (typeof assets)[number]);
+  const { read } = await install();
+  const apiPaths = requests.filter((r) => r.path.startsWith('/api/')).map((r) => r.path);
+  expect(apiPaths).toEqual(['/api/v2/characters?status=all', '/api/v2/characters/two/export']);
+  expect(read()?.manifest.states.listening).toBe('expression-2.png');
+  expect(read()?.manifest.wiki).toEqual([{ slug: 'lore', title: 'Lore', path: 'wiki/lore.md' }]);
+});

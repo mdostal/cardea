@@ -112,6 +112,16 @@ const asset = z.object({
   format: z.string().nullish(),
   bytes: z.number().int().nonnegative().nullish(),
   sha256: z.string().nullish(),
+  tags: z.array(z.string()).optional(),
+});
+const exportManifestSchema = z.object({
+  format: z.literal('flayr.open-character'),
+  formatVersion: z.literal(1),
+  character,
+  bibleVersionId: z.string().nullish(),
+  bible: bibleSchema,
+  wiki: z.array(wikiInputSchema).nullish(),
+  assets: z.array(asset),
 });
 const MODEL_FORMATS = new Set<string>(['vrm', 'glb']);
 
@@ -406,7 +416,7 @@ const MOUTH_SET = new Set<string>(MOUTH_SHAPES);
 async function copyLayers(folder: string, approved: z.infer<typeof asset>[]): Promise<CharacterLayers | undefined> {
   const byTag = new Map<string, string>();
   for (const a of approved) {
-    const tag = a.canonical ?? a.role;
+    const tag = a.canonical ?? a.tags?.find((t) => t.startsWith('layer:')) ?? a.role;
     if (tag.startsWith('layer:') && a.url && !byTag.has(tag)) {
       byTag.set(tag, a.url);
     }
@@ -473,22 +483,12 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
       const selected = id.safeParse(input[FLAYR_PICK]);
       if (!selected.success) throw new Error('Invalid Flayr character id.');
       const source = selected.data;
-      const read = (suffix: string) => readFlayr(key.reveal(), `/${source}${suffix}`, base);
-      const detail = z.object({ character }).safeParse(await read(''));
-      const bible = z.object({ characterId: id, bible: bibleSchema }).safeParse(await read('/bible'));
-      const images = z.object({ characterId: id, assets: z.array(asset) }).safeParse(await read('/assets'));
-      if (
-        !detail.success ||
-        detail.data.character.id !== source ||
-        !bible.success ||
-        bible.data.characterId !== source ||
-        !images.success ||
-        images.data.characterId !== source
-      )
-        throw new Error('Invalid Flayr character data.');
-      const eligible = images.data.assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
+      const exported = exportManifestSchema.safeParse(await readFlayr(key.reveal(), `/${source}/export`, base));
+      if (!exported.success || exported.data.character.id !== source) throw new Error('Invalid Flayr character data.');
+      const { bible, assets, wiki: exportWiki } = exported.data;
+      const eligible = assets.filter((a) => a.approved && a.url && a.ipCheck?.status !== 'block');
       const approved = eligible.filter((a) => a.role !== 'background');
-      const hero = heroOf(images.data.assets);
+      const hero = heroOf(assets);
       const folder = mkdtempSync(join(tmpdir(), 'cardea-flayr-'));
       const cleanup = () => rmSync(folder, { recursive: true, force: true });
       try {
@@ -502,12 +502,13 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
           expressions.push(path);
           // The first valid face in response order wins. Keep custom states in the expression gallery.
           // Flayr calls the speaking state `talking`.
-          const tag = a.state === 'talking' ? 'speaking' : a.state;
+          const rawState = a.state ?? a.tags?.find((t) => t.startsWith('state:'))?.slice(6);
+          const tag = rawState === 'talking' ? 'speaking' : rawState;
           const state = CHARACTER_STATES.find((name) => name === tag);
           if (state && !faces.has(state)) faces.set(state, path);
         }
-        const { voice, warning } = gatewayVoice(bible.data.bible.voice);
-        const wiki = writeWikiPages(folder, bible.data.bible.wiki);
+        const { voice, warning } = gatewayVoice(bible.voice);
+        const wiki = writeWikiPages(folder, exportWiki?.length ? exportWiki : bible.wiki);
         const layers = await copyLayers(folder, approved);
         const backgrounds = await copyBackgrounds(
           folder,
@@ -517,7 +518,7 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
         writeFileSync(
           join(folder, 'character.yaml'),
           stringify({
-            ...settings(bible.data.bible),
+            ...settings(bible),
             voice,
             states: { idle, ...Object.fromEntries(faces) },
             expressions,
@@ -528,7 +529,7 @@ export function createFlayrAdapter(key: Secret, base?: string): CharacterAdapter
           }),
           { mode: 0o600 },
         );
-        const manner = mannerSettings(bible.data.bible);
+        const manner = mannerSettings(bible);
         if (manner) writeFileSync(join(folder, MANNER_FILE), `${JSON.stringify(manner, null, 2)}\n`, { mode: 0o600 });
         const validation = validateCharacterFolder(folder);
         if (!validation.ok) throw new Error('Invalid Flayr character format.');

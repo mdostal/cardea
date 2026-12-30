@@ -94,13 +94,13 @@ describe('s20-flayr-pick-import', () => {
     const { app, call, requests, statuses } = await signedIn();
     try {
       for (const status of [429, 402]) {
-        statuses['/api/v2/characters/two'] = status;
+        statuses['/api/v2/characters/two/export'] = status;
         const count = requests.length;
         const confirm = 'Bring the face two from Flayr into the face library.';
         const refused = await call('character.import', { flayr: 'two', confirm });
         expect(refused.statusCode, String(status)).toBe(400);
         expect(refused.json().error.message).toBe(CANNOT_EXPORT);
-        expect(requests.slice(count).map((one) => one.path)).toEqual(['/api/v2/characters/two']);
+        expect(requests.slice(count).map((one) => one.path)).toEqual(['/api/v2/characters/two/export']);
       }
       statuses['/api/v2/characters?status=all'] = 429;
       const count = requests.length;
