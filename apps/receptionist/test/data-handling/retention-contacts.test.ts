@@ -269,8 +269,8 @@ describe('what an idle contact does not take with them (PANT-4339)', () => {
   });
 
   it('our own draft that ran out is not a sign of them', async () => {
-    const { r, now, sweep, contact } = await idle();
-    await holdReply(r.store, { ...draft(contact), now: new Date(now.getTime() - 99 * DAY) });
+    const { r, now, sweep } = await idle();
+    await holdReply(r.store, { ...draft(r.contactId(PHONES[0])), now: new Date(now.getTime() - 99 * DAY) });
     expect(await expireHeldReplies(r.store, new Date(now.getTime() - 39 * DAY))).toHaveLength(1);
     expect((await sweep()).contacts.people).toBe(1);
   });
