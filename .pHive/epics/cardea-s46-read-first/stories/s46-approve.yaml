@@ -1,7 +1,7 @@
 id: s46-approve
 epic: cardea-s46-read-first
 title: "A yes that names what is already out"
-status: pending
+status: done
 ticket: PANT-4340
 complexity: high
 methodology: bdd
@@ -20,3 +20,13 @@ cross_cutting:
   action: No real name, number, address or company.
 - concern: trust-boundary
   action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/replies/naming-yes.test.ts
+- apps/receptionist/test/replies/stopped.test.ts
+- apps/receptionist/test/replies/human-review-elsewhere.test.ts
+- apps/receptionist/test/adapters/send-approvals-human-review.test.ts
+- apps/receptionist/test/adapters/channel/gmail/kept.test.ts
+- apps/receptionist/test/adapters/channel/imap/listener.test.ts
+- apps/receptionist/test/desk/screening.test.ts
+- apps/receptionist/test/boundary/outgoing-gate.test.ts
+- apps/operator-ui/test/screens/held-reasons.test.tsx

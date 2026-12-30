@@ -156,7 +156,7 @@ cardea channels disconnect studio channel.gmail --account work
 
 It asks for its own client secret and its own Google consent, and stores them under their own names (`CLIENT_SECRET_WORK`, `GMAIL_GRANT_WORK`) in the receptionist's secrets; neither account's grant is ever used for the other. Its sessions, events, held replies and thread owners name the connection `channel.gmail:work`. Disconnecting it removes only its own secrets. The same `account` field is on `channels.connect`, `channels.audience` and `channels.disconnect` over the API and MCP, and `channels.list` returns it.
 
-The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Editing and dropping stay in Gmail on all three surfaces because Gmail owns the draft; approving sends it only in the modes below. Turning off the general hold setting never enables Gmail sending.
+The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail (one that the check stopped is kept in Cardea instead, see [Mail drafts the check stopped](#mail-drafts-the-check-stopped)). Cardea observes the result on a later poll. Editing and dropping stay in Gmail on all three surfaces because Gmail owns the draft; approving sends it only in the modes below. Turning off the general hold setting never enables Gmail sending.
 
 ### Autonomy modes
 
@@ -185,7 +185,7 @@ Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Wai
 
 Every message to somebody outside passes one check, whoever asks for it: a command, the API, the page, a follow-up or a call from a list. It reads what was last said between you and that person on every channel, by all your receptionists.
 
-- **Our last message has no answer yet:** the new one is not sent. The answer names that message, its channel and its day, and the reply stays in Waiting replies with this reason. It can be sent when they have answered. A yes that lets it go anyway is planned (PANT-4340); until then you can send it yourself from your mailbox or app.
+- **Our last message has no answer yet:** the new one is not sent. The answer names that message, its channel and its day, and the reply stays in Waiting replies with this reason. It can be sent when they have answered, or when you approve it with that message in front of you: the Waiting replies page shows what is out, on which channel and since when, and what Cardea could not read, and your yes there covers exactly that. In a terminal, `cardea replies show` prints the same and the mark for `--seen`. Something that goes out after you looked is not covered, and a setting that sends by itself never gives this yes. A mail with others in copy needs an answer from each of them who has one of your messages open: the yes counts for the person the reply is for.
 - **They wrote again** after the reply was written, on any channel, or while it was being sent: it is not sent. Read the new message, then approve it again. The Waiting replies page shows when they wrote and notes what you saw; in a terminal, `cardea replies show` prints a mark for `cardea replies approve studio <reply-id> --seen <mark>`.
 - **Something cannot be read:** nothing is sent, and the reason names what could not be read.
 - **Two messages to one person at the same moment:** one leaves. An answer in a running chat waits up to 20 seconds for the other, then it is held.
@@ -204,6 +204,15 @@ cardea outgoing settle studio <id> --left no    # it did not go out: a held repl
 Over the API, `--left no` only creates an approval for you, because it lets a second message go out.
 
 Commands that send go to the running service, which has the connections. When it is not running they say so and send nothing.
+
+### Mail drafts the check stopped
+
+A mail draft that may not go is not written into your mailbox, because it could be sent there by hand without the check. It waits in Waiting replies with its recipient and subject. Edit it or drop it there. Your yes, with what is out in front of you, does this:
+
+- in `approve_before_send` and `auto_screen`, Cardea sends the mail in its thread. With Human Review on for this kind, that yes is given there.
+- in `draft_only` and on IMAP, Cardea writes the draft into your mailbox and says so: you send it there.
+
+When something goes out to a person while a draft for them lies in your mailbox, the next look at the mailbox takes that draft back into Waiting replies, if it is still as Cardea wrote it. A draft you changed stays, and so does one from before this version or on an IMAP server that gives new mail no number (UIDPLUS); you get a notice that says what is out. Cardea looks once more just before it deletes, yet a change you make in that same second can be lost.
 
 ## Disconnecting
 

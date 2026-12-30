@@ -260,7 +260,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         return;
       }
     }
-    const reason = `This draft is still in your mailbox, because it was changed there. Before you send it: ${why}.`;
+    const still =
+      item.stamp === undefined ? 'Cardea cannot tell whether it was changed there' : 'because it was changed there';
+    const reason = `This draft is still in your mailbox, ${still}. Before you send it: ${why}.`;
     if ((await ctx.mailbox.kept(held)) !== undefined) await ctx.mailbox.placed(held, item.thread, reason);
     else await ctx.mailbox.remark(held, reason);
     delete item.back;

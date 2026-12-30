@@ -63,6 +63,7 @@ const LINKEDIN_DRAFT = {
   review_at: null,
   stop_reason: null,
   send_unknown: false,
+  kept_here: false,
 };
 
 const EXISTING_LINE = {
@@ -1363,6 +1364,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_at: null,
         stop_reason: null,
         send_unknown: false,
+        kept_here: false,
       },
     },
   },
@@ -1392,6 +1394,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_at: null,
         stop_reason: null,
         send_unknown: false,
+        kept_here: false,
       },
     },
   },
@@ -1434,6 +1437,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         review_at: null,
         stop_reason: null,
         send_unknown: false,
+        kept_here: false,
       },
     },
   },
