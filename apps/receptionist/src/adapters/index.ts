@@ -76,6 +76,8 @@ import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
 import { openaiCompatibleSpeech } from './tts/openai-compatible.js';
 import { xaiSpeech } from './tts/xai.js';
+import { twinNone } from './twin/none.js';
+import { twinSosia } from './twin/sosia.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { geminiLiveDescriptor } from './voice-runtime/gemini-live/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
@@ -207,6 +209,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   crmNone,
   crmGigRadar,
+  twinNone,
+  twinSosia,
   lookupHomepage,
   lookupNone,
   ovhDescriptor,
