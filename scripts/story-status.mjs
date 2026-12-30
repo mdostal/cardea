@@ -7,7 +7,10 @@
 // It fails when
 // - an epic says done while one of its stories is not done (or dropped), or an epic says planned
 //   while a story is done;
-// - a story whose ticket has merged still says pending, in_progress or in_review;
+// - a story whose ticket has merged still says pending, in_progress or in_review. One exception: a story
+//   that is built but waits for a live check says `status: in_review` and `waits_for: <id>`, the id of
+//   that check in docs/live-checks.yaml. Once the check has passed the story has to say done, and it
+//   cannot say done before;
 // - a merged ticket has no story file (`ticket: PANT-<n>`) and is not listed in `.pHive/tickets.yaml`
 //   as a ticket that adds no behaviour of its own (an epic, a plan, a decision, a study, a fix, a test
 //   or a chore);
@@ -24,6 +27,7 @@ import { existsSync, globSync, readdirSync, readFileSync, realpathSync } from 'n
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { LEDGER_FILE as LIVE_CHECKS_FILE, loadLedger as loadLiveChecks } from './live-checks.mjs';
 
 export const EPICS_DIR = '.pHive/epics';
 export const LEDGER_FILE = '.pHive/tickets.yaml';
@@ -147,6 +151,12 @@ export function checkStories(root, merged = mergedTickets(root)) {
   const ledger = loadLedger(root);
   problems.push(...ledger.problems);
   const withStory = new Map();
+  let liveChecks;
+  /** What the live check a story waits for says; undefined when there is no such check. */
+  const liveStatus = (id) => {
+    liveChecks ??= loadLiveChecks(root)?.checks ?? [];
+    return liveChecks.find((check) => check?.id === id)?.status;
+  };
 
   for (const { epic, stories } of loadEpics(root)) {
     const statuses = [];
@@ -160,6 +170,16 @@ export function checkStories(root, merged = mergedTickets(root)) {
       if (!STORY_STATUSES.includes(status)) {
         problems.push(`${file}: status "${status}" is not one of ${STORY_STATUSES.join(', ')}`);
       }
+      const waitsFor = story?.waits_for;
+      const live = waitsFor === undefined ? undefined : liveStatus(waitsFor);
+      if (waitsFor !== undefined) {
+        if (live === undefined) problems.push(`${file}: waits for "${waitsFor}", which is not in ${LIVE_CHECKS_FILE}`);
+        else if (live === 'passed' && !FINISHED.has(status))
+          problems.push(`${file}: says ${status} but waits for ${waitsFor}, which has passed`);
+        else if (live !== 'passed' && status === 'done')
+          problems.push(`${file}: says done but waits for ${waitsFor}, which has not passed`);
+      }
+      const waiting = status === 'in_review' && live !== undefined && live !== 'passed';
       const tickets = storyTickets(story);
       for (const ticket of tickets) {
         if (typeof ticket !== 'string' || !TICKET.test(ticket)) {
@@ -168,7 +188,7 @@ export function checkStories(root, merged = mergedTickets(root)) {
         }
         if (withStory.has(ticket)) problems.push(`${file}: ${ticket} is also the ticket of ${withStory.get(ticket)}`);
         withStory.set(ticket, file);
-        if (merged?.has(ticket) && !FINISHED.has(status)) {
+        if (merged?.has(ticket) && !FINISHED.has(status) && !waiting) {
           problems.push(`${file}: says ${status} although ${ticket} has merged`);
         }
       }

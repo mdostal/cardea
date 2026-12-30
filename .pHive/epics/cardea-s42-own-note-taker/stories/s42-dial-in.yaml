@@ -1,7 +1,8 @@
 id: s42-dial-in
 epic: cardea-s42-own-note-taker
 title: "Into a meeting by phone, with Plivo"
-status: done
+status: in_review
+waits_for: meeting-dial-in-plivo
 proof:
 - apps/receptionist/test/phone/plivo-meeting.join.test.ts
 - apps/receptionist/test/phone/plivo-meeting.stay.test.ts
@@ -31,4 +32,4 @@ acceptance_criteria:
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.
-notes: "Built for s45-dial-in, the same story in the plan that followed this one. Tried with a scripted bridge only: the last criterion, a call of ten minutes on a bridge of our own, is the live check meeting-dial-in-plivo (docs/testing/dial-in-plivo.md), not run yet."
+notes: "Built for s45-dial-in, the same story in the plan that followed this one. Tried with a scripted bridge only: the last criterion, a call of ten minutes on a bridge of our own, is the live check meeting-dial-in-plivo (docs/testing/dial-in-plivo.md), not run yet. The story stays in_review until that check has passed."

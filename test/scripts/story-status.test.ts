@@ -165,6 +165,30 @@ describe('story-status', () => {
     expect(result.stderr).toContain('x-greeting.yaml: says pending although PANT-1 has merged');
   });
 
+  it('lets a merged story stay open for a live check nobody has passed yet, and no longer than that', () => {
+    const repo = repository();
+    const open = (fields: string) =>
+      write(repo, '.pHive/epics/cardea-x/stories/x-greeting.yaml', story('x-greeting', `ticket: PANT-1\n${fields}`));
+    const check = (status: string) =>
+      write(repo, 'docs/live-checks.yaml', `checks:\n  - id: greeting-live\n    status: ${status}\n`);
+    check('not_run');
+    open('status: in_review\nwaits_for: greeting-live\n');
+    expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
+    check('failed');
+    expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
+    // Only a story that is built can wait for its check.
+    open('status: pending\nwaits_for: greeting-live\n');
+    expect(run(repo).stderr).toContain('x-greeting.yaml: says pending although PANT-1 has merged');
+    open('status: in_review\nwaits_for: another-check\n');
+    expect(run(repo).stderr).toContain('waits for "another-check", which is not in docs/live-checks.yaml');
+    open('status: in_review\nwaits_for: greeting-live\n');
+    check('passed');
+    expect(run(repo).stderr).toContain('waits for greeting-live, which has passed');
+    open('status: done\nwaits_for: greeting-live\nproof:\n- test/greeting.test.ts\n');
+    check('not_run');
+    expect(run(repo).stderr).toContain('says done but waits for greeting-live, which has not passed');
+  });
+
   it('fails when a done story names a test file that does not exist', () => {
     const repo = repository();
     write(
