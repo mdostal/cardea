@@ -274,6 +274,7 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 182. **D194 — one motion script moves a face on the page, on calls and in meetings (PROPOSED 2026-12-30, epic s47; nothing built).**
 183. **D195 — in a meeting a face is framed head and shoulders (PROPOSED 2026-12-30, epic s47; nothing built).** Unless the operator or the character says otherwise.
 184. **D196 — an assistant may show the look of another character (PROPOSED 2026-12-30, epic s47; nothing built).** Per drawing, from the install's own library, without that character's name, manner or voice.
+185. **D197 — one page of Cardea may be framed, by Google Meet only, and a pass opens it (2026-12-30, epic s45).** The panel shows a code; a signed-in person types it on Cardea's page. A pass is neither a sign-in nor an API token: it is one browser and one receptionist, for 30 days, hashed, listed and withdrawable, and opens the panel's own routes only. The page loads Google's script, which cannot be pinned by hash, so it holds no sign-in, may send to those routes only and does not show an assistant's private notes. The meeting's code comes from the browser and cannot be checked.
 
 ## Decision History (D3–D7 as presented at kickoff)
 

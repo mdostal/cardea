@@ -43,6 +43,7 @@ export default defineConfig({
       'e2e/own-phone.e2e.ts',
       'e2e/who-answers.e2e.ts',
       'e2e/setup-pages.e2e.ts',
+      'e2e/meet-panel.e2e.ts',
     ],
     environment: 'node',
     setupFiles: [here('../../../test/setup.ts')],

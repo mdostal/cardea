@@ -87,7 +87,7 @@ their own account. The wizard walks through it, one step at a time, and files a 
 | Service | What the operator makes | Address needed from outside |
 |---|---|---|
 | Google | one project in their own Google account, the same as for calendar and mail; two more rights (read meetings; for automatic transcription, change meetings) | none |
-| Meet panel | a private add-on in that project; needs a Workspace account | none: the page is loaded by the operator's own browser, so an https address only their devices reach is enough |
+| Meet panel | a private add-on in that project; needs a Workspace account | none: the page is loaded by the operator's own browser, so an https address only their devices reach is enough. Chrome 142 and newer asks them once whether meet.google.com may reach the local network (found while building, PANT-4315) |
 | Zoom | a private app with feed and recording rights | yes, for "a stream began"; none for the recording |
 | Teams | an app package installed into the meeting, with rights for that meeting only | open: Microsoft's documents hand out the meeting's id by notice |
 

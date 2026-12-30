@@ -1,0 +1,69 @@
+/* The side panel of Google Meet (PANT-4315): narrow, one column, tokens only. */
+[hidden] {
+  display: none !important;
+}
+
+.meet-panel main {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+}
+
+.meet-panel h1 {
+  font-size: var(--scale-xl);
+}
+
+.meet-panel h2 {
+  font-size: var(--scale-base);
+}
+
+.panel-code {
+  font: var(--weight-bold) var(--scale-2xl) / var(--lh-tight) var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+#lines {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+#lines li {
+  margin-bottom: var(--space-3);
+}
+
+#lines strong {
+  display: block;
+  font-size: var(--scale-sm);
+  color: var(--color-muted);
+}
+
+#ask label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+#ask input {
+  width: 100%;
+  min-height: var(--touch);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+}
+
+#answer {
+  margin-top: var(--space-3);
+}

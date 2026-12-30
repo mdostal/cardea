@@ -2375,6 +2375,21 @@ export interface Operations {
   'meetings.fallback.dismiss': { input: MeetingRef; output: FallbackStatus };
   'meetings.fallback.status': { input: MeetingRef; output: FallbackStatus };
   'meetings.ways': { input: { slug: string }; output: { receptionist: string; services: ServiceWaysRow[] } };
+  'meetings.panel.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      address: string | null;
+      needs: string[];
+      project_number: string | null;
+      steps: { title: string; detail: string; opens: string | null }[];
+      manifest: string | null;
+      from_google: string;
+      passes: { id: string; device: string; created_at: string; expires_at: string }[];
+    };
+  };
+  'meetings.panel.set': { input: { project_number: string }; output: { project_number: string; filed_as: string } };
+  'meetings.panel.withdraw': { input: { slug: string; pass: string }; output: { pass: string; withdrawn: true } };
   'meetings.transcript.status': { input: MeetingRef; output: ServiceTranscriptStatus };
   'meetings.transcript.fetch': { input: MeetingRef; output: ServiceTranscriptStatus };
   'meetings.transcript.auto': {

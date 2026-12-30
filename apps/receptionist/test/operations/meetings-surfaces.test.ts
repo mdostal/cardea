@@ -85,6 +85,9 @@ const PLAN = [
   ['meetings.transcript.fetch', 'plain', 'write', true, ONE],
   // Having the service write one by itself changes a meeting there (PANT-4313).
   ['meetings.transcript.auto', 'approval_required', 'write', true, { ...ONE, state: 'on' }],
+  // The browsers with a pass for the Google Meet side panel (PANT-4315).
+  ['meetings.panel.show', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.panel.withdraw', 'plain', 'write', true, { slug: 'studio', pass: 'panel_0123456789abcdef' }],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -162,6 +165,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.capture.status',
         'meetings.fallback.status',
         'meetings.transcript.status',
+        'meetings.panel.show',
       ]);
     } finally {
       await full.close();

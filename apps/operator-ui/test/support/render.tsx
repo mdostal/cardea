@@ -146,6 +146,7 @@ export function fakePerson(): PersonClient {
     ],
     giveModel: async () => ({ answers: true }),
     addDevice: async () => ({ state: 'no_address' }),
+    approvePanel: async () => {},
     installs: async () => ({ shown: false }),
     addOrganisation: async () => {
       throw new Error('not in this test');

@@ -10,6 +10,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { WAY_LABELS } from '../meetings/way-labels';
+import { MeetPanel } from './MeetPanel';
 import { Result, useSaved } from './saved';
 
 const ALL = Object.keys(WAY_LABELS) as MeetingWay[];
@@ -162,6 +163,7 @@ export function MeetingWays({ slug, set }: { slug: string; set: Set }) {
           changed={() => void load().catch(() => setRows(null))}
         />
       ))}
+      <MeetPanel slug={slug} />
     </>
   );
 }
