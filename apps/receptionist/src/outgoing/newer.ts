@@ -33,6 +33,8 @@ export interface HeldFor {
   readonly address?: string;
   /** A digest of the text it has in Cardea. */
   readonly text: string;
+  /** The subject of a new mail that waits in Cardea; one whose draft lies in a mailbox has it there. */
+  readonly subject?: string;
 }
 /** Who a held reply is for: what is shown before the yes, the mark and the check all mean this person. */
 export const heldPerson = (
@@ -44,7 +46,8 @@ export const heldPerson = (
     ? personOf(files, salt, [contactId])
     : personOf(files, salt, [contactId, ...addressIds(salt, { email: address })], [address]);
 
-const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+/** The digest `HeldFor.text` is. */
+export const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export interface NewerMessage {
   readonly channelId: string;
@@ -67,10 +70,12 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
     left: number;
     text: string;
     address: string | null;
+    subject: string | null;
   }>(
     `select channel_id as channel, thread_id as thread, in_reply_to as answers, record_seq as seq, created_at as at,
             contact_id as contact, parts_left as left, coalesce(edited_text, draft_text) as text,
-            coalesce(mail_to, json_extract(kept_mail, '$.to')) as address
+            coalesce(mail_to, json_extract(kept_mail, '$.to')) as address,
+            case when json_extract(kept_mail, '$.parent') = '' then json_extract(kept_mail, '$.subject') end as subject
        from held_replies where id = ?`,
     [replyId],
   );
@@ -80,6 +85,7 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
     contactId: reply.contact,
     text: textOf(reply.text),
     ...(reply.address === null ? {} : { address: reply.address }),
+    ...(reply.subject === null ? {} : { subject: reply.subject }),
   };
   const of = { held, partsLeft: Number(reply.left) };
   const heard =

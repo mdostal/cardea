@@ -39,7 +39,7 @@ async function rig(opts: Parameters<typeof textRig>[0] = {}) {
       threadId: 't1',
       inReplyTo: 'm1',
       contactId: 'ct_1',
-      draftText: 'Tuesday works.',
+      draftText: 'That works.',
       expireDays: 7,
       now: new Date(r.time.clock.now()),
     });
@@ -89,7 +89,7 @@ it.each(['cli', 'api', 'mcp'] as const)(
     });
     expect(JSON.stringify(shown)).toContain('Did you get my mail?');
     await r.invoke(via, 'replies.approve', { id, seen: data.seen });
-    expect(r.texts('t1')).toEqual(['Tuesday works.']);
+    expect(r.texts('t1')).toEqual(['That works.']);
   },
 );
 
@@ -182,8 +182,8 @@ it('the yes counts for the text it was shown with; one changed in the same yes i
   expect(await r.approve(id, seen)).toMatchObject({ ok: false });
   expect(r.texts('t1')).toEqual([]);
   const now = (await r.show(id))?.seen;
-  expect(await r.replies.approve(r.home, r.slug, id, 'Wednesday works.', { seen: now as string })).toMatchObject({
+  expect(await r.replies.approve(r.home, r.slug, id, 'This works.', { seen: now as string })).toMatchObject({
     ok: true,
   });
-  expect(r.texts('t1')).toEqual(['Wednesday works.']);
+  expect(r.texts('t1')).toEqual(['This works.']);
 });

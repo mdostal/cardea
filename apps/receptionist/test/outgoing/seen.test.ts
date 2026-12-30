@@ -50,7 +50,7 @@ async function rig(opts: TextRigOptions = {}) {
       threadId: 't1',
       inReplyTo: 'm1',
       contactId: 'ct_1',
-      draftText: 'Tuesday works.',
+      draftText: 'That works.',
       expireDays: 7,
       now: at(),
       ...more,
@@ -94,7 +94,7 @@ it.each([
   const again = await r.show(id);
   expect(again?.newer).toHaveLength(2);
   expect(await r.approve(id, again?.seen)).toMatchObject({ ok: true });
-  expect(r.texts('t1')).toEqual(['Tuesday works.']);
+  expect(r.texts('t1')).toEqual(['That works.']);
 });
 
 it('a mark counts only as it was given: for that reply, that person and those messages', async () => {
@@ -202,7 +202,7 @@ it('the page, the command and the API hand out the mark and take it', async () =
   await expect(invoke(ctx, 'replies.approve', { slug: r.slug, id })).rejects.toThrow(/a new message came in/);
   await expect(invoke(ctx, 'replies.approve', { slug: r.slug, id, seen: 'everything' })).rejects.toThrow();
   await invoke(ctx, 'replies.approve', { slug: r.slug, id, seen: shown.seen });
-  expect(r.texts('t1')).toEqual(['Tuesday works.']);
+  expect(r.texts('t1')).toEqual(['That works.']);
 });
 
 const stopped = (r: Awaited<ReturnType<typeof rig>>, to: 'stopped' | 'recording' = 'stopped') =>
@@ -224,7 +224,7 @@ it('after "stop recording" no words of a reply are kept, on the record or on the
   const id = await r.held({ keepWords: true });
   await stopped(r);
   expect(await r.approve(id)).toMatchObject({ ok: true });
-  expect(r.texts('t1')).toEqual(['Tuesday works.']);
+  expect(r.texts('t1')).toEqual(['That works.']);
   const kept = JSON.stringify([
     await r.store.all("select * from message_record where direction = 'left'"),
     await r.store.all('select * from held_replies'),
@@ -248,7 +248,7 @@ it('the words are kept as the policy said when it was written', async () => {
     ]);
     return row?.words ?? null;
   };
-  expect(await Promise.all([words(true), words(false), words(undefined)])).toEqual(['Tuesday works.', null, null]);
+  expect(await Promise.all([words(true), words(false), words(undefined)])).toEqual(['That works.', null, null]);
 });
 
 it('the platform’s id of the thread goes once the reply is sent or dropped; the inbox still finds it', async () => {
