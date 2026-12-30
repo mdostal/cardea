@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { recordLeft } from '../outgoing/record.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
@@ -68,6 +69,10 @@ export interface StoredHeldReply {
   readonly reviewOutcome: ReviewOutcome | null;
   readonly reviewNote: string | null;
   readonly reviewAt: string | null;
+  /** Why it was not sent, or will not be as things stand (s46-gate); words of ours for the operator. */
+  readonly stopReason: string | null;
+  /** Handed to the service with no answer: it counts as sent until the operator says it did not go out. */
+  readonly sendUnknown: boolean;
 }
 
 interface HeldReplyRow {
@@ -96,6 +101,8 @@ interface HeldReplyRow {
   review_outcome: ReviewOutcome | null;
   review_note: string | null;
   review_at: string | null;
+  stop_reason?: string | null;
+  send_unknown?: number;
 }
 
 const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
@@ -121,6 +128,8 @@ const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
   reviewOutcome: row.review_outcome ?? null,
   reviewNote: row.review_note ?? null,
   reviewAt: row.review_at ?? null,
+  stopReason: row.state === 'held' || row.state === 'sending' ? (row.stop_reason ?? null) : null,
+  sendUnknown: Number(row.send_unknown ?? 0) === 1,
 });
 
 export interface HoldReplyInput {
@@ -132,6 +141,8 @@ export interface HoldReplyInput {
   contactId: string;
   draftText: string;
   expireDays: number;
+  /** Why it waits, when the check before sending stopped it or will. */
+  stopReason?: string | undefined;
   now?: Date;
 }
 
@@ -155,8 +166,8 @@ export async function holdReply(
     await store.run(
       `INSERT INTO held_replies (
         id, session_id, channel_id, thread_id, thread_kind, in_reply_to, contact_id,
-        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, route, reply_kind
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?,
+        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, route, reply_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?,
       (SELECT route FROM inbound_threads WHERE channel_id=? AND thread_id=? AND session_id=? AND message_id=? AND held=0 AND route<>'quarantine_scam'), ?)`,
       [
         id,
@@ -170,6 +181,7 @@ export async function holdReply(
         nowIso,
         nowIso,
         expiresAt,
+        input.stopReason ?? null,
         input.channelId,
         input.threadId,
         input.sessionId,
@@ -343,11 +355,35 @@ export async function recordSentReply(tx: Store, salt: string, id: string): Prom
   });
 }
 
-export async function releaseHeldReplyClaim(store: Store, id: string, now: Date = new Date()): Promise<void> {
-  await store.run("UPDATE held_replies SET state = 'held', updated_at = ? WHERE id = ? AND state = 'sending'", [
-    now.toISOString(),
-    id,
-  ]);
+/** Back to waiting: nothing left. `stopped` is why the check before sending held it, shown with the reply. */
+export async function releaseHeldReplyClaim(
+  store: Store,
+  id: string,
+  now: Date = new Date(),
+  stopped: string | null = null,
+): Promise<void> {
+  await store.run(
+    "UPDATE held_replies SET state = 'held', stop_reason = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
+    [stopped, now.toISOString(), id],
+  );
+}
+
+/**
+ * What a failed send of a claimed reply leaves behind (s46-gate, D181): a send whose end nobody knows counts as sent
+ * and is never repeated; after any other failure nothing left, and the reply waits again with the reason.
+ */
+export async function settleFailedSend(
+  store: Store,
+  id: string,
+  error: unknown,
+  now: Date = new Date(),
+): Promise<void> {
+  if (error instanceof SendUnknownError) {
+    await markHeldReplySent(store, id, error.text, now);
+    await store.run("UPDATE held_replies SET send_unknown = 1 WHERE id = ? AND state = 'sent'", [id]);
+    return;
+  }
+  await releaseHeldReplyClaim(store, id, now, error instanceof StoppedError ? error.message : null);
 }
 
 export async function dropHeldReply(

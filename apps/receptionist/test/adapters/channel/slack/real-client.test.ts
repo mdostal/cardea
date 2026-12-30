@@ -6,6 +6,7 @@ import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/
 import type { InboundEvent } from '../../../../src/contracts/index.js';
 import { fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { fakeSlackServer } from '../../../support/fake-slack-server.js';
+import { post } from '../../../support/permits.js';
 
 const BOT = fakeBotToken('real-client-bot-token');
 const APP = fakeAppToken('real-client-app-token');
@@ -77,7 +78,7 @@ describe('channel.slack over Slack’s own clients', () => {
     await vi.waitFor(() => expect(r.slack.acks).toEqual(['env-Ev1', 'env-Ev2', 'env-Ev3']), WAIT);
 
     // Text is text: nothing in it becomes a link, a mention of everybody, or markup.
-    const sent = await r.parts.deliver({ id: 'D0EXAMPLE1' }, 'Thanks & <!channel> <https://example.com|bye>');
+    const sent = await post(r.parts, { id: 'D0EXAMPLE1' }, 'Thanks & <!channel> <https://example.com|bye>');
     expect(sent.messageRef).toMatch(/^1700000000\./);
     expect(r.slack.posted()).toMatchObject([
       {

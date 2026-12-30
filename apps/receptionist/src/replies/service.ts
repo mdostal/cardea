@@ -6,6 +6,7 @@ import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import { type Autonomy, effectiveAutonomy, sendsOnApproval, storedAutonomy } from '../channels/autonomy.js';
 import { connectionKey } from '../channels/connection.js';
 import type { ThreadRef } from '../contracts/channel.js';
+import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -22,8 +23,8 @@ import {
   holdReply,
   listHeldReplies,
   markHeldReplySent,
-  releaseHeldReplyClaim,
   type StoredHeldReply,
+  settleFailedSend,
 } from './store.js';
 
 export type { ConversationLine };
@@ -47,18 +48,18 @@ export interface MailConnections {
 }
 
 export interface RepliesServiceDeps {
-  /** Delivers an approved held reply to its channel thread. */
-  deliver(slug: Slug, reply: StoredHeldReply, text: string): Promise<void>;
+  /** Delivers an approved held reply to its channel thread. `automatic`: no person said yes to this one. */
+  deliver(slug: Slug, reply: StoredHeldReply, text: string, automatic?: boolean): Promise<void>;
   /**
    * Sends a held reply the platform holds as a draft (a Gmail draft, PANT-2940), once approved: the
    * text that left, as the platform held it. Only the running service has the channel to do it.
    */
-  sendHeld?(slug: Slug, reply: StoredHeldReply): Promise<{ text: string }>;
+  sendHeld?(slug: Slug, reply: StoredHeldReply, automatic?: boolean): Promise<{ text: string }>;
   /**
    * Asks the running service to approve a held reply this process cannot send itself (a CLI
    * process); undefined when no service runs.
    */
-  forward?(home: HomePath, slug: Slug, id: string): Promise<Answer | undefined>;
+  forward?(home: HomePath, slug: Slug, id: string, text?: string): Promise<Answer | undefined>;
   /** Reads the stored connections; without it no Gmail draft is ever sent from here. */
   mailConnections?(store: Store): Promise<MailConnections>;
   /** Resumes a waiting text-channel session after its held reply is approved or dropped. */
@@ -82,6 +83,7 @@ export interface RepliesService {
       contactId: string;
       draftText: string;
       expireDays: number;
+      stopReason?: string | undefined;
     },
   ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }>;
   list(home: HomePath, slug: Slug, opts?: { state?: HeldReplyState; limit?: number }): Promise<StoredHeldReply[]>;
@@ -97,6 +99,8 @@ export interface RepliesService {
     slug: Slug,
     id: string,
     text?: string,
+    /** `automatic`: a setting sends it, no person approved this text. */
+    opts?: { automatic?: boolean },
   ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }>;
   drop(
     home: HomePath,
@@ -221,18 +225,37 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
       return change(store);
     });
 
+  /** Keeps what came of a send that failed, and says it. */
+  async function notSent(home: HomePath, slug: Slug, reply: StoredHeldReply, error: unknown) {
+    await withStore(home, slug, (store) => settleFailedSend(store, reply.id, error, nowDate())).catch(() => {});
+    if (error instanceof SendUnknownError) deps.resume?.(slug, reply.channelId, reply.sessionId);
+    const msg = error instanceof Error ? error.message : 'delivery failed';
+    return {
+      ok: false as const,
+      reason:
+        error instanceof StoppedError || error instanceof SendUnknownError
+          ? msg
+          : `Could not send reply ${reply.id}: ${msg}`,
+    };
+  }
+
+  /** The answer of the running service, when this process holds no connections and one runs. */
+  async function byService(home: HomePath, slug: Slug, id: string, text?: string) {
+    const forwarded = await deps.forward?.(home, slug, id, text);
+    if (forwarded === undefined || !forwarded.ok) return forwarded;
+    const reply = await withStore(home, slug, (store) => getHeldReply(store, id));
+    return reply === undefined ? { ok: false as const, reason: `No held reply ${id}.` } : { ok: true as const, reply };
+  }
+
   /** Sends one approved Gmail draft, once: claimed first, so a second approval finds it taken. */
   async function approveMail(
     home: HomePath,
     slug: Slug,
     id: string,
+    automatic: boolean,
   ): Promise<{ ok: true; reply: StoredHeldReply } | { ok: false; reason: string }> {
-    const forwarded = await deps.forward?.(home, slug, id);
-    if (forwarded !== undefined) {
-      if (!forwarded.ok) return forwarded;
-      const reply = await withStore(home, slug, (store) => getHeldReply(store, id));
-      return reply === undefined ? { ok: false, reason: `No held reply ${id}.` } : { ok: true, reply };
-    }
+    const forwarded = await byService(home, slug, id);
+    if (forwarded !== undefined) return forwarded;
     const { sendHeld } = deps;
     if (sendHeld === undefined)
       return { ok: false, reason: 'The receptionist service must be running to send an approved reply.' };
@@ -240,11 +263,9 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     if (!claimed.ok) return claimed;
     let sent: string;
     try {
-      ({ text: sent } = await sendHeld(slug, claimed.reply));
+      ({ text: sent } = await sendHeld(slug, claimed.reply, automatic));
     } catch (error) {
-      await withStore(home, slug, (store) => releaseHeldReplyClaim(store, id, nowDate())).catch(() => {});
-      const msg = error instanceof Error ? error.message : 'delivery failed';
-      return { ok: false, reason: `Could not send reply ${id}: ${msg}` };
+      return notSent(home, slug, claimed.reply, error);
     }
     // What left is the draft as Gmail held it, the operator's edits included.
     const reply = await withStore(home, slug, (store) => markHeldReplySent(store, id, sent, nowDate()));
@@ -265,11 +286,15 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
           contactId: input.contactId,
           draftText: input.draftText,
           expireDays: input.expireDays,
+          stopReason: input.stopReason,
           now: nowDate(),
         }),
       );
       if (res.ok) {
-        await deps.notify?.(slug, `A reply is waiting for your approval on ${input.channelId} (${res.reply.id}).`);
+        await deps.notify?.(
+          slug,
+          `A reply is waiting for your approval on ${input.channelId} (${res.reply.id}).${input.stopReason ? ` ${input.stopReason}` : ''}`,
+        );
       }
       return res;
     },
@@ -295,7 +320,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
       return changeLocal(home, slug, id, (store) => editHeldReply(store, id, text, nowDate()));
     },
 
-    async approve(home, slug, id, text) {
+    async approve(home, slug, id, text, opts) {
       // With Human Review on for this kind, the approval is given there, for the exact text (PANT-3807).
       const waits = await withStore(home, slug, async (store) => {
         const held = await getHeldReply(store, id);
@@ -307,8 +332,10 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
         if (!mail.ok) return mail;
         if (text !== undefined)
           return { ok: false, reason: 'Edit this draft in Gmail; approving sends it as Gmail holds it.' };
-        return approveMail(home, slug, id);
+        return approveMail(home, slug, id, opts?.automatic === true);
       }
+      const forwarded = await byService(home, slug, id, text);
+      if (forwarded !== undefined) return forwarded;
       const now = nowDate();
       const claimed = await changeLocal(home, slug, id, (store) =>
         claimHeldReplyForSend(store, id, { ...(text === undefined ? {} : { editedText: text }), now }),
@@ -316,11 +343,9 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
       if (!claimed.ok) return claimed;
 
       try {
-        await deps.deliver(slug, claimed.reply, claimed.textToSend);
+        await deps.deliver(slug, claimed.reply, claimed.textToSend, opts?.automatic === true);
       } catch (error) {
-        await withStore(home, slug, (store) => releaseHeldReplyClaim(store, id, nowDate())).catch(() => {});
-        const msg = error instanceof Error ? error.message : 'delivery failed';
-        return { ok: false, reason: `Could not send reply ${id}: ${msg}` };
+        return notSent(home, slug, claimed.reply, error);
       }
 
       const sent = await withStore(home, slug, (store) => markHeldReplySent(store, id, claimed.textToSend, nowDate()));

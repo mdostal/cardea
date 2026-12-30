@@ -1,10 +1,12 @@
 // The Discord side of the Chat SDK boundary (c4-discord-adapter, channels plan section 4.7): what an
 // event means to the conversation, and the loop that keeps one outbound gateway connection open. There
 // is no route and no public address.
+
 import type { ChannelIdentity } from '../../../contracts/contact.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import { handOver } from '../../../outgoing/permit.js';
 import { createDiscordConnection } from './discord-connection.js';
-import { sanitizeError } from './redact.js';
+import { deliveryError, sanitizeError } from './redact.js';
 import type { ChatSdkChannelResult, ChatSdkTimers, DiscordChatSdkConfig, DiscordRawEvent } from './types.js';
 
 /** Discord's cap on one text message. */
@@ -78,7 +80,7 @@ export function createDiscordBoundaryChannel(options: DiscordChatSdkConfig): Cha
     try {
       return (await transport.postMessage(to, text)).id;
     } catch (error) {
-      throw sanitizeError(error, secrets);
+      throw deliveryError(error, secrets);
     }
   };
 
@@ -146,7 +148,8 @@ export function createDiscordBoundaryChannel(options: DiscordChatSdkConfig): Cha
       state = 'stopped';
     },
 
-    async deliver(to, text) {
+    async deliver(to, text, permit) {
+      await handOver(permit, { thread: to.id, text });
       return { messageRef: await post(to.id, text) };
     },
 

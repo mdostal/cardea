@@ -84,6 +84,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0037_name_lookup_changed.sql',
       '0038_meeting_note_claims.sql',
       '0039_notes_to.sql',
+      '0043_outgoing.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -213,6 +214,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0084',
       '0085',
       '0091',
+      '0092',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));

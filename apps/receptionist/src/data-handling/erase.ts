@@ -9,6 +9,7 @@ import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
 import { unprojectNode } from '../knowledge/projection.js';
 import { CONTACT_ERASED, writeAudit } from '../log/audit.js';
 import type { InstallMemoryStore } from '../store/install-memory-store.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
 import { ERASE_PENDING_KEY } from './pending.js';
 import { callsOf, countPerson, deletePerson, type FoundPerson, findPerson } from './person.js';
@@ -149,6 +150,8 @@ export async function eraseFound(scope: DataScope, person: FoundPerson, by: Data
     }
     return counts;
   });
+  // What the install keeps of sends to them (s46-gate): ids and times only.
+  await (db as Partial<ReceptionistStore>).install?.outgoing.forget(found.contactIds);
   // The meetings the person organised took their review rows with them; their proposals follow.
   await forgetGoneMeetingPeople(db as Store & { installMemory?: Store }, scope.receptionistId, scope.salt);
   const cleared = await clearWriteAheadLog(db);

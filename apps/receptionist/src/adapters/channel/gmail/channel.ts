@@ -12,8 +12,10 @@ import { type Autonomy, draftsIn, sendsOnApproval } from '../../../channels/auto
 import type { ChannelContext, OutboundDraft } from '../../../channels/kind.js';
 import type { HeldReplyDraft, SessionBeginning } from '../../../channels/text/runner.js';
 import type { InboundEvent, InboundSink, MessageChannelParts } from '../../../contracts/index.js';
+import { type SendPermit, SendUnknownError, StoppedError } from '../../../contracts/outgoing.js';
 import { type HeldDraftContent, NotSentError } from '../../../contracts/send-approvals.js';
 import type { ObserveReasonNote } from '../../../events/types.js';
+import { ownMailboxPermits } from '../../../outgoing/permit.js';
 import type { RecipientIdentity } from '../../../policy/identity.js';
 import { memoryThreadOwners, type OwnerChange, type ThreadOwners } from '../../../threads/owners.js';
 import type { MailMessage, VettedMail } from '../../../triage/mail.js';
@@ -74,6 +76,8 @@ export interface MailboxContext {
   threads?: ThreadOwners;
   /** What the connection may do now; by default it drafts only while it serves guests. */
   autonomy?(): MailAutonomy;
+  /** The check every draft and every mail to somebody passes (s46-gate); without it Cardea writes and sends none. */
+  gate?: ChannelContext['gate'];
   /** The leak guard every mail passes before Cardea sends it; without it Cardea sends nothing. */
   outbound?(draft: OutboundDraft): Promise<boolean>;
   /** Publishes that a held reply was sent, on its session. */
@@ -110,8 +114,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'compose' | 'thread' | 'exists'> &
-  Partial<Pick<GmailApi, 'send' | 'draft' | 'compose'>> & {
+export type MailApi = Omit<GmailApi, 'send' | 'draft' | 'bytes' | 'compose' | 'thread' | 'exists'> &
+  Partial<Pick<GmailApi, 'send' | 'draft' | 'bytes' | 'compose'>> & {
     exists(draft: string, parent: string): Promise<boolean>;
     thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
     namespace?: string;
@@ -201,14 +205,24 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (await ctx.stayOut(seen.mail.sender, thread)) return;
     if (!stop.signal.aborted && drafts()) return seen.mail;
   }
-  async function write(thread: string, text: string, ref?: string) {
+  const gate = () => {
+    if (ctx.gate === undefined) throw new StoppedError('Not sent: this mailbox has no check before sending.');
+    return ctx.gate;
+  };
+  /** `given`: the runner's permit for it; without the field the draft asks the gate itself. */
+  async function write(thread: string, text: string, ref?: string, given?: { permit: SendPermit }) {
     // The operator may have replied or started drafting during the model turn.
     const mail = await current(thread);
     if (!mail || (ref && mail.ref !== ref)) return;
-    const draft = await api.create(mail, address, text);
+    const { value: draft, note } =
+      given === undefined
+        ? await gate().draft({ thread, text, to: { emails: [mail.sender] } }, (permit) =>
+            api.create(mail, address, text, permit),
+          )
+        : { value: await api.create(mail, address, text, given.permit), note: undefined };
     // A reply sent from this draft is Cardea's, not the operator's taking over the thread.
     await storage.set(draftedKey(mail.parent), '1');
-    return { draft, mail };
+    return { draft, mail, note };
   }
   // The runner swallows delivery errors. Persist one turn before doing network I/O,
   // then flush it from the serial poll loop before advancing the mailbox cursor.
@@ -219,7 +233,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const key = prefix + 'pending';
     const raw = await storage.get(key);
     if (!raw) return;
-    const input = JSON.parse(raw) as HeldReplyDraft & { created?: { draft: string; parent: string } };
+    const input = JSON.parse(raw) as HeldReplyDraft & { created?: { draft: string; parent: string; note?: string } };
     const thread = input.thread.id;
     if (!input.created) {
       const result = await write(thread, input.text, input.inReplyTo);
@@ -228,14 +242,19 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         ctx.resume(input.sessionId);
         return;
       }
-      input.created = { draft: result.draft, parent: result.mail.parent };
+      input.created = {
+        draft: result.draft,
+        parent: result.mail.parent,
+        ...(result.note === undefined ? {} : { note: result.note }),
+      };
       await storage.set(key, JSON.stringify(input));
     }
     let fresh: string | undefined;
     if (!waiting.some((w) => w.draft === input.created?.draft)) {
-      const held = await ctx.mailbox.hold(input);
+      const { note, ...created } = input.created;
+      const held = await ctx.mailbox.hold({ ...input, ...(note === undefined ? {} : { stopped: note }) });
       fresh = held;
-      waiting.push({ held, session: input.sessionId, thread, ...input.created });
+      waiting.push({ held, session: input.sessionId, thread, ...created });
       await save();
     }
     await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
@@ -318,14 +337,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * the approved text to the approved recipients and nothing new was heard in the thread. Every refusal
    * before the send is a `NotSentError`; an error from the send itself may come after the mail left.
    */
-  async function sendApproved(held: string, exact: HeldDraftContent): Promise<{ text: string }> {
-    let sending = false;
+  async function sendApproved(held: string, exact: HeldDraftContent, seenAt?: string): Promise<{ text: string }> {
     try {
-      return await sendHeld(held, undefined, exact, () => {
-        sending = true;
-      });
+      return await sendHeld(held, undefined, exact, seenAt);
     } catch (error) {
-      if (sending || error instanceof NotSentError) throw error;
+      if (error instanceof SendUnknownError || error instanceof NotSentError) throw error;
       throw new NotSentError(error instanceof Error ? error.message : 'not sent');
     }
   }
@@ -334,15 +350,20 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     held: string,
     auto?: { expected: string; stillAllowed: () => Promise<boolean> },
     exact?: HeldDraftContent,
-    sending?: () => void,
+    seenAt?: string,
+    automatic = auto !== undefined,
   ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
-    if (!api.send || !api.draft) throw new Error('Manage this draft in your mail client');
+    const { send, bytes } = api;
+    if (!send || !bytes || !api.draft) throw new Error('Manage this draft in your mail client');
     if (!prefix) await open();
     const item = waiting.find((w) => w.held === held);
     if (!item) throw new Error('This draft is no longer waiting in Gmail');
     const message = await api.draft(item.draft);
     if (!message || message.threadId !== item.thread) throw new Error('This draft is no longer in Gmail');
+    // What is checked below is what goes out, whatever is typed into the draft meanwhile.
+    const mail = await bytes(item.draft);
+    if (mail?.id !== message.id) throw new Error('This draft was being edited in Gmail just now; approve it again');
     const { text, recipients } = outgoing(message.payload);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
@@ -390,11 +411,26 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         throw new NotSentError('A new message came in the thread');
       if (stop.signal.aborted) throw new NotSentError('This connection is stopped');
     }
-    sending?.();
-    await api.send(item.draft);
-    waiting = waiting.filter((w) => w.held !== held);
-    await save();
-    ctx.sent?.(item.session, held, !!auto);
+    await gate().send(
+      {
+        purpose: item.parent !== '' ? 'reply' : (item.outbound ?? 0) > 0 ? 'follow_up' : 'first',
+        thread: item.thread,
+        text,
+        to: { emails: recipients, own: address },
+        replyId: held,
+        ...(automatic ? { automatic } : {}),
+        ...(seenAt === undefined ? {} : { seenAt }),
+      },
+      (permit) => send(item.draft, { thread: item.thread, text, recipients, raw: mail.raw }, permit),
+    );
+    // It left: nothing that fails from here on may say otherwise.
+    try {
+      waiting = waiting.filter((w) => w.held !== held);
+      await save();
+      ctx.sent?.(item.session, held, !!auto);
+    } catch {
+      ctx.onError(new Error('A sent mail could not be taken off the waiting list'));
+    }
     return { text };
   }
 
@@ -412,13 +448,18 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const text = signed(message.text, s);
     const before = message.thread === undefined ? [] : await api.thread(message.thread);
     const sentBefore = before.filter((m) => m.labelIds.includes('SENT')).length;
-    const made = await api.compose(message.to, address, message.subject, text, message.thread);
+    const { compose: draft } = api;
+    const { value: made, note } = await gate().draft(
+      { thread: message.thread ?? '', text, to: { contactIds: [message.contactId], emails: [message.to] } },
+      (permit) => draft(message.to, address, message.subject, text, permit, message.thread),
+    );
     const held = await ctx.mailbox.hold({
       sessionId: message.sessionId,
       thread: { id: made.thread },
       inReplyTo: `dispatch:${message.sessionId}`,
       contactId: message.contactId,
       text,
+      ...(note === undefined ? {} : { stopped: note }),
     });
     waiting.push({
       draft: made.draft,
@@ -554,9 +595,13 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
             await api.wait(running);
             continue;
           }
-        } catch {
+        } catch (error) {
           if (!running.aborted)
-            ctx.onError(new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'));
+            ctx.onError(
+              error instanceof StoppedError
+                ? error
+                : new Error(api.namespace ? 'IMAP synchronization failed' : 'Gmail synchronization failed'),
+            );
         }
         if (running.aborted) return;
         await (
@@ -564,9 +609,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         ).catch(() => {});
       }
     },
-    async deliver(thread, text, ref) {
+    async deliver(thread, text, permit, ref) {
       if (!address) address = (await api.profile()).emailAddress;
-      const result = await write(thread.id, text, ref);
+      const result = await write(thread.id, text, ref, { permit });
       if (!result) throw new Error('Mail thread unavailable');
       return { messageRef: result.draft };
     },
@@ -587,15 +632,17 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     const own = (await api.profile()).emailAddress;
     if (typeof own !== 'string' || !/^[^\s@]+@[^\s@]+$/.test(own)) throw new Error('This mailbox has no address');
     address = own;
-    const made = await api.compose(own, own, subject, text);
-    await api.send(made.draft);
+    const permits = ownMailboxPermits(own, text);
+    const made = await api.compose(own, own, subject, text, permits.draft);
+    await api.send(made.draft, { thread: '', text, recipients: [own] }, permits.send);
   }
 
   return {
     parts,
     hold,
     poll,
-    sendHeld: (held: string, auto?: { expected: string; stillAllowed: () => Promise<boolean> }) => sendHeld(held, auto),
+    /** `automatic`: a setting sends it, nobody approved this text. */
+    sendHeld: (held: string, automatic = false) => sendHeld(held, undefined, undefined, undefined, automatic),
     heldDraft,
     sendApproved,
     compose,

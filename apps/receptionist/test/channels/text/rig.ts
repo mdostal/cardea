@@ -24,6 +24,7 @@ import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
 import { channelRecord } from '../../../src/outgoing/channel.js';
+import { createGate, gateOf } from '../../../src/outgoing/gate.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -190,9 +191,9 @@ export async function textRig(opts: TextRigOptions = {}) {
 
   const watched: MessageChannelParts = {
     ...parts,
-    async deliver(to, text, inReplyTo) {
+    async deliver(to, text, permit, inReplyTo) {
       timeline.push('deliver');
-      return parts.deliver(to, text, inReplyTo);
+      return parts.deliver(to, text, permit, inReplyTo);
     },
     ...(parts.progress === undefined
       ? {}
@@ -211,6 +212,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     events: { bus, scopeId: slug, channelId },
     record: channelRecord(store, TEXT_SALT, channelId),
+    gate: gateOf(createGate(store, { salt: TEXT_SALT, now: () => time.clock.now(), wait: async () => {} }), channelId),
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });

@@ -92,6 +92,7 @@ import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
+import { CALL_TEXT } from '../dispatch/service.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
@@ -132,6 +133,8 @@ import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
 import { createOperatorAddressService, tailscaleHere } from '../operator-address/service.js';
 import { settleOperatorCalls } from '../operator-call/store.js';
+import { handOver } from '../outgoing/permit.js';
+import { recoverSends } from '../outgoing/settle.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { storedRecorders } from '../phone/recorders.js';
@@ -216,7 +219,7 @@ import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRe
 import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import { startFindIndex } from './find-index.js';
-import { workHumanReview } from './human-review.js';
+import { approvedReply, workHumanReview } from './human-review.js';
 import {
   closeCoreStores,
   coreServices,
@@ -666,9 +669,10 @@ export function instanceServices(
         throw new Error('The receptionist service must be running to send an approved reply.');
       },
       mailConnections: storedMailConnections,
-      // A Gmail draft is sent by the running service, which has the connection (PANT-2940).
-      async forward(home, slug, id) {
-        const answer = await askService(home, 'replies.approve', { slug, id }, SEND_ANSWER_MS);
+      // An approved reply is sent by the running service, which has the connections (PANT-2940, s46-gate).
+      async forward(home, slug, id, text) {
+        const input = { slug, id, ...(text === undefined ? {} : { text }) };
+        const answer = await askService(home, 'replies.approve', input, SEND_ANSWER_MS);
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
@@ -964,6 +968,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              ...(document.replies?.hold === undefined ? {} : { repliesHoldDefault: document.replies.hold }),
               humanReviewReply: document.human_review?.reply === true,
               responding: respondingOf(document),
             };
@@ -985,6 +990,24 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               confirm: (to, text) => noteDelivery?.tell(to, text) ?? Promise.resolve(false),
               ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
             })(slug, message),
+          // Late-bound, as above: the replies are made below.
+          async holdReply(slug, channelId, draft) {
+            const { document } = await readReceptionistFile(home, slug, readSettings);
+            const held = await runningReplies.hold(home, slug, {
+              sessionId: draft.sessionId,
+              channelId,
+              thread: draft.thread,
+              inReplyTo: draft.inReplyTo,
+              contactId: draft.contactId,
+              draftText: draft.text,
+              expireDays: repliesExpireDaysOf(document),
+              stopReason: draft.stopped,
+            });
+            if (!held.ok) throw new Error(held.reason);
+          },
+          tell: async (slug, text) => {
+            await notices?.tell(slug, text);
+          },
           warn: warnFor,
         });
   // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
@@ -1055,6 +1078,27 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       notify: async (slug, text) => notices?.tell(slug, text),
     },
   });
+  const runningReplies = createRepliesService({
+    deliver: async (slug, reply, text, automatic) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.sendReply === undefined) {
+        throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+      }
+      await instance.sendReply(approvedReply(reply, text, automatic ? { automatic } : {}));
+    },
+    mailConnections: storedMailConnections,
+    sendHeld: async (slug, reply, automatic) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.sendHeld === undefined) {
+        throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+      }
+      return instance.sendHeld(reply.id, automatic);
+    },
+    resume: (slug, channelId, sessionId) => {
+      connected?.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
+    },
+    notify: async (slug, text) => notices?.tell(slug, text),
+  });
   const baseServices = instanceServices(env, mechanism, logger);
   const liveLinkedin = linkedinService(mechanism, linkedinPolicy, live);
   const services: OperationServices = {
@@ -1095,7 +1139,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
-            async dial(slug, from, to) {
+            async dial(slug, from, to, permit) {
               const row = await bindingStore?.getReceptionist(slug);
               const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
               if (!bindingStore || row?.state !== 'ready' || !base?.startsWith('https://'))
@@ -1106,6 +1150,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               if (!numbers.ok || numbers.adapterId !== 'numbers.plivo' || !channel.ok || channel.adapterId !== PLIVO)
                 throw new Error('Plivo unavailable');
               const { routeId } = await createRouteBindings(bindingStore).bindRoute({ receptionistId: row.id }, PLIVO);
+              await handOver(permit, { thread: '', text: CALL_TEXT, recipients: [to] });
               return (numbers.instance as PlivoNumbers).dial(
                 from.slice(1),
                 to.slice(1),
@@ -1123,27 +1168,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               },
             },
           },
-          replies: createRepliesService({
-            deliver: async (slug, reply, text) => {
-              const instance = connected.get(slug)?.instance(reply.channelId);
-              if (instance?.deliver === undefined) {
-                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
-              }
-              await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
-            },
-            mailConnections: storedMailConnections,
-            sendHeld: async (slug, reply) => {
-              const instance = connected.get(slug)?.instance(reply.channelId);
-              if (instance?.sendHeld === undefined) {
-                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
-              }
-              return instance.sendHeld(reply.id);
-            },
-            resume: (slug, channelId, sessionId) => {
-              connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
-            },
-            notify: async (slug, text) => notices?.tell(slug, text),
-          }),
+          replies: runningReplies,
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),
@@ -1281,6 +1306,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
+    // What an earlier run left half sent, before anything new can go out (s46-gate).
+    const installed = await openSystemStore(home);
+    try {
+      await recoverSends(home, installed.outgoing, ready, Date.now, (slug, error) =>
+        logger.warn({ receptionist: slug, err: error }, 'what an earlier run was sending could not be sorted out'),
+      );
+    } finally {
+      await installed.close();
+    }
     await connected?.start(ready);
     await meetings.start(ready);
     await capture.recover(home, ready, (slug, error) =>
@@ -1598,11 +1632,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
         // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
-        const { replies } = services;
-        if (replies !== undefined)
-          await autoSendCallOnePagers(store, (id) => replies.approve(home, slug as Slug, id)).catch((error: unknown) =>
-            logger.warn({ err: error }, 'a one-pager email was not sent by itself'),
-          );
+        if (connected !== undefined)
+          await autoSendCallOnePagers(store, (id) =>
+            runningReplies.approve(home, slug as Slug, id, undefined, { automatic: true }),
+          ).catch((error: unknown) => logger.warn({ err: error }, 'a one-pager email was not sent by itself'));
       }),
     log: logger,
   });

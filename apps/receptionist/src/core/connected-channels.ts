@@ -16,13 +16,14 @@ import { type Autonomy, effectiveAutonomy } from '../channels/autonomy.js';
 import { type ChannelContext, channelKindOf, type OutboundDraft } from '../channels/kind.js';
 import type { TextPairing } from '../channels/pairing.js';
 import type { TextChannelLimits } from '../channels/text/limits.js';
-import type { HeldReplyDraft } from '../channels/text/runner.js';
+import type { ApprovedReply, HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
-import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
+import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
 import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import { channelRecord } from '../outgoing/channel.js';
+import { createGate, gateOf } from '../outgoing/gate.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
 import { cardeaMaySend } from '../replies/review.js';
@@ -36,6 +37,7 @@ import {
   TEXT_LIMITS,
   type TextLimits,
 } from '../settings/schema.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import { installMemoryForScopeStorage, storeForScopeStorage } from '../store/storage.js';
 import { threadOwners } from '../threads/owners.js';
@@ -79,17 +81,17 @@ export interface ChannelInstance {
     contactId: string;
     thread?: string | undefined;
   }): Promise<{ thread: string; held: string }>;
-  /** Delivers an approved held reply to a thread. */
-  deliver?(to: ThreadRef, text: string, inReplyTo?: string): Promise<void>;
+  /** Sends an approved held reply, through the check before sending (s46-gate). */
+  sendReply?(reply: ApprovedReply): Promise<{ text: string }>;
   /**
    * Sends a held reply that the platform holds as a draft, once the operator approved it (PANT-2940):
    * the text that left. Throws, with nothing sent, when it may not go.
    */
-  sendHeld?(heldId: string): Promise<{ text: string }>;
+  sendHeld?(heldId: string, automatic?: boolean): Promise<{ text: string }>;
   /** A held mail draft as the mailbox holds it now (PANT-3807). */
   heldDraft?(heldId: string): Promise<HeldDraftContent>;
   /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
-  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
+  sendApproved?(heldId: string, exact: HeldDraftContent, seenAt?: string): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -170,7 +172,14 @@ export interface ConnectedChannelsDeps {
    * it, a mail channel sends nothing.
    */
   outbound?(draft: OutboundDraft, refused: (refusal: PolicyRefusal) => void): Promise<boolean>;
-  /** Stores a held reply draft when `replies.hold` is on for a channel. */
+  /**
+   * The receptionist's own file, for the record and the check before sending (s46-gate). Most channels keep nothing
+   * of their own there, so it is not reached through the adapter's storage. Without it a channel sends nothing.
+   */
+  store?(): Promise<ReceptionistStore>;
+  /** Tells the operator, in words of ours, of a send whose end is not known. */
+  tell?(text: string): Promise<void> | void;
+  /** Stores a reply that waits: `replies.hold` is on for the channel, or the check before sending stopped it. */
   onHoldReply?(channelId: string, draft: HeldReplyDraft): Promise<void>;
   /**
    * Inbound triage of a mail connection (PANT-2985), over the receptionist's own store and under the
@@ -335,9 +344,18 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
       // Every message heard changes its conversation's state, so an approval given in Human Review before it
       // no longer counts (PANT-3807). Only the reference and a count are kept, never the text.
-      const heardStore = scope.storage ? storeForScopeStorage(scope.storage) : undefined;
+      const heardStore = await deps.store?.();
       if (heardStore) {
         context.record = channelRecord(heardStore, context.salt, key);
+        context.gate = gateOf(
+          createGate(heardStore, {
+            salt: context.salt,
+            now: () => clock.now(),
+            warn,
+            ...(deps.tell === undefined ? {} : { tell: deps.tell }),
+          }),
+          key,
+        );
         context.taken = (event) => {
           noteHeard(heardStore, key, event.thread.id, event.messageRef, new Date(clock.now())).catch((error) =>
             warn(error, 'a heard message could not be noted for Human Review'),

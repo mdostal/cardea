@@ -32,7 +32,8 @@ const SURFACE = [
 
 describe('the message contract (C4.95)', () => {
   it('contract surface is frozen', async () => {
-    expect(MESSAGE_CHANNEL_CONTRACT).toBe(1);
+    // 2: `deliver` takes the permit of the check before sending and spends it before it calls the platform (s46-gate).
+    expect(MESSAGE_CHANNEL_CONTRACT).toBe(2);
     const channel = read('channel.ts');
     const types = [
       ...SURFACE.map((name) => declared(channel, name)),

@@ -48,7 +48,7 @@ import type {
 import { bookingOf, meetingsOf } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
 import { spokenName } from '../store/answers-for.js';
-import { ReceptionistStores } from '../store/receptionist-store.js';
+import { type ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
@@ -102,6 +102,8 @@ export interface HomeAccess {
   /** The registered receptionist, or undefined. Throws, naming the fix, when the home has no instance. */
   receptionist(slug: string): Promise<ReceptionistRow | undefined>;
   receptionists(): Promise<ReceptionistRow[]>;
+  /** One receptionist's own file; open until this access closes. */
+  storeOf(slug: Slug): Promise<ReceptionistStore>;
   /** The handle the resolver creates one adapter with in one receptionist. */
   scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope>;
   /** One adapter's secrets in one receptionist: declared names only. */
@@ -185,6 +187,8 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
     home,
     receptionist,
     receptionists: async () => (await openRegistry()).listReceptionists(),
+
+    storeOf: async (slug) => (await openStores()).get(slug),
 
     async scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope> {
       const row = await receptionist(scopeId);

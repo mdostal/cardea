@@ -126,6 +126,7 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { OPERATOR_CALL_OPERATIONS } from './ops/operator-call.js';
+import { OUTGOING_OPERATIONS } from './ops/outgoing.js';
 import { PHONE_AGENT_OPERATIONS } from './ops/phone-agent.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
@@ -324,6 +325,7 @@ export const ALL_OPERATIONS = [
   ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
+  ...OUTGOING_OPERATIONS,
   outreachMark,
   outreachUnmark,
   ...THREADS_OPERATIONS,

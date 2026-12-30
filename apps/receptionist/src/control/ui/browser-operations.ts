@@ -276,6 +276,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // Messages whose end nobody knows (s46-gate): settling one sends nothing.
+  'outgoing.list': 'run',
+  'outgoing.settle': 'run',
   // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
   // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
   'inbound.list': 'run',

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOOGLE_SEND_UPDATES, googleEventBody } from '../../../src/adapters/calendar/google/index.js';
 import { fakeGoogle } from '../../support/fake-google-booking.js';
+import { bookIt, cancelIt, moveIt } from '../../support/permits.js';
 
 const signal = () => AbortSignal.timeout(5_000);
 const slot = { eventTypeId: 'google-secondary-30m', start: '2026-12-15T14:00:00.000Z' };
@@ -11,7 +12,8 @@ const slot = { eventTypeId: 'google-secondary-30m', start: '2026-12-15T14:00:00.
 describe('PANT-2718 Google invitations', () => {
   it('inserts with sendUpdates=all, a Meet create request, the title, the note and every attendee', async () => {
     const { adapter, calls } = fakeGoogle();
-    const booked = await adapter.book(
+    const booked = await bookIt(
+      adapter,
       {
         slot,
         attendee: { name: 'Alex Example', email: 'alex@example.com', timeZone: 'UTC' },
@@ -43,7 +45,8 @@ describe('PANT-2718 Google invitations', () => {
 
   it('leaves the Meet link out when the request says no', async () => {
     const { adapter, calls } = fakeGoogle();
-    await adapter.book(
+    await bookIt(
+      adapter,
       { slot, attendee: { name: 'Alex Example', email: 'alex@example.com', timeZone: 'UTC' }, meetingLink: false },
       signal(),
     );
@@ -64,7 +67,7 @@ describe('PANT-2718 Google invitations', () => {
 
   it('cancels with sendUpdates=all so the attendees are told', async () => {
     const { adapter, calls } = fakeGoogle();
-    await adapter.cancel('evt-1', signal());
+    await cancelIt(adapter, 'evt-1', signal());
     expect(calls).toHaveLength(1);
     expect(calls[0]!.method).toBe('DELETE');
     expect(calls[0]!.url.pathname.endsWith('/events/evt-1')).toBe(true);
@@ -74,7 +77,8 @@ describe('PANT-2718 Google invitations', () => {
   it('moves an event with a PATCH and sendUpdates=all, ignoring its own busy time', async () => {
     // The event's own half hour is busy; the new time overlaps it and is still free to move into.
     const { adapter, calls } = fakeGoogle([{ start: '2026-12-15T14:00:00.000Z', end: '2026-12-15T14:30:00.000Z' }]);
-    const moved = await adapter.reschedule!(
+    const moved = await moveIt(
+      adapter,
       {
         bookingId: 'evt-1',
         slot: { eventTypeId: 'google-secondary-30m', start: '2026-12-15T14:15:00.000Z' },
@@ -98,7 +102,8 @@ describe('PANT-2718 Google invitations', () => {
       { start: '2026-12-15T15:00:00.000Z', end: '2026-12-15T15:30:00.000Z' },
     ]);
     await expect(
-      adapter.reschedule!(
+      moveIt(
+        adapter,
         { bookingId: 'evt-1', slot: { eventTypeId: 'google-secondary-30m', start: '2026-12-15T15:00:00.000Z' } },
         signal(),
       ),

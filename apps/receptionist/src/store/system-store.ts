@@ -15,6 +15,7 @@ import {
   writeSystemAudit,
 } from '../log/audit.js';
 import { type NoteClaims, noteClaims } from '../meetings/notes-claims.js';
+import { type OutgoingSends, outgoingSends } from '../outgoing/sends.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
 import { type HomePath, parseSlug, type Slug } from './slug.js';
@@ -172,6 +173,8 @@ export interface SystemStore {
   listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
   /** Which receptionist takes notes in which of the operator's own meetings (PANT-4248). */
   readonly noteClaims: NoteClaims;
+  /** Who is being written to right now, by any receptionist (s46-gate). */
+  readonly outgoing: OutgoingSends;
   close(): Promise<void>;
 }
 
@@ -488,6 +491,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
         toBinding(raw),
       ),
     noteClaims: noteClaims(store),
+    outgoing: outgoingSends(store),
     close: () => store.close(),
   };
 }

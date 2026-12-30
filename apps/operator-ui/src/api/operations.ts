@@ -1210,6 +1210,19 @@ export interface HeldReplyRow {
   sent_at: string | null;
   dropped_at: string | null;
   drop_reason: string | null;
+  /** Why it was not sent, in Cardea's own words (s46-gate). */
+  stop_reason?: string | null;
+  /** The service never said whether it went out; it counts as sent. */
+  send_unknown?: boolean;
+}
+
+/** A message or call whose end nobody knows (s46-gate). */
+export interface UnknownSend {
+  id: string;
+  channel_id: string;
+  purpose: string;
+  message: string;
+  at: string;
 }
 
 export interface HeldReplyConversationLine {
@@ -2537,6 +2550,11 @@ export interface Operations {
   'replies.approve': { input: { slug: string; id: string; text?: string }; output: { reply: HeldReplyRow } };
   'replies.edit': { input: { slug: string; id: string; text: string }; output: { reply: HeldReplyRow } };
   'replies.drop': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
+  'outgoing.list': { input: { slug: string }; output: { sends: UnknownSend[] } };
+  'outgoing.settle': {
+    input: { slug: string; id: string; left: 'yes' | 'no' };
+    output: { send: UnknownSend; left: 'yes' | 'no' };
+  };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
   'ui.push.key': { input: Record<string, never>; output: { public_key: string } };

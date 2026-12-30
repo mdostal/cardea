@@ -7,6 +7,9 @@
 import { defineConformance, type Harness } from '@cardea/conversation/testing';
 import type { expect } from 'vitest';
 import type { InboundEvent, MessageChannelParts, ThreadRef } from '../../src/contracts/index.js';
+import type { SendPermit } from '../../src/contracts/outgoing.js';
+import { NotSentError } from '../../src/contracts/send-approvals.js';
+import { permitFor, post } from '../support/permits.js';
 
 /**
  * One adapter over its fake platform. Optional methods are what the platform can produce: the
@@ -47,6 +50,7 @@ export const MESSAGE_CASES = Object.freeze({
   deliver: 'deliver returns a reference',
   edits: 'edited and deleted carry no text',
   progress: 'progress exists only when the feature is declared',
+  permit: 'nothing is posted without the permit for exactly this message',
   dispose: 'dispose stops listening and is idempotent',
 });
 
@@ -130,7 +134,7 @@ export const messageChannelConformance = defineConformance('message channel', (a
     h.expect(Number.isInteger(max) && max >= 1).toBe(true);
     // A message at the platform's own cap is posted whole.
     const whole = 'a'.repeat(Math.min(max, 4000));
-    await p.parts.deliver(p.thread, whole);
+    await post(p.parts, p.thread, whole);
     h.expect(p.delivered().at(-1)).toBe(whole);
     // A long inbound message reaches the runner as written: the runner caps it, not the adapter.
     const l = listening(p.parts);
@@ -167,14 +171,35 @@ export const messageChannelConformance = defineConformance('message channel', (a
 
   h.it(MESSAGE_CASES.deliver, async () => {
     const p = await platform();
-    const first = await p.parts.deliver(p.thread, 'First reply.');
-    const second = await p.parts.deliver(p.thread, 'Second reply.');
+    const first = await post(p.parts, p.thread, 'First reply.');
+    const second = await post(p.parts, p.thread, 'Second reply.');
     for (const sent of [first, second]) {
       h.expect(typeof sent.messageRef).toBe('string');
       h.expect(sent.messageRef.length).toBeGreaterThan(0);
     }
     h.expect(first.messageRef).not.toBe(second.messageRef);
     h.expect(p.delivered().slice(-2)).toEqual(['First reply.', 'Second reply.']);
+  });
+
+  h.it(MESSAGE_CASES.permit, async () => {
+    const p = await platform();
+    const { id } = p.thread;
+    const text = 'A reply that was checked.';
+    const before = p.delivered().length;
+    const refused = async (permit: SendPermit) =>
+      h
+        .expect(await p.parts.deliver(p.thread, text, permit).catch((error: unknown) => error))
+        .toBeInstanceOf(NotSentError);
+    await refused(undefined as unknown as SendPermit);
+    await refused({} as SendPermit);
+    await refused(permitFor(id, 'Another text.'));
+    await refused(permitFor(`${id}-other`, text));
+    await refused(permitFor(id, text, ['someone@example.com']));
+    h.expect(p.delivered().length).toBe(before);
+    const permit = permitFor(id, text);
+    await p.parts.deliver(p.thread, text, permit);
+    await refused(permit);
+    h.expect(p.delivered().length).toBe(before + 1);
   });
 
   h.it(MESSAGE_CASES.edits, async () => {

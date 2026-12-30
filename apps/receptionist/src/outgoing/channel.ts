@@ -1,8 +1,7 @@
 // The record of one connected channel (s46-record), as the text runner writes it.
 import type { TextRecord } from '../channels/text/runner.js';
-import { newOpaqueId } from '../log/audit.js';
 import type { Store } from '../store/sqlite.js';
-import { recordHeard, recordLeft, recordTie, recordWords } from './record.js';
+import { recordHeard, recordTie, recordWords } from './record.js';
 
 const EMAIL_IN = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[^\s@<>(),;:"'.!?]+/g;
 
@@ -18,9 +17,6 @@ export function channelRecord(db: Store, salt: string, channelId: string): TextR
       await recordWords(db, salt, { channelId, threadId: line.thread.id, ref: line.ref }, line);
       for (const email of emailsIn(line.words ?? ''))
         await recordTie(db, salt, line.contactId, { email }, new Date().toISOString());
-    },
-    async left(line) {
-      await recordLeft(db, salt, { ...line, channelId, threadId: line.thread.id, ref: newOpaqueId() });
     },
   };
 }

@@ -39,6 +39,9 @@ const replyFields = {
   review_outcome: z.enum(REVIEW_OUTCOMES).nullable(),
   review_note: z.string().nullable(),
   review_at: z.string().nullable(),
+  // s46-gate: why it was not sent, in Cardea's own words; and whether nobody knows that it went out.
+  stop_reason: z.string().nullable(),
+  send_unknown: z.boolean(),
 };
 
 export const toRow = (r: StoredHeldReply) => ({
@@ -62,6 +65,8 @@ export const toRow = (r: StoredHeldReply) => ({
   review_outcome: r.reviewOutcome,
   review_note: r.reviewNote,
   review_at: r.reviewAt,
+  stop_reason: r.stopReason,
+  send_unknown: r.sendUnknown,
 });
 
 const conversationLineSchema = z.strictObject({

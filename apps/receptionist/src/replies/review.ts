@@ -6,6 +6,7 @@
 // off, nothing here runs and held replies are approved as before.
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import {
   type ApprovalAsk,
   ApprovalError,
@@ -38,6 +39,7 @@ import {
   type ReviewState,
   releaseHeldReplyClaim,
   type StoredHeldReply,
+  settleFailedSend,
 } from './store.js';
 
 /** Why `replies.approve` refuses a reply that waits for Human Review. */
@@ -69,7 +71,8 @@ export interface ReviewSender {
   /** What would be sent and to whom, as the channel holds it now (Gmail: the draft as Gmail holds it). */
   content(reply: StoredHeldReply): Promise<HeldDraftContent>;
   /** Sends exactly `approved`; a refusal before anything left is a `NotSentError`. */
-  send(reply: StoredHeldReply, approved: HeldDraftContent): Promise<{ text: string }>;
+  /** `seenAt`: when the approver was shown the conversation. */
+  send(reply: StoredHeldReply, approved: HeldDraftContent, seenAt?: string): Promise<{ text: string }>;
 }
 
 export interface ReviewDeps {
@@ -337,8 +340,21 @@ async function sendApproved(
   };
   let sent: { text: string };
   try {
-    sent = await deps.sender.send(claim.reply, exact);
+    sent = await deps.sender.send(claim.reply, exact, reply.reviewAt ?? undefined);
   } catch (error) {
+    if (error instanceof StoppedError) {
+      // The check before sending held it back: the reply stays, and a new text is asked for again.
+      await settleFailedSend(store, reply.id, error, deps.now());
+      await report(store, reply, client, 'failed', error.message, deps);
+      await setReview(store, reply.id, { state: 'thread_changed', note: error.message, now: deps.now() });
+      return;
+    }
+    if (error instanceof SendUnknownError) {
+      await settleFailedSend(store, reply.id, error, deps.now());
+      await report(store, reply, client, 'unknown', error.message, deps);
+      deps.resume?.(claim.reply);
+      return;
+    }
     if (error instanceof NotSentError) {
       await releaseHeldReplyClaim(store, reply.id, deps.now());
       await dropHeldReply(store, reply.id, { reason: 'human_review_not_sent', now: deps.now() });

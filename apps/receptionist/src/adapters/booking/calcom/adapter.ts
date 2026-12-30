@@ -14,6 +14,7 @@
 //
 // Any 4xx on POST /v2/bookings where the slot is no longer listed in GET /v2/slots is mapped to
 // `BookingError('slot_taken')`. No provider error text ever enters `BookingError`.
+
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
@@ -31,6 +32,8 @@ import {
   type BookingWindow,
   providerReasonOf,
 } from '../../../contracts/booking.js';
+import type { SendPermit } from '../../../contracts/outgoing.js';
+import { calendarText, handOver } from '../../../outgoing/permit.js';
 import {
   type BookingCalcomSettings,
   CALCOM_BOOKINGS_CANCEL_VERSION,
@@ -316,7 +319,8 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       return out;
     },
 
-    async book(request: BookingRequest, signal: AbortSignal): Promise<BookedAppointment> {
+    async book(request: BookingRequest, signal: AbortSignal, permit: SendPermit): Promise<BookedAppointment> {
+      await handOver(permit, { thread: '', text: calendarText('book', request) });
       const base = parseBookingCalcomBaseUrl(settings);
       const url = buildUrl(base, '/v2/bookings');
       const eventTypeIdNum = Number(request.slot.eventTypeId);
@@ -359,7 +363,12 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       return appointmentOf(json, request.slot.eventTypeId);
     },
 
-    async reschedule(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment> {
+    async reschedule(
+      request: BookingRescheduleRequest,
+      signal: AbortSignal,
+      permit: SendPermit,
+    ): Promise<BookedAppointment> {
+      await handOver(permit, { thread: '', text: calendarText('move', request) });
       const base = parseBookingCalcomBaseUrl(settings);
       const url = buildUrl(base, `/v2/bookings/${encodeURIComponent(request.bookingId)}/reschedule`);
       const { status, json } = await requestJson('POST', url, CALCOM_RESCHEDULE_VERSION, signal, {
@@ -389,7 +398,8 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       };
     },
 
-    async cancel(bookingId: string, signal: AbortSignal): Promise<void> {
+    async cancel(bookingId: string, signal: AbortSignal, permit: SendPermit): Promise<void> {
+      await handOver(permit, { thread: '', text: calendarText('cancel', bookingId) });
       const base = parseBookingCalcomBaseUrl(settings);
       const url = buildUrl(base, `/v2/bookings/${encodeURIComponent(bookingId)}/cancel`);
       const { status } = await requestJson('POST', url, CALCOM_BOOKINGS_CANCEL_VERSION, signal, {

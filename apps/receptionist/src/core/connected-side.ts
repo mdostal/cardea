@@ -12,6 +12,7 @@
 import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
 import type { SlackOperatorMessage } from '../adapters/channel/chat-sdk/types.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
+import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { DomainLookup } from '../contracts/domain-lookup.js';
@@ -53,6 +54,10 @@ export interface ConnectedSideDeps {
   publicAddress?(): Promise<string | undefined>;
   /** The internal assistant's private replies on a receptionist's Slack (s18-operator-replies). */
   operatorReply?(slug: Slug, message: SlackOperatorMessage): Promise<boolean>;
+  /** Keeps a reply for the operator (`replies.hold`, or stopped before sending) and tells them. */
+  holdReply?(slug: Slug, channelId: string, draft: HeldReplyDraft): Promise<void>;
+  /** A notice to the operator of one receptionist. */
+  tell?(slug: Slug, text: string): Promise<void> | void;
   /** Test seam: the host a channel's sessions begin on, in place of the receptionist's own. */
   host?(slug: Slug, entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
   /** Test seam: the domain lookup inbound triage asks, in place of RDAP. */
@@ -156,6 +161,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           read: () => deps.read(slug),
           scopeFor: (adapter: AdapterDescriptor<string>): Promise<Scope> =>
             deps.runtime().access.scopeFor(slug, adapter),
+          store: () => deps.runtime().access.storeOf(slug),
           salt: () => salt(slug),
           bus: deps.live.bus,
           ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
@@ -184,6 +190,13 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
             runtime: deps.runtime,
             ...(deps.domains === undefined ? {} : { domains: deps.domains() }),
           }),
+          ...(deps.holdReply === undefined
+            ? {}
+            : {
+                onHoldReply: (channelId: string, draft: HeldReplyDraft) =>
+                  deps.holdReply?.(slug, channelId, draft) ?? Promise.resolve(),
+              }),
+          tell: (text) => deps.tell?.(slug, text),
           host: (entry) => (deps.host ?? ownHost)(slug, entry),
           warn: (error, message) => deps.warn(slug, error, message),
         });
