@@ -1,9 +1,12 @@
 // s46-dates (PANT-4343): no message leaves with a date that does not fit what was said or the calendars. Real files of
 // a real install with two receptionists; the calendars are the reader the running service would put in.
 import { describe, expect, it } from 'vitest';
+import type { KeptMail } from '../../src/contracts/outgoing.js';
+import { createDateCheck } from '../../src/outgoing/date-check.js';
 import { createGate } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
 import { handOver } from '../../src/outgoing/permit.js';
+import { personOf } from '../../src/outgoing/person.js';
 import { readShown } from '../../src/replies/shown.js';
 import { claimHeldReplyForSend, holdReply } from '../../src/replies/store.js';
 import { FREE, MAIL, OTHER, rig } from './date-rig.js';
@@ -16,7 +19,7 @@ describe('an agreed date', () => {
     await r.heard('Wonderful, what should I bring?');
     const reason = await r.why('Nothing. See you Wednesday 11 March at 2 PM.');
     expect(reason).toMatch(/Wednesday,? 11 March/);
-    expect(reason).toMatch(/Tuesday,? 10 March/);
+    expect(reason).toMatch(/Tuesday,? 10 March.* is agreed with this person/);
     expect(await r.why('Nothing. See you Tuesday 10 March at 2 PM.')).toBe('it left');
   });
 
@@ -37,6 +40,7 @@ describe('an agreed date', () => {
         channelId: 'channel.slack',
         thread: 'D1',
         text: 'Tuesday 10 March at 2 PM works for us.',
+        words: 'Tuesday 10 March at 2 PM works for us.',
         to: { emails: [MAIL] },
         seenAt: r.tick(),
       } as Outgoing,
@@ -164,6 +168,23 @@ describe('the calendars', () => {
   });
 });
 
+it('the calendars are read again when what they wrote since then means a day that was not covered', async () => {
+  const late = { start: '2026-03-31T19:00:00.000Z', end: '2026-03-31T20:00:00.000Z' };
+  const r = await rig(async ({ to }) => [{ ...FREE, busy: late.start < to ? [late] : [] }]);
+  await r.heard('I can only do Tuesday 10 March.');
+  const files = [{ receptionistId: r.store.receptionistId, db: r.store }];
+  const person = await personOf(files, r.salt, [r.id], [MAIL]);
+  const check = createDateCheck('2 PM works.', { home: r.home });
+  expect(await check.look(files, [person], [MAIL], r.time.now)).toEqual([]);
+  await check.look(files, [person], [MAIL], r.time.now);
+  expect(r.reads).toHaveLength(1);
+  await r.heard('Sorry, I can only do Tuesday 31 March.');
+  expect(await check.look(files, [person], [MAIL], r.time.now)).toMatchObject([
+    { text: expect.stringMatching(/you are busy then/) },
+  ]);
+  expect(r.reads).toHaveLength(2);
+});
+
 describe('what the reader is not sure of', () => {
   it.each([
     ['another language', 'Passt es am 10. März um 14 Uhr?', /language/],
@@ -201,6 +222,15 @@ describe('"does 2 PM work?" without a day', () => {
     expect(await r.why('Yes, Wednesday 11 March at 2 PM works.')).toMatch(/time zone/);
     expect(await r.why('Yes, Wednesday 11 March at 2 PM CT works.')).toBe('it left');
   });
+
+  it.each(['Would 2pm work for you', 'Does 2 work?', 'Is 2:00 ok?', 'Hi, does 2 PM suit you'])(
+    'asked as "%s" as well',
+    async (words) => {
+      const r = await rig();
+      await r.heard('Can we talk next week?');
+      expect(await r.ask(words)).toMatch(/free on: Mon, Mar 9, 2:00/);
+    },
+  );
 
   it('with no such day free, the nearest free times of that week are offered', async () => {
     const r = await rig([{ ...FREE, busy: afternoons }]);
@@ -255,7 +285,7 @@ describe('"does 2 PM work?" without a day', () => {
 });
 
 describe('a waiting reply', () => {
-  const hold = async (r: Awaited<ReturnType<typeof rig>>, draftText: string) => {
+  const hold = async (r: Awaited<ReturnType<typeof rig>>, draftText: string, keptMail?: KeptMail) => {
     const held = await holdReply(r.store, {
       sessionId: 's1',
       channelId: 'channel.slack',
@@ -263,6 +293,7 @@ describe('a waiting reply', () => {
       contactId: r.id,
       draftText,
       mailTo: MAIL,
+      ...(keptMail === undefined ? {} : { keptMail }),
       expireDays: 7,
       now: new Date(r.time.now),
     });
@@ -281,6 +312,23 @@ describe('a waiting reply', () => {
     const go = { replyId: reply.id, seenAt: undefined };
     expect(await r.why('Friday 13 March works.', go as never)).toMatch(/outside the days/);
     expect(await r.why('Friday 13 March works.', { ...go, seen: shown.seen } as never)).toBe('it left');
+  });
+
+  it('the subject of a new mail is shown and checked with it, that of an answer is not', async () => {
+    for (const [subject, parent, found] of [
+      ['Our call on Friday 13 March', '', true],
+      ['Re: Our call on Friday 13 March', '<m1@example.com>', false],
+    ] as const) {
+      const r = await rig();
+      await r.heard('I can do Tuesday 10 March.');
+      const reply = await hold(r, 'Thank you, all is ready.', { to: MAIL, subject, parent });
+      const shown = await readShown(r.store, reply, { now: r.time.now });
+      expect(/Friday 13 March/.test(shown.unread.join(' '))).toBe(found);
+      await claimHeldReplyForSend(r.store, reply.id);
+      const go = { replyId: reply.id, seenAt: undefined, ...(parent === '' ? { subject } : {}) };
+      if (found) expect(await r.why('Thank you, all is ready.', go as never)).toMatch(/outside the days/);
+      expect(await r.why('Thank you, all is ready.', { ...go, seen: shown.seen } as never)).toBe('it left');
+    }
   });
 
   it('with a calendar that does not answer there is nothing to say yes to', async () => {

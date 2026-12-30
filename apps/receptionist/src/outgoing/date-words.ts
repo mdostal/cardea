@@ -976,8 +976,10 @@ function together(text: string, days: DayFound[], times: TimeFound[]): Mention[]
       (/^\s*(?:-|to|through|until|till)\s*(?:the\s+)?$/i.test(gap) || (between && /^\s*and\s*$/i.test(gap))) &&
       (day.to >= last.from || last.each)
     ) {
+      // "from Monday to Wednesday" begins and ends.
+      const { bound: _open, ...rest } = last;
       joined[joined.length - 1] = {
-        ...last,
+        ...rest,
         end: day.end,
         to: Math.max(last.to, day.to),
         said: text.slice(last.index, day.end),
@@ -1028,7 +1030,14 @@ function together(text: string, days: DayFound[], times: TimeFound[]): Mention[]
     const same = [before, after].find((group) => group && sentence(group[0]?.index ?? 0) === here);
     // A new line or sentence that only says the time still belongs to the one day above it.
     const only = groups.length === 1 && groups[0]?.length === 1 ? groups[0] : undefined;
-    const group = inside ?? nextTo ?? same ?? only;
+    // "Tuesday at 2 PM. Wednesday at 4 PM": the time right behind a day is that day's, whatever stands after it.
+    const behind =
+      before &&
+      !timesOf.has(before) &&
+      /^[ \t]*,?[ \t]*(?:(?:at|@|from|around|about)[ \t]*)?$/i.test(text.slice(before.at(-1)?.end, time.index))
+        ? before
+        : undefined;
+    const group = inside ?? behind ?? nextTo ?? same ?? only;
     if (group) timesOf.set(group, [...(timesOf.get(group) ?? []), time]);
     else alone.push(time);
   }
