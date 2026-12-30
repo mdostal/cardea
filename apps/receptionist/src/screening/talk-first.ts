@@ -6,9 +6,9 @@
 // Everything is read from the conversation as it stands, so an early model call, a retry and a repeated turn all see the
 // same thing. Their words are read here and go nowhere: the notice for the model is fixed text with a count in it.
 //
-// Not held up: somebody urgent, somebody on the always-through list, somebody who asks for a person or a time a second
-// time, and somebody who will not answer. Nobody is held up for longer than four turns of theirs, whatever was asked and
-// however it was counted, so this can never go on without end.
+// Not held up: somebody urgent, family and people the operator knows, somebody on the always-through list, somebody who
+// asks for a person or a time a second time, and somebody who will not answer. Nobody is held up for longer than their
+// first four turns, whatever they bring and whatever was asked, so this can never go on without end.
 import { type GateHold, type HistoryMessage, saidGoodbye, saysGoodbye } from '@cardea/conversation';
 import type { EnquiryKind, HeardKind, HouseRules } from '../contracts/index.js';
 import { leftSomething } from './something-left.js';
@@ -128,20 +128,21 @@ export function answers(question: string, reply: string): boolean {
   );
 }
 
-const URGENT =
-  /\b(?:emergency|outage|as soon as possible|asap|can(?:'t|’t|not) wait|stopped working|deadline is (?:today|tonight|tomorrow)|due today)\b|\bneed (?:\w+ ){1,3}(?:right away|right now|immediately)\b|\b(?:systems?|(?:web ?)?sites?|servers?|network|phones?|apps?|shop|everything|it|line)(?:'s|’s| is| are| went| has gone)(?: completely| all)? (?:down|offline)\b(?! to)|\b(?:systems?|(?:web ?)?sites?|servers?|network|phones?|apps?|shop|everything|line)(?: is| are)?(?: not|n't|n’t) working\b(?! (?:well|with|for|as))|\bnothing works\b|(?<!\b(?:not|no|isn't|isn’t|nothing|never|that|too|very)(?: \w+)? )\burgent(?:ly)?\b|(?<!not )\bvery urgent\b/i;
-/** Something is wrong right now: broken into, broken down, or dangerous. A caller with one of these never waits. */
-const EMERGENCIES = [
-  /\b(?:hacked|hijacked|ransomware|data breach|security breach|been (?:breached|compromised|robbed|attacked|stolen)|broken into|break-?in|under attack)\b/i,
-  /\b(?:(?:has|have|just|is|are|keeps?|kept|'s|’s) (?:just )?crash(?:ed|ing)|crashed)\b(?! (?:course|test))/i,
-  /\b(?:customers?|clients?|users?|patients?|guests?|people|staff|nobody|no one|we|i)\b[^.?!]{0,20}\b(?:can|cannot|can't|can’t|unable to|not able to)\b (?:\w+ )?(?:order|pay|buy|log ?in|sign in|check out|reach us|call us|get in|work|access)\b[^.?!]*\b(?:any ?more|right now|at the moment|since|today|suddenly|now)\b/i,
-  /\b(?:there(?:'s|’s| is| was| has been)|we have|we've got|we’ve got|i have) (?:an? |another )?(?:\w+ )?(?:fire|flood(?:ing)?|gas leak|water leak|leak|burst pipe|explosion|accident|power cut|smoke|break-?in|robbery|intruder)\b(?! (?:alarm|safety|station|door|insurance|protection|extinguisher|lead|page))/i,
-  /\b(?:is|are|'s|’s|caught) (?:on fire|burning|flooded|flooding)\b|\bsmells? (?:of|like) (?:gas|smoke|burning)\b|\b(?:call|need) an? ambulance\b|\b(?:is|are|was|got|been) (?:badly |seriously )?(?:injured|hurt|unconscious|bleeding)\b|\bnot breathing\b/i,
+/**
+ * Something is broken, somebody cannot work, or it has to be now. Wide on purpose: somebody who is let through too early
+ * costs a question, somebody with a real problem who is held up costs a customer.
+ */
+const URGENT = [
+  /\b(?:urgent(?:ly)?|emergency|asap|as soon as possible|right away|right now|immediately|at once|can(?:'?t|’t|not) wait|deadline is|losing (?:money|customers|orders|clients))\b/i,
+  /\b(?:not|n['’]t|stopped)\b[^.?!]{0,30}\bany ?more\b|\b(?:can(?:'?t|’t|not)|won['’]?t) (?:turn|switch|get|shut) (?:it|them|this|that) (?:off|on|out|back)\b|\b(?:is|are|got|get|stands?) stuck\b|\blost access\b|\bcan \w+ (?:come|help|call|fix it)\b[^.?!]*\b(?:today|now|tonight)\b/i,
+  /\b(?:broken?|broke|crash\w*|hacked|breached|outage|offline|(?:nobody|no one|none of us)\b[^.?!]{0,15}\bcan (?:\w+ )?(?:work|place|enter|get|open|order|pay|log)|not (?:been )?(?:working(?! (?:well|with|for|as|on|at|in|from|together)\b)|responding|loading|opening)|(?:doesn|don|didn|isn|aren|won|wasn|hasn|haven)['’]?t (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:does|do|did|has|have|will|is|are) not (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:has |have |just |suddenly )?stopped|(?:is|are|went|gone|completely|totally) dead|locked out|nothing(?: is|['’]s)? work(?:s|ing)|(?:shows?|get|getting|gives?) (?:an? |only )?errors?)\b/i,
+  /\b(?:is|are|'s|’s|was|were|been|went|gone|goes|system|site|website|server|network|phones?|line|internet|power) (?:all |completely )?(?:down|out)\b(?! (?:to|of|for|there|here|with|about|by|from|in \d)\b)/i,
+  /\b(?:nobody|no one|none of us|nothing|everybody|everyone|we|i|customers?|clients?|people|staff)\b[^.?!]{0,20}\b(?:can(?:'?t|’t|not)|unable to|not able to) (?:\w+ )?(?:work|log ?in|sign in|order|pay|open|place|reach|call|get in(?:to)?|enter|send|print|invoice|leave|access|use|check out|do anything)\b(?=[^.?!]*\b(?:any ?more|right now|at the moment|since|today|suddenly|now)\b|(?: (?:the|our|into|in|to|any|on) \w+| \w+){0,2}(?:, the\b|\W*$))/i,
+  /\b(?:fire|flood\w*|leak\w*|burst|smoke|gas|explosion|accident|injured|hurt|bleeding|unconscious|ambulance|robbed|robbery|break-?in|broken into|water coming)\b(?! (?:alarms?|safety|station|doors?|insurance|protection|extinguishers?|departments?|leads?|pages?|company|supplier)\b)/i,
+  /\b(?:need|needs|needed|must|has to|have to|had to|want|due|by|before|until|deliver|finish|fix\w*|help|somebody|someone)\b[^.?!]{0,30}\b(?:today|tonight|this (?:morning|afternoon|evening|minute))\b/i,
 ];
 const NOT_NOW =
-  /\b(?:no|not|never|isn't|isn’t|wasn't|wasn’t|haven't|haven’t|hasn't|hasn’t) (?:\w+ ){0,2}(?:hacked|crashed|fire|flood|leak|injured|hurt|breach|on fire|been)\b|\b(?:in case|what if|prevent|avoid|protect|before we (?:are|get)|so (?:that )?we (?:don't|don’t|never)|last (?:year|month|week)|years? ago|months? ago)\b/i;
-const isEmergency = (line: string): boolean =>
-  sentences(line).some((one) => !NOT_NOW.test(one) && EMERGENCIES.some((sign) => sign.test(one)));
+  /\b(?:no|not|never|nothing|isn['’]?t|wasn['’]?t|weren['’]?t|haven['’]?t|hasn['’]?t)(?: (?:an?|very|really|that|so|been|is|was|any|terribly|water|gas))* (?:urgent|emergency|hacked|crashed|broken|fire|flood|leak|hurt|injured|rush)\b|\b(?:in case|what if|prevent|avoid|protect|before we (?:are|get)|so (?:that )?we (?:don['’]?t|never)|last (?:year|month)|years? ago|months? ago|emergency (?:training|services?|room|lighting|exits?)|sales|costs?|prices?|turnover|revenue)\b/i;
 
 const PLAIN = new Set(
   'a an and are as at be by for has have in is it now of on or our right so that the their there they this to was we with'.split(
@@ -153,7 +154,7 @@ const contentOf = (text: string): string[] =>
 
 /** Whether they sound urgent: the usual words, or most of the words of a sign the operator wrote. */
 export function soundsUrgent(line: string, signs: readonly string[] = []): boolean {
-  if (URGENT.test(line) || isEmergency(line)) return true;
+  if (sentences(line).some((one) => !NOT_NOW.test(one) && URGENT.some((sign) => sign.test(one)))) return true;
   if (/\b(?:not|no|isn't|isn’t|nothing)\b/i.test(line)) return false;
   const said = new Set(contentOf(line));
   return signs.some((sign) => {
@@ -162,9 +163,32 @@ export function soundsUrgent(line: string, signs: readonly string[] = []): boole
   });
 }
 
+const KIN =
+  '(?:wife|husband|girlfriend|boyfriend|mother|mum|mom|father|dad|parents?|son|daughter|brother|sister|uncle|aunt|cousin|nephew|niece|grand(?:mother|father|ma|pa|son|daughter)|family|friend|neighbou?r|colleague|landlord|landlady|roommate|flatmate|buddy|mate)';
+/** Family, or somebody the operator knows: a caller who is not asked about a project. */
+const KNOWS = [
+  // "This is his wife", "Robin's mother here", "I am an old friend", "I'm Robin's uncle".
+  new RegExp(
+    `\\b(?:i am|i['’]?m|we are|we['’]?re|this is|it['’]?s|it is|here is|calling is)(?: (?:just|also))? (?:an? |his |her |their |the |\\p{L}+['’]?s )?(?:(?:old|good|close|personal|best|former|younger|older|little|big) )*(?:family )?${KIN}s?\\b(?!['’]s\\b)(?! (?:business|company|run|owned|of (?:good|a|the|our|brands)\\b))`,
+    'iu',
+  ),
+  new RegExp(
+    `\\b(?:his|her|their|(?!it['’]?s|that['’]?s)\\p{L}+['’]s) ${KIN}\\b(?=(?: here| calling| speaking|\\W*$))`,
+    'iu',
+  ),
+  new RegExp(`\\b(?:\\p{Lu}\\p{L}+|he|she) is my (?:\\w+ )?${KIN}\\b`, 'u'),
+  /\b(?:used to|i) work (?:with|for) (?:him|her|them|\p{Lu}\p{L}+)\b|\bmy \w+ works? (?:there|for you|with you)\b|\b(?:his|her) (?:partner|ex)\b|\b(?:i|we) know (?:him|her) (?:well|personally|privately)\b/iu,
+  /\b(?!you\b)\p{L}+ (?:already )?knows? (?:me|us|who i am)\b/iu,
+  /\b(?:he|she|they) (?:already )?(?:knows? (?:me|us|what (?:it|this) is about|who i am)|(?:asked|told) me to (?:call|ring|phone)|(?:is|are) expecting (?:me|my|us|our|this)|gave me (?:his|her|their|this|the) (?:number|card))\b/i,
+  /\bwe (?:already )?know each other\b|\b(?:and i|we) (?:went to|were at|are from) (?:the same )?(?:school|college|university)\b|\b(?:it['’]?s|it is|this is|a) (?:a )?(?:private|personal)(?: (?:call|matter|thing))?(?=\W*$|[,.;])/i,
+  /\b(?:i['’]?m |i am |just )?(?:returning|calling|ringing) (?:his|her|him|their) (?:missed )?(?:call|back)\b/i,
+];
+/** Whether they say they are family or known to the operator. */
+export const knowsThem = (line: string): boolean => sentences(line).some((one) => KNOWS.some((sign) => sign.test(one)));
+
 // ---- Where the talk stands ----
 
-/** The most turns of theirs anybody is held for, from the one after it was clear what they bring. */
+/** The most turns of theirs anybody is held for, from their first one, whatever they bring (PANT-4292). */
 export const HELD_TURNS_MAX = 4;
 
 export interface TalkAnswer {
@@ -253,8 +277,7 @@ export function talkState(
   /** Answered before it was clear what they bring: they count only for somebody whose kind stays unclear. */
   const early: TalkAnswer[] = [];
   let said = '';
-  /** Their turns since it was clear what they bring. */
-  let since = 0;
+  let turns = 0;
   const told = new Set<number>();
   for (const { role, text } of exchanges(lines)) {
     if (role === 'assistant') {
@@ -264,8 +287,8 @@ export function talkState(
       continue;
     }
     justAnswered = false;
-    if (kind !== undefined) since += 1;
-    if (soundsUrgent(text, rules.urgent?.signs)) free = true;
+    turns += 1;
+    if (soundsUrgent(text, rules.urgent?.signs) || knowsThem(text)) free = true;
     if (asksForSomebody(text)) requests += 1;
     if (open !== undefined) {
       if (answers(open.question, text)) {
@@ -297,7 +320,7 @@ export function talkState(
     sameMatter(said, earlier.flatMap((line) => (line.role === 'party' ? [line.text] : [])).join(' '));
   const counted = answered.length + (toldBefore ? before.answered.length : 0);
   // Asked more often than needed and still short of answers: they are not going to give them.
-  if (requests >= 2 || asked > needed + 1 || since >= HELD_TURNS_MAX) free = true;
+  if (requests >= 2 || asked > needed + 1 || turns > HELD_TURNS_MAX) free = true;
   if (saidGoodbye(lines.flatMap((line) => (line.role === 'party' ? [line.text] : [])))) free = true;
   return { kind, left: free ? 0 : Math.max(0, needed - counted), answered, justAnswered, toldBefore };
 }

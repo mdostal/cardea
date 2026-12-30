@@ -1,16 +1,16 @@
 // A name the receptionist misheard is not a company (PANT-4170, PANT-4274). On a real call "we are not affiliated with
-// ..." named a company nobody had spoken of. Such a sentence, and one that says we do belong to somebody, can sound like
-// a claim about a real business. So it is said only when the caller asked whether we are, belong to or work with that
-// name, or when the operator made the tie public. Otherwise code takes it out of the reply, or, on live speech, cuts the
-// reply before it. English wordings only.
+// ..." named a company nobody had spoken of, which can sound like a claim about a real business. The rule: a sentence
+// that names a company neither the caller nor the operator's public texts named, and that says it has something to do
+// with us (or has not), is not said. The whole sentence goes, never a part of one. A company the caller named may be
+// answered about, asked or not. English wordings only.
 //
-// Most sentences with "work with" are true and harmless ("we work with American companies", "it works with Google
-// Calendar"), and a true answer that is cut is worse than none. So those are held only for a name that looks like one
-// company and that stands in no public text at all.
+// Most sentences with "work with" are about tools and are true ("we work with Google Calendar"), and a true answer that
+// is lost is worse than a doubtful one kept: there a name counts only when it has two words or more and none of them is
+// a tool's.
 
-/** What a tie may rest on, besides the caller's own question. */
+/** What a tie may rest on, besides what the caller named. */
 export interface KnownTies {
-  /** What the operator made public: a sentence in it that names the company and a tie with it. */
+  /** What the operator made public: a company named in it may be spoken of. */
   publicTexts?: readonly string[];
   /** Names the receptionist answers for or under: "I work for Example Studio" is no tie to somebody else. */
   own?: readonly string[];
@@ -18,91 +18,35 @@ export interface KnownTies {
 
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-
-const NOT = "(?:\\s+not|n['’]t|\\s+in\\s+no\\s+way)";
-const HOW =
-  '(?:\\s+(?:in\\s+any\\s+way|at\\s+all|directly|officially|formally|currently|actually|also|an?|the|any|no|proud|official))*';
-/** Belongs to somebody, or somebody's partner: a claim about a real business, said or denied. */
-const TIED = '(?:affiliated?|associated?|partnered|partners?|part|owned|member|subsidiary|branch|division|affiliates?)';
-/** "We are connected to your calendar" is said of anything; only its denial is about a company. */
-const LINKED = '(?:connected|linked|related|tied)';
-const TIE = '(?:affiliations?|connections?|ties?|relationships?|relations?|associations?|links?|partnerships?)';
-const NAME_WORD = "\\p{Lu}[\\p{L}\\p{N}'’&-]*";
-const NAME = `(?<name>${NAME_WORD}(?:\\s+(?:(?:of|and|&|de|the|for)\\s+)?${NAME_WORD})*)`;
-/** What may stand before the name: "the company called ...". */
-const CALLED = '(?:\\s+(?:the|an?|any|your|company|firm|business|called|named))*\\s+';
-/** The rest of the clause, up to its punctuation or a new thought. */
-const REST = '(?:\\s+(?!(?:and|but|so|because|which|what|how)\\b)[^\\s.,;!?]+)*';
-const LEAD =
-  '(?<lead>^\\s*|[.!?]\\s+|,?\\s+(?:and|but|so)\\s+|,\\s+)(?:please\\s+note\\s+(?:that\\s+)?|just\\s+so\\s+you\\s+know,?\\s+)?';
-
-const ownName = (own: readonly string[]): string => {
-  const names = own.map((name) => name.trim()).filter((name) => name !== '');
-  return names.length === 0 ? '' : `|${names.map(escaped).join('|')}`;
-};
-
-/** Everything but the name reads the same in capitals; a name needs one, or it names nobody. */
-const plain = (source: string): string => `(?i:${source})`;
-
-/** Built once per set of own names: live speech asks for them with every word. */
-const built = new Map<string, Clause[]>();
-
-function clausesOf(own: readonly string[]): Clause[] {
-  const key = JSON.stringify(own);
-  const known = built.get(key);
-  if (known !== undefined) return known;
-  if (built.size > 50) built.clear();
-  const made = buildClauses(own);
-  built.set(key, made);
-  return made;
-}
-
-/** A clause, and whether it speaks of working together, which is mostly true and harmless (`loose`). */
-interface Clause {
-  pattern: RegExp;
-  loose: boolean;
-}
-
-function buildClauses(own: readonly string[]): Clause[] {
-  const names = ownName(own);
-  const we = `(?:we|i|our\\s+(?:company|team|office|firm|business|studio)${names})`;
-  const it = '(?:this|they|it)';
-  const us = `(?:us|our\\s+(?:company|team|office|firm|business)${names})`;
-  const be = `(?:\\s+(?:are|am|is|were|was)|['’](?:re|m|s))`;
-  const doNot = `(?:\\s+do(?:es)?${NOT}?)?`;
-  const named = (source: string) => `${plain(source)}${plain(CALLED)}${NAME}${plain(REST)}`;
-  const strict = [
-    // We are (not) affiliated with X; we are part of X.
-    named(`${LEAD}${we}${be}${NOT}?${HOW}\\s+${TIED}\\s+(?:with|to|of|by)`),
-    // "It is part of the plan" is about anything; "it is not affiliated with X" is not.
-    named(`${LEAD}${it}${be}${NOT}?${HOW}\\s+(?:affiliated|associated|owned)\\s+(?:with|to|by)`),
-    // We partner with X; we work for X; we belong to X; we call on behalf of X.
-    named(
-      `${LEAD}${we}(?:${doNot}|${be}${NOT}?)${HOW}\\s+(?:partner(?:s|ing)?\\s+with|work(?:s|ing)?\\s+for|belong(?:s|ing)?\\s+to|represent(?:s|ing)?|(?:(?:act|speak|call|work|answer)(?:s|ing)?\\s+)?on\\s+behalf\\s+of)`,
-    ),
-    // There is no connection between us and X.
-    named(`${LEAD}there(?:\\s+is|['’]s)${NOT}?${HOW}\\s+${TIE}\\s+between\\s+${us}\\s+and`),
-    // X is not affiliated with us; X has no connection with us.
-    `${plain(`${LEAD}(?:the\\s+)?`)}${NAME}${plain(`(?:${be}${NOT}?${HOW}\\s+(?:${TIED}|${LINKED})\\s+(?:with|to|of|by)|${doNot}\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to))\\s+${us}\\b${REST}`)}`,
-  ];
-  const loose = [
-    // We are not connected to X.
-    named(`${LEAD}${we}${be}${NOT}${HOW}\\s+${LINKED}\\s+(?:with|to)`),
-    // We have no connection with X; we do not have ties to X.
-    named(`${LEAD}${we}${doNot}\\s+ha(?:ve|s)${HOW}\\s+${TIE}\\s+(?:with|to)`),
-    named(`${LEAD}there(?:\\s+is|['’]s)(?:${NOT}|\\s+no)${HOW}\\s+${TIE}\\s+(?:with|to)`),
-    // We (do not) work with X.
-    named(
-      `${LEAD}${we}(?:${doNot}|${be}${NOT}?)${HOW}\\s+(?:work|collaborat|cooperat)(?:e|es|s|ing)?(?:\\s+(?:together|closely))?\\s+with`,
-    ),
-  ];
-  return [
-    ...strict.map((source) => ({ pattern: new RegExp(source, 'gu'), loose: false })),
-    ...loose.map((source) => ({ pattern: new RegExp(source, 'gu'), loose: true })),
-  ];
-}
-
 const set = (text: string): ReadonlySet<string> => new Set(text.split(/\s+/).filter(Boolean));
+
+/** Where `name` stands in `text` with its words next to each other. */
+const names = (name: readonly string[], text: string): boolean =>
+  ` ${words(text).join(' ')} `.includes(` ${name.join(' ')} `);
+
+// ---- Sentences ----
+
+/** A full stop after one of these ends no sentence: "Dr. Patel", "e.g. invoices", "J. Sample". */
+const SHORT = /(?:^|[\s(])(?:dr|mr|mrs|ms|prof|st|vs|approx|e\.g|i\.e|\p{Lu})\.$/iu;
+/** These end one only when a new one starts: "Example Inc. is", "Example Inc. What is it about?" */
+const FIRM = /(?:^|\s)(?:inc|ltd|co|corp|no)\.$/iu;
+
+/** `text` in its sentences, each with the space after it; joined they are `text` again. */
+export function sentencesIn(text: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (const end of text.matchAll(/[.!?…]+["')\]]*(?=\s|$)\s*/gu)) {
+    const to = end.index + end[0].length;
+    const upTo = text.slice(from, end.index + 1);
+    if (end[0].startsWith('.') && (SHORT.test(upTo) || (FIRM.test(upTo) && /^\p{Ll}/u.test(text.slice(to))))) continue;
+    out.push(text.slice(from, to));
+    from = to;
+  }
+  if (from < text.length) out.push(text.slice(from));
+  return out;
+}
+
+// ---- Names ----
 
 /** Words with a capital that name no company: days, months, places, peoples and the usual short forms. */
 const NOBODY = set(`
@@ -115,178 +59,191 @@ const NOBODY = set(`
   france italy spain england ireland scotland wales britain london paris berlin york texas california florida nebraska
   north south east west northern southern eastern western united states kingdom new us usa uk eu uae
   ai ml it hr pr ui ux seo ppc crm erp cms api apis saas paas b2b b2c d2c sme smes smb smbs ngo ngos nonprofit nonprofits
-  startup startups ceo ceos cto ctos cfo cfos pdf pdfs csv sms ivr voip sip pos kpi kpis iot vr ar llm llms gdpr hipaa
-  fortune`);
-/** Names of tools: "we work with Google Calendar" is no tie. The bare name of a maker is one (`MAKERS`). */
+  day eve year new startup startups ceo ceos cto ctos cfo cfos pdf pdfs csv sms ivr voip sip pos kpi kpis iot vr ar llm llms gdpr hipaa
+  fortune yes no our your my his her their this that these those they he she it we you there here`);
+/** Words in the names of tools: "we work with Google Calendar" is no tie. */
 const TOOLS = set(`
   calendar meet workspace drive sheets docs maps ads analytics cloud gmail outlook teams office excel word powerpoint
   sharepoint azure windows aws react angular vue node python java javascript typescript kotlin swift rust go php ruby
   rails laravel django kubernetes docker linux android ios mac macos iphone wordpress woocommerce shopify magento webflow
   squarespace wix figma sketch photoshop illustrator indesign canva notion airtable asana trello jira slack zoom calendly
   cal com zapier make hubspot salesforce mailchimp quickbooks xero stripe paypal twilio plivo whatsapp telegram signal
-  chatgpt claude gemini copilot sql mysql postgres postgresql mongodb firebase supabase github gitlab sap oracle`);
+  chatgpt claude gemini copilot sql mysql postgres postgresql mongodb firebase supabase github gitlab sap oracle
+  google microsoft apple amazon meta adobe facebook studio code bi suite pro cut desk app apps script`);
+/** The bare name of one of these is a company. */
 const MAKERS = set('google microsoft apple amazon meta adobe facebook');
+
+const WORD = "\\p{Lu}[\\p{L}\\p{N}'’&-]*";
+const NAME = `${WORD}(?:\\s+(?:(?:of|and|&|de|the|for)\\s+)?${WORD})*`;
+/** What may stand before the name: "the company called ...", "a company like ...". */
+const THE = '(?:\\s+(?:the|an?|any|your|company|firm|business|called|named))*\\s+';
 /** After a name these make it a sort of customer: "SaaS companies", "Shopify stores", "Python developers". */
 const A_SORT =
-  /^\s+(?!(?:as|is|was|this|us|always|sometimes|nowadays|across|perhaps|does|has|yes|plus|besides)\b)\p{Ll}[\p{Ll}-]*s\b/u;
-const SORT_WORD =
-  /^\s+(?:people|clientele|software|code|data|staff|folk|technology|and\s+\p{Ll}|or\s+\p{Ll}|(?:\p{Ll}+\s+)?(?:companies|businesses|clients|customers|firms|brands|startups|teams|stores|apps))\b/u;
-const isASort = (after: string): boolean => A_SORT.test(after) || SORT_WORD.test(after);
+  /^\s+(?:(?!(?:as|is|was|this|us|always|sometimes|nowadays|across|perhaps|does|has|yes|plus|besides)\b)\p{Ll}[\p{Ll}-]*s\b|(?:people|clientele|software|code|data|staff|folk|technology|and\s+\p{Ll}|or\s+\p{Ll})\b)/u;
 
-/** Whether these words name one company, as far as a list can tell. */
-function namesACompany(name: readonly string[], loose: boolean): boolean {
-  if (name.every((word) => NOBODY.has(word))) return false;
-  if (!loose) return true;
-  const known = (word: string) => NOBODY.has(word) || TOOLS.has(word);
-  return !(name.some((word) => TOOLS.has(word)) && name.every((word) => known(word) || MAKERS.has(word)));
+// ---- Ties ----
+
+/** `sure`: the words leave no doubt that a company follows, so one word is a name. */
+interface Tie {
+  pattern: RegExp;
+  sure: boolean;
 }
 
-const TIE_WORD =
-  /\b(?:affiliat\w*|associat\w*|connect\w*|relat\w*|link\w*|tie[ds]?|partner\w*|part of|owned|belongs?|member|subsidiary|branch|group|works? (?:with|for)|working (?:with|for)|clients?|represents?)\b/i;
-const ASKS_TIE = new RegExp(`${TIE_WORD.source}|\\b(?:with|from)\\b`, 'i');
-const ASKS =
-  /\b(?:are|is|do|does|did|am|were|aren['’]t|isn['’]t|don['’]t|have|has)\b[^.?!]*\b(?:you|your|yours|this|that|it|they|them|us)\b|\byou(?: are|['’]re)\b/i;
-/** "Are you Dorset Security?", "did I reach Dorset Security?" */
-const ASKS_WHO =
-  /\b(?:are you|aren['’]t you|is (?:this|that|it)|you(?: are|['’]re)|this is|(?:did|have) i (?:reach|reached|call|called|get)|(?:am i|i am|i['’]m) (?:speaking|talking) (?:to|with)|i(?:['’]ve| have)? reached)\b/i;
-const PRONOUN = /\b(?:them|they|that (?:company|firm|business|one)|those people)\b/i;
+/** Everything but the name reads the same in capitals. */
+const plain = (source: string): string => `(?i:${source})`;
+const tie = (source: string, sure: boolean): Tie => ({ pattern: new RegExp(source, 'gu'), sure });
+const NOT = "(?:\\s+not|n['’]t)";
+const BE = `(?:\\s+(?:am|are|is|was|were)|['’](?:m|re|s))`;
+const THEM = '(?:clients?|customers?|partners?|suppliers?)';
+const LINK = '(?:affiliations?|connections?|ties?|relationships?|relations?|associations?|links?|partnerships?)';
+/** The name stands after the tie. */
+const BEFORE: readonly Tie[] = [
+  tie(
+    `${plain(`\\b(?:affiliated|associated|partnered|partner(?:s|ing)?|part|members?|subsidiary|branch|division|owned|clients?|customers?|suppliers?|agents?|behalf|represent(?:s|ing|atives?)?|belong(?:s|ing)?)(?:\\s+(?:with|to|of|by|for))?${THE}`)}(?<name>${NAME})`,
+    true,
+  ),
+  tie(`${plain(`\\bwork(?:s|ed|ing)?\\s+for${THE}`)}(?<name>${NAME})`, true),
+  tie(
+    `${plain(`\\b(?:clients|customers|partners)\\b[^,.]{0,15}?\\s(?:include|includes|including|are|like|such\\s+as)${THE}`)}(?<name>${NAME})`,
+    true,
+  ),
+  tie(
+    `${plain(`\\b(?:our|of\\s+our)\\s+(?:\\p{L}+\\s+)?${THEM}\\s+(?:is|are|was|were)${THE}`)}(?<name>${NAME})`,
+    false,
+  ),
+  tie(
+    `${plain(`\\b(?:work|collaborat|cooperat|team)(?:e|es|s|ed|ing)?(?:\\s+(?:together|closely|directly|up))*\\s+with${THE}`)}(?<name>${NAME})`,
+    false,
+  ),
+  tie(
+    `${plain(`\\b(?:${LINK}|connected|linked|related|tied)\\s+(?:with|to|between\\s+us\\s+and)${THE}`)}(?<name>${NAME})`,
+    false,
+  ),
+  tie(`${plain(`\\b(?:we|i)${BE}${NOT}(?:\\s+\\p{L}+ly)?${THE}`)}(?<name>${NAME})`, false),
+  // Whatever we do with or for them: "a contract with X", "the invoices for X", "the website of X".
+  tie(
+    `${plain(`\\b(?:with|for|reached|(?:website|site|shop|people|team|office|work|orders|heard)\\s+(?:of|from)|(?:am|are|['’]m|['’]re|not)\\s+from)${THE}`)}(?<name>${NAME})`,
+    false,
+  ),
+];
+/** The name stands before it: "Example Books is one of our clients", "Example Books trusts us". */
+const AFTER: readonly Tie[] = [tie(`(?<name>${NAME})(?=\\s)`, false)];
+const SAYS_OURS = /^[^,;.!?]{0,60}\b(?:us|ours?|sister company|parent company|we work)\b/i;
+const LINKED_TO =
+  /^[^,;.!?]{0,40}\b(?:affiliat\w*|associat\w*|connect\w*|relat\w*|link\w*|ties?|tied|partners?|clients?|customers?|part|owns?|owned|works?|worked|hired|recommend\w*)\b/i;
 
-const sentences = (text: string): string[] => text.match(/[^.!?]+[.!?]*/g) ?? [];
-
-/** Where `name` stands in `text` with its words next to each other, else -1. */
-const nameAt = (name: readonly string[], text: string): number =>
-  ` ${words(text).join(' ')} `.indexOf(` ${name.join(' ')} `);
-
-/** Whether the caller asked about us and this name: whether we are it, belong to it or work with it. */
-function askedAbout(name: readonly string[], said: readonly string[]): boolean {
-  let named = false;
-  for (const sentence of said.flatMap(sentences)) {
-    const at = nameAt(name, sentence);
-    if (at >= 0) {
-      named = true;
-      if (ASKS.test(sentence) && ASKS_TIE.test(sentence)) return true;
-      const before = words(sentence).join(' ').slice(0, at);
-      const who = ASKS_WHO.exec(before.replace(/\b(you) re\b/g, "$1're").replace(/\b(i) m\b/g, "$1'm"));
-      if (who !== null && words(before.slice(who.index + who[0].length)).length <= 3) return true;
-    } else if (named && PRONOUN.test(sentence) && ASKS_TIE.test(sentence) && ASKS.test(sentence)) return true;
-  }
-  return false;
-}
-
-/** `after`: what follows the name in the reply. */
-function mayBeSaid(
-  name: string,
-  after: string,
-  loose: boolean,
-  said: readonly string[],
-  { publicTexts = [], own = [] }: KnownTies,
-): boolean {
-  const mayName = (one: string): boolean => {
-    const parts = words(one.replace(/['’]s$/, ''));
-    if (parts.length === 0 || !namesACompany(parts, loose)) return true;
-    if (own.some((mine) => nameAt(parts, mine) >= 0 || nameAt(words(mine), one) >= 0)) return true;
-    if (askedAbout(parts, said)) return true;
-    return publicTexts.some((text) =>
-      loose
-        ? nameAt(parts, text) >= 0
-        : sentences(text).some((sentence) => {
-            const at = nameAt(parts, sentence);
-            if (at < 0) return false;
-            // Without the name itself: "Example Group" is a name, not a tie.
-            const flat = words(sentence).join(' ');
-            return TIE_WORD.test(`${flat.slice(0, at)} ${flat.slice(at + parts.join(' ').length)}`);
-          }),
-    );
-  };
-  if (isASort(after) || mayName(name)) return true;
-  // "Example Bank and Example Books" are two names.
-  const several = name.split(/\s+(?:and|&)\s+/);
-  return several.length > 1 && several.every(mayName);
-}
-
-/** `text` without its denials and claims of a tie that nobody asked about and that is not public. */
-export function withoutInventedTies(text: string, said: readonly string[], known: KnownTies = {}): string {
-  let out = text;
-  for (const { pattern, loose } of clausesOf(known.own ?? [])) {
-    out = out.replace(pattern, (whole: string, ...rest) => {
-      const { lead = '', name = '' } = rest.at(-1) as Record<string, string>;
-      if (mayBeSaid(name, whole.slice(whole.lastIndexOf(name) + name.length), loose, said, known)) return whole;
-      return /^[.!?]/.test(lead) ? `${lead.slice(0, 1)}${REMOVED}` : lead.trim() === '' ? REMOVED : '';
-    });
-  }
-  if (out === text) return text;
-  return (
-    out
-      // What a removed sentence leaves behind: its full stop, and "and" or "but" before the next thought.
-      .replace(new RegExp(`${REMOVED}[\\s.,;!?]*(?:(?:and|but|so)\\s+)?(\\p{Ll})?`, 'gu'), (_all, next?: string) =>
-        next === undefined ? ' ' : ` ${next.toUpperCase()}`,
+const TITLE = /\b(?:dr|mr|mrs|ms|prof)\.?\s+$/i;
+/** The company whose tie to us `sentence` speaks of and that nobody named, by where its name ends. */
+function tieIn(sentence: string, said: readonly string[], { publicTexts = [], own = [] }: KnownTies): number {
+  const mine = own.map((one) => one.trim()).filter((one) => one !== '');
+  const ours = new RegExp(
+    `\\b(?:${['we', 'i', 'us', 'our', 'ours', 'my', ...mine.map(escaped)].join('|')})\\b`,
+    'iu',
+  ).test(sentence);
+  // "It is part of the plan" is about anything; "it is not affiliated with X" is about us.
+  if (
+    !ours &&
+    !/\b(?:this|it|they)\b.*\b(?:affiliated|associated|owned)\b|\b(?:clients|customers|partners) (?:like|such as|including|include)\b|\b(?:sister|parent) company\b|\breached\b/i.test(
+      sentence,
+    )
+  )
+    return -1;
+  const known = [...said, ...publicTexts, ...own];
+  for (const [at, { pattern, sure }] of [...BEFORE, ...AFTER].entries()) {
+    for (const match of sentence.matchAll(pattern)) {
+      const name = match.groups?.name ?? '';
+      const start = match.index + (at < BEFORE.length ? match[0].length - name.length : 0);
+      const end = start + name.length;
+      const after = sentence.slice(end);
+      if (
+        at >= BEFORE.length &&
+        !SAYS_OURS.test(after) &&
+        !(LINKED_TO.test(after) && own.some((one) => one.trim() !== '' && names(words(one), after)))
       )
-      .replace(/^[\s.,;!?]+/, '')
-      .replace(/([.!?])[.]+/g, '$1')
-      .replace(/ {2,}/g, ' ')
-      .trim()
-  );
+        continue;
+      if (TITLE.test(sentence.slice(0, start)) || (words(name).length === 1 && A_SORT.test(sentence.slice(end))))
+        continue;
+      const company = (one: string): boolean => {
+        const parts = words(one.replace(/['’]s$/, ''));
+        if (parts.length === 0 || parts.every((word) => NOBODY.has(word))) return false;
+        if (known.some((text) => names(parts, text)) || own.some((mine) => names(words(mine), one))) return false;
+        if (sure) return true;
+        return parts.length === 1 ? MAKERS.has(parts[0] as string) : !parts.some((word) => TOOLS.has(word));
+      };
+      // "Example Bank and Example Books" are two names, unless it is one that was named.
+      const whole = words(name);
+      if (known.some((text) => names(whole, text))) continue;
+      if (name.split(/\s+(?:and|&)\s+/).some(company)) return end;
+    }
+  }
+  return -1;
 }
-/** Marks where a whole sentence went; no reply holds it. */
-const REMOVED = '\u0000';
+/** `text` without the sentences that tie us to a company nobody named. */
+export function withoutInventedTies(text: string, said: readonly string[], known: KnownTies = {}): string {
+  const all = sentencesIn(text);
+  const kept = all.filter((sentence) => tieIn(sentence, said, known) < 0);
+  return kept.length === all.length ? text : kept.join('').trim();
+}
 
 // ---- Live speech ----
 
 /** The words a tie is made of before its name comes, besides our own names. */
-const ON_THE_WAY = new Set(
-  'we i this they it our company team office firm business studio us are am is were was re m s not isn aren don doesn t in no way any at all directly officially formally currently actually also a an the proud official affiliated affiliate affiliates associated associate connected linked related tied partnered partner partners partnering part owned member subsidiary branch division with to of by have has do does affiliation affiliations connection connections tie ties relationship relationships relation relations association associations link links partnership partnerships there between and work works working collaborate collaborates collaborating cooperate cooperates cooperating together closely for belong belongs belonging represent represents representing your called named on behalf act acting speak speaking call calling answer answering please note that just so you know'.split(
-    ' ',
-  ),
-);
+const ON_THE_WAY = set(`
+  we i this they it our us my are am is was were have has had ve re m s d not isn aren don doesn haven hasn t in no yes
+  way any at all directly officially formally currently actually also before a an the proud official affiliated affiliate
+  affiliates associated associate connected linked related tied partnered partner partners partnering part owned member
+  subsidiary branch division with to of by for from do does did done affiliation affiliations connection connections tie
+  ties relationship relationships relation relations association associations link links partnership partnerships there
+  between and work works worked working collaborate collaborates collaborating cooperate cooperating together closely
+  belong belongs belonging represent representing calling call act acting speak speaking answering answer called named on
+  behalf used one client clients customer customers include includes including like such as built made designed created
+  website project app company team office firm business well oh so but please note that just you know sorry clear be
+  supplier suppliers`);
 
 /**
- * How many characters of a live reply's text so far may be let out, or `cut` when it holds a tie nobody asked about
- * (PANT-4274). While the end of the text can still become one, its audio waits at the start of that thought.
+ * How many characters of a live reply's text so far may be let out, or `cut` when it holds a tie to a company nobody
+ * named (PANT-4274). While the last sentence can still become one, its audio waits at the start of that sentence.
+ * `done`: nothing comes after it, so a name at the very end is whole.
  */
-export function tieHold(text: string, said: readonly string[], known: KnownTies = {}): number | 'cut' {
+export function tieHold(text: string, said: readonly string[], known: KnownTies = {}, done = false): number | 'cut' {
+  const all = sentencesIn(text);
+  const last = all.at(-1) ?? '';
+  if (all.slice(0, -1).some((sentence) => tieIn(sentence, said, known) >= 0)) return 'cut';
+  const open = !done && !/[.!?…]["')\]]*\s*$/u.test(last);
+  const at = tieIn(last, said, known);
+  // A name can still grow while it is the last thing said, and the next word may make it a sort of customer.
+  if (at >= 0 && (!open || (at < last.trimEnd().length && !/^\s+\p{Ll}[\p{L}'’-]*$/u.test(last.slice(at)))))
+    return 'cut';
+  if (!open) return text.length;
   const own = known.own ?? [];
-  // A name can still grow while it is the last thing said.
-  const settled = text.replace(/[\p{L}\p{N}'’&-]+\s*$/u, '');
-  for (const { pattern, loose } of clausesOf(own)) {
-    for (const match of text.matchAll(pattern)) {
-      const { name = '' } = match.groups ?? {};
-      const nameEnd = match.index + match[0].lastIndexOf(name) + name.length;
-      const after = text.slice(nameEnd);
-      if (mayBeSaid(name, after, loose, said, known)) continue;
-      // "... with Dorset comp": the next word may still make it a sort of customer.
-      const growing = /^\s+\p{Ll}[\p{L}'’-]*$/u.test(after);
-      if (nameEnd <= settled.length && !growing) return 'cut';
-      return match.index + (match.groups?.lead?.length ?? 0);
-    }
-  }
   const mine = new Set(own.flatMap(words));
-  // One of our own names of several words, still arriving.
-  const begun = own
-    .flatMap((name) => name.split(/\s+/).map((_word, i, all) => all.slice(0, i).join(' ')))
-    .filter((part) => part !== '')
-    .map((part) => new RegExp(`(?<=^|[\\s,.!?])${escaped(part)}\\s*$`, 'iu').exec(text)?.index)
-    .filter((at) => at !== undefined);
-  if (begun.length > 0) return Math.min(...begun);
-  const starts = new RegExp(
-    `(?<=^|[\\s,.!?])(?:${plain(`we|i|this|it|they|our|there${ownName(own)}`)})(?![\\p{L}\\p{N}])`,
-    'gu',
+  const sentence = text.length - last.length;
+  // The thoughts of the sentence: what was let out before its last one is out.
+  const starts = [
+    0,
+    ...[...last.matchAll(/[,;]\s+(?:(?:and|but|so)\s+)?|\s(?:and|but|so)\s+/giu)].map(
+      (one) => one.index + one[0].length,
+    ),
+  ];
+  // A company nobody named, or the first word of one: what is said of it is still to come.
+  const unknown = [...last.matchAll(new RegExp(NAME, 'gu'))].find(({ 0: name, index }) => {
+    const parts = words(name);
+    const growing = index + name.length >= last.trimEnd().length;
+    if (TITLE.test(last.slice(0, index)) || parts.every((word) => NOBODY.has(word) || mine.has(word))) return false;
+    if ((parts.length < 2 && !growing) || parts.some((word) => TOOLS.has(word))) return false;
+    return ![...said, ...(known.publicTexts ?? []), ...own].some((one) => names(parts, one));
+  });
+  const upTo = unknown?.index ?? last.length;
+  const onTheWay = starts.find(
+    (from) =>
+      from <= upTo &&
+      // A last word still arriving may yet be one of them.
+      words(last.slice(from, upTo).replace(/[\p{L}\p{N}]+$/u, '')).every(
+        (word) => ON_THE_WAY.has(word) || mine.has(word),
+      ),
   );
-  for (const start of text.matchAll(starts)) {
-    const tail = text.slice(start.index);
-    if (/[.!?;]/.test(tail)) continue;
-    // A last word still arriving may yet be one of them.
-    const whole = words(tail.replace(/[\p{L}\p{N}]+$/u, ''));
-    if (whole.every((word) => ON_THE_WAY.has(word) || mine.has(word))) return start.index;
-    // "... with Dorset", and more of the name may come.
-    const upToName = tail.replace(new RegExp(`\\s${NAME_WORD}(?:\\s+${NAME_WORD})*\\s*$`, 'u'), '');
-    if (
-      upToName !== tail &&
-      words(upToName).length > 2 &&
-      words(upToName).every((w) => ON_THE_WAY.has(w) || mine.has(w))
-    )
-      return start.index;
-  }
-  return text.length;
+  if (onTheWay !== undefined) return sentence + onTheWay;
+  return at >= 0 || unknown !== undefined ? sentence + (starts.findLast((from) => from <= upTo) ?? 0) : text.length;
 }
 
 // ---- When nothing is left ----

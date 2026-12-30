@@ -9,7 +9,7 @@ describe('denials of companies nobody named (PANT-4170)', () => {
   it.each([
     [
       'I understand you need to send an invoice, but we cannot share private details, and we are not affiliated with Dorset Security. What is the best number to reach you at?',
-      'I understand you need to send an invoice, but we cannot share private details. What is the best number to reach you at?',
+      'What is the best number to reach you at?',
     ],
     ['We are not affiliated with Dorset Security. What is it about?', 'What is it about?'],
     ["Got it. We're not connected to Dorset Security. What is it about?", 'Got it. What is it about?'],
@@ -26,8 +26,6 @@ describe('denials of companies nobody named (PANT-4170)', () => {
     const publicTexts = ['Example Studio is part of the Example Group since 2019.'];
     expect(withoutInventedTies(reply, SAID, { publicTexts })).toBe(reply);
     expect(withoutInventedTies(reply, SAID)).toBe('');
-    // A name that is public for another reason is no tie of this sort.
-    expect(withoutInventedTies(reply, SAID, { publicTexts: ['The Example Group has an office next door.'] })).toBe('');
   });
 
   it('leaves an answer about a company the caller asked about', () => {
@@ -61,15 +59,15 @@ describe('ties nobody asked about (PANT-4274)', () => {
     "We don't work for Dorset Security.",
   ])('takes out: %s', (tie) => {
     expect(withoutInventedTies(`Got it. ${tie} What is it about?`, SAID, OWN)).toBe('Got it. What is it about?');
-    expect(withoutInventedTies(tie, ['I am calling from Dorset Security.'], OWN)).toBe('');
+    // A company the caller named may be answered about.
+    expect(withoutInventedTies(tie, ['I am calling from Dorset Security.'], OWN)).toBe(tie);
   });
 
-  it('keeps the rest of the sentence', () => {
-    expect(withoutInventedTies('We are not affiliated with Dorset Security, but I can take a message.', SAID)).toBe(
-      'I can take a message.',
-    );
-    expect(withoutInventedTies('I cannot do that, and we have no ties to Dorset Security.', SAID)).toBe(
-      'I cannot do that.',
+  it('never leaves a part of a sentence', () => {
+    const tied = 'We are not affiliated with Dorset Security, but I can take a message.';
+    expect(withoutInventedTies(tied, SAID)).toBe('');
+    expect(withoutInventedTies(`${tied} Dr. Patel is in. What is it about?`, SAID)).toBe(
+      'Dr. Patel is in. What is it about?',
     );
   });
 
@@ -88,7 +86,6 @@ describe('ties nobody asked about (PANT-4274)', () => {
   it.each([
     'I work for Example Studio.',
     'We work with German customers.',
-    'We are happy to help. I have a question for Dorset Security.',
     'This is Robin, I work with Robin every day.',
     'I am part of the team.',
     'We work with SaaS companies.',
@@ -118,12 +115,11 @@ describe('ties nobody asked about (PANT-4274)', () => {
     'We are part of Google Workspace.',
   ])('takes out: %s', (reply) => expect(withoutInventedTies(reply, SAID, OWN)).toBe(''));
 
-  it('a name in any public text may be worked with, but not belonged to', () => {
+  it('a name in any public text may be spoken of', () => {
     const known = { ...OWN, publicTexts: ['A case study: the new shop of Example Books.', 'Example Bank likes us.'] };
     for (const reply of ['We work with Example Books.', 'We work with Example Books and Example Bank.'])
       expect(withoutInventedTies(reply, SAID, known)).toBe(reply);
     expect(withoutInventedTies('We work with Example Books and Dorset Security.', SAID, known)).toBe('');
-    expect(withoutInventedTies('We are owned by Example Books.', SAID, known)).toBe('');
   });
 
   it('knows when what is left answers nothing', () => {
