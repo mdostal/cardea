@@ -54,4 +54,16 @@ Run the drill after connecting, and again from time to time, on a clean machine 
 5. Smoke call: `cardea try <slug>` for each receptionist, or a real call to its number once the carrier is connected. Check that the receptionist answers and that `cardea contacts card show <slug> --phone <a caller's number>` lists the earlier conversations.
 6. If this machine now replaces the old one, run `cardea storage connect <repository>` here so the nightly backups go on. Retire the old machine's home first: two installs must not send backups as the same install.
 
+### What you set again after a restore
+
+A backup holds the receptionists: their settings, knowledge, calls, messages, held replies, recordings and what they remember about callers. It does not hold what belongs to the install as a whole. After a restore, set these again:
+
+- the install settings (`cardea settings install show` on the old machine lists them): the public address, the memory for each meeting, your own knowledge levels, where backups go;
+- the morning brief: `cardea brief daily set`;
+- the role each receptionist has (screening callers, sales, answering inside the company);
+- the phone number's connection to the receptionist: run `cardea settings wizard <slug> phone`;
+- who is signed in: pair your browsers again.
+
+The record of who changed what in the install, and the ratings of past bookings and threads, do not come back. To move a working install to another machine with everything in it, use [`cardea where move` or `cardea where pack`](where-it-runs.md) instead.
+
 The same drill runs unattended against a local repository in `scripts/acceptance-restore-drill.mjs` (part of `npm run acceptance:memory`). It backs up an install with two calls, wipes the home, restores the latest snapshot with restic, checks the receptionist, its memory and a recording, runs `cardea doctor`, and makes a smoke call that recalls the earlier conversation. Without restic it prints `SKIP`.
