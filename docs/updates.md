@@ -1,5 +1,6 @@
 # Updates
 
+For public releases, read the [shared release contract](update-contract.md) for the required build input, signed manifest, and confirmation steps.
 Cardea updates itself from signed releases. Every command below is also an operation on the operator API and the MCP server (see [control-surfaces.md](control-surfaces.md)).
 
 ```sh

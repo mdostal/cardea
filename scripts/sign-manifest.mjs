@@ -25,9 +25,21 @@ if (
   throw new Error('Missing successful scripts/verify report for this commit');
 const pub = createPublicKey(readFileSync(json('update.config.json').key));
 const archive = `cardea-${version}.tar.gz`;
+const windows = `cardea-${version}-win-x64.zip`;
+const allowed = new Set([
+  archive,
+  `${archive}.sig`,
+  windows,
+  `${windows}.sig`,
+  'install',
+  'install-server',
+  'SHA256SUMS',
+  `Install-Cardea-${version}.zip`,
+]);
 const files = readdirSync(out)
   .sort()
   .map((name) => {
+    if (!allowed.has(name)) throw new Error('Unexpected file in release output');
     const bytes = readFileSync(join(out, name));
     return { name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
   });

@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, type KeyObject } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type ReleaseSource, releaseFiles, UpdateSourceError } from './source.js';
@@ -26,6 +26,10 @@ export function sharedSource(root: string, home: string, installed: string, get:
   return {
     label: 'github:mdostal/cardea',
     async latest() {
+      if (!existsSync(join(root, 'shared-updater/index.js')))
+        throw new UpdateSourceError(
+          'This source build lacks the shared updater. Install a compiled release to check for updates.',
+        );
       const core: SharedCore = await import(pathToFileURL(join(root, 'shared-updater/index.js')).href);
       const config = JSON.parse(readFileSync(join(root, 'update.config.json'), 'utf8'));
       const key = createPublicKey(readFileSync(join(root, config.key)));

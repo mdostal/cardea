@@ -27,11 +27,26 @@ function history(home: string) {
   }
 }
 
+// Also applies to local mirrors and installs built without the shared release bundle.
+export function updatesAllowed(home: string) {
+  try {
+    const config = JSON.parse(readFileSync(join(home, 'settings.json'), 'utf8'));
+    return (
+      !!config &&
+      typeof config === 'object' &&
+      !Array.isArray(config) &&
+      (config.updates === undefined || config.updates === true || config.updates === 'on')
+    );
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+}
+
 export function updateStatus(home: string, installed: string, active: boolean, available?: string) {
   const previous = history(home);
   return {
     schema: 'pantheon.update-status/v1',
-    updates: active ? 'on' : 'off',
+    updates: active && updatesAllowed(home) ? 'on' : 'off',
     installed,
     ...previous,
     latest: available ?? previous.latest,

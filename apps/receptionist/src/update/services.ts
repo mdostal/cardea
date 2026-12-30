@@ -49,7 +49,7 @@ import { type SendResult, sendRelease } from './send.js';
 import { sharedSource } from './shared.js';
 import type { ReleaseDetails } from './source.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
-import { recordUpdate } from './status.js';
+import { recordUpdate, updatesAllowed } from './status.js';
 import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget, withNotes } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
 import { compareVersions } from './version.js';
@@ -372,6 +372,13 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   }
 
   async function source(home: HomePath, current = deps.version): Promise<ReleaseSource> {
+    if (!updatesAllowed(home))
+      return {
+        label: 'disabled',
+        async latest() {
+          throw new UpdateError('Updates are disabled in settings.json');
+        },
+      };
     const spec = parseSource((await settings(home)).source);
     if (spec.kind === 'folder') return folderSource(spec.path);
     if (spec.repo.toLowerCase() === 'mdostal/cardea') return sharedSource(root, home, current, deps.fetchImpl);
@@ -825,6 +832,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     quiet,
     async auto(home) {
       const { mode } = await settings(home);
+      if (!updatesAllowed(home)) return { mode: 'off', lines: ['Updates are disabled in settings.json.'] };
       if (mode === 'off') return { mode, lines: ['update.mode is off: nothing to do.'] };
       if (mode === 'notify') {
         const pruned = await pruneCopies(home);
