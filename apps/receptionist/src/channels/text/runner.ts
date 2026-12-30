@@ -64,6 +64,8 @@ export interface HeldReplyDraft {
   readonly inReplyTo: string;
   readonly contactId: string;
   readonly text: string;
+  /** Whether the words of this reply may be kept, as the recording policy said when it was written. */
+  readonly keep?: boolean;
   /** Why it was not sent, when the check before sending stopped it. */
   readonly stopped?: string;
 }
@@ -76,7 +78,8 @@ export interface ApprovedReply {
   readonly inReplyTo?: string;
   readonly text: string;
   readonly automatic?: boolean;
-  readonly seenAt?: string;
+  /** What the approver had seen of the conversation: the mark `replies.show` gave them. */
+  readonly seen?: string;
 }
 
 /** One message of a thread, for the record of what was heard and what left. */
@@ -195,6 +198,10 @@ interface To {
   readonly live?: LiveConversation;
 }
 
+/** A line of a running conversation, as the gate knows it. */
+type LiveLine =
+  { readonly purpose: 'answer'; readonly answers: { ref: string; part: string } } | { readonly purpose: 'operator' };
+
 interface Window {
   start: number;
   count: number;
@@ -270,7 +277,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   };
   const at = () => new Date(deps.clock.now()).toISOString();
   /** What the gate is told of a line, and how the platform gets it. */
-  const pass = async (to: Omit<To, 'messageRef'>, text: string, of: Pick<Outgoing, 'purpose' | 'answers'>) => {
+  const pass = async (to: Omit<To, 'messageRef'>, text: string, of: LiveLine) => {
     if (deps.gate === undefined) throw new StoppedError('Not sent: this channel has no check before sending.');
     const sessionId = to.live?.sessionId;
     const words = to.live?.keptWords?.({ said: text });
@@ -283,7 +290,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         ...(sessionId === undefined ? {} : { sessionId }),
         ...(words === undefined ? {} : { words }),
       },
-      (permit) => parts.deliver(to.thread, text, permit, of.answers?.ref),
+      (permit) => parts.deliver(to.thread, text, permit, of.purpose === 'answer' ? of.answers.ref : undefined),
     );
   };
   /** One part of the answer to a message heard: `sent`, `failed`, or why the check stopped it. */
@@ -480,6 +487,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         inReplyTo,
         contactId: session.contact.contactId,
         text,
+        keep: session.live.keptWords?.({ said: text }) !== undefined,
         ...(stopped === undefined ? {} : { stopped }),
       });
     } catch (error) {
@@ -848,7 +856,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       if (split.cut) note({ note: 'reply_cut', sessionId, parts: split.parts.length });
     },
 
-    async sendReply({ id, thread, contactId, inReplyTo, text, automatic, seenAt }) {
+    async sendReply({ id, thread, contactId, inReplyTo, text, automatic, seen }) {
       if (deps.gate === undefined) throw new StoppedError('Not sent: this channel has no check before sending.');
       await deps.gate.send(
         {
@@ -859,7 +867,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
           replyId: id,
           ...(inReplyTo === undefined ? {} : { answers: { ref: inReplyTo } }),
           ...(automatic === undefined ? {} : { automatic }),
-          ...(seenAt === undefined ? {} : { seenAt }),
+          ...(seen === undefined ? {} : { seen }),
         },
         (permit) => parts.deliver(thread, text, permit, inReplyTo),
       );

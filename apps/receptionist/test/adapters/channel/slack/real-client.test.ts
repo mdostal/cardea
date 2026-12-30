@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/index.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
+import { NotSentError } from '../../../../src/contracts/send-approvals.js';
 import { fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { fakeSlackServer } from '../../../support/fake-slack-server.js';
 import { post } from '../../../support/permits.js';
@@ -130,5 +131,29 @@ describe('channel.slack over Slack’s own clients', () => {
     } finally {
       process.off('unhandledRejection', unhandled);
     }
+  });
+
+  it('a post whose answer is lost is made once, and nobody can say whether it went out', async () => {
+    const r = await listening();
+    const sending = () => post(r.parts, { id: 'D0EXAMPLE1' }, 'Tuesday works.').catch((error: Error) => error);
+    for (const answer of ['lost', { status: 503 }, { error: 'internal_error' }] as const) {
+      r.slack.answerPost(answer);
+      const end = await sending();
+      expect(end).toBeInstanceOf(Error);
+      expect(end).not.toBeInstanceOf(NotSentError);
+    }
+    expect(r.slack.posted()).toHaveLength(3);
+  });
+
+  it('a post refused for its rate goes again after the wait; any other refusal is surely not sent', async () => {
+    const r = await listening();
+    r.slack.answerPost({ retryAfter: 1 });
+    await post(r.parts, { id: 'D0EXAMPLE1' }, 'Tuesday works.');
+    expect(r.slack.posted()).toHaveLength(2);
+    for (const answer of [{ retryAfter: 900 }, { error: 'channel_not_found' }]) {
+      r.slack.answerPost(answer);
+      await expect(post(r.parts, { id: 'D0EXAMPLE1' }, 'Again.')).rejects.toBeInstanceOf(NotSentError);
+    }
+    expect(r.slack.posted()).toHaveLength(4);
   });
 });

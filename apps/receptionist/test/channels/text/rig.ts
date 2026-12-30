@@ -34,6 +34,7 @@ import {
 } from '../../../src/recording/index.js';
 import { createSafetyFactories } from '../../../src/safety/factories.js';
 import type { ScreeningSetup } from '../../../src/screening/index.js';
+import { ensureContactSalt } from '../../../src/store/contact-salt.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { withTakeover } from '../../../src/takeover/host-wrapper.js';
 import { createTakeoverService, messageOutput } from '../../../src/takeover/service.js';
@@ -61,6 +62,8 @@ export interface TextRigOptions {
   parts?: (at: { time: ReturnType<typeof fakeTime>; home: HomePath; slug: Slug }) => MessageChannelParts;
   /** The built-in memory over the receptionist's own file; none by default. */
   memory?: boolean;
+  /** Ids are made with the install's own salt, as the running service does; a fixed one by default. */
+  ownSalt?: boolean;
   /** The channel id the sessions are on; the scripted channel's by default. */
   channelId?: string;
 }
@@ -70,6 +73,7 @@ export async function textRig(opts: TextRigOptions = {}) {
   const slug = f.slugs.studio as Slug;
   const store = await f.stores.get(slug);
   const time = fakeTime();
+  const salt = opts.ownSalt === true ? await ensureContactSalt(store) : TEXT_SALT;
   const channelId = opts.channelId ?? TEXT_CHANNEL_ID;
   const memory = opts.memory === true ? await builtinMemoryOf(store, slug) : undefined;
   const config = opts.config ?? baseConfig();
@@ -205,14 +209,14 @@ export async function textRig(opts: TextRigOptions = {}) {
         }),
   };
   channel = runTextChannel(watched, {
-    salt: TEXT_SALT,
+    salt,
     audience: () => audience.now,
     clock: time.clock,
     timers: time.timers,
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     events: { bus, scopeId: slug, channelId },
-    record: channelRecord(store, TEXT_SALT, channelId),
-    gate: gateOf(createGate(store, { salt: TEXT_SALT, now: () => time.clock.now(), wait: async () => {} }), channelId),
+    record: channelRecord(store, salt, channelId),
+    gate: gateOf(createGate(store, { salt, now: () => time.clock.now(), wait: async () => {} }), channelId),
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });

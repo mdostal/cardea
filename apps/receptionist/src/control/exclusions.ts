@@ -20,7 +20,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     cli: true,
     api: true,
     mcp: false,
-    why_not_cli_or_api: 'Not excluded there: the operator looks in the service and says what became of the message.',
+    why_not_cli_or_api:
+      'Not excluded there: the operator looks in the service and says what became of the message. Over the API, saying that it did not go out waits for approval.',
     why_not_mcp:
       'Only a person can look whether the message went out. A misled client saying it did not would clear the way for a second one.',
   },

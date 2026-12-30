@@ -3,19 +3,29 @@
 //
 // 1. everybody the message goes to is claimed for this one send, in the whole install;
 // 2. the record of every receptionist is read for what is out to them, on any channel;
-// 3. ours without an answer stops it, what cannot be read stops it;
+// 3. ours without an answer stops it, what they wrote after it was written stops it, what cannot be read stops it;
 // 4. just before the service is called it is all read once more, and the send is noted as handed over. From there on
 //    it counts as sent, unless the service surely refused it.
 //
 // `answer` (the reply to a message just heard) goes once for each part of it. `operator` (they type it themselves) is
-// never stopped. Booking, moving and cancelling (`calendar.ts`) is never stopped and is only written down.
+// never stopped. Both read the receptionist's own file only. Booking, moving and cancelling (`calendar.ts`) is never stopped and is only written down.
 // A message to the operator alone is none of this: notices, the daily brief, their own phones do not come here.
 import { createHmac } from 'node:crypto';
 import { type SendPermit, SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
-import { type ReceptionistStore, readReceptionistFile } from '../store/receptionist-store.js';
-import { type ChannelGate, FIXED_PARTS, idsOf, type Outgoing, type OutgoingGate, surelyNotSent } from './message.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
+import { installOf, UNREADABLE, withInstallFiles } from './files.js';
+import {
+  type ChannelGate,
+  FIXED_PARTS,
+  idsOf,
+  type Outgoing,
+  type OutgoingGate,
+  type OutgoingTo,
+  surelyNotSent,
+} from './message.js';
+import { basisOf, newerThan } from './newer.js';
 import { mintPermit } from './permit.js';
 import { type InstallFile, type Person, personOf } from './person.js';
 import { type Purpose, RECORD_COLUMNS, type RecordRow, recordLeft, threadKey } from './record.js';
@@ -40,11 +50,13 @@ export interface GateDeps {
   warn?(error: unknown, message: string): void;
 }
 
-const UNREADABLE = (what: string) =>
-  `Not sent: ${what} could not be read, so it is not known what was last said to this person. Nothing goes out until it can be read. Run cardea doctor.`;
 const MAIL_UNREAD =
   'Not sent by itself: only this thread was read, not the other mail with this person. Read it and approve it yourself.';
-const NEWER = 'Not sent: a new message came in from this person after this was written. Read it first.';
+const readIt = (purpose: Outgoing['purpose']) =>
+  purpose === 'call'
+    ? 'Read it first. To call anyway, put them on a new list.'
+    : 'Read it first, then approve this again (Waiting replies, or cardea replies show).';
+const UNSAID = 'Not sent: it does not say up to where the conversation was read.';
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
@@ -53,7 +65,6 @@ interface Known {
   readonly open: { ref: string; channelId: string; at: string; other: boolean } | undefined;
   /** When they were last heard, and by whom: another value later means they wrote in between. */
   readonly heard: string;
-  readonly heardAt: string | undefined;
 }
 
 export function createGate(store: ReceptionistStore, deps: GateDeps = {}): OutgoingGate {
@@ -65,36 +76,9 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     if (known === undefined) throw new StoppedError(UNREADABLE('this install'));
     return known;
   };
-  const install = () => {
-    if (store.install === undefined) throw new StoppedError(UNREADABLE('this install'));
-    return store.install;
-  };
-
-  /** Runs `read` over the file of every receptionist that is ready, all open at once. */
-  async function withFiles<T>(read: (files: InstallFile[]) => Promise<T>): Promise<T> {
-    const { home } = install();
-    const others = (await install().listReceptionists()).filter(
-      (row) => row.id !== store.receptionistId && row.state === 'ready',
-    );
-    const open = async (files: InstallFile[], n: number): Promise<T> => {
-      const next = others[n];
-      if (next === undefined) return read(files);
-      let reached = false;
-      try {
-        return await readReceptionistFile(home, next.slug, async (db) => {
-          // The first read says whether the file can be read at all.
-          await db.get('select 1 from message_record limit 1');
-          reached = true;
-          return open([...files, { receptionistId: next.id, db }], n + 1);
-        });
-      } catch (error) {
-        if (reached) throw error;
-        warn(error, 'the record of a receptionist could not be read before sending');
-        throw new StoppedError(UNREADABLE(`the record of ${next.slug}`));
-      }
-    };
-    return open([{ receptionistId: store.receptionistId, db: store }], 0);
-  }
+  const install = () => installOf(store);
+  const withFiles = <T>(read: (files: InstallFile[]) => Promise<T>) => withInstallFiles(store, read, warn);
+  const own: InstallFile = { receptionistId: store.receptionistId, db: store };
 
   const answerId = (message: Pick<Outgoing, 'channelId' | 'thread'>, ref: string, part: string) =>
     `ans_${createHmac('sha256', salt())
@@ -106,14 +90,14 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   async function between(
     files: InstallFile[],
     person: Person,
-    message: Partial<Outgoing>,
+    message: Pick<Outgoing, 'channelId' | 'thread' | 'answers'>,
     sendId: string,
   ): Promise<Known> {
     const people = JSON.stringify([...person.maybe]);
     let heard: { at: string; key: string } | undefined;
     let ours: Known['open'];
     // The fixed lines of the message this one answers belong to it, so they are not "on top of" anything.
-    const { answers, channelId = '', thread = '' } = message;
+    const { answers, channelId, thread } = message;
     const together = new Set(
       answers === undefined ? [] : FIXED_PARTS.map((part) => answerId({ channelId, thread }, answers.ref, part)),
     );
@@ -158,7 +142,6 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     return {
       open: ours !== undefined && (heard === undefined || ours.at >= heard.at) ? ours : undefined,
       heard: heard?.key ?? '',
-      heardAt: heard?.at,
     };
   }
 
@@ -167,24 +150,33 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       ? `another of your assistants wrote to this person on ${channelId} on ${DAY.format(new Date(at))}, and there is no answer yet`
       : `our message ${ref} on ${channelId} of ${DAY.format(new Date(at))} has no answer yet`;
 
-  async function people(message: Pick<Outgoing, 'to'>): Promise<{ ids: string[][]; persons: Person[] }> {
-    const ids = idsOf(salt(), message.to);
+  /** `live`: an answer, or the operator typing. It is not judged by what others said, so no other file can stop it. */
+  async function people(to: OutgoingTo, live = false): Promise<{ ids: string[][]; persons: Person[] }> {
+    const ids = idsOf(salt(), to);
     if (ids.length === 0) throw new StoppedError('Not sent: it names nobody it could go to.');
-    return withFiles(async (files) => ({
-      ids,
-      persons: await Promise.all(ids.map((of) => personOf(files, salt(), of))),
-    }));
+    const found = (files: InstallFile[]) => Promise.all(ids.map((of) => personOf(files, salt(), of)));
+    return { ids, persons: await (live ? found([own]) : withFiles(found)) };
   }
 
   /** Throws when the message may not go; the state it was judged on otherwise. */
   async function judge(message: Outgoing, persons: Person[], sendId: string): Promise<string> {
+    const basis =
+      message.replyId === undefined
+        ? message.seenAt === undefined
+          ? undefined
+          : { at: message.seenAt }
+        : await basisOf(store, salt(), message.replyId);
+    if (basis === undefined) throw new StoppedError(UNSAID);
     return withFiles(async (files) => {
       const heard: string[] = [];
       for (const person of persons) {
         const known = await between(files, person, message, sendId);
         if (known.open) throw new StoppedError(`Not sent: ${onTopOf(known.open)}. It stays here until they answer.`);
-        if (message.seenAt !== undefined && known.heardAt !== undefined && known.heardAt > message.seenAt)
-          throw new StoppedError(NEWER);
+        const [newer] = await newerThan(files, store.receptionistId, salt(), person.maybe, basis, message.seen);
+        if (newer !== undefined)
+          throw new StoppedError(
+            `Not sent: a new message came in from this person on ${newer.channelId} on ${DAY.format(new Date(newer.at))}, after this was written. ${readIt(message.purpose)}`,
+          );
         heard.push(known.heard);
       }
       return heard.join('\n');
@@ -238,7 +230,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       throw new StoppedError(UNREADABLE('the message this answers'));
 
     const { outgoing } = install();
-    const { ids, persons } = await people(message);
+    const { ids, persons } = await people(message.to, !checked);
     const sendId =
       purpose === 'answer' && message.answers !== undefined
         ? answerId(message, message.answers.ref, message.answers.part ?? 'reply:0')
@@ -277,7 +269,8 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           ? {}
           : { recipients: [...(message.to.emails ?? []), ...(message.to.phones ?? [])] }),
         async hand() {
-          if (checked && (await judge(message, persons, sendId)) !== before) throw new StoppedError(NEWER);
+          if (checked && (await judge(message, persons, sendId)) !== before)
+            throw new StoppedError(`Not sent: a new message came in from this person just now. ${readIt(purpose)}`);
           if (!(await outgoing.hand(sendId, now())))
             throw new NotSentError('Not sent: it took too long to reach the service. Try again.');
           handed = true;
@@ -313,7 +306,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   return {
     send,
     async draft(message, write) {
-      const { persons } = await people(message);
+      const { persons } = await people(message.to);
       const open = await withFiles(async (files) => {
         for (const person of persons) {
           const known = await between(files, person, message, '');

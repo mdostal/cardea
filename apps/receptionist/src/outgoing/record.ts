@@ -31,11 +31,12 @@ export interface RecordedLine {
 
 /**
  * How a thread or a message heard is named here: on some platforms the id of a private chat is the account of the
- * person in it, so neither is written as it is, as a contact's address is not (D58).
+ * person in it, so neither is written as it is, as a contact's address is not (D58). An id named so already stays.
  */
+const DIGEST = /^th_[0-9a-f]{24}$/;
 export const threadKey = (salt: string, channelId: string, id: string): string =>
-  id === ''
-    ? ''
+  id === '' || DIGEST.test(id)
+    ? id
     : `th_${createHmac('sha256', salt).update(`thread:${channelId}:${id}`, 'utf8').digest('hex').slice(0, 24)}`;
 
 async function insert(

@@ -28,6 +28,7 @@ import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
 import { cardeaMaySend } from '../replies/review.js';
 import { noteHeard } from '../replies/review-store.js';
+import type { SendHow } from '../replies/store.js';
 import { channelProblem } from '../settings/channels.js';
 import {
   type Audience,
@@ -87,11 +88,11 @@ export interface ChannelInstance {
    * Sends a held reply that the platform holds as a draft, once the operator approved it (PANT-2940):
    * the text that left. Throws, with nothing sent, when it may not go.
    */
-  sendHeld?(heldId: string, automatic?: boolean): Promise<{ text: string }>;
+  sendHeld?(heldId: string, how?: SendHow): Promise<{ text: string }>;
   /** A held mail draft as the mailbox holds it now (PANT-3807). */
   heldDraft?(heldId: string): Promise<HeldDraftContent>;
   /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
-  sendApproved?(heldId: string, exact: HeldDraftContent, seenAt?: string): Promise<{ text: string }>;
+  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;

@@ -20,6 +20,7 @@ import { RefusedOperationError } from '../operations/registry.js';
 import { channelRecord } from '../outgoing/channel.js';
 import { recordHeard } from '../outgoing/record.js';
 import { dropHeldReply, getHeldReply, holdReply, recordSentReply } from '../replies/store.js';
+import { tidyReply } from '../replies/tidy.js';
 import { newSellerTurnState } from '../screening/seller-turn.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
@@ -304,7 +305,10 @@ export function linkedinService(
              sent_at = ?, updated_at = ? WHERE id = ? AND channel_id IN (?,?) AND state = 'held' AND expires_at > ?`,
             [now, now, id, LINKEDIN, DM, now],
           );
-          if (marked.changes) await recordSentReply(tx, salt, id);
+          if (marked.changes) {
+            await recordSentReply(tx, salt, id);
+            await tidyReply(tx, salt, id);
+          }
           return marked;
         });
         const reply = result.changes ? await getHeldReply(file.store, id) : undefined;

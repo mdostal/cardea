@@ -3,6 +3,7 @@
 // Conversation lines from outside parties come back only under `untrusted`.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
+import { SEEN_MARK } from '../../outgoing/newer.js';
 import { HELD_REPLY_STATES, REVIEW_OUTCOMES, REVIEW_STATES, type StoredHeldReply } from '../../replies/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext, RepliesServices } from '../types.js';
@@ -115,6 +116,10 @@ const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
 const showOutput = z.strictObject({
   reply: z.strictObject(replyFields),
   conversation: z.array(conversationLineSchema),
+  newer: z
+    .array(z.strictObject({ channel: z.string(), at: z.string() }))
+    .describe('what this person wrote after the reply was written, on any channel; read it before approving'),
+  seen: z.string().nullable().describe('hand this to replies.approve to say that all of it was seen'),
 });
 
 export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput> = {
@@ -137,6 +142,8 @@ export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput>
         text: line.text,
         at: line.at,
       })),
+      newer: found.newer.map(({ channelId, at }) => ({ channel: channelId, at })),
+      seen: found.seen ?? null,
     };
   },
 };
@@ -171,19 +178,25 @@ const approveInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
   text: replyTextField.optional().describe('optional edited text to send instead of the draft; both texts are kept'),
+  seen: z
+    .string()
+    .max(4000)
+    .regex(SEEN_MARK, 'not a mark from replies.show')
+    .optional()
+    .describe('the mark from replies.show; without it a reply they wrote after is refused'),
 });
 
 export const repliesApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
   name: 'replies.approve',
   description:
-    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
+    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. Refused when the person wrote again after the reply was written, unless seen carries the mark of replies.show. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
   input: approveInput,
   output: oneOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, id, text }) {
+  async handler(ctx, { slug, id, text, seen }) {
     // Mail leaves the operator's own mailbox: only the operator lets it go, never an MCP client (PANT-2940).
     if (ctx.via === 'mcp') {
       const found = await repliesServicesOf(ctx).show(ctx.home, slug, id);
@@ -193,7 +206,7 @@ export const repliesApproveOperation: Operation<typeof approveInput, typeof oneO
         );
       }
     }
-    const res = await repliesServicesOf(ctx).approve(ctx.home, slug, id, text);
+    const res = await repliesServicesOf(ctx).approve(ctx.home, slug, id, text, seen === undefined ? {} : { seen });
     if (!res.ok) throw new RefusedOperationError(res.reason);
     return { reply: toRow(res.reply) };
   },

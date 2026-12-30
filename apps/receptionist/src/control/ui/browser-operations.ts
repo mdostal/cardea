@@ -416,6 +416,12 @@ export function browserAsksOnly(op: AnyOperation): boolean {
 }
 
 /**
+ * Asked of the person themselves: they looked in the service and say what they saw, so a signed-in browser does not
+ * ask for the approval a client with a token needs (s46-gate).
+ */
+export const browserDecides = (op: AnyOperation): boolean => op.name === 'outgoing.settle';
+
+/**
  * A fixed refusal of what a browser may not send to an operation it may call: `character.import` through another
  * adapter or onto a receptionist's assistant. The browser imports into the library: the bundled character, a
  * Flayr character, or a folder on this machine, which only asks and shows the path to whoever approves (PANT-3532).

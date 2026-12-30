@@ -4,7 +4,7 @@ You hold other people's data when you run a receptionist. This page says what is
 
 ## What is stored
 
-Everything below is in the receptionist's own directory, `<home>/receptionists/<slug>/`. Receptionists never read each other's. Nothing is encrypted at rest.
+Everything below is in the receptionist's own directory, `<home>/receptionists/<slug>/`. A receptionist never reads another's; only the check before sending and the erasing of a person look into all of them. Nothing is encrypted at rest.
 
 | What | Where | Contains |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Record of messages | `cardea.db` | one row for every message heard and every one that left, on every channel: when, which way, which channel, and its words. Nothing is worded here after "stop recording", and the words go with `transcripts_days`; the day and the channel stay. Also which derived ids were given together (a caller's mail address, a booking), which only says "maybe the same person" |
+| Replies and mail | `cardea.db` | replies that wait for you or were sent, the mails that came in with sender, subject and a short preview, quarantined ones, and the lists you were given to write to. The platform's own id of a chat stays with a reply only until it is sent or dropped; after "stop recording" its words go then too |
 | Messages being sent | `instance.db` | one row for each message on its way or sent, so that two receptionists never write to one person at the same moment: derived ids, channel, time and what became of it. No words, no title, no name. Sent ones older than 30 days go at the next start; forgetting a person deletes theirs |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
@@ -42,6 +43,10 @@ The command shows how much it found, then asks. It cannot be undone and `--yes` 
 
 It erases the contact with its notes and interactions, remembered calls and card, calls with their number, transcripts and events and the operator's own call-screen notes of those calls, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
+- **Their messages go in every receptionist of the install.** Replies held and sent, mail that came in, the lists they were on, bookings and the record of who wrote last. A reply that was waiting can no longer be sent. A change that waited for an approval and names the person is dropped, and the command says so. Calls and contacts are erased only in the receptionist you name.
+- **"Do not write to me" stays.** Of a person who asked that on a list, only the derived id and that wish are kept, so that no later list reaches them.
+- **Drafts in your mailbox stay there.** Cardea does not send them any more; the command reminds you to delete them.
+- **A receptionist whose file cannot be opened is named.** Repair it and run the command again.
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
 - **People who share a number are erased together.** Cardea cannot tell them apart.

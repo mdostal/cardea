@@ -38,6 +38,8 @@ export interface OutgoingSends {
   settle(sendId: string, state: 'sent' | 'unknown', now: number): Promise<void>;
   /** Nothing left: the people are free and the send may be tried again. */
   release(sendId: string): Promise<void>;
+  /** Puts one on the list that was handed over before there was a list, with an end nobody knows. */
+  adopt(send: Omit<OutgoingSend, 'state'> & { people: readonly string[] }): Promise<void>;
   /** What left, or may have, to any of these people. */
   leftTo(people: readonly string[]): Promise<OutgoingSend[]>;
   get(sendId: string): Promise<OutgoingSend | undefined>;
@@ -49,7 +51,7 @@ export interface OutgoingSends {
   unknown(receptionistId: string, now: number): Promise<OutgoingSend[]>;
   /** At a start: what was only claimed is free, what was handed over has an unknown end. Old sent ones go. */
   recover(now: number): Promise<void>;
-  /** Forgets these addresses. */
+  /** Forgets these addresses; a send to others too stays for them. */
   forget(people: readonly string[]): Promise<void>;
 }
 
@@ -103,6 +105,16 @@ export function outgoingSends(db: Store): OutgoingSends {
     async release(sendId) {
       await db.run('delete from outgoing_sends where send_id = ?', [sendId]);
     },
+    adopt: ({ people, ...send }) =>
+      db.transaction(async (tx) => {
+        await tx.run(
+          `insert into outgoing_sends (send_id, receptionist_id, channel_id, purpose, message_ref, state, at, until)
+             values (?, ?, ?, ?, ?, 'unknown', ?, ?)`,
+          [send.sendId, send.receptionistId, send.channelId, send.purpose, send.messageRef, send.at, send.at],
+        );
+        for (const id of new Set(people))
+          await tx.run('insert into outgoing_send_people (send_id, contact_id) values (?, ?)', [send.sendId, id]);
+      }),
     leftTo: (people) =>
       db.all<OutgoingSend>(
         `select ${COLUMNS} from outgoing_sends s where s.state <> 'claimed' and ${to} order by s.at`,
@@ -134,11 +146,20 @@ export function outgoingSends(db: Store): OutgoingSends {
         await tx.run("update outgoing_sends set state = 'unknown' where state = 'handed'");
         await tx.run("delete from outgoing_sends where state = 'sent' and at < ?", [iso(now - KEPT_MS)]);
       }),
-    async forget(people) {
-      await db.run(
-        'delete from outgoing_sends where send_id in (select send_id from outgoing_send_people where contact_id in (select value from json_each(?)))',
-        [JSON.stringify(people)],
-      );
-    },
+    forget: (people) =>
+      db.transaction(async (tx) => {
+        const theirs = JSON.stringify(people);
+        const sends = await tx.all<{ id: string }>(
+          'select distinct send_id as id from outgoing_send_people where contact_id in (select value from json_each(?))',
+          [theirs],
+        );
+        await tx.run('delete from outgoing_send_people where contact_id in (select value from json_each(?))', [theirs]);
+        // A mail to several still protects the others. The send goes with the last person it names.
+        await tx.run(
+          `delete from outgoing_sends where send_id in (select value from json_each(?))
+             and not exists (select 1 from outgoing_send_people p where p.send_id = outgoing_sends.send_id)`,
+          [JSON.stringify(sends.map((send) => send.id))],
+        );
+      }),
   };
 }

@@ -263,7 +263,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (fresh && api.send && api.draft && autonomy() === 'auto_screen' && ctx.mailbox.automatic) {
       const id = fresh;
       const sent = await ctx.mailbox.automatic(id, (expected, stillAllowed) =>
-        sendHeld(id, { expected, stillAllowed }),
+        sendHeld(id, { automatic: true }, { expected, stillAllowed }),
       );
       if (sent) ctx.resume(input.sessionId);
     }
@@ -337,9 +337,9 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
    * the approved text to the approved recipients and nothing new was heard in the thread. Every refusal
    * before the send is a `NotSentError`; an error from the send itself may come after the mail left.
    */
-  async function sendApproved(held: string, exact: HeldDraftContent, seenAt?: string): Promise<{ text: string }> {
+  async function sendApproved(held: string, exact: HeldDraftContent): Promise<{ text: string }> {
     try {
-      return await sendHeld(held, undefined, exact, seenAt);
+      return await sendHeld(held, {}, undefined, exact);
     } catch (error) {
       if (error instanceof SendUnknownError || error instanceof NotSentError) throw error;
       throw new NotSentError(error instanceof Error ? error.message : 'not sent');
@@ -348,10 +348,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
 
   async function sendHeld(
     held: string,
+    /** `seen`: what the operator had seen of the conversation when they approved it. */
+    how: { automatic?: boolean; seen?: string } = {},
     auto?: { expected: string; stillAllowed: () => Promise<boolean> },
     exact?: HeldDraftContent,
-    seenAt?: string,
-    automatic = auto !== undefined,
   ): Promise<{ text: string }> {
     if (!sendsOnApproval(autonomy())) throw new Error('This connection does not send mail; Cardea only drafts here');
     const { send, bytes } = api;
@@ -418,8 +418,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         text,
         to: { emails: recipients, own: address },
         replyId: held,
-        ...(automatic ? { automatic } : {}),
-        ...(seenAt === undefined ? {} : { seenAt }),
+        ...how,
       },
       (permit) => send(item.draft, { thread: item.thread, text, recipients, raw: mail.raw }, permit),
     );
@@ -642,7 +641,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     hold,
     poll,
     /** `automatic`: a setting sends it, nobody approved this text. */
-    sendHeld: (held: string, automatic = false) => sendHeld(held, undefined, undefined, undefined, automatic),
+    sendHeld: (held: string, how: { automatic?: boolean; seen?: string } = {}) => sendHeld(held, how),
     heldDraft,
     sendApproved,
     compose,

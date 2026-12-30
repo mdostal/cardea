@@ -14,25 +14,57 @@ export interface OutgoingTo {
   readonly own?: string;
 }
 
-export interface Outgoing {
-  readonly purpose: Exclude<Purpose, 'draft' | 'calendar'>;
+interface OutgoingLine {
   readonly channelId: string;
   /** The thread it goes into; empty for one that starts something. */
   readonly thread: string;
   readonly text: string;
   readonly to: OutgoingTo;
-  /** The held reply it is: its own row then says what was sent, and is written by the replies. */
-  readonly replyId?: string;
   /** The message heard that it answers. `part` names which part of the answer an `answer` is. */
   readonly answers?: { readonly ref: string; readonly part?: string };
   /** No person said yes to this one text. */
   readonly automatic?: boolean;
-  /** When the person who approved it last saw the conversation. */
-  readonly seenAt?: string;
   readonly sessionId?: string;
   /** The words for the record, where they may be kept. */
   readonly words?: string;
 }
+
+/**
+ * Up to where the conversation had been read when it was written. One of the two is always there, so that nobody can
+ * forget to say it: what came in later stops the message.
+ */
+type ReadUpTo =
+  | {
+      /** The held reply it is: judged by the message it answers. Its own row says what was sent, written by the replies. */
+      readonly replyId: string;
+      /** What the person who approved it had seen beyond that: the mark `replies.show` gave them. */
+      readonly seen?: string;
+      readonly seenAt?: undefined;
+    }
+  | {
+      /** For a message that is no held reply: when it was decided on. */
+      readonly seenAt: string;
+      readonly replyId?: undefined;
+      readonly seen?: undefined;
+    };
+
+/** What a running conversation, or the operator's own typing, needs none of. */
+type Unread = { readonly replyId?: undefined; readonly seen?: undefined; readonly seenAt?: undefined };
+
+export type LivePurpose = 'answer' | 'operator';
+export type WrittenPurpose = Exclude<Purpose, 'draft' | 'calendar' | LivePurpose>;
+
+export type Outgoing =
+  | (OutgoingLine & Unread & { readonly purpose: 'answer'; readonly answers: { ref: string; part?: string } })
+  | (OutgoingLine & Unread & { readonly purpose: 'operator' })
+  | (OutgoingLine & ReadUpTo & { readonly purpose: WrittenPurpose });
+
+/** A message as one channel gives it. */
+export type ChannelOutgoing = Outgoing extends infer One
+  ? One extends Outgoing
+    ? Omit<One, 'channelId'>
+    : never
+  : never;
 
 export interface OutgoingGate {
   /**
@@ -44,17 +76,14 @@ export interface OutgoingGate {
    * For a draft a person sends by hand later: written only when the record can be read. `note` says what already is
    * out without an answer.
    */
-  draft<T>(
-    message: Omit<Outgoing, 'purpose'>,
-    write: (permit: SendPermit) => Promise<T>,
-  ): Promise<{ value: T; note?: string }>;
+  draft<T>(message: OutgoingLine, write: (permit: SendPermit) => Promise<T>): Promise<{ value: T; note?: string }>;
 }
 
 /** The same gate for one channel. */
 export interface ChannelGate {
-  send<T>(message: Omit<Outgoing, 'channelId'>, deliver: (permit: SendPermit) => Promise<T>): Promise<T>;
+  send<T>(message: ChannelOutgoing, deliver: (permit: SendPermit) => Promise<T>): Promise<T>;
   draft<T>(
-    message: Omit<Outgoing, 'purpose' | 'channelId'>,
+    message: Omit<OutgoingLine, 'channelId'>,
     write: (permit: SendPermit) => Promise<T>,
   ): Promise<{ value: T; note?: string }>;
 }

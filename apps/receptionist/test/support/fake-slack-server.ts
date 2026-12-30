@@ -15,6 +15,8 @@ export async function fakeSlackServer() {
   const sockets = new Set<Socket>();
   let refuse: string | undefined;
   let seq = 0;
+  /** What the next posts get in place of an answer. */
+  const next: ('lost' | { retryAfter: number } | { status: number } | { error: string })[] = [];
 
   const app = Fastify();
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
@@ -26,7 +28,7 @@ export async function fakeSlackServer() {
     socket.on('message', (data) => void acks.push((JSON.parse(String(data)) as { envelope_id: string }).envelope_id));
     socket.send(JSON.stringify({ type: 'hello' }));
   });
-  app.post('/api/:method', async (req) => {
+  app.post('/api/:method', async (req, reply) => {
     const { method } = req.params as { method: string };
     calls.push({
       method,
@@ -36,6 +38,16 @@ export async function fakeSlackServer() {
     if (method === 'apps.connections.open') {
       if (refuse !== undefined) return { ok: false, error: refuse };
       return { ok: true, url: `${address.replace('http', 'ws')}/socket` };
+    }
+    const instead = method === 'chat.postMessage' ? next.shift() : undefined;
+    if (instead === 'lost') {
+      req.raw.socket.destroy();
+      return reply.hijack();
+    }
+    if (instead !== undefined) {
+      if ('error' in instead) return { ok: false, error: instead.error };
+      if ('status' in instead) return reply.status(instead.status).send('');
+      return reply.status(429).header('retry-after', String(instead.retryAfter)).send('');
     }
     return { ok: true, ts: `1700000000.${String(++seq).padStart(6, '0')}` };
   });
@@ -47,6 +59,8 @@ export async function fakeSlackServer() {
     acks,
     connections: () => calls.filter((call) => call.method === 'apps.connections.open').length,
     posted: () => calls.filter((call) => call.method === 'chat.postMessage'),
+    /** The next post is taken and its answer lost, or answered with this. */
+    answerPost: (...answers: typeof next) => void next.push(...answers),
     /** Refuses the next connections with this error, or accepts them again. */
     refuse(error?: string) {
       refuse = error;

@@ -27,7 +27,14 @@ const toRow = (send: OutgoingSend) => ({
   at: send.at,
 });
 
-async function withFile<T>(ctx: OperationContext, slug: Slug, fn: (store: ReceptionistStore) => Promise<T>) {
+const noSuchSend = (slug: string, id: string) =>
+  `There is no message ${id} whose end is unknown. See cardea outgoing list ${slug}.`;
+
+async function withFile<T>(
+  ctx: Pick<OperationContext, 'home'>,
+  slug: Slug,
+  fn: (store: ReceptionistStore) => Promise<T>,
+) {
   const file = await openReceptionistFile(ctx.home, slug);
   try {
     return await fn(file.store);
@@ -62,20 +69,27 @@ const settleOutput = z.strictObject({ send: row, left: z.enum(['yes', 'no']) });
 export const outgoingSettleOperation: Operation<typeof settleInput, typeof settleOutput> = {
   name: 'outgoing.settle',
   description:
-    'Say what became of a message or call whose end nobody knows, after you looked in the service itself. It sends nothing: with no, a held reply waits for your approval again.',
+    'Say what became of a message or call whose end nobody knows, after you looked in the service itself. It sends nothing: with no, a held reply waits for your approval again; over the API that answer waits for a person to approve it.',
   input: settleInput,
   output: settleOutput,
   surfaces: { cli: true, api: true, mcp: false },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
+  // "It did not" clears the way for a second message, so a client with a token only asks (D41). The person at the
+  // terminal or signed in at the browser has looked and says it at once (`browserDecides`).
+  approvalRequiredWhen: ({ left }) => left === 'no',
+  approvalRequiredWhenLabel: 'left=no: it did not go out, so it may be sent again',
+  approvalSummary: ({ slug, id, left }) =>
+    `Say that message ${id} of ${slug} ${left === 'no' ? 'did not go out, so it may be sent again' : 'went out'}`,
+  precheck: ({ home }, { slug, id }) =>
+    withFile({ home }, slug, async (store) =>
+      (await unknownSends(store)).some((send) => send.sendId === id) ? undefined : noSuchSend(slug, id),
+    ),
   handler: (ctx, { slug, id, left }) =>
     withFile(ctx, slug, async (store) => {
       const send = await settleSend(store, id, left === 'yes');
-      if (send === undefined)
-        throw new RefusedOperationError(
-          `There is no message ${id} whose end is unknown. See cardea outgoing list ${slug}.`,
-        );
+      if (send === undefined) throw new RefusedOperationError(noSuchSend(slug, id));
       return { send: toRow(send), left };
     }),
 };

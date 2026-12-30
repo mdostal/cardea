@@ -22,7 +22,13 @@ cross_cutting:
   action: Everything read from a conversation is data; the checks run in code on the finished text.
 proof:
 - apps/receptionist/test/outgoing/gate.test.ts
+- apps/receptionist/test/outgoing/seen.test.ts
 - apps/receptionist/test/replies/stopped.test.ts
+- apps/receptionist/test/data-handling/forget-everywhere.test.ts
+- apps/receptionist/test/control/outgoing-settle.test.ts
+- apps/receptionist/test/store/migration-0043.test.ts
+- apps/receptionist/test/adapters/channel/slack/real-client.test.ts
+- apps/receptionist/test/adapters/channel/discord/real-client.test.ts
 - apps/receptionist/test/boundary/outgoing-gate.test.ts
 - apps/receptionist/test/conformance/message-channel.test.ts
 - apps/receptionist/test/conformance/booking.test.ts

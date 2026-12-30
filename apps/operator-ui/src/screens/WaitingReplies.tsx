@@ -29,6 +29,8 @@ interface Detail {
   reply: HeldReplyRow;
   conversation: HeldReplyConversationLine[];
   untrusted: Untrusted;
+  newer: { channel: string; at: string }[];
+  seen: string | null;
 }
 
 /** No page shows a reply longer than an answer carries yet (PANT-3649); the terminal shows it whole. */
@@ -40,6 +42,8 @@ export function WaitingReplies() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [draftEdit, setDraftEdit] = useState('');
+  /** Counts up to read the open reply again: they may have written meanwhile. */
+  const [reads, setReads] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -80,6 +84,7 @@ export function WaitingReplies() {
     void reload(slug);
   }, [slug, reload]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reads` asks for the same reply once more.
   useEffect(() => {
     if (!slug || !selectedId) {
       setDetail(null);
@@ -94,8 +99,12 @@ export function WaitingReplies() {
           reply: res.data.reply,
           conversation: res.data.conversation,
           untrusted: res.untrusted,
+          newer: res.data.newer ?? [],
+          seen: res.data.seen ?? null,
         });
         const draft = replyText(res.untrusted);
+        // Read again after a refusal: what was typed and why it was refused stay.
+        if (reads > 0) return;
         setDraftEdit(draft?.truncated ? '' : (draft?.text ?? ''));
         setNotice(draft?.truncated ? TOO_LONG_HERE : null);
       } catch {
@@ -105,7 +114,7 @@ export function WaitingReplies() {
     return () => {
       cancelled = true;
     };
-  }, [slug, selectedId, client]);
+  }, [slug, selectedId, client, reads]);
 
   if (!slug) {
     return (
@@ -142,6 +151,8 @@ export function WaitingReplies() {
         slug,
         id: detail.reply.id,
         ...(changed && draftEdit.trim() ? { text: draftEdit.trim() } : {}),
+        // The page showed what they wrote since, so approving it here says it was seen.
+        ...(detail.seen === null ? {} : { seen: detail.seen }),
       });
       if (res.kind === 'done') {
         setNotice('Reply sent.');
@@ -152,6 +163,7 @@ export function WaitingReplies() {
     } catch (error) {
       // Refused: the reason is on the reply, which is read again.
       setNotice(error instanceof Error && error.message !== '' ? error.message : 'Could not send reply.');
+      setReads((n) => n + 1);
       await reload(slug);
     } finally {
       setBusy(false);
@@ -266,7 +278,14 @@ export function WaitingReplies() {
           <ul className="record-list" aria-label="Held replies list">
             {loaded.replies.map((item) => (
               <li key={item.id} className={selectedId === item.id ? 'record-item selected' : 'record-item'}>
-                <button type="button" className="record-link" onClick={() => setSelectedId(item.id)}>
+                <button
+                  type="button"
+                  className="record-link"
+                  onClick={() => {
+                    setReads(0);
+                    setSelectedId(item.id);
+                  }}
+                >
                   <span className="record-title">{channelName({ channel_id: item.channel_id, path: null })}</span>
                   <span className="record-meta">{when(item.created_at)}</span>
                   <span className="record-preview">{item.edited_text ?? item.draft_text}</span>
@@ -280,6 +299,16 @@ export function WaitingReplies() {
               <h2>Reply on {channelName({ channel_id: detail.reply.channel_id, path: null })}</h2>
               <p className="muted">Expires {when(detail.reply.expires_at)}</p>
               {detail.reply.stop_reason && <StatusLine tone="warn">{detail.reply.stop_reason}</StatusLine>}
+              {detail.newer.length > 0 && (
+                <StatusLine tone="warn">
+                  They wrote again after this was written:{' '}
+                  {detail.newer
+                    .slice(0, 3)
+                    .map(({ channel, at }) => `${channelName({ channel_id: channel, path: null })}, ${when(at)}`)
+                    .join('; ')}
+                  . Read it before you send this.
+                </StatusLine>
+              )}
               <details className="technical">
                 <summary>Technical details</summary>
                 <p className="small muted">

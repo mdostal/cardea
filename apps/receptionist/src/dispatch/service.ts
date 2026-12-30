@@ -415,6 +415,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
     if (may !== 'claimed') return may;
     const { dial } = deps;
     if (!dial || !phone) throw new Error('Missing call driver or line');
+    const given = await getDispatch(store, item.dispatchId);
+    if (!given) return 'waiting';
     let asked = false;
     let taken = 'waiting' as Awaited<ReturnType<typeof ready>>;
     let thread: string | undefined;
@@ -426,6 +428,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
           thread: '',
           text: CALL_TEXT,
           to: { phones: [item.address] },
+          // Decided when the list was given: whoever wrote or called since is not called on top of it.
+          seenAt: given.createdAt,
         },
         async (permit) => {
           asked = true;

@@ -58,8 +58,10 @@ async function idlePeople(
       `select max(at) as at from (
          select max(ended_at) as at from calls where contact_id in (select value from json_each(?))
          union all select max(created_at) from messages where contact_id in (select value from json_each(?))
-         union all select max(created_at) from booking_requests where contact_id in (select value from json_each(?)))`,
-      [JSON.stringify(contactIds), JSON.stringify(contactIds), JSON.stringify(contactIds)],
+         union all select max(created_at) from booking_requests where contact_id in (select value from json_each(?))
+         union all select max(at) from message_record where contact_id in (select value from json_each(?))
+         union all select max(updated_at) from held_replies where contact_id in (select value from json_each(?)))`,
+      Array.from({ length: 5 }, () => JSON.stringify(contactIds)),
     );
     const heard = [node.created_at, last?.at ?? '', ...contactIds.map((id) => read.lastInteraction.get(id) ?? '')];
     if (heard.some((at) => at >= cutoff)) continue;
@@ -117,7 +119,7 @@ export async function sweep(
   }
   const leaving = new Set<string>();
   for (const person of people) {
-    const counts = await countPerson(db, person);
+    const counts = await countPerson(db, scope.salt, person);
     report.contacts.people += 1;
     report.contacts.calls += counts.calls;
     report.contacts.messages += counts.messages;

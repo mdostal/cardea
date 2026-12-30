@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/index.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
+import { NotSentError } from '../../../../src/contracts/send-approvals.js';
 import { fakeDiscordBotToken } from '../../../support/fake-discord.js';
 import { BOT_ID, fakeDiscordServer } from '../../../support/fake-discord-server.js';
 import { post } from '../../../support/permits.js';
@@ -187,5 +188,28 @@ describe('channel.discord over a real connection', () => {
     await r.waiting(1);
     expect(r.discord.heartbeats().length).toBeGreaterThan(0);
     expect(r.status()).toBe('reconnecting');
+  });
+
+  it('a refusal by its status is surely not sent; a failure of Discord’s own is not known', async () => {
+    const r = await listening();
+    await r.running();
+    const sending = () => post(r.parts, { id: DM }, 'Anyone?').catch((error: Error) => error);
+    for (const [status, body] of [
+      [403, { message: 'Cannot send messages to this user', code: 50007 }],
+      [400, { message: 'Invalid Form Body', code: 50035 }],
+      [429, { message: 'rate limited', retry_after: 900 }],
+    ] as const) {
+      r.discord.answerOnce(status, body);
+      expect(await sending(), String(status)).toBeInstanceOf(NotSentError);
+    }
+    for (const status of [500, 502, 408]) {
+      r.discord.answerOnce(status, { message: 'Internal' });
+      expect(await sending(), String(status)).not.toBeInstanceOf(NotSentError);
+    }
+    // The conversation could not be opened: nothing was posted, whatever the reason.
+    r.discord.answerOnce(404, { message: 'Unknown Channel', code: 10003 });
+    r.discord.answerOnce(500, { message: 'Internal' });
+    expect(await sending()).toBeInstanceOf(NotSentError);
+    expect(r.discord.posted()).toHaveLength(7);
   });
 });

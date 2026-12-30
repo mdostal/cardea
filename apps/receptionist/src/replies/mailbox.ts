@@ -12,6 +12,7 @@ import {
   recordSentReply,
   settleFailedSend,
 } from './store.js';
+import { tidyReply } from './tidy.js';
 import { maySend } from './trust.js';
 
 export function mailboxReplies(store: Store, channelId: string, expireDays: number) {
@@ -26,6 +27,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         draftText: input.text,
         expireDays,
         stopReason: input.stopped,
+        keepWords: input.keep,
       });
       if (!held.ok) {
         // A restart may follow the insert but precede the mailbox checkpoint.
@@ -56,7 +58,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         await settleFailedSend(store, id, error);
         return error instanceof SendUnknownError;
       }
-      await markHeldReplySent(store, id, sent.text, new Date(), true);
+      await markHeldReplySent(store, id, sent.text, new Date(), { automatic: true });
       return true;
     },
     async finish(id: string, sent: boolean, text?: string) {
@@ -71,6 +73,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
           sent ? [text ?? null, now, now, channelId, id] : [now, now, channelId, id],
         );
         if (sent && changes > 0) await recordSentReply(tx, salt, id);
+        if (changes > 0) await tidyReply(tx, salt, id);
       });
     },
   };

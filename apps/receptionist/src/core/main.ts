@@ -672,8 +672,13 @@ export function instanceServices(
       },
       mailConnections: storedMailConnections,
       // An approved reply is sent by the running service, which has the connections (PANT-2940, s46-gate).
-      async forward(home, slug, id, text) {
-        const input = { slug, id, ...(text === undefined ? {} : { text }) };
+      async forward(home, slug, id, text, seen) {
+        const input = {
+          slug,
+          id,
+          ...(text === undefined ? {} : { text }),
+          ...(seen === undefined ? {} : { seen }),
+        };
         const answer = await askService(home, 'replies.approve', input, SEND_ANSWER_MS);
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
@@ -1012,6 +1017,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               draftText: draft.text,
               expireDays: repliesExpireDaysOf(document),
               stopReason: draft.stopped,
+              keepWords: draft.keep,
             });
             if (!held.ok) throw new Error(held.reason);
           },
@@ -1089,20 +1095,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
   });
   const runningReplies = createRepliesService({
-    deliver: async (slug, reply, text, automatic) => {
+    deliver: async (slug, reply, text, how) => {
       const instance = connected?.get(slug)?.instance(reply.channelId);
       if (instance?.sendReply === undefined) {
         throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
       }
-      await instance.sendReply(approvedReply(reply, text, automatic ? { automatic } : {}));
+      await instance.sendReply(approvedReply(reply, text, how));
     },
     mailConnections: storedMailConnections,
-    sendHeld: async (slug, reply, automatic) => {
+    sendHeld: async (slug, reply, how) => {
       const instance = connected?.get(slug)?.instance(reply.channelId);
       if (instance?.sendHeld === undefined) {
         throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
       }
-      return instance.sendHeld(reply.id, automatic);
+      return instance.sendHeld(reply.id, how);
     },
     resume: (slug, channelId, sessionId) => {
       connected?.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);

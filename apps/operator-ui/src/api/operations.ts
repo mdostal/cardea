@@ -2549,9 +2549,19 @@ export interface Operations {
   };
   'replies.show': {
     input: { slug: string; id: string };
-    output: { reply: HeldReplyRow; conversation: HeldReplyConversationLine[] };
+    output: {
+      reply: HeldReplyRow;
+      conversation: HeldReplyConversationLine[];
+      /** What they wrote after the reply was written, on any channel, newest first. */
+      newer?: { channel: string; at: string }[];
+      /** Handed to `replies.approve`: the person has seen all of it. */
+      seen?: string | null;
+    };
   };
-  'replies.approve': { input: { slug: string; id: string; text?: string }; output: { reply: HeldReplyRow } };
+  'replies.approve': {
+    input: { slug: string; id: string; text?: string; seen?: string };
+    output: { reply: HeldReplyRow };
+  };
   'replies.edit': { input: { slug: string; id: string; text: string }; output: { reply: HeldReplyRow } };
   'replies.drop': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'outgoing.list': { input: { slug: string }; output: { sends: UnknownSend[] } };

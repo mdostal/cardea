@@ -28,6 +28,9 @@ const METHODS = new Set([
 /** What a service is asked with, spelled in the code. */
 const REQUESTS = new Set(['drafts/send', 'messages/send', 'sendMessage', 'Call/', 'Message/', 'Messages.json']);
 
+/** What takes a permit without sending: spending it, and the check's own list of them. */
+const SPENDS = new Set(['handOver', 'get', 'set']);
+
 /** Who may, and why. */
 const ALLOWED: Record<string, string> = {
   // The check itself.
@@ -54,6 +57,15 @@ const ALLOWED: Record<string, string> = {
   'operations/ops/booking.ts reschedule': 'the booking service, which goes through calendarWrite',
   'adapters/numbers/plivo/adapter.ts "Call/"': 'the dial itself; its callers are listed here',
   'core/main.ts dial': 'a dispatched call, after the permit is spent',
+  'adapters/channel/gmail/channel.ts create(permit)': 'a draft in the mailbox, inside the check',
+  'adapters/channel/gmail/channel.ts draft(permit)': 'a draft in the mailbox, inside the check',
+  'adapters/channel/gmail/channel.ts send(permit)': 'inside the check',
+  'adapters/channel/phone-twilio/meeting-dial.ts calls.create':
+    'the phone line of a meeting it was invited to, not a person',
+  'booking/service.ts cancel(permit)': 'inside calendarWrite',
+  'booking/service.ts move(permit)': 'inside calendarWrite',
+  'booking/session.ts send(permit)': 'a booking link the caller asked for, inside calendarWrite',
+  'outgoing/calendar.ts call(permit)': 'the one door to the calendar service',
   // Asking a channel to send through its check.
   'core/human-review.ts sendApproved': 'the channel sends it through the check',
   'core/human-review.ts sendReply': 'the channel sends it through the check',
@@ -62,6 +74,14 @@ const ALLOWED: Record<string, string> = {
   'core/main.ts compose': 'a draft; the channel asks the check',
   'dispatch/drivers.ts compose': 'a draft; the channel asks the check',
   'replies/service.ts deliver': 'to sendReply in core/main.ts',
+  'adapters/channel/gmail/channel.ts { compose }': 'reads the settings of the connection',
+  'adapters/channel/imap/descriptor.ts { compose }': 'takes it out: this channel only drafts',
+  'adapters/channel/imap/descriptor.ts { sendHeld }': 'takes it out: this channel only drafts',
+  'adapters/channel/imap/descriptor.ts { toSelf }': 'takes it out: this channel only drafts',
+  'adapters/contacts-sink/gigradar.ts { book }': 'the word book of a contact book, no calendar',
+  'dispatch/service.ts { dial }': 'handed to core/main.ts, inside the check',
+  'replies/service.ts { sendHeld }': 'the channel sends it through the check',
+  'recording/plivo-recorder.ts "Call/"': 'starts and stops the recording of a running call',
   // To the operator alone.
   'brief/daily.ts toSelf': "the daily brief, to the mailbox's own address",
   'core/main.ts deliver': "a meeting note to the operator's own Slack",
@@ -80,18 +100,72 @@ const ALLOWED: Record<string, string> = {
   'desk/intake.ts deliver': "a pasted message handed to a receptionist's own drafts",
 };
 
+const named = (node: ts.Node | undefined): string | undefined =>
+  node !== undefined && (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) ? node.text : undefined;
+
+/** `x.name` or `x['name']`. */
+const member = (node: ts.Node): string | undefined =>
+  ts.isPropertyAccessExpression(node)
+    ? node.name.text
+    : ts.isElementAccessExpression(node)
+      ? named(node.argumentExpression)
+      : undefined;
+
+/**
+ * Reads the code as written. It follows a function that is imported or exported under another name, a namespace import,
+ * a method taken out of its object (`const { deliver } = channel`), a path put together in a template, and a carrier's
+ * own library (`calls.create`). A call that hands on a `permit` is listed whatever it is called (`send`, `cancel`).
+ *
+ * It does not follow: a method name that is worked out while running (`channel[name]()`); an object handed to a library
+ * that sends by itself; a sending service whose request looks like none of `REQUESTS`; a second name given to a
+ * function or method in the same file (`const go = mintPermit`, though the first name is then found there); code outside
+ * `src`. For the first three the sending functions refuse without a permit, which the conformance suites prove of
+ * every registered adapter, so what is left open is an adapter that is not registered.
+ */
 function waysOut(src: string): string[] {
   const found = new Set<string>();
   for (const path of listSourceFiles(src)) {
     const file = relative(src, path).split('\\').join('/');
+    /** What a function of the list is called in this file. */
+    const local = new Map([...FUNCTIONS].map((name) => [name, name]));
+    const text = (value: string) => {
+      for (const request of REQUESTS)
+        if (value === request || value.startsWith(request) || value.endsWith(`/${request}`))
+          found.add(`${file} "${request}"`);
+    };
     const visit = (node: ts.Node): void => {
+      if (ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) {
+        const original = named(node.propertyName);
+        if (original !== undefined && FUNCTIONS.has(original)) {
+          if (ts.isImportSpecifier(node)) local.set(node.name.text, original);
+          else found.add(`${file} ${original} under another name`);
+        }
+        return;
+      }
+      if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        const taken = named(node.propertyName ?? node.name);
+        if (taken !== undefined && (METHODS.has(taken) || FUNCTIONS.has(taken))) found.add(`${file} { ${taken} }`);
+      }
       if (ts.isCallExpression(node)) {
         const { expression } = node;
-        if (ts.isIdentifier(expression) && FUNCTIONS.has(expression.text)) found.add(`${file} ${expression.text}`);
-        if (ts.isPropertyAccessExpression(expression) && METHODS.has(expression.name.text))
-          found.add(`${file} ${expression.name.text}`);
+        const name = ts.isIdentifier(expression) ? local.get(expression.text) : member(expression);
+        if (name !== undefined && (FUNCTIONS.has(name) || (!ts.isIdentifier(expression) && METHODS.has(name))))
+          found.add(`${file} ${name}`);
+        if (name === 'create' && !ts.isIdentifier(expression)) {
+          const of = member((expression as ts.PropertyAccessExpression).expression);
+          if (of === 'calls' || of === 'messages') found.add(`${file} ${of}.create`);
+        }
+        const called = ts.isIdentifier(expression) ? expression.text : (name ?? '');
+        if (
+          !SPENDS.has(called) &&
+          !METHODS.has(called) &&
+          node.arguments.some((given) => named(given) === 'permit' || member(given) === 'permit')
+        )
+          found.add(`${file} ${called}(permit)`);
       }
-      if (ts.isStringLiteralLike(node) && REQUESTS.has(node.text)) found.add(`${file} "${node.text}"`);
+      if (ts.isStringLiteralLike(node)) text(node.text);
+      if (ts.isTemplateExpression(node))
+        for (const part of [node.head, ...node.templateSpans.map((s) => s.literal)]) text(part.text);
       ts.forEachChild(node, visit);
     };
     visit(parseFile(path));
@@ -117,6 +191,15 @@ describe('the ways out of Cardea', () => {
       'plugins/mine.ts':
         "import { mintPermit } from '../outgoing/permit.js';\nexport const free = mintPermit({} as never);\n",
       'plugins/raw.ts': "export const url = (id: string) => ['bot', id, 'sendMessage'].join('/');\n",
+      'plugins/alias.ts':
+        "import { mintPermit as pass } from '../outgoing/permit.js';\nexport const free = pass({} as never);\n",
+      'plugins/space.ts':
+        "import * as permits from '../outgoing/permit.js';\nexport const free = permits.mintPermit({} as never);\n",
+      'plugins/again.ts': "export { mintPermit as pass } from '../outgoing/permit.js';\n",
+      'plugins/taken.ts': "export const nudge = ({ deliver: go }: any) => go({ id: 'D1' }, 'Hello?');\n",
+      'plugins/path.ts': 'export const url = (id: string) => `https://api.example/bot${id}/sendMessage`;\n',
+      'plugins/dial.ts': "export const ring = (sdk: any) => sdk.calls.create({ to: '1' });\n",
+      'plugins/link.ts': "export const link = (sender: any, permit: any) => sender['send']({ to: 'a' }, permit);\n",
     };
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(src, path)), { recursive: true });
@@ -124,8 +207,15 @@ describe('the ways out of Cardea', () => {
     }
     expect(waysOut(src)).toEqual([
       'core/nudge.ts deliver',
+      'plugins/again.ts mintPermit under another name',
+      'plugins/alias.ts mintPermit',
+      'plugins/dial.ts calls.create',
+      'plugins/link.ts send(permit)',
       'plugins/mine.ts mintPermit',
+      'plugins/path.ts "sendMessage"',
       'plugins/raw.ts "sendMessage"',
+      'plugins/space.ts mintPermit',
+      'plugins/taken.ts { deliver }',
     ]);
   });
 });

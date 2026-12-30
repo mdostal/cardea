@@ -266,7 +266,12 @@ describe('notes with a summary, decisions and action items (PANT-3658)', () => {
     await t.tick('call-1', 0);
     expect(await t.store.all('select call_id from call_action_items')).toHaveLength(4);
     await t.store.transaction((tx) =>
-      deletePerson(tx, { contactIds: [CONTACT], nodeIds: [], localNodeIds: [], organisers: [] }, async () => undefined),
+      deletePerson(
+        tx,
+        'salt-for-the-test',
+        { contactIds: [CONTACT], nodeIds: [], localNodeIds: [], organisers: [] },
+        async () => undefined,
+      ),
     );
     expect(await t.store.all('select * from call_action_items')).toEqual([]);
   });

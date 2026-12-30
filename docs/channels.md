@@ -186,9 +186,11 @@ Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Wai
 Every message to somebody outside passes one check, whoever asks for it: a command, the API, the page, a follow-up or a call from a list. It reads what was last said between you and that person on every channel, by all your receptionists.
 
 - **Our last message has no answer yet:** the new one is not sent. The answer names that message, its channel and its day, and the reply stays in Waiting replies with this reason. It can be sent when they have answered. A yes that lets it go anyway is planned (PANT-4340); until then you can send it yourself from your mailbox or app.
-- **They wrote again** after you approved or while it was being sent: it is not sent. Read the new message first.
+- **They wrote again** after the reply was written, on any channel, or while it was being sent: it is not sent. Read the new message, then approve it again. The Waiting replies page shows when they wrote and notes what you saw; in a terminal, `cardea replies show` prints a mark for `cardea replies approve studio <reply-id> --seen <mark>`.
 - **Something cannot be read:** nothing is sent, and the reason names what could not be read.
 - **Two messages to one person at the same moment:** one leaves. An answer in a running chat waits up to 20 seconds for the other, then it is held.
+
+A receptionist that is blocked, or whose file is damaged, counts as one that cannot be read. A live answer looks only at the receptionist's own file.
 
 What you type yourself is never stopped, nor are bookings, moves and cancellations. Messages to you alone (notices, the daily brief, your own phones) do not pass this check.
 
@@ -198,6 +200,8 @@ If the service never says whether a message went out, or Cardea stops at that mo
 cardea outgoing list studio
 cardea outgoing settle studio <id> --left no    # it did not go out: a held reply waits for you again
 ```
+
+Over the API, `--left no` only creates an approval for you, because it lets a second message go out.
 
 Commands that send go to the running service, which has the connections. When it is not running they say so and send nothing.
 

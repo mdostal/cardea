@@ -10,6 +10,7 @@ import { NotSentError } from '../../src/contracts/send-approvals.js';
 import { calendarWrite } from '../../src/outgoing/calendar.js';
 import { ANSWER_WAIT_MS, createGate, type GateDeps } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
+import { seenMark } from '../../src/outgoing/newer.js';
 import { calendarText, handOver } from '../../src/outgoing/permit.js';
 import { addressIds, recordHeard, recordOf } from '../../src/outgoing/record.js';
 import { recoverSends, settleSend, unknownSends } from '../../src/outgoing/settle.js';
@@ -25,6 +26,19 @@ import { onCleanup, receptionistDbPath } from '../store/fixtures.js';
 const MAIL = 'riley@example.com';
 const START = Date.parse('2026-03-02T10:00:00.000Z'); // a Monday
 
+/** A message with whatever a test says of it; what the types would refuse is among it on purpose. */
+type Loose = {
+  [K in 'purpose' | 'channelId' | 'thread' | 'text' | 'to']?: Outgoing[K];
+} & {
+  answers?: { ref: string; part?: string };
+  replyId?: string;
+  seen?: string;
+  seenAt?: string | undefined;
+  automatic?: boolean;
+  sessionId?: string;
+  words?: string;
+};
+
 async function rig() {
   const f = await homeWith(['studio', 'sales']);
   const store = await f.stores.get(f.slugs.studio as Slug);
@@ -36,14 +50,16 @@ async function rig() {
   const left: string[] = [];
   const gate = (of: ReceptionistStore = store, more: Partial<GateDeps> = {}) =>
     createGate(of, { salt, now: () => time.now, wait: async () => {}, tell: (text) => void told.push(text), ...more });
-  const message = (more: Partial<Outgoing> = {}): Outgoing => ({
-    purpose: 'reply',
-    channelId: 'channel.slack',
-    thread: 'D1',
-    text: 'Tuesday works.',
-    to: { emails: [MAIL] },
-    ...more,
-  });
+  const message = (more: Loose = {}): Outgoing =>
+    ({
+      purpose: 'reply',
+      channelId: 'channel.slack',
+      thread: 'D1',
+      text: 'Tuesday works.',
+      to: { emails: [MAIL] },
+      ...(more.replyId === undefined ? { seenAt: new Date(time.now).toISOString() } : {}),
+      ...more,
+    }) as Outgoing;
   const posting =
     (of: Outgoing, then: () => void | Promise<void> = () => {}) =>
     async (permit: Parameters<typeof handOver>[0]) => {
@@ -51,7 +67,7 @@ async function rig() {
       left.push(of.text);
       await then();
     };
-  const send = (more: Partial<Outgoing> = {}, on = gate(), then?: () => void | Promise<void>) => {
+  const send = (more: Loose = {}, on = gate(), then?: () => void | Promise<void>) => {
     const of = message(more);
     return on.send(of, posting(of, then));
   };
@@ -133,6 +149,33 @@ describe('our last message has no answer', () => {
   });
 });
 
+describe('a receptionist that is blocked', () => {
+  it.each([
+    ['open_failed', /^Not sent: the record of sales could not be read/],
+    // Its file is readable, and it may have written to this person.
+    ['moved_away', /another of your assistants wrote to this person/],
+    // Its setup never ended: it has spoken to nobody.
+    ['setup_incomplete', /^it left$/],
+  ])('%s', async (lastError, expected) => {
+    const r = await rig();
+    if (lastError === 'moved_away') await r.send({ purpose: 'first' }, r.gate(r.other));
+    await r.registry.setReceptionistState(r.other.receptionistId, 'blocked', lastError);
+    expect(await why(r.send())).toMatch(expected);
+  });
+
+  it('stops no live answer and not the operator’s own typing: they need the receptionist’s own file only', async () => {
+    const r = await rig();
+    await r.heard('m1');
+    await r.registry.setReceptionistState(r.other.receptionistId, 'blocked', 'open_failed');
+    await r.stores.close(r.other.slug);
+    writeFileSync(receptionistDbPath(r.home, 'sales'), 'not a database');
+    await r.send({ purpose: 'answer', answers: { ref: 'm1' } });
+    await r.send({ purpose: 'operator', text: 'It is me.' });
+    expect(r.left).toEqual(['Tuesday works.', 'It is me.']);
+    expect(await why(r.send())).toMatch(/^Not sent: the record of sales could not be read/);
+  });
+});
+
 describe('two sends at the same moment', () => {
   it.each(['one receptionist', 'two receptionists'])('one leaves and the other is held: %s', async (who) => {
     const r = await rig();
@@ -161,7 +204,7 @@ describe('two sends at the same moment', () => {
       return slow;
     });
     await inHand;
-    const answer: Partial<Outgoing> = { purpose: 'answer', text: 'B', answers: { ref: 'm1' } };
+    const answer: Loose = { purpose: 'answer', text: 'B', answers: { ref: 'm1' } };
     let waited = 0;
     const held = r.send(
       answer,
@@ -202,6 +245,17 @@ describe('two sends at the same moment', () => {
     await r.send();
     expect(r.left).toHaveLength(1);
   });
+});
+
+it('what another assistant heard after the reply was written stops it too', async () => {
+  const r = await rig();
+  await r.heard('m1');
+  const { id } = await sending(r, () => {});
+  await r.heard('m2', 'D1', r.other);
+  expect(await why(r.send({ replyId: id }))).toMatch(/a new message came in from this person on channel\.slack/);
+  const files = [r.store, r.other].map((db) => ({ receptionistId: db.receptionistId, db }));
+  await r.send({ replyId: id, seen: await seenMark(files, r.salt) });
+  expect(r.left).toEqual(['Tuesday works.']);
 });
 
 describe('one message heard', () => {
@@ -390,6 +444,91 @@ describe('nobody can say whether it went out', () => {
   });
 });
 
+describe('a stop while a reply approved in Human Review is sent', () => {
+  const restart = (r: Awaited<ReturnType<typeof rig>>) =>
+    recoverSends(
+      r.home,
+      r.registry.outgoing,
+      [r.slugs.studio as Slug],
+      () => r.time.now,
+      (_slug, error) => {
+        throw error;
+      },
+    );
+  const used = (r: Awaited<ReturnType<typeof rig>>, id: string, more = '') =>
+    r.store.run(`update held_replies set review_state = 'used', review_request_id = 'req-1'${more} where id = ?`, [id]);
+  const claimed = async (r: Awaited<ReturnType<typeof rig>>, id: string, handed: boolean) => {
+    const people = [r.id];
+    const send = { sendId: 'snd_crash', receptionistId: r.store.receptionistId, channelId: 'channel.slack' };
+    await r.registry.outgoing.claim(
+      { ...send, purpose: 'reply', messageRef: id, people, maybe: people, alone: true },
+      r.time.now,
+    );
+    if (handed) await r.registry.outgoing.hand('snd_crash', r.time.now);
+  };
+
+  it.each(['no', 'yes'] as const)('handed over: the operator says %s', async (left) => {
+    const r = await rig();
+    await r.heard('m1');
+    const { id } = await sending(r, () => {});
+    await used(r, id);
+    await claimed(r, id, true);
+    await restart(r);
+    expect(await getHeldReply(r.store, id)).toMatchObject({
+      state: 'sent',
+      sendUnknown: true,
+      reviewState: 'done',
+      reviewOutcome: 'unknown',
+    });
+    expect(await unknownSends(r.store)).toHaveLength(1);
+    await settleSend(r.store, 'snd_crash', left === 'yes', r.time.now);
+    expect(await getHeldReply(r.store, id)).toMatchObject(
+      left === 'yes'
+        ? { state: 'sent', sendUnknown: false, reviewOutcome: 'sent' }
+        : { state: 'held', reviewState: null, reviewOutcome: null },
+    );
+  });
+
+  it('not handed over: it waits again and is asked for anew', async () => {
+    const r = await rig();
+    await r.heard('m1');
+    const { id } = await sending(r, () => {});
+    await used(r, id);
+    await claimed(r, id, false);
+    await restart(r);
+    expect(await getHeldReply(r.store, id)).toMatchObject({
+      state: 'held',
+      reviewState: null,
+      stopReason: expect.stringMatching(/^Not sent: Cardea stopped/),
+    });
+    expect(await claimHeldReplyForSend(r.store, id)).toMatchObject({ ok: true });
+  });
+
+  it('stopped between the approval and the claim: it waits again', async () => {
+    const r = await rig();
+    await r.heard('m1');
+    const { id } = await sending(r, () => {});
+    await used(r, id, ", state = 'held'");
+    await restart(r);
+    expect(await getHeldReply(r.store, id)).toMatchObject({ state: 'held', reviewState: null });
+  });
+
+  it.each(['yes', 'no'] as const)('one stuck since before this version may have gone out: %s', async (left) => {
+    const r = await rig();
+    await r.heard('m1');
+    const { id } = await sending(r, () => {});
+    await used(r, id, ', record_seq = null');
+    await restart(r);
+    const [send] = await unknownSends(r.store);
+    expect(send).toMatchObject({ messageRef: id, state: 'unknown' });
+    expect(await why(r.send({ text: 'Again' }))).toMatch(/has no answer yet/);
+    await restart(r);
+    expect(await unknownSends(r.store)).toHaveLength(1);
+    await settleSend(r.store, send?.sendId ?? '', left === 'yes', r.time.now);
+    expect((await getHeldReply(r.store, id))?.state).toBe(left === 'yes' ? 'sent' : 'held');
+  });
+});
+
 describe('the calendar', () => {
   it('books, moves and cancels whatever is open, on record, and is no message without an answer', async () => {
     const r = await rig();
@@ -455,4 +594,18 @@ it('is listed and settled by a command, and an erased person is gone from it', a
   await r.send();
   await r.registry.outgoing.forget([r.id]);
   expect(await r.registry.outgoing.leftTo([r.id])).toEqual([]);
+});
+
+it('erasing one person keeps a mail to several for the others', async () => {
+  const r = await rig();
+  const both = { emails: [MAIL, 'quinn@example.com'] };
+  await r.send({ purpose: 'first', to: both });
+  const quinn = addressIds(r.salt, { email: 'quinn@example.com' });
+  await r.registry.outgoing.forget([...addressIds(r.salt, { email: MAIL })]);
+  expect(await r.registry.outgoing.leftTo([r.id])).toEqual([]);
+  expect(await r.registry.outgoing.leftTo(quinn)).toHaveLength(1);
+  await r.registry.outgoing.forget(quinn);
+  const db = await openStoreForReading(join(r.home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
+  onCleanup(() => db.close());
+  expect(await db.all('select * from outgoing_sends')).toEqual([]);
 });

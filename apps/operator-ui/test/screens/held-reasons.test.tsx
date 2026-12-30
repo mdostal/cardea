@@ -25,7 +25,7 @@ const reply = {
 };
 const text = { source: 'assistant', truncated: false, text: 'Tuesday works.' };
 
-function open(sends: object[] = []) {
+function open(sends: object[] = [], more: object = {}) {
   const state = { sends };
   const fake = createFakeClient({
     ...defaultHandlers(),
@@ -40,6 +40,7 @@ function open(sends: object[] = []) {
       state.sends = [];
       return { send, left: input.left };
     },
+    ...more,
   } as unknown as Handlers);
   renderApp({ path: '/replies', width: 1440, services: fakeServices({ client: fake.client }) });
   return fake;
@@ -51,6 +52,41 @@ it('shows why a reply is held back, and the same when approving it is refused', 
   expect(await screen.findByText(REASON)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
   await waitFor(() => expect(screen.getAllByText(REASON).length).toBe(2));
+});
+
+it('says that they wrote again, and approving after reading it names what was seen', async () => {
+  let newer: object[] = [];
+  const asked: unknown[] = [];
+  open([], {
+    'replies.show': () =>
+      done(
+        {
+          reply: { ...reply, stop_reason: null },
+          conversation: [],
+          newer,
+          seen: `aaaaaaaaaaaa-${newer.length}`,
+        } as never,
+        { 'reply.draft_text': text } as never,
+      ),
+    'replies.approve': (input: unknown) => {
+      asked.push(input);
+      if (asked.length > 1) return { reply };
+      newer = [{ channel: 'channel.gmail', at: '2026-03-02T11:00:00.000Z' }];
+      throw new OperationError('refused', 'Not sent: a new message came in.', 409);
+    },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Slack/ }));
+  const approve = await screen.findByRole('button', { name: 'Approve and send' });
+  expect(screen.queryByText(/They wrote again/)).toBeNull();
+  fireEvent.click(approve);
+  expect(await screen.findByText(/They wrote again after this was written: .*Email/)).toBeTruthy();
+  expect(screen.getByText('Not sent: a new message came in.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
+  expect(await screen.findByText('Reply sent.')).toBeTruthy();
+  expect(asked).toEqual([
+    { slug: expect.any(String), id: 'rpl_1', seen: 'aaaaaaaaaaaa-0' },
+    { slug: expect.any(String), id: 'rpl_1', seen: 'aaaaaaaaaaaa-1' },
+  ]);
 });
 
 it('asks about a message nobody can say went out, and takes the answer', async () => {

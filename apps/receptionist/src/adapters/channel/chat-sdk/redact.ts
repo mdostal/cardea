@@ -34,11 +34,31 @@ const REFUSED = new Set([
   'ENOTFOUND',
 ]);
 
+/** Slack's own failures: it says of these that part of the work may have been done. */
+const HALF_DONE = new Set(['fatal_error', 'internal_error', 'service_unavailable', 'request_timeout']);
+
+interface Failure {
+  readonly name?: string;
+  readonly code?: unknown;
+  readonly cause?: { readonly code?: unknown };
+  /** Discord's answer, under the SDK's own error. */
+  readonly originalError?: { readonly status?: unknown };
+  /** Slack: the status of an answer that was not one of its own, or the error of the connection. */
+  readonly statusCode?: unknown;
+  readonly original?: { readonly code?: unknown };
+  readonly data?: { readonly error?: unknown };
+}
+
+/** The platform read the message and said no. A 408 or a 5xx says nothing about what was done with it. */
+const refusedBy = (status: unknown) => typeof status === 'number' && status >= 400 && status < 500 && status !== 408;
+
 /** A failed delivery without its secrets: `NotSentError` when the message surely did not go out. */
 export function deliveryError(err: unknown, secrets: readonly (string | undefined)[]): Error {
   const clean = sanitizeError(err, secrets);
-  const { name, code, cause } = (err ?? {}) as { name?: string; code?: string; cause?: { code?: string } };
-  return [name, code, cause?.code].some((known) => known !== undefined && REFUSED.has(known))
-    ? new NotSentError(clean.message)
-    : clean;
+  const { name, code, cause, originalError, statusCode, original, data } = (err ?? {}) as Failure;
+  const refused =
+    err instanceof NotSentError ||
+    refusedBy(originalError?.status ?? statusCode) ||
+    [name, code, cause?.code, original?.code].some((known) => typeof known === 'string' && REFUSED.has(known));
+  return refused && !HALF_DONE.has(String(data?.error)) ? new NotSentError(clean.message) : clean;
 }

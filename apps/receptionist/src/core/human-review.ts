@@ -6,7 +6,7 @@ import type { ApprovalsClient, HeldDraftContent } from '../contracts/send-approv
 import { NotSentError } from '../contracts/send-approvals.js';
 import { type ReviewSender, reviewHeldReplies } from '../replies/review.js';
 import { type RepliesServiceDeps, replySentFrom } from '../replies/service.js';
-import type { StoredHeldReply } from '../replies/store.js';
+import type { SendHow, StoredHeldReply } from '../replies/store.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
@@ -39,29 +39,25 @@ export function channelReviewSender(instance: (channelId: string) => ChannelInst
       if (channel.heldDraft !== undefined) return channel.heldDraft(reply.id);
       return { text: reply.editedText ?? reply.draftText, to: [reply.contactId] };
     },
-    async send(reply, approved, seenAt) {
+    async send(reply, approved) {
       const channel = running(reply);
-      if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved, seenAt);
+      if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved);
       if (channel.sendHeld !== undefined)
         throw new NotSentError('This channel can only send its draft as it holds it.');
       if (channel.sendReply === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
-      return channel.sendReply(approvedReply(reply, approved.text, seenAt === undefined ? {} : { seenAt }));
+      return channel.sendReply(approvedReply(reply, approved.text));
     },
   };
 }
 
 /** A held reply as its channel sends it. */
-export const approvedReply = (
-  reply: StoredHeldReply,
-  text: string,
-  more: { automatic?: boolean; seenAt?: string } = {},
-): ApprovedReply => ({
+export const approvedReply = (reply: StoredHeldReply, text: string, how: SendHow = {}): ApprovedReply => ({
   id: reply.id,
   thread: { id: reply.threadId },
   contactId: reply.contactId,
   text,
   ...(reply.inReplyTo === null ? {} : { inReplyTo: reply.inReplyTo }),
-  ...more,
+  ...how,
 });
 
 /** One pass for one receptionist; the dispatch ticker runs it every few seconds. */

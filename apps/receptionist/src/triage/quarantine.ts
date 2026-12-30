@@ -3,6 +3,8 @@
 // and never booked. Only the operator releases one, through the protected `quarantine.release`.
 // Sender, subject and excerpt came from outside: they are stored and shown as untrusted data.
 import { randomUUID } from 'node:crypto';
+import { dropForQuarantine } from '../replies/tidy.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import type { FoundSignal, TriageInput } from './types.js';
 
@@ -89,6 +91,7 @@ export async function quarantineMessage(
   now: Date = new Date(),
 ): Promise<{ id: string; created: boolean }> {
   const at = now.toISOString();
+  const salt = await ensureContactSalt(store);
   return store.transaction(async (tx) => {
     const messageId = input.messageId ?? '';
     const existing = await tx.get<{ id: string }>(
@@ -117,10 +120,7 @@ export async function quarantineMessage(
       ],
     );
     // A reply drafted before the quarantine is never sent.
-    await tx.run(
-      "UPDATE held_replies SET state='dropped', dropped_at=?, drop_reason='quarantined', updated_at=? WHERE channel_id=? AND thread_id=? AND state='held'",
-      [at, at, input.channel.id, input.thread],
-    );
+    await dropForQuarantine(tx, salt, input.channel.id, input.thread, at);
     return { id, created: true };
   });
 }

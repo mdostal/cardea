@@ -127,6 +127,7 @@ describe('own notes follow the transcript (S24.23)', () => {
       store.transaction((tx) =>
         deletePerson(
           tx,
+          'salt-for-the-test',
           { contactIds: [CONTACT], nodeIds: [], localNodeIds: [], organisers: [] },
           async () => undefined,
         ),
