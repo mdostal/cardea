@@ -11,7 +11,7 @@ A receptionist can have a quiet room sound under its voice on calls and in meeti
 | `home` | Soft home: a quiet house, now and then a dull sound in another room. |
 | `office` | Soft office: a few people far off, hands on keyboards. |
 | `coffee_shop` | Soft coffee shop: the murmur of many people, a cup now and then. |
-| `own` | A sound of your own. With several, one is picked for each call. |
+| `own` | A sound of your own: the one you name, or `any` of them, a different one each call. |
 | `random` | One of the kinds you ticked, picked for each call. |
 
 On the **Customize** page of an assistant, under **Background sound**, every sound has a Play button. You hear it as a caller would: under the voice chosen on the page, through the same mixer and phone codec as a call. It plays only when you press, and stops on a second press or when you leave the page. Move the slider to hear another level. **Use this sound** saves it for the receptionist.
@@ -27,12 +27,13 @@ cardea room_sound set <receptionist> --choice random --kinds home,office,coffee_
 cardea room_sound set <receptionist> --level -48
 cardea room_sound preview <receptionist> coffee_shop
 cardea room_sound add ./my-room.wav
+cardea room_sound set <receptionist> --choice own --own my-room
 cardea room_sound remove my-room
 ```
 
 - The operations are `room_sound.show`, `room_sound.set`, `room_sound.preview`, `room_sound.add` and `room_sound.remove`, on the CLI, the operator API and the MCP server. `room_sound.upload`, which the page uses, is on the API only. Operation names hold no capital letter, so they are `room_sound.*`, not `roomSound.*`.
-- `room_sound.set` changes the settings `room_sound.choice`, `room_sound.kinds` and `room_sound.level_dbfs`; `cardea settings set` changes the same keys. A change applies from the next call or meeting.
-- The level is the loudness of the room sound in dBFS, from -60 to -36; the default is -46. About -36 suits only a busy sales floor. The sound is scaled to that level whatever its own loudness.
+- `room_sound.set` changes the settings `room_sound.choice`, `room_sound.kinds`, `room_sound.level_dbfs` and `room_sound.own`; `cardea settings set` changes the same keys. A change applies from the next call or meeting.
+- The level is the loudness of the room sound in dBFS, from -60 to -36; the default is -46. About -36 suits only a busy sales floor. The sound is scaled to that level whatever its own loudness. A level from -35 to -20, which was allowed before, is lowered to -36, and the answer says so in `note`; a louder one is refused.
 - `room_sound.preview` writes a WAV file and says where. It never uses the voice service unless you add `--make-voice`; `--alone` leaves the voice out.
 
 ## A sound of your own
@@ -41,10 +42,12 @@ On the page, choose a sound file or press **Record this room**. A minute or two 
 
 - 10 seconds to 2 minutes; a longer file is cut at two minutes on the page. At most 60 MB on the page, 24 MB from a terminal, and ten sounds of a kind. A file that is no sound, or a silent one, is refused.
 - It is made as quiet as the shipped ones, with sudden loud moments rounded off, and kept as 8-bit mono at 16 kHz or less.
-- It stays on the machine Cardea runs on, in `<home>/room-sound/`. No public page serves it. `cardea receptionist backup` includes the sounds that receptionist can play, and `cardea where pack` includes all of them.
+- It stays on the machine Cardea runs on, in `<home>/room-sound/`. No public page serves it. `cardea receptionist backup` includes the sounds that receptionist can play (only the chosen one when it is chosen by name), and `cardea where pack` includes all of them.
 - The browser records only on the computer Cardea runs on or over https.
-- `room_sound.add` takes a WAV file from the terminal and needs a person's confirmation there (from the API or MCP it creates a pending approval). With `--kind home` it plays in place of the shipped home. An upload from the page needs no approval: nobody hears it until a receptionist is set to it.
-- Deleting asks once. A receptionist set to `own` with none left has no room sound, and the page says so.
+- The sounds belong to the whole install. Each receptionist is set to one of them by name (`--own <name>`, or its line on the page), or to **Any of yours** (`--own any`): a different one each call, also of those you add later. `own` set before a sound could be named still means any of them.
+- A name is used once. Adding another sound under it is refused, because a receptionist may be using the first one: give the new one another name, or delete the old one first.
+- `room_sound.add` takes a WAV file from the terminal and needs a person's confirmation there (from the API or MCP it creates a pending approval). With `--kind home` it plays in place of the shipped home, for every receptionist. An upload from the page needs no approval. Callers of a receptionist set to **Any of yours**, or to `random` with `own` ticked, can hear it from the next call; no other caller does until you choose it.
+- Deleting asks once. When a chosen sound is gone or cannot be read, another one plays and the log says so: with **Any of yours** another of yours, otherwise the soft fan, or the shipped sound that yours stood in for. A sound you chose by name is never replaced by another of yours. The page says when the chosen one is gone.
 
 ## What an update does to an older install
 
@@ -52,7 +55,7 @@ The sounds were six seconds long and played at -30 dBFS. After the update, witho
 
 - `traffic` and `music` become `fan`, and `call_centre` becomes `office`, also in the list `random` picks from. `home`, `office` and `coffee_shop` keep their names and get the new sound.
 - A level above -36 comes down to -36. That includes the old default of -30 where it was stored. A lower level stays. Where no level was stored, the new default of -46 holds.
-- Sounds you had added stay. Those under an old name play under the new one.
+- Sounds you had added stay. Those under an old name play under the new one. Where two of them now share a name, one is listed with its old kind added, such as `room-music`.
 - The old names are still accepted by `room_sound.set`, `settings set` and the setup answers.
 
 ## How it plays

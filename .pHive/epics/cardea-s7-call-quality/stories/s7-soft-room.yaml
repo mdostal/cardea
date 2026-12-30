@@ -24,3 +24,5 @@ acceptance_criteria:
 - "A sound is heard under the voice through the mixer and codec of a call, only on a press; a second press or leaving the page stops it."
 - "The voice service is used only after the operator was told and said yes."
 - "A sound of the operator's own is checked, made as quiet as the others, kept on the machine, never served publicly, part of backup and pack, and can be deleted."
+- "Each receptionist plays the own sound it is set to by name, or any of them; a name that is taken is refused, and a sound that cannot be read gives way to another one with a line in the log."
+- "Making a sound to keep never holds the service for more than about 50 ms at a time."
