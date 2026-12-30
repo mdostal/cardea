@@ -57,6 +57,7 @@ import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   helloOf,
   type Kept,
+  listeningOpening,
   MEETING_CLOSING_LINE,
   MEETING_END_FOR_ALL_QUESTION,
   MEETING_ENDING_LINE,
@@ -81,6 +82,7 @@ import {
   meetingPurposeLine,
   meetingRecordingAnswer,
   meetingRecordingNotice,
+  SPEECH_MS_PER_CHAR,
   withoutCalling,
 } from './lines.js';
 import { captionOf, commandIn, QUIET_AFTER_MS, type SaidCommand } from './quiet-phrase.js';
@@ -155,8 +157,6 @@ const WRAP_UP_NOTICE =
   'The call ends after this reply. Give the wrap-up in at most three short sentences: what was talked about, and the next step with who does it. Only what was said in this call. No question, no offer, no goodbye and no action.';
 /** Where nobody reports who joins, the first words to the receptionist this soon are from who was there. */
 const FIRST_WORDS_MS = 60_000;
-/** Roughly how long one character takes to say, for a way in that does not report the end of speech. */
-const SPEECH_MS_PER_CHAR = 65;
 
 /** What the operator chose for this meeting (`meetings.stance`, PANT-4301); it may change while the meeting runs. */
 export interface BehaviourSettings {
@@ -762,7 +762,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return speaks(
       whole
         ? meetingOpening(names, keptToSay(), !onlyAddressed(), stance())
-        : meetingAnnouncement({ ...names, openingLine: helloOf(names) }, keptToSay()),
+        : listens()
+          ? listeningOpening(names, keptToSay())
+          : meetingAnnouncement({ ...names, openingLine: helloOf(names) }, keptToSay()),
     );
   };
 
@@ -1478,10 +1480,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       there = complete ? [...names] : undefined;
       deps.operator?.roster(there);
     },
-    welcomeLines: () => ({
-      notice: meetingAnnouncement(names, keptToSay()),
-      purpose: meetingPurposeLine(names, !onlyAddressed(), stance()),
-    }),
+    welcomeLines: () => {
+      if (listens()) return { notice: listeningOpening(names, keptToSay()), purpose: '' };
+      const purpose = meetingPurposeLine(names, !onlyAddressed(), stance());
+      return { notice: meetingAnnouncement(names, keptToSay(), purpose), purpose };
+    },
     proposeEnd() {
       if (!inTurn || !mayEndForAll) return false;
       proposed = true;

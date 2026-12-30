@@ -12,6 +12,7 @@ import {
   meetingsOf,
   parseSettingsDocument,
   type SettingsDocument,
+  WITH_OPERATOR_DEFAULT,
 } from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
@@ -210,7 +211,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.tools': 'default',
       'meetings.stance': 'auto',
       'meetings.answer_to_name': true,
-      'meetings.with_operator': 'listen',
+      'meetings.with_operator': WITH_OPERATOR_DEFAULT,
       'meetings.dial_in.allowed': 'not chosen',
       'meetings.dial_in.notes': false,
       'meetings.dial_in.allowed_countries': 'own',

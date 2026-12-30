@@ -296,6 +296,8 @@ describe('the choice of one meeting (PANT-4301)', () => {
   it('wins over its calendar’s, and that over the receptionist’s own', async () => {
     const home = await calendarHome();
     open.push(home);
+    // Otherwise "decide for me" listens in a meeting of the operator's own calendar (PANT-4525, with-operator.test.ts).
+    await home.set('meetings.with_operator', 'take_part');
     await home.set('meetings.stance', 'host');
     const service = await home.open();
     home.calendar.events = [invite(home.in(60))];

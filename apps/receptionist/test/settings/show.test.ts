@@ -6,6 +6,7 @@ import { CAPABILITY_IDS } from '../../src/capabilities.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { readOperatorToken } from '../../src/home/token.js';
 import { machineTimeZone } from '../../src/meetings/chat/time.js';
+import { WITH_OPERATOR_DEFAULT } from '../../src/settings/schema.js';
 import { createSettingsServices } from '../../src/settings/service.js';
 import { slug } from '../store/fixtures.js';
 import { envName, readSecretsEnv, writeSecretsEnv } from '../support/adapter-home.js';
@@ -111,7 +112,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.tools                            default',
         'meetings.stance                           auto',
         'meetings.answer_to_name                   true',
-        'meetings.with_operator                    listen',
+        `meetings.with_operator                    ${WITH_OPERATOR_DEFAULT}`,
         'meetings.dial_in.allowed                  not chosen',
         'meetings.dial_in.notes                    false',
         'meetings.dial_in.allowed_countries        own',

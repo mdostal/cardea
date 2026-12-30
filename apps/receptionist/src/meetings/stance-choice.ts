@@ -128,15 +128,18 @@ export async function effectiveStance(
   const theirs = calendar === undefined ? {} : await readStanceChoice(db, { calendar });
   const self = meeting === undefined ? undefined : await withOperator(db, role, meeting.id);
   const [stance, stanceFrom]: [StanceSetting, StanceFrom] =
-    own.stance !== undefined && !(own.stance === 'auto' && self?.quieter)
-      ? [own.stance, 'meeting']
-      : theirs.stance !== undefined && !(theirs.stance === 'auto' && self?.quieter)
-        ? [theirs.stance, 'calendar']
-        : meeting?.notes === true
-          ? ['notes', 'notes']
-          : self?.quieter
-            ? ['notes', 'operator']
-            : [role.stance, 'receptionist'];
+    // "Decide for me" is decided by who is there.
+    self?.quieter && (own.stance ?? theirs.stance) === 'auto'
+      ? ['notes', 'operator']
+      : own.stance !== undefined
+        ? [own.stance, 'meeting']
+        : theirs.stance !== undefined
+          ? [theirs.stance, 'calendar']
+          : meeting?.notes === true
+            ? ['notes', 'notes']
+            : self?.quieter
+              ? ['notes', 'operator']
+              : [role.stance, 'receptionist'];
   const [answersToName, answersFrom]: [boolean, EffectiveStance['answersFrom']] =
     own.answersToName !== undefined
       ? [own.answersToName, 'meeting']
