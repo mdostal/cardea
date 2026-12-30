@@ -104,6 +104,7 @@
   { "method": "POST", "url": "/api/v1/operations/conversations.find" },
   { "method": "POST", "url": "/api/v1/operations/conversations.list" },
   { "method": "POST", "url": "/api/v1/operations/conversations.people" },
+  { "method": "POST", "url": "/api/v1/operations/conversations.search" },
   { "method": "POST", "url": "/api/v1/operations/desk.backlog.list" },
   { "method": "POST", "url": "/api/v1/operations/desk.backlog.report" },
   { "method": "POST", "url": "/api/v1/operations/desk.connection.configure" },

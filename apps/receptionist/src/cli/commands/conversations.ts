@@ -7,6 +7,7 @@ import {
   conversationsFindOperation,
   conversationsListOperation,
   conversationsPeopleOperation,
+  conversationsSearchOperation,
 } from '../../operations/ops/conversations.js';
 import { insightsShowOperation } from '../../operations/ops/insights.js';
 
@@ -71,6 +72,20 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(conversations, conversationsFindOperation, {
     name: 'find',
     arguments: [{ name: 'id', field: 'id', description: 'the id of a call, message, meeting, booking or mail thread' }],
+  });
+
+  registerOperationCommand(conversations, conversationsSearchOperation, {
+    name: 'search',
+    arguments: [{ name: 'words', field: 'words', description: 'words of a line, in any order; parts of words count' }],
+    options: [
+      ...filters.filter(({ field }) => field !== 'search'),
+      {
+        flags: '--type <type>',
+        field: 'types',
+        description: 'call, missed, message, meeting, typed or test (repeatable; default all but test)',
+        parse: repeated,
+      },
+    ],
   });
 
   const insights = program.command('insights').description('What each of your receptionists did, in figures.');

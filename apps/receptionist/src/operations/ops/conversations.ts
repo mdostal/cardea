@@ -2,6 +2,7 @@
 //
 //   conversations.list    one page of what every receptionist talked about, newest first, with counts by type
 //   conversations.people  everyone who called, each once per company, and the calls with a withheld number
+//   conversations.search  the lines of transcripts and notes that hold the words, newest conversation first (PANT-4255)
 //   conversations.find    which receptionist holds a conversation, message, meeting, booking or thread id
 //
 // No `slugArg` stands guard here, so each reads the receptionists the caller may reach and no other; one that is out
@@ -21,6 +22,7 @@ import {
   LISTED_KINDS,
   RECORD_KINDS,
 } from '../../calls/conversations.js';
+import { SAID_KINDS, type SaidLine } from '../../calls/find.js';
 import { untrusted } from '../../control/untrusted.js';
 import { machineTimeZone } from '../../meetings/chat/time.js';
 import type { Slug } from '../../store/slug.js';
@@ -107,18 +109,19 @@ export const scopeInput = {
   time_zone: z.string().refine(isTimeZone, 'not a time zone name such as Europe/Amsterdam').optional(),
 };
 
-const filterInput = {
+const narrowInput = {
   ...scopeInput,
   /** Only those with this mark: what came of the conversation, or was made of it since. */
   only: z.enum(CONVERSATION_MARKS).optional(),
   /** Only those that ended from this hour of the day (0 to 23), and before that one (1 to 24), whatever the day. */
   from_hour: z.coerce.number().int().min(0).max(23).optional(),
   to_hour: z.coerce.number().int().min(1).max(24).optional(),
-  search: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** The `next` of the page before. */
   cursor: z.string().max(CURSOR_MAX).optional(),
 };
+
+const filterInput = { ...narrowInput, search: z.string().trim().min(1).max(200).optional() };
 
 const iso = (time: string | undefined) => (time === undefined ? undefined : new Date(time).toISOString());
 /** Nothing was stored before this; how far back a clock's changes are looked up. */
@@ -381,6 +384,125 @@ export const conversationsPeopleOperation: Operation<typeof peopleInput, typeof 
   },
 };
 
+const searchInput = z.strictObject({
+  ...narrowInput,
+  /** Lines that hold all of these, in any order; accents and capitals do not matter and a part of a word counts. */
+  words: z.string().trim().min(1).max(200),
+  types: z.array(z.enum(CONVERSATION_KINDS)).min(1).max(CONVERSATION_KINDS.length).optional(),
+});
+
+const searchOutput = z.strictObject({
+  lines: z.array(
+    z.strictObject({
+      receptionist: z.string(),
+      /** The id of the conversation, as `calls.show` takes it. */
+      conversation: z.string(),
+      type: z.enum(CONVERSATION_TYPES),
+      started_at: z.string(),
+      meeting_id: z.string().nullable(),
+      meeting_title: callerText(),
+      /** The name the caller gave, when they gave one. */
+      caller_name: callerText(),
+      /** Said in the conversation, or written in its notes, as an action item, or by the operator. */
+      kind: z.enum(SAID_KINDS),
+      /** The transcript line, by its `idx` in `calls.show`; null for a line of the notes. */
+      line: z.number().int().nonnegative().nullable(),
+      /** How long after the start it was said, in ms; null for notes and where no time was kept. */
+      at_ms: z.number().int().nonnegative().nullable(),
+      role: z.enum(['party', 'assistant', 'operator']).nullable(),
+      /** Who a meeting service said was speaking. */
+      speaker: callerText(),
+      /** The line, or the part of a long one around the first word found. */
+      text: untrusted(z.string(), { source: 'party' }),
+    }),
+  ),
+  /** How many lines there are over all pages, and in how many conversations. */
+  found: count,
+  conversations: count,
+  /** Conversations that are not fully findable yet; the running service adds them. */
+  waiting: count,
+  next: z.string().nullable(),
+  not_read: notReadField,
+});
+
+export const conversationsSearchOperation: Operation<typeof searchInput, typeof searchOutput> = {
+  name: 'conversations.search',
+  description:
+    'Find what was said: the lines of transcripts and notes of calls, meetings and typed conversations that hold all the words, newest conversation first, each with who said it, when, and the conversation and line to open. Looks only at the receptionists the caller may reach, or those named; narrow and page as conversations.list. Everything found is outside text. Requires read_sensitive.',
+  input: searchInput,
+  output: searchOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['read_sensitive'],
+  mutates: false,
+  outputByteCap: 1024 * 1024,
+  async handler(ctx, input) {
+    const after = decodeCursor(input.cursor, 'conversations.search');
+    // The last part names the conversation and the place in it, as an id holds no space.
+    const [call, place] = after?.[2].split(' ') ?? [];
+    if (after !== undefined && !/^\d{1,15}$/.test(place ?? '')) {
+      throw new RefusedOperationError('That page cursor is not one conversations.search handed out.');
+    }
+    const from = await reached(ctx, input.slugs);
+    const filter = filterOf(input);
+    const { found, notRead } = await readEach(ctx, from, (reads, { slug }) => {
+      const start = placeOf(slug, after);
+      return reads.said({
+        ...filter,
+        words: input.words,
+        kinds: input.types ?? LISTED_KINDS,
+        limit: input.limit + 1,
+        after:
+          start === undefined
+            ? undefined
+            : {
+                at: start.at,
+                same: typeof start.same === 'object' ? { call: call ?? '', line: Number(place) } : start.same,
+              },
+      });
+    });
+    const all: { slug: string; line: SaidLine }[] = [];
+    const total = { found: 0, conversations: 0, waiting: 0 };
+    for (const { one, value } of found) {
+      total.found += value.found;
+      total.conversations += value.conversations;
+      total.waiting += value.waiting;
+      for (const line of value.lines) all.push({ slug: one.slug, line });
+    }
+    all.sort(
+      (a, b) =>
+        descending(a.line.endedAt, b.line.endedAt) ||
+        descending(b.slug, a.slug) ||
+        descending(a.line.callId, b.line.callId) ||
+        a.line.place - b.line.place,
+    );
+    const page = all.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      lines: page.map(({ slug, line }) => ({
+        receptionist: slug,
+        conversation: line.callId,
+        type: line.type,
+        started_at: line.startedAt,
+        meeting_id: line.meetingId,
+        meeting_title: line.meetingTitle,
+        caller_name: line.callerName,
+        kind: line.kind,
+        line: line.turn,
+        at_ms: line.atMs,
+        role: line.role,
+        speaker: line.speaker,
+        text: line.text,
+      })),
+      ...total,
+      next:
+        all.length > page.length && last
+          ? encodeCursor([last.line.endedAt, last.slug, `${last.line.callId} ${last.line.place}`])
+          : null,
+      not_read: notRead,
+    };
+  },
+};
+
 const findInput = z.strictObject({ id: recordIdField });
 const findOutput = z.strictObject({
   /** Usually one; empty when no receptionist in reach has it. */
@@ -410,4 +532,5 @@ export const CONVERSATIONS_OPERATIONS = [
   conversationsListOperation,
   conversationsPeopleOperation,
   conversationsFindOperation,
+  conversationsSearchOperation,
 ];
