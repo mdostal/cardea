@@ -588,6 +588,9 @@ tickets:
   PANT-4120:
     kind: fix
     why: "The voice makes the first sentence while the model writes the rest, and connections to Google stay open between turns; proved by apps/receptionist/test/adapters/phone-plivo/voice-ahead.test.ts and packages/conversation/test/loop/words-ahead.test.ts, measured by apps/receptionist/test/speed/turn-speed.live.test.ts."
+  PANT-011:
+    kind: fix
+    why: "The placeholder in the commits of PANT-4497, before it had its number."
   PANT-4497:
     kind: fix
     why: "Readiness of release 0.1.1: the memory counted for one meeting in a browser (800 MB instead of 1300), the guest's own hour beside a booking, and the draft release notes; proved by apps/receptionist/test/core/seat-memory.test.ts, doctor.test.ts and apps/operator-ui/test/guest-time.test.ts."
