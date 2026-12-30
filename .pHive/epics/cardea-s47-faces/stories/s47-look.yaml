@@ -1,9 +1,9 @@
 id: s47-look
 epic: cardea-s47-faces
 title: "See and measure a face as the other guest does"
-status: in_review   # built: the recorder (video, sheet, numbers, movement per second). Still open:
+status: in_review   # built: the recorder (video, sheet, numbers, movement per second)
 waits_for: live-face-3d-meet
-# a clip per state, shuffled small clips with a key, a run in the full check, a slowed page
+# Still to build: a clip per state, shuffled small clips with a key, a run in the full check, a slowed page
 ticket: PANT-4482
 complexity: medium
 methodology: bdd
