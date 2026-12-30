@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   type MeetingAudioMetric,
+  type MeetingHearingSample,
   type MeetingUtterance,
   type StreamingStt,
   UNNAMED_SPEAKER,
@@ -71,6 +72,7 @@ export function meetingEars(
   let open: StreamingStt | undefined;
   let closed = false;
   let caption: ((line: MeetingUtterance) => void) | undefined;
+  /** Sound without a word from the recognizer, mostly without a break: quiet takes off it as fast as sound adds. */
   let unheardMs = 0;
   let countedUntil = -Infinity;
   let warned = false;
@@ -81,6 +83,8 @@ export function meetingEars(
   }
   let lastFrame = 0;
   let lastVoice = -Infinity;
+  /** When somebody last talked: sound that held on, not a key or a click. */
+  let lastTalk = -Infinity;
   const finals: { name?: string; at: number; remaining: string }[] = [];
   /** When each speaker's last utterance came from the recognizer; '' is somebody it has no name for. */
   const recognized = new Map<string, number>();
@@ -204,8 +208,9 @@ export function meetingEars(
       // the first voiced frame so the onset of short words is preserved.
       if (voiced) {
         // Count the union of voiced 24 kHz packets on the shared page clock.
-        // Gaps add no time and simultaneous speakers cover the same interval.
+        // Gaps take time off and simultaneous speakers cover the same interval.
         const frameMs = samples.length / 24;
+        unheardMs = Math.max(0, unheardMs - Math.max(0, data.at - frameMs - countedUntil));
         unheardMs += Math.max(0, Math.min(frameMs, data.at - countedUntil));
         countedUntil = Math.max(countedUntil, data.at);
         if (!warned && unheardMs >= 20000) {
@@ -221,6 +226,7 @@ export function meetingEars(
           receiver.talking = true;
           barge(receiver.onset);
         }
+        if (receiver.talking) lastTalk = lastFrame;
         receiver.onset ??= data.at - frameMs;
       } else {
         if (data.at - (receiver.lastVoice ?? 0) >= 160) receiver.talking = false;
@@ -231,15 +237,23 @@ export function meetingEars(
       fallback('stt_failed');
     }
   }
+  /** The recogniser writes the words by itself, whatever the captions do; nobody has to be speaking. */
+  const working = () => !closed && open !== undefined && caption === undefined;
   return {
-    /** The recogniser writes the words by itself, whatever the captions do; nobody has to be speaking. */
-    working: () => !closed && open !== undefined && caption === undefined,
-    /** Somebody else's voice was in the sound a moment ago. */
-    voice: () => clock.now() - lastVoice < VOICE_NEAR_MS,
+    /**
+     * What the page shows and the sound together: the captions may be off while the recogniser works, and then a
+     * voice in the sound is somebody speaking. With the captions on, the page says who speaks.
+     */
+    look: ({ captionsOn, othersSpeaking, othersCaptioned }: MeetingHearingSample) => ({
+      captionsOn: captionsOn || working(),
+      othersSpeaking: othersSpeaking || (!captionsOn && clock.now() - lastTalk < VOICE_NEAR_MS),
+      othersCaptioned,
+    }),
     pause() {
       clear();
       waiting.length = 0;
       lastVoice = -Infinity;
+      lastTalk = -Infinity;
       disable();
     },
     start(stt: StreamingStt, onCaption?: (line: MeetingUtterance) => void) {

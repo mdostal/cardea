@@ -1149,7 +1149,9 @@ checks:
       while the meeting runs, it answers within ten seconds. With the captions kept off by hand while people talk, it
       says nothing in the room and the operator has one notice within a minute; running the meeting, it says that its
       audio is not working, joins again and goes on with what was said before. Five silent minutes bring no notice and
-      no line. The notes name the time in which nothing was heard.
+      no line. The notes name the time in which nothing was heard. While somebody talks, look at the real page for how it
+      marks a speaker: `data-speaking="true"` on the tile is known only from a page of our own, and without it a talker
+      whose words are lost is only noticed as ten minutes without a word.
     status: not_run
     date: null
     evidence: null

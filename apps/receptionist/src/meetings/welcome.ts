@@ -10,6 +10,8 @@ export interface Welcome {
   expected: number;
   name: string;
   lines(): { notice: string; purpose: string };
+  /** It may ask who else is coming; only listening, it says what it is and nothing more (PANT-4301). */
+  asks?(): boolean;
   greeted(): void;
   started(): void;
 }
@@ -102,6 +104,11 @@ export async function welcomeRoom(
     const present = count();
     const more = welcome.expected - present;
     const hello = welcome.lines();
+    if (welcome.asks?.() === false) {
+      await say(`${hello.notice} ${hello.purpose}`.trim());
+      if (!signal.aborted) welcome.started();
+      return !signal.aborted;
+    }
     if (more <= 0) {
       await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`);
       if (!signal.aborted) welcome.started();

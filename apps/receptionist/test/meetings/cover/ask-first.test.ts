@@ -131,6 +131,30 @@ describe('s19-ask-first: the controller', () => {
     expect(ask.status().phase).toBe('hosting');
   });
 
+  it('told to only listen it never starts, asks no more, and hands nothing back to carry on (PANT-4301)', () => {
+    const { clock, ask, seen } = rig({ said: 'late' });
+    ask.listenOnly();
+    ask.people(2);
+    clock.advance(at('10:30'));
+    expect(seen).toEqual([{ type: 'notes', why: 'notes_only' }]);
+    expect(ask.reply('start_now').ok).toBe(false);
+
+    const hosting = rig();
+    hosting.ask.people(2);
+    hosting.clock.advance(at('10:06'));
+    expect(hosting.ask.status().phase).toBe('hosting');
+    hosting.ask.listenOnly();
+    expect(hosting.ask.status().phase).toBe('notes');
+    expect(hosting.ask.reply('carry_on').ok).toBe(false);
+
+    const back = rig();
+    back.ask.people(2);
+    back.clock.advance(at('10:06'));
+    back.ask.handBack('button');
+    back.ask.listenOnly();
+    expect(back.ask.reply('carry_on').ok).toBe(false);
+  });
+
   it('never starts alone: with nobody there the start waits, then it asks and starts 2 minutes later', () => {
     const { clock, ask, seen, asks } = rig();
     clock.advance(at('10:30'));
@@ -311,6 +335,7 @@ describe('s19-ask-first: in a running meeting', () => {
       'close',
       'handBack',
       'handedBack',
+      'listenOnly',
       'people',
       'reply',
       'say',

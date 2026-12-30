@@ -238,7 +238,7 @@ export function mediaFor(
           // Nothing said reaches it from behind a page it does not know; after a while it says so.
           if (!rooms.moving())
             for (const cb of hearingListeners)
-              cb({ captionsOn: ears.working(), othersSpeaking: ears.voice(), othersCaptioned: false });
+              cb(ears.look({ captionsOn: false, othersSpeaking: false, othersCaptioned: false }));
         } else {
           misses = sample === missing ? misses + 1 : 1;
           missing = sample;
@@ -285,11 +285,7 @@ export function mediaFor(
         // Who is shown speaking, the captions and the sound together (PANT-4301): with the recogniser at work the
         // captions may be off, and then a voice in the sound is somebody speaking too. With the captions on the page
         // says who speaks; loud music that nobody says a word in is not a meeting it cannot hear.
-        const heardNow = {
-          captionsOn: captionsOn || ears.working(),
-          othersSpeaking: othersSpeaking || (!captionsOn && ears.voice()),
-          othersCaptioned,
-        };
+        const heardNow = ears.look({ captionsOn, othersSpeaking, othersCaptioned });
         for (const cb of hearingListeners) cb(heardNow);
         // Somebody turned the captions off: turned on again now and then, never waited for here.
         if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {

@@ -124,6 +124,44 @@ describe('the choice of one meeting (PANT-4301)', () => {
     );
   });
 
+  it('changed to taking part after seventy minutes of listening, it stays', async () => {
+    const home = await inMeeting({ settings: { 'meetings.stance': 'notes' } });
+    home.media().people(2);
+    for (let i = 0; i < 7; i += 1) await home.pass(10 * MINUTE);
+    const id = await home.meetingId();
+    expect(await chosen(home, { id, stance: 'meeting' })).toEqual({ waited: true, error: undefined });
+    await home.pass(MINUTE);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+    expect(await home.say('Could you help us with this?', 'Avery Example')).toEqual(['Happy to help with that.']);
+    await home.pass(20 * MINUTE);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+  }, 60_000);
+
+  for (const listens of [false, true])
+    it(`${listens ? 'told to only listen, it does not start' : 'left alone, it starts'} to cover for the owner`, async () => {
+      const home = await behaviourHome({
+        settings: {
+          'meetings.stance': 'meeting',
+          'meetings.cover.mode': 'cover',
+          'meetings.cover.operator_names': 'Sam',
+        },
+      });
+      open.push(home);
+      home.link.textExtras = () => ({ onRoster: (cb) => cb(['Riley', 'Alex'], true) });
+      await home.arrive();
+      home.media().people(2);
+      if (listens) {
+        const id = await home.meetingId();
+        await home.service.call('meetings.stance', { slug: SLUG, id, stance: 'notes' });
+        await home.pass(5_000);
+      }
+      const before = home.spoken().length;
+      await home.pass(12 * MINUTE);
+      const since = home.spoken().slice(before).join(' ');
+      if (listens) expect(since).toBe('');
+      else expect(since).toContain('running late');
+    }, 60_000);
+
   it('screening is chosen before the meeting, not in it, and nothing is chosen for one that is over', async () => {
     const home = await inMeeting({ settings: { 'meetings.stance': 'meeting' } });
     const id = await home.meetingId();
@@ -296,7 +334,10 @@ describe('hearing nobody, over the whole service (PANT-4301)', () => {
     m.home.media().hear('The example plan is ready.', 'Avery Example');
     await m.seconds(5);
     m.shows(POPUP);
-    await m.seconds(40);
+    // Not before `meetings.deaf_notice_seconds`, 90 by default.
+    await m.seconds(85);
+    expect(m.spoken()).not.toContain(MEETING_AUDIO_REJOIN_LINE);
+    await m.seconds(10);
     expect(m.spoken()).toContain(MEETING_AUDIO_REJOIN_LINE);
     await expect.poll(() => m.home.link.joinCalls).toBe(2);
     m.shows(HEARS);

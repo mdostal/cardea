@@ -6,6 +6,7 @@
 // - Running the meeting: it says so, leaves, comes back and goes on; twice at most. Then it says that it cannot go
 //   on, leaves, and the owner is told.
 // Silence never comes here: `hearing.ts` only calls it deaf when somebody speaks unheard, or nothing could be heard.
+// Nor does sound alone in which no word was found: that is shown to the owner, and nothing is done about it.
 
 import { clockTime } from './cover/ask.js';
 
@@ -17,6 +18,8 @@ export const DEAF_GONE_MS = 60_000;
 export const DEAF_REJOINS_MAX = 2;
 /** The owner is told once; again only for a new stretch so long after the last notice. */
 export const DEAF_TOLD_AGAIN_MS = 10 * 60_000;
+/** The captions are on and stayed empty so long with several people there: the owner is told once, as a maybe. */
+export const NO_WORDS_MS = 10 * 60_000;
 
 export type DeafStep = 'tell' | 'rejoin' | 'say_and_rejoin' | 'give_up';
 
@@ -27,6 +30,12 @@ export interface DeafFacts {
   mayRejoin: boolean;
   /** The sound of the meeting is still being kept: leaving would lose that too. */
   soundKept: boolean;
+  /** Words are being lost now; false when the room has been quiet since it was certain. */
+  losing: boolean;
+  /** The captions themselves are gone. Without it, all there is to go by is who the page shows speaking. */
+  captionsGone: boolean;
+  /** `meetings.deaf_notice_seconds`, in ms: how long it hears nobody, at the least, before it says so in the room. */
+  sayAfterMs: number;
 }
 
 export function createDeafWatch(now: () => number) {
@@ -48,9 +57,11 @@ export function createDeafWatch(now: () => number) {
     },
     since: () => since,
     /** The next step, once: whoever takes it does it. */
-    due({ runs, mayRejoin, soundKept }: DeafFacts): DeafStep | undefined {
-      if (since === undefined || now() - certain < DEAF_MEND_MS) return undefined;
-      if (runs && mayRejoin) {
+    due({ runs, mayRejoin, soundKept, losing, captionsGone, sayAfterMs }: DeafFacts): DeafStep | undefined {
+      if (since === undefined || !losing || now() - certain < DEAF_MEND_MS) return undefined;
+      // It gives up a sound that is being kept only for captions that are gone, not for a tile that shows speech.
+      if (runs && mayRejoin && (captionsGone || !soundKept)) {
+        if (now() - since < sayAfterMs) return undefined;
         if (rejoins >= DEAF_REJOINS_MAX) return 'give_up';
         rejoins += 1;
         return 'say_and_rejoin';
@@ -71,7 +82,7 @@ export function createDeafWatch(now: () => number) {
 
 /** What the owner reads: which meeting, since when, that nothing is recorded, and what they can do. */
 export function deafNotice(
-  { kind, since }: { kind: 'cannot_hear' | 'gave_up' | 'not_back'; since: number },
+  { kind, since }: { kind: 'cannot_hear' | 'gave_up' | 'not_back' | 'no_words'; since: number },
   {
     title,
     timeZone,
@@ -86,6 +97,9 @@ export function deafNotice(
   }
   if (kind === 'not_back') {
     return `I could not hear anyone in ${which} since ${at}, left to join again and did not get back in. Nothing after ${at} is recorded. Please take notes yourself, or let me in again from the Meetings page.`;
+  }
+  if (kind === 'no_words') {
+    return `I have not seen one word from anybody in ${which} since ${at}, with several people there. If they are just quiet, all is well. If they are talking, I miss it: please take notes yourself, or take me out and send me in again from the Meetings page. I have said nothing in the room.`;
   }
   const lost = soundKept
     ? 'The sound is still being recorded, but no notes are being written'

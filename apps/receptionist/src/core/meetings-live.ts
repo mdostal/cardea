@@ -848,7 +848,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       purpose: intake !== undefined ? 'interview' : notes === true ? 'notes' : 'conversation',
       at: new Date(clock.now()).toISOString(),
     });
-    const stays = (): number => maxMinutes ?? staysFor(document, justNotes());
+    // Once it has only listened here it stays by those rules to the end: told to take part after an hour, it does not
+    // find that the hour of a guest was over long ago.
+    let listened = justNotes();
+    const stays = (): number => maxMinutes ?? staysFor(document, listened);
     const covering =
       intake === undefined &&
       // Only listening, or told to run this very meeting, there is nothing to cover.
@@ -1202,6 +1205,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: stays,
       onlyNotes: justNotes,
+      listened: () => listened,
       ...(keepsSound ? { keepSound: true } : {}),
       onAnnounced: (meetingId) => {
         const hooks = held?.recording;
@@ -1271,7 +1275,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             return {
               text: intro.intro_text ?? '',
               links: intro.intro_links,
-              post: intro.intro_post,
+              // Only listening, it posts nothing by itself: the operator says yes to this one (PANT-4301).
+              post: behaviour.listens() ? 'ask' : intro.intro_post,
               names,
               chatInvites: intro.chat_invites,
             };
@@ -1315,6 +1320,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           if (next.stance === chosen.stance && next.answersToName === chosen.answersToName) return;
           const covers = presence !== undefined && next.stance === chosen.stance;
           chosen = next;
+          if (justNotes()) {
+            listened = true;
+            // Nobody is stood in for either: the cover waiting to start, or hosting, is over (s19-ask-first).
+            asking?.listenOnly();
+          }
           // Joined to screen, it keeps those rules to the end: only listening is open to it then.
           const kept = stance === 'screen' && next.stance !== 'notes' ? stance : next.stance;
           behaviour.choose({ stance: covers ? 'meeting' : kept, answersToName: next.answersToName });
@@ -1359,7 +1369,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       store,
       joiners,
       seat: takesSeat(joiners),
-      notesUntil: () => (justNotes() ? expected?.scheduledEnd : undefined),
+      notesUntil: () => (listened ? expected?.scheduledEnd : undefined),
       leaving: false,
       finished,
       ...(cover === undefined ? {} : { cover }),

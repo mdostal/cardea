@@ -165,15 +165,23 @@ export interface MeetingBehaviour {
   choose(settings: BehaviourSettings): void;
   /** Only listening, and told not to answer its name: after the announcement not one word. */
   silent(): boolean;
+  /** It only listens: nothing is said that nobody asked it for, whether or not it answers to its name (PANT-4301). */
+  listens(): boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
   runs(): boolean;
+  /** How long it hears nobody, at the least, before it says so, in ms. */
+  readonly sayDeafAfterMs: number;
   /**
    * It leaves because it hears nobody and comes back into the same meeting (PANT-4301): its next opening is one
    * short line where it runs the meeting, and nothing otherwise. The last lines go with it, and somebody who came
    * meanwhile still hears that it takes notes.
    */
   comingBack(): void;
+  /** The opening after `comingBack` is this one conversation's: the next room, or another return, opens in full. */
+  opensAnew(): void;
   cameBack(): boolean;
+  /** Who is there besides the receptionist, by name; `complete` when nobody is missing from the list. */
+  roster(names: readonly string[], complete: boolean): void;
   welcomeLines(): { notice: string; purpose: string };
   /**
    * The model ends the call while it hosts. True: the end is held back, and it asks first whether there is anything
@@ -233,6 +241,8 @@ export interface MeetingBehaviour {
   lastHeardAt(): number;
 }
 
+const nameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase();
+
 const textOf = (parts: readonly ContentPart[]): string =>
   parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
 
@@ -278,7 +288,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     for (const resolve of waiting) resolve();
   };
   const stance = (): Stance => (covering ? 'host' : keeper.now());
-  const silent = (): boolean => !interview && stance() === 'notes' && chosen.answersToName === false;
+  const listens = (): boolean => !interview && stance() === 'notes';
+  const silent = (): boolean => listens() && chosen.answersToName === false;
   /** The last lines of the meeting, for the conversation after it left and came back: data, in memory only. */
   const lines: { who: 'they' | 'you'; text: string }[] = [];
   const carry = (who: 'they' | 'you', text: string): void => {
@@ -286,9 +297,25 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     lines.push({ who, text: text.trim().slice(0, 500) });
     if (lines.length > CARRIED_LINES) lines.shift();
   };
-  /** It came back: how it opens, the lines from before, and how many people were there when it left. */
-  let back: { opening: string; earlier: string; people: number | undefined } | undefined;
-  let newcomers = false;
+  /** It came back: how it opens, and the lines from before. */
+  let back: { opening: string; earlier: string } | undefined;
+  /** Who is there now, by name; undefined while that is not known for everybody. In memory only. */
+  let there: readonly string[] | undefined;
+  /**
+   * It came back, and whoever came meanwhile was not told that it takes notes. `told` is who was there before; not
+   * known, everybody may be new.
+   */
+  let returned: { told: readonly string[] | undefined } | undefined;
+  /** Whether everybody there now was there before it left; two people of one name are two. */
+  const allTold = (told: readonly string[] | undefined): boolean => {
+    if (told === undefined || there === undefined) return false;
+    const before = told.map(nameKey);
+    return there.every((name) => {
+      const at = before.indexOf(nameKey(name));
+      if (at >= 0) before.splice(at, 1);
+      return at >= 0;
+    });
+  };
   const keptNow = (): Kept => deps.kept?.() ?? { notes: true, audio: false };
   const voices = new Set<string>();
   const interview = deps.interview === true;
@@ -868,11 +895,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // A limit's closing words, or a question into the quiet, are words too.
       outcome() {
         const outcome = inner.outcome();
-        if (outcome?.finalLine === undefined || !silent()) return outcome;
+        if (outcome?.finalLine === undefined || !listens()) return outcome;
         const { finalLine: _, ...rest } = outcome;
         return rest;
       },
-      ...(inner.quietLine === undefined ? {} : { quietLine: () => (silent() ? undefined : inner.quietLine?.()) }),
+      ...(inner.quietLine === undefined ? {} : { quietLine: () => (listens() ? undefined : inner.quietLine?.()) }),
       noteSpeaker(label, saidAt) {
         speaker = label.trim() === '' ? undefined : label.trim();
         inner.noteSpeaker?.(label, saidAt);
@@ -894,19 +921,30 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
     },
     silent,
+    listens,
+    sayDeafAfterMs: deps.deafNoticeMs ?? 0,
     runs: () => (interview || stance() === 'host' || stance() === 'screen') && deps.deafNoticeMs !== 0,
     comingBack() {
       const running = interview || stance() === 'host' || stance() === 'screen';
       back = {
         opening: running ? meetingBackLine() : '',
         earlier: JSON.stringify({ earlierInThisMeeting: lines }),
-        people: present,
       };
-      newcomers = false;
+      // Still not told since the last return, or somebody who came just before it left: then nobody is known to be.
+      returned = { told: returned?.told ?? (returned === undefined && !somebodyCame ? there : undefined) };
+      there = undefined;
       closing = undefined;
       askingAll = false;
     },
+    opensAnew() {
+      back = undefined;
+      returned = undefined;
+      there = undefined;
+    },
     cameBack: () => back !== undefined,
+    roster(names, complete) {
+      there = complete ? [...names] : undefined;
+    },
     welcomeLines: () => ({
       notice: meetingAnnouncement(names, keptNow()),
       purpose: meetingPurposeLine(names, !onlyAddressed(), stance()),
@@ -940,6 +978,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
     openingLine: (mode, kept = keptNow()) => {
       if (back !== undefined && mode === 'screen') return back.opening;
+      // Told to only listen while the operator was being asked for: it offers nobody anything.
+      if (mode === 'message_only' && listens()) return '';
       opening =
         mode === 'screen'
           ? meetingOpening(names, kept, !onlyAddressed(), stance())
@@ -947,8 +987,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return opening;
     },
     joined(way) {
-      // Who came while it was out has not been told anything yet.
-      somebodyCame = back !== undefined && newcomers;
+      // Who came while it was out has not been told anything yet: `returned` says so once the names are read.
+      somebodyCame = false;
       openedToNobody = false;
       reportsParticipants = way.reportsParticipants;
       if (way.realtimeAllowed) realtimeAllowed = way.realtimeAllowed;
@@ -961,7 +1001,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // The time it was alone is not time in which it could not hear anybody.
       if (keeper.empty()) heardAt = clock.now();
       if (keeper.empty() && !heard) openedToNobody = true;
-      somebodyCame = true;
+      // Just back, the people who were there are reported as if they came; the names tell who is new.
+      if (returned === undefined) somebodyCame = true;
       keeper.joined(heard);
     },
     alone() {
@@ -971,11 +1012,6 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     people(others) {
       if (others > 0 && keeper.empty()) heardAt = clock.now();
-      if (back?.people !== undefined && others > back.people) {
-        newcomers = true;
-        somebodyCame = true;
-      }
-      if (back !== undefined) back.people = undefined;
       present = others;
       keeper.people(others);
       if (others === 0) voices.clear();
@@ -1010,16 +1046,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
+      if (returned !== undefined) {
+        if (since < REPEAT_GAP_MS) return undefined;
+        const { told } = returned;
+        returned = undefined;
+        if (interview || present === 0 || allTold(told)) return undefined;
+        return again();
+      }
       const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
       if (!due) return undefined;
       // The first to come hears the opening itself, not a welcome to a group before it.
       const first = openedToNobody && !heard;
       const notice = again();
-      if (!reportsParticipants || deps.greetArrivals === false || first) return notice;
+      if (!reportsParticipants || deps.greetArrivals === false || first || listens()) return notice;
       return `Welcome to everyone who just joined. ${notice}`;
     },
     stepIn() {
-      if (deps.cover === undefined || interview || coverStopped || covering) return [];
+      if (deps.cover === undefined || interview || coverStopped || covering || listens()) return [];
       covering = true;
       const opening = coverOpeningLine(names.receptionistName, deps.cover.spokenName);
       const notice = meetingRecordingNotice(keptNow());
@@ -1050,7 +1093,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       handingBack = false;
     },
     carryOn() {
-      if (!handedBack || coverStopped || deps.cover === undefined) return false;
+      if (!handedBack || coverStopped || deps.cover === undefined || listens()) return false;
       handedBack = false;
       handingBack = false;
       covering = true;
