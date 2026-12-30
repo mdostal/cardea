@@ -84,7 +84,9 @@ describe('J3.111 the Meetings screen', () => {
         .map((button) => button.textContent);
     // A meeting coming up or under way offers the call screen too (s24-screen-shell).
     expect(buttons('m-held-1')).toEqual(['Approve', 'Decline', 'Open the meeting', 'Call screen', 'Details']);
-    expect(buttons('m-soon')).toEqual(['Decline', 'Open the meeting', 'Call screen', 'Details']);
+    // It is called by its number, so it can be given the last phone call (PANT-4256).
+    const planned = ['Decline', 'Open the meeting', 'Let it take my last phone call', 'Call screen', 'Details'];
+    expect(buttons('m-soon')).toEqual(planned);
     expect(buttons('m-in')).toEqual(['Open the meeting', 'I am in it, leave', 'Leave', 'Call screen', 'Details']);
     expect(buttons('m-missed-on')).toEqual(['Join now', 'Details']);
     expect(buttons('m-missed')).toEqual(['Details']);
