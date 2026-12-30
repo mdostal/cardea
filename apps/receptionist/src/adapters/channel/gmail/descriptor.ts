@@ -157,13 +157,19 @@ export function runMailbox(
       onHoldReply: mail.hold,
       observe: (event) => mail.observing(event.messageRef),
       beginWith: (event) => mail.beginning(event.messageRef),
-      taken: mail.taken,
+      taken: (event, sessionId, contactId) => {
+        mail.taken(event, sessionId, contactId);
+        ctx?.taken?.(event, sessionId, contactId);
+      },
     },
   );
   return {
     ...runner,
     /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
     sendHeld: mail.sendHeld,
+    /** The held draft as Gmail holds it, and its send once Human Review approved exactly that (PANT-3807). */
+    heldDraft: mail.heldDraft,
+    sendApproved: mail.sendApproved,
     /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
     compose: mail.compose,
     /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */

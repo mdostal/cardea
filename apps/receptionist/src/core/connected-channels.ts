@@ -10,6 +10,7 @@
 // It reads the settings, so it lives with the composition and not under `channels/`, which the
 // visitor-facing model reaches (B5.27). Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
 // adapter's own error message; nothing a party wrote is kept.
+
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
 import { type Autonomy, effectiveAutonomy } from '../channels/autonomy.js';
 import { type ChannelContext, channelKindOf, type OutboundDraft } from '../channels/kind.js';
@@ -18,10 +19,13 @@ import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
+import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
+import { cardeaMaySend } from '../replies/review.js';
+import { noteHeard } from '../replies/review-store.js';
 import { channelProblem } from '../settings/channels.js';
 import {
   type Audience,
@@ -81,6 +85,10 @@ export interface ChannelInstance {
    * the text that left. Throws, with nothing sent, when it may not go.
    */
   sendHeld?(heldId: string): Promise<{ text: string }>;
+  /** A held mail draft as the mailbox holds it now (PANT-3807). */
+  heldDraft?(heldId: string): Promise<HeldDraftContent>;
+  /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
+  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -96,10 +104,31 @@ export interface ChannelInstance {
 }
 
 /** The settings this module reads, as stored now. */
+/**
+ * Whether a connection holds its replies for the operator: its own `replies.hold` (or the receptionist's
+ * default), or `human_review.reply` on a channel Cardea sends itself (PANT-3807), so no reply goes out
+ * there without the owner's approval.
+ */
+export function holdsReplies(
+  stored: Pick<ConnectedSettings, 'humanReviewReply' | 'repliesHoldDefault'>,
+  entry: ChannelEntry,
+): boolean {
+  if (stored.humanReviewReply === true && cardeaMaySend(connectionKey(entry))) return true;
+  return effectiveRepliesHold(
+    entry,
+    stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
+  );
+}
+
 export interface ConnectedSettings {
   channels: readonly ChannelEntry[];
   text: TextLimits;
   repliesHoldDefault?: boolean;
+  /**
+   * `human_review.reply` is on (PANT-3807): every reply Cardea would send itself is held so it can be filed with
+   * Human Review, whatever `replies.hold` says. Channels where the owner sends by hand are left as they are.
+   */
+  humanReviewReply?: boolean;
   expireDays?: number;
   /**
    * `level` is responding and `response_rules.may_respond` is true (PANT-2940). Anything past
@@ -303,12 +332,29 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       // Another account of the adapter reads its own secrets under the adapter's names (PANT-2937).
       const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
+      // Every message heard changes its conversation's state, so an approval given in Human Review before it
+      // no longer counts (PANT-3807). Only the reference and a count are kept, never the text.
+      const heardStore = scope.storage ? storeForScopeStorage(scope.storage) : undefined;
+      if (heardStore) {
+        context.taken = (event) => {
+          noteHeard(heardStore, key, event.thread.id, event.messageRef, new Date(clock.now())).catch((error) =>
+            warn(error, 'a heard message could not be noted for Human Review'),
+          );
+        };
+      }
       if ((adapter.id === 'channel.gmail' || adapter.id === 'channel.imap') && scope.storage) {
         const store = storeForScopeStorage(scope.storage);
         if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, key, (await deps.read()).expireDays ?? 7);
         if (store) context.threads = threadOwners(store, key);
-        if (store) context.dispatch = { inbound: (event) => noteInbound(store, { connection: key, ...event }) };
+        if (store)
+          context.dispatch = {
+            // A reply in a thread a dispatch started also stops an approval of a follow-up there (PANT-3807).
+            inbound: async (event) => {
+              await noteHeard(store, key, event.thread, event.ref, new Date(clock.now()));
+              await noteInbound(store, { connection: key, ...event });
+            },
+          };
         // A heard-out seller's or would-be partner's mailed page goes onto their record (PANT-3540).
         const memory = installMemoryForScopeStorage(scope.storage);
         if (store && memory) {
@@ -402,10 +448,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       }
     }
     for (const entry of stored.channels) {
-      const hold = effectiveRepliesHold(
-        entry,
-        stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
-      );
+      const hold = holdsReplies(stored, entry);
       const autonomy = effectiveAutonomy(entry, stored.responding === true).mode;
       const item = held.get(connectionKey(entry));
       if (item === undefined) {

@@ -47,6 +47,16 @@ describe('captions that Meet goes back over (PANT-3265)', () => {
     ]);
   });
 
+  it('passes on a line that left the screen before it stood still', () => {
+    const read = captionReader();
+    const row = (id: number, text: string) => ({ id, speaker: 'Guest', text });
+    expect(read([row(1, 'We leave on the ninth')], 1000)).toEqual([]);
+    expect(read([row(2, 'of June.')], 9000)).toEqual([{ speaker: 'Guest', text: 'We leave on the ninth', saidAt: 0 }]);
+    expect(read([row(2, 'of June.')], 9800).map(({ text }) => text)).toEqual(['of June.']);
+    // One that was passed on already is not said again.
+    expect(read([], 11_000)).toEqual([]);
+  });
+
   it('waits for the rest of a number that is read out slowly', () => {
     expect(
       heard([

@@ -63,6 +63,7 @@ import { plivoAgentDescriptor } from './phone-agent/plivo/descriptor.js';
 import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
+import { humanReview } from './send-approvals-human-review.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
@@ -179,6 +180,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   instantly,
   heyreach,
   bothOutreach,
+  humanReview,
   // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
   // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),

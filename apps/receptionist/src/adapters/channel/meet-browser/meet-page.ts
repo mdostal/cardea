@@ -1237,18 +1237,24 @@ function added(sent: string, text: string): string {
 }
 
 export function captionReader() {
-  const rows = new Map<number, { text: string; sent: string; since: number; began: number }>();
+  const rows = new Map<number, { speaker: string; text: string; sent: string; since: number; began: number }>();
   return (captions: ReturnType<typeof snapshot>['captions'], now: number): MeetingUtterance[] => {
     const fresh: MeetingUtterance[] = [];
     const visible = new Set(captions.map((row) => row.id));
-    for (const id of rows.keys()) if (!visible.has(id)) rows.delete(id);
+    // Gone before it stood still: Meet shows a few lines, and on a busy computer the looks at it are far apart.
+    for (const [id, { speaker, text, sent, began }] of rows) {
+      if (visible.has(id)) continue;
+      const delta = sent === text ? '' : added(sent, text);
+      if (delta) fresh.push({ speaker, text: delta, saidAt: began - CAPTION_LAG_MS });
+      rows.delete(id);
+    }
     for (const { id, text, speaker } of captions) {
       if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
       const last = rows.get(id);
       if (!last || last.text !== text) {
         // Its time is that of its first words: it is passed on only once it stands still, many seconds later.
         const began = last && last.sent !== last.text ? last.began : now;
-        rows.set(id, { text, sent: last?.sent ?? '', since: now, began });
+        rows.set(id, { speaker, text, sent: last?.sent ?? '', since: now, began });
       } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
         const delta = added(last.sent, text);
         last.sent = text;

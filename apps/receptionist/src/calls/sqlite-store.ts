@@ -201,7 +201,7 @@ export async function recordCall(
   const turns = keptTurns(facts);
   await store.transaction(async (tx) => {
     if (facts.meeting !== undefined) {
-      // The words written while it ran are in the call from here on (migration 0079).
+      // The words written while it ran are in the call from here on (migration 0084).
       await tx.run('delete from meeting_live where call_id = ?', [call.callId]);
       const audioIds = [facts.audioRecordingId, ...(facts.moreAudioRecordingIds ?? [])].filter(
         (id): id is string => id !== undefined && RECORDING_ID.test(id),
