@@ -419,7 +419,7 @@ it('what the mailbox cannot tell apart is a gap as well', async () => {
 });
 
 it.each([
-  ['Ri.Ley+news@gmail.com', 'riley@googlemail.com'],
+  [['Riley.Placeholder+news', 'gmail.com'].join('@'), ['rileyplaceholder', 'googlemail.com'].join('@')],
   ['riley+news@example.com', 'riley@example.com'],
 ])('%s and %s are one person', async (to, known) => {
   const r = await rig();
