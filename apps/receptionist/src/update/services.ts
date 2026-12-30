@@ -206,6 +206,24 @@ const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set(['refused',
 const BUILD_TRIES = 3;
 
 /**
+ * How long a version just started may take before its first answer. A small device brings every database up
+ * to date and loads the whole program from a card first: a minute was not enough on a busy one, and a
+ * healthy version was put back.
+ */
+export const HEALTH_WAIT_SECONDS = 180;
+
+/** Asks `once` every second until it succeeds (exit 0) or the time is over (exit 1), by the clock. */
+export const healthWaitScript = (once: string, seconds = HEALTH_WAIT_SECONDS) =>
+  [
+    `end=$(($(date +%s)+${seconds}))`,
+    'while [ "$(date +%s)" -lt "$end" ]; do',
+    `  if ${once}; then exit 0; fi`,
+    '  sleep 1',
+    'done',
+    'exit 1',
+  ].join('\n');
+
+/**
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
  * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
  */
@@ -407,23 +425,9 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const podmanMigrate =
     'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
 
-  /** Polls a shell health check for up to a minute. */
+  /** Polls a shell health check for up to HEALTH_WAIT_SECONDS. */
   const shellHealth = (shell: HostShell, once: string, args: string[]) => async () => {
-    const result = await shell.run([
-      'sh',
-      '-c',
-      [
-        'i=0',
-        'while [ "$i" -lt 60 ]; do',
-        `  if ${once}; then exit 0; fi`,
-        '  i=$((i+1))',
-        '  sleep 1',
-        'done',
-        'exit 1',
-      ].join('\n'),
-      'sh',
-      ...args,
-    ]);
+    const result = await shell.run(['sh', '-c', healthWaitScript(once), 'sh', ...args]);
     return result.code === 0;
   };
 
@@ -587,10 +591,11 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       : {};
   }
 
-  /** Waits up to a minute for a new service process of `home` to answer /health. */
+  /** Waits up to HEALTH_WAIT_SECONDS for a new service process of `home` to answer /health. */
   async function localHealth(home: HomePath, before: number | undefined): Promise<boolean> {
     const fetchImpl = deps.fetchImpl ?? fetch;
-    for (let i = 0; i < 60; i++) {
+    const end = performance.now() + HEALTH_WAIT_SECONDS * 1000;
+    while (performance.now() < end) {
       const service = runningService(home);
       if (service !== undefined && service.pid !== before) {
         try {

@@ -21,7 +21,7 @@ Add `--host <ssh host>` to `check` and `apply` to update a server set up by `car
 2. Unpacks it beside the running version (`app.new` next to `app`) and makes it ready as `scripts/install` does: `npm ci` fetches the packages it runs with, and since 0.1.1 the release brings its compiled program, so nothing is compiled on your device. A release without one is built whole, operator UI included. Both run with a lower priority than a call. For the Podman service it runs `podman build`. Nothing stops while it builds; a failed build changes nothing.
 3. Checks again that no call is live and no meeting is held (on the server, with `--host`); if one is, it stops there and says so. A receptionist whose database cannot be opened might hold a meeting: the timer waits, while a person running `cardea update apply` goes on after a warning, so the release that fixes that database can still be installed. Then it stops the service and copies every database of the home aside (`update-backup/` in the install folder).
 4. Puts the new version in place, keeping the old one as `app.old`, and runs its migrations on every database.
-5. Starts the service and waits for its health check.
+5. Starts the service and waits up to three minutes for its health check: a small device needs a while to bring its databases up to date and load the program.
 
 If any step from the swap on fails, Cardea puts back the old code **and the old databases**, starts the old version and checks it answers. A newer build may upgrade a home so far that the older one can no longer open it, so code alone is never rolled back. The databases a rollback replaces are set aside in `update-aside/` in the install folder, never deleted: the new version may have taken calls before it failed.
 
