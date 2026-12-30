@@ -5,9 +5,11 @@ import { z } from 'zod';
 import type {
   MeetingTranscripts,
   TranscriptAnswer,
+  TranscriptFailure,
   TranscriptLine,
   TranscriptMissing,
 } from '../../src/contracts/meeting-transcript.js';
+import { ownSessions } from '../../src/meetings/transcripts/own.js';
 
 export const TRANSCRIPT_ADAPTER = 'meeting_transcript.test';
 
@@ -26,8 +28,8 @@ export interface FakeTranscriptService {
   held: HeldTranscript[];
   /** Why the service gives none, for every meeting; undefined while it does. */
   missing: TranscriptMissing | undefined;
-  /** It cannot be reached; `wait` is what it says about when to come back. */
-  down: false | { wait?: number };
+  /** It gives nothing now; `wait` is what it says about when to come back. */
+  down: false | { wait?: number; why?: TranscriptFailure };
   /** It takes the question and never answers. */
   silent: boolean;
   /** The questions it was asked. */
@@ -51,7 +53,7 @@ export const fakeTranscriptService = (now: () => number = Date.now): FakeTranscr
 
 export function fakeTranscripts(service: FakeTranscriptService): MeetingTranscripts {
   return {
-    async find({ link, startsAt, endedAt, signal }): Promise<TranscriptAnswer> {
+    async find({ link, own, signal }): Promise<TranscriptAnswer> {
       service.asked.push({ link, at: service.now() });
       await service.meanwhile?.();
       if (service.silent)
@@ -61,13 +63,15 @@ export function fakeTranscripts(service: FakeTranscriptService): MeetingTranscri
           else signal.addEventListener('abort', stop, { once: true });
         });
       if (service.down !== false) {
-        const { wait } = service.down;
-        return { kind: 'failed', reason: 'unreachable', ...(wait === undefined ? {} : { retryAfterMs: wait }) };
+        const { wait, why = 'unreachable' } = service.down;
+        return { kind: 'failed', reason: why, ...(wait === undefined ? {} : { retryAfterMs: wait }) };
       }
       if (service.missing !== undefined) return { kind: 'not_there', reason: service.missing };
-      const own = service.held.filter((one) => one.link === link && one.from <= endedAt && one.to >= startsAt);
-      if (own.length === 0 || own.some(({ ready }) => !ready)) return { kind: 'not_there', reason: 'not_ready' };
-      return { kind: 'found', transcripts: own.map(({ id, lines }) => ({ id, lines })) };
+      const there = service.held.filter((one) => one.link === link).map((one) => ({ came: [], ...one }));
+      const mine = ownSessions(own, there, service.now());
+      if (mine.kind === 'none') return { kind: 'not_there', reason: mine.reason };
+      if (mine.sessions.some(({ session }) => !session.ready)) return { kind: 'not_there', reason: 'not_ready' };
+      return { kind: 'found', transcripts: mine.sessions.map(({ session: { id, lines } }) => ({ id, lines })) };
     },
   };
 }

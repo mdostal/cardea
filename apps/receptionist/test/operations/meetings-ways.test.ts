@@ -1,6 +1,7 @@
 // PANT-4311 (s45-order): each meeting service has its own order of the ways in. What the operator reads and changes, and
 // what a real install then does with it: the whole service over scripted joiners. Invented links only.
 import { afterEach, describe, expect, it } from 'vitest';
+import { noteTry } from '../../src/meetings/way-claims.js';
 import { RECOMMENDED_ORDERS } from '../../src/settings/schema.js';
 import { readSettings } from '../../src/settings/service.js';
 import { CHAT } from '../channels/harness.js';
@@ -254,6 +255,35 @@ describe('the order of the ways into the meetings of each service (PANT-4311)', 
     expect(home.link.joinCalls).toBe(0);
     await set('meetings.stance', 'notes');
     expect(await row()).toMatchObject({ skipped_because: null });
+  });
+
+  it.each([false, true])('a restart at the door shows how it is now, not how it was: waiting %s', async (waiting) => {
+    const { home, open } = await rig();
+    await home.addJoiner();
+    await home.addJoiner(SPARE_JOINER);
+    const id = await home.hold({ startsAt: new Date(Date.now() - 5 * 60_000).toISOString(), target: { link: LINK } });
+    // It was killed at the door of the second way, after the first one had failed.
+    const past = Date.now() - 2 * 60_000;
+    await home.withStore(async (meetings, store) => {
+      await meetings.move(id, 'scheduled', { reason: 'operator' });
+      await meetings.move(id, 'joining', { joinerId: LINK_JOINER });
+      await store.run("insert into meeting_runs (meeting_id, purpose, updated_at) values (?, 'conversation', ?)", [
+        id,
+        new Date(past).toISOString(),
+      ]);
+      await noteTry(store, id, { way: 'dial_in', came: 'not_set_up' }, past);
+      await noteTry(store, id, { way: SPARE_JOINER, came: 'provider_error' }, past);
+      await noteTry(store, id, { way: LINK_JOINER, came: 'waiting' }, past);
+    });
+    home.link.script({ state: 'hold', waiting });
+    const live = await open();
+    await expect.poll(() => home.link.joinCalls).toBe(1);
+    const row = async () => (await live.service.call('meetings.show', { slug: SLUG, id })).body.data.meeting.goes_in;
+    await expect.poll(async () => (await row()).at_door).toBe(waiting);
+    expect(await row()).toMatchObject({
+      way: 'browser',
+      passed: [{ way: 'dial_in', says: 'nothing is set up for it' }],
+    });
   });
 
   it('a restart while a way is live: the old one is told to go before another one starts', async () => {

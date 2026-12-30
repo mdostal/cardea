@@ -40,7 +40,7 @@ import {
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { askForTranscript, SWITCH_SAYS, SWITCHED, transcriptStatus } from '../meetings/transcripts/status.js';
-import { objectionTo, triesOf } from '../meetings/way-claims.js';
+import { objectionTo, triesNow, triesOf } from '../meetings/way-claims.js';
 import { hasWayIn, type WayIn, wayInOf } from '../meetings/way-in.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
 import { servicesWays } from '../meetings/ways-list.js';
@@ -414,7 +414,10 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           if (one === undefined)
             return { ok: false, reason: 'No service that can do this is set up for this receptionist and meeting.' };
           const answer = await one.transcripts.switchOn?.({ link, on, signal: deadline });
-          if (answer !== 'done') return { ok: false, reason: SWITCH_SAYS[answer ?? 'unreachable'] };
+          if (answer !== 'done') {
+            const why = SWITCH_SAYS[answer ?? 'unreachable'];
+            return { ok: false, reason: on || answer === 'still_on' ? why : `${SWITCH_SAYS.still_on} ${why}` };
+          }
         } finally {
           await close();
         }
@@ -434,7 +437,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           const { id } = meeting;
           const how = await effectiveStance(store, meetingsOf(document), { id, notes: await sentForNotes(store, id) });
           const facts = { document, kinds, meeting, onlyNotes: how.stance === 'notes' };
-          const way = wayInOf({ ...facts, target: await meetings.target(id), tries: await triesOf(store, id) });
+          const way = wayInOf({ ...facts, target: await meetings.target(id), tries: await triesNow(store, id) });
           // Left out for want of a way that is there now: the next look at the calendar decides it anew.
           if (meeting.state !== 'skipped' || way.way === null) ways.set(id, way);
         }

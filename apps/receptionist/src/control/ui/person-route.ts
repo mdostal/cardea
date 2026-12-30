@@ -57,7 +57,7 @@ import {
   startFlayrLink,
 } from '../../character/flayr-link.js';
 import { BookingError } from '../../contracts/booking.js';
-import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
+import { CALENDAR_GRANT_FIELD, CalendarGrantError, CalendarReadError } from '../../contracts/calendar.js';
 import type { HomePath } from '../../home/resolve.js';
 import { extendWholeSessions } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
@@ -912,7 +912,16 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           limits: deps.fetch === undefined ? {} : { fetchImpl: deps.fetch },
           signal: AbortSignal.timeout(30_000),
         });
-      } catch {
+      } catch (error) {
+        const problem = error instanceof CalendarGrantError ? error.problem : undefined;
+        if (problem === 'too_much' || problem === 'not_enough') {
+          const why = problem === 'too_much' ? 'Google gave more rights than Cardea asked for' : words.short;
+          return page(
+            400,
+            `${words.failed}: ${why}. Cardea kept none of it, and nothing changed.`,
+            `Go back to Cardea and ${words.again}, and ${words.allow}${problem === 'too_much' ? ' and nothing else' : ''}.`,
+          );
+        }
         if (consent.kind === 'google' || consent.kind === 'meet') {
           return page(
             400,

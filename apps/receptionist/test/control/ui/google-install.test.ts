@@ -386,6 +386,49 @@ it("reading Google Meet's transcripts is a right of its own: a no leaves the cal
   expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
 });
 
+it.each([
+  ['Stop', { transcripts_remove: true }, true],
+  ['Remove', { remove: true }, false],
+  ['another client', { client_id: `5678-${CLIENT_ID}`, client_secret: CLIENT_SECRET }, false],
+])('an answer of Google that comes after %s stores nothing, and says so', async (_name, change, calendarStays) => {
+  const { home, app, post, consentOf, google, stored } = await setUp();
+  await post({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+  const read = consentOf((await post({ transcripts: ['studio'] })).json());
+  expect((await post(change)).statusCode).toBe(200);
+  Object.assign(google.state, { scope: MEET_RIGHTS.read.scope });
+  const late = await back(app, { state: read.state, code: CODE });
+  expect(late.statusCode).toBe(400);
+  expect(late.body).toContain('Nothing was stored');
+  expect(late.body).not.toContain('Cardea may read');
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
+  expect((await post({})).json().transcripts).toMatchObject({ read: false });
+
+  // The same for the calendar's own consent, which "Stop reading transcripts" leaves alone.
+  await post({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+  const calendar = consentOf((await post({ connect: ['studio'] })).json());
+  expect((await post(change)).statusCode).toBe(200);
+  Object.assign(google.state, { scope: GOOGLE_CONCIERGE_SCOPE });
+  expect((await back(app, { state: calendar.state, code: CODE })).statusCode).toBe(calendarStays ? 200 : 400);
+  expect((await installGoogle(home)).granted).toBe(calendarStays);
+});
+
+it('Google gives more than was asked for, or less: the page says that, and nothing is kept', async () => {
+  const { app, post, consentOf, google, stored } = await setUp();
+  await post({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET });
+  for (const [scope, says] of [
+    [`${MEET_RIGHTS.read.scope} ${MEET_RIGHTS.switch.scope}`, 'more rights than Cardea asked for'],
+    [MEET_RIGHTS.switch.scope, 'did not give that right'],
+  ]) {
+    Object.assign(google.state, { scope });
+    const { state } = consentOf((await post({ transcripts: ['studio'] })).json());
+    const page = await back(app, { state, code: CODE });
+    expect(page.statusCode).toBe(400);
+    expect(page.body).toContain(says);
+    expect(page.body).not.toContain('client secret');
+    expect(await stored('_install', MEET_TRANSCRIPTS, 'READ_GRANT')).toBeUndefined();
+  }
+});
+
 it('removing Google gives up the right on Google Meet as well', async () => {
   const { app, post, consentOf, google, stored } = await setUp();
   await post({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET });

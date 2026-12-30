@@ -14,6 +14,7 @@ import { type ReceptionistStore, readReceptionistFile } from '../store/reception
 import type { Store } from '../store/sqlite.js';
 import { SETUP_INCOMPLETE } from '../store/system-store.js';
 import { roomKeys } from './rooms.js';
+import type { RoomEntry } from './transcripts/own.js';
 import { holdsNoMore, RENEW_MS, type Taken } from './ways-live.js';
 
 export type Objection = 'refused' | 'removed' | 'asked_to_leave' | 'stop_recording' | 'notetaker' | 'right_withdrawn';
@@ -86,6 +87,28 @@ const twinsOf = (db: Pick<Store, 'all'>, ask: { rooms: string; id: string; from:
     [ask.rooms, ask.id, ask.to, ask.from, new Date(Date.parse(ask.from) + MAKES_ROOM_MS).toISOString()],
   );
 
+/** Asks the file of this receptionist, open as `db`, and those of all others of the install. */
+async function everywhere<T>(
+  store: ReceptionistStore,
+  db: Store,
+  ask: (file: Pick<Store, 'all'>) => Promise<T[]>,
+  unread?: (slug: string) => void,
+): Promise<T[]> {
+  const found = await ask(db);
+  const install = installOf(store);
+  for (const other of await install.listReceptionists()) {
+    if (other.id === store.receptionistId || other.state === 'removing' || other.lastError === SETUP_INCOMPLETE)
+      continue;
+    // One whose file cannot be opened goes into no meeting either; it does not keep the others out of theirs.
+    const theirs = await readReceptionistFile(install.home, other.slug, ask).catch(() => {
+      unread?.(other.slug);
+      return [];
+    });
+    found.push(...theirs);
+  }
+  return found;
+}
+
 export interface TwinWord {
   /** Somebody's no. */
   why?: Objection;
@@ -112,21 +135,57 @@ export async function wordOfTwins(
   const rooms = await roomsOfMeeting(store, db, meetingId);
   if (rooms.length === 0) return {};
   const ask = { rooms: JSON.stringify(rooms), id: meetingId, from: meeting.starts_at, to: meeting.ends_at };
-  const twins = await twinsOf(db, ask);
-  const install = installOf(store);
-  for (const other of await install.listReceptionists()) {
-    if (other.id === store.receptionistId || other.state === 'removing' || other.lastError === SETUP_INCOMPLETE)
-      continue;
-    // One whose file cannot be opened goes into no meeting either; it does not keep the others out of theirs.
-    const theirs = await readReceptionistFile(install.home, other.slug, (file) => twinsOf(file, ask)).catch(() => {
-      unread?.(other.slug);
-      return [];
-    });
-    twins.push(...theirs);
-  }
+  const twins = await everywhere(store, db, (file) => twinsOf(file, ask), unread);
   const why = twins.find((twin) => twin.why !== null)?.why;
   const [notAfter] = twins.flatMap((twin) => twin.not_after ?? []).sort();
   return { ...(why == null ? {} : { why }), ...(notAfter === undefined ? {} : { notAfter }) };
+}
+
+const DAYS_MS = 2 * 24 * 60 * 60_000;
+
+/**
+ * Every other entry for one of the rooms of this meeting, about that day and with any receptionist of the install: what
+ * comes before and after it there. One joined by hand had no planned end, so it was over when Cardea was out.
+ */
+export async function entriesBeside(
+  store: ReceptionistStore,
+  meetingId: string,
+  startsAt: number,
+  unread?: (slug: string) => void,
+): Promise<RoomEntry[]> {
+  const rooms = await roomsOfMeeting(store, store, meetingId);
+  if (rooms.length === 0) return [];
+  const about = (ms: number) => new Date(startsAt + ms).toISOString();
+  const rows = await everywhere(
+    store,
+    store,
+    (file) =>
+      file.all<{ origin: string; state: string; starts_at: string; ends_at: string; out_at: string; no: number }>(
+        `select m.origin, m.state, m.starts_at, m.ends_at,
+             max(coalesce((select max(s.at) from meeting_states s where s.meeting_id = m.id and s.state = 'ended'), ''),
+               coalesce((select max(coalesce(c.stopped_at, m.ends_at)) from meeting_captures c
+                 where c.meeting_id = m.id), '')) as out_at,
+             exists (select 1 from meeting_objections o where o.meeting_id = m.id) as no
+           from meetings m where m.id <> ?2 and m.state <> 'cancelled' and m.starts_at > ?3 and m.starts_at < ?4
+             and m.id in (select meeting_id from meeting_rooms where room in (select value from json_each(?1)))`,
+        [JSON.stringify(rooms), meetingId, about(-DAYS_MS), about(DAYS_MS)],
+      ),
+    unread,
+  );
+  return rows.map((row) => {
+    const byHand = row.origin === 'operator';
+    const endsAt = Date.parse(row.ends_at);
+    const outAt = row.out_at === '' ? endsAt : Date.parse(row.out_at);
+    // While Cardea is still in there, nobody knows when it will be over.
+    const over = byHand ? Math.min(endsAt, outAt) : Math.max(endsAt, outAt);
+    return {
+      byHand,
+      startsAt: Date.parse(row.starts_at),
+      endsAt,
+      overAt: row.state === 'in_meeting' ? Number.POSITIVE_INFINITY : over,
+      saidNo: Number(row.no) === 1,
+    };
+  });
 }
 
 /** The right to be in one meeting, one way at a time. */
@@ -247,3 +306,12 @@ export async function noteTry(db: Store, meetingId: string, tried: { way: string
 
 export const triesOf = (db: Pick<Store, 'all'>, meetingId: string): Promise<StoredTry[]> =>
   db.all<StoredTry>('select way, came, at from meeting_way_tries where meeting_id = ? order by idx', [meetingId]);
+
+/** Those of the attempt it is at now. What came before the service was cut off is the past; what is not set up stays so. */
+export const triesNow = (db: Pick<Store, 'all'>, meetingId: string): Promise<StoredTry[]> =>
+  db.all<StoredTry>(
+    `select way, came, at from meeting_way_tries where meeting_id = ?1 and (came = 'not_set_up' or at >= coalesce(
+       (select max(at) from meeting_states where meeting_id = ?1 and state = 'joining' and reason = 'lost'), ''))
+       order by idx`,
+    [meetingId],
+  );

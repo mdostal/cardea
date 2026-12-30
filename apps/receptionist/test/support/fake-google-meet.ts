@@ -10,7 +10,9 @@ export interface FakeConference {
   from: number;
   /** Undefined while it is on. */
   to: number | undefined;
-  lines: (TranscriptLine & { person?: Person })[];
+  lines: (TranscriptLine & { person?: Person; came?: number })[];
+  /** When people came in who said nothing. */
+  others?: number[];
   state?: string;
   /** Nobody turned transcripts on. */
   off?: boolean;
@@ -103,8 +105,13 @@ export function fakeMeet(pageSize = 100) {
       if (rest === 'participants')
         return page(
           'participants',
-          conference.lines.map(({ speaker, person }, n) => ({
+          [
+            ...conference.lines,
+            ...(conference.others ?? []).map((came) => ({ came, person: undefined, speaker: 'Quiet Example' })),
+          ].map(({ speaker, person, came }, n) => ({
             name: `${record}/participants/p${n}`,
+            // Whoever is not said to have come later was there from the beginning.
+            earliestStartTime: iso(came ?? conference.from),
             ...(person ?? { signedinUser: { user: `users/${n}`, displayName: speaker } }),
           })),
         );

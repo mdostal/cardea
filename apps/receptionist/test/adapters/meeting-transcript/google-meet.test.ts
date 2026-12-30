@@ -1,6 +1,7 @@
 // Google Meet's own transcript (PANT-4313, s45-meet-after), against a fake Google only.
 import { expect, it } from 'vitest';
 import { meetingCode } from '../../../src/adapters/meeting-transcript/google-meet/index.js';
+import { ownTime, type RoomEntry } from '../../../src/meetings/transcripts/own.js';
 import { type FakeMeet, fakeMeet, json, meetTranscripts, refusal } from '../../support/fake-google-meet.js';
 
 const MINUTE = 60_000;
@@ -9,8 +10,10 @@ const END = START + 30 * MINUTE;
 const CODE = 'aaa-bbbb-ccc';
 const LINK = `https://meet.google.com/${CODE}`;
 const signal = new AbortController().signal;
-const find = (meet: FakeMeet, more: Parameters<typeof meetTranscripts>[1] = {}) =>
-  meetTranscripts(meet, more).find({ platform: 'google_meet', link: LINK, startsAt: START, endedAt: END, signal });
+const own = (others: RoomEntry[] = [], since?: number) =>
+  ownTime({ byHand: false, startsAt: START, endsAt: END, overAt: END, wentOn: since === undefined, since }, others);
+const find = (meet: FakeMeet, more: Parameters<typeof meetTranscripts>[1] = {}, mine = own()) =>
+  meetTranscripts(meet, more).find({ platform: 'google_meet', link: LINK, own: mine, signal });
 const line = (at: number, text: string, speaker = 'Dana Example') => ({ at, text, speaker });
 
 it('takes the conference at the time of the meeting, and a second one people opened during it', async () => {
@@ -25,6 +28,31 @@ it('takes the conference at the time of the meeting, and a second one people ope
     'Back again.',
     'Ours.',
   ]);
+});
+
+const texts = (answer: Awaited<ReturnType<typeof find>>) =>
+  answer.kind === 'found' ? answer.transcripts.flatMap(({ lines }) => lines.map(({ text }) => text)) : answer;
+
+it('Cardea was in the room: that shows that it took place, and what was said before it came is not taken', async () => {
+  const meet = fakeMeet();
+  const lines = [line(START + MINUTE, 'Theirs, or ours.'), line(START + 9 * MINUTE, 'Ours.')];
+  meet.hold({ code: CODE, from: START - 60 * MINUTE, to: END, lines });
+  expect(await find(meet)).toEqual({ kind: 'not_there', reason: 'not_held' });
+  expect(texts(await find(meet, {}, own([], START + 8 * MINUTE)))).toEqual(['Ours.']);
+});
+
+it('sent in by hand: what is on in the room then, from then on, and not what the room is used for later', async () => {
+  const meet = fakeMeet();
+  meet.hold({
+    code: CODE,
+    from: START - 40 * MINUTE,
+    to: START + 45 * MINUTE,
+    lines: [line(START - 9 * MINUTE, 'Before you asked.'), line(START + 40 * MINUTE, 'Since you asked.')],
+  });
+  const later = START + 60 * MINUTE;
+  meet.hold({ code: CODE, from: later, to: later + 9 * MINUTE, lines: [line(later, 'Another one.')] });
+  const time = { byHand: true, startsAt: START, endsAt: START + 120 * MINUTE, overAt: START + 1000, wentOn: true };
+  expect(texts(await find(meet, {}, ownTime(time, [])))).toEqual(['Since you asked.']);
 });
 
 it('reads every page, and says who spoke as Google labels them; without a label nobody is named', async () => {
@@ -78,15 +106,24 @@ it('a permission that is missing or was ended is said as that, after one new tok
 it('a busy Google is left alone for as long as it asks; a changed answer is a failure and not half a transcript', async () => {
   const busy = fakeMeet();
   busy.answers = () => json({}, 429, { 'retry-after': '120' });
-  expect(await find(busy)).toEqual({ kind: 'failed', reason: 'unreachable', retryAfterMs: 120_000 });
+  expect(await find(busy)).toEqual({ kind: 'failed', reason: 'busy', retryAfterMs: 120_000 });
   expect(busy.asked).toHaveLength(1);
   const changed = fakeMeet();
   changed.answers = () => json({ conferenceRecords: [{ name: 'something else' }] });
-  expect(await find(changed)).toEqual({ kind: 'failed', reason: 'provider_error' });
+  expect(await find(changed)).toEqual({ kind: 'failed', reason: 'not_understood' });
   const turning = fakeMeet();
   turning.answers = () => json({ conferenceRecords: [], nextPageToken: 'same' });
-  expect(await find(turning)).toEqual({ kind: 'failed', reason: 'provider_error' });
+  expect(await find(turning)).toEqual({ kind: 'failed', reason: 'not_understood' });
   expect(turning.asked.length).toBeLessThan(4);
+  const page = fakeMeet();
+  page.answers = () => new Response('<html>Sorry</html>', { headers: { 'content-type': 'text/html' } });
+  expect(await find(page)).toEqual({ kind: 'failed', reason: 'not_understood' });
+  const broken = fakeMeet();
+  broken.answers = () => json({}, 500);
+  expect(await find(broken)).toEqual({ kind: 'failed', reason: 'provider_error' });
+  const away = fakeMeet();
+  away.answers = () => Promise.reject(new TypeError('no network'));
+  expect(await find(away)).toEqual({ kind: 'failed', reason: 'unreachable' });
 });
 
 it('only a room of Google Meet has a code, and nothing else gets into the question', async () => {
@@ -112,6 +149,10 @@ it('has Google write a transcript of one room, and tells a plan without them fro
   // Nothing says which way Google answers for a plan without transcripts: both are read.
   meet.takes = () => undefined;
   expect(await flip(true)).toBe('not_included');
+  // Off is what Google says is off.
+  expect(await flip(false)).toBe('still_on');
+  meet.takes = () => 'ON';
+  expect(await flip(false)).toBe('still_on');
   expect(await flip(true, { settings: null })).toBe('no_permission');
   for (const [answer, says] of [
     [refusal(400, 'FAILED_PRECONDITION'), 'not_included'],

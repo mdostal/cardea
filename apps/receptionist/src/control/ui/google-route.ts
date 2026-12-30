@@ -67,7 +67,7 @@ import { adapterChoiceKey, adapterFieldKey } from '../../wizard/plan.js';
 import { CALENDAR_CAPABILITY } from '../../wizard/steps/core.js';
 import { apiError } from '../api/errors.js';
 import type { OriginPolicy } from '../guards.js';
-import { type Consents, returnAddressOf } from './google-consent.js';
+import { type Consents, returnAddressOf, type StartedConsent } from './google-consent.js';
 import { keyValue, signedInPerson } from './person-route.js';
 
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
@@ -161,6 +161,29 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
   const { home, services, consents } = deps;
   /** Receptionists being connected or removed now: a second click applies nothing twice. */
   const busy = new Set<string>();
+  /** One change of the install's Google at a time, so that a late answer is not stored beside a removal. */
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = last.then(run);
+    last = next.catch(() => {});
+    return next;
+  };
+  // Counted up when the client is changed or the right is taken away: a consent is for what was so when it began.
+  const since = { google: 0, meet: 0 };
+  const unlessChanged =
+    (right: keyof typeof since, finish: NonNullable<StartedConsent['finish']>, began = since[right]) =>
+    (grant: Secret) =>
+      inTurn(async () =>
+        since[right] === began
+          ? finish(grant)
+          : {
+              ok: false,
+              lines: [
+                'Nothing was stored: while you were at Google, this was removed in Cardea or the Google client was changed.',
+                'Your Google account may still list the permission. If you want it after all, go back to Cardea and ask for it again.',
+              ],
+            },
+      );
   const limits = (): GoogleLimits => (deps.fetch === undefined ? {} : { fetchImpl: deps.fetch });
   const approvalOf = (callerId: string) => `google-install-${callerId}`;
   const meetApprovalOf = (callerId: string) => `google-meet-${callerId}`;
@@ -358,7 +381,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       // Seeing and editing calendars covers both reading events and booking on a calendar of its own.
       scopes: [GOOGLE_CONCIERGE_SCOPE],
       exact: true,
-      finish: async (given) => {
+      finish: unlessChanged('google', async (given) => {
         let account: string | null = null;
         try {
           account = await googleAccount({
@@ -374,7 +397,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
         await storeInstallGrant(home, given, account);
         const out = await applyAll(slugs, { ...keys, grant: given }, account);
         return { ok: out.connected.length > 0, lines: doneLines(account, out) };
-      },
+      }),
     });
     return { consent_url: url };
   }
@@ -429,16 +452,17 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       host: back.host,
       scopes: [MEET_RIGHTS[right].scope],
       exact: true,
-      finish: async (grant) => {
+      finish: unlessChanged('meet', async (grant) => {
         await storeMeetRight(backend(), right, { clientId, clientSecret, grant });
         return after();
-      },
+      }),
     });
     return { consent_url: url };
   }
 
   /** Takes the transcripts away again. Giving a grant up at Google ends all of the client's, the calendar's too. */
   async function removeTranscripts() {
+    since.meet += 1;
     const removed: string[] = [];
     for (const { slug } of await services.listReceptionists(home)) {
       if (!(await transcriptsOf(slug as Slug)).transcripts) continue;
@@ -484,6 +508,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
         );
       }
     }
+    since.google += 1;
+    since.meet += 1;
     const removed: string[] = [];
     for (const { slug } of affected) busy.add(slug);
     try {
@@ -525,8 +551,12 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
             'That client id does not look right: copy it again from Google Cloud. It ends in .apps.googleusercontent.com.',
           );
         }
-        await storeInstallClient(home, ask.client_id, Secret.of(ask.client_secret));
-        await renewMeetClient(backend(), ask.client_id, Secret.of(ask.client_secret));
+        await inTurn(async () => {
+          since.google += 1;
+          since.meet += 1;
+          await storeInstallClient(home, ask.client_id, Secret.of(ask.client_secret));
+          await renewMeetClient(backend(), ask.client_id, Secret.of(ask.client_secret));
+        });
         return await view(request, caller);
       }
       if ('connect' in ask) {
@@ -557,11 +587,11 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       }
       if ('transcripts_remove' in ask) {
         if (!reachesAll) return apiError(reply, 'forbidden');
-        return await removeTranscripts();
+        return await inTurn(removeTranscripts);
       }
       if ('remove' in ask) {
         if (!reachesAll) return apiError(reply, 'forbidden');
-        return await remove();
+        return await inTurn(remove);
       }
       return await view(request, caller);
     } catch (error) {

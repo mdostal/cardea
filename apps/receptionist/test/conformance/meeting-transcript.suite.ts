@@ -5,10 +5,12 @@ import type { expect } from 'vitest';
 import type { MeetingPlatform } from '../../src/contracts/meeting.js';
 import {
   type MeetingTranscripts,
+  TRANSCRIPT_FAILURES,
   TRANSCRIPT_MISSING,
   type TranscriptLine,
   type TranscriptMissing,
 } from '../../src/contracts/meeting-transcript.js';
+import { ownTime } from '../../src/meetings/transcripts/own.js';
 
 export interface TranscriptWorld {
   readonly platform: MeetingPlatform;
@@ -58,8 +60,10 @@ export function meetingTranscriptConformance(subject: TranscriptSubject, { descr
     return world.transcripts.find({
       platform: world.platform,
       link: more.link ?? world.links[0],
-      startsAt,
-      endedAt: startsAt + 30 * MINUTE,
+      own: ownTime(
+        { byHand: false, startsAt, endsAt: startsAt + 30 * MINUTE, overAt: startsAt + 30 * MINUTE, wentOn: false },
+        [],
+      ),
       signal: more.signal ?? new AbortController().signal,
     });
   };
@@ -95,6 +99,14 @@ export function meetingTranscriptConformance(subject: TranscriptSubject, { descr
         expect(await find(world, { startsAt: before })).toMatchObject({ kind: 'found', transcripts: [{ lines }] });
       }));
 
+    it('takes nothing of a group that was there before and only ran over', () =>
+      inWorld(async (world) => {
+        const from = START - 60 * MINUTE;
+        const lines = [...said(from, 'Private.'), ...said(START + MINUTE, 'Nearly done.')];
+        world.hold({ link: world.links[0], from, to: START + 3 * MINUTE, lines, ready: true });
+        expect((await find(world)).kind).toBe('not_there');
+      }));
+
     it('says why there is none in the words of the contract, and nothing else', () =>
       inWorld(async (world) => {
         for (const reason of TRANSCRIPT_MISSING) {
@@ -108,7 +120,7 @@ export function meetingTranscriptConformance(subject: TranscriptSubject, { descr
         world.setDown(true);
         const answer = await find(world);
         expect(answer.kind).toBe('failed');
-        if (answer.kind === 'failed') expect(['unreachable', 'provider_error']).toContain(answer.reason);
+        if (answer.kind === 'failed') expect(TRANSCRIPT_FAILURES).toContain(answer.reason);
       }));
 
     it('stops when it is told to', () =>

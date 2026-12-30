@@ -3,6 +3,7 @@
 // everything from the meeting is plain text under a heading that marks it. Nothing chosen: nothing is sent.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type BriefChannels, withBriefStore } from '../../src/brief/daily.js';
+import { openGap } from '../../src/calls/gaps.js';
 import type { CallNotes } from '../../src/calls/notes.js';
 import {
   CHAT_NOTES_MAX,
@@ -14,7 +15,8 @@ import {
   SAID_BY_OTHERS,
   writeNotesTo,
 } from '../../src/meetings/notes-to.js';
-import { openReceptionistFile } from '../../src/store/receptionist-store.js';
+import { keepTranscripts } from '../../src/meetings/transcripts/store.js';
+import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
 import type { Store } from '../../src/store/sqlite.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 
@@ -242,6 +244,59 @@ describe('sending', () => {
     await inFile((db) => call(db, 'c-more', 'm1', clock, { ...NOTES, summary: 'They came back.' }));
     expect(await tick()).toEqual({ sent: 1 });
     expect(mails[1]?.text).toContain('They planned the fair. They came back.');
+  });
+
+  it("the service's own transcript comes after the notes went out: one new version, once, and none without more", async () => {
+    await choose(MAIL);
+    const at = clock + 60_000;
+    const start = at - 1_800_000;
+    await over('m9', at, 'ended', 'ended', NOTES);
+    const rewrite = (summary: string) =>
+      inFile(
+        async (db) =>
+          (
+            await db.run("update call_notes set state = 'written', result = ? where state = 'waiting'", [
+              JSON.stringify({ ...NOTES, summary }),
+            ])
+          ).changes,
+      );
+    clock += 120_000;
+    expect(await tick()).toEqual({ sent: 1 });
+    const keep = (id: string, minute: number, asked = 0) =>
+      inFile(async (db) => {
+        await db.run(
+          `insert into meeting_transcripts (meeting_id, link, state, asked, updated_at) values ('m9', 'x', 'waiting', ?, ?)
+             on conflict (meeting_id) do update set state = 'waiting', asked = excluded.asked`,
+          [asked, iso(clock)],
+        );
+        const lines = [{ at: start + minute * 60_000, text: 'In the gap.' }];
+        const own = { from: start, to: at };
+        return keepTranscripts(db as ReceptionistStore, 'm9', 'meeting_transcript.test', [{ id, lines }], own, clock);
+      });
+    await inFile(async (db) => {
+      await db.run("insert into call_turns (call_id, idx, role, text, at_ms) values ('c-m9', 0, 'party', 'Hello.', 0)");
+      await openGap(db, 'c-m9', 5 * 60_000, 'connection');
+      await db.run('update call_gaps set to_ms = 600000');
+    });
+    // It has nothing for the gap: the notes stay, and nothing goes out.
+    expect(await keep('t-0', 20)).toBe('stored');
+    expect(await rewrite('Never.')).toBe(0);
+    expect(await tick()).toEqual({ sent: 0 });
+    // It has: the notes are written again in their place, and go out once more.
+    expect(await keep('t-1', 7)).toBe('stored');
+    expect(await tick()).toEqual({ sent: 0 });
+    expect(await rewrite('With the gap.')).toBe(1);
+    expect(await tick()).toEqual({ sent: 1 });
+    expect(mails[1]?.text).toContain('Summary: With the gap.');
+    expect(mails[1]?.text.match(/Send the floor plan/g)).toHaveLength(1);
+    // The same one again adds nothing.
+    expect(await keep('t-1', 7)).toBe('empty');
+    expect(await rewrite('Never.')).toBe(0);
+    for (let i = 0; i < 3; i += 1) {
+      clock += 11 * 60_000;
+      expect(await tick()).toEqual({ sent: 0 });
+    }
+    expect(mails).toHaveLength(2);
   });
 
   it('says why a meeting has no notes, after giving its records time to arrive', async () => {

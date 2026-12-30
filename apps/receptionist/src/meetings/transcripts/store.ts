@@ -3,21 +3,22 @@
 
 import { cleanText } from '../../calls/message.js';
 import { TRANSCRIPT_CHANNEL } from '../../calls/sourced.js';
-import type { ServiceTranscript, TranscriptMissing } from '../../contracts/meeting-transcript.js';
+import type { ServiceTranscript, TranscriptFailure, TranscriptMissing } from '../../contracts/meeting-transcript.js';
 import { newOpaqueId, writeAudit } from '../../log/audit.js';
 import { ensureContactSalt } from '../../store/contact-salt.js';
 import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import type { Store } from '../../store/sqlite.js';
 import { meetingContact } from '../contact.js';
 import { objectionTo } from '../way-claims.js';
+import type { OwnTime } from './own.js';
 
 export type TranscriptState = 'planned' | 'waiting' | 'found' | 'not_there' | 'own_words' | 'objected';
 
 /** Why there is none in the end. */
 export type NoTranscript =
   | Exclude<TranscriptMissing, 'not_ready' | 'withdrawn'>
+  | TranscriptFailure
   | 'not_in_time'
-  | 'unreachable'
   | 'not_set_up'
   | 'empty'
   | 'off'
@@ -42,8 +43,6 @@ export const ASK_AGAIN_MS = 5 * MINUTE;
 const MAX_LINES = 20_000;
 const MAX_TEXT = 4_000;
 const MAX_SPEAKER = 120;
-/** People come early, and a clock may be a little off. */
-const EARLY_MS = 60 * MINUTE;
 
 export interface TranscriptRow {
   meeting_id: string;
@@ -193,7 +192,7 @@ function cleanLines(found: readonly ServiceTranscript[], from: number, to: numbe
     .flatMap(({ lines }) => lines)
     .flatMap((line): CleanLine[] => {
       const text = cleanText(line.text, MAX_TEXT);
-      if (text === undefined || !Number.isFinite(line.at) || line.at < from || line.at > to) return [];
+      if (text === undefined || !Number.isFinite(line.at) || line.at < from || line.at >= to) return [];
       return [{ at: Math.round(line.at), text, speaker: cleanText(line.speaker, MAX_SPEAKER) ?? null }];
     })
     .sort((a, b) => a.at - b.at)
@@ -237,15 +236,13 @@ export async function keepTranscripts(
   meetingId: string,
   adapterId: string,
   found: readonly ServiceTranscript[],
+  own: Pick<OwnTime, 'from' | 'to'>,
   now: number,
 ): Promise<'stored' | 'empty' | 'dropped'> {
   const salt = await ensureContactSalt(store);
   return store.transaction(async (tx) => {
     const row = await transcriptOf(tx, meetingId);
-    const meeting = await tx.get<{ starts_at: string; event_uid: string }>(
-      'select starts_at, event_uid from meetings where id = ?',
-      [meetingId],
-    );
+    const meeting = await tx.get<{ event_uid: string }>('select event_uid from meetings where id = ?', [meetingId]);
     if (row?.state !== 'waiting' || meeting === undefined || (await objectionTo(tx, meetingId)) !== undefined)
       return 'dropped';
     const missing = await lacks(tx, meetingId);
@@ -262,10 +259,9 @@ export async function keepTranscripts(
     );
     const fresh = [...new Map(found.map((one) => [one.id, one])).values()].filter(({ id }) => !known.has(id));
     const at = new Date(now).toISOString();
-    // A meeting that ran past its plan, or one joined by hand before it: whatever was said until now is of it.
-    // Taken out by the operator, or gone when it was told to be: nothing from after that.
-    const last = row.not_after === null ? now : Math.min(now, Date.parse(row.not_after));
-    const lines = cleanLines(fresh, Date.parse(meeting.starts_at) - EARLY_MS, last);
+    // Whatever the adapter handed over: only this meeting's own time, and nothing from after it was taken out.
+    const notAfter = row.not_after === null ? own.to : Date.parse(row.not_after);
+    const lines = cleanLines(fresh, own.from, Math.min(own.to, notAfter));
     const [first] = lines;
     const lastLine = lines.at(-1);
     if (first === undefined || lastLine === undefined) return 'empty';
@@ -306,7 +302,8 @@ export async function keepTranscripts(
         ],
       );
       await addLines(tx, callId, first.at, lines, adapterId);
-      await notesFrom(tx, meetingId, callId);
+      // Asked for beside Cardea's own words: the notes are made from those already, and are not made a second time.
+      if (missing.kind === 'all') await notesFrom(tx, meetingId, callId);
       await writeAudit(tx, {
         kind: 'call_recorded',
         actor: 'system',

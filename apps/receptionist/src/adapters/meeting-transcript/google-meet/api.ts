@@ -10,10 +10,12 @@ import type {
   ServiceTranscript,
   SwitchAnswer,
   TranscriptAnswer,
+  TranscriptFailure,
   TranscriptLine,
   TranscriptMissing,
   TranscriptRequest,
 } from '../../../contracts/meeting-transcript.js';
+import { ownSessions, SETTLED_MS } from '../../../meetings/transcripts/own.js';
 import { type AccessTokens, createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
 
@@ -23,10 +25,6 @@ const PAGE = '100';
 const PEOPLE_PAGE = '250';
 /** A meeting of a whole day has fewer. */
 const PAGES_MAX = 200;
-/** Google shows a conference's transcript a moment after it; until then none is no answer. */
-const SETTLED_MS = 10 * 60_000;
-/** People come early. A conference that began before that is this meeting's only when it is the longest there. */
-const EARLY_MS = 15 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
 const when = z.iso.datetime({ offset: true }).transform((time) => Date.parse(time));
@@ -65,7 +63,15 @@ const named = z.object({ displayName: z.string().optional() }).optional();
 const participants = z.object({
   nextPageToken,
   participants: z
-    .array(z.object({ name: z.string(), signedinUser: named, anonymousUser: named, phoneUser: named }))
+    .array(
+      z.object({
+        name: z.string(),
+        earliestStartTime: when.optional(),
+        signedinUser: named,
+        anonymousUser: named,
+        phoneUser: named,
+      }),
+    )
     .default([]),
 });
 const space = z.object({
@@ -80,7 +86,7 @@ const space = z.object({
 });
 const AUTO = 'config.artifactConfig.transcriptionConfig.autoTranscriptionGeneration';
 
-type Refusal = 'sign_in_ended' | 'no_permission' | 'api_off' | 'plan' | 'refused' | 'busy' | 'unreachable' | 'odd';
+type Refusal = 'sign_in_ended' | 'no_permission' | 'api_off' | 'plan' | 'refused' | TranscriptFailure;
 
 /** Google said no, or nothing. Closed words only: what it wrote is read for its codes and never kept. */
 class MeetRefusal extends Error {
@@ -105,12 +111,15 @@ function refusalOf(answer: { status: number; text: string; retryAfter: string | 
   if (status === 401) return new MeetRefusal('sign_in_ended');
   if (status === 429 || status === 408 || status >= 500) {
     const seconds = Number(answer.retryAfter);
-    return new MeetRefusal('busy', seconds > 0 ? Math.min(seconds * 1000, DAY_MS) : undefined);
+    const why = status === 429 ? 'busy' : 'provider_error';
+    return new MeetRefusal(why, seconds > 0 ? Math.min(seconds * 1000, DAY_MS) : undefined);
   }
   let said: z.infer<typeof refusalText>['error'] | undefined;
   try {
     said = refusalText.parse(JSON.parse(answer.text)).error;
   } catch {}
+  // Google says "too many" with this status too.
+  if (said?.status === 'RESOURCE_EXHAUSTED') return new MeetRefusal('busy');
   const reasons = said?.details?.map(({ reason }) => reason) ?? [];
   if (reasons.includes('SERVICE_DISABLED')) return new MeetRefusal('api_off');
   if (reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')) return new MeetRefusal('no_permission');
@@ -194,9 +203,8 @@ export function googleMeetTranscripts(
         const reason = error instanceof CalendarReadError ? error.reason : undefined;
         if (reason === 'missing_secret') throw new MeetRefusal('no_permission');
         if (reason === 'unauthorised') throw new MeetRefusal('sign_in_ended');
-        throw new MeetRefusal(
-          reason === 'unreachable' || reason === 'timeout' || reason === 'aborted' ? 'unreachable' : 'odd',
-        );
+        const passed = reason === 'unreachable' || reason === 'timeout' || reason === 'aborted';
+        throw new MeetRefusal(passed ? 'unreachable' : 'not_understood');
       }
     };
     // A token may be refused before its time is up: one new one, and no more.
@@ -216,40 +224,51 @@ export function googleMeetTranscripts(
     const pages: T[] = [];
     let pageToken: string | undefined;
     do {
-      if (pages.length >= PAGES_MAX) throw new MeetRefusal('odd');
+      if (pages.length >= PAGES_MAX) throw new MeetRefusal('not_understood');
       const page = await ask('read', schema, path, pageToken ? { ...params, pageToken } : params, signal);
-      if (page.nextPageToken && page.nextPageToken === pageToken) throw new MeetRefusal('odd');
+      if (page.nextPageToken && page.nextPageToken === pageToken) throw new MeetRefusal('not_understood');
       pages.push(page);
       pageToken = page.nextPageToken || undefined;
     } while (pageToken !== undefined);
     return pages;
   }
 
-  /** The conferences of this meeting: a room that is used every week, or twice a morning, has many. */
-  async function conferencesOf({ link, startsAt, endedAt, signal }: TranscriptRequest) {
+  /** The people of a conference: the label Google gives each, and when they came in first. */
+  async function peopleOf(conference: string, signal: AbortSignal) {
+    const pages = await all(participants, `${conference}/participants`, { pageSize: PEOPLE_PAGE }, signal);
+    return pages.flatMap((page) => page.participants);
+  }
+
+  /** The conferences of the room that touch the time of this meeting, with who was in each. */
+  async function conferencesOf({ link, own, signal }: TranscriptRequest) {
     const code = meetingCode(link);
     if (code === undefined) throw new MeetRefusal('refused');
     const at = (ms: number) => new Date(ms).toISOString();
-    const filter = `space.meeting_code = "${code}" AND start_time >= "${at(startsAt - DAY_MS)}" AND start_time <= "${at(endedAt)}"`;
+    const filter = `space.meeting_code = "${code}" AND start_time >= "${at(own.startsAt - DAY_MS)}" AND start_time <= "${at(own.to)}"`;
     const pages = await all(conferences, 'conferenceRecords', { filter, pageSize: PAGE }, signal);
-    const there = pages
-      .flatMap((page) => page.conferenceRecords)
-      .map((one) => ({
-        ...one,
-        shared: Math.min(one.endTime ?? Number.POSITIVE_INFINITY, endedAt) - Math.max(one.startTime, startsAt),
-      }))
-      .filter(({ shared }) => shared > 0);
-    const longest = Math.max(...there.map(({ shared }) => shared));
-    return there.filter((one) => one.shared === longest || one.startTime >= startsAt - EARLY_MS);
+    const sessions = [];
+    for (const { name, startTime, endTime } of pages.flatMap((page) => page.conferenceRecords)) {
+      if ((endTime ?? Number.POSITIVE_INFINITY) <= own.from) continue;
+      const people = await peopleOf(name, signal);
+      sessions.push({
+        name,
+        people,
+        from: startTime,
+        to: endTime,
+        came: people.flatMap(({ earliestStartTime }) => earliestStartTime ?? []),
+      });
+    }
+    return sessions;
   }
 
-  async function linesOf(transcript: string, conference: string, signal: AbortSignal): Promise<TranscriptLine[]> {
-    const people = await all(participants, `${conference}/participants`, { pageSize: PEOPLE_PAGE }, signal);
-    // The label Google gives, also of somebody by phone or without an account; without one, nobody is named.
+  async function linesOf(
+    transcript: string,
+    people: Awaited<ReturnType<typeof peopleOf>>,
+    signal: AbortSignal,
+  ): Promise<TranscriptLine[]> {
+    // Also of somebody by phone or without an account; without a label, nobody is named.
     const names = new Map(
-      people
-        .flatMap((page) => page.participants)
-        .map((one) => [one.name, (one.signedinUser ?? one.anonymousUser ?? one.phoneUser)?.displayName]),
+      people.map((one) => [one.name, (one.signedinUser ?? one.anonymousUser ?? one.phoneUser)?.displayName]),
     );
     const pages = await all(entries, `${transcript}/entries`, { pageSize: PAGE }, signal);
     return pages
@@ -263,22 +282,25 @@ export function googleMeetTranscripts(
   async function found(meeting: TranscriptRequest): Promise<TranscriptAnswer> {
     const { signal } = meeting;
     const none = (reason: TranscriptMissing): TranscriptAnswer => ({ kind: 'not_there', reason });
-    const own = await conferencesOf(meeting);
-    if (own.length === 0) return none('not_ready');
-    const listed: { name: string; conference: string }[] = [];
+    const mine = ownSessions(meeting.own, await conferencesOf(meeting), now());
+    if (mine.kind === 'none') return none(mine.reason);
+    const listed = [];
     let settled = true;
-    for (const { name: conference, endTime } of own) {
-      if (endTime === undefined) return none('not_ready');
-      settled &&= now() >= endTime + SETTLED_MS;
-      const pages = await all(transcripts, `${conference}/transcripts`, { pageSize: PAGE }, signal);
+    for (const { session, from, to } of mine.sessions) {
+      if (session.to === undefined) return none('not_ready');
+      settled &&= now() >= session.to + SETTLED_MS;
+      const pages = await all(transcripts, `${session.name}/transcripts`, { pageSize: PAGE }, signal);
       for (const { name, state } of pages.flatMap((page) => page.transcripts)) {
         if (state !== 'FILE_GENERATED') return none('not_ready');
-        listed.push({ name, conference });
+        listed.push({ name, people: session.people, from, to });
       }
     }
     if (listed.length === 0) return none(settled ? 'transcription_off' : 'not_ready');
     const read: ServiceTranscript[] = [];
-    for (const { name, conference } of listed) read.push({ id: name, lines: await linesOf(name, conference, signal) });
+    for (const { name, people, from, to } of listed) {
+      const lines = await linesOf(name, people, signal);
+      read.push({ id: name, lines: lines.filter(({ at }) => at >= from && at < to) });
+    }
     return { kind: 'found', transcripts: read };
   }
 
@@ -287,7 +309,7 @@ export function googleMeetTranscripts(
       try {
         return await found(meeting);
       } catch (error) {
-        const { why, retryAfterMs } = error instanceof MeetRefusal ? error : new MeetRefusal('odd');
+        const { why, retryAfterMs } = error instanceof MeetRefusal ? error : new MeetRefusal('not_understood');
         switch (why) {
           case 'sign_in_ended':
           case 'no_permission':
@@ -298,11 +320,7 @@ export function googleMeetTranscripts(
           case 'refused':
             return { kind: 'not_there', reason: 'no_right' };
           default:
-            return {
-              kind: 'failed',
-              reason: why === 'odd' ? 'provider_error' : 'unreachable',
-              ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-            };
+            return { kind: 'failed', reason: why, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
         }
       }
     },
@@ -315,13 +333,14 @@ export function googleMeetTranscripts(
         const { name } = await ask('switch', space, `spaces/${code}`, {}, signal);
         const config = { artifactConfig: { transcriptionConfig: { autoTranscriptionGeneration: wanted } } };
         const after = await ask('switch', space, name, { updateMask: AUTO }, signal, { config });
-        // Taken without a word and still off: that is how a plan without transcripts would answer.
+        // Taken without a word and not as asked: turned on, that is how a plan without transcripts would answer.
         const now = after.config?.artifactConfig?.transcriptionConfig?.autoTranscriptionGeneration;
-        return !on || now === 'ON' ? 'done' : 'not_included';
+        if (now === wanted) return 'done';
+        return on ? 'not_included' : 'still_on';
       } catch (error) {
-        const why = error instanceof MeetRefusal ? error.why : 'odd';
-        if (why === 'plan') return 'not_included';
-        return why === 'busy' || why === 'odd' ? 'unreachable' : why;
+        const why = error instanceof MeetRefusal ? error.why : 'not_understood';
+        if (why === 'plan') return on ? 'not_included' : 'refused';
+        return why === 'busy' || why === 'provider_error' || why === 'not_understood' ? 'unreachable' : why;
       }
     },
   };

@@ -13,6 +13,8 @@ import { ASK_AGAIN_MS, type NoTranscript, type TranscriptRow, type TranscriptSta
 export const SWITCH_SAYS: Record<Exclude<SwitchAnswer, 'done'>, string> = {
   not_included:
     'Your Google plan does not include transcripts, so Google writes none. Everything else goes on: your receptionist hears the meeting itself where it can go in.',
+  still_on:
+    'Google did not confirm that it is off, so take it that it is still on and Google goes on writing transcripts in this room.',
   refused:
     'Google did not allow it. Either somebody else organises this meeting, or your Google plan or its administrator does not allow transcripts. Whoever organises it can still turn on transcripts in the meeting, if their plan has them, and your receptionist can still hear the meeting itself.',
   no_permission:
@@ -55,6 +57,14 @@ const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
   not_in_time: (s) =>
     `${s} did not have it ready within a day. Some services show it only to whoever organised the meeting`,
   unreachable: (s) => `${s} could not be reached within a day`,
+  busy: (s) => `${s} had too many requests from your client and gave nothing within a day`,
+  provider_error: (s) => `${s} had an error of its own each time Cardea asked, for a day`,
+  not_understood: (s) =>
+    `${s} answered in a way this Cardea does not understand. Nothing was taken; a newer Cardea may`,
+  not_held: (s) =>
+    `${s} shows no sign that this meeting took place: only another meeting was in that room around that time, and nothing of that is taken`,
+  earlier_no: (s) =>
+    `somebody said no in the meeting before this one, and ${s} shows one session for both, so nothing is taken`,
   not_set_up: (s) => `nothing is connected that can read ${s}'s transcripts`,
   empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
   another_entry: () =>

@@ -63,6 +63,7 @@ export interface WayInFacts {
   target: MeetingTarget | undefined;
   /** Only notes are taken in it, so a way that only listens will do. */
   onlyNotes: boolean;
+  /** Of the attempt it is at now. */
   tries: readonly StoredTry[];
 }
 
