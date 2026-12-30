@@ -10,11 +10,12 @@ import {
   finding,
   judgeDates,
   openDays,
+  readLine,
   type SaidLine,
   TOO_FAR,
   talkedAbout,
 } from './date-judge.js';
-import { type Day, instantOf } from './date-words.js';
+import { type Day, instantOf, type Read } from './date-words.js';
 import { DIARY_DAYS, type Diary, readDiary } from './diary.js';
 import type { InstallFile, Person } from './person.js';
 
@@ -26,6 +27,9 @@ const OLDER = 500;
 const PREVIEW = 300;
 /** Of so many newest lines each has to be known whole. */
 const NEWEST = 10;
+
+/** No longer at a stretch than this. */
+const TURN_MS = 10;
 
 const NOT_ASKED: Diary = { connected: 1, failed: [], busy: [], meetings: [] };
 
@@ -81,6 +85,30 @@ export async function linesOf(files: readonly InstallFile[], ids: string): Promi
     .reverse();
 }
 
+/** Each line read for its dates, once in `known`; calls and other work of this process go on in between. */
+export async function readLines(
+  lines: readonly SaidLine[],
+  zone: string,
+  known: Map<string, Read> = new Map(),
+): Promise<SaidLine[]> {
+  const done: SaidLine[] = [];
+  let began = performance.now();
+  for (const line of lines) {
+    const key = `${line.at} ${line.words}`;
+    let read = known.get(key);
+    if (read === undefined && line.words !== null) {
+      if (performance.now() - began > TURN_MS) {
+        await new Promise((resolve) => setImmediate(resolve));
+        began = performance.now();
+      }
+      read = readLine(line, zone);
+      known.set(key, read);
+    }
+    done.push(read === undefined ? line : { ...line, read });
+  }
+  return done;
+}
+
 export async function bookingsOf(files: readonly InstallFile[], ids: string, emails: ReadonlySet<string>, now: number) {
   const booked: Booked[] = [];
   const taken: { start: string; end: string | null }[] = [];
@@ -117,6 +145,7 @@ async function hasCalendar(files: readonly InstallFile[]): Promise<boolean> {
 
 /** Every person the text goes to is looked at with the same answer of the calendars. */
 export function createDateCheck(text: string, deps: DateCheckDeps): DateCheck {
+  const known = new Map<string, Read>();
   let diary: Promise<Diary | 'none' | 'away'> | undefined;
   return {
     async look(files, persons, emails, now) {
@@ -129,7 +158,7 @@ export function createDateCheck(text: string, deps: DateCheckDeps): DateCheck {
       for (const person of persons) {
         const ids = JSON.stringify([...person.maybe]);
         const their = new Set([...emails, ...person.emails].map((one) => one.toLowerCase()));
-        const lines = await linesOf(files, ids);
+        const lines = await readLines(await linesOf(files, ids), zone, known);
         const { booked, taken } = await bookingsOf(files, ids, their, now);
         const day = openDays(talkedAbout(lines, booked, now, zone));
         if (day !== undefined) open.add(day);

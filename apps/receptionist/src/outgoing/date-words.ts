@@ -335,7 +335,12 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
     // What is quoted below an answer is not what it says.
     .replace(/^-{2,}[ \t]*(?:Original Message|Forwarded message)[\s\S]*/im, (rest) => ' '.repeat(rest.length))
     .replace(/^[ \t]*(?:>.*|On .{5,300} wrote:[ \t]*)$/gm, (line) => ' '.repeat(line.length))
-    .replace(/\b(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+/gi, (one) => ' '.repeat(one.length));
+    // Word by word: one pattern for all of it takes minutes over a long row of "a@a@a@".
+    .replace(/\S+/g, (word) => {
+      const at = word.indexOf('@');
+      if (at > 0 && word.indexOf('.', at + 2) > 0) return ' '.repeat(word.length);
+      return word.replace(/(?:https?:\/\/|www\.).+/i, (link) => ' '.repeat(link.length));
+    });
   if (isForeign(clean)) return { mentions: [], odd: [], foreign: hintsAt(clean) };
 
   const today = localOf(writtenAt, zone).day;

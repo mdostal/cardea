@@ -108,3 +108,20 @@ it.each(['1', '1:', 'Tuesday ', '2 or ', '5 May - ', 'at 1 ', '1-', ' ', 'betwee
     expect(performance.now() - began).toBeLessThan(400);
   },
 );
+
+it.each(['a@', 'a@a.', 'www.', '1', '2-', '12:', 'Tuesday ', 'in Aa ', 'On a wrote', 'between ', '? '])(
+  'a message full of "%s" is read at once',
+  (bit) => {
+    const began = performance.now();
+    readDates(bit.repeat(Math.ceil(8_000 / bit.length)), WEDNESDAY, ZONE);
+    expect(performance.now() - began).toBeLessThan(1_500);
+  },
+);
+
+it('an address or a link says nothing of dates', () => {
+  expect(read('Write to desk.5-6@example.com or see (https://example.com/2026/03/10?at=14:00).')).toEqual({
+    all: [],
+    odd: [],
+    foreign: false,
+  });
+});

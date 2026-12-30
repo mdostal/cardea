@@ -15,6 +15,8 @@ export interface SaidLine {
   readonly other: boolean;
   /** Only the first words are known. */
   readonly cut?: boolean;
+  /** What `readLine` found in it, when that was done before. */
+  readonly read?: Read;
 }
 
 /** A booking on record with this person. */
@@ -147,6 +149,9 @@ export interface Talked {
   readonly unread: 'words' | 'dates' | undefined;
 }
 
+export const readLine = ({ at, words }: SaidLine, zone: string): Read =>
+  readDates((words ?? '').slice(0, LINE_MAX), Date.parse(at), zone);
+
 /** What the conversation settled about dates, read line by line. */
 export function talkedAbout(lines: readonly SaidLine[], booked: readonly Booked[], now: number, zone: string): Talked {
   const today = localOf(now, zone).day;
@@ -167,7 +172,7 @@ export function talkedAbout(lines: readonly SaidLine[], booked: readonly Booked[
       continue;
     }
     const words = line.words.slice(0, LINE_MAX);
-    const read = readDates(words, Date.parse(line.at), zone);
+    const read = line.read ?? readLine(line, zone);
     if (fresh && (read.foreign || read.odd.length > 0 || line.words.length > LINE_MAX || line.cut === true))
       unread = 'dates';
     const ahead = read.mentions.filter((one) => !one.over && (one.to === undefined || one.to >= today));

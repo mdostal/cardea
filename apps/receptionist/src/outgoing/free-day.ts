@@ -7,7 +7,7 @@ import { refusalOf, segmentLabel } from '../policy/slots.js';
 import { bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
-import { bookingsOf, linesOf } from './date-check.js';
+import { bookingsOf, linesOf, readLines } from './date-check.js';
 import { daysKnown, instants, type SaidLine, talkedAbout } from './date-judge.js';
 import { type Day, instantOf, localOf, weekdayOf } from './date-words.js';
 import { DIARY_DAYS, readDiary } from './diary.js';
@@ -44,7 +44,7 @@ export function freeDay(store: ReceptionistStore, input: FreeDayInput): Promise<
     const theirs: SaidLine = { at: new Date(now).toISOString(), left: false, words: input.words, other: false };
     const lines =
       last !== undefined && !last.left && last.words === null ? [...kept.slice(0, -1), theirs] : [...kept, theirs];
-    const talked = talkedAbout(lines, booked, now, zone);
+    const talked = talkedAbout(await readLines(lines, zone), booked, now, zone);
     const [asked] = talked.asked;
     if (asked?.time === undefined) return undefined;
     if (!daysKnown(talked))
