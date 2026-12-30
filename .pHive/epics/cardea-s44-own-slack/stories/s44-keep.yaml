@@ -1,0 +1,17 @@
+id: s44-keep
+epic: cardea-s44-own-slack
+title: "How long the messages stay, forgetting, and who gets to see them"
+status: pending
+ticket: PANT-4291
+complexity: medium
+methodology: bdd
+depends_on: ["s44-read"]
+description: "The rules for other people's words."
+acceptance_criteria:
+- "Given no other choice, then messages go after thirty days and drafts after seven."
+- "Given a person is forgotten, then their messages and the drafts to them go."
+- "Given the assistant is removed or the workspace disconnected, then the operator chooses whether the messages go, and the default is that they go."
+- "Given the page on data, then Slack messages and their model provider are named there."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

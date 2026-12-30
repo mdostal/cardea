@@ -1,0 +1,22 @@
+id: s43-path
+epic: cardea-s43-right-path
+title: "One call, one path, and it can change"
+status: pending
+ticket: PANT-4277
+complexity: high
+methodology: bdd
+depends_on: ["s43-facts", "s43-callers"]
+description: "Today a caller is work, seller, partner or unclear, the kind sticks once it is seller or partner, and there is one list of questions per receptionist."
+acceptance_criteria:
+- "Given a caller's reason, then a path is set within the first turns; an unclear one is asked once and then treated as other."
+- "Given a seller who turns out to offer a contract, then the path changes, the facts so far stay, and the questions of the new path that are still open are asked."
+- "Given a path that closed putting through, booking or sending a link, then no later path in that call opens them again without the operator."
+- "Given a caller who says 'I am not selling anything' and goes on selling, then nothing is opened."
+- "Given a partner, then a change of path never swaps the direction of the terms; when the caller corrects it, it is asked back once, and until then no figure is said."
+- "Given a seller who turns into a job offer, then their wish for a meeting goes to the operator in the message, and no booking is made or held by the call."
+- "Given a live voice, where code cannot hold the path between two sentences, then the limits on actions and figures hold as today, and the path is what the call reported last."
+- "Given a change of path, then the number of replies starts again at most once in a call."
+- "Given a receptionist that exists today, then all calls go as before until the operator switches the job path on; a new one has it on."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

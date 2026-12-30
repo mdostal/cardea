@@ -1,0 +1,19 @@
+id: s44-walls
+epic: cardea-s44-own-slack
+title: "One assistant per workspace"
+status: pending
+ticket: PANT-4287
+complexity: medium
+methodology: bdd
+depends_on: ["s44-connect"]
+description: "Several workspaces, each with its own assistant and knowledge levels."
+acceptance_criteria:
+- "Given a workspace connected to one assistant, then a second one in the same install is refused."
+- "Given two assistants, then neither finds the other's messages in search, memory, notes or drafts, and nothing from Slack goes into the memory of people the install shares."
+- "Given the lists over all assistants, which the operator and their API clients can read, then Slack messages are in them only for a client that was given that right."
+- "Given a bot is connected to the same workspace, then it stays with whichever assistant has it and does not read the operator's messages."
+- "Given a second workspace in one install, then the wizard says that companies are kept apart by separate installs."
+- "Given the assistant that also answers a phone, then a caller never hears anything from Slack."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

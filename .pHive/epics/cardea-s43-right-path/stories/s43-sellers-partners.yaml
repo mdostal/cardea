@@ -1,0 +1,17 @@
+id: s43-sellers-partners
+epic: cardea-s43-right-path
+title: "Seller and partner as paths, with the short pitch back"
+status: pending
+ticket: PANT-4289
+complexity: medium
+methodology: bdd
+depends_on: ["s43-path"]
+description: "Both exist as limits and wording. They become paths with their facts, and the pitch back that no code asks for today."
+acceptance_criteria:
+- "Given a seller who was heard out once, then one or two sentences follow about what we could do for their kind of business, only from what is public, and never twice."
+- "Given nothing public fits, then no pitch is made up."
+- "Given a partner, then what they offer and the terms with their direction are kept, they are asked for their one-pager and told where to send it, and nothing is agreed."
+- "Given a seller or partner today, then what they may not reach stays closed."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

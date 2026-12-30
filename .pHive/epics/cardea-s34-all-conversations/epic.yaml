@@ -118,3 +118,9 @@ stories:
   complexity: medium
   depends_on:
   - s34-scope
+- id: s34-one-menu
+  title: 'The company page: one drop-down on the left'
+  complexity: medium
+  depends_on:
+  - s34-other-pages
+  - s34-groups
