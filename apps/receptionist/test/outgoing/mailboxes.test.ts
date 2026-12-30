@@ -284,6 +284,26 @@ it('an answer in a running conversation and what the operator types never wait f
   expect(r.asked).toEqual([]);
 });
 
+it('an answer goes out while another message to the same person still waits for the mailbox', async () => {
+  const r = await rig();
+  await r.heard('m1');
+  let answer: (mails: FoundMail[]) => void = () => {};
+  const searching = new Promise<void>((begun) => {
+    r.box.search = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+        begun();
+      });
+  });
+  const other = r.send({ channelId: 'channel.gmail' });
+  await searching;
+  expect(await r.send({ purpose: 'answer', answers: { ref: 'm1' } })).toBe('it left');
+  answer([]);
+  // It left meanwhile, so the other one is on top of it.
+  expect(await other).toMatch(/has no answer yet/);
+  expect(r.left).toEqual(['channel.slack']);
+});
+
 it('a setting sends by itself only when all mail was read', async () => {
   const r = await rig();
   r.mailbox[MAIL] = [answered, HAND];

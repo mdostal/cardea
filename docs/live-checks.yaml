@@ -1215,6 +1215,10 @@ checks:
       reply rightly. How long the search takes is written down, and no live answer waits for it. A promoted reply kind
       goes out by itself with everything read, and waits once an IMAP mailbox is connected beside it.
     status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Cardea searches your connected Gmail for your mail with them
   - id: held-reply-naming-yes
     tickets: [PANT-4340]
     where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)

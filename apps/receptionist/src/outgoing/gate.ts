@@ -1,9 +1,9 @@
 // The one check in front of every message to an outside person (s46-gate, D179 to D181). Whatever sends asks here, and
 // the channel's sending function works only with the permit it gets:
 //
-// 1. everybody the message goes to is claimed for this one send, in the whole install;
+// 1. the operator's own mailboxes are searched for them (`mailboxes.ts`), then everybody the message goes to is claimed
+//    for this one send, in the whole install;
 // 2. the record of every receptionist is read for what is out to them, on any channel;
-//    and the operator's own mailboxes are searched for them (`mailboxes.ts`);
 // 3. ours without an answer stops it, what they wrote after it was written stops it, what cannot be read stops it;
 // 4. just before the service is called it is all read once more, and the send is noted as handed over. From there on
 //    it counts as sent, unless the service surely refused it.
@@ -56,7 +56,7 @@ export interface GateDeps {
 }
 
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
-/** The second look, just before the service is called, takes the first one when it is not older than this. */
+/** The looks after that search, the last one just before the service is called, take it when it is not older than this. */
 const SAME_LOOK_MS = 30_000;
 /** A setting may try several at once. */
 const BY_ITSELF_MS = 60_000;
@@ -229,6 +229,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
 
     const { outgoing } = install();
     const { ids, persons } = await people(message.to, !checked);
+    const maxAgeMs = message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS;
+    // The mailboxes are searched before the person is claimed: an answer in a running chat waits for a claim, and never
+    // for a search. What comes in meanwhile the two looks below find on the record.
+    if (checked)
+      await withFiles(async (files) =>
+        mustBeRead(await mailOf(files, persons, message.to, message.channelId, message.automatic ? BY_ITSELF_MS : 0)),
+      );
     const sendId =
       purpose === 'answer' && message.answers !== undefined
         ? answerId(salt(), store.receptionistId, message, message.answers.ref, message.answers.part ?? replyPart(0))
@@ -259,7 +266,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const free = () => outgoing.release(sendId).catch((error) => warn(error, 'a claimed send could not be freed'));
     let value: T;
     try {
-      const before = checked ? await judge(message, persons, sendId, message.automatic ? BY_ITSELF_MS : 0) : '';
+      const before = checked ? await judge(message, persons, sendId, maxAgeMs) : '';
       const permit = mintPermit({
         thread: message.thread,
         text: message.text,
@@ -267,10 +274,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
           ? {}
           : { recipients: [...(message.to.emails ?? []), ...(message.to.phones ?? [])] }),
         async hand() {
-          if (
-            checked &&
-            (await judge(message, persons, sendId, message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS)) !== before
-          )
+          if (checked && (await judge(message, persons, sendId, maxAgeMs)) !== before)
             throw new StoppedError(`Not sent: a new message came in from this person just now. ${readIt(purpose)}`);
           if (!(await outgoing.hand(sendId, now())))
             throw new NotSentError('Not sent: it took too long to reach the service. Try again.');
