@@ -116,12 +116,12 @@ it('the yes counts for what was shown and nothing later, and never for a setting
 
 it('an answer between the yes and the send holds it again, and says so', async () => {
   let inBetween: (() => Promise<unknown>) | undefined;
-  const r = await rig({ beforeGate: async () => void (await inBetween?.()) } as never);
+  const r = await rig({ beforeGate: async () => void (await inBetween?.()) });
   await r.heard('m1');
   const id = await r.hold();
   await r.left('out-1', { channelId: 'channel.slack', threadId: 'D1' });
   const seen = (await r.show(id))?.seen;
-  await r.heard('m2', { channelId: 'channel.slack', threadId: 'D1' });
+  inBetween = () => r.heard('m2', { channelId: 'channel.slack', threadId: 'D1' });
   expect(await r.approve(id, seen)).toMatchObject({ ok: false });
   expect(await getHeldReply(r.store, id)).toMatchObject({
     state: 'held',

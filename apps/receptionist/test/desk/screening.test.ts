@@ -1,8 +1,8 @@
 // S13.18 (PANT-3241, D103, D88, D38, G3, G4, G7): a suspected arrival goes to a cautious screener, which may
 // only draft one fixed question, record a clarification and hold for the operator. Three endings: the
 // operator's own check finds a scam (quarantined and reported), stays unsure (held), or confirms it
-// independently (handed off once to the follow-up receptionist with a private note, then a thank-you draft
-// for the sender). Replays, a failing or revoked target, a screener as follow-up, observe-only and a timeout
+// independently (handed off once to the follow-up receptionist with a private note; its reply is the only
+// draft for the sender). Replays, a failing or revoked target, a screener as follow-up, observe-only and a timeout
 // never send anything, never transfer twice and never leak the screener's memory or the sender's details.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -266,6 +266,16 @@ describe('S13.18 cautious screener', () => {
       s.get<{ staged_json: string | null }>('select staged_json from desk_items where id = ?', [item.id]),
     );
     expect(row?.staged_json).toBeNull();
+    // One that an older version left half done is finished without a thank-you.
+    await withDeskRegistry(h.home, (s) =>
+      s.run("update desk_items set staged_json = '{}' where id = ?", [item.id]).then(() => undefined),
+    );
+    await desk.resume();
+    const settled = await withDeskRegistry(h.home, (s) =>
+      s.get<{ staged_json: string | null }>('select staged_json from desk_items where id = ?', [item.id]),
+    );
+    expect(settled?.staged_json).toBeNull();
+    expect(world.drafts.size).toBe(1);
     // Replays: no second hand-off.
     await expect(desk.resolve(item.id, { finding: 'confirmed', check: 'published_directory' })).rejects.toThrow(
       /once already/,

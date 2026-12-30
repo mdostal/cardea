@@ -70,7 +70,7 @@ it('says that they wrote again, and approving after reading it names what was se
       ),
     'replies.approve': (input: unknown) => {
       asked.push(input);
-      if (asked.length > 1) return { reply };
+      if (asked.length > 1) return { reply: { ...reply, state: 'sent' } };
       newer = [{ channel: 'channel.gmail', at: '2026-03-02T11:00:00.000Z' }];
       throw new OperationError('refused', 'Not sent: a new message came in.', 409);
     },
@@ -95,4 +95,65 @@ it('asks about a message nobody can say went out, and takes the answer', async (
   fireEvent.click(screen.getByRole('button', { name: 'It did not' }));
   expect(await screen.findByText('Noted: it did not go out.')).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('heading', { name: 'Did these go out?' })).toBeNull());
+});
+
+it('shows what is already out and what was not read, and approving names it (s46-approve)', async () => {
+  const asked: unknown[] = [];
+  open([], {
+    'replies.show': () =>
+      done(
+        {
+          reply,
+          conversation: [],
+          newer: [],
+          out: [
+            { channel: 'channel.gmail', at: '2026-03-02T09:00:00.000Z', other_receptionist: false },
+            { channel: 'channel.telegram', at: '2026-03-02T08:00:00.000Z', other_receptionist: true },
+          ],
+          unread: ['Other mail with this person was not read.'],
+          yes: 'sends',
+          seen: 'aaaaaaaaaaaa-1',
+        } as never,
+        { 'reply.draft_text': text, 'out[0].text': { ...text, text: '<b>Did you get my mail?</b>' } } as never,
+      ),
+    'replies.approve': (input: unknown) => {
+      asked.push(input);
+      return done({ reply: { ...reply, state: 'sent' } } as never);
+    },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Slack/ }));
+  const out = await screen.findByRole('region', { name: 'Already sent, no answer yet' });
+  // Their words and ours are text, never markup.
+  expect(out.textContent).toContain('<b>Did you get my mail?</b>');
+  expect(out.querySelector('b')).toBeNull();
+  expect(out.textContent).toMatch(/Telegram.*another of your assistants/);
+  expect(screen.getByText('Other mail with this person was not read.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
+  expect(await screen.findByText('Reply sent.')).toBeTruthy();
+  expect(asked).toEqual([{ slug: expect.any(String), id: 'rpl_1', seen: 'aaaaaaaaaaaa-1' }]);
+});
+
+it('a mail draft kept in Cardea is edited here, and a yes that only writes it says so', async () => {
+  const mail = { ...reply, channel_id: 'channel.imap', kept_here: true };
+  const written = 'Written into your mailbox as a draft. Send it there by hand.';
+  open([], {
+    'replies.list': () => done({ replies: [mail] } as never, { 'replies[0].draft_text': text } as never),
+    'replies.show': () =>
+      done(
+        { reply: mail, conversation: [], newer: [], out: [], unread: [], mail: {}, yes: 'writes', seen: null } as never,
+        {
+          'reply.draft_text': text,
+          'mail.to': { ...text, source: 'party', text: 'guest@example.com' },
+          'mail.subject': { ...text, source: 'party', text: 'Question' },
+        } as never,
+      ),
+    'replies.approve': () => done({ reply: { ...mail, stop_reason: written } } as never),
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /mail|imap/i }));
+  expect(await screen.findByText('guest@example.com')).toBeTruthy();
+  expect(screen.getByText('Question')).toBeTruthy();
+  expect(screen.getByLabelText('Reply text')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve and put in my mailbox' }));
+  expect(await screen.findByText(written)).toBeTruthy();
 });

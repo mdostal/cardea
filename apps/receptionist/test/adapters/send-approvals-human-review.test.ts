@@ -3,7 +3,7 @@
 // into `unreachable` and a refusal into its code only, never the service's message.
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { humanReviewClient } from '../../src/adapters/send-approvals-human-review.js';
+import { humanReviewClient, whyOf } from '../../src/adapters/send-approvals-human-review.js';
 import { ApprovalError } from '../../src/contracts/send-approvals.js';
 
 interface Seen {
@@ -129,5 +129,37 @@ describe('send_approvals.human_review client', () => {
       }) as typeof fetch,
     });
     await expect(down.status('r1')).rejects.toMatchObject({ code: 'unreachable' });
+  });
+});
+
+describe('what is out on other channels (s46-approve)', () => {
+  const why = 'Cardea drafted this reply.';
+  const at = '2026-03-02T10:15:00.000Z';
+  const one = { channel: 'channel.slack', at, byAnother: false, text: 'Did you\nget my mail?' };
+
+  it('is in the reason, in words of ours, because the service has no field for it', () => {
+    expect(
+      whyOf({
+        why,
+        elsewhere: {
+          unanswered: [one, { ...one, byAnother: true, channel: 'channel.gmail' }],
+          newer: [{ channel: 'channel.telegram', at }],
+          unread: ['Other mail was not read.'],
+        },
+      }).split('\n'),
+    ).toEqual([
+      why,
+      'Already sent, no answer yet: channel.slack, 2026-03-02 10:15 UTC: "Did you get my mail?".',
+      'Already sent, no answer yet: another of your assistants wrote on channel.gmail, 2026-03-02 10:15 UTC.',
+      'They wrote since on channel.telegram, 2026-03-02 10:15 UTC.',
+      'Other mail was not read.',
+    ]);
+  });
+
+  it('never makes the reason longer than the service takes', () => {
+    const many = Array.from({ length: 9 }, () => ({ ...one, text: 'x'.repeat(5000) }));
+    const text = whyOf({ why, elsewhere: { unanswered: many, newer: [], unread: ['y'.repeat(3000)] } });
+    expect(text.length).toBeLessThanOrEqual(2000);
+    expect(text).toContain('And 6 more without an answer.');
   });
 });

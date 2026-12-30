@@ -15,7 +15,8 @@ export const config = ImapSettings.parse({
   auth_server: 'mx.example.org',
 });
 
-export function fakeImap(overrides: Partial<MailboxContext> = {}) {
+/** `keepsDrafts`: what is appended to Drafts is there afterwards, as in a real mailbox. */
+export function fakeImap(overrides: Partial<MailboxContext> = {}, keepsDrafts = false) {
   const { storage, kv } = fakeGmail();
   const time = intervals();
   const inbox: Buffer[] = [];
@@ -72,7 +73,7 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
     },
     async append(folder: string, raw: Buffer, flags: string[]) {
       appended.push({ folder, raw: raw.toString(), flags });
-      if (folder === 'Drafts') {
+      if (keepsDrafts && folder === 'Drafts') {
         kept.set(appended.length, raw);
         this.drafts.push(`In-Reply-To: ${/In-Reply-To: (.*)/.exec(raw.toString())?.[1]}`);
       }

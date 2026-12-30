@@ -126,7 +126,6 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   );
   expect(heldReplySentFrom('channel.imap:work')).toBe('in_imap');
   await expect(channel.sendHeld('held')).rejects.toThrow('mail client');
-  client.drafts.splice(0);
   client.sent.push('In-Reply-To: <m1@example.org>');
   await channel.poll(async () => {});
   expect(finish).toHaveBeenCalledWith('held', true, undefined, undefined);
@@ -152,19 +151,22 @@ it('takes back a draft that a later message of ours makes wrong, and writes it a
     post,
     appended,
     kept: drafts,
-  } = fakeImap({
-    autonomy: () => 'draft_only',
-    gate: { ...openGate, onTop: async () => why },
-    tell: (text) => void told.push(text),
-    mailbox: mailboxStub({
-      placed,
-      async keep(_id, mail) {
-        kept = mail;
-        return true;
-      },
-      kept: async () => kept && { mail: kept, text: 'Yes', thread: 't', session: 'session', contactId: 'guest' },
-    }),
-  });
+  } = fakeImap(
+    {
+      autonomy: () => 'draft_only',
+      gate: { ...openGate, onTop: async () => why },
+      tell: (text) => void told.push(text),
+      mailbox: mailboxStub({
+        placed,
+        async keep(_id, mail) {
+          kept = mail;
+          return true;
+        },
+        kept: async () => kept && { mail: kept, text: 'Yes', thread: 't', session: 'session', contactId: 'guest' },
+      }),
+    },
+    true,
+  );
   post('Can we meet?');
   await channel.poll(async (e) => {
     if (e.type === 'message')
