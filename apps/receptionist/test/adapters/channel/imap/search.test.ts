@@ -95,6 +95,9 @@ it('knows a mail in the sent folder by the same id when it looks whether a draft
   expect(await api.thread('any', '<h1@example.com>')).toMatchObject([
     { id: mails[0]?.id, internalDate: String(Date.parse('2026-03-01T09:00:00Z')) },
   ]);
+  // The server gave the mails of the folder new numbers.
+  server.folders.Sent = server.folders.Sent.map((one) => ({ ...one, uid: one.uid + 10 }));
+  expect((await search()).mails).toMatchObject([{ id: mails[0]?.id }]);
 });
 
 it('reads a bounded number and says when the newest cannot be told', async () => {
