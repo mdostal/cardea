@@ -138,6 +138,8 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
   recorder?: CallRecorder;
+  /** Who said "stop recording" earlier in the same meeting (PANT-4247): the next session of it begins stopped. */
+  silenced?(): 'caller' | 'operator' | undefined;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -240,7 +242,11 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const decided = await mode();
       const owner = owners.get(channelSessionRef);
       const joins = owner !== undefined && sessions.state(owner) !== undefined;
-      sessions.open(sessionId, { mode: decided, ...(joins ? { sharedWith: owner } : {}) });
+      sessions.open(sessionId, {
+        mode: decided,
+        ...(joins ? { sharedWith: owner } : {}),
+        stopped: deps.silenced?.(),
+      });
       if (!joins) owners.set(channelSessionRef, sessionId);
       refs.set(sessionId, channelSessionRef);
       const recorder = deps.recorder;

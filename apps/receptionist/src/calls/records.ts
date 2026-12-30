@@ -169,6 +169,8 @@ export interface StoredCallScore {
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
+  /** The stretches Cardea was out of a meeting's call (PANT-4247); none for a call that ran through. */
+  gaps?(id: string): Promise<import('./gaps.js').CallGap[]>;
   companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;

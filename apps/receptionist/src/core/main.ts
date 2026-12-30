@@ -1268,6 +1268,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
     await connected?.start(ready);
     await meetings.start(ready);
+    await capture.recover(home, ready, (slug, error) =>
+      logger.warn({ receptionist: slug, err: error }, 'what an earlier run captured could not be stored'),
+    );
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
       const open = openedHome();

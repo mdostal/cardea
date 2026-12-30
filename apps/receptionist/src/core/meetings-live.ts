@@ -53,6 +53,7 @@ import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { coverSummary } from '../meetings/cover/summary.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
+import { beginRun, createLiveTranscript, endRun, noteRunLeaving } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { organisedByAccount } from '../meetings/people.js';
@@ -69,6 +70,7 @@ import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
+import { goesOn, type Resumed, storeUnfinished } from '../meetings/unfinished.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type {
   ChangeBy,
@@ -165,12 +167,15 @@ class CapacityRefusal extends MeetingRefusal {}
 export interface LiveMeetings {
   readonly home: HomePath;
   /**
-   * Closes what a service that stopped without warning left open in these receptionists' files, as
-   * `failed` and `lost`, and tells each joiner to leave. Nothing is joined again: nobody knows what the
-   * meeting heard.
+   * Picks up what a service that stopped without warning left open in these receptionists' files (PANT-4247): the
+   * words written so far become the meeting's call, each joiner is told to leave, and the meeting is closed as
+   * `failed` and `lost`, or kept for `watch` to walk into again when it may (meetings/unfinished.ts).
    */
   start(slugs: readonly Slug[]): Promise<void>;
-  /** Reads these receptionists' calendars from now on and joins what is due. Call it once calls can come in. */
+  /**
+   * Reads these receptionists' calendars from now on and joins what is due, first the meetings an earlier run was
+   * cut off from. Call it once calls can come in.
+   */
   watch(slugs: readonly Slug[]): Promise<void>;
   /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
   sync(slug: Slug): Promise<SyncOutcome>;
@@ -312,6 +317,10 @@ interface Entering {
   /** Just take notes, chosen for this meeting (s29-just-take-notes). */
   notes?: boolean;
   feedback?: string;
+  /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
+  again?: Pick<Resumed, 'continues' | 'silenced'>;
+  /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
+  maxMinutes?: number;
 }
 
 /**
@@ -366,6 +375,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   const { home, registry, live } = deps;
   const clock = deps.clock ?? processClock;
   const starting = new Set<Promise<unknown>>();
+  /** The meetings an earlier run was cut off from, until `watch` walks into them again. */
+  const cutOff = new Map<Slug, Resumed[]>();
   const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
 
@@ -634,7 +645,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       joiners,
       opened,
     }: Opened,
-    { id, source, target, expected, invitation, intake, notes, feedback }: Entering,
+    { id, source, target, expected, invitation, intake, notes, feedback, again, maxMinutes }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -651,6 +662,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       async record(state) {
         joinerId = state.joinerId ?? joinerId;
         inside ||= state.state === 'in_meeting';
+        if (state.state === 'joining' && state.reason === 'lost') transcript.dropped();
+        if (state.state === 'in_meeting') {
+          leaveReason = 'outcome';
+          noteLeaving(null);
+        }
         try {
           await meetings.record(state);
         } catch (error) {
@@ -660,6 +676,22 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         }
       },
     };
+    // Its words are written while it runs (PANT-4247), so a service that is killed loses none of them.
+    const transcript = createLiveTranscript({
+      store,
+      meetingId: id,
+      clock,
+      keep: intake === undefined,
+      ...again,
+      now: () => clock.now(),
+      warn,
+    });
+    opened.push(async () => transcript.close());
+    /** Written before it is gone, so a start after this never goes back to where somebody wanted it out. */
+    const noteLeaving = (reason: LeaveReason | null) =>
+      void noteRunLeaving(store, id, reason, new Date(clock.now()).toISOString()).catch((error: unknown) =>
+        warn(error, 'why a meeting is being left could not be written'),
+      );
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
     let speech: GeminiLiveRuntime | undefined;
@@ -702,6 +734,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
     // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
     const justNotes = intake === undefined && (notes === true || settings.stance === 'notes');
+    await beginRun(store, {
+      meetingId: id,
+      purpose: intake !== undefined ? 'interview' : notes === true ? 'notes' : 'conversation',
+      at: new Date(clock.now()).toISOString(),
+    });
     const covering =
       intake === undefined && !justNotes && settings.cover.mode === 'cover'
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
@@ -824,6 +861,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 else offers.delete(tool);
               },
               allowed,
+              live: transcript,
               facts: () => ({
                 id,
                 leaveReason,
@@ -873,6 +911,19 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         held = await conversation;
         const begun = await held.host.begin(intake === undefined ? init : { ...init, intake });
         sessionId = begun.sessionId;
+        // Somebody had said "stop recording" before this conversation: the live view says so from its start too.
+        const silenced = transcript.silenced();
+        const session = live.bus.session(sessionId);
+        if (silenced !== undefined && session)
+          emitSafely(live.bus, {
+            ...session,
+            type: 'recording.state',
+            data: {
+              from: 'recording',
+              to: 'stopped',
+              reason: silenced === 'operator' ? 'operator' : 'caller_request',
+            },
+          });
         history?.close();
         history = collectCompanion(live.bus, slug, id, () => held?.recording.kept(id)?.notes === true);
         return begun;
@@ -1030,12 +1081,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
-      maxMinutes: settings.max_minutes,
+      maxMinutes: maxMinutes ?? settings.max_minutes,
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),
       onLeaving: (_id, reason) => {
         leaveReason = reason;
+        noteLeaving(reason);
       },
       // Who allowed their own video into the room picture, on the stream and stored with the call; no picture.
       onRoomAllow: (sessionId, change) => {
@@ -1125,6 +1177,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (deps.fallback !== undefined) {
           await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
         }
+        await endRun(store, id).catch((error: unknown) => warn(error, 'a meeting that is over could not be cleared'));
         await closeAll(slug, opened);
         runs.delete(id);
         release();
@@ -1547,8 +1600,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       at: new Date(clock.now()).toISOString(),
     }).catch((error: unknown) => deps.warn(held.slug, error, 'an ignored reply could not be recorded'));
 
-  /** Joins an invitation the calendar loop moved to `joining`. What fails before the door fails the meeting. */
-  const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
+  /**
+   * Joins a meeting that was moved to `joining`: an invitation by the calendar loop, or any that is walked into again
+   * after the service was cut off (`again`). What fails before the door fails the meeting.
+   */
+  const enterStored = async (
+    slug: Slug,
+    meeting: StoredMeeting,
+    target: MeetingTarget,
+    again?: Resumed,
+  ): Promise<void> => {
     const { id, platform, eventUid } = meeting;
     let from: Opened | undefined;
     let giveBack = () => {};
@@ -1557,10 +1618,19 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       await assertInstallCapacity();
       from = await openFor(slug, id);
       giveBack = await claimSeat(from.joiners);
+      const resumed = again === undefined ? {} : { again, notes: again.purpose === 'notes' };
+      if (meeting.origin === 'operator') {
+        // Joined by hand: it has no invitation, and its time runs from when it was asked for.
+        const left = Math.max(1, Math.ceil((Date.parse(meeting.endsAt) - clock.now()) / MINUTE));
+        const way = { platform, ...target };
+        await enter(slug, from, { id, source: sourceOf(way), target: way, maxMinutes: left, ...resumed });
+        return;
+      }
       await enter(slug, from, {
         id,
         source: { eventUid },
         target: { platform, ...target },
+        ...resumed,
         expected: {
           scheduledEnd: Date.parse(meeting.endsAt),
           ...(meeting.otherAttendees === undefined ? {} : { otherAttendees: meeting.otherAttendees }),
@@ -1589,6 +1659,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       giveBack();
     }
   };
+
+  /** The operator wants it out: written first, so no start goes back in when the service is cut off meanwhile. */
+  const wantedOut = (held: Live, id: string, reason: LeaveReason) =>
+    noteRunLeaving(held.store, id, reason, new Date(clock.now()).toISOString()).catch((error: unknown) =>
+      deps.warn(held.slug, error, 'that a meeting is to be left could not be written'),
+    );
 
   /** Counts a join until it stands, so that a service that stops waits for it. */
   const counted = async <T>(started: Promise<T>): Promise<T> => {
@@ -1651,11 +1727,22 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const slug of slugs) {
         try {
           await withReceptionistFile(home, slug, async (store) => {
-            const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned();
+            const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+            // First the words, whatever becomes of the meeting.
+            const calls = await storeUnfinished(store, warn);
+            const { document } = await readSettings(store);
+            const rejoins = meetingsOf(document).rejoin_seconds > 0;
+            const again: Resumed[] = [];
+            const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
+              async (tx, meeting, target) => {
+                const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, calls });
+                if (resumed !== undefined) again.push(resumed);
+                return resumed !== undefined;
+              },
+            );
+            if (again.length > 0) cutOff.set(slug, again);
             if (lost.length === 0) return;
             lost.forEach(meetingPublisher(slug, live.bus));
-            const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
-            const { document } = await readSettings(store);
             const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
             for (const { id, joinerId } of lost) {
               const used = joiners.joiners.find((one) => one.id === joinerId);
@@ -1676,8 +1763,15 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         timer = clock.setInterval(() => void counted(checkFollowUps()), 15000);
       }
       for (const slug of slugs) {
-        if (closing !== undefined || watches.has(slug)) continue;
         const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+        const again = cutOff.get(slug) ?? [];
+        cutOff.delete(slug);
+        for (const resumed of again) {
+          void counted(enterStored(slug, resumed.meeting, resumed.target, resumed)).catch((error: unknown) =>
+            warn(error, 'a meeting the service was cut off from could not be recorded'),
+          );
+        }
+        if (closing !== undefined || watches.has(slug)) continue;
         try {
           const gate = gateOf(slug);
           const watch = await openMeetingWatch({
@@ -1690,7 +1784,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             warn,
             ...(gate === undefined ? {} : { ready: gate.before }),
             join(meeting, target) {
-              void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
+              void counted(enterStored(slug, meeting, target)).catch((error: unknown) =>
                 warn(error, 'a meeting that was not joined could not be recorded'),
               );
             },
@@ -1762,12 +1856,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       // A meeting switched on keeps its seat when the operator is in it: the internal assistant sits in (s18-sit-in).
       if (handedOver && !held.leaving && !held.sitting && (await sitsIn(held, id))) {
         held.sitting = true;
+        await wantedOut(held, id, 'handed_over');
         await auditMeeting(held.store, held.store.receptionistId, 'companion_sit_in', id, by);
         return { ok: true, id, state: 'in_meeting', changed: true };
       }
       const changed = !held.leaving;
       held.leaving = true;
-      if (changed) await auditMeeting(held.store, held.store.receptionistId, 'leave', id, by);
+      if (changed) {
+        await wantedOut(held, id, handedOver ? 'handed_over' : 'operator');
+        await auditMeeting(held.store, held.store.receptionistId, 'leave', id, by);
+      }
       const { state } = await held.run.leave(handedOver ? 'handed_over' : 'operator');
       await held.finished;
       return { ok: true, id, state, changed };

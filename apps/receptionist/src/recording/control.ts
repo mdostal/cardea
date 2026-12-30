@@ -34,6 +34,8 @@ export interface RecordingFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How far after the session opened the first carrier recording began, in ms: what a turn's `atMs` is offset by in the audio. */
   audioLeadMs?: number;
+  /** Somebody had said "stop recording" before the session began. */
+  beganStopped?: true;
   /** The turns kept: every turn up to and including the one that asked to stop, and those after the operator started again. */
   turns: readonly StoredTurn[];
 }
@@ -58,9 +60,26 @@ export type ResumeResult =
   | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live'; unconfirmed?: true }
   | { result: 'failed'; audioError: unknown };
 
+/** Told of what a session keeps as it is kept (PANT-4247): synchronous, never awaited, and only what the transcript has. */
+export interface RecordingSink {
+  /** `openedAt` in the clock's ms: every turn's `atMs` counts from it. Not told of a session that shares another's. */
+  opened(sessionId: string, openedAt: number): void;
+  turn(sessionId: string, turn: StoredTurn): void;
+  /** Nothing from turn `atTurn` on is kept; told again when the caller makes the operator's stop final. */
+  stopped(sessionId: string, atTurn: number, by: 'caller' | 'operator'): void;
+  /** The operator started recording again: turns are kept from here on. */
+  resumed(sessionId: string): void;
+}
+
 export interface RecordingSessions {
-  /** Starts tracking a session. With `sharedWith`, the session joins that live session's recording (one call, two sessions). */
-  open(sessionId: string, init: { mode: RecordingMode; sharedWith?: string }): void;
+  /**
+   * Starts tracking a session. With `sharedWith`, the session joins that live session's recording (one call, two
+   * sessions). `stopped`: somebody had said "stop recording" before it began, so it keeps nothing from the start.
+   */
+  open(
+    sessionId: string,
+    init: { mode: RecordingMode; sharedWith?: string; stopped?: 'caller' | 'operator' | undefined },
+  ): void;
   /** `recording` or `stopped` for a live session; undefined for one that is not live here. */
   state(sessionId: string): 'recording' | 'stopped' | undefined;
   mode(sessionId: string): RecordingMode | undefined;
@@ -131,6 +150,7 @@ interface Entry {
   /** When the session opened, in the clock's milliseconds: each turn's `atMs` counts from here. */
   openedAt: number;
   stoppedAtTurn?: number;
+  beganStopped?: true;
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
   audioRecordingIds: string[];
@@ -175,6 +195,8 @@ export function createRecordingSessions(
     clock?: { now(): number };
     /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
     onAudioFailed?(sessionId: string): void;
+    /** Where a running meeting's words are written as they are kept; absent for a call. */
+    sink?: RecordingSink;
   } = {},
 ): RecordingSessions {
   const entries = new Map<string, Entry>();
@@ -233,20 +255,23 @@ export function createRecordingSessions(
         entries.set(sessionId, shared);
         return;
       }
+      const openedAt = clock.now();
       entries.set(sessionId, {
         mode: init.mode,
-        state: 'recording',
+        state: init.stopped === undefined ? 'recording' : 'stopped',
+        ...(init.stopped === undefined ? {} : { stoppedAtTurn: 0, beganStopped: true as const }),
         live: true,
         turns: [],
-        openedAt: clock.now(),
+        openedAt,
         owner: sessionId,
         audioRecordingIds: [],
-        stoppedByCaller: false,
+        stoppedByCaller: init.stopped === 'caller',
         stopRequests: 0,
         resuming: false,
         unconfirmed: new Set(),
         lateStop: false,
       });
+      opts.sink?.opened(sessionId, openedAt);
     },
     state: (sessionId) => {
       const entry = entries.get(sessionId);
@@ -260,7 +285,9 @@ export function createRecordingSessions(
       // earlier than the line before it, so the times rise with the order even when the clock steps back.
       const last = entry.turns.at(-1)?.atMs ?? 0;
       const atMs = Math.max(last, Math.round(clock.now() - entry.openedAt));
-      entry.turns.push({ idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs });
+      const turn = { idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }), atMs };
+      entry.turns.push(turn);
+      opts.sink?.turn(entry.owner, turn);
     },
     async startAudio(sessionId, start) {
       const entry = entries.get(sessionId);
@@ -334,6 +361,7 @@ export function createRecordingSessions(
       entry.stoppedAtTurn = undefined;
       // The stop the model was to be told about no longer holds.
       entry.notice = undefined;
+      opts.sink?.resumed(entry.owner);
       return { result: 'started', from };
     },
     unconfirmed: (sessionId) => (entries.get(sessionId)?.unconfirmed.size ?? 0) > 0,
@@ -375,10 +403,14 @@ export function createRecordingSessions(
       entry.stopRequests += 1;
       const nowFinal = reason === 'caller_request' && !entry.stoppedByCaller;
       if (nowFinal) entry.stoppedByCaller = true;
-      if (entry.state === 'stopped') return { result: 'already_stopped', ...(nowFinal ? { nowFinal } : {}) };
+      if (entry.state === 'stopped') {
+        if (nowFinal) opts.sink?.stopped(entry.owner, entry.stoppedAtTurn ?? entry.turns.length, 'caller');
+        return { result: 'already_stopped', ...(nowFinal ? { nowFinal } : {}) };
+      }
       // The state flips before anything is awaited: a second request finds it stopped.
       entry.state = 'stopped';
       entry.stoppedAtTurn = entry.turns.length;
+      opts.sink?.stopped(entry.owner, entry.stoppedAtTurn, reason === 'operator' ? 'operator' : 'caller');
       try {
         await stopAudio(entry);
       } catch (audioError) {
@@ -428,6 +460,7 @@ export function createRecordingSessions(
         recordingMode: entry.mode,
         recordingState: entry.state === 'stopped' ? 'stopped' : 'on',
         ...(entry.stoppedAtTurn === undefined ? {} : { transcriptStoppedAtTurn: entry.stoppedAtTurn }),
+        ...(entry.beganStopped === undefined ? {} : { beganStopped: entry.beganStopped }),
         ...(firstId === undefined ? {} : { audioRecordingId: firstId }),
         ...(moreIds.length === 0 ? {} : { moreAudioRecordingIds: moreIds }),
         ...(entry.audioStartedAtMs === undefined

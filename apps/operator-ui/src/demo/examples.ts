@@ -147,6 +147,7 @@ function callRecord(context: ExampleContext, id: string): ExampleAnswer<'calls.s
     audio_recording_id: null,
     more_audio_recording_ids: [],
     audio_lead_ms: null,
+    gaps: [],
     memory: null,
     sensitive_withheld: false,
     summary: null,

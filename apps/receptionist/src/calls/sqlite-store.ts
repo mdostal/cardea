@@ -1,7 +1,10 @@
 // Calls and messages in a receptionist's own SQLite file (s1-call-records-ops, D35, D10).
 // Every call is written once, at call end, in ONE transaction: the call row, its turns, the
-// message taken (if any) and the `call_recorded` audit row. Nothing is written while the call is
-// live, so the audio path never waits on the disk. Only `messages.read_at` changes afterwards.
+// message taken (if any) and the `call_recorded` audit row. Of a phone call nothing is written while it
+// is live, so the audio path never waits on the disk. A meeting's words are also written aside while it runs
+// (meetings/live-transcript.ts); this transaction takes them away again. A conversation that goes on with
+// an earlier one of the same meeting is added to that one's call (continue-call.ts). Only
+// `messages.read_at` changes afterwards.
 // Caller-derived columns are untrusted data; this module stores and returns them as text and
 // never interprets them.
 
@@ -30,7 +33,9 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { listAllItems, listItems, tickItem } from './action-items.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
+import { type Continued, continueCall } from './continue-call.js';
 import { callerDetails, conversationPage, countConversations, findRecord, listCallers } from './conversations.js';
+import { type GapWhy, listGaps, openGap } from './gaps.js';
 import { readCallTimes, readFigures, readFirstAt } from './insights.js';
 import type { CallScore } from './judge.js';
 import type { MissedKind } from './missed.js';
@@ -68,6 +73,8 @@ export interface CallFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How long after the call started the first audio recording began, in ms; set when it starts. */
   audioLeadMs?: number;
+  /** Somebody had said "stop recording" before this conversation began (PANT-4247): it kept nothing from the start. */
+  beganStopped?: boolean;
   /**
    * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it
    * (PANT-3342), if any.
@@ -77,6 +84,10 @@ export interface CallFacts {
     leaveReason: LeaveReason;
     companion?: readonly CompanionEvent[];
     research?: readonly PublicClaim[];
+    /** The call of the same meeting this conversation goes on with (PANT-4247): it is added to that one. */
+    continues?: string;
+    /** Why Cardea was out of the meeting from here on, when it left as `lost`; a dropped connection by default. */
+    gap?: GapWhy;
   };
   /**
    * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
@@ -118,8 +129,9 @@ export interface CallWrite {
 /**
  * Extra writes that join a call's end-of-call transaction, after its message and before its audit
  * row: the call's conversation events (ui-event-store-ops). A throw rolls the whole call back.
+ * `continued` says which call the conversation `callId` was added to, when it is not one of its own.
  */
-export type InCallTransaction = (tx: Store, callId: string) => Promise<void>;
+export type InCallTransaction = (tx: Store, callId: string, continued?: Continued) => Promise<void>;
 
 /** Facts for a call the host did not describe (a bare `CallRecordPort.save`). */
 export const UNKNOWN_CALL_FACTS: CallFacts = Object.freeze({
@@ -185,6 +197,21 @@ export async function recordCall(
   const facts = call.facts;
   const turns = keptTurns(facts);
   await store.transaction(async (tx) => {
+    if (facts.meeting !== undefined) {
+      // The words written while it ran are in the call from here on (migration 0079).
+      await tx.run('delete from meeting_live where call_id = ?', [call.callId]);
+      const audioIds = [facts.audioRecordingId, ...(facts.moreAudioRecordingIds ?? [])].filter(
+        (id): id is string => id !== undefined && RECORDING_ID.test(id),
+      );
+      const continued = await continueCall(tx, call, turns, audioIds);
+      if (continued !== undefined) {
+        await closePicks(tx, facts);
+        if (call.message) await insertMessage(tx, call.message, continued.callId);
+        if (inTransaction) await inTransaction(tx, call.callId, continued);
+        await auditCall(tx, store.receptionistId, call, actor, continued.callId);
+        return;
+      }
+    }
     await tx.run(
       `insert into calls (id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
          outcome_kind, outcome_json, counters_json, recording_state, transcript_stopped_at_turn, summary, memory_note)
@@ -263,11 +290,12 @@ export async function recordCall(
           use.saidAt ?? null,
         ]);
       }
+      if (facts.meeting.leaveReason === 'lost') {
+        const outAfter = Date.parse(call.endedAt) - Date.parse(facts.startedAt || call.endedAt);
+        await openGap(tx, call.callId, outAfter, facts.meeting.gap ?? 'connection');
+      }
     }
-    // The greeting picked for this caller (migration 0073) was for this call: the next one picks another.
-    if (facts.greetedContact !== undefined) {
-      await tx.run('update greeting_picks set open = 0 where contact_id = ?', [facts.greetedContact]);
-    }
+    await closePicks(tx, facts);
     // Columns of migration 0056; null for a call that wore no stored assistant.
     if (facts.assistant !== undefined) {
       await tx.run('update calls set assistant = ?, assistant_from = ? where id = ?', [
@@ -275,7 +303,6 @@ export async function recordCall(
         facts.assistant.from,
         call.callId,
       ]);
-      await tx.run('update assistant_picks set open = 0 where contact_id = ?', [facts.assistant.contactId]);
     }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
@@ -327,18 +354,33 @@ export async function recordCall(
     }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
-    await writeAudit(tx, {
-      kind: 'call_recorded',
-      actor,
-      receptionistId: store.receptionistId,
-      at: call.endedAt,
-      subjectId: call.callId,
-      outcomeKind: call.outcome.kind,
-      runtimeId: facts.runtimeId,
-      modelId: facts.modelId,
-    });
+    await auditCall(tx, store.receptionistId, call, actor, call.callId);
   });
 }
+
+/** The greeting and the assistant picked for this person were for this call: the next one picks again. */
+async function closePicks(tx: Store, { greetedContact, assistant }: CallFacts): Promise<void> {
+  // Migration 0073.
+  if (greetedContact !== undefined) {
+    await tx.run('update greeting_picks set open = 0 where contact_id = ?', [greetedContact]);
+  }
+  // Migration 0056.
+  if (assistant !== undefined) {
+    await tx.run('update assistant_picks set open = 0 where contact_id = ?', [assistant.contactId]);
+  }
+}
+
+const auditCall = (tx: Store, receptionistId: string, call: CallWrite, actor: AuditActor, subjectId: string) =>
+  writeAudit(tx, {
+    kind: 'call_recorded',
+    actor,
+    receptionistId,
+    at: call.endedAt,
+    subjectId,
+    outcomeKind: call.outcome.kind,
+    runtimeId: call.facts.runtimeId,
+    modelId: call.facts.modelId,
+  });
 
 /** A missed call no conversation ran for (PANT-3654): the line answered busy, or the phone company lists it unseen. */
 export interface MissedCallWrite {
@@ -504,6 +546,8 @@ const toMessageRecord = (m: StoredMessage): MessageRecord => ({
 /** Reads and the one later write (`read_at`) over one receptionist's file. */
 export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAccess {
   const events = createSqliteEventStore(store);
+  const callIdOf = async (id: string): Promise<string> =>
+    (await store.get<{ call_id: string }>('select call_id from call_parts where session_id = ?', [id]))?.call_id ?? id;
   return {
     async listMessages({ unreadOnly, limit }) {
       const rows = await store.all<MessageRow>(
@@ -577,7 +621,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       );
       return row?.id;
     },
-    async getCall(id) {
+    async getCall(asked) {
+      // The live view names a conversation by its session: a later part of a meeting is in the call it went on with.
+      const id = await callIdOf(asked);
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;
       const turns = await store.all<
@@ -592,6 +638,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
         })),
       };
     },
+    gaps: (id) => listGaps(store, id),
     companion: (id) => readCompanion(store, id),
     async research(id) {
       const rows = await store.all<{ claim: string; source: string; said_at: number | null }>(
@@ -605,7 +652,8 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       }));
     },
     listUsage: (query) => listUsage(store, query),
-    async listEvents(callId, afterSeq, limit) {
+    async listEvents(asked, afterSeq, limit) {
+      const callId = await callIdOf(asked);
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;
       return events.list(callId, afterSeq, limit);

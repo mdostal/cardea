@@ -76,7 +76,7 @@ What you decided yourself is not decided again: a declined meeting stays decline
 
 **When the calendar cannot be read**, nothing is cancelled: the meetings already known are joined on time. Cardea tries again after 30 seconds, then after twice as long each time, up to 15 minutes. `cardea doctor` and `cardea status` say since when and why, until a read works again. A read that succeeds but leaves something out (an entry that cannot be understood, or more than 500 invitations) cancels nothing either.
 
-**When Cardea was off**, the calendar is read first, then a meeting that began less than `meetings.late_join_minutes` ago is joined late and an older one is `missed`. If the process died in a meeting, that meeting is `failed` with the reason `lost` at the next start, its joiner is told to leave, and it is not joined again: nobody knows what the meeting heard. You can join it by hand.
+**When Cardea was off**, the calendar is read first, then a meeting that began less than `meetings.late_join_minutes` ago is joined late and an older one is `missed`. If the process died in a meeting, nothing that was said is lost: see [When Cardea is cut off](#when-cardea-is-cut-off).
 
 **When Cardea stops**, a read under way is ended and the receptionist says that it is leaving, leaves and writes the record.
 
@@ -150,7 +150,7 @@ After the call, `cardea meetings test-call-result <slug> <call>` marks each thin
 | `held` | Waits for you | `held`, `scheduled`, `declined`, `missed`, `cancelled`, `skipped` |
 | `scheduled` | Is joined at its start | `held`, `declined`, `joining`, `missed`, `cancelled`, `skipped`, `failed` |
 | `joining` | Is being joined, or waits to be let in | `joining`, `in_meeting`, `ended`, `failed` |
-| `in_meeting` | The receptionist is in it | `joining` (the one rejoin after a drop), `ended`, `failed` |
+| `in_meeting` | The receptionist is in it | `joining` (the one rejoin after a drop, or after Cardea was cut off), `ended`, `failed` |
 | `skipped` | Is not joined, for a reason of the table above | `skipped`, `held`, `scheduled`, `cancelled` |
 | `declined` | You said no | – |
 | `ended` | Is over | – |
@@ -158,7 +158,7 @@ After the call, `cardea meetings test-call-result <slug> <call>` marks each thin
 | `cancelled` | It was cancelled, or is gone from the calendar | `held`, `scheduled`, when it is back |
 | `failed` | Could not be joined, or broke off | – |
 
-`held`, `skipped` and `scheduled` are decided again at every read of the calendar. Any other move throws and changes nothing. Every move is kept in the meeting's history with its reason and its time. A meeting left open by a service that died is closed as `failed`, with the reason `lost`, at the next start.
+`held`, `skipped` and `scheduled` are decided again at every read of the calendar. Any other move throws and changes nothing. Every move is kept in the meeting's history with its reason and its time. A meeting left open by a service that died goes back to `joining`, with the reason `lost`, when it may be joined again ([below](#when-cardea-is-cut-off)), and is closed as `failed` and `lost` otherwise.
 
 ### What is stored, and for how long
 
@@ -239,7 +239,7 @@ cardea meetings capture status studio <id>
 - **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
 - **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
 - **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it `meetings.keep_days` after the meeting ended, or when the meeting is erased.
-- **Notes when it ends** (PANT-3660). A capture that ends becomes the meeting's call: your microphone is labelled *Operator microphone*, the room is everyone else. Everything it heard, your microphone included, is kept as words from outside: the notes model reads it as what was said, never as an instruction, because a microphone also hears whoever is near it. The notes are written from it as for a meeting the receptionist sat in, so `cardea meetings show`, the meeting's page, `calls notes` and `calls items` have its summary, decisions and action items. Voice notes only (`--tracks mic`) get notes too. A capture stopped by an objection keeps what was said before the stop, as "stop recording" does.
+- **Notes when it ends** (PANT-3660). A capture that ends becomes the meeting's call: your microphone is labelled *Operator microphone*, the room is everyone else. Everything it heard, your microphone included, is kept as words from outside: the notes model reads it as what was said, never as an instruction, because a microphone also hears whoever is near it. The notes are written from it as for a meeting the receptionist sat in, so `cardea meetings show`, the meeting's page, `calls notes` and `calls items` have its summary, decisions and action items. Voice notes only (`--tracks mic`) get notes too. A capture stopped by an objection keeps what was said before the stop, as "stop recording" does. If Cardea is killed while it captures, the words are on disk already: at the next start they become the meeting's call and get their notes, which say from when on Cardea heard nothing more. It does not start to capture again by itself.
 
 ### When the notetaker is out
 
@@ -556,7 +556,22 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 Being removed and losing the connection are told apart (PANT-2764):
 
 - **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
-- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again with a new conversation. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
+- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again. It says its opening again, and it stays one meeting: one transcript, one set of notes written when the meeting is over, with the gap marked. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
+
+#### When Cardea is cut off
+
+What is said in a meeting is written to disk while it runs, at most half a second behind (PANT-4247). Writing never holds up an answer. If the process is killed or the computer goes down, the next start does this:
+
+1. It stores the words as the meeting's call, so the notes are written as for any meeting.
+2. It goes back into the meeting, and what is said from then on is added to the same call. It does so only while all of this is true: the planned time of the meeting is not over (for a join by hand, `meetings.max_minutes` from when you asked), `meetings.rejoin_seconds` is not 0, you did not take it out or take over, nobody sent it away, nobody said "stop recording", and it was not started again in this meeting three times already. Otherwise the meeting is closed as `failed`, reason `lost`. A setup interview is never joined again.
+
+The time Cardea was out is marked on the call's page, in the notes and in `calls show` (`gaps`, in milliseconds from the start), for a dropped connection as for a restart. Each line keeps its time from the start of the meeting (`at_ms`).
+
+"Stop recording" holds for the whole meeting: nothing said after it is written, also when the connection drops and it is in again, and also after a restart. When you stopped the recording yourself, you can start it again as usual.
+
+A normal stop, such as an update or `cardea stop`, is not a crash: it says that it is leaving, leaves, and the notes are written. It does not go back in.
+
+On Google Meet a killed Cardea can leave its hidden Chrome in the meeting. The next join closes that Chrome first. It closes only one that Cardea started itself and whose process is gone; any other Chrome on the profile is left alone, and the join says that the profile is in use.
 
 Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. Before it ends the meeting for everybody it sums the call up in at most three sentences and says "Goodbye, everyone. I am ending the call now, unless there is something else." It ends the call after "okay", "bye" or the like, or after five quiet seconds. Anything else that is said goes on with the conversation. Where it does not host the meeting, a request to end the call makes it leave. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which can end its part only when it hosts: in the other stances you or the host of the meeting remove it.
 
@@ -954,7 +969,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.late_join_minutes` | 10 | 0 to 60 | no | How long after the start it still joins; after that the meeting is missed. |
 | `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. |
 | `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
-| `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins. A removal is never rejoined. |
+| `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins, also not after Cardea was cut off. A removal is never rejoined. |
 | `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
@@ -1139,7 +1154,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 7. Follows a text media that reports breakout rooms (`onRoom`): `moving` ends the room's conversation without leaving and publishes `changing_room`; `moved` begins the next room's conversation with the opening line and publishes `in_room` with the room's number; `failed` leaves with `room_failed`. The meeting keeps one record, with one conversation per room.
 8. Follows a text media that reports what it can hear (`onHearing`, a look of `captionsOn`, `othersSpeaking` and `othersCaptioned`) through `createHearingMonitor` (`hearing.ts`): publishes `hearing_lost` with `captions_off` or `speech_not_captioned`, says `meetingCannotHearLine` once a meeting, publishes `hearing_restored` when words come through again, and does not count time somebody is shown speaking as silence.
 9. Follows a media that counts people (`onPeople`, how many are there besides the receptionist): with `meetings.stance` `auto` the count decides host or guest. It is optional; without it the runner goes by who joins and how many voices are heard.
-10. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
+10. Rejoins **at most once** after the joiner reports `lost` (never after `removed`): publishes `rejoining` with the reason `lost`, stores `joining`, and joins with the same joiner, bounded by `rejoin_seconds`. The next conversation goes on with the same call record. A rejoin that does not get in ends `lost` (`not_admitted` when refused at the door).
 11. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner

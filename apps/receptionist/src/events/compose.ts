@@ -106,16 +106,20 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   // The two numbers of each live phone call (PANT-3747, D157): for the operator's record and nothing else.
   const phoneEnds = new Map<string, PhoneEnds>();
   const events = createSqliteEventStore(deps.store);
-  const writeEvents: InCallTransaction = async (tx, callId) => {
-    const kept = deps.journal.drain(callId);
-    await events.writeAll(tx, callId, kept?.events ?? [], kept?.stoppedBefore);
-    // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
-    await writeUsage(tx, callId, usageOf(kept?.events ?? []));
-    // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
-    const ended = kept?.events.find((e) => e.type === 'session.ended');
-    const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
-    if (missed !== undefined) await markMissed(tx, callId, missed);
-  };
+  const writeEvents =
+    (beganStopped: boolean): InCallTransaction =>
+    async (tx, sessionId, continued) => {
+      const kept = deps.journal.drain(sessionId);
+      const callId = continued?.callId ?? sessionId;
+      const stoppedBefore = beganStopped || kept?.stoppedBefore === true;
+      await events.writeAll(tx, callId, kept?.events ?? [], stoppedBefore, continued?.eventsAfter);
+      // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
+      await writeUsage(tx, callId, usageOf(kept?.events ?? []));
+      // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
+      const ended = kept?.events.find((e) => e.type === 'session.ended');
+      const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
+      if (missed !== undefined) await markMissed(tx, callId, missed);
+    };
 
   const persist = async (sessionId: string) => {
     const found = pending.get(sessionId);
@@ -125,6 +129,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
     const numberCheck = checks.get(sessionId);
     const listedName = listed.get(sessionId);
     const ends = await storedEnds(phoneEnds.get(sessionId));
+    const facts = deps.facts(entry.sessionId);
     await recordCall(
       deps.store,
       {
@@ -136,13 +141,13 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         ...(ends === undefined ? {} : { ends }),
         outcome: entry.outcome,
         endedAt,
-        facts: deps.facts(entry.sessionId),
+        facts,
         ...(entry.message ? { message: entry.message } : {}),
         ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
         ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
       },
       'system',
-      writeEvents,
+      writeEvents(facts.beganStopped === true),
     );
     await deps.onStored?.(entry);
   };

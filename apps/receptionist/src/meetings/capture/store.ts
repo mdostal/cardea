@@ -68,6 +68,13 @@ export interface MeetingCaptureStore {
   }): Promise<StoredCapture>;
   /** Records a stop once; a second stop of the same capture changes nothing. */
   end(id: string, reason: CaptureStopReason): Promise<boolean>;
+  /**
+   * The captures a service that was killed left without a stop (PANT-4247), oldest first, each with the last moment
+   * it heard anything.
+   */
+  cutOff(): Promise<{ id: string; lastAt: string }[]>;
+  /** Ends one of them as `service_stopped`, at that moment. */
+  endCutOff(id: string, lastAt: string): Promise<void>;
   /** Marks the captures of a meeting that have no stop, and are not `running`, as stopped for `reason`. */
   endOrphans(meetingId: string, reason: CaptureStopReason, running?: string): Promise<number>;
   /** Records an objection or a removal on a capture that had stopped already. */
@@ -120,6 +127,17 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
         [at, reason, id],
       );
       return done.changes > 0;
+    },
+    cutOff: () =>
+      db.all<{ id: string; lastAt: string }>(
+        `select id, coalesce((select max(at) from meeting_capture_segments where capture_id = c.id), started_at) as lastAt
+           from meeting_captures c where stopped_at is null order by started_at, rowid`,
+      ),
+    async endCutOff(id, lastAt) {
+      await db.run(
+        "update meeting_captures set stopped_at = ?, stop_reason = 'service_stopped' where id = ? and stopped_at is null",
+        [lastAt, id],
+      );
     },
     async endOrphans(meetingId, reason, running) {
       const at = new Date(now()).toISOString();
