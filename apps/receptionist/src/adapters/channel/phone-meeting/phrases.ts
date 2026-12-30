@@ -120,6 +120,21 @@ const COMMON: PhraseList = Object.freeze({
     'enter the meeting passcode',
     'enter the pin',
     'enter your pin',
+    'star 6 to unmute',
+    'star six to unmute',
+    'unmute press star 6',
+    'unmute press star six',
+    'unmute yourself press star 6',
+    'unmute yourself press star six',
+    'you have been removed from',
+    'host has ended',
+    'host has ended this meeting',
+    'host has ended the meeting',
+    'organizer has ended',
+    'organizer has ended this meeting',
+    'organizer has ended the meeting',
+    'meeting has been ended by the host',
+    'meeting has been ended by host',
     'participants in the meeting',
     'participants in the conference',
   ],
@@ -207,4 +222,76 @@ const BRIDGE_SHARE = 0.5;
 export function isBridgeSpeech(platform: MeetingPlatform, text: string): boolean {
   const { covered, words } = found(platform, text);
   return words > 0 && covered / words >= BRIDGE_SHARE;
+}
+
+/** What a bridge asks a caller for, one thing at a time. */
+export type BridgeAsk = 'unmute' | 'name' | 'participant' | 'passcode' | 'meeting_id';
+
+/** The first that is found is what is answered: "enter your participant id or press pound" is the third. */
+const ASKS: readonly [BridgeAsk, RegExp][] = [
+  ['unmute', /\b(star (6|six) to unmute|unmute( yourself)? press star (6|six))\b/],
+  ['name', /\b(record|say|state) your (first and last |full )?name\b/],
+  ['participant', /\b(participant|attendee) id\b|\bpress (the )?(pound|hash)( key)? to (continue|join|skip)\b/],
+  ['passcode', /\benter (your|the)( meeting| conference)? (passcode|password|pin)\b/],
+  ['meeting_id', /\benter (your|the) (meeting|conference|access) (id|code|number|pin)\b/],
+];
+
+/** What the bridge asks for here, or undefined. */
+export function bridgeAsk(platform: MeetingPlatform, text: string): BridgeAsk | undefined {
+  const heard = normalise(text);
+  const ask = ASKS.find(([, wording]) => wording.test(heard))?.[0];
+  // Google Meet and most bridges have one number to enter, which they call a PIN or an access code.
+  return ask === 'passcode' && platform === 'google_meet' ? 'meeting_id' : ask;
+}
+
+/** Zoom, Teams and Webex all unmute a caller with these two keys. */
+export const UNMUTE_KEYS = '*6';
+
+/** The keys that answer it: a part of the invitation's own digits, or the key that goes on without one. */
+export function keysFor(ask: BridgeAsk, digits: string): string {
+  if (ask === 'unmute') return UNMUTE_KEYS;
+  const parts = digits.split(/[,#]+/).filter((part) => /\d/.test(part));
+  const first = parts[0];
+  if (ask === 'participant' || ask === 'name' || first === undefined) return '#';
+  if (ask === 'meeting_id') return `${first}#`;
+  const last = parts.at(-1) as string;
+  // An invitation writes `*` before a passcode to skip a step the bridge has already passed.
+  return parts.length < 2 ? '#' : `${last.replace(/^\*+/, '')}#`;
+}
+
+const OVER = [
+  'meeting has ended',
+  'meeting is over',
+  'meeting has been ended',
+  'conference has ended',
+  'host has ended',
+  'organizer has ended',
+  'you have been removed from',
+];
+
+const FAREWELL =
+  /^(thank you for (calling|joining|using( \p{L}+){1,3}))?( ?(please|you (may|can)( now)?) (hang up|disconnect)( now)?)?( ?good ?bye)?$/u;
+/** A service's whole sentence. "The meeting is over" is not among them: that is what people say. */
+const ENDS =
+  /^((this |the |your )?(meeting|conference)( call)? has (ended|been ended( by (the )?(host|organizer))?)|(the )?(meeting )?(host|organizer) has ended (this|the) (meeting|conference)( for (all|everyone))?|you have been removed from (this|the) (meeting|conference)( by (the )?(host|organizer))?)$/;
+
+/** Whether these are only the words a service says goodbye with. */
+export const isFarewell = (text: string): boolean => FAREWELL.test(normalise(text));
+
+/**
+ * Whether what was said last is a service's own sentence that the meeting is over, whole and by itself: a person who
+ * mentions it says more. Somebody may still say exactly this, so whoever speaks after it is listened to.
+ */
+export function endsMeeting(text: string): boolean {
+  const last = text
+    .split(/[.!?]+/)
+    .filter((sentence) => !isFarewell(sentence))
+    .at(-1);
+  return last !== undefined && ENDS.test(normalise(last));
+}
+
+/** Whether the bridge says that this meeting is over, or that the caller was put out of it. */
+export function saysOver(text: string): boolean {
+  const heard = ` ${normalise(text)} `;
+  return OVER.some((phrase) => heard.includes(` ${phrase} `));
 }

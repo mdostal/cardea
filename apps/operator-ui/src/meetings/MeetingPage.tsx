@@ -16,7 +16,7 @@ import { when } from '../records/text';
 import { turnEvents } from '../records/turns';
 import { MeetingCapture } from './MeetingCapture';
 import { MeetingText } from './MeetingText';
-import { platformText, refusal } from './text';
+import { byPhone, NOBODY_NAMED, platformText, refusal } from './text';
 
 /** The address of a meeting's page; `/meetings/<id>` alone still opens it in the list. */
 export const meetingPagePath = (id: string) => `/meetings/${encodeURIComponent(id)}/notes`;
@@ -29,7 +29,7 @@ type Turns =
   | { kind: 'withheld' }
   | { kind: 'turns'; call: CallRecord; turns: StreamEvent[] };
 
-function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
+function MeetingTranscript({ slug, callId, phone }: { slug: string; callId: string; phone: boolean }) {
   const { client } = useServices();
   const [turns, setTurns] = useState<Turns>({ kind: 'loading' });
   useEffect(() => {
@@ -56,6 +56,7 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
       {turns.kind === 'withheld' ? (
         <p className="muted">The transcript is not shown to this sign-in. It needs access to sensitive records.</p>
       ) : null}
+      {turns.kind === 'turns' && phone ? <p className="small muted">{NOBODY_NAMED}</p> : null}
       {turns.kind !== 'turns' ? null : isAudible(turns.call) ? (
         <PlayableTranscript slug={slug} call={turns.call} turns={turns.turns} />
       ) : (
@@ -138,7 +139,12 @@ export function MeetingPage({ slug, id }: { slug: string; id: string }) {
           {callId ? (
             <>
               <NotesPanel key={`notes:${slug}:${callId}`} slug={slug} id={callId} copy={{ heading }} meeting />
-              <MeetingTranscript key={`turns:${slug}:${callId}`} slug={slug} callId={callId} />
+              <MeetingTranscript
+                key={`turns:${slug}:${callId}`}
+                slug={slug}
+                callId={callId}
+                phone={byPhone(meeting.joiner)}
+              />
             </>
           ) : meeting.reason === 'started_here' ? (
             <>

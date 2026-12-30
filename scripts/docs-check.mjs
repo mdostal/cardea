@@ -792,6 +792,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (program === undefined && root === defaultRoot)
     process.stdout.write('docs-check: commands not checked; run npm run build first\n');
   const commands = program === undefined ? [] : checkCommands(root, program);
+  const waiting = [];
   const problems = [
     ...check(root),
     ...checkStale(root),
@@ -803,10 +804,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...checkSitePageClaims(root),
     ...checkInternalWords(root),
     ...checkLinks(root),
-    ...checkStories(root).map((problem) => `story-status: ${problem}`),
+    ...checkStories(root, undefined, waiting).map((problem) => `story-status: ${problem}`),
   ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
+  for (const story of waiting) process.stdout.write(`docs-check: open: ${story}\n`);
   const known = program === undefined ? '' : ', every command exists';
   process.stdout.write(
     `docs-check: ${CASES.length} case(s) ok, no stale strings, release notes honest${known}, stories match what merged\n`,

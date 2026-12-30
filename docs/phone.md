@@ -259,7 +259,7 @@ The setting `meetings.companion.phone_calls` (off by default, approval-required)
 
 ## Existing numbers
 
-Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number> --from <your phone>` opens a three-minute test: call the old line from the phone you named (not from the old line itself). When the forward works, the call comes back to the receptionist, which says "Forwarding test received" and hangs up, and the line counts as forwarded; `cardea numbers existing list <slug>` shows the result. Cardea places no call for the test: its only outbound call is the meeting dial-in. Where the carrier reports the number that forwarded the call (`ForwardedFrom` on Twilio and Plivo), it must be the old line. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
+Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number> --from <your phone>` opens a three-minute test: call the old line from the phone you named (not from the old line itself). When the forward works, the call comes back to the receptionist, which says "Forwarding test received" and hangs up, and the line counts as forwarded; `cardea numbers existing list <slug>` shows the result. Cardea places no call for the test: it calls out only to put a caller through, to call you, and to join a meeting by phone. Where the carrier reports the number that forwarded the call (`ForwardedFrom` on Twilio and Plivo), it must be the old line. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
 
 ## When the operator does not answer
 
@@ -268,6 +268,8 @@ The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is no
 ## Busy line
 
 A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation. It still shows in Calls as a missed call (see [Missed calls](#missed-calls)).
+
+The phone company has a limit of its own, for all calls of the account together; a caller over that one is turned away before Cardea hears of it. A meeting joined by phone takes one of those calls: [your phone line while it is in a meeting](meetings.md#your-phone-line-while-it-is-in-a-meeting).
 
 ## When Cardea cannot hear
 

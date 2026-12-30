@@ -33,7 +33,7 @@ import {
 } from './text';
 
 /** What can be pressed on a meeting; the screen does it. */
-export type MeetingAct = 'release' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
+export type MeetingAct = 'release' | 'last_call' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
 
 const TONES: Record<MeetingRow['state'], Tone> = {
   held: 'warn',
@@ -60,6 +60,7 @@ const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining
 
 const LABELS: Record<MeetingAct, string> = {
   release: 'Approve',
+  last_call: 'Let it take my last phone call',
   refuse: 'Decline',
   leave: 'Leave',
   hand_over: 'I am in it, leave',
@@ -113,6 +114,9 @@ function Details({ slug, id }: { slug: string; id: string }) {
               Way in:{' '}
               {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
             </p>
+            {shown.meeting.last_call ? (
+              <p className="small">It may take the last call your phone account holds.</p>
+            ) : null}
             <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
             <MeetingFollowUp slug={slug} id={id} />
@@ -149,7 +153,9 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
   const missedButOn = stillRunning(meeting, now);
-  const acts = missedButOn ? (['join_by_hand'] as const) : (ACTS[meeting.state] ?? []);
+  const acts = missedButOn
+    ? (['join_by_hand'] as const)
+    : [...(ACTS[meeting.state] ?? []), ...(meeting.can_take_last_call ? (['last_call'] as const) : [])];
   return (
     <li className="meeting" data-meeting={meeting.id} data-state={meeting.state} aria-labelledby={title}>
       <p className="meeting-h" id={title}>

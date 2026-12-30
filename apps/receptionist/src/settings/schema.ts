@@ -664,6 +664,8 @@ const meetings = z.strictObject({
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
+      allowed: flag('meetings.dial_in.allowed').optional(),
+      notes: flag('meetings.dial_in.notes').optional(),
       allowed_countries: z
         .array(z.string().refine((code): boolean => isSupportedCountry(code), countries))
         .max(DIAL_IN_COUNTRIES_MAX, countries)
@@ -1138,6 +1140,10 @@ export interface MeetingSettings {
   tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
+    /** Whether it may call a meeting's phone number (PANT-4256). Not chosen: joiners.ts says it per phone company. */
+    allowed?: boolean;
+    /** "Take notes in my meetings" also takes meetings that have only a number. */
+    notes: boolean;
     /** Empty means the country of the receptionist's own number and no other, never any country. */
     allowed_countries: readonly string[];
     settle_seconds: number;
@@ -1254,6 +1260,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.tools ? { tools: stored.tools } : {}),
     stance: stored.stance ?? 'auto',
     dial_in: {
+      ...(stored.dial_in?.allowed === undefined ? {} : { allowed: stored.dial_in.allowed }),
+      notes: stored.dial_in?.notes ?? false,
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
     },

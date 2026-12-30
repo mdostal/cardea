@@ -31,6 +31,8 @@ const rulesFor = (inviteAddress: string): JoinRules => ({
   },
   countries: ['US'],
   wayIn: () => 'usable',
+  notesByPhone: false,
+  takesLastCall: () => false,
 });
 
 describe('S10.12: shared concierge plus-tag routing', () => {

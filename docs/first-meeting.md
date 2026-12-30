@@ -11,7 +11,7 @@ cardea init
 cardea doctor
 ```
 
-Choose a model under **The AI model**. Say no to **Talk to it first?**, then set up **Phone** and answer yes to “Answer a phone number?” so the receptionist can dial into meetings. Skip **Calendar and other tools** for now. You’ll add the calendar in the next step. Choose who gets put through to you during screening. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
+Choose a model under **The AI model**. Say no to **Talk to it first?**, then set up **Phone** and answer yes to “Answer a phone number?” so the receptionist can dial into meetings. On a Plivo number, allow the calls after setup: `cardea settings set studio meetings.dial_in.allowed true` ([why](meetings.md#joining-by-phone)). Skip **Calendar and other tools** for now. You’ll add the calendar in the next step. Choose who gets put through to you during screening. [first-receptionist.md](first-receptionist.md#2-run-the-wizard) goes through every question. `doctor` names the command that fixes whatever is missing.
 
 ## 2. Give it a calendar to read
 
@@ -89,6 +89,8 @@ A meeting with only a link needs another way in. Both are off until you add them
 | `held` | Approve it, or trust its organiser (step 6). |
 | `skipped`, `no_way_in` | The invitation has no number, and no way in by link is set up. |
 | `skipped`, `number_not_allowed` | Its number is in another country than yours: `cardea settings set studio meetings.dial_in.allowed_countries GB,US` |
+| `skipped`, `dial_in_off` | Calling meetings is not allowed yet: `cardea settings set studio meetings.dial_in.allowed true` |
+| `held`, `no_line_free` | The meeting would take the last call your phone account holds. Approve it with `--last-call`, or on the Meetings page, or [tell Cardea how many it holds](meetings.md#your-phone-line-while-it-is-in-a-meeting). |
 | `missed` | It started before anybody approved it, or while `cardea start` was not running. |
 | `failed` | [The tables in meetings.md](meetings.md#joining-by-phone) say what each reason means. |
 
@@ -98,7 +100,7 @@ The steps above are run by the automated tests against fakes of the carrier, the
 
 1. Go through this page with a real calendar and a meeting of your own, and stay in the meeting yourself.
 2. Note the time from dialling to the announcement, and whether the announcement came before anybody was answered.
-3. Note anything the dial-in service said that the receptionist answered as if a person had said it: that phrase is missing from the list in `apps/receptionist/src/adapters/channel/phone-twilio/meeting-phrases.ts`.
+3. Note anything the dial-in service said that the receptionist answered as if a person had said it: that phrase is missing from the list in `apps/receptionist/src/adapters/channel/phone-meeting/phrases.ts`.
 4. Say "please leave the meeting", and check that it goes.
 5. Repeat with the browser bot or the hosted bot if you use one. A host who declines it must end in `refused`, or in a wait that runs out.
 6. In Google Meet, have a second account join without knocking after the opening. Time the welcome from entry and check that it starts within 12 seconds and includes the correct recording notice once. Repeat with one person leaving as another joins, then with `meetings.greet_arrivals` off. Check that the notice still plays.

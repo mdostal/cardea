@@ -359,6 +359,8 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         settings: cap3,
         countries: ['US'],
         wayIn: () => 'usable',
+        notesByPhone: false,
+        takesLastCall: () => false,
       },
       startsAt,
     );

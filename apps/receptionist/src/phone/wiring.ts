@@ -57,6 +57,14 @@ export function forwardFailedLine(setup: ScreeningSetup, books = false): string 
     : `${sorry} I can take a message instead. What would you like me to pass on?`;
 }
 
+/** The same when no phone was rung at all: the account had no call left to ring one with (PANT-4256). */
+export function noLineLine(books = false): string {
+  const sorry = 'Sorry, I cannot put you through right now, because our phone line is full.';
+  return books
+    ? `${sorry} I can find a time for you to talk, or take a message. Which would you like?`
+    : `${sorry} I can take a message instead. What would you like me to pass on?`;
+}
+
 /** Builds the channel's wiring from the settings port: forward targets and spoken lines are read per call. */
 export function phoneWiring<R = CarrierSpeechRuntime>(
   deps: PhoneWiringDeps<R>,
@@ -68,9 +76,11 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
     contactSalt: () => settings.contactSalt(),
     forwardTargets: forwardTargetsFrom(() => settings.screening()),
     ...(putThrough === undefined ? {} : { putThrough }),
-    async openingLine(mode, contact) {
-      if (mode === 'message_only')
-        return forwardFailedLine(await settings.screening(contact), await settings.books?.().catch(() => false));
+    async openingLine(mode, contact, why) {
+      if (mode === 'message_only') {
+        const books = await settings.books?.().catch(() => false);
+        return why === 'no_line' ? noLineLine(books) : forwardFailedLine(await settings.screening(contact), books);
+      }
       // Picked also when the runtime says it later: the conversation then finds this call's pick.
       const setup =
         contact === undefined || settings.answering === undefined

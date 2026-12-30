@@ -48,6 +48,8 @@ interface Attempt {
   /** The person's call. */
   leg?: string;
   legEnded: boolean;
+  /** The account had no call left to ring it with. */
+  lineFull?: boolean;
   ended: Promise<void>;
   end(): void;
 }
@@ -92,6 +94,10 @@ export interface PutThrough {
   /** The caller came out of the room: true when they had their talk, false when they should be asked for a message. */
   callerDone(gone: boolean): boolean;
   callerLeft(): void;
+  /** How many calls of its own are up or ringing: each holds one of the account's (PANT-4256). */
+  legs(): number;
+  /** No phone was rung at all, because the account had no call left for one. */
+  noLine(): boolean;
   callerSaid(text: string): void;
   /** The service stops: phones stop ringing. True when two people are talking, who go on without it. */
   stop(): boolean;
@@ -178,10 +184,12 @@ export function createPutThrough(deps: PutThroughDeps): PutThrough {
         const started = await deps.ring(targetId);
         deps.log({ step: 'rung', started: started.rang ? 'yes' : started.why, ms: deps.now() - asked });
         if (started.rang) {
+          one.lineFull = false;
           one.request = started.request;
           one.number = started.number;
           return true;
         }
+        one.lineFull = started.why === 'line_full';
         if (started.why !== 'line_full' || deps.now() >= until || one.state !== 'ringing') return false;
         await pause(1000);
       }
@@ -358,6 +366,8 @@ export function createPutThrough(deps: PutThroughDeps): PutThrough {
       if (over === undefined) finish(talked ? 'joined' : gone ? 'caller_left' : 'nobody');
       return talked;
     },
+    noLine: () => attempts.length > 0 && attempts.every(({ lineFull }) => lineFull === true),
+    legs: () => attempts.filter(({ legEnded }) => !legEnded).length,
     callerLeft: () => finish(taken()?.state === 'joined' ? 'joined' : 'caller_left'),
     callerSaid(text) {
       if (taken() !== undefined || over !== undefined || !hadEnough(text)) return;

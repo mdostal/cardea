@@ -10,7 +10,7 @@ import type { CalendarEvent, CalendarWindow } from '../contracts/calendar.js';
 import type { OtherCalendarRead } from '../contracts/other-calendars.js';
 import type { Store } from '../store/sqlite.js';
 import { claimKeys, type NoteClaims } from './notes-claims.js';
-import { grouped, type MeetingCopy, notesAnswer, yesOf } from './notes-for.js';
+import { grouped, type MeetingCopy, notesAnswer, phoneKeyOf, yesOf } from './notes-for.js';
 import { isForNotes, markNotes, type NotesMark, notesMarks, noteUncovered, unmarkNotes } from './notes-marks.js';
 import { limitOf, type PolicyDay, type PolicyInvitation } from './policy.js';
 import type { JoinRules } from './rules.js';
@@ -73,6 +73,7 @@ export function notesLimit(
 
 const decideNotes = (invitation: PolicyInvitation, rules: JoinRules, day: PolicyDay, now: number): MeetingDecision => {
   const limit = notesLimit(invitation, rules, day, now);
+  if (limit === undefined && invitation.takesLastCall === true) return { act: 'hold', reason: 'no_line_free' };
   if (limit === undefined) return { act: 'join', reason: 'your_meeting' };
   return limit === 'daily_cap' ? { act: 'hold', reason: limit } : { act: 'skip', reason: limit };
 };
@@ -85,7 +86,7 @@ export async function dropNotes(tx: Store, id: string, now: () => number): Promi
   );
 }
 
-/** Every copy of a meeting with a link; one without a link is nobody's to join. */
+/** Every copy of a meeting it could go to: one with a link, or with a number where notes are taken by phone too. */
 export function copiesOf(
   read: readonly { event: CalendarEvent; series: boolean }[],
   calendar: string | null,
@@ -94,8 +95,11 @@ export function copiesOf(
   return read.flatMap(({ event, series }) => {
     if (event.status === 'cancelled') return [];
     const { platform, target } = occurrenceOf(event, rules).occurrence;
-    if (target.link === undefined) return [];
-    return [{ key: keyOf(uidOf(event), event.originalStart), calendar, event, link: target.link, platform, series }];
+    const link = target.link ?? (rules.notesByPhone ? phoneKeyOf(target.dialIn) : undefined);
+    if (link === undefined) return [];
+    const byPhone = rules.notesByPhone && target.dialIn !== undefined && platform !== 'google_meet';
+    const key = keyOf(uidOf(event), event.originalStart);
+    return [{ key, calendar, event, link, platform, series, ...(byPhone ? { byPhone } : {}) }];
   });
 }
 
@@ -261,7 +265,8 @@ export function createNotesSync(deps: NotesSyncDeps): NotesSync {
           for (const one of await meetings.list(SYNC_MAX_INVITATIONS)) {
             if (!COMING.includes(one.state) || known.some(({ id }) => id === one.id)) continue;
             if (Date.parse(one.startsAt) >= until || Date.parse(one.endsAt) <= from) continue;
-            if ((await meetings.target(one.id))?.link === copy.link) return true;
+            const target = await meetings.target(one.id);
+            if ((target?.link ?? phoneKeyOf(target?.dialIn)) === copy.link) return true;
           }
           return false;
         }

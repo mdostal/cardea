@@ -73,6 +73,10 @@ export interface ScriptedJoiner extends MeetingJoiner {
   heard: ((samples: Int16Array, atMs: number) => void) | undefined;
   /** Whether the last join said that the sound may be kept. */
   keepsSound: boolean;
+  /** By phone (`media: 'runtime'`): `placed <id>` and `ended <id>` for each call, in order (PANT-4256). */
+  readonly calls: string[];
+  /** Whether the last join may take the account's last call. */
+  lastCall: boolean;
   /** The sound cannot be had. */
   soundFails?: boolean;
   /** Sets what the next joins do, in order; the last step repeats. */
@@ -226,6 +230,9 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     recordings: { started: [], stopped: [] },
     heard: undefined,
     keepsSound: false,
+    calls: [],
+    lastCall: false,
+    ...(opts.media !== 'runtime' ? {} : { endCall: async (id: string) => void joiner.calls.push(`ended ${id}`) }),
     ...(opts.sound !== true
       ? {}
       : {
@@ -279,6 +286,12 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     async join(req: JoinRequest): Promise<JoinResult> {
       counts.join += 1;
       joiner.keepsSound = req.keepSound === true;
+      joiner.lastCall = req.lastCall === true;
+      if (opts.media === 'runtime') {
+        const id = `call-${counts.join}`;
+        joiner.calls.push(`placed ${id}`);
+        req.onCall?.(id);
+      }
       counts.platform += 1;
       const step = steps[Math.min(next, steps.length - 1)] ?? { state: 'joined' };
       next += 1;

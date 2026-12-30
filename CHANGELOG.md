@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Your receptionist can join a meeting by the phone number in the invitation on a Plivo line too: it enters the digits, waits for the host, says who it is, takes the notes and stays to the end, and dials again when the line drops. You allow it first. It leaves one call free for a caller; only on an account of a single call does it ask you beforehand. With two calls, the usual small account, nobody can be put through to you while it is in the meeting: it takes a message instead. It keeps the sound itself if you want it (**not proven live**).
 - Keep the sound of your meetings and play it from any line of the transcript: a Google Meet your assistant joined, or one you start on your own computer. The Meetings page asks first and nothing is kept until you say yes. Everyone is told, and "stop recording" stops it and deletes the sound (**not proven live**).
 - A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (the crash was tried in a real Google Meet; the dropped connection is not proven live).
 - Find what was said: type words in the search box on Conversations and see the lines of calls, meetings and notes that hold them, who said them and when. A press opens the conversation at that line. Past meetings now stay until you set a period, instead of 30 days (not proven live).
@@ -28,6 +29,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
 - Turn on "Take notes in my meetings" and your assistant goes by itself into the Google Meet meetings you organised or accepted, only to take notes for you. It never joins what you did not answer, declined or marked private, tells you beforehand when two meetings overlap, and you can leave out any single one (not proven live).
 - When your assistant only takes notes, it stays to the end: neither quiet nor the planned end makes it leave while others are there, it goes within a minute of them leaving, and it leaves a meeting that runs over when your next one begins. "Only take notes" can be ticked when you send it into a meeting from the page (not proven live).
+- With your receptionist's own voice on a Plivo line, a call whose announcement was followed at once by the greeting was never recorded, though the caller had been told. Now it is (**not proven live**).
 - Record phone calls on a Plivo line and play them back from the list or the call's page, with the caller and the receptionist on separate sides. Callers hear it first and can stop it. The sound is kept on your computer, Plivo's copy is deleted, and Settings says for how long it is kept (not proven live).
 
 ## 0.1.0 (2026-12-28)

@@ -204,6 +204,8 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.listen': 'conversation',
       'meetings.tools': 'default',
       'meetings.stance': 'auto',
+      'meetings.dial_in.allowed': 'not chosen',
+      'meetings.dial_in.notes': false,
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
       'meetings.sync_minutes': 5,
