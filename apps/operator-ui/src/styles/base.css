@@ -3529,6 +3529,11 @@ textarea.field {
   padding: 0 var(--space-3) var(--space-3);
 }
 
+.recording-heard {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .recording-facts {
   margin: var(--space-3) 0;
 }

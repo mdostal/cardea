@@ -567,6 +567,17 @@ export const EXAMPLES: Examples = {
       ],
     },
   }),
+  'settings.recording': (input) => ({
+    data: {
+      receptionist: input.slug,
+      wording: 'short',
+      first_words: ['Hello, this is Nora with Example Studio, on a recorded line. Who am I speaking with?'],
+      greetings: 1,
+      later: 'This call is on a recorded line.',
+      long_added: false,
+      next: NEEDS_INSTALL,
+    },
+  }),
   'settings.thinking': (input) => ({
     data: {
       receptionist: input.slug,
