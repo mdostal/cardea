@@ -49,6 +49,8 @@ One request, step by step:
 
 Slack first, end to end, then calls, then text messages. Slack is first because the verified DM (D124) and the Chat SDK transport exist and a code typed into a DM never passes a speech provider. On a call the code is keyed in on the keypad, because a spoken code would pass the speech-to-text provider before Cardea could seal it. Text messages come last because an SMS sender is the easiest to spoof and the carrier keeps the messages.
 
+Text messages go through Telnyx, behind the channel adapter, not through Plivo. Checked on 2026-12-30 at https://telnyx.com/pricing/messaging: a US local SMS is $0.004 per part each way, plus the destination carrier's fee passed through at cost (about $0.0035 to $0.005 per part on the large US carriers: AT&T $0.0035, T-Mobile $0.0045 outbound, Verizon $0.005 outbound). The operator's decision of 2026-12-29: this install never uses a Plivo Enterprise plan, Plivo offers SMS and MMS on Enterprise only, and nothing in this channel may depend on Plivo Enterprise.
+
 ## Cardea's review of the contract
 
 These points have to be settled with Human Review and Portunus before a channel is connected:
