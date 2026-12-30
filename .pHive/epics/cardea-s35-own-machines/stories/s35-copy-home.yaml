@@ -1,0 +1,27 @@
+id: s35-copy-home
+epic: cardea-s35-own-machines
+title: "A move up to the point where anything stops"
+status: pending
+ticket: PANT-4554
+complexity: high
+methodology: bdd
+depends_on: ["s35-pack-whole", "s35-read-line", "s35-sides-apart"]
+description: "`cardea machines move <company> --to <user@host> --dry-run`: the look, the first copy while the old one answers, and the trial there with the network off. A second round sends only files whose content changed."
+acceptance_criteria:
+- "Given a Linux machine with Cardea, when the dry run ends well, then every database in the copy opens and passes its check, the page of the trial answered, and the company answered calls all the time."
+- "Given a missing room, port, address, key, version, Chrome, library or a number that cannot be read, a Mac, or a machine marked Test, then all of them are named at once with the line to run, and nothing was copied."
+- "Given a public address that is a domain of the operator's own, then it stops at the look and says what to do."
+- "Given a company that joins meetings, then what Chrome downloads again and tools for the other processor are not sent, and the size is shown."
+- "Given a second round, then only changed files are sent, deleted ones are deleted there, and every file is compared by its content."
+- "Given a cut in the middle, then the next round goes on, and a copy that is not complete can never be started."
+- "Given the trial, then it has no network, runs on a throwaway copy and is deleted afterwards."
+- "Given a copy on the way or there, then folders are 0700 and files 0600, and no log holds a name, a number or a key; given the move is given up, then the copy is deleted or the page says that it could not be."
+context:
+  notes: "store/sqlite.ts vacuumInto, store/file-lock.ts, lifecycle/paths.ts copyTreeNoSymlinks, where/host.ts. No rsync: it is not on every machine."
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: operation-parity
+  action: "Each new action is one operation on the command line, the API and MCP; the changing ones ask a person there."
+- concern: documentation
+  action: "docs/machines.md."

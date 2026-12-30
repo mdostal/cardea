@@ -1,0 +1,27 @@
+id: s35-sides-apart
+epic: cardea-s35-own-machines
+title: "No way brings test data to the real side, or real data to the test side"
+status: pending
+ticket: PANT-4547
+complexity: medium
+methodology: bdd
+depends_on: ["s41-role"]
+description: "The side is written into each receptionist's database and each backup and pack, and every way in that exists today looks at it: receptionist restore, where move, where receive, where pack and unpack, setting up a server, and the backup of a whole company."
+acceptance_criteria:
+- "Given a backup of a receptionist from a Test machine, when it is restored into a Real company, also under another name, then it is refused before any file is written, and the company's lists are as before; given a Real backup on a Real machine, then it is restored as today."
+- "Given a Real receptionist, when where move or a server set-up names a Test machine, then that machine is asked for its mark first and nothing is sent; given a Real one, then it goes as today."
+- "Given an older Cardea that sends a receptionist to a Test machine, then where receive refuses it."
+- "Given a pack or a backup of a whole company from one side, then unpacking on the other is refused."
+- "Given a backup from a Test machine and an older Cardea that knows no sides, then it refuses it as made by a newer version."
+- "Given a receptionist's folder of the other side put into a company by hand, then it is not opened and the page names it."
+- "Given a backup, a pack or a database without a side, then it is Real."
+- "Given a new operation that takes a receptionist or a company in, then a test fails until it looks at the side."
+context:
+  notes: "lifecycle/backup-restore.ts (the restore writes this home's instance_id over the copy's), where/receive.ts, where/move.ts, where/install-on-server.ts, lifecycle/install-pack.ts"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: guest-leak-prevention
+  action: "Both directions: test talks into a real company, real callers onto a test machine."
+- concern: documentation
+  action: "docs/receptionist-lifecycle.md and docs/where-it-runs.md."
