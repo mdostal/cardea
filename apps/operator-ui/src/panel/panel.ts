@@ -121,7 +121,7 @@ export async function runPanel(parts: PanelParts, signal?: AbortSignal): Promise
   let drawn = '';
   const clear = () => {
     drawn = '';
-    for (const id of ['lines', 'points', 'answer', 'confirm-text']) part(id).replaceChildren();
+    for (const id of ['lines', 'points', 'answer', 'problem', 'confirm-text']) part(id).replaceChildren();
     part<HTMLInputElement>('question').value = '';
     for (const id of ['meeting', 'confirm']) show(id, false);
   };
@@ -191,6 +191,9 @@ export async function runPanel(parts: PanelParts, signal?: AbortSignal): Promise
     const button = part<HTMLButtonElement>(id);
     if (button.disabled) return;
     button.disabled = true;
+    // Beside the button: the place for an answer is hidden while Cardea is not in the meeting.
+    const wrong = part(id === 'send' ? 'answer' : 'problem');
+    part('problem').textContent = '';
     try {
       await act();
       await look();
@@ -198,13 +201,12 @@ export async function runPanel(parts: PanelParts, signal?: AbortSignal): Promise
       if (error instanceof NoPass) {
         keep(null);
         clear();
-      } else part('answer').textContent = error instanceof Error ? error.message : 'That did not work.';
+      } else wrong.textContent = error instanceof Error ? error.message : 'That did not work.';
     } finally {
       button.disabled = false;
     }
   };
   const askToSend = async (confirm?: string) => {
-    part('answer').textContent = '';
     const found = await post<{ confirm?: string }>('notes', { code: meeting, ...(confirm ? { confirm } : {}) });
     part('confirm-text').textContent = found.confirm ?? '';
     show('confirm', found.confirm !== undefined);

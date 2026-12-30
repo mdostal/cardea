@@ -5,7 +5,8 @@
 // - a pass is no session and no token: it is looked up here and nowhere else, so on every other route it is a wrong
 //   token. What it opens is the panel's few routes (`control/ui/panel-route.ts`), for one receptionist;
 // - only its SHA-256 digest is stored, in `<home>/meet-panel.json` (mode 0600). It is shown once, to that browser;
-// - it runs out after thirty days, is listed, and can be withdrawn. Every request reads the file, so a withdrawn pass
+// - it runs out after thirty days, is listed, and can be withdrawn. Signing out the browser that approved it withdraws
+//   it too. Every request reads the file, so a withdrawn pass
 //   is refused on the next one, without a restart.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readPrivateFile, withHomeLock, writePrivateFile } from '../home/private-file.js';
@@ -23,6 +24,8 @@ export interface PanelPass {
   id: string;
   /** The one receptionist it was approved for. */
   receptionist: string;
+  /** The signed-in browser session that approved it; signing that one out withdraws the pass. */
+  approvedBy: string;
   /** The browser, in words of our own ("Chrome on Linux"). */
   device: string;
   createdAt: string;
@@ -59,17 +62,25 @@ function change<T>(home: HomePath, fn: (file: PanelFile) => T): T {
   });
 }
 
+export const newPassId = (): string => `panel_${randomBytes(8).toString('hex')}`;
+
 /** Makes a pass and returns it, once, with its record. What ran out is dropped in the same write. */
 export function createPass(
   home: HomePath,
-  { receptionist, device }: Pick<PanelPass, 'receptionist' | 'device'>,
+  {
+    receptionist,
+    device,
+    approvedBy,
+    id = newPassId(),
+  }: Pick<PanelPass, 'receptionist' | 'device' | 'approvedBy'> & { id?: string },
   now: Date = new Date(),
 ): { pass: string; record: PanelPass } {
   const pass = randomBytes(32).toString('base64url');
   const record: PassRecord = {
-    id: `panel_${randomBytes(8).toString('hex')}`,
+    id,
     receptionist,
     device,
+    approvedBy,
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + PASS_MS).toISOString(),
     hash: digest(pass).toString('hex'),
@@ -93,6 +104,14 @@ export function withdrawPass(home: HomePath, receptionist: string, id: string): 
     const before = file.passes.length;
     file.passes = file.passes.filter((one) => one.id !== id || one.receptionist !== receptionist);
     return file.passes.length < before;
+  });
+}
+
+/** Takes away every pass the browser session `approvedBy` approved: it was signed out. */
+export function withdrawApprovedBy(home: HomePath, approvedBy: string): void {
+  if (!read(home).passes.some((one) => one.approvedBy === approvedBy)) return;
+  change(home, (file) => {
+    file.passes = file.passes.filter((one) => one.approvedBy !== approvedBy);
   });
 }
 

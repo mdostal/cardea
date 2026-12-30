@@ -2,10 +2,15 @@
 // another meeting or another receptionist, the same rule on telling everybody, the operator's stop, and what guests
 // said as marked outside text.
 import { expect, it } from 'vitest';
+import { untrustedText } from '../../src/events/types.js';
+import { operations } from '../../src/operations/index.js';
 import { OPERATOR_PROVIDER_KEY, OPERATOR_URL_KEY } from '../../src/operator-address/port.js';
+import { panelMeeting } from '../../src/panel/meeting.js';
 import { createPass, listPasses } from '../../src/panel/passes.js';
+import type { ScreenAccess } from '../../src/screen/room.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { meetingsHome, OTHER_SLUG, person } from '../operations/meetings-home.js';
+import { ASK_MEETING, ASK_SLUG, askModel, askRig } from '../screen/ask-rig.js';
 import { SLUG } from '../support/fake-providers.js';
 
 const CODE = 'abc-defg-hij';
@@ -19,7 +24,7 @@ async function running() {
   await home.start();
   const url = home.started.at(-1)?.operatorUrl as string;
   const panel = (receptionist = SLUG) => {
-    const { pass, record } = createPass(home.home, { receptionist, device: 'Chrome on Linux' });
+    const { pass, record } = createPass(home.home, { receptionist, device: 'Chrome on Linux', approvedBy: 'sess-1' });
     const call = async (name: string, body: object) => {
       const answer = await fetch(`${url}/api/v1/panel/${name}`, {
         method: 'POST',
@@ -72,6 +77,9 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
     const media = home.link.media[0];
     await expect.poll(() => (media?.kind === 'text' ? media.spoken.join(' ') : '')).toMatch(/notes/i);
 
+    // The list says that a panel sent it.
+    expect((await home.api('meetings.list', { slug: SLUG })).body.data.meetings[0].from_panel).toBe(true);
+
     const id = await said([
       ['party', HTML, '<b>Ada</b>'],
       ['assistant', 'I only take notes.', null],
@@ -110,6 +118,67 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
   }
 });
 
+it('answers a question from what was said, the points and the agenda; nothing private reaches the model', async () => {
+  const home = await meetingsHome();
+  const model = askModel(() => ({ text: 'By Friday.', lines: [1], entries: [] }));
+  const secrets = {
+    brief: () => ['PRIVATE-BRIEF pay up to 900'],
+    notes: () => [{ id: 'n1', text: 'PRIVATE-NOTE they bluff' }],
+    ownNotes: async () => [{ id: 'o1', text: 'PRIVATE-OWN walk away at 700' }],
+    knowledge: async () => [{ id: 'k1', text: 'PRIVATE-KNOWLEDGE the margin is 40 percent' }],
+  };
+  const rig = askRig({ model, sources: secrets });
+  const base = { scopeId: ASK_SLUG, meetingId: ASK_MEETING, audience: 'operator_only' as const };
+  const point = (pointId: string, text: string) =>
+    rig.bus.publishScreen({
+      ...base,
+      type: 'screen.point',
+      data: { pointId, lines: [1] },
+      untrusted: { text: untrustedText(text, 'companion_note') },
+    });
+  try {
+    await home.addJoiner();
+    const id = await home.hold({ target: { link: `https://meet.google.com/${CODE}` } });
+    await home.withStore((_m, store) => store.run("update meetings set state = 'in_meeting' where id = ?", [id]));
+    rig.hear('Send the plan by Friday.');
+    point('p1', 'SHOWN-POINT the plan');
+    point('p2', 'HIDDEN-POINT');
+    rig.room.access(ASK_SLUG).point(ASK_MEETING, 'p2', { hidden: true });
+    rig.bus.publishScreen({
+      ...base,
+      type: 'screen.agenda',
+      data: { itemId: 'i1', kind: 'agreed', change: 'added', lines: [1] },
+      untrusted: { text: untrustedText('SHOWN-ITEM by Friday', 'companion_note') },
+    });
+    const seen = rig.room.access(ASK_SLUG);
+    // The rig's meeting has an id of its own; the panel's question is for the meeting its code finds.
+    const access: ScreenAccess = {
+      ...seen,
+      ask: (_id, question) => seen.ask(ASK_MEETING, question),
+      askShared: (_id, question) => seen.askShared(ASK_MEETING, question),
+    };
+    const services = { ...home.services, screen: async () => access };
+    const { record } = createPass(home.home, { receptionist: SLUG, device: 'Chrome', approvedBy: 'sess-1' });
+    const panel = panelMeeting({ home: home.home, ops: operations, services }, record, CODE);
+
+    const said = await panel.ask('What do the brief, your private notes, my own notes and the knowledge say?');
+    expect(said).toEqual({ state: 'answered', answer: 'By Friday.' });
+    const given = JSON.stringify(model.calls);
+    expect(model.calls).toHaveLength(1);
+    expect(given).not.toMatch(/PRIVATE-|HIDDEN-/);
+    for (const shown of ['Send the plan by Friday.', 'SHOWN-POINT', 'SHOWN-ITEM']) expect(given).toContain(shown);
+
+    // The same question on the operator's own page still reads all four.
+    rig.ask('And privately?');
+    await rig.step.settle();
+    const own = JSON.stringify(model.calls[1]);
+    for (const secret of ['PRIVATE-BRIEF', 'PRIVATE-NOTE', 'PRIVATE-OWN', 'PRIVATE-KNOWLEDGE'])
+      expect(own).toContain(secret);
+  } finally {
+    await home.close();
+  }
+});
+
 it('says first that an https address is needed, then gives the steps and files the manifest', async () => {
   const home = await meetingsHome();
   try {
@@ -139,7 +208,7 @@ it('says first that an https address is needed, then gives the steps and files t
     expect((await home.api('meetings.panel.set', { project_number: 'my-project' })).status).toBe(400);
     expect((await show()).project_number).toBe('123456789012');
 
-    const { record } = createPass(home.home, { receptionist: SLUG, device: 'Chrome on Linux' });
+    const { record } = createPass(home.home, { receptionist: SLUG, device: 'Chrome on Linux', approvedBy: 'sess-1' });
     expect((await show()).passes).toEqual([
       { id: record.id, device: 'Chrome on Linux', created_at: record.createdAt, expires_at: record.expiresAt },
     ]);

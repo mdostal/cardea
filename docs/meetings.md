@@ -903,14 +903,18 @@ A panel beside your own Google Meet (PANT-4315; **not proven live**: tested with
 
 **Opening it.** The first time, the panel shows a code and nothing about the meeting. Type the code on the same settings page, for the receptionist it is for. Type only a code you see in your own Google Meet: whoever has that panel can then use it. The code works once, for 10 minutes.
 
-**What that browser may do then.** It has a pass, which is stored hashed, ends after 30 days, is listed on the settings page and can be withdrawn there; the panel then clears itself and shows a code again. The pass opens the panel's own few routes, for one receptionist: this meeting's lines and notes, take notes, stop, ask. Settings, approvals, callers and every other operation refuse it.
+**What that browser may do then.** It has a pass, stored hashed, which ends after 30 days, is listed on the settings page and can be withdrawn there. Signing out the browser that approved it withdraws it at once; when that sign-in only runs out, the pass goes on to its own end. Without a pass the panel clears itself and shows a code again. The pass opens the panel's own few routes, for one receptionist: the lines and notes of a meeting, take notes, stop, ask. Settings, approvals, callers and every other operation refuse it.
 
-- **Take notes now** sends Cardea into the meeting like "Join" on the Meetings page, with the same sentence about telling everybody, which you confirm first.
-- **Stop** is your stop on the page: Cardea leaves, or stops hearing it on this computer.
-- **What it shows** can be seen when you share your whole screen. So the private notes of an assistant sitting in are not in it, only what was said, agreed and left open.
-- **Which meeting** it is, the panel learns from Google's script in your browser. Cardea cannot check that. A browser with a pass that knows the code of another meeting could open that one too, if this receptionist is in it at that moment.
+- **Which meeting** it is, the panel learns from Google's script in your browser, and Cardea cannot check that. So a browser with a pass can **send this receptionist into any Google Meet whose code it knows**, and read, stop and ask in any one that receptionist is in at that moment. A meeting a panel sent it into says so in the list of meetings.
+- **Take notes now** sends Cardea in like "Join" on the Meetings page, with the same sentence about telling everybody, which you confirm first.
+- **Stop** is your stop on the page: Cardea leaves, or stops hearing the meeting on this computer.
+- **What it shows and answers** can be seen by others when you share your whole screen. So it holds only what was said, the points noted, and what was agreed or is open; a question is answered from these alone. The private notes of an assistant sitting in, your own notes, the brief and your knowledge are in neither. Ask about those on the call screen.
 
-**What is loaded from Google.** While the panel is open in Google Meet, its page loads one script from Google, `https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js`, because Google closes a panel that does not use it. Cardea gives it the number of your Google project and asks it for the meeting's code. A script in a page can read that page, so Google's could read what the panel shows. Google does not allow pinning the file by its hash. The page can send only to the panel's routes, holds no sign-in, and no other page of Cardea loads anything from Google for this. Opened outside Google Meet, the panel loads nothing.
+**What is loaded from Google.** While the panel is open in Google Meet, its page loads one script from Google, `https://www.gstatic.com/meetjs/addons/1.1.0/meet.addons.js`, because Google closes a panel that does not use it. Cardea gives it the number of your Google project and asks it for the meeting's code. No other page of Cardea loads it, and opened outside Google Meet the panel loads nothing. Google does not allow pinning the file by its hash, so you trust Google with this page:
+
+- The script runs inside the page. If it were changed to do harm, it could read what the panel shows and hand it to Google Meet's page, which it talks to anyway, or put it into the address it loads from Google.
+- It could also use the pass while the panel is open: read, send the receptionist in, stop and ask, as above.
+- It cannot reach the rest of Cardea: the page has no sign-in, may ask only the panel's routes, opens no window or other frame, and does not leave its address. That is what the browser is told; it is a fence, not a proof.
 
 ## Joining by phone
 

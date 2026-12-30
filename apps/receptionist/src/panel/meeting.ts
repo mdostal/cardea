@@ -5,6 +5,8 @@
 // - What it does are the operations the operator's own page calls, under the pass's receptionist and only the scopes
 //   those need: join to take notes, leave, stop hearing from this computer, ask. So the rules on telling everybody,
 //   on a "no" and on limits are the same ones, and the audit names the pass.
+// - The page may be shared and Google's script can read it. So a question is answered from what was said, the points
+//   and the agenda alone (`sharedPage`): never from private notes, the operator's own notes, the brief or knowledge.
 // - What was said and by whom is outside text: it leaves here only under `untrusted`.
 import { z } from 'zod';
 import { untrusted } from '../control/untrusted.js';
@@ -78,14 +80,10 @@ export interface PanelDeps {
 export function panelMeeting({ home, ops, services }: PanelDeps, pass: PanelPass, code: string) {
   const slug = pass.receptionist as Slug;
   const bound = bindOperations(ops, { id: pass.id, scopes: SCOPES, receptionists: [slug] });
-  const ctx = createOperationContext({
-    home,
-    services,
-    via: 'api',
-    actor: 'operator',
-    tokenId: pass.id,
-    scopes: SCOPES,
-  });
+  const ctx = {
+    ...createOperationContext({ home, services, via: 'api', actor: 'operator', tokenId: pass.id, scopes: SCOPES }),
+    sharedPage: true as const,
+  };
   // biome-ignore lint/suspicious/noExplicitAny: each caller below reads the fields of the operation it names.
   const invoke = (name: string, input: object, confirmed = false): Promise<any> =>
     bound.invoke(ctx, name, { slug, ...input }, { confirmed });

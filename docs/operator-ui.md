@@ -757,7 +757,7 @@ Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, PANT-3659 in `tes
 
 `panel.html` with `src/panel/` is a second page of the build, apart from the app: plain TypeScript, no router and no
 sign-in, served as `/meet-panel` for Google Meet's side panel ([meetings.md](meetings.md#cardea-in-google-meets-side-panel)).
-It is the only page another site may frame. Names, words and answers are set as text. Its set-up is
+It is the only page another site may frame. Names, words and answers are set as text. Its style sheet takes in the shared ones by `@import`, so that the app keeps one sheet in its own order. Its set-up is
 `src/settings/MeetPanel.tsx`, at the end of **Ways into your meetings**.
 
 ## Call screen

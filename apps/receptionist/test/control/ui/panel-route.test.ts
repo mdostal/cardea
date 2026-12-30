@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { expect, it } from 'vitest';
 import { FRAME_HEADERS, PANEL_PAGE, PANEL_ROUTES } from '../../../src/control/ui/panel-route.js';
+import { createPanelAsks, MOST_AT_ONCE } from '../../../src/control/ui/panel-asks.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
 import {
@@ -17,6 +18,10 @@ import {
   setProjectNumber,
   withdrawPass,
 } from '../../../src/panel/passes.js';
+import type { Slug } from '../../../src/store/slug.js';
+import { openStore } from '../../../src/store/sqlite.js';
+import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../../src/store/system-store.js';
+import { cardea } from '../../cli/helpers.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, HOST, initialised, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
@@ -48,7 +53,7 @@ const post = (server: FastifyInstance, url: string, body: unknown, headers: Reco
   server.inject({ method: 'POST', url, headers: { ...SAME_ORIGIN, ...headers }, payload: JSON.stringify(body) });
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const passFor = (home: HomePath, receptionist = 'studio', at?: Date) =>
-  createPass(home, { receptionist, device: 'Chrome on Linux' }, at);
+  createPass(home, { receptionist, device: 'Chrome on Linux', approvedBy: 'sess-1' }, at);
 
 it('only the panel may be framed, by Google Meet only; every other route refuses', async () => {
   const home = await initialised();
@@ -135,19 +140,71 @@ it('without a pass it shows a code; a signed-in person approves it, once, for on
   expect(seen.json().data).toMatchObject({ state: 'not_here', lines: [] });
 });
 
-it('a code runs out, and a flood of codes does not push out the one being typed', async () => {
+it('the row of the approval names the receptionist and the pass, and signing that browser out takes the pass away', async () => {
+  const home = await initialised();
+  const server = uiServer(home);
+  const { token, id } = await signIn(server, home);
+  const open = async () => {
+    const { code, secret } = (await post(server, '/api/v1/panel/code', {})).json() as { code: string; secret: string };
+    expect((await post(server, APPROVE, { code, receptionist: 'studio' }, bearer(token))).statusCode).toBe(200);
+    return () => post(server, '/api/v1/panel/pass', { secret });
+  };
+  const { pass } = (await (await open())()).json() as { pass: string };
+  const late = await open();
+  const [record] = listPasses(home, 'studio');
+
+  const system = await openSystemStore(home);
+  const studio = await system.getReceptionist('studio' as Slug);
+  await system.close();
+  const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
+  const rows = await store.all(
+    "select receptionist_id, token_id, client from system_audit where operation = 'meetings.panel.approve' order by rowid",
+  );
+  await store.close();
+  expect(rows[0]).toEqual({ receptionist_id: studio?.id, token_id: id, client: record?.id });
+
+  const read = () => post(server, '/api/v1/panel/meeting', { code: MEETING }, bearer(pass));
+  expect((await read()).statusCode).toBe(200);
+  const other = passFor(home);
+  const out = await cardea({ CARDEA_HOME: home }, 'ui', 'sessions', 'revoke', id, '--yes');
+  expect(out.err).toBe('');
+  expect((await read()).statusCode).toBe(401);
+  // Approved, but not collected yet: that yes went with the browser too.
+  expect((await late()).statusCode).toBe(401);
+  // One that another browser approved goes on.
+  expect(listPasses(home, 'studio').map((one) => one.id)).toEqual([other.record.id]);
+});
+
+it('a full list of waiting codes lets a new one in: the oldest without a yes gives way', () => {
+  const asks = createPanelAsks(() => 0);
+  const by = { receptionist: 'studio', approvedBy: 'sess-1' };
+  const first = asks.start('Chrome on Linux');
+  expect(asks.approve(first.code, by)).toBeDefined();
+  const second = asks.start('Chrome on Linux');
+  for (let i = 2; i < MOST_AT_ONCE; i++) asks.start('A browser');
+  expect(asks.collect(second.secret)).toBe('waiting');
+  const mine = asks.start('Chrome on Linux');
+  expect(asks.collect(second.secret)).toBe('gone');
+  expect(asks.approve(mine.code, by)).toBeDefined();
+  expect(asks.collect(first.secret)).toMatchObject(by);
+});
+
+it('a code runs out, and one address asking on and on does not push out the one being typed', async () => {
   const home = await initialised();
   let now = Date.now();
   const server = uiServer(home, { clock: () => now });
   const { token } = await signIn(server, home);
   const first = (await post(server, '/api/v1/panel/code', {})).json() as { code: string; secret: string };
   let refused = 0;
-  for (let i = 0; i < 40; i++) if ((await post(server, '/api/v1/panel/code', {})).statusCode === 429) refused++;
+  for (let minute = 0; minute < 9; minute++) {
+    for (let i = 0; i < 25; i++) if ((await post(server, '/api/v1/panel/code', {})).statusCode === 429) refused++;
+    now += 60_000;
+  }
   expect(refused).toBeGreaterThan(0);
   expect((await post(server, APPROVE, { code: first.code, receptionist: 'studio' }, bearer(token))).statusCode).toBe(
     200,
   );
-  now += 10 * 60_000;
+  now += 60_000;
   expect((await post(server, '/api/v1/panel/pass', { secret: first.secret })).statusCode).toBe(401);
   expect(listPasses(home, 'studio')).toEqual([]);
 });

@@ -7,6 +7,8 @@
 //   rules let it ask the panel's own routes and no other route of Cardea, open no window and load nothing else.
 // - The routes take no bearer token of Cardea. Each asks for a panel pass (panel/passes.ts) itself, from a page of this
 //   listener (same origin, a Host it answers to). A pass is a wrong token on every other route.
+// - Google's script runs in the page and could use the pass there: read, send the receptionist in, stop, ask. That is why
+//   an answer never holds private sources (panel/meeting.ts) and why the pass opens nothing else.
 // - The yes is a signed-in browser's and nobody else's: the operator API with a token and MCP have no form of it, as
 //   for "Add a device". The person types the code, for one receptionist the session reaches.
 // - All of it is on the operator listener. The public listener has no part of it.
@@ -15,6 +17,7 @@ import { resolve } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';
+import { listUiSessions } from '../../home/token.js';
 import { bearerToken } from '../../http/auth.js';
 import type { OpenRoute } from '../../http/operator.js';
 import { ForbiddenOperationError, OperationError, RefusedOperationError } from '../../operations/registry.js';
@@ -22,12 +25,14 @@ import type { OperationRegistry, OperationServices } from '../../operations/type
 import { MEETING_CODE, panelMeeting, panelViewSchema } from '../../panel/meeting.js';
 import { createPass, MEET_KIT, PANEL_PAGE, type PanelPass, passOf, projectNumberOf } from '../../panel/passes.js';
 import { QUESTION_MAX_CHARS } from '../../screen/ask.js';
+import type { Slug } from '../../store/slug.js';
+import { openSystemStore } from '../../store/system-store.js';
 import { apiError } from '../api/errors.js';
 import { recordOperationAudit } from '../audit.js';
 import { FRAMED_ROUTE, isSameOrigin, type OriginPolicy, TokenBucketLimiter, validatedHost } from '../guards.js';
 import { buildUntrustedEnvelope } from '../untrusted.js';
 import { createAttemptLimiter } from './pairing.js';
-import { ASK_MS, createPanelAsks } from './panel-asks.js';
+import { ASK_MS, ASKS_PER_MINUTE, createPanelAsks } from './panel-asks.js';
 import { signedInPerson } from './person-route.js';
 import { DEFAULT_UI_DIST, UI_PREFIX } from './static.js';
 
@@ -114,7 +119,7 @@ export function registerPanelRoutes(app: FastifyInstance, deps: PanelRouteDeps):
   const asks = createPanelAsks(() => now().getTime());
   const wrongCodes = createAttemptLimiter({ onLock: () => {}, clock: () => now().getTime() });
   const limiter = new TokenBucketLimiter(PER_MINUTE, 60_000, () => now().getTime());
-  const codeLimiter = new TokenBucketLimiter(20, 60_000, () => now().getTime());
+  const codeLimiter = new TokenBucketLimiter(ASKS_PER_MINUTE, 60_000, () => now().getTime());
 
   app.get(PANEL_PAGE, { config: FRAMED_ROUTE }, async (request, reply) => {
     const host = validatedHost(request, policy);
@@ -188,15 +193,16 @@ export function registerPanelRoutes(app: FastifyInstance, deps: PanelRouteDeps):
     );
   }
 
-  route('code', z.strictObject({}), codeLimiter, async (_input, request, reply) => {
+  route('code', z.strictObject({}), codeLimiter, async (_input, request) => {
     const asked = asks.start(deviceOf(request));
-    if (asked === undefined) return apiError(reply, 'rate_limited');
     return { code: `${asked.code.slice(0, 4)}-${asked.code.slice(4)}`, secret: asked.secret, minutes: ASK_MS / 60_000 };
   });
   route('pass', passBody, limiter, async ({ secret }, _request, reply) => {
     const found = asks.collect(secret);
     if (found === 'waiting') return { state: 'waiting' };
-    if (found === 'gone') return apiError(reply, 'unauthorized', 'That code ran out or was used.');
+    // Signed out between the yes and now: the yes went with it.
+    const signedIn = found !== 'gone' && listUiSessions(home, now()).some(({ id }) => id === found.approvedBy);
+    if (found === 'gone' || !signedIn) return apiError(reply, 'unauthorized', 'That code ran out or was used.');
     return { state: 'ready', pass: createPass(home, found, now()).pass };
   });
   withPass('meeting', inMeeting, async (meeting) => buildUntrustedEnvelope(panelViewSchema, await meeting.view()));
@@ -219,7 +225,9 @@ export function registerPanelRoutes(app: FastifyInstance, deps: PanelRouteDeps):
     if (!parsed.success) return apiError(reply, 'invalid_input');
     if (!caller.receptionists.includes(parsed.data.receptionist)) return apiError(reply, 'forbidden');
     if (wrongCodes.locked()) return apiError(reply, 'rate_limited', 'Too many wrong codes. Wait a minute.');
-    if (!asks.approve(parsed.data.code, parsed.data.receptionist)) {
+    const { code: typed, receptionist } = parsed.data;
+    const approved = asks.approve(typed, { receptionist, approvedBy: caller.id });
+    if (approved === undefined) {
       await wrongCodes.failed();
       return apiError(
         reply,
@@ -227,7 +235,17 @@ export function registerPanelRoutes(app: FastifyInstance, deps: PanelRouteDeps):
         'That code did not work: it ran out, was used, or was typed wrong. The panel shows the one to type.',
       );
     }
-    await recordOperationAudit({ home, operation: 'meetings.panel.approve', via: 'api', tokenId: caller.id });
+    const system = await openSystemStore(home);
+    const row = await system.getReceptionist(receptionist as Slug).finally(() => system.close());
+    await recordOperationAudit({
+      home,
+      operation: 'meetings.panel.approve',
+      via: 'api',
+      tokenId: caller.id,
+      ...(row === undefined ? {} : { receptionistId: row.id }),
+      // The client that was let in: the pass by its id, as it stands in the list and in the rows of what it does.
+      client: approved.id,
+    });
     return { approved: true };
   });
 }

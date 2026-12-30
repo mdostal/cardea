@@ -149,10 +149,12 @@ describe('the panel in Google Meet', () => {
   it('an unknown meeting offers notes, says the rule first and sends Cardea only after a yes', async () => {
     const RULE = 'Tell everybody in the meeting first.';
     let there = false;
+    let refused = false;
     const { asked } = open(
       {
         meeting: () => [200, there ? MEETING : NOT_HERE],
         notes: ({ confirm }: { confirm?: string }) => {
+          if (refused) return [400, { error: { message: 'Another meeting is on.' } }];
           if (confirm !== RULE) return [200, { confirm: RULE }];
           there = true;
           return [200, { sent: true }];
@@ -165,7 +167,14 @@ describe('the panel in Google Meet', () => {
       { storage: { getItem: () => 'the-pass', setItem: () => {}, removeItem: () => {} } },
     );
     await waitFor(() => expect(shown('notes')).toBe(true));
+    // Refused, the reason stands where the button is.
+    refused = true;
     await userEvent.click(screen.getByRole('button', { name: 'Take notes now' }));
+    await waitFor(() => expect(text('problem')).toBe('Another meeting is on.'));
+    expect(shown('problem')).toBe(true);
+    refused = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Take notes now' }));
+    expect(text('problem')).toBe('');
     await waitFor(() => expect(text('confirm-text')).toBe(RULE));
     expect(there).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Send it in' }));
@@ -173,6 +182,7 @@ describe('the panel in Google Meet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(shown('notes')).toBe(true));
     expect(asked.filter(({ route }) => route === 'notes').map(({ body }) => body)).toEqual([
+      { code: 'abc-defg-hij' },
       { code: 'abc-defg-hij' },
       { code: 'abc-defg-hij', confirm: RULE },
     ]);

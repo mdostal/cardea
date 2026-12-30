@@ -4,6 +4,7 @@
 // (operations/interactive/ui-pair.ts, listed in operations/exclusions.ts).
 import { z } from 'zod';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { withdrawApprovedBy } from '../../panel/passes.js';
 import { listUiSessions, revokeUiSession, setUiSessionPush, UI_SCOPES } from '../../home/token.js';
 import { ensureVapidKeys } from '../../push/vapid.js';
 import { OperationError } from '../registry.js';
@@ -56,7 +57,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
 
 /** What `ui.sessions.revoke` asks the caller to confirm, word for word. */
 export function revokeSentence(id: string): string {
-  return `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted.`;
+  return `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted. Google Meet panels it approved close too.`;
 }
 
 const revokeInput = z.strictObject({
@@ -69,7 +70,7 @@ const revokeOutput = z.strictObject({ revoked: z.literal(true), id: z.string() }
 export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof revokeOutput> = {
   name: 'ui.sessions.revoke',
   description:
-    'Sign a browser out of the operator UI; its token stops working on the next request, without a restart, and its push subscription is deleted with it.',
+    'Sign a browser out of the operator UI; its token stops working on the next request, without a restart, and its push subscription is deleted with it. The passes of the Google Meet panels it approved are withdrawn.',
   input: revokeInput,
   output: revokeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -84,6 +85,7 @@ export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof rev
     if (!revokeUiSession(ctx.home, id)) {
       throw new OperationError(`There is no browser session ${id}. Run \`cardea ui sessions list\` to see them.`);
     }
+    withdrawApprovedBy(ctx.home, id);
     await ctx.services.recordUiAudit?.(ctx.home, 'ui_session_revoked');
     return { revoked: true, id };
   },

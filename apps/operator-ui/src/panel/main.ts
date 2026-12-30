@@ -1,5 +1,3 @@
-import '../styles/tokens.css';
-import '../styles/base.css';
 import './panel.css';
 import { type PanelParts, runPanel } from './panel';
 
@@ -16,6 +14,10 @@ const loadKit: PanelParts['loadKit'] = (address) =>
     script.onerror = () => reject(new Error('the kit did not load'));
     document.head.append(script);
   });
+
+// This page never leaves itself. So nothing in it, Google's script included, can carry what it shows away by opening
+// another address in its own frame; new windows and other frames are refused by the page's policy already.
+(window as { navigation?: EventTarget }).navigation?.addEventListener('navigate', (event) => event.preventDefault());
 
 let storage: Storage | undefined;
 try {

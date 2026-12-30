@@ -460,6 +460,15 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
         return can;
       }),
 
+    // The audit names who had it joined; a panel's caller id is the id of its pass.
+    fromPanel: (home, slug) =>
+      reading(home, slug, async (_meetings, store) => {
+        const rows = await store.all<{ subject_id: string }>(
+          "select subject_id from audit_log where kind = 'meeting_action' and reason = 'join' and token_id glob 'panel_*'",
+        );
+        return new Set(rows.map(({ subject_id }) => subject_id));
+      }),
+
     approve: (home, slug, id, by, lastCall = false) =>
       deciding(
         home,

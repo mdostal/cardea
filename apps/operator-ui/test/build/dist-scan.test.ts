@@ -62,6 +62,16 @@ beforeAll(async () => {
 }, 120_000);
 
 describe('UI.23 dist scan', () => {
+  it('the app has one style sheet, its parts in the order main.tsx imports them (PANT-4315)', () => {
+    const sheets = [...readFileSync(join(outDir, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"/g)];
+    expect(sheets).toHaveLength(1);
+    const css = readFileSync(join(outDir, sheets[0]?.[1] ?? ''), 'utf8');
+    // One name that only that file has, for each: tokens.css, base.css, motion.css.
+    const at = ['--touch:', '.btn-primary', 'interpolate-size'].map((name) => css.indexOf(name));
+    expect(at.every((place) => place >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
   it('dist is self-contained', () => {
     const all = files(outDir);
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');

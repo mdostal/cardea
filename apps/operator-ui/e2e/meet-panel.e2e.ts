@@ -89,6 +89,14 @@ it('opens in Google Meet after a code, in no other site, and shows a code again 
   expect(await panel.getByRole('button', { name: 'Take notes now' }).isVisible()).toBe(false);
   if (shots) await meet.screenshot({ path: join(shots, 'meet-panel-code.png') });
 
+  // Nothing in the page, Google's script included, carries it to another address.
+  const frame = meet.frames().find((one) => one.url().startsWith(origin));
+  await frame?.evaluate(() => {
+    location.href = 'https://elsewhere.example.com/?taken=1';
+  });
+  await meet.waitForTimeout(500);
+  expect(frame?.url()).toContain('/meet-panel');
+
   const person = await signInBrowser({ operatorUrl, h: home });
   const approved = await fetch(`${origin}/api/v1/ui/panel`, {
     method: 'POST',

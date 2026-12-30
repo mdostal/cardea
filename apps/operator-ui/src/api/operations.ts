@@ -812,6 +812,8 @@ export interface MeetingRow {
   can_take_last_call?: boolean;
   /** What the receptionist still lacks for this meeting; absent from a server of an older version. */
   missing?: readonly { piece: string; says: string; fix: string }[];
+  /** Sent in from a Google Meet panel. */
+  from_panel?: true;
   title?: string | null;
   organiser?: string | null;
 }
