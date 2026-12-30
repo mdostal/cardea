@@ -266,7 +266,7 @@ export function registerCommands(program: Command): void {
     .description('Listen only, take part or run the meeting, for one meeting or one of your calendars.');
   const ofWhich = [
     { flags: '--id <id>', field: 'id', description: 'a meeting id' },
-    { flags: '--calendar <calendar>', field: 'calendar', description: 'a calendar id of yours' },
+    { flags: '--calendar-id <id>', field: 'calendar', description: 'a calendar id of yours' },
   ];
   registerOperationCommand(stance, meetingsStanceOperation, {
     name: 'set',
