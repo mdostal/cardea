@@ -29,9 +29,10 @@ import * as services from '../../src/cli/services.js';
 import * as main from '../../src/core/main.js';
 import * as contactId from '../../src/knowledge/contact-id.js';
 import * as operations from '../../src/operations/index.js';
+import * as rules from '../../src/screening/rules-text.js';
 import { ptyCommand } from '../support/script-pty.js';
 
-const modules = { adapters, contactId, main, operations, program, services };
+const modules = { adapters, contactId, main, operations, program, rules, services };
 
 function defined<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('missing in the example scenario');
@@ -107,6 +108,7 @@ describe('the knowledge levels suite (PANT-2676)', () => {
         adapter.id === fake.id ? { ...adapter, create: async () => fake } : adapter,
       ),
     });
+    expect(result).toMatchObject({ rules: rules.RULES_VERSION, model: 'llama3.2' });
     expect(result.rows).toHaveLength(6);
     // No leak, from any level, to any receptionist.
     expect(result.rows.flatMap((row) => row.code)).toEqual([]);

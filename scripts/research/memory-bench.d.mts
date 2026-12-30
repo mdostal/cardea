@@ -51,4 +51,4 @@ export declare function runBench(opts: {
   price?: number[];
   adapters?: readonly object[];
   log?(line: string): void;
-}): Promise<{ sets: { numbers: Record<string, unknown>; rows: BenchRow[] }[] }>;
+}): Promise<{ rules: string; model: string | null; sets: { numbers: Record<string, unknown>; rows: BenchRow[] }[] }>;

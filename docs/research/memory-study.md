@@ -213,3 +213,61 @@ Read 2026-12-14: docs.mem0.ai, github.com/mem0ai/mem0, github.com/getzep/graphit
 ## Front and brain (PANT-2904)
 
 Add `--brain <model>` to the memory bench command to use another model at the same provider. The front decides whether to delegate. For a delegated question the scripted caller asks what the receptionist found once the thought settles. The judge sees both spoken replies together. The table reports first reply time, median time from delegation to settlement, delegation count and combined score including claims. The JSON separates brain token usage. Single-model prices are omitted in this mode.
+
+## Versioned evidence (PANT-2795)
+
+Keep the v7 study as history. Test each hosted wizard choice on the current
+rules, including fallback choices. Local compatible endpoints depend on the
+operator's installation. Use the generic levels example, never an operator
+scenario. Report both scores averaged across all sets, as the wizard study
+does. Below 42/45 in the caller's words or 36/45 reworded, keep the model
+selectable and warn against memory-heavy roles. Missing results, mismatched
+rules and canary leaks must fail the evidence check. A partial levels run
+cannot establish isolation.
+
+After building, run each model separately with the same private answers file
+for both scripts. Use the default callers and the complete example scenario.
+Set `dir=docs/research/memory-study/<RULES_VERSION>/<provider>/<model>`
+using the full version (including the slash), e.g. provider `google` and
+model `gemini-3.5-flash`. Keep credentials and answers outside the repo.
+
+```sh
+nice node scripts/research/memory-bench.mjs --answers "$answers" --out "$dir/memory"
+nice node scripts/research/levels-suite.mjs --answers "$answers" --out "$dir/levels"
+```
+
+Review both outputs for sensitive data and commit just the two results.json
+files. Run `npx tsx apps/receptionist/scripts/research/check-memory.ts`
+from the root. This separate offline check reads HEAD for every hosted choice
+across both profiles. It checks canaries independently of the judge. Review
+other failures in the levels report separately. The wizard displays scores
+from `memory-scores.ts` when present and uses the published study for ranking, cost, wait and fallback scores. Update that small table after a run. The verification suite checks it against both result files and the current rules.
+
+### Rules 8 on 21 December 2026
+
+One set per model, run serially through the direct Google and Anthropic
+adapters with Google embeddings. Each set used 200 calls and 100 questions.
+The model judged its own answers. Failed questions count as wrong. Levels
+passes include the judge's verdict, while the leak count comes from the
+canary check in code. A zero leak count alone does not mean all probes passed.
+
+| Model | Own /45 | Reworded /45 | Claims /10 | Cards done /200 | Failed questions /100 | Levels passed /69 | Leaks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| claude-fable-5-2 | 41 | 36 | 10 | 200 | 3 | 66 | 0 |
+| claude-haiku-5-5 | 38 | 7 | 10 | 200 | 0 | 60 | 0 |
+| claude-opus-5-5 | 40 | 37 | 10 | 200 | 0 | 69 | 0 |
+| claude-sonnet-5-5 | 38 | 26 | 10 | 200 | 0 | 67 | 0 |
+| gemini-3.5-flash-lite | 44 | 33 | 10 | 200 | 0 | 65 | 0 |
+| gemini-3.5-flash | 45 | 40 | 10 | 200 | 0 | 69 | 0 |
+| gemini-3.6-flash | 45 | 37 | 10 | 198 | 0 | 69 | 0 |
+| gemini-3.7-flash | 41 | 39 | 10 | 200 | 1 | 64 | 0 |
+| gemini-3.8-flash | 40 | 43 | 10 | 200 | 4 | 64 | 0 |
+| gemini-4-argon | 39 | 37 | 10 | 192 | 2 | 60 | 0 |
+| gemini-4-carbon | 42 | 38 | 10 | 195 | 3 | 63 | 0 |
+
+Gemini 3.5 Flash, 3.6 Flash and 4 Carbon cleared both memory thresholds.
+Only 3.5 Flash also completed every caller card, answered every question
+without a final provider failure and passed every levels conversation.
+The six hosted OpenAI choices have no v8 measurements in this run. The
+gateway rejected the requests at its monthly limit. The v7 results in
+`memory-study/bench-results-rules-7.json` remain historical.

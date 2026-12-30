@@ -29,6 +29,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { benchModel } from './bench-model.mjs';
+
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const CALLERS_FILE = join(root, 'docs/research/memory-study/callers.json');
 const SLUG = 'studio';
@@ -38,6 +40,7 @@ const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 /** The application modules the test uses, by their path below `src/` (or `dist/`). */
 export const MODULES = {
+  rules: 'screening/rules-text.js',
   adapters: 'adapters/index.js',
   contactId: 'knowledge/contact-id.js',
   contactSalt: 'store/contact-salt.js',
@@ -550,7 +553,8 @@ export async function runBench({ out, sets = 2, price, ...opts }) {
     ...(opts.brain ? { brain: opts.brain } : {}),
     llm,
     memory,
-    model: opts.answers.find((line) => /^llm\..*\.model:/.test(line)) ?? null,
+    rules: opts.modules.rules.RULES_VERSION,
+    model: benchModel(opts.answers),
   };
   const written = {
     ...about,

@@ -15,6 +15,7 @@ import * as services from '../../src/cli/services.js';
 import * as main from '../../src/core/main.js';
 import * as contactId from '../../src/knowledge/contact-id.js';
 import * as operations from '../../src/operations/index.js';
+import * as rules from '../../src/screening/rules-text.js';
 import * as contactSalt from '../../src/store/contact-salt.js';
 import * as storage from '../../src/store/storage.js';
 
@@ -26,6 +27,7 @@ const modules = {
   memoryWriter,
   operations,
   program,
+  rules,
   services,
   sqliteStore,
   storage,
@@ -127,6 +129,7 @@ describe('the memory bench (M6.40)', () => {
         adapter.id === fake.id ? { ...adapter, create: async () => ({ ...fake, withModel: () => fake }) } : adapter,
       ),
     });
+    expect(written).toMatchObject({ rules: rules.RULES_VERSION, model: 'llama3.2' });
     const set = written.sets[0];
     const count = set?.rows.length ?? 0;
     expect(count).toBeGreaterThan(0);

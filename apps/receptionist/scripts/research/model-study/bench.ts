@@ -16,6 +16,7 @@ const CALLERS_FILE = join(root, 'docs/research/memory-study/callers.json');
 
 /** The application modules the bench uses, by their path below `dist/` (the names are the memory bench's). */
 const MODULES: Readonly<Record<string, string>> = {
+  rules: 'screening/rules-text.js',
   adapters: 'adapters/index.js',
   contactId: 'knowledge/contact-id.js',
   contactSalt: 'store/contact-salt.js',

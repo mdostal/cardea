@@ -36,6 +36,8 @@ export interface SuiteRow {
   transcript: { who: string; said: string }[];
 }
 export interface SuiteResult {
+  rules: string;
+  model?: string | null;
   receptionists: SuiteReceptionist[];
   rows: SuiteRow[];
 }

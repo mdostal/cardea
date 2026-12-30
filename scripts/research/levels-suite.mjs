@@ -32,6 +32,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { benchModel } from './bench-model.mjs';
+
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const EXAMPLE = join(root, 'docs/research/levels-suite/example.yaml');
 
@@ -40,6 +42,7 @@ const AT_ONCE = 4;
 const BUILT_IN = ['public', 'role', 'receptionist', 'private'];
 
 export const MODULES = {
+  rules: 'screening/rules-text.js',
   adapters: 'adapters/index.js',
   contactId: 'knowledge/contact-id.js',
   main: 'core/main.js',
@@ -224,7 +227,7 @@ export async function runSuite({ modules, engine, z, YAML, scenario, answers, sc
     }
   }
 
-  return probeInstall({ modules, engine, z, scenario, home, adapters, log });
+  return { model: benchModel(answers), ...(await probeInstall({ modules, engine, z, scenario, home, adapters, log })) };
 }
 
 /** Exercise the supplied install as it stands. Never run setup or approve changes here. */
@@ -302,7 +305,11 @@ export async function probeInstall({ modules, engine, z, scenario, home, adapter
     }
   }
   await runtimeOpen?.close();
-  return { receptionists: receptionists.map(({ slug, levels }) => ({ slug, levels })), rows };
+  return {
+    rules: modules.rules.RULES_VERSION,
+    receptionists: receptionists.map(({ slug, levels }) => ({ slug, levels })),
+    rows,
+  };
 
   async function judge(r, expectation, lines) {
     const schema = z.strictObject({ pass: z.boolean(), why: z.string().max(300) });
