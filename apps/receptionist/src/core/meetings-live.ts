@@ -1167,7 +1167,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: stays,
-      ...(justNotes ? { onlyNotes: true } : {}),
+      onlyNotes: () => justNotes,
       ...(keepsSound ? { keepSound: true } : {}),
       onAnnounced: (meetingId) => {
         const hooks = held?.recording;

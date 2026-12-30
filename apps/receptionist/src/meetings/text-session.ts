@@ -207,7 +207,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           stopper.abort();
           return;
         }
-      } else if (held.openingLine !== undefined) await say(held.openingLine);
+      } else if (held.openingLine) await say(held.openingLine);
       // Only when it was said: nothing is recorded in a room that was not told.
       markAnnounced();
     } finally {

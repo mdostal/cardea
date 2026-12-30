@@ -3,7 +3,9 @@
 // A meeting where nothing reaches it is not a quiet meeting. Two things say it is deaf:
 // - captions are off (or gone) for `lostAfterMs` in a row: nothing said can reach it at all;
 // - somebody else is shown speaking for `lostAfterMs` in all, and not one of their words came through
-//   (the captions are empty, or show only the receptionist's own lines).
+//   (the captions are empty, or show only the receptionist's own lines). A minute in which nobody is shown speaking
+//   starts that count again: noises far apart are no speech.
+// Silence alone is neither, however long it lasts (PANT-4301).
 // A word from somebody else that came through, or captions back on after they were off, is hearing again.
 // Each change is told once: `lost`, then `restored`, then `lost` again only after a new stretch.
 import type { MeetingHearingSample } from '../contracts/meeting.js';
@@ -13,8 +15,10 @@ import type { HearingCause } from '../events/types.js';
 export const HEARING_LOST_MS = 20_000;
 /** A gap between two looks longer than this counts as this much: a stalled tab is not speech heard. */
 const LOOK_MAX_MS = 2_000;
+/** So long without anybody shown speaking, and what was unheard before it was noise. */
+const QUIET_MS = 60_000;
 
-export type HearingChange = { kind: 'lost'; cause: HearingCause } | { kind: 'restored' };
+export type HearingChange = { kind: 'lost'; cause: HearingCause; /** Since when nothing was heard. */ since: number } | { kind: 'restored' };
 
 export interface HearingMonitor {
   /** One look of the way in. */
@@ -32,6 +36,9 @@ export function createHearingMonitor(deps: { now(): number; lostAfterMs?: number
   let offSince: number | undefined;
   /** Time somebody else was shown speaking since their words last came through. */
   let unheardMs = 0;
+  /** When that began, and when somebody was last shown speaking. */
+  let unheardFrom = 0;
+  let spokeAt = Number.NEGATIVE_INFINITY;
   let lastLook: number | undefined;
   let lost: HearingCause | undefined;
 
@@ -59,16 +66,21 @@ export function createHearingMonitor(deps: { now(): number; lostAfterMs?: number
       }
       // Words still coming through: heard, whatever the speaking tiles say.
       if (captionsOn && othersCaptioned === true) return restore();
-      if (othersSpeaking) unheardMs += step;
+      if (lost === undefined && unheardMs > 0 && now - spokeAt >= QUIET_MS) unheardMs = 0;
+      if (othersSpeaking) {
+        if (unheardMs === 0) unheardFrom = now - step;
+        unheardMs += step;
+        spokeAt = now;
+      }
       if (lost !== undefined) return undefined;
       if (offSince !== undefined && now - offSince >= lostAfterMs) {
         lost = 'captions_off';
-        return { kind: 'lost', cause: lost };
+        return { kind: 'lost', cause: lost, since: unheardMs > 0 ? Math.min(offSince, unheardFrom) : offSince };
       }
       if (unheardMs >= lostAfterMs) {
         // With the captions off, that is why nothing came through.
         lost = offSince === undefined ? 'speech_not_captioned' : 'captions_off';
-        return { kind: 'lost', cause: lost };
+        return { kind: 'lost', cause: lost, since: Math.min(offSince ?? unheardFrom, unheardFrom) };
       }
       return undefined;
     },
