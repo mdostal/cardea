@@ -1,0 +1,16 @@
+id: s48-rehearsal
+epic: cardea-s48-meeting-manners
+title: "A second meeting of our own, for the whole epic"
+status: pending
+ticket: PANT-4541
+complexity: medium
+methodology: bdd
+depends_on: ["s48-let-them-finish", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]
+description: "Twenty minutes with two of our own accounts, half of it with the operator away."
+acceptance_criteria:
+- "Given the record, then every line has the right name or 'Somebody', every long silence is explained, and no half sentence was answered."
+- "Given each fault in the research brief, then an invented sentence of its shape stands in the played script and in the suite, for the runtimes the table names."
+- "Given the first rehearsal's scenes, then they pass again."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

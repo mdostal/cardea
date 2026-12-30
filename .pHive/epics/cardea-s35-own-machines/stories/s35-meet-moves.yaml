@@ -1,0 +1,23 @@
+id: s35-meet-moves
+epic: cardea-s35-own-machines
+title: "The sign-in for meetings goes along, and only one is in use"
+status: pending
+ticket: PANT-4556
+complexity: medium
+methodology: bdd
+depends_on: ["s35-move-home"]
+description: "The Chrome profile of each receptionist moves between Linux machines with the last copy, without what Chrome downloads again. The old one is deleted once the new one has opened it."
+acceptance_criteria:
+- "Given a move, then Chrome is closed on the old machine before its profile is copied, and at no time two copies of a profile are open."
+- "Given a profile with models and caches, then only what Chrome cannot fetch again is sent, and the page shows its size."
+- "Given the profile opens there and the account is still signed in, then the old one is deleted; given it is signed out or Google asks something, then the company stays moved, calls go on, and the page asks for a new sign-in."
+- "Given a move that goes back before the new one opened the profile, then the old one is used again."
+- "Given a move that ends well, then the assistant joins a pretend meeting with the profile that moved, without a new sign-in."
+- "Given a pack or a backup, then it still holds no profile."
+context:
+  notes: "adapters/channel/meet-browser/attach.ts (SingletonLock, owner file, --password-store=basic), account.ts, lifecycle/paths.ts; amends D102 by D204"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: documentation
+  action: docs/remote-meet-sign-in.md.

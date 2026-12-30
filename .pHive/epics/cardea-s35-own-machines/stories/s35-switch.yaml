@@ -1,0 +1,24 @@
+id: s35-switch
+epic: cardea-s35-own-machines
+title: "A switch makes, stops and deletes a test copy"
+status: pending
+ticket: PANT-4551
+complexity: medium
+methodology: bdd
+depends_on: ["s35-machines-list", "s35-test-copy"]
+description: "Under a Test machine each receptionist can be switched on as a test copy, and off. The words are in the design discussion. A real machine shows its companies without a switch until s35-move-switch."
+acceptance_criteria:
+- "Given a press on a receptionist under a Test machine, then the page says before the yes that it keeps answering where it is, what the copy gets, what it does not get, and that talks stay there; after the yes the copy is there and can be opened."
+- "Given a second receptionist of the same company, then it joins the same test company; one of another company gets a company of its own."
+- "Given a copy that is switched off, then it stops and its conversations are still there when it is switched on again; deleting is a button of its own that names how many, and after it none is left there."
+- "Given a press on a test copy under a Real machine, then the page says that it cannot answer real callers, and nothing is sent."
+- "Given a step that takes long, then it is shown, and a closed or reloaded page changes nothing."
+- "Given a machine that is not reached, then its switches cannot be pressed and the page says since when."
+- "Given a keyboard, a screen reader, a phone and dark mode, then all of it can be used, and Test and Real can be told apart without colour."
+context:
+  notes: "apps/operator-ui/src/settings, app/routes.tsx, browser-operations.ts, operator-routes.snapshot.json; Ariadne for light, dark and motion"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: documentation
+  action: "docs/operator-ui.md."

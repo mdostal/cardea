@@ -1,0 +1,26 @@
+id: s35-one-runs
+epic: cardea-s35-own-machines
+title: "A company that was handed over never starts by itself"
+status: pending
+ticket: PANT-4552
+complexity: high
+methodology: bdd
+depends_on: []
+description: "A small file in the home, outside every database: here, gone, taking, answers or gave up, with the turn, both addresses and the numbers. `cardea start` reads it before it opens a database. The go with its turn and end time, and the rules for taking back, are one module without network, disk or clock of its own. Where a home is gone runs a small waiting service."
+acceptance_criteria:
+- "Given each row of the table in the design discussion, with one, two and three numbers, then exactly the machine named under who answers in the end works, and it is nobody only where the table says nobody."
+- "Given every order of messages, late, repeated and lost ones, cuts, restarts, a sleeping computer and a clock that is wrong by a day, then never two work, and with power and lines back and no person, a company with a number ends with one that works, except in the rows that name a person."
+- "Given a go after its end time, or later than two minutes after the new one asked by its running clock, or with an older turn, or used before, or from before a restart, then it allows nothing; given one in time, then it does."
+- "Given a home marked gone, when its service, `cardea start`, an update or a restart starts it, then no database is opened and its page says where the company runs; given the rules allow it to take back, then it works again without a person."
+- "Given a home marked gone, when an old backup is put into it, then it does not start."
+- "Given the file is damaged, then the home does not start and says how a person decides; given a power cut while it is written, then the old or the new one is there."
+- "Given an older program on that machine, when the waiting service is started with it, then nothing starts."
+- "Given nobody answers for five minutes, then the operator got an alert, and the pages of the machines that are on say since when and what to press."
+- "Given a home that never moved, then nothing changes for it."
+context:
+  notes: "settings/standing.ts (where.moved lies in the database it protects), core/main.ts before openSystemStore, where/service.ts and the update timer; /proc/uptime counts sleep, process.hrtime does not"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: documentation
+  action: "docs/where-it-runs.md."

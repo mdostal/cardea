@@ -1,0 +1,20 @@
+id: s48-first-rehearsal
+epic: cardea-s48-meeting-manners
+title: "A first meeting of our own shows that it keeps quiet and hears everybody"
+status: pending
+ticket: PANT-4531
+complexity: medium
+methodology: bdd
+depends_on: ["s48-all-heard", "s48-opening", "s48-polite", "s48-language-once"]
+description: "Two of our own accounts and played, invented voices. It decides whether the assistant may join a meeting with outsiders again."
+acceptance_criteria:
+- "Given the operator is there from the start, then in ten minutes it never speaks on top of anybody, says nothing but the opening, answers to its name and at most three remarks that fit, and the words of both people are in the record; the same talk with `listen` has no remark at all."
+- "Given the guest comes first and the operator late, then it listens from the moment the operator is seen, or from the start when expected."
+- "Given the operator is away and it was sent to run the meeting, then it runs it from the first guest on."
+- "Given 'be quiet' by the operator's voice, and again by the page, then nothing more until it is lifted; given a guest says it, then nothing lasts."
+- "Given the small device that will run it, then one part of the rehearsal runs there, with its own sign-in."
+- "Given the record, then a script counts every word that was not allowed and every answer that was due and did not come; both numbers are 0."
+- "Given the rehearsal, then nobody from outside is in it, nothing opens on the desktop, and nothing is heard there."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

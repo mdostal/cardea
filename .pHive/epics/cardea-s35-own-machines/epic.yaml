@@ -1,5 +1,5 @@
 name: cardea-s35-own-machines
-title: "One Cardea on several of your own machines"
+title: "Your own machines: a test machine, a list with switches, and a company that moves"
 status: planned
 ticket: PANT-4140
 target_codebase: .
@@ -9,48 +9,85 @@ sidecar_retention: commit-docs-only
 git_flow:
   base_branch: dev
   branch_strategy: per-story
-decisions: ["D10", "D27", "D41", "D58", "D110", "D132", "D133", "D157", "D160"]
+decisions: ["D8", "D10", "D27", "D41", "D58", "D102", "D110", "D132", "D133", "D140", "D157", "D160", "D163", "D169", "D176"]
 proposed_decisions:
-- "D164: one install may have copies on the operator's own machines; one machine answers, the others stand by, and only a person changes that"
-done_when: "A second machine joined with one key holds a fresh copy, takes over all numbers when a person says so, gives them back, and no failure on the way leaves two machines or none answering."
+- "D201: machines belong to the operator's account, not to one install"
+- "D202: a company moves whole; a receptionist goes with it"
+- "D203: rather nobody for a while than two; the go has a turn and an end time, and the phone company has the last word"
+- "D204: a move carries keys and the meeting sign-in, after one yes"
+- "D206: the old copy is locked, kept 7 days and then deleted"
+- "D207: every machine is Test or Real, and nothing crosses by itself"
+- "D208: a test copy is a new company written from a list, with keys of its own"
+- "D210: the list of machines is shown on another device only when that was chosen; it opens nothing"
+first_slice: "s41-role, s35-sides-apart, s35-test-copy, s35-test-pi: a Pi with Cardea from the present installer, marked Test, runs a test copy of one receptionist that the operator talks to in the browser, with nothing real touched"
+done_when: "A second machine marked Test runs a copy of a receptionist whose talks never reach the real side; the page shows each machine and what runs there, with a switch; and one command or the switch moves a whole company between two Linux machines, with never two answering."
+# In the order they are built. What went out of this epic: docs/later-*.md.
 stories:
+# Slice 1, the first one: a Pi is the test machine. Starts with s41-role of cardea-s41-test-first.
+- id: s35-sides-apart
+  ticket: PANT-4547
+  title: "No way brings test data to the real side, or real data to the test side"
+  complexity: medium
+  depends_on: ["s41-role"]
+- id: s35-test-copy
+  ticket: PANT-4548
+  title: "One command makes a test copy of a receptionist"
+  complexity: medium
+  depends_on: ["s41-role", "s35-sides-apart"]
+- id: s35-test-pi
+  ticket: PANT-4549
+  title: "A real Pi is the test machine"
+  complexity: medium
+  depends_on: ["s35-test-copy"]
+# Slice 2: see and switch.
+- id: s35-machines-list
+  ticket: PANT-4550
+  title: "Settings, Machines: what each machine is and what runs there"
+  complexity: medium
+  depends_on: ["s41-role"]
+- id: s35-switch
+  ticket: PANT-4551
+  title: "A switch makes, stops and deletes a test copy"
+  complexity: medium
+  depends_on: ["s35-machines-list", "s35-test-copy"]
+# Slice 3: a whole company moves with one command, between two Linux machines.
 - id: s35-pack-whole
   ticket: PANT-4195
-  title: "The pack holds everything, and a test says so"
+  title: "Everything in a home is on a list: it travels, stays or is fetched again"
   complexity: medium
   depends_on: []
-- id: s35-turn-number
-  ticket: PANT-4196
-  title: "Only the machine with the highest turn answers a number"
+- id: s35-one-runs
+  ticket: PANT-4552
+  title: "A company that was handed over never starts by itself"
   complexity: high
   depends_on: []
-- id: s35-link
-  ticket: PANT-4197
-  title: "A connection between two machines that only they can read"
-  complexity: high
+- id: s35-read-line
+  ticket: PANT-4553
+  title: "Cardea can ask the phone company where a number points"
+  complexity: medium
   depends_on: []
-- id: s35-join
-  ticket: PANT-4198
-  title: "Join with one key, and a person says yes"
-  complexity: medium
-  depends_on: ["s35-link"]
-- id: s35-standby
-  ticket: PANT-4199
-  title: "A standby machine gets copies and does nothing else"
+- id: s35-copy-home
+  ticket: PANT-4554
+  title: "A move up to the point where anything stops"
   complexity: high
-  depends_on: ["s35-pack-whole", "s35-join"]
-- id: s35-change-over
-  ticket: PANT-4200
-  title: "Change the machine that answers, and back"
+  depends_on: ["s35-pack-whole", "s35-read-line", "s35-sides-apart"]
+- id: s35-move-home
+  ticket: PANT-4555
+  title: "One command moves a company to another Linux machine"
   complexity: high
-  depends_on: ["s35-standby", "s35-turn-number"]
-- id: s35-answer-here
-  ticket: PANT-4201
-  title: "When the answering machine is dead"
+  depends_on: ["s35-one-runs", "s35-copy-home"]
+- id: s35-meet-moves
+  ticket: PANT-4556
+  title: "The sign-in for meetings goes along, and only one is in use"
   complexity: medium
-  depends_on: ["s35-change-over"]
+  depends_on: ["s35-move-home"]
+- id: s35-move-switch
+  ticket: PANT-4557
+  title: "The switch for a whole company"
+  complexity: medium
+  depends_on: ["s35-switch", "s35-move-home", "s35-meet-moves"]
 - id: s35-real-pi
   ticket: PANT-4202
-  title: "A real Pi stands by, answers for a day and gives back"
+  title: "Two real Linux machines: a company goes to a Pi, answers for a day and comes back"
   complexity: medium
-  depends_on: ["s35-answer-here"]
+  depends_on: ["s35-move-switch"]
