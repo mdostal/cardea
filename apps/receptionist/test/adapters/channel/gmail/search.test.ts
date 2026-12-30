@@ -132,6 +132,8 @@ it('another tag at the same relay is another person', async () => {
     mail('own', 'reply+one@relay.example', OWN, 3),
     mail('bare', OWN, 'reply@relay.example', 2),
   ];
+  // Gmail finds more than was asked for: words, not addresses.
+  fake.onSearch = async () => Response.json({ messages: fake.mailbox.map(({ id, threadId }) => ({ id, threadId })) });
   const ids = async (...names: string[]) => (await api.search(names, never)).mails.map((one) => one.id);
   expect(await ids('reply+one@relay.example', 'reply@relay.example')).toEqual(['own', 'bare']);
   expect(await ids('reply@relay.example')).toEqual(['bare']);
