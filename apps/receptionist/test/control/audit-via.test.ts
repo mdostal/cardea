@@ -1227,6 +1227,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
+  'meetings.notes_to.set': { input: { to: 'off' }, output: { on: false, destination: null } },
   'brief.daily.send': { input: {}, output: { result: 'queued', day: '2027-01-10' } },
   'brief.daily.set': {
     input: { time: '07:30' },

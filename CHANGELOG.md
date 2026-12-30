@@ -6,6 +6,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 - A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (not proven live).
 - Find what was said: type words in the search box on Conversations and see the lines of calls, meetings and notes that hold them, who said them and when. A press opens the conversation at that line. Past meetings now stay until you set a period, instead of 30 days (not proven live).
+- The full notes of a meeting come to you by themselves: the summary, what was decided, and who does what by when, in your own mailbox or on a channel only you read. Choose where in Settings; until then you get a notice with a link, as before. A meeting without notes says why (**not proven live**).
+- Notes of a long meeting cover all of it, to the last minute. What does not fit is counted and said (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).

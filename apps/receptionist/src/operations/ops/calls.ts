@@ -2,7 +2,9 @@
 // `read`: outcome, ids and counters are not caller text. The transcript and summary are caller
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
+
 import { z } from 'zod';
+import { leftOutLine } from '../../calls/long-notes.js';
 import { MISSED_KINDS } from '../../calls/missed.js';
 import type { CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
@@ -378,6 +380,8 @@ const notesOutput = z.strictObject({
    * its done mark; `calls.items.tick` ticks one. PANT-3400: the words of every request and complaint.
    */
   actions: z.array(z.strictObject(itemFields)).optional(),
+  /** What was left out of the notes (PANT-4251), as one fixed sentence with counts; absent when nothing was. */
+  left_out: z.string().optional(),
   /**
    * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
    * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
@@ -445,6 +449,7 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
       summary: notes.summary ?? null,
+      ...(leftOutLine(notes.leftOut) === undefined ? {} : { left_out: leftOutLine(notes.leftOut) }),
       decisions: (notes.decisions ?? []).map((d) => ({ text: d.text, words: d.words, said_by: d.saidBy ?? null })),
       // The rows, which hold the ticks and Circleback's items; the stored value only where rows are not kept.
       actions: records.actionItems

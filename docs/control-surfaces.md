@@ -458,6 +458,10 @@ A voice agent another company runs (s28-phone-agent, [phone.md](phone.md#hosted-
 
 One morning brief a day for the whole install ([daily-brief.md](daily-brief.md)). `brief.daily.show`, `brief.daily.send` and `brief.daily.set` are on the CLI, the operator API and MCP, install-wide only. `brief.daily.set` is approval-required when it chooses a destination or turns `include_text` on. Outside text in `brief.daily.show` comes back in `untrusted`.
 
+## Meeting notes to the operator
+
+Where the full notes of every meeting go ([meetings.md](meetings.md#the-notes-come-to-you)). `meetings.notes_to.show` (`cardea meetings notes-to show`; `read`) returns the destination, the connections it can be chosen from (`choices`) and how many meetings' notes could not be sent (`not_sent`). `meetings.notes_to.set` (`cardea meetings notes-to set --to email --receptionist studio --connection channel.gmail`; `write`) is approval-required when it chooses a destination; `--to off` goes straight through. Both are install-wide only.
+
 ## Calls to the operator
 
 Cardea rings the operator's own confirmed phone and talks an update over with them ([phone.md](phone.md#cardea-calls-you-pant-3665-d141)). The three operations are on the CLI, the operator API and MCP, install-wide only, and none takes a phone number.

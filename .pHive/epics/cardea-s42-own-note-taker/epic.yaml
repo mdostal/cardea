@@ -69,3 +69,8 @@ stories:
   title: "Ask on this computer when a meeting begins"
   complexity: medium
   depends_on: ["s42-nothing-lost"]
+- id: s42-zoom-guest
+  ticket: PANT-4266
+  title: "Into Zoom as a guest, in Cardea's own browser"
+  complexity: high
+  depends_on: ["s42-nothing-lost", "s42-notes-to-me"]

@@ -225,6 +225,8 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings yours notes': 'meetings.yours.notes',
       'meetings yours send': 'meetings.yours.send',
       'meetings yours unsend': 'meetings.yours.unsend',
+      'meetings notes-to show': 'meetings.notes_to.show',
+      'meetings notes-to set': 'meetings.notes_to.set',
       'meetings show': 'meetings.show',
       'meetings approve': 'meetings.approve',
       'meetings assistant': 'meetings.assistant',

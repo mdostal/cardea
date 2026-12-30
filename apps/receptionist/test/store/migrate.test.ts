@@ -83,6 +83,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0036_line_id.sql',
       '0037_name_lookup_changed.sql',
       '0038_meeting_note_claims.sql',
+      '0039_notes_to.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -207,6 +208,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0079',
       '0080',
       '0081',
+      '0082',
       '0083',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');

@@ -82,6 +82,8 @@ period, 30 days.
 
 ### 7. Zoom and Teams
 
+**Changed on 29 December 2026.** The operator has Zoom meetings with outside people and wants Zoom next after Google Meet, at no extra cost where that is possible, and Teams last. A guest can open Zoom's web client in a browser, so that way is tried first (s42-zoom-guest, PANT-4266). Its open risk is Zoom's robot check, which is never worked around. Until it works, a Zoom meeting can be captured on the computer the operator sits at ("Start a meeting"). A hosted bot costs about $0.50 to $0.65 for each hour of meeting at the provider's list price of 2026 and sends the meeting to a third party; it is bought only after a yes. What follows is the plan as it was grilled.
+
 Neither is proven today, and neither new way gives everything:
 
 | | By phone | On this computer |

@@ -21,6 +21,7 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'assistants.set': { assistant: 'front', name: 'Ada' },
   'brief.daily.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+  'meetings.notes_to.set': { to: 'channel', receptionist: 'studio', connection: 'channel.slack' },
   'assistants.remove': { assistant: 'front' },
   'roles.assign': { role: 'studio', audience: 'outside', default_assistant: 'front' },
   'numbers.assign': { number: '+14155550100', receptionist: 'studio' },
@@ -334,6 +335,12 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'meetings.companion.slack.clear') return { cleared: true };
       if (op.name === 'meetings.companion')
         return { id: 'meeting-1', companion: 'on', source: 'meeting', room: 'voice', changed: true };
+      if (op.name === 'meetings.notes_to.set') {
+        return {
+          on: true,
+          destination: { kind: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+        };
+      }
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };

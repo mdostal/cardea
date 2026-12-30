@@ -4,7 +4,8 @@
 import type { LlmAdapter } from '@cardea/conversation';
 import { addItems } from '../calls/action-items.js';
 import { gapsText, listGaps } from '../calls/gaps.js';
-import { type CallNotes, writeNotes } from '../calls/notes.js';
+import { writeCallNotes } from '../calls/long-notes.js';
+import type { CallNotes } from '../calls/notes.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 
@@ -34,7 +35,7 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
     const found = await records.getCall(id);
     if (!found) continue;
     try {
-      const written = await writeNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
+      const written = await writeCallNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
       // What Cardea missed is said in fixed words, whatever the model wrote (PANT-4247).
       const missing = gapsText(await listGaps(store, id));
       const notes = missing === '' ? written : { ...written, summary: `${written.summary} ${missing}`.trim() };
