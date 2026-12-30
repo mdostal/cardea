@@ -8,6 +8,7 @@ import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
   settingsInstallShowOperation,
+  settingsRecordingOperation,
   settingsSetOperation,
   settingsShowOperation,
   settingsThinkingOperation,
@@ -20,6 +21,17 @@ export function registerCommands(program: Command): void {
   const slug = { name: 'slug', field: 'slug', description: 'the receptionist' };
   registerOperationCommand(settings, settingsShowOperation, { name: 'show', arguments: [slug] });
   registerOperationCommand(settings, settingsThinkingOperation, { name: 'thinking', arguments: [slug] });
+  registerOperationCommand(settings, settingsRecordingOperation, {
+    name: 'recording',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--wording <text>',
+        field: 'wording',
+        description: 'short, long or your own sentence; the stored one when left out',
+      },
+    ],
+  });
   registerOperationCommand(settings, settingsSetOperation, {
     name: 'set',
     arguments: [

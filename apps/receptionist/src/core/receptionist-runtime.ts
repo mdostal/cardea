@@ -95,6 +95,7 @@ import {
   type HostRecording,
   type RecordingChange,
   recordingPolicyOf,
+  standaloneAnnouncement,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { DEFAULT_CLOSING_LINES, personAnswerOf } from '../screening/config.js';
@@ -1448,6 +1449,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...reported,
         audioStarter: (sessionId) => recording.audioStarter(sessionId),
         ...(takeover === undefined ? {} : { announce: takeover.announce }),
+        // A meeting has words of its own.
+        ...(meeting === undefined
+          ? { announcement: async () => standaloneAnnouncement((await callPolicy()).wording) }
+          : {}),
         warn,
       }),
     };

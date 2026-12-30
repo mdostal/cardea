@@ -82,7 +82,7 @@ import {
   reachesByPhone,
   reachStep,
 } from './steps/reach.js';
-import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
+import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, recordingStep } from './steps/recording.js';
 import { assistantSteps, ROLES_SECTION_TITLE, type RolesOnFile, roleNotes, roleSteps, rolesOf } from './steps/roles.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { BRAIN_MODEL_KEY, forwardTargetStep, SCREENING_STEP, screeningWithBrain } from './steps/screening.js';
@@ -1038,7 +1038,7 @@ function resolve(
       ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
       ...accounts,
-      ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+      ...(preset.records ? [coreStep(recordingStep(answers))] : []),
       ...meetingRecording,
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),

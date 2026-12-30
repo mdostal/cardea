@@ -78,6 +78,7 @@ import type {
   YourCalendarSettings,
 } from '../operations/types.js';
 import { plannedTargets } from '../phone/forward-plan.js';
+import { LONG_WORDING, OWN_WORDING_MAX, parseWording, SHORT_WORDING, wordingKind } from '../recording/wording.js';
 import { clipFileName } from '../room-sound/clips.js';
 import {
   ANY_OWN_SOUND,
@@ -423,7 +424,7 @@ export interface SeedChoices {
   /** "Quick only" (PANT-3537): no deep thinker. Left out, there is one when the company has a stronger model. */
   quickOnly?: true;
   /** The answer to the recording question. */
-  recording?: { audio_default: boolean; announce: boolean };
+  recording?: { audio_default: boolean; announce: boolean; wording?: string };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
   /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
@@ -493,7 +494,10 @@ export function withChoices(
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.mode' });
   }
   if (choices.recording !== undefined) {
-    document = { ...document, recording: { ...document.recording, ...choices.recording } };
+    // A new receptionist tells callers in the short words unless setup chose others; one set up before keeps the long.
+    const wording = choices.recording.wording ?? SHORT_WORDING;
+    document = { ...document, recording: { ...document.recording, ...choices.recording, wording } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'recording.wording', to: wordingKind(wording) });
     for (const field of ['audio_default', 'announce'] as const) {
       const from = preset.recording[field];
       const to = choices.recording[field];
@@ -1248,6 +1252,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  // How callers are told that the call is recorded (PANT-4294). Audited by its kind, never the sentence.
+  'recording.wording': {
+    allowed: `short, long, or your own sentence: at least three words, at most ${OWN_WORDING_MAX} characters on one line, never one that says the call is not recorded`,
+    parse: (value) => parseWording(value) ?? INVALID,
+    read: (document) => document.recording.wording ?? LONG_WORDING,
+    write: (document, value) => ({ ...document, recording: { ...document.recording, wording: value } }),
+    audited: { key: 'recording.wording', value: (document) => wordingKind(document.recording.wording) },
+  } satisfies Settable<string>,
   'retention.transcripts_days': retentionDays('transcripts_days'),
   'retention.contacts_days': retentionDays('contacts_days'),
   'retention.recordings_days': retentionDays('recordings_days'),
@@ -2393,6 +2405,7 @@ function view(
     },
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
+    { setting: 'recording.wording', value: document.recording.wording ?? LONG_WORDING },
     ...Object.entries(retentionOf(document)).map(([field, days]) => ({
       setting: `retention.${field}`,
       value: days ?? 'keep',

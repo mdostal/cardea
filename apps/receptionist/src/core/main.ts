@@ -249,6 +249,7 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { readRecordingWords } from './recording-words.js';
 import { collectRecordings, localRecordingsOf, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
@@ -610,6 +611,7 @@ export function instanceServices(
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     ownModel: (home, slug) => openOwnModel(mechanism, home, slug),
     thinking: (home, slug) => readThinking(mechanism, home, slug),
+    recordingWords: readRecordingWords,
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,

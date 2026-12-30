@@ -145,7 +145,7 @@ describe('the review as short decision cards', () => {
 
     // About a third of the walkthrough's 95 lines, nearly all of them the keys still to type. The assistants
     // and roles card (PANT-3336) and the model's own card (PANT-3395) add a few.
-    expect(reply.review.length).toBeLessThan(76);
+    expect(reply.review.length).toBeLessThan(77);
   });
 
   it('reads back Google listening, which costs money, and not the captions it starts with', async () => {

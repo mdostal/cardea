@@ -590,7 +590,7 @@ export interface SettingsView {
     adapter_label?: string;
     main?: boolean;
   }[];
-  /** Whether the sound of phone calls can be recorded, where it is kept, and what callers hear first (PANT-3736). */
+  /** Whether the sound of phone calls can be recorded, where it is kept, and how callers are told (PANT-3736). */
   call_recording?: {
     possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';
     kept: 'phone_company' | 'this_computer' | null;
@@ -2573,6 +2573,19 @@ export interface Operations {
   };
   'channels.list': { input: { slug: string }; output: { channels: { adapter: string; state: string }[] } };
   'settings.show': { input: { slug: string }; output: SettingsView };
+  /** What callers hear first on a recorded call, in the stored wording or one that is only tried (PANT-4294). */
+  'settings.recording': {
+    input: { slug: string; wording?: string };
+    output: {
+      receptionist: string;
+      wording: 'short' | 'long' | 'own';
+      first_words: string[];
+      greetings: number;
+      later: string;
+      long_added: boolean;
+      next: string;
+    };
+  };
   /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
   'settings.thinking': {
     input: { slug: string };

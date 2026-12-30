@@ -3,6 +3,8 @@
 export interface RecordingPolicy {
   audioDefault: boolean | null;
   announce: boolean;
+  /** How callers are told (wording.ts); absent, in the long sentence. */
+  wording?: string;
   perCallOverride: boolean;
 }
 

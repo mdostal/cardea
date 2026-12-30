@@ -2,12 +2,8 @@ import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { createPrompter } from '../../src/cli/prompt.js';
 import { createRecordingControl, createRecordingSessions } from '../../src/recording/control.js';
-import {
-  type CallRecorder,
-  createHostRecording,
-  RECORDING_ANNOUNCEMENT,
-  RecordingNotChosenError,
-} from '../../src/recording/host.js';
+import { type CallRecorder, createHostRecording, RecordingNotChosenError } from '../../src/recording/host.js';
+import { RECORDING_ANNOUNCEMENT } from '../../src/recording/wording.js';
 import { defaultSettings } from '../../src/settings/presets.js';
 import { type SettingsDocument, settingsDocument } from '../../src/settings/schema.js';
 import { capabilityScope } from '../../src/wizard/apply.js';
@@ -53,7 +49,8 @@ describe('D51 wizard recording questions (D4.27, D4.28, D4.29)', () => {
     const plan = buildWizardPlan(testRegistry(), presetOf({}), {});
     const step = plan.steps.find((s) => s.id === 'recording');
     expect(step?.help).toBe(RECORDING_REMINDER);
-    expect(step?.help).toContain(RECORDING_ANNOUNCEMENT);
+    const wordings = step?.fields.find((f) => f.name === 'recording.wording')?.options ?? [];
+    expect(wordings.map(({ about }) => about).join('\n')).toContain(RECORDING_ANNOUNCEMENT);
     expect(step?.help).toContain('stop recording');
 
     const audioField = step?.fields.find((f) => f.name === RECORDING_AUDIO_KEY);
@@ -89,7 +86,7 @@ describe('D51 wizard recording questions (D4.27, D4.28, D4.29)', () => {
       callerStop: createRecordingControl({ sessions, reason: 'caller_request' }),
       recorder: rec.recorder,
     });
-    expect(await host.announcement()).toBe(RECORDING_ANNOUNCEMENT);
+    expect(await host.announcement()).toEqual({ announcement: RECORDING_ANNOUNCEMENT });
     const session = await host.begin({ sessionId: 'sess-1', channelSessionRef: 'CA-test-1' });
     expect(session.mode).toBe('audio');
     expect(session.openingLine('Hello.')).toContain(RECORDING_ANNOUNCEMENT);

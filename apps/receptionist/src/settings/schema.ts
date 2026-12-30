@@ -13,6 +13,7 @@ import { accountLabel, connectionKey } from '../channels/connection.js';
 import { HANDOVER_RINGS, type HandoverRing, type PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { OWN_WORDING_MAX } from '../recording/wording.js';
 import { houseRulesBlock } from './house-rules.js';
 
 export {
@@ -155,6 +156,12 @@ const recording = z
     audio_default: z.boolean({ error: () => 'recording.audio_default must be true, false or not chosen' }).nullable(),
     per_call_override: flag('recording.per_call_override'),
     announce: flag('recording.announce'),
+    // How callers are told (PANT-4294): short, long or an own sentence. Left out, long. What is said is checked as it
+    // is said (recording/wording.ts), so a sentence a later check no longer knows is never a broken document.
+    wording: z
+      .string({ error: () => 'recording.wording must be text' })
+      .max(OWN_WORDING_MAX)
+      .optional(),
   })
   .superRefine((block, ctx) => {
     if (block.audio_default === true && block.announce === false) {
