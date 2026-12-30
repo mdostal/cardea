@@ -1,7 +1,7 @@
 id: s42-sound
 epic: cardea-s42-own-note-taker
 title: "The sound of a meeting"
-status: pending
+status: done
 ticket: PANT-4250
 complexity: high
 methodology: bdd

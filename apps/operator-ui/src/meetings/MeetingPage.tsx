@@ -6,11 +6,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { StreamEvent } from '../api/events';
-import type { MeetingRecord, Untrusted } from '../api/operations';
+import type { CallRecord, MeetingRecord, Untrusted } from '../api/operations';
 import { useServices } from '../app/services';
 import { StatusLine } from '../components/StatusLine';
 import { Transcript } from '../components/Transcript';
 import { NotesPanel } from '../records/Notes';
+import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
 import { when } from '../records/text';
 import { turnEvents } from '../records/turns';
 import { MeetingCapture } from './MeetingCapture';
@@ -22,7 +23,11 @@ export const meetingPagePath = (id: string) => `/meetings/${encodeURIComponent(i
 
 type Shown = { meeting: MeetingRecord; untrusted: Untrusted };
 
-type Turns = { kind: 'loading' } | { kind: 'none' } | { kind: 'withheld' } | { kind: 'turns'; turns: StreamEvent[] };
+type Turns =
+  | { kind: 'loading' }
+  | { kind: 'none' }
+  | { kind: 'withheld' }
+  | { kind: 'turns'; call: CallRecord; turns: StreamEvent[] };
 
 function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
   const { client } = useServices();
@@ -35,7 +40,7 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
         const { call } = result.data;
         if (call.sensitive_withheld) return setTurns({ kind: 'withheld' });
         const events = turnEvents(call, result.untrusted);
-        setTurns(events.length > 0 ? { kind: 'turns', turns: events } : { kind: 'none' });
+        setTurns(events.length > 0 || isAudible(call) ? { kind: 'turns', call, turns: events } : { kind: 'none' });
       },
       () => live && setTurns({ kind: 'withheld' }),
     );
@@ -51,7 +56,11 @@ function MeetingTranscript({ slug, callId }: { slug: string; callId: string }) {
       {turns.kind === 'withheld' ? (
         <p className="muted">The transcript is not shown to this sign-in. It needs access to sensitive records.</p>
       ) : null}
-      {turns.kind === 'turns' ? <Transcript events={turns.turns} /> : null}
+      {turns.kind !== 'turns' ? null : isAudible(turns.call) ? (
+        <PlayableTranscript slug={slug} call={turns.call} turns={turns.turns} />
+      ) : (
+        <Transcript events={turns.turns} />
+      )}
     </section>
   );
 }

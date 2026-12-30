@@ -4,8 +4,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_NOTICE_LINE } from '../../../receptionist/src/meetings/capture/types.ts';
-import { START_NOTICE_LINE } from '../../src/meetings/StartMeeting';
+import { CAPTURE_NOTICE_LINE, CAPTURE_SOUND_NOTICE_LINE } from '../../../receptionist/src/meetings/capture/types.ts';
+import { START_NOTICE_LINE, START_SOUND_NOTICE_LINE } from '../../src/meetings/StartMeeting';
 import { actions, meeting, meetingsServer } from '../support/meetings';
 import { renderMeetings } from '../support/meetings-screen';
 import { SLUG } from '../support/screens';
@@ -15,6 +15,7 @@ const form = () => screen.getByRole('form', { name: 'Start a meeting' });
 describe('Start a meeting (PANT-3740)', () => {
   it('gives the server’s own line to say', () => {
     expect(START_NOTICE_LINE).toBe(CAPTURE_NOTICE_LINE);
+    expect(START_SOUND_NOTICE_LINE).toBe(CAPTURE_SOUND_NOTICE_LINE);
   });
 
   it('starts only once everyone was told, then listens to the room and the microphone', async () => {
@@ -31,7 +32,14 @@ describe('Start a meeting (PANT-3740)', () => {
         { name: 'meetings.start', input: { slug: SLUG, title: 'Standup' } },
         {
           name: 'meetings.capture.start',
-          input: { slug: SLUG, id: 'm-here', tracks: 'room_and_mic', notice: 'aloud', confirm: expect.any(String) },
+          input: {
+            slug: SLUG,
+            id: 'm-here',
+            tracks: 'room_and_mic',
+            notice: 'aloud',
+            sound: false,
+            confirm: expect.any(String),
+          },
         },
       ]),
     );
@@ -45,7 +53,7 @@ describe('Start a meeting (PANT-3740)', () => {
     await waitFor(() =>
       expect(actions(server).at(-1)).toEqual({
         name: 'meetings.capture.start',
-        input: { slug: SLUG, id: 'm-here', tracks: 'mic', confirm: expect.any(String) },
+        input: { slug: SLUG, id: 'm-here', tracks: 'mic', sound: false, confirm: expect.any(String) },
       }),
     );
   });

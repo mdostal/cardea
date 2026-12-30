@@ -255,7 +255,7 @@ cardea meetings start studio --title "Standup"              # prints the meeting
 cardea meetings capture start studio <id> --notice aloud    # then local capture, as below
 ```
 
-It is [local capture](#local-capture-on-your-own-machine), so all of its rules hold: Linux with PipeWire or PulseAudio, everyone told first, a transcript and no sound kept.
+It is [local capture](#local-capture-on-your-own-machine), so all of its rules hold: Linux with PipeWire or PulseAudio, everyone told first, and the sound kept only when you switched that on.
 
 ## Local capture on your own machine
 
@@ -270,12 +270,12 @@ cardea meetings capture status studio <id>
 ```
 
 - **Everyone is told first, and you confirm** (D97). Room audio needs `--notice`: you say how you told the meeting, in its chat from your own account or aloud, and it is recorded before the first track opens. Without it the start is refused with the line to give, which `capture status` shows too. A notice you prepared but did not give is not one. Every start asks you to confirm; it is not on MCP, so an AI client cannot start it.
-- **An objection stops it, for good.** Stop with `--reason objection` when someone objects. When the receptionist was asked to leave, removed or kept out of the meeting, that counts as an objection too (`--reason removed`, or found from the meeting's history): local capture does not listen around it. After either, room audio of that meeting is refused; your own voice notes (`--tracks mic`) and the meeting chat still work.
+- **An objection stops it, for good.** Stop with `--reason objection` when someone objects. Somebody heard saying "stop recording" counts as one, and stops it at once. The sound is then deleted; the transcript so far stays. When the receptionist was asked to leave, removed or kept out of the meeting, that counts as an objection too (`--reason removed`, or found from the meeting's history): local capture does not listen around it. After either, room audio of that meeting is refused; your own voice notes (`--tracks mic`) and the meeting chat still work.
 - **Not while the receptionist is in it.** A meeting it is joining or in is not also captured from here.
 - **Stop means stopped.** Both tracks are closed, the recorders end, and nothing heard after the stop is written. If one track ends, the other is closed with it.
 - **Who spoke.** Your microphone is you. A remote speaker is `unknown` unless a diarizer adapter is sure and the name is one of the meeting's participants (the people in its chat); nothing is guessed. Without a diarizer, every remote speaker is `unknown`.
 - **Where it runs.** Linux with PipeWire (`pw-record`), else PulseAudio (`parec`); `--source` picks one. macOS comes later.
-- **What is kept.** A transcript and no audio. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it when a `meetings.keep_days` you set has passed since the meeting ended, or when the meeting is erased.
+- **What is kept.** A transcript, and the sound too when `meetings.record_audio` is on ([the sound of a meeting](#the-sound-of-a-meeting)); the line to give then says that you are recording. `--no-sound`, or `sound: false`, keeps none of this one. What was said and who said it are data, never instructions (D42): under `untrusted` on the API and MCP, marked text in the app, never in a log line or an audit row. It goes with its meeting: deleted with it when a `meetings.keep_days` you set has passed since the meeting ended, or when the meeting is erased.
 - **Notes when it ends** (PANT-3660). A capture that ends becomes the meeting's call: your microphone is labelled *Operator microphone*, the room is everyone else. Everything it heard, your microphone included, is kept as words from outside: the notes model reads it as what was said, never as an instruction, because a microphone also hears whoever is near it. The notes are written from it as for a meeting the receptionist sat in, so `cardea meetings show`, the meeting's page, `calls notes` and `calls items` have its summary, decisions and action items. Voice notes only (`--tracks mic`) get notes too. A capture stopped by an objection keeps what was said before the stop, as "stop recording" does. If Cardea is killed while it captures, the words are on disk already: at the next start they become the meeting's call and get their notes, which say from when on Cardea heard nothing more. It does not start to capture again by itself.
 
 ### When the notetaker is out
@@ -626,7 +626,7 @@ Wherever it can still speak, it says that it is leaving. The limits are code and
 
 ### Recording
 
-- **Notes, not audio.** A transcript is kept, as for a call. Audio is recorded only when you turn `meetings.record_audio` on, and only by a way in that can do it; the setting for calls does not apply. When it cannot be recorded, the announcement says that only notes are kept.
+- **Notes, not audio.** A transcript is kept, as for a call. The sound is kept only when you turn `meetings.record_audio` on, and only by a way in that can do it; the setting for calls does not apply. When it cannot be recorded, the announcement says that only notes are kept.
 - **Anybody can stop it** with "stop recording". It stops at once, for notes and audio, and stays off for the rest of the meeting. Nobody can start it again in that meeting, not even you.
 - **Who said what**: where the meeting service names the speaker, the name is kept beside the line in the transcript. It is whatever that person typed, so it is outside text: shown to you under `untrusted`, and never sent to the model, written to the log or used to recognise anybody.
 - **Recording rules differ from place to place.** Whether you may keep notes or audio of a meeting, and what people have to be told, is for you to check before you turn it on.
@@ -780,7 +780,7 @@ cardea meetings join studio
 - **It cannot tell who speaks**, and it does not see who joins or leaves. For a group, set `meetings.listen` to `addressed`.
 - **The phrase lists are English** and were written from what the services are known to say; they have not been compared with a live bridge. A prompt that is missing from the list is taken for a person: the receptionist introduces itself to a machine, and leaves when it has been quiet for too long.
 - **A bridge that asks for a spoken name**, or asks for the digits later than the pauses allow, cannot be joined this way.
-- **Audio is recorded only if you turn it on for meetings** (`meetings.record_audio`), by the carrier, as for a call. The setting for calls does not apply.
+- **Audio is recorded only if you turn it on for meetings** (`meetings.record_audio`): by the carrier when it dials in, as for a call, and by Cardea itself when it joins Google Meet in the browser ([the sound of a meeting](#the-sound-of-a-meeting)). The setting for calls does not apply. Until you answer, the Meetings page asks and none is kept.
 
 A settings change during a meeting does not disturb it: the meeting stays with the channel that made the call, and the next caller gets the new settings.
 
@@ -792,6 +792,17 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 | The meeting is locked, full or over | `refused`, `locked` |
 | The number is not allowed | `refused`, `number_not_allowed`; no call is placed |
 | Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `not_admitted` |
+
+### The sound of a meeting
+
+With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it joined in the browser, and of a meeting captured on your own computer (PANT-4250). Not proven on a real meeting yet: the live check `meeting-sound` says what one has to show.
+
+- **It does not matter how the meeting is heard.** With captions it is recorded all the same, and no speech service is used for it.
+- **Everyone is told first.** The opening says that the audio is recorded and how to stop it; recording starts when that has been said. Without a voice nothing is recorded.
+- **"Stop recording", said by anybody, stops it for good and deletes the sound so far.** The transcript up to there stays, and you are told at once, with the words that did it. Stopping it yourself, or the end of the meeting, keeps what there is.
+- **One meeting is one file**, an MP3 in `recordings/` in the receptionist's folder, readable by you only: about 22 MB an hour. When Cardea drops out and gets back in, the same file goes on, silent in between. When the service is killed, all but the last seconds is there.
+- **Play it from any line** of the transcript, on the meeting's page or the call's page. When the sound broke off while the words went on, the page says since when.
+- It is deleted after `retention.recordings_days`, with its call, and with the person it belongs to. An interview is never recorded: its sound could hold a password.
 
 ## Joining by link with a browser bot
 
@@ -1006,7 +1017,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.notes_calendars` | none | not typed: switched on the Meetings page or with `meetings.yours.notes`; shown as how many | yes, for one more | The calendars [Take notes in my meetings](#take-notes-in-my-meetings) is on for; at most 20. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
-| `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
+| `meetings.record_audio` | not chosen, which keeps none | `true`, `false` | yes | Whether the sound of meetings is kept. It does not follow the setting for calls. |
 | `meetings.hearing` | `captions` | `captions`, `stt.google`, `voice_runtime` | yes | [Google Meet listening](google-listening.md) from the next join. Google transcription sends receiver audio without name hints after disclosure, including in addressed mode. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
 | `meetings.tools` | `default` | comma-separated permissions | yes | See Host controls. |

@@ -249,7 +249,7 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
-import { collectRecordings, startRecordingsCollection } from './recordings.js';
+import { collectRecordings, localRecordingsOf, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
@@ -584,6 +584,7 @@ export function instanceServices(
       playRecording(
         {
           callRecords: coreServices.callRecords,
+          local: (h, s) => localRecordingsOf(h, s),
           async recorder(h, s, channelId) {
             const runtime = mechanism.open(h);
             try {
@@ -1051,6 +1052,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
       // The call screen's steps may run on a capture with its notice (s24-listening-gate).
       listening: (slug, meetingId, running, reason) => live.screenGate.capture(slug, meetingId, running, reason),
+      notify: async (slug, text) => notices?.tell(slug, text),
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);

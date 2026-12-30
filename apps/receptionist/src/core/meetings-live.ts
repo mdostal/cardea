@@ -53,7 +53,13 @@ import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { coverSummary } from '../meetings/cover/summary.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
-import { beginRun, createLiveTranscript, endRun, noteRunLeaving } from '../meetings/live-transcript.js';
+import {
+  beginRun,
+  createLiveTranscript,
+  endRun,
+  type LiveTranscript,
+  noteRunLeaving,
+} from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { isForNotes } from '../meetings/notes-marks.js';
@@ -68,6 +74,7 @@ import {
   meetingDisplayName,
   type OrderedJoiner,
 } from '../meetings/runner.js';
+import { meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
 import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
@@ -84,7 +91,9 @@ import type {
   MeetingCoverReplyResult,
   MeetingIntroResult,
 } from '../operations/types.js';
+import type { CallRecorder } from '../recording/host.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import { createMeetingRecorder } from '../recording/meeting-sound.js';
 import { type AskStep, roomAskStep } from '../screen/ask.js';
 import { lookupHost } from '../screen/lookup.js';
 import { createScreenNoteStore } from '../screen/notes.js';
@@ -116,6 +125,7 @@ import { createReadyGate, type ReadReadiness, type ReadyGate } from './meeting-r
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { heldSecretsOf, openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
+import { localRecordingsOf } from './recordings.js';
 import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-memory.js';
 
 import { joinFollowUp } from './setup-follow-up.js';
@@ -712,6 +722,44 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       void noteRunLeaving(store, id, reason, new Date(clock.now()).toISOString()).catch((error: unknown) =>
         warn(error, 'why a meeting is being left could not be written'),
       );
+    // The operator hears at once that somebody asked for nothing more to be kept, and in which words (PANT-4250).
+    let lastSaid = '';
+    const heardStop: LiveTranscript = {
+      ...transcript,
+      turn(sessionId, turn) {
+        if (turn.role === 'party') lastSaid = turn.text;
+        transcript.turn(sessionId, turn);
+      },
+      stopped(sessionId, atTurn, by) {
+        transcript.stopped(sessionId, atTurn, by);
+        if (by !== 'caller') return;
+        void deps
+          .notify?.(slug, stoppedMessage(lastSaid, keepsSound))
+          .catch((error: unknown) => warn(error, 'the operator could not be told that recording was stopped'));
+      },
+    };
+    // An interview may hear a password before code takes it out of the text: its sound is never kept.
+    const keepsSound = intake === undefined && settings.record_audio;
+    const recorders = new Map<string, CallRecorder | undefined>();
+    /** The way in's own recorder, or Cardea's over the sound it hands over. */
+    const recorderOf = (joiner: string): CallRecorder | undefined => {
+      if (recorders.has(joiner)) return recorders.get(joiner);
+      const own = joiners.find((one) => one.id === joiner)?.joiner;
+      const wanted = { ...target, displayName: displayName ?? receptionistName };
+      const made =
+        own?.recorder ??
+        (keepsSound && own?.sound?.possible(wanted)
+          ? createMeetingRecorder({
+              files: localRecordingsOf(home, slug),
+              open: (heard) => own.sound?.open(id, heard) ?? Promise.reject(new Error('no sound')),
+              note: meetingSoundNote(store, id),
+              clock,
+              warn,
+            })
+          : undefined);
+      recorders.set(joiner, made);
+      return made;
+    };
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
     let speech: GeminiLiveRuntime | undefined;
@@ -851,7 +899,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
-        const recorder = joiners.find((one) => one.id === joinerId)?.joiner.recorder;
+        const recorder = recorderOf(joinerId);
         conversation ??= openReceptionistRuntime({
           home,
           slug,
@@ -882,15 +930,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 else offers.delete(tool);
               },
               allowed,
-              live: transcript,
+              live: heardStop,
               facts: () => ({
                 id,
                 leaveReason,
                 companion: history?.events ?? [],
                 ...(read === undefined ? {} : { research: read.findings }),
               }),
-              // An interview may hear a password before code takes it out of the text: its sound is never kept.
-              recordAudio: intake === undefined && settings.record_audio,
+              recordAudio: keepsSound,
               // Covering never puts anybody through: it hosts for an operator who is not there (G5).
               // Taking notes only, it puts nobody through either.
               mayForward: !presence && !justNotes && expected?.operatorAttends !== true,
@@ -1104,6 +1151,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: stays,
       ...(justNotes ? { onlyNotes: true } : {}),
+      ...(keepsSound ? { keepSound: true } : {}),
+      onAnnounced: (meetingId) => {
+        const hooks = held?.recording;
+        hooks?.announced(meetingId);
+      },
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),
@@ -1766,7 +1818,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           await withReceptionistFile(home, slug, async (store) => {
             const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
             // First the words, whatever becomes of the meeting.
-            const calls = await storeUnfinished(store, warn);
+            const calls = await storeUnfinished(store, warn, localRecordingsOf(home, slug));
             const { document } = await readSettings(store);
             const rejoins = meetingsOf(document).rejoin_seconds > 0;
             const again: Resumed[] = [];

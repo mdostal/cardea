@@ -193,7 +193,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.your_calendars': 'none',
       'meetings.notes_calendars': 'none',
       'meetings.order': 'dial_in, browser, hosted',
-      'meetings.record_audio': false,
+      'meetings.record_audio': 'not chosen',
       'meetings.say_title': true,
       'meetings.when_not_ready': 'join',
       'meetings.few_entries_ok': false,

@@ -51,6 +51,8 @@ export interface StoredCall {
   moreAudioRecordingIds: readonly string[];
   /** How long after the call started the first audio recording began, in ms; null without audio or for an older call. */
   audioLeadMs: number | null;
+  /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+  audioEndMs: number | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;

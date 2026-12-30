@@ -48,6 +48,11 @@ export class LocalRecordings {
     this.dir = join(receptionistDir, LOCAL_RECORDINGS_DIR);
   }
 
+  /** Where the sound of `id` is kept: for one that is written here as it is heard (recording/meeting-sound.ts). */
+  pathOf(id: string): string {
+    return this.#path(id, '.mp3');
+  }
+
   #path(id: string, extension: string): string {
     if (!LOCAL_RECORDING_ID.test(id)) throw new CallRecorderError('invalid', 'That is not a recording id.');
     return join(this.dir, `${id}${extension}`);

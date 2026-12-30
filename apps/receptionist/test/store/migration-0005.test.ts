@@ -84,6 +84,7 @@ describe('migration 0005 (UI.8)', () => {
         leave_reason: null,
         caller_assurance: 'carrier_attested',
         audio_lead_ms: null,
+        audio_end_ms: null,
         assistant: null,
         assistant_from: null,
         number_check: null,

@@ -101,7 +101,7 @@ export function callView(call: StoredCall) {
     message_id: call.messageId,
     recording_state: call.recordingState,
     recording_mode: call.recordingMode,
-    has_audio: call.audioRecordingId !== null && call.channelId.startsWith('channel.phone-'),
+    has_audio: call.audioRecordingId !== null,
     path: callPathOf(call),
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
@@ -177,6 +177,8 @@ const showOutput = z.strictObject({
     more_audio_recording_ids: z.array(z.string()),
     /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
     audio_lead_ms: z.number().int().nonnegative().nullable(),
+    /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+    audio_end_ms: z.number().int().nonnegative().nullable(),
     /**
      * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
      * dropped, or the service stopped. `to_ms` is null when it did not get back in. Empty for any other call.
@@ -284,6 +286,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
         audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
+        audio_end_ms: sensitive ? (call.audioEndMs ?? null) : null,
         gaps: gaps.map(({ fromMs, toMs, why }) => ({ from_ms: fromMs, to_ms: toMs, why })),
         memory: call.memory,
         sensitive_withheld: !sensitive,

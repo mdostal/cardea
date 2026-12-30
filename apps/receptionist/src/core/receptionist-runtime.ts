@@ -827,6 +827,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
               // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
               ...(kept.audioLeadMs === undefined ? {} : { audioLeadMs: kept.audioLeadMs }),
+              ...(kept.audioEndMs === undefined ? {} : { audioEndMs: kept.audioEndMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),
