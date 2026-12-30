@@ -28,6 +28,7 @@ import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import type { OperationVia } from '../operations/types.js';
+import { operatorBedsRoot } from '../room-sound/clips.js';
 import { ARRIVED_KEYS, arriveSettings, HELD_KEY, heldNumbers, MOVED_KEY, movedAway } from '../settings/standing.js';
 import { INSTALL_DIR } from '../store/install-memory-store.js';
 import { listMigrations, migrate } from '../store/migrate.js';
@@ -46,6 +47,7 @@ import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from 
 export const PACK_FILE = 'install.json';
 const PACK_REGISTRY = 'registry.db';
 const PACK_LIBRARY = 'characters';
+const PACK_ROOM_SOUND = 'room-sound';
 /** Where the databases an unpack replaced are kept, below the home. */
 export const SET_ASIDE = 'set-aside';
 
@@ -150,6 +152,7 @@ export async function packInstall(home: HomePath, input: PackInput): Promise<{ f
   try {
     await copyRegistry(home, join(folder, PACK_REGISTRY));
     if (existsSync(libraryRoot(home))) copyTreeNoSymlinks(libraryRoot(home), join(folder, PACK_LIBRARY));
+    if (existsSync(operatorBedsRoot(home))) copyTreeNoSymlinks(operatorBedsRoot(home), join(folder, PACK_ROOM_SOUND));
     const packed: { slug: string; folder: string }[] = [];
     const keys: KeyName[] = [];
     for (const { slug } of going) {
@@ -237,7 +240,7 @@ async function lookBefore(home: HomePath, pack: InstallPack): Promise<Before> {
   }
 }
 
-const REPLACED = [INSTANCE_DB, `${INSTANCE_DB}-wal`, `${INSTANCE_DB}-shm`, INSTALL_DIR, PACK_LIBRARY];
+const REPLACED = [INSTANCE_DB, `${INSTANCE_DB}-wal`, `${INSTANCE_DB}-shm`, INSTALL_DIR, PACK_LIBRARY, PACK_ROOM_SOUND];
 
 /** Removes `dir` unless something is in it. */
 function removeEmptyDir(dir: string): void {
@@ -381,6 +384,8 @@ export async function unpackInstall(
       }
       // The whole library, over the characters the single restores adopted from their own copies.
       if (existsSync(join(from, PACK_LIBRARY))) copyTreeNoSymlinks(join(from, PACK_LIBRARY), libraryRoot(home));
+      const beds = join(from, PACK_ROOM_SOUND);
+      if (existsSync(beds)) copyTreeNoSymlinks(beds, operatorBedsRoot(home));
       const settings = await copyInstallTables(home, registry, before.local, pack);
       await arriveSettings(home, settings, input.via);
       if (!before.hadReceptionists) rmSync(aside, { recursive: true, force: true });

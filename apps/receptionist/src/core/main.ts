@@ -152,8 +152,7 @@ import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
-import { openRoomSound } from '../room-sound/clips.js';
-import { ROOM_SOUND_LEVEL } from '../room-sound/kinds.js';
+import { openHoldMusic } from '../room-sound/clips.js';
 import { writeWav } from '../room-sound/pcm.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
@@ -252,6 +251,7 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { readRecordingWords } from './recording-words.js';
 import { collectRecordings, localRecordingsOf, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
@@ -283,9 +283,6 @@ import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sam
 import { createYourCalendars } from './your-calendars.js';
 
 type Env = Record<string, string | undefined>;
-
-/** What a caller on hold hears without a room sound: Cardea's own soft music, as loud as a room sound may be. */
-const HOLD_SOUND = { choice: 'music', kinds: ['music'], level_dbfs: ROOM_SOUND_LEVEL.max } as const;
 
 export interface StartServiceOptions {
   /** The instance home; it must already hold an instance (`cardea init`). */
@@ -616,6 +613,7 @@ export function instanceServices(
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     ownModel: (home, slug) => openOwnModel(mechanism, home, slug),
     thinking: (home, slug) => readThinking(mechanism, home, slug),
+    recordingWords: readRecordingWords,
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
@@ -1924,7 +1922,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (settings.choice === 'none') return undefined;
       const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
       const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
-      return adapter.open({ home, settings, sampleRate });
+      const bed = adapter.open({ home, settings, sampleRate });
+      if (bed?.missing !== undefined) {
+        opts.logger?.warn(
+          { receptionist: slug, sound: bed.missing, instead: bed.clip.name },
+          'A background sound is gone or cannot be read; another one plays in its place.',
+        );
+      }
+      return bed;
     } catch {
       return undefined;
     }
@@ -1999,7 +2004,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           onCall(engine, store, event),
         ),
       roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
-      holdSound: async () => openRoomSound(origin.home, HOLD_SOUND, 8000)?.mixer,
+      holdSound: async () => openHoldMusic(8000),
       numbers,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');

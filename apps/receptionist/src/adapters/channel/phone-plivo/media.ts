@@ -2,8 +2,8 @@
 // and translate only at this edge. No caller audio or provider errors go to logs.
 import { Secret } from '@cardea/conversation';
 import type { PublicSocket } from '../../../contracts/public-routes.js';
-import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
-import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
+import { bedOnLine, type RoomSoundMixer, spokenOnLine } from '../../../room-sound/mixer.js';
+import { muLawDecode } from '../../../room-sound/pcm.js';
 import { createDeepgramListener } from '../../stt/deepgram-listener.js';
 import { isVoice } from '../../stt/google.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
@@ -143,7 +143,7 @@ export function mediaBridge(
     const now = Date.now();
     if (bedUntil < now) bedUntil = now;
     while (bedUntil < now + BED_LEAD_MS) {
-      sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+      sendAudio(bedOnLine(bed, BED_CHUNK_MS * 8));
       bedUntil += BED_CHUNK_MS;
     }
   };
@@ -161,7 +161,7 @@ export function mediaBridge(
     if (bedTimer !== undefined) clearInterval(bedTimer);
     if (bed === undefined || bed.stopped) return;
     bed.stop();
-    if (fade && socket.isOpen()) sendAudio(muLawEncode(bed.bed(BED_CHUNK_MS * 8)));
+    if (fade && socket.isOpen()) sendAudio(bedOnLine(bed, BED_CHUNK_MS * 8));
   };
   // Audio may arrive before host.begin has finished loading receptionist state.
   const pending: string[] = [];
@@ -171,11 +171,14 @@ export function mediaBridge(
   };
   let closing = false;
   let playback = Promise.resolve();
-  let completed: (() => void) | undefined;
+  /** Ends the wait for the line being played; `played` when the carrier says that it was. */
+  let completed: ((played?: boolean) => void) | undefined;
   let sequence = 0;
   let queued = 0;
   /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
   let held = false;
+  /** The parts of that line, and how many of them the carrier played to their end. */
+  let whole = { parts: 0, played: 0 };
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -195,6 +198,8 @@ export function mediaBridge(
   const play = (part: string) => {
     if (++queued > 32) return fail();
     const turn = generation;
+    const line = held ? whole : undefined;
+    if (line) line.parts++;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
     const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
@@ -218,7 +223,7 @@ export function mediaBridge(
           // Eight bytes are a millisecond of the line.
           const playing = heard.at(-1);
           if (playing) playing.ms = sent / 8;
-          const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
+          const bytes = spokenOnLine(bed, spoken);
           for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         };
         try {
@@ -237,7 +242,8 @@ export function mediaBridge(
         // Delay the stream close (and subsequent Redirect) until the closing line has played.
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => completed?.(), Math.ceil(sent / 8) + 2000);
-          completed = () => {
+          completed = (played) => {
+            if (played && line) line.played++;
             clearTimeout(timer);
             completed = undefined;
             resolve();
@@ -381,13 +387,18 @@ export function mediaBridge(
       socket.close(1000);
     },
     roomSound: startBed,
-    /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
+    /**
+     * Runs `say` and waits until what it said has been heard whole. False when the call ended first, when a part made
+     * no sound, or when the carrier did not say that it was played.
+     */
     async sayWhole(say: () => void): Promise<boolean> {
       held = true;
+      whole = { parts: 0, played: 0 };
+      const line = whole;
       try {
         say();
         await playback;
-        return !closing && socket.isOpen();
+        return line.parts > 0 && line.played === line.parts && !closing && socket.isOpen();
       } finally {
         held = false;
       }
@@ -396,7 +407,7 @@ export function mediaBridge(
       try {
         const frame = JSON.parse(text);
         if (frame.streamId !== streamId) return socket.close(1008);
-        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.();
+        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.(true);
         if (closing) return;
         if (frame.event === 'stop') return socket.close(1000);
         if (frame.event === 'dtmf') deliver(JSON.stringify({ type: 'dtmf', digit: frame.dtmf.digit }));

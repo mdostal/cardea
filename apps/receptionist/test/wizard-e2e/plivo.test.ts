@@ -9,7 +9,7 @@ import { escapeXml } from '../../src/adapters/channel/phone-plivo/protocol.js';
 import { plivoNumbers } from '../../src/adapters/numbers/plivo/adapter.js';
 import { createCarrierSpeechRuntime } from '../../src/adapters/voice-runtime/carrier-speech/runtime.js';
 import { readOperatorToken } from '../../src/home/token.js';
-import { RECORDING_ANNOUNCEMENT } from '../../src/recording/index.js';
+import { SHORT_ANNOUNCEMENT } from '../../src/recording/wording.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
@@ -103,8 +103,8 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     };
     expect((await post('voice', false)).status).toBe(403);
     const answer = await post('voice');
-    // Audio is recorded (PANT-3736): the carrier says so before the greeting, and nothing is recorded yet.
-    expect(answer.body).toContain(`<Speak>${escapeXml(RECORDING_ANNOUNCEMENT)} Welcome to our studio.</Speak>`);
+    // Audio is recorded (PANT-3736): the carrier says so with the greeting, in the short words of a new receptionist (PANT-4294), and nothing is recorded yet.
+    expect(answer.body).toContain(`<Speak>Welcome to our studio. ${SHORT_ANNOUNCEMENT}</Speak>`);
     expect(fake.recordings.log).toEqual([]);
     const ticket = answer.body.match(/extraHeaders="([^"]+)"/)?.[1];
     const path = new URL(answer.body.match(/>(wss:[^<]+)/)?.[1] ?? '').pathname;

@@ -12,7 +12,8 @@
     "node": ">=24.15"
   },
   "scripts": {
-    "build": "tsc -b && node scripts/copy-assets.mjs && npm run build -w @cardea/operator-ui",
+    "build": "node scripts/build.mjs",
+    "compile": "tsc -b && node scripts/copy-assets.mjs && npm run build -w @cardea/operator-ui",
     "lint": "biome check .",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",

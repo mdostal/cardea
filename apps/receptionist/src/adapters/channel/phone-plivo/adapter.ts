@@ -366,7 +366,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
         void bridge
           .sayWhole(() => session.speak(announcement))
           .then((heard) => {
-            if (heard) wiring.recordingAnnounced?.(id);
+            if (heard || socket.isOpen()) wiring.recordingAnnounced?.(id, heard);
           });
     }
     if (own && call.greeting && socket.isOpen()) session.speak(call.greeting);
@@ -916,13 +916,16 @@ export function plivoChannel(
     // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
-      announcement = await desk.wiring.recordingAnnouncement?.();
-      // Only the real Plivo records; a call that would be announced and could not be is not taken.
-      if (announcement && (dialect || !desk.wiring.recordingAnnounced)) return missed(desk);
       // Who calls is known before the first word, so a role with several assistants greets and speaks
       // as the one picked for this caller (PANT-3386).
       contact = await callerOf(desk, from, id, numberCheck);
       greeting = await desk.wiring.openingLine('screen', contact);
+      const announced = await desk.wiring.recordingAnnouncement?.(id, greeting, contact);
+      if (announced !== undefined) {
+        // Only the real Plivo records; a call that would be announced and could not be is not taken.
+        if (dialect || !desk.wiring.recordingAnnounced) return missed(desk);
+        ({ announcement, greeting } = announced);
+      }
     } catch {
       return missed(desk);
     }

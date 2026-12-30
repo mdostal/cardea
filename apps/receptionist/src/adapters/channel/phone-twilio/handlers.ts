@@ -49,6 +49,7 @@ import { listedNameOf } from '../../../contracts/listed-name.js';
 import type { PhoneCompanion } from '../../../phone/companion-phone.js';
 import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
+import type { AnnouncedOpening } from '../../../recording/wording.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
@@ -210,14 +211,21 @@ export interface PhoneCallDeps {
    */
   openingLine(mode: RelayMode, contact?: ContactRef, why?: 'no_line'): Promise<string | undefined>;
   /**
-   * What must be said before the greeting of a new call (s1-recording-minimum): the recording
-   * announcement while audio is recorded, `undefined` otherwise. A rejection means the
+   * The first words of a new call while audio is recorded (s1-recording-minimum): the announcement, in the
+   * wording chosen, with the greeting (PANT-4294); `undefined` when the greeting is said as it is. A rejection means the
    * receptionist's recording question is unanswered: the call is refused with a busy signal and
    * never answered. Absent, nothing is announced.
    */
-  recordingAnnouncement?(): Promise<string | undefined>;
-  /** The caller has heard the announcement of this call (by the channel's own reference): recording may start. */
-  recordingAnnounced?(channelSessionRef: string): void;
+  recordingAnnouncement?(
+    channelSessionRef: string,
+    greeting: string | undefined,
+    contact?: ContactRef,
+  ): Promise<AnnouncedOpening | undefined>;
+  /**
+   * The caller has heard the announcement of this call (by the channel's own reference): recording may start. With
+   * `heard` false the words made no sound or were not played to their end, and it may not.
+   */
+  recordingAnnounced?(channelSessionRef: string, heard?: boolean): void;
   /** The call is about to ring the operator: its recording ends first. */
   recordingLeaves?(channelSessionRef: string): Promise<void>;
   /**
@@ -518,15 +526,14 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const relayUrl = (base: string, routeId: string): string =>
     `${base.replace(/^https:/, 'wss:')}${publicRoutePath('ws', routeId, PHONE_ROUTES.relay)}`;
 
-  const relayTwiml = async (
+  const relayTwiml = (
     base: string,
     routeId: string,
     mode: RelayMode,
-    contact: ContactRef,
+    greeting: string | undefined,
     recordingAnnouncement?: string,
-  ): Promise<string> => {
-    const greeting = await deps.openingLine(mode, contact);
-    return connectRelay({
+  ): string =>
+    connectRelay({
       relayUrl: relayUrl(base, routeId),
       actionUrl: hookUrl(base, routeId, PHONE_ROUTES.action),
       ...(greeting === undefined ? {} : { greeting }),
@@ -535,7 +542,6 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       interruptible,
       parameters: { mode },
     });
-  };
 
   const callOf = (params: FormParams): Call | undefined => {
     const callSid = formValue(params, 'CallSid');
@@ -606,14 +612,19 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
     // The announcement is said once, as the call is answered; the reopened relay after a failed
     // forward does not repeat it.
-    let announcement: string | undefined;
+    let greeting: string | undefined;
+    let announced: AnnouncedOpening | undefined;
     try {
-      announcement = await deps.recordingAnnouncement?.();
+      greeting = await deps.openingLine('screen', contact);
+      announced = await deps.recordingAnnouncement?.(callSid, greeting, contact);
     } catch (error) {
-      warn(error, 'a call was refused: the recording choice could not be read');
+      warn(error, 'a call was refused: its first words or the recording choice could not be read');
       return busyMissed(callSid, contactId, ends);
     }
-    const body = await relayTwiml(auth.base, req.routeId, 'screen', contact, announcement);
+    const body =
+      announced === undefined
+        ? relayTwiml(auth.base, req.routeId, 'screen', greeting)
+        : relayTwiml(auth.base, req.routeId, 'screen', announced.greeting, announced.announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
@@ -869,7 +880,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     deps.companion?.ended(call.callSid);
     call.phase = 'fallback_wait';
     call.deadline = clock.now() + STEP_WINDOW_MS;
-    const body = await relayTwiml(base, routeId, 'message_only', call.contact);
+    const greeting = await deps.openingLine('message_only', call.contact);
+    const body = relayTwiml(base, routeId, 'message_only', greeting);
     call.replay = { suffix, body };
     return xml(body);
   };

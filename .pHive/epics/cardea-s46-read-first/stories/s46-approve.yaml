@@ -1,0 +1,22 @@
+id: s46-approve
+epic: cardea-s46-read-first
+title: "A yes that names what is already out"
+status: pending
+ticket: PANT-4340
+complexity: high
+methodology: bdd
+depends_on: ["s46-gate"]
+description: "Stopped drafts stay in Cardea, show what is out, and go only with a yes for exactly that."
+acceptance_criteria:
+- "Given a stopped draft, then page, command line, API and MCP show the reason, our unanswered message with day and channel, and what could not be read."
+- "Given a yes with that shown, then it leaves; given automatic sending is on, then it still waits."
+- "Given an answer arrives between the yes and the send, then it is held again with that reason."
+- "Given a stopped mail draft, then it is not in the mailbox, can be edited and dropped in Cardea, and a yes writes and sends it, or on a connection that only drafts writes it and says so."
+- "Given a draft in the mailbox and a later message to the same person, then it is taken back if nobody changed it, else it stays and the operator is told."
+- "Given Human Review is on, then the request carries what is out on other channels, its yes counts only for what it showed, and a refusal by the gate keeps the reply and files it again."
+- "Given the desk hands a message to another receptionist, then one draft for the person exists, not two."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.

@@ -79,6 +79,8 @@ describe('play from the list', () => {
 });
 
 type Recorded = NonNullable<SettingsView['call_recording']>;
+const SHORT = 'Hello, this is Robin, on a recorded line. How can I help?';
+const asked: unknown[] = [];
 function settings(over: Partial<Recorded> & { days?: string; refused?: boolean } = {}) {
   const values: Record<string, string> = {
     'recording.audio_default': 'false',
@@ -99,7 +101,26 @@ function settings(over: Partial<Recorded> & { days?: string; refused?: boolean }
         },
       }),
     'settings.install.show': () => ok({}),
-    'settings.set': () => {
+    'settings.recording': (input) => {
+      const { wording = 'long' } = input as { wording?: string };
+      const kind = wording === 'short' || wording === 'long' ? wording : 'own';
+      if (wording.includes('not recorded'))
+        return { status: 409, body: { error: { code: 'refused', message: 'That cannot be the wording.' } } };
+      const added = kind === 'own' && !wording.includes('is recorded');
+      return ok({
+        receptionist: SLUG,
+        wording: kind,
+        first_words: [
+          kind === 'short' ? SHORT : kind === 'long' || added ? `${ANNOUNCEMENT} Hello.` : `${wording} Hello.`,
+        ],
+        greetings: 3,
+        later: ANNOUNCEMENT,
+        long_added: added,
+        next: '',
+      });
+    },
+    'settings.set': (input) => {
+      asked.push(input);
       if (over.refused) return { status: 409, body: { error: { code: 'refused', message: 'Not possible just now.' } } };
       return pending('ap-0009');
     },
@@ -116,7 +137,7 @@ describe('the call recording page', () => {
   it('says what callers hear, and recording waits for approval', async () => {
     settings();
     const part = await screen.findByRole('region', { name: 'Record phone calls' });
-    expect(part.textContent).toContain(ANNOUNCEMENT);
+    expect(await screen.findByText(`“${ANNOUNCEMENT} Hello.”`)).toBeTruthy();
     expect(part.textContent).toContain('Now: not recorded.');
     expect(part.textContent).toContain('On the computer that runs Cardea.');
     expect(within(part).queryByRole('button', { name: 'Ask for approval' })).toBeNull();
@@ -149,5 +170,40 @@ describe('the call recording page', () => {
     const field = (await screen.findByLabelText('Delete the sound of a call after')) as HTMLSelectElement;
     expect(field.value).toBe('45');
     expect([...field.options].map((option) => option.textContent)).toContain('45 days');
+  });
+
+  it('PANT-4294: the wording is chosen by what callers hear, and waits for approval', async () => {
+    settings();
+    asked.length = 0;
+    const part = await screen.findByRole('region', { name: 'How callers are told' });
+    expect(await within(part).findByText(`“${SHORT}”`)).toBeTruthy();
+    expect(within(part).getAllByText('And 2 more, one for each greeting.').length).toBe(2);
+    expect(within(part).queryByRole('button', { name: 'Ask for approval' })).toBeNull();
+    await userEvent.click(within(part).getByRole('radio', { name: /^Short/ }));
+    await userEvent.click(within(part).getByRole('button', { name: 'Ask for approval' }));
+    await waitFor(() => expect(part.querySelector('[data-approval="ap-0009"]')).toBeTruthy());
+    expect(asked).toEqual([{ slug: SLUG, key: 'recording.wording', value: 'short' }]);
+  });
+
+  it('PANT-4294: an own sentence is shown as callers hear it before it can be asked for', async () => {
+    settings();
+    asked.length = 0;
+    const part = await screen.findByRole('region', { name: 'How callers are told' });
+    await userEvent.click(within(part).getByRole('radio', { name: /^In my own words/ }));
+    const field = within(part).getByLabelText('Your sentence');
+    await userEvent.type(field, 'This call is not recorded.');
+    expect(await within(part).findByText('That cannot be the wording.')).toBeTruthy();
+    expect(within(part).queryByRole('button', { name: 'Ask for approval' })).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Wir nehmen dieses Gespräch auf.');
+    expect(await within(part).findByText(/So the full sentence is said before it/)).toBeTruthy();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'This call is recorded.');
+    expect(await within(part).findByText('“This call is recorded. Hello.”')).toBeTruthy();
+    expect(within(part).queryByText(/So the full sentence is said before it/)).toBeNull();
+    await userEvent.click(within(part).getByRole('button', { name: 'Ask for approval' }));
+    await waitFor(() =>
+      expect(asked).toEqual([{ slug: SLUG, key: 'recording.wording', value: 'This call is recorded.' }]),
+    );
   });
 });

@@ -32,6 +32,7 @@ import { GreetingsPart } from '../customize/GreetingsPart';
 import { PersonaPart, type Starter, useStarters } from '../customize/PersonaPart';
 import { PlayButton } from '../customize/PlayButton';
 import { type CustomizePart, customizePath } from '../customize/paths';
+import { SoundPart } from '../customize/SoundPart';
 import { useSampler } from '../customize/sampler';
 import { ThinkingFold } from '../customize/ThinkingFold';
 import { useVoices, VoicePart } from '../customize/VoicePart';
@@ -50,6 +51,7 @@ const PARTS: readonly (readonly [CustomizePart, string])[] = [
   ['persona', 'Manner'],
   ['words', 'First words'],
   ['greetings', 'Greetings'],
+  ['sound', 'Background sound'],
   ['character', 'Face'],
   ['thinking', 'How it thinks'],
   ['who', 'Who answers'],
@@ -463,6 +465,24 @@ function Page({
               inside={role.audience === 'inside'}
               audiences={row.roles.map((one) => one.audience)}
               hear={hearLine}
+            />
+          )}
+          {copying ? null : (
+            <SoundPart
+              key={`sound-${slug}`}
+              slug={slug}
+              name={name === 'it' ? 'your assistant' : name}
+              voice={
+                provider && voiceForLines
+                  ? {
+                      provider: provider.id,
+                      voice: voiceForLines,
+                      ...(voiceNow && shown.model ? { model: shown.model } : {}),
+                      ...(provider.takes_style && shown.style.trim() ? { instructions: shown.style.trim() } : {}),
+                    }
+                  : undefined
+              }
+              sampler={sampler}
             />
           )}
           <CharacterPart

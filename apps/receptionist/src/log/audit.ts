@@ -379,6 +379,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^type$/, z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)],
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
+  // How callers are told: which wording, never the operator's own sentence.
+  [/^recording\.wording$/, z.enum(['short', 'long', 'own'])],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   [/^retention\.card_follows_transcripts$/, z.enum(BOOLEAN_VALUES)],
   // A period in days, or not chosen: keep.

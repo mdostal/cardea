@@ -177,6 +177,9 @@ function detail(result: HostResult): string {
   return text === '' ? '' : `: ${text}`;
 }
 
+/** How long one step may take. */
+const STEP_MINUTES = 30;
+
 /** The steps of one install, as sh scripts on its shell. */
 export function shellTarget(plan: TargetPlan): UpdateTarget {
   const copies = plan.copies ?? '';
@@ -186,10 +189,13 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
     const script = `${PRELUDE}\n${body}`;
     const result = await plan.shell.run(
       ['sh', '-c', script, 'cardea-update', plan.base, plan.home, version, plan.quadlet ?? '', copies],
-      input === undefined ? { timeoutMs: 30 * 60_000 } : { input, timeoutMs: 30 * 60_000 },
+      input === undefined ? { timeoutMs: STEP_MINUTES * 60_000 } : { input, timeoutMs: STEP_MINUTES * 60_000 },
     );
     if (result.code !== 0) {
-      throw new UpdateStepError(`${what} failed on ${plan.shell.where} (exit ${result.code})${detail(result)}`);
+      const where = plan.shell.where;
+      if (result.code === 124)
+        throw new UpdateStepError(`${what} took longer than ${STEP_MINUTES} minutes on ${where}`);
+      throw new UpdateStepError(`${what} failed on ${where} (exit ${result.code})${detail(result)}`);
     }
     return result;
   };

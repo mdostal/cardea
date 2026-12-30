@@ -93,7 +93,7 @@ A browser signed in with a code from `cardea ui pair`, or opened on the computer
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.items`, `calls.items.tick`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`, `character.list`, `voices.providers`, `assistants.starters`; `character.import` into the library, from a folder as a request; `character.place` and `character.flayr.unlink` as requests only |
-| Settings and setup | `settings.show`, `settings.thinking` (both models, the choices and what 100 calls cost), `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
+| Settings and setup | `settings.show`, `settings.thinking` (both models, the choices and what 100 calls cost), `settings.recording` (what callers hear first on a recorded call), `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Settings, Improve for others ([improve-for-others.md](improve-for-others.md)) | `share.list`, `share.set`, `share.prepare`, `share.edit`, `share.drop`, `share.export`, `share.repository`; `share.approve` as a request only, one per share |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 | Start page and setup chat ([setup-chat.md](setup-chat.md)) | `setup.chat.start`, `setup.chat.say`, `setup.chat.show`, `setup.chat.edit`, `setup.chat.finish` |
@@ -476,7 +476,7 @@ The install's shares of general lessons ([improve-for-others.md](improve-for-oth
 
 ## Room sound
 
-`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
+`room_sound.show`, `room_sound.set`, `room_sound.preview`, `room_sound.add` and `room_sound.remove` are on all three surfaces. `room_sound.preview` uses the operator's voice service only with `make_voice`. `room_sound.add` reads a file on the operator's machine and is approval-required. `room_sound.upload` takes the bytes of a sound from the Customize page and is on the API only: a terminal and an MCP client name a file with `room_sound.add`. See [room-sound.md](room-sound.md).
 
 ## Character voices
 

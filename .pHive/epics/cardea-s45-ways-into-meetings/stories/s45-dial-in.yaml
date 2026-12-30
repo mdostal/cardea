@@ -1,5 +1,5 @@
-id: s42-dial-in
-epic: cardea-s42-own-note-taker
+id: s45-dial-in
+epic: cardea-s45-ways-into-meetings
 title: "Into a meeting by phone, with Plivo"
 status: in_review
 waits_for: meeting-dial-in-plivo

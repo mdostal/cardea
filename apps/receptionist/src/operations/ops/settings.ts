@@ -10,7 +10,9 @@ import { plannedRefusal } from '../../adapters/planned.js';
 import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from '../../channels/autonomy.js';
 import { PHONE_AGENT_CAPABILITY } from '../../contracts/phone-agent.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
-import { callRecordingOf, RECORDING_ANNOUNCEMENT } from '../../recording/paths.js';
+import { callRecordingOf } from '../../recording/paths.js';
+import { OWN_WORDING_MAX, ownWordingProblem, parseWording, standaloneAnnouncement } from '../../recording/wording.js';
+import { loweredNote } from '../../room-sound/kinds.js';
 import {
   isCoverOn,
   isHumanReviewOff,
@@ -65,7 +67,11 @@ const showOutput = z.strictObject({
     .strictObject({
       possible: z.enum(['yes', 'no_phone', 'not_this_company', 'not_this_way']),
       kept: z.enum(['phone_company', 'this_computer']).nullable().describe('where the sound of a call is kept'),
-      announcement: z.string().describe('what a caller hears first whenever a call is recorded'),
+      announcement: z
+        .string()
+        .describe(
+          'the words that tell a caller the call is recorded, as a sentence of its own; settings.recording shows them with the greeting',
+        ),
     })
     .optional()
     .describe('whether the sound of phone calls can be recorded'),
@@ -88,11 +94,15 @@ function inPlainWords<T extends { capability: string; adapter: string | null; se
     });
 }
 
-function callRecording(rows: readonly { capability: string; adapter: string | null }[]) {
+function callRecording(
+  rows: readonly { capability: string; adapter: string | null }[],
+  settings: readonly { setting: string; value: unknown }[],
+) {
+  const wording = settings.find((row) => row.setting === 'recording.wording')?.value;
   const chosen = (capability: string) => rows.find((row) => row.capability === capability)?.adapter ?? null;
   return {
     ...callRecordingOf(chosen('channel'), chosen('voice_runtime')),
-    announcement: RECORDING_ANNOUNCEMENT,
+    announcement: standaloneAnnouncement(typeof wording === 'string' ? wording : undefined),
   };
 }
 
@@ -121,7 +131,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
           : settings.filter((row) => !row.setting.startsWith('character.')),
       // The terminal prints a table of its own; the words are for the screens and for agents.
       adapters: ctx.via === 'cli' ? adapters : inPlainWords(adapters),
-      ...(ctx.via === 'cli' ? {} : { call_recording: callRecording(adapters) }),
+      ...(ctx.via === 'cli' ? {} : { call_recording: callRecording(adapters, settings) }),
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
   },
@@ -173,12 +183,60 @@ export const settingsThinkingOperation: Operation<typeof showInput, typeof think
   },
 };
 
+const recordingInput = z.strictObject({
+  slug: slugField,
+  wording: z
+    .string()
+    .max(OWN_WORDING_MAX)
+    .optional()
+    .describe('short, long or an own sentence to try; the stored one when left out'),
+});
+
+const recordingOutput = z.strictObject({
+  receptionist: z.string(),
+  wording: z.enum(['short', 'long', 'own']),
+  first_words: z.array(z.string()).describe('exactly what callers hear first, one for each greeting, at most four'),
+  greetings: z.number().int().describe('how many different greetings there are'),
+  later: z.string().describe('what is said when recording starts later in a call'),
+  long_added: z
+    .boolean()
+    .describe('the own sentence is not a plain English statement Cardea knows, so the long sentence is said first'),
+  next: z.string(),
+});
+
+/** What callers hear first on a recorded call, in the stored wording or in one that is only tried (PANT-4294). */
+export const settingsRecordingOperation: Operation<typeof recordingInput, typeof recordingOutput> = {
+  name: 'settings.recording',
+  description:
+    'Show exactly what callers hear first when a call is recorded, in the stored wording or in one you try: short (part of the greeting), long, or your own sentence. Changes nothing. Change it with settings.set recording.wording, which a person approves. The operator is responsible for what the law of their place and of their callers asks for.',
+  input: recordingInput,
+  output: recordingOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, wording }) {
+    if (ctx.services.recordingWords === undefined) throw new RefusedOperationError('Not available in this process.');
+    const tried = wording === undefined ? undefined : parseWording(wording);
+    if (wording !== undefined && tried === undefined)
+      throw new RefusedOperationError(`That cannot be the wording: ${ownWordingProblem(wording.trim())}.`);
+    const words = await ctx.services.recordingWords(ctx.home, slug, tried);
+    return {
+      receptionist: slug,
+      ...words,
+      next: `cardea settings set ${slug} recording.wording <short, long or "...">`,
+    };
+  },
+};
+
 const changeOutput = z.strictObject({
   receptionist: z.string(),
   setting: z.string(),
   changed: z.boolean(),
   revision: z.number(),
   next: z.string(),
+  /** Said when what is stored now is not what was given: a level of the room sound that was too loud (PANT-4293). */
+  note: z.string().optional(),
   /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
   left: z.array(z.string()).optional(),
   /**
@@ -341,7 +399,7 @@ const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), who is put through at all (handover.through: always_list, urgent, fit or nobody), handover.ring_seconds (10 to 60) and handover.unanswered (message, or next to try the next phone first), these three with terminal approval, memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key (recording.wording: short, long or your own sentence that tells callers the call is recorded; settings.recording shows how it sounds), a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, notices.include_brief, identity.self_pairing, a push switch (push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed: true or false), handover.ring (where a caller is put through: phone, app or app_then_phone; app is a signed-in browser that takes notifications), handover.wait_seconds (how long a conversation that asks for the operator waits for a paired device before the phone rings or a message is taken), who is put through at all (handover.through: always_list, urgent, fit or nobody), handover.ring_seconds (10 to 60) and handover.unanswered (message, or next to try the next phone first), these three with terminal approval, memory.mention_first, speech.early_answer (true or false: a voice turn starts the model on the words heard so far while the end of the turn is still being decided, and uses that answer only when the final words are the same), a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), the deep thinker behind the quick model (brain.mode: layered, quick or default; brain.model: default, off, a model name of the llm provider, or llm.<adapter>/<model> of another company; terminal approval; brain.timeout_ms; brain.max_thoughts), judge.model (off, or the model that scores finished calls, terminal approval), the research brief in calls it hosts (research.in_calls: off, when_hosting or always; research.depth: basic or deep; research.drive: true or false; terminal approval), the spend per call of the call screen (screen.spend_cents: 5 to 300 cents, terminal approval), whether the call screen looks up every company site it hears without a press (screen.lookup.auto: true or false, terminal approval), the improvement loop (improve.auto.<kind>: ask or auto for examples, offer_wording, question_order, knowledge_drafts and style_notes, terminal approval; improve.bar and improve.budget_cents, terminal approval), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists), or chattiness (brief, normal or chatty), or how it answers what it can do (persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, persona.department, persona.purpose, persona.playbook, persona.referral.we_pay, persona.referral.they_pay: a referral fee in whole percent per direction, such as 10-15, or none; persona.audience: outside, inside or none, where an outside persona reads no internal knowledge level), or what a connected message channel may do on its own (autonomy.<connection>, for example autonomy.channel.gmail or autonomy.channel.gmail:work: observe_only, draft_only, approve_before_send or auto_screen). Raising the level or letting it respond needs a confirmation; contacts_sink.auto_send (a finished call sends its contact with no hold) is on only when a person turns it on at the terminal; any recording, safety, notices or identity change, memory.mention_first, brain.mode, brain.model, chattiness, any persona change, any improve.auto, improve.bar or improve.budget_cents change, any research change, screen.spend_cents, screen.lookup.auto, any change of which meetings are joined, how, at what cost or with audio recorded, and a move of a connection to a more autonomous mode, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -402,7 +460,15 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       throw new OperationError(result.reason);
     }
     const { receptionist, setting, changed, revision } = result;
-    return { receptionist, setting, changed, revision, next: `cardea settings show ${receptionist}` };
+    const note = key === 'room_sound.level_dbfs' ? loweredNote(value) : undefined;
+    return {
+      receptionist,
+      setting,
+      changed,
+      revision,
+      ...(note === undefined ? {} : { note }),
+      next: `cardea settings show ${receptionist}`,
+    };
   },
 };
 

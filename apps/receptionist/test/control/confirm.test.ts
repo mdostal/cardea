@@ -84,6 +84,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
+  'room_sound.remove': { name: 'my-room' },
   'knowledge.publish': {
     review: { targets: ['studio'], facts: [{ topic: 'hours', title: 'Hours', text: 'Weekdays.' }], answering: false },
   },
@@ -362,6 +363,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.improve.undo')
         return { receptionist: 'studio', version: 'v1', next: 'cardea calls improve-list' };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
+      if (op.name === 'room_sound.remove') return { kind: 'own', name: 'my-room.wav', removed: true, left: 0 };
       if (op.name === 'knowledge.publish') return { added: 1 };
       if (op.name === 'knowledge.facts.share') {
         return {

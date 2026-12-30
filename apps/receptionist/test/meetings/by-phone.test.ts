@@ -255,6 +255,8 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
   it('back after a restart in a room where nobody is heard, it leaves after three minutes', async () => {
     const one = await home();
     await one.addPhone();
+    // As a real phone line: nobody can be counted.
+    Object.assign(one.dial.abilities, { reports_participants: false, labels_speakers: false });
     await one.set('meetings.stance', 'notes');
     await one.open();
     one.calendar.events = [numberOnly(one.in(10), { end: new Date(one.in(130)).toISOString() })];
