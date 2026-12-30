@@ -41,6 +41,7 @@ import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { askForTranscript, transcriptStatus } from '../meetings/transcripts/status.js';
 import { objectionTo, triesOf } from '../meetings/way-claims.js';
+import { hasWayIn, type WayIn, wayInOf } from '../meetings/way-in.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
 import { servicesWays } from '../meetings/ways-list.js';
 import {
@@ -378,6 +379,22 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
           return asked.ok ? { ok: true, status: await transcriptStatus(store, meeting, now()) } : asked;
         }),
     },
+
+    waysIn: (home, slug, listed) =>
+      reading(home, slug, async (meetings, store) => {
+        const { document } = await readSettings(store);
+        const ways = new Map<string, WayIn>();
+        for (const meeting of listed) {
+          if (!hasWayIn(meeting, now())) continue;
+          const { id } = meeting;
+          const how = await effectiveStance(store, meetingsOf(document), { id, notes: await sentForNotes(store, id) });
+          const facts = { document, kinds, meeting, onlyNotes: how.stance === 'notes' };
+          const way = wayInOf({ ...facts, target: await meetings.target(id), tries: await triesOf(store, id) });
+          // Left out for want of a way that is there now: the next look at the calendar decides it anew.
+          if (meeting.state !== 'skipped' || way.way === null) ways.set(id, way);
+        }
+        return ways;
+      }),
 
     canTakeLastCall: (home, slug, listed) =>
       reading(home, slug, async (_meetings, store) => {

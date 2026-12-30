@@ -804,6 +804,8 @@ export interface MeetingRow {
   reason: string | null;
   platform: string;
   way_in: 'link' | 'dial_in' | 'both' | 'none';
+  /** How it gets in and what it can do there (PANT-4299); absent from an older server. */
+  goes_in?: MeetingGoesIn | null;
   /** The joiner that was tried last, by its adapter id. */
   joiner: string | null;
   /** Planned, may be called, and not yet given the last call of the phone account; absent from an older server. */
@@ -908,6 +910,18 @@ export interface MeetingRecord extends MeetingRow {
   ways_tried?: { way: string; came: string; says: string; at: string }[];
   /** A person's no to this meeting, in words: nothing more is tried or fetched. */
   nothing_more?: string | null;
+}
+
+/** The way into one meeting, in the server's fixed words. `way` is null where there is none. */
+export interface MeetingGoesIn {
+  way: MeetingWay | null;
+  says: string;
+  hears: boolean;
+  speaks: boolean;
+  names: boolean;
+  at_door: boolean;
+  passed: { way: MeetingWay; says: string }[];
+  helps: string[];
 }
 
 export type MeetingWay = 'browser' | 'dial_in' | 'hosted' | 'feed' | 'this_computer' | 'afterwards';

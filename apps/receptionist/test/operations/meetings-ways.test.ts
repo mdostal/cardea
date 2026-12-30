@@ -158,6 +158,69 @@ describe('the order of the ways into the meetings of each service (PANT-4311)', 
     await expect.poll(() => told().length).toBe(1);
   });
 
+  it('a planned meeting says how it is gone into, what is possible there and why nothing earlier is used', async () => {
+    const { home } = await rig({ newOrders: true });
+    const row = async (id: string) => {
+      const all = (await home.api('meetings.list', { slug: SLUG })).body.data.meetings;
+      const one = (await home.api('meetings.show', { slug: SLUG, id })).body.data.meeting;
+      const viaMcp = said(await home.mcp.callTool('meetings.show', { slug: SLUG, id }));
+      const { goes_in } = all.find((each: { id: string }) => each.id === id);
+      expect(one.goes_in).toEqual(goes_in);
+      expect(viaMcp.data.meeting.goes_in).toEqual(goes_in);
+      return goes_in;
+    };
+    const id = await home.hold({ target: { link: LINK } });
+    const none = await row(id);
+    expect(none).toMatchObject({ way: null, hears: false, speaks: false, names: false });
+    expect(none.helps.join()).toMatch(/phone number.*Start a meeting/);
+
+    await home.addJoiner(SPARE_JOINER);
+    expect(await row(id)).toMatchObject({
+      way: 'hosted',
+      hears: true,
+      speaks: true,
+      names: true,
+      passed: [{ way: 'dial_in', says: 'nothing is set up for it' }],
+      helps: [],
+    });
+  });
+
+  it('at the door: the operator is told at once, one time, and every surface says it', async () => {
+    const chat = newProbe();
+    const { home, open } = await rig({ adapters: [textChannel(CHAT, chat)] });
+    await home.must(['channels', 'connect', SLUG, CHAT], person);
+    await home.addJoiner();
+    home.link.script({ state: 'hold', waiting: true });
+    const live = await open();
+    await live.join();
+    await expect.poll(async () => (await live.show()).goes_in.at_door).toBe(true);
+    expect((await live.show()).goes_in).toMatchObject({
+      way: 'browser',
+      says: expect.stringContaining('has to let it in'),
+    });
+    const told = () => chat.notices.filter(({ text }) => text.includes('Only its organiser can let me in'));
+    await expect.poll(() => told().length).toBe(1);
+    home.link.admit();
+    await expect.poll(async () => (await live.show()).state).toBe('in_meeting');
+    expect((await live.show()).goes_in).toMatchObject({ way: 'browser', at_door: false });
+    expect(home.link.joinCalls).toBe(1);
+  });
+
+  it('a locked meeting: told once what the organiser has to do, and not tried again', async () => {
+    const chat = newProbe();
+    const { home, open } = await rig({ adapters: [textChannel(CHAT, chat)] });
+    await home.must(['channels', 'connect', SLUG, CHAT], person);
+    await home.addJoiner();
+    home.link.script({ state: 'refused', reason: 'locked' });
+    const live = await open();
+    await live.join();
+    await expect.poll(async () => (await live.show()).state).toBe('failed');
+    expect((await live.show()).fix).toContain('unlock');
+    expect((await live.show()).goes_in).toBeNull();
+    await expect.poll(() => chat.notices.filter(({ text }) => text.includes('has to unlock it')).length).toBe(1);
+    expect(home.link.joinCalls).toBe(1);
+  });
+
   it("a person's no: no other way goes in, and no transcript is looked for", async () => {
     const { home, open } = await rig();
     await home.addJoiner();

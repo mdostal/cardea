@@ -815,6 +815,22 @@ cardea settings set studio meetings.orders.zoom default      # by meetings.order
 - **After a crash** Cardea waits until the copy that was in the meeting has not been heard of for 30 seconds, looks once more 10 seconds later, and then [goes back in](#when-cardea-is-cut-off). A computer or container with a new name makes no difference. A copy that was only paused and wakes up after that leaves without a word and writes nothing more about the meeting. **The limit:** while a copy is paused, a browser it opened may go on by itself, so for that time two of yours can be in the meeting. Cardea cannot see that from outside.
 - **The meeting's page** and `cardea meetings show` list each way that was tried and what came of it (`ways_tried`), and why nothing more is tried (`nothing_more`).
 
+### Which way it takes, and what it can do there
+
+Each meeting that is ahead or on says how it is gone into, on the Meetings page, in `cardea meetings list` and `show`, and the same over the API and MCP (`goes_in`, PANT-4299; not proven live).
+
+| Way | Hears | Speaks | Knows who says what |
+|---|---|---|---|
+| `browser`, `hosted` | yes | yes | yes |
+| `dial_in` | yes | yes | no: everybody comes over one line |
+| `feed` | yes | no | yes |
+| `this_computer` | yes | no | no |
+| `afterwards` | not there | no | yes, from the service |
+
+- **Why no other way:** `passed` lists the ways before it in the order and why each is not used: nothing is set up for it, the invitation has no phone number, it only listens, or, while the meeting runs, what came of trying it.
+- **No way in:** `way` is null and `helps` says what would give one: an invitation with a phone number, a yes to calling, a way to join by the link, or **Start a meeting** on this computer.
+- **At the door:** you get a message at once that the organiser has to let it in, one per meeting. It waits under its own name (`at_door`), for as long as `meetings.admit_wait_seconds` allows. Turned away, or at a locked meeting, you are told what the organiser has to do. It never comes back under another name or tries again after a no.
+
 A second join by hand of the same link, after somebody said no, is a new meeting: you asked for it.
 
 ### The service's own transcript

@@ -22,7 +22,9 @@ export const JOINER_KINDS: Readonly<Record<string, WayKind>> = Object.freeze({
 });
 
 /** The meeting services an adapter is only for; one that is not here takes any link, and refuses for itself. */
-export const JOINER_SERVICES: Readonly<Record<string, readonly MeetingService[]>> = Object.freeze({});
+export const JOINER_SERVICES: Readonly<Record<string, readonly MeetingService[]>> = Object.freeze({
+  'channel.meet-browser': ['google_meet', 'zoom', 'teams'],
+});
 
 /** The way in of a joiner adapter, or undefined for any other adapter. Tests pass their own. */
 export interface JoinerKinds {

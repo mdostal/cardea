@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Each meeting now says how your receptionist gets in and what it can do there: whether it hears, speaks and knows who says what, why it does not use another way, and what would help when it has none. When it has to wait at the door, or the meeting is locked, you are told at once that the organiser has to let it in (**not proven live**).
 - Each meeting service has its own order of ways in: Google Meet, Zoom, Teams and Webex. When one breaks, or nobody answers at the door, the next one is tried; when somebody says no, nothing else is. Settings shows the orders, what each way still needs, and a recommended order. Receptionists you already have keep theirs until you say yes (**not proven live**).
 - "Take notes in my meetings" can also go to your Zoom, Teams and Webex meetings, each after a yes of its own (**not proven live**).
 - Only one of your receptionists is ever in a meeting, however its link is written, and you are told when a second one stays out. A no from somebody in the room counts for every calendar entry of that meeting. Sound is recorded only after everybody was told of sound, also when another way in takes over (**not proven live**).
