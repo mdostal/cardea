@@ -182,6 +182,7 @@ A **seat** is one meeting joined in a browser: its own Chrome, with the characte
 | --- | --- | --- | --- | --- | --- |
 | Meet seat (Chrome with the camera) | 1166 MB | 1255 MB | 5% of one core | 12 | macOS, 14 cores, 36 GB; `--headless` proxy; RSS |
 | Service, idle (`cardea start`, nothing joined) | 305 MB | 306 MB | 0% | 1 | the same machine; RSS |
+| Meet seat (Chrome with the camera) | 515 to 638 MB | | | | Raspberry Pi, Linux |
 | Phone call (Plivo) | not measured yet | | | | needs a server with a Plivo number (PANT-2885) |
 
 Read these numbers with their limits:
@@ -190,11 +191,13 @@ Read these numbers with their limits:
 - **Headless is a proxy.** The machine measured has no display session, so Chrome ran with `--headless=new`. A real seat on a server is headful under Xvfb; measure it there and replace the row.
 - **A phone call runs inside the service.** It adds to the service's own memory rather than starting a process, so it is measured by sampling the service while a call is up (below). Until then the reserve covers it.
 
+The seat budget follows the Raspberry Pi, not the Mac: the Mac's count adds shared pages once for every process of Chrome, so it is too high. Up to 0.1.0 the budget was 1300 MB, which refused meetings that small machines hold. On a machine where a meeting takes more than 800 MB, measure it and raise the setting (below).
+
 The budget Cardea uses is rounded up from these:
 
 | Budget | MB | Where it comes from |
 | --- | --- | --- |
-| Seat | 1300 | above the measured peak; the install setting `meeting_seat_mb` changes it |
+| Seat | 800 | the most measured on a Raspberry Pi (638 MB) and a quarter on top; the install setting `meeting_seat_mb` changes it |
 | Idle service | 350 | above the measured idle |
 | Reserve | 512 | kept free for the system and for phone calls |
 
@@ -202,13 +205,13 @@ The budget Cardea uses is rounded up from these:
 
 A machine is sized for `floor((total − 350 − 512) / seat)` seats, with memory in MB. In a container the limit of the container is the total when it is below the machine's.
 
-| Memory | Seats at 1300 MB |
+| Memory | Seats at 800 MB |
 | --- | --- |
-| 2 GB | 0 (phone calls only) |
-| 4 GB | 2 |
-| 8 GB | 5 |
-| 16 GB | 11 |
-| 32 GB | 24 |
+| 2 GB | 1 |
+| 4 GB | 4 |
+| 8 GB | 9 |
+| 16 GB | 19 |
+| 32 GB | 39 |
 
 CPU is rarely the limit: a seat used about 5% of one core. Give a server at least two cores so a call and a seat never wait on each other.
 
@@ -216,8 +219,8 @@ CPU is rarely the limit: a seat used about 5% of one core. Give a server at leas
 
 Before a meeting is joined in a browser, Cardea counts the seats already running and checks two things: the machine is sized for one more, and what is free now holds one more seat with the reserve left over. When either fails, the join is held with a message and nothing is started:
 
-- `The meeting cannot be joined: this machine has memory for 2 meetings in a browser, and 2 are running (a seat needs 1300 MB; install setting meeting_seat_mb).`
-- `The meeting cannot be joined: 900 MB of memory is free, and a meeting in a browser needs 1300 MB with 512 MB left over (install setting meeting_seat_mb).`
+- `The meeting cannot be joined: this machine has memory for 2 meetings in a browser, and 2 are running (a seat needs 800 MB; install setting meeting_seat_mb).`
+- `The meeting cannot be joined: 900 MB of memory is free, and a meeting in a browser needs 800 MB with 512 MB left over (install setting meeting_seat_mb).`
 
 A join asked for by hand (`meetings.join` on the CLI, the API or MCP) returns that message as an error. A meeting from an invitation ends as `failed` with the reason `busy`, as it does when `max_concurrent_meetings` is reached. Once a meeting ends, its seat is free again.
 
@@ -228,7 +231,7 @@ A join asked for by hand (`meetings.join` on the CLI, the API or MCP) returns th
 `cardea doctor` has a **meeting seats** line:
 
 ```
-Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)
+Meeting seats: memory for 19 meetings in a browser, 14 fit now (12288 MB free of 16384 MB; a seat needs 800 MB)
 ```
 
 It warns when the machine has memory for no meeting in a browser, and notes when it is sized for fewer meetings than `max_concurrent_meetings` allows, since a join past that number is held.

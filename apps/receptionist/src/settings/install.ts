@@ -50,8 +50,12 @@ const CONCIERGE_ACCOUNT_EMAIL = /^[^\s@+]+@[^\s@]+\.[^\s@]+$/;
 /** Install-wide cap on simultaneous meetings across all receptionists. */
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
 
-/** Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). */
-export const INSTALL_MEETING_SEAT_MB = { default: 1300, min: 256, max: 8192 } as const;
+/**
+ * Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). A meeting on a
+ * Raspberry Pi took 515 to 638 MB; 800 leaves a quarter on top. The 1300 used before came from a Mac, whose count adds
+ * the pages Chrome's processes share once per process, and it refused meetings that small machines hold.
+ */
+export const INSTALL_MEETING_SEAT_MB = { default: 800, min: 256, max: 8192 } as const;
 
 /**
  * How many calls the phone account holds at once (PANT-4256; docs/phone.md). Every leg counts, on every receptionist.
