@@ -1,6 +1,6 @@
 name: cardea-s43-right-path
 title: "The right path for each call"
-status: planned
+status: in_progress
 ticket: PANT-4273
 target_codebase: .
 methodology: bdd

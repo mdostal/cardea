@@ -7,6 +7,7 @@ proof:
 - apps/receptionist/test/screening/talk-first.test.ts
 - apps/receptionist/test/channels/real-talk.test.ts
 - apps/receptionist/test/screening/simple-rules.test.ts
+- apps/receptionist/test/channels/wrong-guess.test.ts
 - apps/receptionist/test/channels/notices.test.ts
 - apps/receptionist/test/calls/finish.test.ts
 - apps/receptionist/test/push/missed-push.test.ts
@@ -16,8 +17,9 @@ description: |
   is told what is still missing and asks in its own words. When nobody takes the put-through, the operator is told, with
   who it was, what about and the answers in the summary. Not proven live.
 acceptance_criteria:
-- "Given a caller with a new project, when the model puts them through or books too early, then it does not happen and the model is asked for a fitting question, turn by turn and on live speech."
+- "Given a caller with a new project, when the model puts them through or books too early, then it does not happen and a question that was not asked yet is said instead without a second model call; on live speech the model is told to ask a fitting one."
 - "Given house_rules.questions_first_<kind>, then the number is 2 for a project and 0 for the rest until it is changed, also for existing receptionists, and 0 holds nothing."
-- "Given an urgent caller, family or somebody who knows the operator, one on the always-through list, one who asks again or one who will not answer, then nothing is held; nobody is held for more than their first four turns."
+- "Given a put-through the model marks as urgent, or the usual words for it, then nothing is held, and whether they may be put through at all is decided as before."
+- "Given family or somebody who knows the operator, one on the always-through list, one who asks again or one who will not answer, then nothing is held; nobody is held for more than their first four turns."
 - "Given a caller who told these things unasked, or answered them in their last call about the same thing (vouched number only), then they are not asked all of it again."
 - "Given a put-through nobody took, on any carrier or from the app, then the operator is told once, with what the caller said as a message or else as a missed call, and the summary starts with who, what about and the answers."

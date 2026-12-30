@@ -566,10 +566,7 @@ tickets:
     why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
   PANT-4295:
     kind: fix
-    why: "Every incoming call that was not put through leaves one message with the caller's own words, whoever ended it, turn by turn and on live speech; words said after recording stopped are left out. A goodbye ends a call only at the end of a turn with nothing asked, and an unclear one gets one \"Anything else?\". Proved by apps/receptionist/test/channels/left-behind.test.ts, test/channels/goodbye.test.ts and test/screening/simple-rules.test.ts; not proven live."
-  PANT-4274:
-    kind: fix
-    why: "A sentence that ties the operator to a company neither the caller nor a public text named is not said, as a whole sentence, also on live speech without a full stop; a doubtful \"we work with\" is kept. Proved by apps/receptionist/test/screening/invented-ties.test.ts, test/screening/simple-rules.test.ts and test/channels/real-talk.test.ts; not proven live."
+    why: "Every incoming call that was not put through leaves one message with the caller's own words, whoever ended it, turn by turn and on live speech; words said after recording stopped are left out. Hearing a goodbye never hangs up: the call ends after about 5 seconds of quiet, and any other word goes on with it. Proved by apps/receptionist/test/channels/left-behind.test.ts, test/channels/goodbye.test.ts, test/channels/wrong-guess.test.ts and test/screening/simple-rules.test.ts; not proven live."
   PANT-4304:
     kind: fix
     why: "An update of the shared program folder starts again only the homes that were running before it; proved by apps/receptionist/test/update/two-homes.test.ts."
