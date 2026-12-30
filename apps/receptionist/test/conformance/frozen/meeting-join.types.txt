@@ -104,7 +104,7 @@ welcomeMedia: fn<() => TextMeetingMedia>().optional(),
 
 attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
 
-speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+speak: fn<(text: string, opts?: { last?: boolean; stands?: () => boolean }) => Promise<void>>().optional(),
 
 forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
 
