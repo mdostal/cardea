@@ -14,7 +14,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(unknown.code).toBe(1);
     expect(unknown.err).toBe(
       'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
-        'recording.audio_default, recording.per_call_override, recording.announce, ' +
+        'recording.audio_default, recording.per_call_override, recording.announce, recording.wording, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed, handover.ring, handover.wait_seconds, handover.through, handover.ring_seconds, handover.unanswered, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +

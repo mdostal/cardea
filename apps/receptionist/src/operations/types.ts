@@ -22,6 +22,7 @@ import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { OwnModel } from '../core/own-model.js';
+import type { RecordingWords } from '../core/recording-words.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -687,6 +688,8 @@ export interface OperationServices
   ownModel?(home: HomePath, slug: Slug): Promise<OwnModel | undefined>;
   /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
   thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
+  /** What callers hear first on a recorded call, in the stored wording or another one (PANT-4294). Absent in a stub. */
+  recordingWords?(home: HomePath, slug: Slug, wording?: string): Promise<RecordingWords>;
   /**
    * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
    * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;

@@ -2,7 +2,8 @@
 // by the operator, are each one `recording.state` event with its reason, on a call that arrives from a
 // fake carrier at the service `cardea start` runs.
 import { afterEach, describe, expect, it } from 'vitest';
-import { RECORDING_ANNOUNCEMENT, STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
+import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
+import { SHORT_ANNOUNCEMENT } from '../../src/recording/wording.js';
 import { waitFor } from '../support/fake-carrier-net.js';
 import { SLUG } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, OTHER_SLUG, sayAll, until } from '../support/live-phone.js';
@@ -58,7 +59,7 @@ describe('recording.state in the running service (UI.59)', () => {
         .texts()
         .slice(before)
         .map((t) => t.token),
-    ).toEqual([RECORDING_ANNOUNCEMENT]);
+    ).toEqual([SHORT_ANNOUNCEMENT]);
     expect(p.h.twilio.calls('recording.start')).toHaveLength(2);
     expect((await states()).at(-1)).toEqual({ from: 'stopped', to: 'recording', reason: 'operator' });
     await sayAll(relay, ['Third thing.']);

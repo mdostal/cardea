@@ -24,6 +24,7 @@ describe('R0.15 settings: protected recording changes (B5.27)', () => {
       ['recording.audio_default', 'false'],
       ['recording.per_call_override', 'false'],
       ['recording.announce', 'false'],
+      ['recording.wording', 'short'],
     ] as const) {
       const argv = ['settings', 'set', 'studio', key, value];
       for (const attempt of [argv, [...argv, '--yes']]) {

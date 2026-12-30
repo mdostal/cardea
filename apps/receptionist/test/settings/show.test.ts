@@ -30,6 +30,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'recording.audio_default                   not chosen',
         'recording.per_call_override               true',
         'recording.announce                        true',
+        'recording.wording                         long',
         'retention.transcripts_days                keep',
         'retention.contacts_days                   keep',
         'retention.recordings_days                 keep',

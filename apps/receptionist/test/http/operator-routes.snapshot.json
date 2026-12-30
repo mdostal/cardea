@@ -315,6 +315,7 @@
   { "method": "POST", "url": "/api/v1/operations/settings.forward.set" },
   { "method": "POST", "url": "/api/v1/operations/settings.install.set" },
   { "method": "POST", "url": "/api/v1/operations/settings.install.show" },
+  { "method": "POST", "url": "/api/v1/operations/settings.recording" },
   { "method": "POST", "url": "/api/v1/operations/settings.rules.set" },
   { "method": "POST", "url": "/api/v1/operations/settings.rules.show" },
   { "method": "POST", "url": "/api/v1/operations/settings.set" },

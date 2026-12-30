@@ -282,6 +282,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.show': 'run',
   // How it thinks (PANT-3537): both models and what they cost, on the Settings and assistants' pages. Reading only.
   'settings.thinking': 'run',
+  // The first words of a recorded call in a wording, before it is asked for (PANT-4294). Reading only.
+  'settings.recording': 'run',
   'settings.set': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',
