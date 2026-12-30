@@ -347,6 +347,18 @@ export const EXAMPLES: Examples = {
     },
     untrusted: { 'calendars[0].name': text('Work', 'party'), 'calendars[1].name': text('Studio', 'party') },
   }),
+  // The work calendar's meetings are the ones it only takes notes in; everywhere else it decides (PANT-4301).
+  'meetings.stance.status': (input) => {
+    const listens = input.calendar === 'work';
+    const meeting = {
+      ...(input.id === undefined ? {} : { id: input.id }),
+      stance: listens ? 'notes' : 'auto',
+      stance_from: listens ? 'calendar' : 'receptionist',
+      answer_to_name: true,
+      answer_to_name_from: 'receptionist',
+    } as const;
+    return { data: { meeting } };
+  },
   'meetings.show': (input, context) => {
     const { rows, untrusted } = meetings(context);
     const index = Math.max(

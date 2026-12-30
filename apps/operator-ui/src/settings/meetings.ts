@@ -26,6 +26,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.ai_clients_may_join': 'true|false',
   'meetings.tools': '<comma-separated tool permissions or default>',
   'meetings.stance': 'auto|host|meeting|screen|notes',
+  'meetings.answer_to_name': 'true|false',
   'meetings.say_title': 'true|false',
   'meetings.when_not_ready': 'join|hold',
   'meetings.few_entries_ok': 'true|false',

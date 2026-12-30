@@ -415,7 +415,7 @@ export interface CallRecord extends CallSummary {
   /** When the sound ended before the call did, in ms from its start; null or absent when it did not. */
   audio_end_ms?: number | null;
   /** The stretches Cardea was out of the meeting, in ms from the start; `to_ms` null: it did not get back in. */
-  gaps: { from_ms: number; to_ms: number | null; why: 'connection' | 'restart' }[];
+  gaps: { from_ms: number; to_ms: number | null; why: 'connection' | 'restart' | 'not_heard' }[];
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -1002,6 +1002,17 @@ export interface CoverView {
   mode_from: 'role' | 'meeting';
   after_minutes: number;
   after_minutes_from: 'role' | 'meeting';
+}
+
+/** How it is in a meeting (PANT-4301), and whose choice that is. */
+export type MeetingStance = 'notes' | 'meeting' | 'host' | 'auto' | 'screen';
+export interface StanceView {
+  id?: string;
+  stance: MeetingStance;
+  /** `notes`: it was sent there just to take notes. */
+  stance_from: 'meeting' | 'calendar' | 'notes' | 'receptionist';
+  answer_to_name: boolean;
+  answer_to_name_from: 'meeting' | 'calendar' | 'receptionist';
 }
 
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
@@ -2223,6 +2234,20 @@ export interface Operations {
     output: { cover: CoverView; changed: boolean };
   };
   'meetings.cover.status': { input: { slug: string; id?: string }; output: { cover: CoverView } };
+  'meetings.stance': {
+    input: {
+      slug: string;
+      id?: string;
+      calendar?: string;
+      stance?: MeetingStance | 'unset';
+      answer_to_name?: 'on' | 'off' | 'unset';
+    };
+    output: { meeting: StanceView; changed: boolean };
+  };
+  'meetings.stance.status': {
+    input: { slug: string; id?: string; calendar?: string };
+    output: { meeting: StanceView };
+  };
   'meetings.companion': {
     input: MeetingRef & { companion: CompanionSwitch | CompanionRoom; series?: boolean };
     output: { id: string; companion: CompanionSwitch; source: CompanionSource; room: CompanionRoom; changed: boolean };

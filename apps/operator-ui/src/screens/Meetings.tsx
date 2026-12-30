@@ -20,6 +20,7 @@ import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { MeetingPage } from '../meetings/MeetingPage';
 import { MeetingSound, useSoundKept } from '../meetings/MeetingSound';
+import { MeetingStance } from '../meetings/MeetingStance';
 import { OPENED, openMeeting } from '../meetings/open';
 import { StartMeeting } from '../meetings/StartMeeting';
 import { refusal } from '../meetings/text';
@@ -231,6 +232,11 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
         sound={sound.kept !== false && sound.kept !== 'not_asked'}
       />
       <MeetingSound slug={slug} kept={sound.kept} changed={sound.read} />
+      <details className="card meeting-sound">
+        <summary>How it is in meetings</summary>
+        <MeetingStance slug={slug} of={null} label="In all its meetings" />
+        <p className="small muted">A calendar or a single meeting can have its own choice.</p>
+      </details>
       <div className="meeting-top">
         <Button variant="secondary" aria-disabled={busy} onClick={sync}>
           Read the calendar now
