@@ -22,12 +22,12 @@ export const OTHER = 'sam@example.org';
 export const START = Date.parse('2026-03-02T10:00:00.000Z');
 export const FREE: DiaryPart = { name: 'the calendar of studio (calendar.fake)', busy: [], meetings: [] };
 
-export async function rig(parts: readonly DiaryPart[] | DiaryRead | undefined = [FREE]) {
+export async function rig(parts: readonly DiaryPart[] | DiaryRead | undefined = [FREE], start = START) {
   const f = await homeWith(['studio', 'sales']);
   const store = await f.stores.get(f.slugs.studio as Slug);
   const other = await f.stores.get(f.slugs.sales as Slug);
   const salt = await ensureContactSalt(store);
-  const time = { now: START };
+  const time = { now: start };
   const reads: { from: string; to: string }[] = [];
   if (parts !== undefined)
     onCleanup(
