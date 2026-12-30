@@ -18,6 +18,7 @@ import { newOpaqueId } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { createDateCheck, type DateCheck } from './date-check.js';
 import { namesTime } from './date-marks.js';
+import { prepareDates } from './date-words.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
 import { isMail, MAIL_FAILED, mustBeRead, noteMail, readMail } from './mailboxes.js';
 import {
@@ -62,6 +63,7 @@ export interface GateDeps {
 
 /** The one rule for what a setting sends (D181): whether the date is right is then a person's to say, reasons or not. */
 export const NAMES_TIME = 'Not sent by itself. It names a day or time, so it waits for your yes.';
+const CHANGED_THERE = 'The mail you changed in your mailbox and approved has left.';
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
 /** The looks after that search, the last one just before the service is called, take it when it is not older than this. */
 const SAME_LOOK_MS = 30_000;
@@ -161,6 +163,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     sendId: string,
     maxAgeMs: number,
     dates: DateCheck,
+    unasked?: Set<string>,
   ): Promise<string> {
     const basis: Basis | undefined =
       message.replyId === undefined
@@ -205,6 +208,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
             throw new StoppedError(
               `Not sent: ${lower(text)} ${inMailbox ? 'Change it in your mailbox, or send it from there yourself.' : readIt(message.purpose)}`,
             );
+          if (inMailbox) unasked?.add(text);
         }
       // A yes covers what could not be read only where that was said to whoever gave it.
       const unsaid = basis.held === undefined ? undefined : mail.gaps.find((gap) => !seen.names(gap.name));
@@ -286,6 +290,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       throw new StoppedError(UNREADABLE('the message this answers'));
 
     const { outgoing } = install();
+    if (checked) await prepareDates();
     await noteAddress(message);
     const { ids, persons } = await people(message.to, !checked);
     const maxAgeMs = message.automatic ? BY_ITSELF_MS : SAME_LOOK_MS;
@@ -326,11 +331,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     if (taken === 'busy') throw new StoppedError(TAKEN);
     if (taken === 'done') throw new StoppedError('Not sent: this answer went out already.');
 
+    /** What a yes in the mailbox could not have been shown: said once the message is out. */
+    const unasked = new Set<string>();
     let handed = false;
     const free = () => outgoing.release(sendId).catch((error) => warn(error, 'a claimed send could not be freed'));
     let value: T;
     try {
-      const before = checked ? await judge(message, persons, sendId, maxAgeMs, dates) : '';
+      const before = checked ? await judge(message, persons, sendId, maxAgeMs, dates, unasked) : '';
       const permit = mintPermit({
         thread: message.thread,
         text: message.text,
@@ -359,6 +366,10 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       throw unknown;
     }
     await note(message, sendId, ids, 'sent', mailId(message, value));
+    if (unasked.size > 0)
+      await Promise.resolve(deps.tell?.(`${CHANGED_THERE} ${[...unasked].join(' ')}`)).catch((error) =>
+        warn(error, 'the operator could not be told what was not checked'),
+      );
     return value;
   }
 

@@ -93,6 +93,7 @@ const CHANGE = new RegExp(
     "\\b(?:i am|i'm|we are|we're) (?:ill|sick|unwell)\\b",
     '\\b(?:something|a thing) (?:has )?(?:come|came) up\\b',
     '\\bno longer\\b',
+    '\\b(?:hours?|minutes?|mins?|days?|weeks?|a (?:bit|little)) (?:later|earlier|sooner)\\b',
     '\\bnot (?:happening|taking place|going ahead)\\b',
     `\\bforget (?:it|(?:our|the) ${MEETING_NOUN})\\b`,
   ].join('|'),

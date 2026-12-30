@@ -27,7 +27,8 @@ const ERRAND =
 const VISIT =
   /\b(?:arriv\w*|expect\w*|need(?:s|ed)? you|deliver(?:y|ies)|check(?:s|ing|ed)?[- ]in|ready for|(?:please|you|to) (?:be|get) ready|you(?:'ll| will| should| must) (?:\w+ )?be ready)\b/i;
 /** What is sent arrives as well, and nobody has to be there. */
-const SENT = /\b(?:parcel|package|packet|letter|order|invoice|quote|contract|form|paper|papers|documents?|mail|link)\b/i;
+const SENT =
+  /\b(?:parcel|package|packet|letter|order|invoice|quote|contract|form|paper|papers|documents?|mail|link)\b/i;
 const YOU_GET =
   /\b(?:you(?:'ll| will)|will) (?:have|get|receive) (?:it|them|that|this|the|your|everything)\b|\bpick (?:it|them|that) up\b/i;
 /** "Friday is wide open", "we are open Friday, what time suits you?": that day is offered. */
@@ -153,6 +154,8 @@ function useOf(at: Around, { said, day, near, clock, one }: Placed, today: Day):
     return 'was';
   if (one && OPEN.test(clause) && !HOURS.test(sentence) && OFFERS.test(sentence)) return 'meeting';
   if (settles) return 'meeting';
+  // "The gate closes at 10 PM."
+  if (clock && day === undefined && /\b(?:clos|open)(?:es?|s|ing)\b/i.test(clause)) return 'errand';
   const meets = MEETING.test(clause);
   if (VISIT.test(clause) && (clock || !SENT.test(clause))) return 'visit';
   if (!meets && (ERRAND.test(before) || YOU_GET.test(before)) && beside(before, said))

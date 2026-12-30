@@ -71,7 +71,11 @@ export async function rig(parts: readonly DiaryPart[] | DiaryRead | undefined = 
       tell: () => {},
       calendarWaitMs: waitMs,
     }).send(message, async (permit) => {
-      await handOver(permit, { thread: 'D1', text: message.text, ...(message.to.emails ? { recipients: [MAIL] } : {}) });
+      await handOver(permit, {
+        thread: 'D1',
+        text: message.text,
+        ...(message.to.emails ? { recipients: [MAIL] } : {}),
+      });
       left.push(message.text);
     });
   };

@@ -352,38 +352,57 @@ const OTHERS = new Set(
   ),
 );
 
-/** How the languages other than English write weekdays, months, "tomorrow" and "next week". */
-const foreignNames: () => { words: ReadonlySet<string>; phrases: readonly string[] } = (() => {
-  let made: { words: ReadonlySet<string>; phrases: readonly string[] } | undefined;
-  return () => {
-    if (made) return made;
-    const words = new Set<string>();
-    const phrases = new Set<string>();
-    const english = new Set([...WEEKDAYS, ...MONTHS, 'sun', 'mars', 'mart', 'set', 'mai', 'today', 'now']);
-    const add = (name: string) => {
-      const plain = name.toLowerCase().trim();
-      if (plain.length < 4 || english.has(plain) || /\d/.test(plain)) return;
-      if (/\s/.test(plain)) phrases.add(plain);
-      else words.add(plain);
-    };
-    for (const locale of 'de fr es it pt nl sv da nb fi pl cs sk sl hr ro hu tr et lv lt ca id vi'.split(' ')) {
-      const day = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
-      const month = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
-      const inDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
-      for (let n = 0; n < 12; n++) {
-        const at = new Date(Date.UTC(2026, n, 1 + n));
-        if (n < 7) add(day.format(at));
-        add(month.format(at));
-        add(inDate.formatToParts(at).find(({ type }) => type === 'month')?.value ?? '');
-      }
-      const near = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-      for (const n of [-2, -1, 0, 1, 2]) add(near.format(n, 'day'));
-      for (const n of [0, 1]) add(near.format(n, 'week'));
-    }
-    made = { words, phrases: [...phrases] };
-    return made;
+/** How the languages other than English write weekdays, months, "tomorrow" and "next week"; one language at a time. */
+const FOREIGN = { words: new Set<string>(), phrases: new Set<string>() };
+const LOCALES = 'de fr es it pt nl sv da nb fi pl cs sk sl hr ro hu tr et lv lt ca id vi'.split(' ');
+const NOT_FOREIGN = new Set([...WEEKDAYS, ...MONTHS, 'sun', 'mars', 'mart', 'set', 'mai', 'today', 'now']);
+function addLanguage(): void {
+  const locale = LOCALES.pop();
+  if (locale === undefined) return;
+  const add = (name: string) => {
+    const plain = name.toLowerCase().trim();
+    if (plain.length < 4 || NOT_FOREIGN.has(plain) || /\d/.test(plain)) return;
+    (/\s/.test(plain) ? FOREIGN.phrases : FOREIGN.words).add(plain);
   };
-})();
+  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
+  const month = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+  const inDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  for (let n = 0; n < 12; n++) {
+    const at = new Date(Date.UTC(2026, n, 1 + n));
+    if (n < 7) add(day.format(at));
+    add(month.format(at));
+    add(inDate.formatToParts(at).find(({ type }) => type === 'month')?.value ?? '');
+  }
+  const near = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  for (const n of [-2, -1, 0, 1, 2]) add(near.format(n, 'day'));
+  for (const n of [0, 1]) add(near.format(n, 'week'));
+}
+const foreignNames = (): { words: ReadonlySet<string>; phrases: readonly string[] } => {
+  while (LOCALES.length > 0) addLanguage();
+  return { words: FOREIGN.words, phrases: [...FOREIGN.phrases] };
+};
+
+/** Read once before anything is waiting: the first reading of a process costs ten times a later one. */
+const SAMPLES = [
+  'Tuesday 10 March at 2 PM works for us, or Wednesday next week.',
+  'The 11th from 2 to 3 PM, 2026-03-11 at 14:00, half past two, 11/3 or 14/3.',
+  'Monday to Friday, 9 AM - 5 PM ET. In two days, tomorrow morning at four, not in May.',
+];
+let warm: Promise<void> | undefined;
+/** Gets the reader ready in short steps, with the calls and other work of this process in between. */
+export function prepareDates(): Promise<void> {
+  const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+  warm ??= (async () => {
+    for (; LOCALES.length > 0; await turn()) addLanguage();
+    for (const sample of [...SAMPLES, SAMPLES.join(' ').repeat(4)])
+      for (const zone of ['UTC', 'America/Chicago']) {
+        await turn();
+        readDates(sample, Date.UTC(2026, 2, 2, 15), zone);
+      }
+    await turn();
+  })();
+  return warm;
+}
 
 /** Whether a text is in a language other than English, as far as its letters and small words say. */
 export function isForeign(text: string): boolean {
@@ -925,15 +944,18 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   each(/\b(noon|midday|midnight)\b/gi, (m) =>
     addTime(m, m.index, { at: /midnight/i.test(m[0]) ? 0 : 720 }, undefined, false),
   );
-  each(/\b(?:(?:early|late|mid)[\s-]+)?(morning|afternoon|evening)s?\b|\b(?:(before|after)\s+)?lunch(?:\s?time)?\b/gi, (m) => {
-    const near = days.some(
-      (d) => !d.each && (Math.abs(m.index - d.end) <= 8 || Math.abs(d.index - (m.index + m[0].length)) <= 8),
-    );
-    const [from, to] = NAMED_PARTS[(m[1] ?? `${m[2] ?? ''}lunch`).toLowerCase()] ?? [0, 1440];
-    // Without a day beside it ("morning or afternoon?") there is nothing it could be wrong about.
-    if (near) times.push({ index: m.index, end: m.index + m[0].length, said: m[0], clock: { from, to } });
-    return true;
-  });
+  each(
+    /\b(?:(?:early|late|mid)[\s-]+)?(morning|afternoon|evening)s?\b|\b(?:(before|after)\s+)?lunch(?:\s?time)?\b/gi,
+    (m) => {
+      const near = days.some(
+        (d) => !d.each && (Math.abs(m.index - d.end) <= 8 || Math.abs(d.index - (m.index + m[0].length)) <= 8),
+      );
+      const [from, to] = NAMED_PARTS[(m[1] ?? `${m[2] ?? ''}lunch`).toLowerCase()] ?? [0, 1440];
+      // Without a day beside it ("morning or afternoon?") there is nothing it could be wrong about.
+      if (near) times.push({ index: m.index, end: m.index + m[0].length, said: m[0], clock: { from, to } });
+      return true;
+    },
+  );
 
   // "All times are Eastern Time", "in Central Time: Tuesday at 2 PM": said once, for every time without one of its own.
   const bare = times.filter(({ clock }) => clock.zone === undefined);
@@ -1072,7 +1094,7 @@ function together(text: string, days: DayFound[], times: TimeFound[]): Mention[]
     const more =
       (own !== undefined &&
         /^\s*(?:,|or|and|&|\/)+\s*(?:at\s+)?$/i.test(text.slice(own.end, time.index)) &&
-        (nextTo === undefined || /,/.test(toNext))) ||
+        (nextTo === undefined || /[,\n]/.test(toNext) || /[ap]m\.\s*$/i.test(text.slice(time.index, time.end)))) ||
       (nextTo === undefined &&
         /\n[ \t]*[-\u2022\u00b7+]?[ \t]*$/.test(text.slice(Math.max(0, time.index - 12), time.index)))
         ? before

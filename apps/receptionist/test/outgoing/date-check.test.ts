@@ -130,6 +130,15 @@ describe('a long thread', () => {
 });
 
 describe('the calendars', () => {
+  it.each([
+    ['Tuesday 10 March between 1 and 3 PM works.', /you are busy for a part of it, 2:00 PM CDT to 3:00 PM CDT\./],
+    ['Tuesday 10 March between 2 and 3 PM works.', /you are busy then\./],
+  ])('%s: says which part is taken', async (text, reason) => {
+    const r = await rig([{ ...FREE, busy: [{ start: '2026-03-10T19:00:00.000Z', end: '2026-03-10T20:00:00.000Z' }] }]);
+    await r.heard('When?');
+    expect(await r.why(text)).toMatch(reason);
+  });
+
   it('one that does not answer is named, and nothing with a date leaves', async () => {
     const r = await rig([FREE, { name: 'the calendar of sales (calendar.fake)' }]);
     await r.heard('When?');

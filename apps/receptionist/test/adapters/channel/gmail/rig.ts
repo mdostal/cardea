@@ -64,7 +64,14 @@ export async function mailRig(
       resolveContact: (id) => id,
       audience: () => rig.audience.now,
       stayOut: (person, thread) => stayOut(rig.store, channelId, thread, person, async () => tool),
-      gate: gateOf(createGate(rig.store, { salt, now: () => rig.time.clock.now() }), channelId),
+      gate: gateOf(
+        createGate(rig.store, {
+          salt,
+          now: () => rig.time.clock.now(),
+          ...(opts.tell === undefined ? {} : { tell: opts.tell }),
+        }),
+        channelId,
+      ),
       record: channelRecord(rig.store, salt, channelId),
       mailbox: mailboxReplies(rig.store, channelId, 7),
       threads: threadOwners(rig.store, channelId),

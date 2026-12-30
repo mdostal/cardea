@@ -16,7 +16,7 @@ import {
   TOO_FAR,
   talkedAbout,
 } from './date-judge.js';
-import { type Day, instantOf } from './date-words.js';
+import { type Day, instantOf, prepareDates } from './date-words.js';
 import { DIARY_DAYS, type Diary, readDiary } from './diary.js';
 import type { InstallFile, Person } from './person.js';
 
@@ -30,7 +30,8 @@ const PREVIEW = 300;
 const NEWEST = 10;
 
 /** No longer at a stretch than this, beside the one line that is being read: live calls share this process. */
-const TURN_MS = 10;
+const TURN_MS = 5;
+const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 /** So many characters of a conversation are read for one send, the newest first; what lies beyond counts as not read. */
 const WORK_MAX = 400_000;
 /** A date costs as much as so many characters. */
@@ -112,6 +113,7 @@ export async function readLines(
   zone: string,
   known: Map<string, LineRead> = new Map(),
 ): Promise<SaidLine[]> {
+  await prepareDates();
   const done: SaidLine[] = [];
   let began = performance.now();
   let work = 0;
@@ -125,7 +127,7 @@ export async function readLines(
     let read = known.get(key);
     if (read === undefined) {
       if (performance.now() - began > TURN_MS) {
-        await new Promise((resolve) => setImmediate(resolve));
+        await turn();
         began = performance.now();
       }
       read = work > WORK_MAX ? TOO_LONG : readLine(line, zone);
@@ -134,6 +136,7 @@ export async function readLines(
     work += read.dates * DATE_WORK;
     done.push({ ...line, read });
   }
+  await turn();
   return done.reverse();
 }
 
@@ -194,6 +197,7 @@ export function createDateCheck(body: string, deps: DateCheckDeps): DateCheck {
     async look(files, persons, emails, now) {
       const [own] = files;
       if (own === undefined) return [];
+      await prepareDates();
       const zone = bookingOf((await readSettings(own.db)).document).time_zone;
       const read = datesOf(text, now, zone);
       const people = [];
@@ -201,8 +205,11 @@ export function createDateCheck(body: string, deps: DateCheckDeps): DateCheck {
       for (const person of persons) {
         const ids = JSON.stringify([...person.maybe]);
         const their = new Set([...emails, ...person.emails].map((one) => one.toLowerCase()));
-        const lines = await readLines(await linesOf(files, ids), zone, known);
+        const kept = await linesOf(files, ids);
+        await turn();
+        const lines = await readLines(kept, zone, known);
         const { booked, taken } = await bookingsOf(files, ids, their, now);
+        await turn();
         const day = openDays(talkedAbout(lines, booked, now, zone));
         if (day !== undefined) open.add(day);
         people.push({ lines, booked, taken, emails: their });
@@ -216,6 +223,7 @@ export function createDateCheck(body: string, deps: DateCheckDeps): DateCheck {
           asked = { from: days.from, to, answer: calendarsOf(files, days.from, to, zone) };
       }
       const answered = (await asked?.answer) ?? NOT_ASKED;
+      await turn();
       const found = people.flatMap((one) => judgeDates({ text, now, zone, ...one, diary: answered }, read));
       if (days !== undefined && days.to - days.from > DIARY_DAYS) found.push(finding('gap', TOO_FAR));
       return found.filter((one, n) => found.findIndex(({ name }) => name === one.name) === n);

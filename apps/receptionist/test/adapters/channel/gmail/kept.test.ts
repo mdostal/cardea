@@ -289,3 +289,14 @@ it.each([
     expect(about()).toHaveLength(1);
   },
 );
+
+it('a draft changed in the mailbox to name a day leaves on a yes, and the operator is told that no calendar was asked', async () => {
+  const r = await rig('approve_before_send', false);
+  // The day is far ahead of the clock of this rig and fits its weekday.
+  r.fake.edited = { text: 'See you Tuesday 6 January 2026 at 2 PM.' };
+  expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
+  expect(r.fake.sent).toHaveLength(1);
+  expect(r.told).toEqual([
+    expect.stringMatching(/^The mail you changed in your mailbox.*has left\..*none is connected/),
+  ]);
+});

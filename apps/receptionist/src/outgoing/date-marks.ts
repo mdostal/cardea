@@ -21,8 +21,8 @@ const SURELY_NOT: readonly RegExp[] = [
   /(?<![\d./:-])\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b(?![./:-]?\d)/g,
   // The number of an order or a room, never one that is written like a date or a clock.
   /\b(?:order|invoice|ticket|room|suite|floor|page|section|chapter|version)\s+(?:no\.?\s*|number\s+|#\s?)?\d+\b(?!\s*(?:[./:-]\s*\d|[ap]\.?\s?m\b|h\b|o'?\s?clock|(?:st|nd|rd|th)\b|(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)))/gi,
-  /[$€£]\s?\d[\d,]*(?:\.\d{2})?(?!\d)/g,
-  /(?<![\d./:-])\b\d[\d,]*(?:\.\d{2})?\s?(?:€|£|euros?\b|dollars?\b|pounds?\b|USD\b|EUR\b|GBP\b)/g,
+  /[$€£]\s?\d[\d,]{0,12}(?:\.\d{2})?(?!\d)/g,
+  /(?<![\d./:-])\b\d[\d,]{0,12}(?:\.\d{2})?\s?(?:€|£|euros?\b|dollars?\b|pounds?\b|USD\b|EUR\b|GBP\b)/g,
   /\b24\s?\/\s?7\b/g,
   // How long something takes, unless it says when: "in 20 minutes", "an hour later".
   new RegExp(
@@ -79,6 +79,9 @@ const MARKS: readonly RegExp[] = [
   /\b(?:christmas|xmas|easter|new year'?s?|thanksgiving|hall?oween|valentine'?s?|labou?r day|memorial day|boxing day|independence day|ramadan|eid|hanukkah|diwali|passover)\b/i,
 ];
 
+/** A long run of blanks makes some of the patterns slow, and says nothing. */
+const narrow = (blanks: string) => (blanks.includes('\n') ? '\n' : ' ');
+
 /** Whether a day or a time stands in it, in whatever language, or may stand in it. */
 export function namesTime(text: string): boolean {
   if (text.length > TEXT_MAX) return true;
@@ -86,13 +89,13 @@ export function namesTime(text: string): boolean {
     .normalize('NFKC')
     // Word by word: one pattern for an address takes minutes over a long row of "a@a@a@".
     .replace(/\S+/g, (word) => (/^[^@]+@[^@]+\.[a-z]{2,}\W*$/i.test(word) ? ' ' : word))
-    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\s+/g, narrow)
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/[\u2018\u2019\u02bc]/g, "'")
     // Bold and underlined words, and signs nobody sees.
     .replace(/[*_~`\u00ad\u200b-\u200f\u2060\ufeff]/g, '')
     // A link says a day only where it is written like one.
     .replace(/(?:https?:\/\/|www\.)\S+/gi, (link) => (/\d[-/.:_T]\d/.test(link) ? link : ' '));
-  for (const pattern of SURELY_NOT) left = left.replace(pattern, ' ');
+  for (const pattern of SURELY_NOT) left = left.replace(pattern, ' ').replace(/\s+/g, narrow);
   return MARKS.some((mark) => mark.test(left)) || foreignDate(left);
 }
