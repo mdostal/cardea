@@ -5,7 +5,8 @@
 // The first home's target owns the folder: the lock, the journal, the build, the swap and putting the old code back
 // are its alone. Each home has its own service and databases: stop, the copy, the migration, start, the health
 // check and putting its databases back run for every home, so a rollback brings all of them back. A step that
-// fails names the home it failed for.
+// fails names the home it failed for. A home that was switched off stays off (PANT-4304): an update must not start
+// the old copy of an install that moved away, which would take its phone number back.
 import type { UpdateTarget } from './target.js';
 
 /** One home of the group: its path, for messages, and the steps of its own service and databases. */
@@ -96,6 +97,7 @@ export function groupTarget(first: GroupHome, others: readonly GroupHome[]): Upd
       for (const one of all) if (!(await one.target.answers())) return false;
       return true;
     },
+    leftOff: async () => (await forEach(async (target) => (await target.leftOff?.()) ?? [])).flat(),
     async restoreCode() {
       await forEach((target) => target.restoreCode());
     },

@@ -57,7 +57,10 @@ function twoHomes() {
   const db = (home: string) => readFileSync(join(home, 'instance.db'), 'utf8').trim();
   const events = () =>
     existsSync(join(base, 'events')) ? readFileSync(join(base, 'events'), 'utf8').trim().split('\n') : [];
-  const state = { failSecond: false };
+  const state = { failSecond: false, failFirst: false };
+  /** Whether the second home's service runs; a person may have switched it off. */
+  const running = join(base, 'acme-runs');
+  writeFileSync(running, '');
   const target = (home: string, tag: string, ownsCode: boolean, healthy: () => boolean) =>
     shellTarget({
       shell: localShell(),
@@ -67,14 +70,15 @@ function twoHomes() {
       ownsCode,
       build: '[ -f app.new/VERSION ]',
       migrate: 'sh app/migrate.sh "$h"',
-      stop: `echo "stop ${tag}" >> "$b/events"`,
-      start: `echo "start ${tag} $(cat app/VERSION)" >> "$b/events"`,
+      stop: `echo "stop ${tag}" >> "$b/events"${ownsCode ? '' : '; rm -f acme-runs'}`,
+      start: `echo "start ${tag} $(cat app/VERSION)" >> "$b/events"${ownsCode ? '' : '; : > acme-runs'}`,
+      ...(ownsCode ? {} : { runs: '[ -f acme-runs ]' }),
       healthy: async () => healthy(),
     });
-  const group = groupTarget({ home: first, target: target(first, 'first', true, () => true) }, [
+  const group = groupTarget({ home: first, target: target(first, 'first', true, () => !(state.failFirst && version() !== '1.0.0')) }, [
     { home: second, target: target(second, 'acme', false, () => !(state.failSecond && version() !== '1.0.0')) },
   ]);
-  return { base, first, second, version, db, events, state, group };
+  return { base, first, second, version, db, events, state, running, group };
 }
 
 describe('an update of a program folder two homes run', () => {
@@ -119,6 +123,56 @@ describe('an update of a program folder two homes run', () => {
     expect(homes.db(homes.first)).toBe('schema 1');
     expect(homes.db(homes.second)).toBe('schema 1');
     expect(homes.events().slice(-2)).toEqual(['start first 1.0.0', 'start acme 1.0.0']);
+  });
+});
+
+describe('a home that was switched off before the update (PANT-4304)', () => {
+  const run = async (homes: ReturnType<typeof twoHomes>) => {
+    const releases = tmp('cardea-releases-');
+    publish(releases, '1.1.0');
+    return applyUpdate({
+      current: homes.version(),
+      source: folderSource(releases),
+      keys: [trusted.publicKey],
+      target: homes.group,
+      quiet: async () => ({ quiet: true }),
+    });
+  };
+
+  it('gets its databases migrated and is not started', async () => {
+    const homes = twoHomes();
+    rmSync(homes.running);
+    const result = await run(homes);
+    expect(result.outcome).toBe('updated');
+    expect(homes.db(homes.second)).toBe('schema 2');
+    expect(homes.events()).toEqual(['stop first', 'stop acme', 'start first 1.1.0']);
+    expect(existsSync(homes.running)).toBe(false);
+    expect(result.lines.join('\n')).toContain(`${homes.second} was switched off before the update`);
+    expect(existsSync(join(homes.base, 'update-was-acme'))).toBe(false);
+  });
+
+  it('gets its databases back after a rollback and is still not started', async () => {
+    const homes = twoHomes();
+    rmSync(homes.running);
+    homes.state.failFirst = true;
+    const result = await run(homes);
+    expect(result.outcome).toBe('rolled_back');
+    expect(homes.db(homes.second)).toBe('schema 1');
+    expect(homes.events().filter((line) => line.startsWith('start acme'))).toEqual([]);
+  });
+
+  it('is still known to have run when an update that was cut off is taken up again', async () => {
+    for (const ran of [true, false]) {
+      const homes = twoHomes();
+      if (!ran) rmSync(homes.running);
+      // Cut off right after the copy: every service is stopped, the journal says it did not end.
+      await homes.group.writeJournal(JSON.stringify({ from: '1.0.0', to: '1.1.0', state: 'running' }));
+      await homes.group.stop();
+      await homes.group.backupData();
+      const result = await run(homes);
+      expect(result.outcome).toBe('rolled_back');
+      expect(existsSync(homes.running)).toBe(ran);
+    }
   });
 });
 
