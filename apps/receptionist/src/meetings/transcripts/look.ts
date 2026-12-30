@@ -5,7 +5,7 @@
 import type { MeetingTranscripts, TranscriptAnswer } from '../../contracts/meeting-transcript.js';
 import type { ReceptionistStore } from '../../store/receptionist-store.js';
 import { createMeetingStore, type MeetingReason, type StoredMeeting } from '../store.js';
-import { objectionTo, objectTo } from '../way-claims.js';
+import { objectionTo, objectionToTwin, objectTo } from '../way-claims.js';
 import {
   dueTranscripts,
   forgetLateLinks,
@@ -82,6 +82,14 @@ async function ask(
   }
 }
 
+/** Somebody's no to this meeting, or to another entry for the same room at that time: then it is one to this one too. */
+async function refused(store: ReceptionistStore, id: string, deps: LookDeps): Promise<boolean> {
+  if ((await objectionTo(store, id)) !== undefined) return true;
+  const twin = await objectionToTwin(store, id);
+  if (twin !== undefined) await objectTo(store, id, twin, deps.now());
+  return twin !== undefined;
+}
+
 async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: LookDeps): Promise<void> {
   const id = row.meeting_id;
   const now = deps.now();
@@ -122,7 +130,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     for (const one of opened) {
       if (deps.signal.aborted) return;
       // Somebody may have said no since the last question.
-      if ((await objectionTo(store, id)) !== undefined) return;
+      if (await refused(store, id, deps)) return;
       const answer = await ask(one, row, meeting, over, deps);
       if (deps.signal.aborted) return;
       if (answer.kind === 'found') {

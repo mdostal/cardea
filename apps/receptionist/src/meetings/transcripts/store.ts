@@ -51,19 +51,25 @@ export interface TranscriptRow {
   over_at: string | null;
   next_at: string | null;
   until: string | null;
+  /** Nothing that was said later is fetched. */
+  not_after: string | null;
   updated_at: string;
 }
 
 export const transcriptOf = (db: Pick<Store, 'get'>, meetingId: string): Promise<TranscriptRow | undefined> =>
   db.get<TranscriptRow>('select * from meeting_transcripts where meeting_id = ?', [meetingId]);
 
+/** The links that are kept no longer: a day after the meeting, whatever came of the looking. */
+const LATE = "link is not null and (until <= ?1 or (until is null and state <> 'planned' and updated_at <= ?2))";
+const dayBefore = (at: string): string => new Date(Date.parse(at) - LOOK_FOR_MS).toISOString();
+
 /** Whether anything is to be done now, so that a look costs one read. */
 export async function anythingDue(db: Pick<Store, 'get'>, at: string): Promise<boolean> {
   return (
     (await db.get(
       `select 1 from meeting_transcripts where (state = 'waiting' and (next_at is null or next_at <= ?1))
-         or (link is not null and until is not null and until <= ?1) limit 1`,
-      [at],
+         or (${LATE}) limit 1`,
+      [at, dayBefore(at)],
     )) !== undefined
   );
 }
@@ -77,7 +83,12 @@ export const dueTranscripts = (db: Pick<Store, 'all'>, at: string): Promise<Tran
 
 /** A link is kept only while it may still be needed. */
 export const forgetLateLinks = (db: Store, at: string) =>
-  db.run('update meeting_transcripts set link = null where link is not null and until <= ?', [at]);
+  db.run(
+    `update meeting_transcripts set link = null, next_at = null,
+         reason = case state when 'waiting' then 'not_in_time' else reason end,
+         state = case state when 'waiting' then 'not_there' else state end where ${LATE}`,
+    [at, dayBefore(at)],
+  );
 
 /** The turn of one look: true for the one that wrote it, so two of them never ask for the same meeting at once. */
 export async function takeTurn(db: Store, row: TranscriptRow, now: number, nextAt: number): Promise<boolean> {
@@ -100,7 +111,8 @@ export const settle = (
     | { state: 'own_words'; until: number },
 ) =>
   db.run(
-    `update meeting_transcripts set state = ?, reason = ?, next_at = ?, until = coalesce(?, until), updated_at = ?
+    `update meeting_transcripts set state = ?, reason = ?, next_at = ?, until = coalesce(?, until), updated_at = ?,
+         link = case when ?2 = 'off' then null else link end
        where meeting_id = ? and state = 'waiting'`,
     [
       to.state,
@@ -130,8 +142,12 @@ export async function lacks(db: Pick<Store, 'get' | 'all'>, meetingId: string): 
   );
   if (open !== undefined) return { kind: 'not_yet' };
   // Stopped and started again, the call reads as recorded; the time between is still nobody's to bring in.
-  const stopped = await db.get('select 1 from meeting_transcripts where meeting_id = ? and stopped = 1', [meetingId]);
-  if (stopped !== undefined) return { kind: 'off' };
+  const row = await db.get<{ stopped: number; not_after: string | null }>(
+    'select stopped, not_after from meeting_transcripts where meeting_id = ?',
+    [meetingId],
+  );
+  if (Number(row?.stopped) === 1) return { kind: 'off' };
+  const notAfter = row?.not_after == null ? Number.POSITIVE_INFINITY : Date.parse(row.not_after);
   const calls = await db.all<{ id: string; started_at: string; recording_state: string; words: number }>(
     `select c.id, c.started_at, c.recording_state,
             exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party' and t.source is null) as words
@@ -149,6 +165,7 @@ export async function lacks(db: Pick<Store, 'get' | 'all'>, meetingId: string): 
     );
     const startedAt = Date.parse(call.started_at);
     for (const { from_ms, to_ms } of rows) {
+      if (startedAt + from_ms >= notAfter) continue;
       // Heard again in another conversation of the same meeting (a recording on this computer): it ends there.
       const next = heard
         .map((other) => Date.parse(other.started_at) - startedAt)
@@ -242,7 +259,9 @@ export async function keepTranscripts(
     const fresh = [...new Map(found.map((one) => [one.id, one])).values()].filter(({ id }) => !known.has(id));
     const at = new Date(now).toISOString();
     // A meeting that ran past its plan, or one joined by hand before it: whatever was said until now is of it.
-    const lines = cleanLines(fresh, Date.parse(meeting.starts_at) - EARLY_MS, now);
+    // Taken out by the operator, or gone when it was told to be: nothing from after that.
+    const last = row.not_after === null ? now : Math.min(now, Date.parse(row.not_after));
+    const lines = cleanLines(fresh, Date.parse(meeting.starts_at) - EARLY_MS, last);
     const [first] = lines;
     const lastLine = lines.at(-1);
     if (first === undefined || lastLine === undefined) return 'empty';

@@ -6,8 +6,10 @@
 // Title, organiser and event uid are text from outside: stored as text, never interpreted here.
 import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform, PolicyReason } from '../contracts/meeting.js';
 import { newOpaqueId } from '../log/audit.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import type { PolicyDay, PolicyDecision } from './policy.js';
+import { roomKeys } from './rooms.js';
 import { isWithdrawn } from './sent-for.js';
 import type { MeetingStorePort } from './store-port.js';
 
@@ -284,8 +286,14 @@ async function appendState(tx: Store, id: string, state: MeetingStoreState, reas
   if (!KEEPS_TARGET.includes(state)) await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
 }
 
-async function writeTarget(tx: Store, id: string, { link, dialIn }: MeetingTarget): Promise<void> {
+async function writeTarget(
+  tx: Store,
+  id: string,
+  { platform, target }: { platform: MeetingPlatform; target: MeetingTarget },
+): Promise<void> {
+  const { link, dialIn } = target;
   await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
+  await tx.run('delete from meeting_rooms where meeting_id = ?', [id]);
   if (link === undefined && dialIn === undefined) return;
   await tx.run('insert into meeting_targets (meeting_id, link, e164, digits) values (?, ?, ?, ?)', [
     id,
@@ -293,6 +301,8 @@ async function writeTarget(tx: Store, id: string, { link, dialIn }: MeetingTarge
     dialIn?.e164 ?? null,
     dialIn?.digits ?? null,
   ]);
+  for (const room of roomKeys(await ensureContactSalt(tx), platform, target))
+    await tx.run('insert into meeting_rooms (meeting_id, room) values (?, ?)', [id, room]);
 }
 
 async function readTarget(db: Store, id: string): Promise<MeetingTarget | undefined> {
@@ -393,7 +403,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [id, next.origin, next.eventUid, next.originalStart, state, decision.reason, at, ...facts],
           );
-          await writeTarget(tx, id, next.target);
+          await writeTarget(tx, id, next);
           await appendState(tx, id, state, decision.reason, at);
           await within?.(tx, id);
           return { id, state };
@@ -427,7 +437,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         // Asked and answered for another time, or another call (PANT-4256): both are asked anew.
         if (changed) await tx.run('delete from meeting_phone where meeting_id = ?', [id]);
         if (!changed && stands && decided !== 'cancelled') return { id, state };
-        await writeTarget(tx, id, next.target);
+        await writeTarget(tx, id, next);
         if (decided !== state) await moveIn(tx, id, decided, { reason: decision.reason, at });
         else if (known.reason !== decision.reason) {
           await tx.run('update meetings set reason = ? where id = ?', [decision.reason, id]);

@@ -1,6 +1,5 @@
 // PANT-4311 (s45-order): each meeting service has its own order of the ways in. What the operator reads and changes, and
 // what a real install then does with it: the whole service over scripted joiners. Invented links only.
-import { hostname } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RECOMMENDED_ORDERS } from '../../src/settings/schema.js';
 import { readSettings } from '../../src/settings/service.js';
@@ -210,18 +209,12 @@ describe('the order of the ways into the meetings of each service (PANT-4311)', 
         return leave.apply(joiner, given);
       };
     }
-    // A service was killed in the meeting: its row and its claim are still there, and its process is not.
+    // A service was killed in the meeting some time ago: its row is still there.
     const id = await home.hold({ startsAt: new Date(Date.now() - 5 * 60_000).toISOString(), target: { link: LINK } });
-    await home.withStore(async (meetings, store) => {
+    await home.withStore(async (meetings) => {
       await meetings.move(id, 'scheduled', { reason: 'operator' });
       await meetings.move(id, 'joining', { joinerId: LINK_JOINER });
       await meetings.move(id, 'in_meeting', { joinerId: LINK_JOINER });
-      await store.run("insert into meeting_way_live values (?, 'browser', 'killed', ?, ?, ?)", [
-        id,
-        hostname(),
-        2 ** 30,
-        new Date().toISOString(),
-      ]);
     });
     home.link.script(FAILED);
     const live = await open();

@@ -1,8 +1,8 @@
 -- PANT-4311 (s45-order): a meeting has several ways in, tried in order and never two at once. `meeting_objections` is a
 -- person's no, kept with the meeting for as long as the meeting is: after it no way goes in, nothing is captured and no
 -- transcript is fetched, also not after a restart. It is written by the triggers below, in the write that stores what
--- happened, so a service that is killed right after still knows. `meeting_way_live` is the way that is live now and who
--- holds it: written before it starts, renewed while it runs, and taken over only from a holder that is gone.
+-- happened, so a service that is killed right after still knows. The way that is live now is in the registry
+-- (0044), for the whole install.
 -- `meeting_way_tries` is what came of each way, closed words only. Deleting the meeting deletes all of it.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table meeting_objections (
@@ -11,14 +11,18 @@ create table meeting_objections (
   at text not null
 ) strict;
 
-create table meeting_way_live (
-  meeting_id text primary key references meetings (id) on delete cascade,
-  way text not null,
-  holder text not null,
-  host text not null,
-  pid integer not null,
-  seen_at text not null
-) strict;
+-- Which room a meeting is in, as a keyed hash (rooms.ts), so that two entries for one room are known as such when their
+-- links are gone already. It outlives the link and goes with the meeting.
+create table meeting_rooms (
+  meeting_id text not null references meetings (id) on delete cascade,
+  room text not null,
+  primary key (meeting_id, room)
+) strict, without rowid;
+create index meeting_rooms_room on meeting_rooms (room);
+
+-- The people there were told that the sound is recorded, by whichever way in. A way that records sound after one that
+-- could not says so first, also after a restart.
+alter table meeting_runs add column told_sound integer not null default 0 check (told_sound in (0, 1));
 
 create table meeting_way_tries (
   meeting_id text not null references meetings (id) on delete cascade,

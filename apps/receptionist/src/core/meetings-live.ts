@@ -77,6 +77,7 @@ import {
   type LiveTranscript,
   noteRunLeaving,
   noteRunListened,
+  noteRunToldSound,
   type RunPurpose,
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
@@ -115,6 +116,7 @@ import { planTranscript } from '../meetings/transcripts/plan.js';
 import { goesOn, plannedEnd, type Resumed, storeUnfinished } from '../meetings/unfinished.js';
 import { heldElsewhere, holdWays, noteTry } from '../meetings/way-claims.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
+import { RENEW_MS } from '../meetings/ways-live.js';
 import type {
   ChangeBy,
   HandJoin,
@@ -379,6 +381,10 @@ interface Live {
   speakUp?: SpeakUp;
 }
 
+/** Why a receptionist did not go into a meeting that another one of the install is in. */
+const otherInsideText = (other: string | undefined, title: string | undefined): string =>
+  `I did not go into ${title === undefined ? 'a meeting' : `the meeting "${title}"`}: ${other ?? 'another receptionist'} is in it already, and two of your receptionists are never in one meeting. To send me instead, take ${other ?? 'that one'} out first and then send me there by hand.`;
+
 /** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
 /** A sign-in that is gone is mended by a person; the next way was tried meanwhile. */
 const SIGN_IN_LOST_TEXT =
@@ -416,7 +422,7 @@ interface Entering {
   notes?: boolean;
   feedback?: string;
   /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
-  again?: Pick<Resumed, 'continues' | 'silenced' | 'listened' | 'heldCall'>;
+  again?: Pick<Resumed, 'continues' | 'silenced' | 'listened' | 'heldCall' | 'toldSound'>;
   /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
   maxMinutes?: number;
 }
@@ -964,6 +970,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const researchOverride = intake === undefined ? await readMeetingResearch(store, id) : undefined;
     const research = researchFor(researchOf(document), researchOverride);
     const agenda = research.in_calls === 'off' ? [] : (invitation?.agenda ?? []);
+    let toldSound = again?.toldSound === true;
+    /** Asked before any sound is recorded: true once a line that says so was said, by whichever way in. */
+    const toldOfSound = (): boolean => {
+      if (!toldSound && behaviour.tellsSound()) {
+        toldSound = true;
+        void noteRunToldSound(store, id, new Date(clock.now()).toISOString()).catch((error: unknown) =>
+          warn(error, 'that the recording of sound was announced could not be written'),
+        );
+      }
+      return toldSound;
+    };
     const behaviour = createMeetingBehaviour({
       names,
       clock,
@@ -975,6 +992,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
+      toldOfSound: () => toldSound,
       // Written at once: killed before it has left, it does not come back after its goodbye.
       goodbye: (leaves) => noteLeaving(leaves ? 'asked_to_leave' : null),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
@@ -1011,8 +1029,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     opened.push(async () => (await conversation)?.close());
     // One way at a time, whoever starts it (PANT-4311): asked and written down before each.
-    const hold = holdWays(id, (write) => write(store));
+    const hold = holdWays(id, (write) => write(store), { lost: () => void run.leave('drain') });
     opened.push(() => hold.release());
+    let toldOfOther = false;
+    /** Another receptionist is in there: the operator hears why this one stays out. */
+    const tellOfOther = async (other: string) => {
+      if (toldOfOther) return;
+      toldOfOther = true;
+      const who = (await store.install?.listReceptionists())?.find((one) => one.id === other)?.slug;
+      const title = invitation?.title;
+      await deps.notify?.(slug, otherInsideText(who, title === undefined ? undefined : oneLine(title)));
+    };
     const noted = (tried: { way: string; came: string }) =>
       void noteTry(store, id, tried, clock.now()).catch((error: unknown) =>
         warn(error, 'what came of a way into a meeting could not be written down'),
@@ -1093,6 +1120,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                     : () => (behaviour.stance() === 'host' ? 'host' : 'meeting'),
               silent: behaviour.silent,
               unkept: behaviour.unkept,
+              toldOfSound,
               announcement: () =>
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
@@ -1288,7 +1316,15 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       ...(names.openingLine === undefined ? {} : { openingLine: names.openingLine }),
       salt,
       joiners,
-      mayEnter: (way) => hold.enter(way),
+      async mayEnter(way) {
+        const may = await hold.enter(way);
+        const other = hold.takenBy();
+        if (may === 'taken' && other !== undefined)
+          void tellOfOther(other).catch((error: unknown) =>
+            warn(error, 'the operator could not be told that another receptionist is in a meeting'),
+          );
+        return may;
+      },
       onWay: ({ joinerId: way, came }) => {
         noted({ way, came });
         if (came !== 'sign_in_required' || toldOfSignIn) return;
@@ -1936,7 +1972,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         id,
         ...(notes ? { notes } : {}),
         source: { eventUid },
-        target: { platform, ...target },
+        // Nothing of theirs is called without their yes to that (`meetings.dial_in.notes`), whatever way would be next.
+        target: {
+          platform,
+          ...(notes && !from.settings.dial_in.notes ? (({ dialIn: _never, ...rest }) => rest)(target) : target),
+        },
         ...resumed,
         expected: {
           scheduledEnd: Date.parse(meeting.endsAt),
@@ -2026,6 +2066,92 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
+  /**
+   * Picks up what an earlier run left open: its words are stored, its calls ended, and each meeting closed, or kept in
+   * `cutOff` to be walked into again. `elsewhere`: the meetings to leave alone, for another Cardea is in them.
+   */
+  const pickUp = async (slug: Slug, store: ReceptionistStore, elsewhere: ReadonlySet<string>): Promise<void> => {
+    const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+    // First the words, whatever becomes of the meeting.
+    const calls = await storeUnfinished(store, warn, localRecordingsOf(home, slug), elsewhere);
+    const { document } = await readSettings(store);
+    const settings = meetingsOf(document);
+    const rejoins = settings.rejoin_seconds > 0;
+    const stays = async (db: Store, id: string, listened: boolean) =>
+      staysFor(document, listened || (await onlyNotes(db, settings, id)));
+    const called = await calledMeetings(store);
+    await endOldCalls(slug, store, document, warn, elsewhere);
+    const again: Resumed[] = [];
+    const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(async (tx, meeting, target) => {
+      const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, stays, calls });
+      if (resumed !== undefined) again.push({ ...resumed, heldCall: called.has(meeting.id) });
+      return resumed !== undefined;
+    }, elsewhere);
+    if (lost.length === 0 && again.length === 0) return;
+    const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
+    // The way that was live is out before any goes in again, whichever is first in the order now (PANT-4311).
+    const goesBack: Resumed[] = [];
+    for (const one of again) {
+      const { id, joinerId } = one.meeting;
+      const used = deps.kinds(joinerId ?? '') === 'dial_in' ? undefined : joinerId;
+      try {
+        await joiners.joiners.find((joiner) => joiner.id === used)?.joiner.leave(id, 'lost');
+        goesBack.push(one);
+      } catch (error) {
+        warn(error, 'the way that was in a meeting could not be ended, so nothing goes back in');
+        lost.push(await createMeetingStore(store, () => clock.now()).move(id, 'failed', { reason: 'lost' }));
+      }
+    }
+    if (goesBack.length > 0) cutOff.set(slug, goesBack);
+    lost.forEach(meetingPublisher(slug, live.bus));
+    for (const { id, joinerId } of lost) {
+      const used = joiners.joiners.find((one) => one.id === joinerId);
+      await used?.joiner.leave(id, 'lost').catch((error: unknown) => warn(error, 'a lost meeting was not left'));
+    }
+    await joiners.close();
+  };
+
+  /** Meetings that another Cardea seemed to be in when this one started. It may have been killed a moment before. */
+  const heldBefore = new Map<Slug, Set<string>>();
+  let looking = false;
+  /** Looks again whether whoever was in them still is, and picks up those that nobody is in any more. */
+  const lookAgain = async (): Promise<void> => {
+    if (looking || closing !== undefined) return;
+    looking = true;
+    try {
+      for (const [slug, before] of [...heldBefore]) {
+        await withReceptionistFile(home, slug, async (store) => {
+          const still = await heldElsewhere(store);
+          const free = new Set([...before].filter((id) => !still.has(id)));
+          if (free.size === 0) return;
+          const kept = [...before].filter((id) => still.has(id));
+          if (kept.length === 0) heldBefore.delete(slug);
+          else heldBefore.set(slug, new Set(kept));
+          // Everything else is this run's own by now, or somebody else's.
+          const open = await store.all<{ id: string }>(
+            `select id from meetings where state in ('joining', 'in_meeting') union select meeting_id from meeting_live
+               union select meeting_id from meeting_phone_calls`,
+          );
+          const others = open.map(({ id }) => id).filter((id) => !free.has(id) || runs.has(id));
+          await pickUp(slug, store, new Set(others));
+        }).catch((error: unknown) => deps.warn(slug, error, 'a meeting another run was in could not be picked up'));
+        goBackIn(slug);
+      }
+    } finally {
+      looking = false;
+    }
+  };
+  const goBackIn = (slug: Slug): void => {
+    const again = cutOff.get(slug) ?? [];
+    cutOff.delete(slug);
+    for (const resumed of again) {
+      void counted(enterStored(slug, resumed.meeting, resumed.target, resumed)).catch((error: unknown) =>
+        deps.warn(slug, error, 'a meeting the service was cut off from could not be recorded'),
+      );
+    }
+  };
+  let lookTimer: unknown;
+
   let timer: unknown;
   let checking = false;
   const checkFollowUps = async () => {
@@ -2077,51 +2203,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const slug of slugs) {
         try {
           await withReceptionistFile(home, slug, async (store) => {
-            const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
             // Another Cardea on the same data may be in a meeting now: that one is not cut off (PANT-4311).
             const elsewhere = await heldElsewhere(store);
-            // First the words, whatever becomes of the meeting.
-            const calls = await storeUnfinished(store, warn, localRecordingsOf(home, slug), elsewhere);
-            const { document } = await readSettings(store);
-            const settings = meetingsOf(document);
-            const rejoins = settings.rejoin_seconds > 0;
-            const stays = async (db: Store, id: string, listened: boolean) =>
-              staysFor(document, listened || (await onlyNotes(db, settings, id)));
-            const called = await calledMeetings(store);
-            await endOldCalls(slug, store, document, warn, elsewhere);
-            const again: Resumed[] = [];
-            const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
-              async (tx, meeting, target) => {
-                const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, stays, calls });
-                if (resumed !== undefined) again.push({ ...resumed, heldCall: called.has(meeting.id) });
-                return resumed !== undefined;
-              },
-              elsewhere,
-            );
-            if (lost.length === 0 && again.length === 0) return;
-            const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
-            // The way that was live is out before any goes in again, whichever is first in the order now (PANT-4311).
-            const goesBack: Resumed[] = [];
-            for (const one of again) {
-              const { id, joinerId } = one.meeting;
-              const used = deps.kinds(joinerId ?? '') === 'dial_in' ? undefined : joinerId;
-              try {
-                await joiners.joiners.find((joiner) => joiner.id === used)?.joiner.leave(id, 'lost');
-                goesBack.push(one);
-              } catch (error) {
-                warn(error, 'the way that was in a meeting could not be ended, so nothing goes back in');
-                lost.push(await createMeetingStore(store, () => clock.now()).move(id, 'failed', { reason: 'lost' }));
-              }
-            }
-            if (goesBack.length > 0) cutOff.set(slug, goesBack);
-            lost.forEach(meetingPublisher(slug, live.bus));
-            for (const { id, joinerId } of lost) {
-              const used = joiners.joiners.find((one) => one.id === joinerId);
-              await used?.joiner
-                .leave(id, 'lost')
-                .catch((error: unknown) => warn(error, 'a lost meeting was not left'));
-            }
-            await joiners.close();
+            if (elsewhere.size > 0) heldBefore.set(slug, elsewhere);
+            await pickUp(slug, store, elsewhere);
           });
         } catch (error) {
           deps.warn(slug, error, 'the meetings left open by an earlier run could not be closed');
@@ -2133,15 +2218,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if (deps.followUpSlugs && timer === undefined && !closing) {
         timer = clock.setInterval(() => void counted(checkFollowUps()), 15000);
       }
+      if (heldBefore.size > 0 && lookTimer === undefined && closing === undefined)
+        lookTimer = clock.setInterval(() => void counted(lookAgain()), RENEW_MS);
       for (const slug of slugs) {
         const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
-        const again = cutOff.get(slug) ?? [];
-        cutOff.delete(slug);
-        for (const resumed of again) {
-          void counted(enterStored(slug, resumed.meeting, resumed.target, resumed)).catch((error: unknown) =>
-            warn(error, 'a meeting the service was cut off from could not be recorded'),
-          );
-        }
+        goBackIn(slug);
         if (closing !== undefined || watches.has(slug)) continue;
         try {
           const gate = gateOf(slug);
@@ -2368,6 +2449,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     close() {
       closing ??= (async () => {
         if (timer !== undefined) clock.clearInterval(timer);
+        if (lookTimer !== undefined) clock.clearInterval(lookTimer);
         await Promise.all([...watches.values()].map((watch) => watch.stop()));
         await Promise.allSettled(starting);
         await Promise.all(

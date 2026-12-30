@@ -74,6 +74,7 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_phone',
       'meeting_phone_calls',
       'meeting_research',
+      'meeting_rooms',
       'meeting_runs',
       'meeting_sent_for',
       'meeting_stance',
@@ -81,7 +82,6 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_targets',
       'meeting_transcript_found',
       'meeting_transcripts',
-      'meeting_way_live',
       'meeting_way_tries',
       'meetings',
     ]);

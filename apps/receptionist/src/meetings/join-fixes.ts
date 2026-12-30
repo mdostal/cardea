@@ -13,7 +13,7 @@ export const JOIN_FIXES: Readonly<Record<KnownCause, string>> = Object.freeze({
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
   no_voice: 'Choose a voice for the receptionist: run cardea settings wizard <slug> tts.',
   already_there:
-    'End the recording of this meeting on this computer, or in the other Cardea, to let the receptionist in.',
+    'Only one of yours is ever in a meeting. End the recording of it on this computer, or take the other receptionist or the other Cardea out, to let this one in.',
   no_line_free:
     'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 });

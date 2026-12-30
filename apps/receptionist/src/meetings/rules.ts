@@ -55,19 +55,20 @@ export function joinRulesOf(document: SettingsDocument, kinds: JoinerKinds, call
         ? waysOf('google_meet').link || (waysOf().dialIn && settings.dial_in.notes)
         : settings.notes_services.some((one) => {
             const ways = waysOf(one);
-            return ways.link || ways.dialIn || ways.afterwards === true;
+            return ways.link || (ways.dialIn && settings.dial_in.notes) || ways.afterwards === true;
           }),
     forNotes: ({ platform, link: url, dialIn }) => {
       const { notes_services: services } = settings;
       const ways = waysOf(platform);
       const listed = services?.some((one) => one === platform) === true;
-      const calls = ways.dialIn && (settings.dial_in.notes || listed);
+      // Calling costs money, so that switch decides alone: a service on the list is no yes to it.
+      const calls = ways.dialIn && settings.dial_in.notes;
       const link = url ?? (calls ? phoneKeyOf(dialIn) : undefined);
       if (link === undefined) return undefined;
-      const phone = dialIn !== undefined && ways.dialIn;
+      const phone = dialIn !== undefined && calls;
       // Another service than the four has no approval of its own: by phone it goes as `dial_in.notes` says.
       if (services === undefined || platform === 'unknown')
-        return { link, ...(phone && settings.dial_in.notes && platform !== 'google_meet' ? { byPhone: true } : {}) };
+        return { link, ...(phone && platform !== 'google_meet' ? { byPhone: true } : {}) };
       const byLink = url !== undefined && (ways.link || ways.afterwards === true);
       return { link, notes: listed && (byLink || phone), ...(listed && phone && !byLink ? { byPhone: true } : {}) };
     },

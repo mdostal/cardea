@@ -1025,7 +1025,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             onlyListens: () => behaviour.listens() || deps.onlyNotes?.() === true,
             onListens: behaviour.onListens,
             answerRight: behaviour.answerRight,
-            returns: behaviour.cameBack(),
+            returns: behaviour.cameBack() && !behaviour.owesSound(),
             // The captions are all it hears with from here on.
             onUnlinked: () => {
               duplex = undefined;

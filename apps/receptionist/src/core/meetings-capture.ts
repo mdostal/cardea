@@ -401,6 +401,8 @@ export function createMeetingCaptureServices(
       const key = keyOf(slug, request.id);
       const hold = holdWays(request.id, (write) => withReceptionistFile(home, slug, write), {
         ownVoice: request.tracks === 'mic',
+        byHand: true,
+        lost: () => sessions.get(key)?.session.stop('service_stopped'),
       });
       const letGo = () => hold.release().catch(() => undefined);
       let opened: { capture: StoredCapture; source: CaptureSource; participants: string[]; audioKept: boolean };
@@ -432,7 +434,7 @@ export function createMeetingCaptureServices(
                   : `This machine has no ${request.source === 'pipewire' ? 'PipeWire (pw-record)' : 'PulseAudio (parec)'}; try --source auto.`,
               );
             }
-            const may = await hold.enter('this_computer', tx);
+            const may = await hold.enter('this_computer', { store, tx });
             if (may === 'no') throw new MeetingRefusal(OBJECTED_TEXT.objection + NOT_AROUND);
             if (may === 'taken')
               throw new MeetingRefusal(

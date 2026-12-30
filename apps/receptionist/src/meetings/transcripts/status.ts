@@ -55,6 +55,10 @@ export async function transcriptStatus(
     [meeting.id],
   );
   const fetched = found?.call_id !== null && found?.call_id !== undefined;
+  const until =
+    row?.not_after == null || row.state === 'planned' || row.reason === 'off'
+      ? ''
+      : ' Nothing is fetched from after it was taken out, or had to go by your settings.';
   const say = (): string => {
     if (row === undefined)
       return objection === undefined
@@ -64,13 +68,13 @@ export async function transcriptStatus(
       case 'planned':
         return `Once the meeting is over, ${service}'s own transcript is looked for if Cardea missed anything.`;
       case 'waiting':
-        return `Cardea is looking for ${service}'s own transcript, for up to a day after the meeting.`;
+        return `Cardea is looking for ${service}'s own transcript, for up to a day after the meeting.${until}`;
       case 'found':
         return Number(found?.lines) === 0
-          ? `${upper(service)}'s own transcript was read. It has nothing for what Cardea missed.`
-          : `What Cardea did not hear is from ${service}'s own transcript. Each of those lines says so.`;
+          ? `${upper(service)}'s own transcript was read. It has nothing for what Cardea missed.${until}`
+          : `What Cardea did not hear is from ${service}'s own transcript. Each of those lines says so.${until}`;
       case 'own_words':
-        return `Cardea heard this meeting itself, so ${service}'s own transcript was not fetched.`;
+        return `Cardea heard this meeting itself, so ${service}'s own transcript was not fetched.${until}`;
       case 'objected':
         return objection === undefined ? OBJECTION_TEXT.refused : OBJECTION_TEXT[objection];
       case 'not_there':

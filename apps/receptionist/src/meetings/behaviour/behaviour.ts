@@ -148,6 +148,8 @@ export interface MeetingBehaviourDeps {
   goodbye?(leaves: boolean): void;
   /** What is being kept of the meeting now. */
   kept?(): Kept | undefined;
+  /** Whether the people there were told that the sound is recorded, by whichever way in (PANT-4311). */
+  toldOfSound?(): boolean;
   /**
    * A setup interview (S16-09): it speaks with everybody there, what it says is said whole, and a short
    * answer counts however long it took. Leaving when asked and the recording answers stay as they are.
@@ -210,6 +212,10 @@ export interface MeetingBehaviour {
   /** The opening after `comingBack` is this one conversation's: the next room, or another return, opens in full. */
   opensAnew(): void;
   cameBack(): boolean;
+  /** Back by a way that records sound, and nobody there was told of that yet: its first words say so. */
+  owesSound(): boolean;
+  /** The announcement it gave last said that the sound is recorded. */
+  tellsSound(): boolean;
   /** Who is there besides the receptionist, by name; `complete` when nobody is missing from the list. */
   roster(names: readonly string[], complete: boolean): void;
   welcomeLines(): { notice: string; purpose: string };
@@ -447,6 +453,14 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const people = new Set<Script>();
   const languages = deps.languages ?? ['en'];
 
+  let tellsSound = false;
+  /** What is kept, for a line that says so. */
+  const keptToSay = (kept = keptNow()): Kept => {
+    tellsSound = kept.audio;
+    return kept;
+  };
+  const owesSound = (kept = keptNow()): boolean => back !== undefined && kept.audio && deps.toldOfSound?.() === false;
+
   const again = (): string => {
     announcedAt = clock.now();
     saidLate ||= announcedAt >= cameInAt + LATE_NOTICE_MS;
@@ -455,8 +469,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     openedToNobody = false;
     // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
     return whole
-      ? meetingOpening(names, keptNow(), !onlyAddressed(), stance())
-      : meetingAnnouncement({ ...names, openingLine: helloOf(names) }, keptNow());
+      ? meetingOpening(names, keptToSay(), !onlyAddressed(), stance())
+      : meetingAnnouncement({ ...names, openingLine: helloOf(names) }, keptToSay());
   };
 
   /** Remembers what it said: for the follow-up window, the repeated questions and the name asks. */
@@ -1038,11 +1052,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       there = undefined;
     },
     cameBack: () => back !== undefined,
+    owesSound: () => owesSound(),
+    tellsSound: () => tellsSound,
     roster(names, complete) {
       there = complete ? [...names] : undefined;
     },
     welcomeLines: () => ({
-      notice: meetingAnnouncement(names, keptNow()),
+      notice: meetingAnnouncement(names, keptToSay()),
       purpose: meetingPurposeLine(names, !onlyAddressed(), stance()),
     }),
     proposeEnd() {
@@ -1074,12 +1090,16 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     wrap: (host) => ({ begin: async (init) => wrapped(await host.begin(init)) }),
     openingLine: (mode, kept = keptNow()) => {
       // Worked out when it is about to be said: told to only listen while it was out, it comes back without a word.
-      if (back !== undefined && mode === 'screen') return back.ran && runsIt() ? meetingBackLine() : '';
+      if (back !== undefined && mode === 'screen') {
+        const line = back.ran && runsIt() ? meetingBackLine() : '';
+        // The way before could not record sound and this one does: they hear that first, listening only or not.
+        return owesSound(kept) ? `${line} ${meetingRecordingNotice(keptToSay(kept))}`.trim() : line;
+      }
       // Told to only listen while the operator was being asked for: it offers nobody anything.
       if (mode === 'message_only' && listens()) return '';
       opening =
         mode === 'screen'
-          ? meetingOpening(names, kept, !onlyAddressed(), stance())
+          ? meetingOpening(names, keptToSay(kept), !onlyAddressed(), stance())
           : meetingForwardFailedLine(names.answersFor);
       return opening;
     },
@@ -1175,7 +1195,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (deps.cover === undefined || interview || coverStopped || covering || listens() || goesAway()) return [];
       covering = true;
       const opening = coverOpeningLine(names.receptionistName, deps.cover.spokenName);
-      const notice = meetingRecordingNotice(keptNow());
+      const notice = meetingRecordingNotice(keptToSay());
       announcedAt = clock.now();
       somebodyCame = false;
       openedToNobody = false;

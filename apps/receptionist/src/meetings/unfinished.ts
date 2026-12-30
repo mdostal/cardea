@@ -49,6 +49,8 @@ export interface Resumed {
   silenced?: Silenced;
   /** It only listened at some time in this meeting (PANT-4301). */
   listened?: true;
+  /** The people there were told that the sound is recorded (PANT-4311). */
+  toldSound?: true;
   /** A call into it was up, or had been: dialled again it takes nothing that a caller had (PANT-4256). */
   heldCall?: boolean;
 }
@@ -170,7 +172,10 @@ export async function goesOn(
     silenced: Silenced | null;
     restarts: number;
     listened: number;
-  }>('select purpose, leaving, silenced, restarts, listened from meeting_runs where meeting_id = ?', [meeting.id]);
+    told_sound: number;
+  }>('select purpose, leaving, silenced, restarts, listened, told_sound from meeting_runs where meeting_id = ?', [
+    meeting.id,
+  ]);
   if (
     run === undefined ||
     target === undefined ||
@@ -202,5 +207,6 @@ export async function goesOn(
     ...(continues === undefined ? {} : { continues }),
     ...(run.silenced === null ? {} : { silenced: run.silenced }),
     ...(Number(run.listened) === 1 ? { listened: true as const } : {}),
+    ...(Number(run.told_sound) === 1 ? { toldSound: true as const } : {}),
   };
 }

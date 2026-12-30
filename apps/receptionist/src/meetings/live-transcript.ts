@@ -239,6 +239,11 @@ export async function noteRunListened(db: Store, meetingId: string, at: string):
   await db.run('update meeting_runs set listened = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }
 
+/** The people there were told that the sound is recorded (PANT-4311): known also after a restart. */
+export async function noteRunToldSound(db: Store, meetingId: string, at: string): Promise<void> {
+  await db.run('update meeting_runs set told_sound = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
+}
+
 /** Writes why it is leaving, before it has left; null once it is in again. */
 export async function noteRunLeaving(db: Store, meetingId: string, reason: string | null, at: string): Promise<void> {
   await db.run('update meeting_runs set leaving = ?, updated_at = ? where meeting_id = ?', [reason, at, meetingId]);

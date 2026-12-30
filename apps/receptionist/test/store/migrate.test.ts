@@ -85,6 +85,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0038_meeting_note_claims.sql',
       '0039_notes_to.sql',
       '0043_outgoing.sql',
+      '0044_meeting_ways_live.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

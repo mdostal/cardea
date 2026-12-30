@@ -247,6 +247,89 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     expect((await w.turns('own-1')).map(([text]) => text)).toEqual(['Before.', 'Later.', 'Goodbye.']);
   });
 
+  it.each(['operator', 'handed_over', 'max_minutes', 'scheduled_end'] as const)(
+    'gone for good with "%s": what it missed before that, and nothing after, also asked by hand',
+    async (why) => {
+      const w = await world();
+      await w.heard('own-1', [[1, 'Before.']]);
+      await openGap(w.db, 'own-1', 5 * MINUTE, 'connection');
+      w.clock.now = START + 15 * MINUTE;
+      await w.over('ended', why);
+      w.ready(lines([6, 'Missed.'], [14, 'Missed too.'], [16, 'After it was gone.'], [29, 'Goodbye.']));
+      w.clock.now = END;
+      expect((await w.ask()).ok).toBe(true);
+      await w.pass(3 * MINUTE);
+      expect((await w.turns('own-1')).map(([text]) => text)).toEqual(['Before.', 'Missed.', 'Missed too.']);
+      expect((await w.status()).says).toContain('Nothing is fetched from after it was taken out');
+    },
+  );
+
+  it('taken out and killed before it was out: the same; in again, everything it missed counts', async () => {
+    for (const back of [false, true]) {
+      const w = await world();
+      await w.db.run("insert into meeting_runs (meeting_id, purpose, updated_at) values (?, 'conversation', ?)", [
+        w.id,
+        at(30),
+      ]);
+      const leaving = (reason: string | null, minute: number) =>
+        w.db.run('update meeting_runs set leaving = ?, updated_at = ?', [reason, at(30 + minute)]);
+      await leaving('operator', 10);
+      if (back) await leaving(null, 11);
+      await w.over('failed', 'lost');
+      w.ready(lines([5, 'Early.'], [20, 'Late.']));
+      await w.pass(5 * MINUTE);
+      const [call] = await w.calls();
+      expect((await w.turns(call?.id as string)).map(([text]) => text)).toEqual(
+        back ? ['Early.', 'Late.'] : ['Early.'],
+      );
+    }
+  });
+
+  it('the link is gone a day after the meeting, whatever came of it and however late the first look is', async () => {
+    const link = async (w: Awaited<ReturnType<typeof world>>) =>
+      (await w.db.get<{ link: string | null }>('select link from meeting_transcripts'))?.link;
+    // Recording was stopped: there is nothing to look for, so the link goes with the first look.
+    const stopped = await world();
+    await stopped.db.run('update meeting_transcripts set stopped = 1');
+    await stopped.over();
+    const until = async (w: Awaited<ReturnType<typeof world>>) =>
+      (await w.db.get<{ until: string }>('select until from meeting_transcripts'))?.until;
+    expect(await until(stopped)).toBe(new Date(END + 24 * HOUR).toISOString());
+    stopped.clock.now += 10 * MINUTE;
+    await stopped.look();
+    expect((await stopped.status()).state).toBe('not_there');
+    expect(await link(stopped)).toBeNull();
+    // It may have gone on without Cardea: a day after its planned end.
+    const early = await world();
+    early.clock.now = START + 5 * MINUTE;
+    await early.over('failed', 'unreachable');
+    expect(await until(early)).toBe(new Date(END + 24 * HOUR).toISOString());
+    // Whatever the state, also one that was never given an end.
+    for (const state of ['own_words', 'not_there', 'waiting']) {
+      const w = await world();
+      await w.over();
+      await w.db.run('update meeting_transcripts set state = ?, until = null, next_at = ?', [state, at(60 * 24 * 9)]);
+      w.clock.now = END + 23 * HOUR;
+      await w.look();
+      expect(await link(w), state).not.toBeNull();
+      w.clock.now = END + 25 * HOUR;
+      await w.look();
+      expect(await link(w), state).toBeNull();
+      expect((await w.status()).state).not.toBe('waiting');
+    }
+  });
+
+  it('somebody said no to another entry for the same room at that time: nothing is fetched for this one', async () => {
+    const w = await world();
+    const twin = await w.store.put(occurrence({ eventUid: 'twin@example.com', platform: 'google_meet' }), join);
+    await objectTo(w.db, twin.id, 'asked_to_leave', END);
+    await w.over('failed', 'already_there');
+    w.ready(lines([5, 'Not for you.']));
+    await w.pass(10 * MINUTE);
+    expect(w.service.asked).toEqual([]);
+    expect((await w.status()).state).toBe('objected');
+  });
+
   it('it is not there: the reason in plain words, and no more questions', async () => {
     const said = [
       [

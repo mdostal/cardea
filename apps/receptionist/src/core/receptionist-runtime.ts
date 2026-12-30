@@ -184,6 +184,8 @@ export interface MeetingPath {
   stance?: MeetingStance | (() => 'host' | 'meeting');
   /** Not a word is said after the announcement (PANT-4301), not even that a recording was stopped. */
   silent?(): boolean;
+  /** Whether the people there were told that the sound is recorded: none is before. */
+  toldOfSound?(): boolean;
   /** What is said after it said goodbye is not written down. */
   unkept?(text: string): boolean;
   /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
@@ -781,6 +783,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       ...(meeting === undefined ? {} : { meeting: true, ownAnnouncement: true }),
       ...(meeting?.silent === undefined ? {} : { silent: meeting.silent }),
       ...(meeting?.unkept === undefined ? {} : { unkept: meeting.unkept }),
+      ...(meeting?.toldOfSound === undefined ? {} : { toldOfSound: meeting.toldOfSound }),
       channelId: deps.path.channelId,
       runtimeAudioRecording: deps.path.runtimeAudioRecording,
       sessions,
