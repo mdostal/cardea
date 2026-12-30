@@ -20,7 +20,13 @@ export type RecordingMode = 'audio' | 'transcript_only';
 /** A carrier recording that is running: its id and the one thing that can be done to it. */
 export interface AudioHandle {
   recordingId: string;
+  /** When it began, when that was before now: a meeting's recording that is gone on with. */
+  beganAtMs?: number;
   stop(): Promise<void>;
+  /** Ends it and deletes it, for a stop somebody asked for. Absent, the recording so far is kept. */
+  discard?(): Promise<void> | undefined;
+  /** Since when nothing is recorded any more. */
+  lostAtMs?(): number | undefined;
 }
 
 /** What the call record keeps about a session's recording; merged into the call's `CallFacts`. */
@@ -34,6 +40,8 @@ export interface RecordingFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How far after the session opened the first carrier recording began, in ms: what a turn's `atMs` is offset by in the audio. */
   audioLeadMs?: number;
+  /** When the sound stopped before the session did, in ms from its start; absent when it did not, or is not known. */
+  audioEndMs?: number;
   /** Somebody had said "stop recording" before the session began. */
   beganStopped?: true;
   /** The turns kept: every turn up to and including the one that asked to stop, and those after the operator started again. */
@@ -83,6 +91,8 @@ export interface RecordingSessions {
   /** `recording` or `stopped` for a live session; undefined for one that is not live here. */
   state(sessionId: string): 'recording' | 'stopped' | undefined;
   mode(sessionId: string): RecordingMode | undefined;
+  /** True while the recording that was started is not getting any sound. */
+  audioLost(sessionId: string): boolean;
   /** Keeps one line of the transcript, stamped with its offset from the session's start; a no-op once recording stopped. */
   noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string): void;
   /**
@@ -154,6 +164,8 @@ interface Entry {
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
   audioRecordingIds: string[];
+  /** The recording last started, for what it knows about itself. */
+  handle?: AudioHandle | undefined;
   /** When the first of them started, by the clock. */
   audioStartedAtMs?: number;
   notice?: RecordingChange['reason'];
@@ -205,15 +217,25 @@ export function createRecordingSessions(
   const later = opts.later ?? realLater;
   const clock = opts.clock ?? { now: () => Date.now() };
   const noteAudio = (entry: Entry, handle: AudioHandle): void => {
-    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = clock.now();
+    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = handle.beganAtMs ?? clock.now();
     entry.audioRecordingIds.push(handle.recordingId);
+    entry.handle = handle;
+  };
+
+  /** Ends one recording. One that was asked to stop is deleted where it can be, and the record names it no more. */
+  const endOne = async (entry: Entry, handle: AudioHandle): Promise<void> => {
+    if (entry.state !== 'stopped' || handle.discard === undefined) return handle.stop();
+    await handle.discard();
+    entry.audioRecordingIds = entry.audioRecordingIds.filter((id) => id !== handle.recordingId);
+    if (entry.audioRecordingIds.length === 0) entry.audioStartedAtMs = undefined;
+    if (entry.handle === handle) entry.handle = undefined;
   };
 
   const stopAudio = async (entry: Entry): Promise<void> => {
     const handle = await entry.audio;
     if (handle === undefined) return;
     try {
-      await handle.stop();
+      await endOne(entry, handle);
     } catch (error) {
       entry.unconfirmed.add(handle);
       throw error;
@@ -224,7 +246,7 @@ export function createRecordingSessions(
   const tryAgain = async (entry: Entry): Promise<void> => {
     for (const handle of [...entry.unconfirmed]) {
       try {
-        await handle.stop();
+        await endOne(entry, handle);
         entry.unconfirmed.delete(handle);
       } catch (error) {
         warn(error, 'the carrier still did not confirm that a recording stopped');
@@ -278,6 +300,7 @@ export function createRecordingSessions(
       return entry?.live ? entry.state : undefined;
     },
     mode: (sessionId) => entries.get(sessionId)?.mode,
+    audioLost: (sessionId) => entries.get(sessionId)?.handle?.lostAtMs?.() !== undefined,
     noteTurn(sessionId, role, text, speaker) {
       const entry = entries.get(sessionId);
       if (!entry?.live || entry.state !== 'recording' || text === '') return;
@@ -306,7 +329,7 @@ export function createRecordingSessions(
         noteAudio(entry, handle);
         // Stopped, or over, while the start was in flight: the recording must not outlive that.
         if (entry.state === 'stopped' || !entry.live) {
-          await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
+          await endOne(entry, handle).catch((error) => warn(error, 'a carrier recording could not be stopped'));
         }
         return handle;
       })();
@@ -345,7 +368,7 @@ export function createRecordingSessions(
       }
       noteAudio(entry, handle);
       if (entry.stopRequests !== asked || !entry.live) {
-        await handle.stop().catch((error) => {
+        await endOne(entry, handle).catch((error) => {
           entry.unconfirmed.add(handle);
           warn(error, 'a carrier recording could not be stopped');
         });
@@ -456,6 +479,7 @@ export function createRecordingSessions(
       const entry = entries.get(sessionId);
       if (entry === undefined) return undefined;
       const [firstId, ...moreIds] = entry.audioRecordingIds;
+      const lostAtMs = entry.handle?.lostAtMs?.();
       return {
         recordingMode: entry.mode,
         recordingState: entry.state === 'stopped' ? 'stopped' : 'on',
@@ -466,6 +490,7 @@ export function createRecordingSessions(
         ...(entry.audioStartedAtMs === undefined
           ? {}
           : { audioLeadMs: Math.max(0, Math.round(entry.audioStartedAtMs - entry.openedAt)) }),
+        ...(lostAtMs === undefined ? {} : { audioEndMs: Math.max(0, Math.round(lostAtMs - entry.openedAt)) }),
         turns: entry.turns.map((turn) => ({ ...turn })),
       };
     },

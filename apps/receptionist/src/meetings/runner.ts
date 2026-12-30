@@ -155,6 +155,10 @@ export interface MeetingRunnerDeps {
   onSaid?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
   holds?: (sessionId: string) => boolean;
+  /** The sound of the meeting may be kept (PANT-4250): the way in gets ready to hand it over. */
+  keepSound?: boolean;
+  /** Everybody there has been told what is kept. */
+  onAnnounced?: (meetingId: string) => void;
   /** Publishes the steps of bringing the operator in. */
   forwards?: ForwardReports;
   log?: (entry: MeetingLogEntry) => void;
@@ -396,6 +400,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               meetingId,
               target,
               signal: abort.signal,
+              ...(deps.keepSound === true ? { keepSound: true } : {}),
               onWaiting: () => {
                 if (waited || abort.signal.aborted) return;
                 waited = true;
@@ -1248,6 +1253,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 hearingChanged(hearing.sample(sample));
               });
             }
+            void session?.announced.then(() => {
+              if (result === undefined && leavingFor === undefined) deps.onAnnounced?.(meetingId);
+            });
             const onRoomAllow = media.onRoomAllow;
             if (onRoomAllow !== undefined) {
               // The room picture asks (s20-guest-allow): one fixed sentence after the opening line, said and
@@ -1320,6 +1328,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 page.speak(line),
               );
               if (!ready) return leave(endedWith);
+              deps.onAnnounced?.(meetingId);
               await media.attach({ ...first, openingLine: '' }, contact);
             } else await media.attach(first, contact);
           } catch {

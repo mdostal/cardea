@@ -10,8 +10,9 @@
 //   that meeting for good: local capture never listens around it. So does the notetaker having been
 //   removed or kept out (PANT-2763, meetings-fallback.ts). The operator's own voice notes (the
 //   microphone only) and the chat stay open to them.
-// - Local capture keeps a transcript and no audio: `meetings.record_audio` cannot be met by this way in,
-//   as for a joiner that cannot record. Segments go with the meeting after `meetings.keep_days`.
+// - The sound is kept only with `meetings.record_audio` on, and then the line to give says so (PANT-4250): the room
+//   and the microphone in one file, named after the capture. Somebody heard asking to stop recording is an objection.
+//   An objection or a removal deletes the sound. Segments go with the meeting after `meetings.keep_days`.
 //
 // - A capture that ends becomes the meeting's call (PANT-3660): its transcript is kept as the call's turns, and the
 //   notes job writes the same summary, decisions and action items as for a meeting the receptionist sat in. A capture
@@ -29,7 +30,6 @@ import { type CaptureSession, openCaptureSession } from '../meetings/capture/ses
 import { noDiarizer } from '../meetings/capture/speakers.js';
 import { createMeetingCaptureStore, type StoredCapture, type StoredSegment } from '../meetings/capture/store.js';
 import {
-  CAPTURE_NOTICE_LINE,
   type CaptureNotice,
   type CaptureSource,
   type CaptureSourceId,
@@ -37,6 +37,7 @@ import {
   type CaptureTrack,
   type CaptureTrackSet,
   captureConfirmation,
+  captureNoticeLine,
   type Diarizer,
   type OperatorStopReason,
 } from '../meetings/capture/types.js';
@@ -44,12 +45,19 @@ import { createMeetingChatStore } from '../meetings/chat/store.js';
 import type { InsideStep } from '../meetings/companion/notice.js';
 import { meetingContact } from '../meetings/contact.js';
 import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
+import { meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
+import type { LocalRecordings } from '../recording/local-recordings.js';
+import { openSoundTrack, type SoundTrack } from '../recording/sound-file.js';
+import { detectStopRequest } from '../recording/stop-detector.js';
+import { meetingsOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import { localRecordingsOf } from './recordings.js';
 
 /** How long a CLI process waits for the running service to answer. */
 const SERVICE_ANSWER_MS = 15_000;
@@ -65,6 +73,8 @@ export interface CaptureStartRequest {
   /** How the operator told the meeting; required for room audio. */
   notice?: CaptureNotice;
   source: CaptureSourceId | 'auto';
+  /** False when everyone was told that the sound is not kept; then it is not, whatever the setting says. */
+  sound?: boolean;
 }
 
 export interface CaptureStarted {
@@ -95,6 +105,8 @@ export interface CaptureStatus {
   live: { open: CaptureTrack[]; samples: Record<CaptureTrack, number>; transcribing: boolean } | null;
   segments: number;
   recent: StoredSegment[];
+  /** Whether a start would keep the sound: the line to give says which. */
+  keepsSound: boolean;
 }
 
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: string };
@@ -126,6 +138,8 @@ export interface CaptureLive {
   /** The receptionist's streaming speech adapter, when it has one. */
   speech(slug: Slug): Promise<StreamingStt | undefined>;
   diarizer?: Diarizer;
+  /** Tells the operator that somebody asked for nothing more to be recorded. */
+  notify?(slug: Slug, text: string): Promise<unknown>;
   /**
    * The inside step this capture feeds, with `meetings.companion.capture_feed` on (s18-notice); `own` when it was
    * started for the capture, which then stops it. The capture's own confirmation and notice stay as they are (D97).
@@ -145,7 +159,8 @@ export interface CaptureLive {
 const STARTED_HERE_MS = 60 * 60_000;
 
 /** The confirmation of a start: what is opened, in which meeting, and that the operator told everyone. */
-export const NOTICE_FIRST = `Tell everyone in the meeting first, then start again with --notice chat (you posted it in the meeting chat from your own account) or --notice aloud (you said it). The line: "${CAPTURE_NOTICE_LINE}"`;
+export const noticeFirst = (sound: boolean) =>
+  `Tell everyone in the meeting first, then start again with --notice chat (you posted it in the meeting chat from your own account) or --notice aloud (you said it). The line: "${captureNoticeLine(sound)}"`;
 
 const OBJECTED_TEXT = {
   objection: 'Someone in this meeting objected, so its room audio is not captured again.',
@@ -201,8 +216,11 @@ async function recordCaptured(
   store: ReceptionistStore,
   captureId: string,
   now: () => number,
+  recordings: LocalRecordings,
   /** Set for one an earlier service was cut off from: the last moment it heard anything. */
   cutOff?: string,
+  /** When the sound stopped while the capture went on. */
+  soundEndedAtMs?: number,
 ): Promise<void> {
   const captures = createMeetingCaptureStore(store, now);
   const capture = await store.get<{
@@ -210,12 +228,18 @@ async function recordCaptured(
     started_at: string;
     stopped_at: string | null;
     stop_reason: string | null;
-  }>('select meeting_id, started_at, stopped_at, stop_reason from meeting_captures where id = ?', [captureId]);
+    audio_kept: number;
+  }>('select meeting_id, started_at, stopped_at, stop_reason, audio_kept from meeting_captures where id = ?', [
+    captureId,
+  ]);
   if (capture === undefined) return;
   const meeting = await createMeetingStore(store, now).get(capture.meeting_id);
   if (meeting === undefined) return;
   const turns = capturedTurns(await captures.captureSegments(captureId), capture.started_at);
-  if (turns.length === 0) return;
+  const objected = capture.stop_reason === 'objection' || capture.stop_reason === 'removed';
+  const sound = Number(capture.audio_kept) === 1 && !objected && recordings.has(captureId);
+  // With no speech service nothing is written down, and the sound is still the meeting's.
+  if (turns.length === 0 && !sound) return;
   // Killed between storing the call and ending the capture: it is stored already.
   if (
     cutOff !== undefined &&
@@ -227,7 +251,6 @@ async function recordCaptured(
   )
     return;
   const endedAt = cutOff ?? capture.stopped_at ?? new Date(now()).toISOString();
-  const objected = capture.stop_reason === 'objection' || capture.stop_reason === 'removed';
   const salt = await ensureContactSalt(store);
   await recordCall(store, {
     callId: newOpaqueId(),
@@ -244,7 +267,17 @@ async function recordCaptured(
       // An objection stopped it: what was said before is kept, as after "stop recording".
       recordingState: objected ? 'stopped' : 'on',
       ...(objected ? { transcriptStoppedAtTurn: turns.length } : {}),
-      recordingMode: 'transcript_only',
+      ...(sound
+        ? {
+            recordingMode: 'audio' as const,
+            // The capture's own id, and its start: a place in the sound is a time since then.
+            audioRecordingId: captureId,
+            audioLeadMs: 0,
+            ...(soundEndedAtMs === undefined
+              ? {}
+              : { audioEndMs: Math.max(0, soundEndedAtMs - Date.parse(capture.started_at)) }),
+          }
+        : { recordingMode: 'transcript_only' as const }),
       meeting: {
         id: meeting.id,
         leaveReason: objected ? 'asked_to_leave' : cutOff !== undefined ? 'lost' : 'outcome',
@@ -326,7 +359,8 @@ export function createMeetingCaptureServices(
           tracks: request.tracks,
           source: request.source,
           ...(request.notice === undefined ? {} : { notice: request.notice }),
-          confirm: captureConfirmation(slug, request.id, request.tracks),
+          ...(request.sound === undefined ? {} : { sound: request.sound }),
+          confirm: captureConfirmation(slug, request.id, request.tracks, request.sound),
         };
         const answer = await asked(home, 'meetings.capture.start', body);
         if (answer === undefined) {
@@ -366,10 +400,11 @@ export function createMeetingCaptureServices(
             if (sessions.has(key)) throw new MeetingRefusal('This meeting is being captured already.');
             const captures = createMeetingCaptureStore(tx, now);
             const fallbacks = createMeetingFallbackStore(tx, now);
+            const audioKept = request.sound !== false && meetingsOf((await readSettings(tx)).document).record_audio;
             if (request.tracks === 'room_and_mic') {
               const objected = await objectionOf(meeting, captures, fallbacks);
               if (objected !== null) throw new MeetingRefusal(OBJECTED_TEXT[objected] + NOT_AROUND);
-              if (request.notice === undefined) throw new MeetingRefusal(NOTICE_FIRST);
+              if (request.notice === undefined) throw new MeetingRefusal(noticeFirst(audioKept));
             }
             const source = live.source(request.source);
             if (source === undefined) {
@@ -379,8 +414,6 @@ export function createMeetingCaptureServices(
                   : `This machine has no ${request.source === 'pipewire' ? 'PipeWire (pw-record)' : 'PulseAudio (parec)'}; try --source auto.`,
               );
             }
-            // This way in cannot record audio, so meetings.record_audio is not met by it: a transcript only.
-            const audioKept = false;
             await captures.endOrphans(meeting.id, 'service_stopped');
             const capture = await captures.begin({
               meetingId: meeting.id,
@@ -409,7 +442,27 @@ export function createMeetingCaptureServices(
       const stopInside = () => {
         if (inside?.own === true) inside.step.stop();
       };
-      let session: CaptureSession;
+      const recordings = localRecordingsOf(home, slug);
+      let audioKept = opened.audioKept;
+      let sound: SoundTrack | undefined;
+      if (audioKept) {
+        try {
+          sound = await openSoundTrack({
+            path: recordings.pathOf(capture.id),
+            beganAtMs: Date.parse(capture.startedAt),
+            clock: {
+              now,
+              setTimeout: (fn, ms) => setTimeout(fn, ms),
+              clearTimeout: (timer) => clearTimeout(timer as NodeJS.Timeout),
+            },
+          });
+        } catch {
+          // Everyone was told of a recording; notes alone are less than that, so the capture goes on.
+          audioKept = false;
+          void write((captures) => captures.noSound(capture.id));
+        }
+      }
+      let session: CaptureSession | undefined;
       try {
         session = openCaptureSession({
           tracks: request.tracks,
@@ -420,16 +473,25 @@ export function createMeetingCaptureServices(
           now,
           segment: (segment) => {
             void write((captures) => captures.addSegment(capture.id, request.id, segment));
+            if (request.tracks === 'room_and_mic' && detectStopRequest(segment.text)) {
+              session?.stop('objection');
+              void live.notify?.(slug, stoppedMessage(segment.text, audioKept)).catch(() => undefined);
+              return;
+            }
             // Opt-in (s18-notice): what was captured is read by the inside step too, as outside text.
             inside?.step.hear({ text: segment.text });
           },
+          ...(sound === undefined ? {} : { sound: (track, chunk, atMs) => sound.push(track, chunk, atMs) }),
           stopped: (reason) => {
+            const soundEndedAtMs = sound?.lostAtMs();
+            sound?.stop();
+            if (reason === 'objection' || reason === 'removed') recordings.delete(capture.id);
             stopInside();
             live.listening?.(slug, request.id, false, reason);
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
             void write((captures) => captures.end(capture.id, reason));
             // After every segment it heard is written: the meeting's call, and its notes after it (PANT-3660).
-            void write((_, store) => recordCaptured(store, capture.id, now));
+            void write((_, store) => recordCaptured(store, capture.id, now, recordings, undefined, soundEndedAtMs));
           },
         });
       } catch {
@@ -451,7 +513,7 @@ export function createMeetingCaptureServices(
         notice: capture.notice,
         noticeAt: capture.noticeAt,
         transcribing: session.state().transcribing,
-        audioKept: opened.audioKept,
+        audioKept,
       };
     },
 
@@ -490,6 +552,8 @@ export function createMeetingCaptureServices(
             // A stop that came after the capture had ended still records the objection or the removal.
             if (!closed && reason !== 'done' && latest.stopReason !== 'objection' && latest.stopReason !== 'removed') {
               await captures.markObjection(latest.id, reason);
+              localRecordingsOf(home, slug).delete(latest.id);
+              await meetingSoundNote(tx, id).gone(latest.id);
             }
             await auditMeeting(tx, store.receptionistId, 'capture_stop', id, by);
             return { ok: true as const, id, capture: latest.id, stopped: held !== undefined || closed, reason };
@@ -506,7 +570,7 @@ export function createMeetingCaptureServices(
           const captures = createMeetingCaptureStore(store, now);
           for (const { id, lastAt } of await captures.cutOff()) {
             try {
-              await recordCaptured(store, id, now, lastAt);
+              await recordCaptured(store, id, now, localRecordingsOf(home, slug), lastAt);
               await captures.endCutOff(id, lastAt);
             } catch (error) {
               warn(slug, error); // It has no stop yet, so the next start tries again.
@@ -545,6 +609,7 @@ export function createMeetingCaptureServices(
                 : { open: state.open, samples: state.samples, transcribing: state.transcribing },
             segments: await captures.segmentCount(id),
             recent: await captures.segments(id, { limit }),
+            keepsSound: meetingsOf((await readSettings(store)).document).record_audio,
           };
         });
       } catch (error) {

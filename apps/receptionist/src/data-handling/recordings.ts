@@ -28,6 +28,8 @@ export async function eraseRecording(
   const local = LOCAL_RECORDING_ID.test(recordingId) ? new LocalRecordings(deps.dir) : undefined;
   // While the carrier may still have a copy, that one goes first: without the note beside it nobody would look for it.
   if (local?.pending(recordingId) === undefined && local?.delete(recordingId)) return 'deleted';
+  // Only a phone company has recordings of its own: any other one was a file here, and it is gone.
+  if (!call.channelId.startsWith('channel.phone-')) return 'deleted';
   const eraser = deps.erasers(call.channelId);
   if (eraser?.delete === undefined) return 'held';
   try {

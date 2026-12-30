@@ -15,8 +15,8 @@ export const RECORDING_ANNOUNCE_KEY = 'recording.announce';
 export const MEETING_RECORDING_STEP_ID = 'meeting_recording';
 export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
 
-/** Shown on the review page when meetings are set up with a joiner that cannot record audio. */
-export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
+/** Shown on the review page when meetings are set up without dialling in: the Meetings page asks instead (PANT-4250). */
+export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked here; until you choose on the Meetings page, only a transcript is kept.`;
 
 /** Said on both recording questions (PANT-3400): without audio, Cardea keeps text and nothing else. */
 export const ONLY_TEXT_LINE =

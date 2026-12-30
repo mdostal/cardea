@@ -1082,6 +1082,8 @@ export interface MeetingSettings {
   your_calendars: readonly string[];
   order: readonly JoinKind[];
   record_audio: boolean;
+  /** Whether anybody has answered that question; until then no sound is kept (PANT-4250). */
+  record_audio_chosen: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /**
@@ -1199,6 +1201,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     your_calendars: stored.your_calendars ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,
+    record_audio_chosen: stored.record_audio !== undefined,
     hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
     ...(stored.tools ? { tools: stored.tools } : {}),

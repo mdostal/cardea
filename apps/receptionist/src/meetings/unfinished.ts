@@ -7,10 +7,12 @@
 //   its planned time and nobody wanted Cardea out: the operator did not end or take it over, nobody sent it away and
 //   nobody said "stop recording". Everything else is closed as `failed` and `lost`, as before.
 import { recordCall } from '../calls/sqlite-store.js';
+import type { LocalRecordings } from '../recording/local-recordings.js';
 import { detectStopRequest } from '../recording/stop-detector.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
 import type { RunPurpose, Silenced } from './live-transcript.js';
+import { meetingSoundNote } from './sound.js';
 import type { MeetingTarget, StoredMeeting } from './store.js';
 
 /** How often one meeting is walked into again: a meeting that takes the service down is left alone after this. */
@@ -54,6 +56,7 @@ export interface Resumed {
 export async function storeUnfinished(
   store: ReceptionistStore,
   warn: (error: unknown, message: string) => void,
+  recordings?: LocalRecordings,
 ): Promise<Map<string, string>> {
   const calls = new Map<string, string>();
   const rows = await store.all<LiveRow>('select * from meeting_live order by started_at, rowid');
@@ -70,6 +73,14 @@ export async function storeUnfinished(
         await store.run("update meeting_runs set silenced = 'caller' where meeting_id = ?", [row.meeting_id]);
       }
       const lastMs = lines.at(-1)?.at_ms ?? 0;
+      const note = meetingSoundNote(store, row.meeting_id);
+      let sound = await note.read();
+      if (sound !== undefined && stoppedAt !== null) {
+        // It can be killed between hearing the request and deleting the sound, too.
+        recordings?.delete(sound.id);
+        await note.gone(sound.id);
+      }
+      if (stoppedAt !== null || (sound !== undefined && recordings?.has(sound.id) !== true)) sound = undefined;
       await recordCall(store, {
         callId: row.call_id,
         contactId: row.contact_id,
@@ -85,7 +96,13 @@ export async function storeUnfinished(
           counters: {},
           recordingState: stoppedAt === null ? 'on' : 'stopped',
           ...(stoppedAt === null ? {} : { transcriptStoppedAtTurn: stoppedAt }),
-          recordingMode: 'transcript_only',
+          ...(sound === undefined
+            ? { recordingMode: 'transcript_only' as const }
+            : {
+                recordingMode: 'audio' as const,
+                audioRecordingId: sound.id,
+                audioLeadMs: Math.max(0, sound.beganAtMs - Date.parse(row.started_at)),
+              }),
           meeting: {
             id: row.meeting_id,
             leaveReason: 'lost',

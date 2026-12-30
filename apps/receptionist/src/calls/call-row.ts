@@ -23,6 +23,7 @@ export interface CallRow {
   audio_recording_id: string | null;
   more_audio_recording_ids: string | null;
   audio_lead_ms: number | null;
+  audio_end_ms: number | null;
   meeting_id: string | null;
   leave_reason: LeaveReason | null;
   caller_assurance: 'claimed' | 'carrier_attested' | 'verified';
@@ -40,7 +41,7 @@ export interface CallRow {
 
 export const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
-  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms,
+  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids, c.audio_lead_ms, c.audio_end_ms,
   c.meeting_id, c.leave_reason, c.caller_assurance, c.number_check, c.listed_name, c.missed,
   c.caller_number, c.number_withheld, c.line_id, c.assistant,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
@@ -70,6 +71,7 @@ export const toStoredCall = (row: CallRow): StoredCall => ({
   moreAudioRecordingIds:
     row.more_audio_recording_ids === null ? [] : (JSON.parse(row.more_audio_recording_ids) as string[]),
   audioLeadMs: row.audio_lead_ms ?? null,
+  audioEndMs: row.audio_end_ms ?? null,
   summary: row.summary,
   memory: row.memory_note,
   messageId: row.message_id,

@@ -14,6 +14,7 @@ import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.j
 import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
 import { words } from './ears.js';
+import { installPageSound } from './page-sound.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
 import { installRoomPicture, roomPictureBytes } from './room-picture.js';
 import { readRooms } from './rooms.js';
@@ -883,6 +884,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (!heard || !client) throw new Error('LiveKit is not loaded on this page');
     // From here on a new peer connection is LiveKit's: what it receives is the agent, never the meeting.
     meetPeers = false;
+    window.cardeaSound?.peersDone();
     await context.resume();
     const lk = new client.Room();
     lk.on(client.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -923,6 +925,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     cardeaVoice: {
       startVoiceCopy,
       stopVoiceCopy: () => stopVoiceCopy(),
+      own: () => output.stream,
       stop,
       stopRoomSound,
       liveKit: joinLiveKit,
@@ -1042,6 +1045,8 @@ interface MeetWindow {
   cardeaVoice: {
     startVoiceCopy(): void;
     stopVoiceCopy(): void;
+    /** What the meeting hears of Cardea: its voice and the room sound. */
+    own(): PageStream;
     pcm(encoded: string): Promise<void>;
     drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
@@ -1053,6 +1058,8 @@ interface MeetWindow {
     leaveLiveKit(): Promise<void>;
   };
   LivekitClient?: LiveKitClient;
+  /** The meeting's sound for its recording (page-sound.ts). */
+  cardeaSound?: { start(): Promise<void>; stop(): void; peersDone(): void };
   cardeaCamera?: {
     setState(state: string): void;
     state(): string;
@@ -1246,7 +1253,7 @@ export function captionReader() {
 /** The longest it spends on removing others before it leaves anyway. */
 const CLEAR_ROOM_MS = 15_000;
 
-export function meetPage(page: Page, capture = false) {
+export function meetPage(page: Page, capture = false, keepSound = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   // "Switch here" shows when a stopped service is still counted as in the call.
@@ -1288,6 +1295,7 @@ export function meetPage(page: Page, capture = false) {
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
+  let soundTo: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
@@ -1409,6 +1417,17 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
+      if (keepSound) {
+        try {
+          await page.exposeBinding('cardeaSoundFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              soundTo?.(packet);
+          });
+          await page.addInitScript(installPageSound);
+        } catch {
+          /* The meeting goes on without its sound being kept; starting it says so. */
+        }
+      }
       // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
       const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await load().catch(load);
@@ -1451,6 +1470,17 @@ export function meetPage(page: Page, capture = false) {
     async capture(cb?: (packet: unknown) => void) {
       receive = cb;
       return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
+    },
+    /** Hands over the meeting's sound for its recording until the returned function is called. */
+    async sound(cb: (packet: unknown) => void) {
+      if (!(await page.evaluate(() => Boolean(window.cardeaSound)))) throw new Error('This tab hands over no sound');
+      soundTo = cb;
+      await page.evaluate(() => window.cardeaSound?.start());
+      return () => {
+        if (soundTo !== cb) return;
+        soundTo = undefined;
+        void page.evaluate(() => window.cardeaSound?.stop()).catch(() => {});
+      };
     },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */

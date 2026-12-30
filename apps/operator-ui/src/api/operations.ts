@@ -397,6 +397,8 @@ export interface CallRecord extends CallSummary {
   more_audio_recording_ids: string[];
   /** Milliseconds from the start of the call to the start of its audio recording; null when none was kept. */
   audio_lead_ms: number | null;
+  /** When the sound ended before the call did, in ms from its start; null or absent when it did not. */
+  audio_end_ms?: number | null;
   /** The stretches Cardea was out of the meeting, in ms from the start; `to_ms` null: it did not get back in. */
   gaps: { from_ms: number; to_ms: number | null; why: 'connection' | 'restart' }[];
   memory: string | null;
@@ -995,6 +997,8 @@ export interface CaptureStatus {
   transcribing: boolean | null;
   audio_kept: boolean;
   segments: number;
+  /** Whether a start keeps the sound too; an older service sends none, and keeps none. */
+  keeps_sound?: boolean;
   notice_line: string;
   recent: CaptureSegmentRow[];
 }
@@ -2145,7 +2149,12 @@ export interface Operations {
   /** A meeting that starts now, with no calendar, to be heard from this computer (PANT-3740). */
   'meetings.start': { input: { slug: string; title?: string }; output: { id: string; starts_at: string } };
   'meetings.capture.start': {
-    input: MeetingRef & { tracks?: CaptureTracks; notice?: CaptureNotice; source?: 'auto' | 'pipewire' | 'pulse' };
+    input: MeetingRef & {
+      tracks?: CaptureTracks;
+      notice?: CaptureNotice;
+      source?: 'auto' | 'pipewire' | 'pulse';
+      sound?: boolean;
+    };
     output: CaptureStarted;
   };
   'meetings.capture.stop': {

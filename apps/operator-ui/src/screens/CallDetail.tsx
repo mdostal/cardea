@@ -27,7 +27,7 @@ import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
-import { recordingOffset, usePlayback } from '../records/Playback';
+import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
 import { channelName, gapWords, outcomeWords, recordingWords } from '../records/plain';
 import {
   counterLabel,
@@ -165,32 +165,6 @@ function useCaller(
   return caller;
 }
 
-/** The transcript with the call's recording: a player, and a play button on each line with a time. */
-function PlayableTranscript({ slug, call, turns }: { slug: string; call: CallRecord; turns: readonly StreamEvent[] }) {
-  const { playAt, time, player } = usePlayback(slug, call.id, call.audio_lead_ms);
-  const playingSeq = useMemo(() => {
-    if (time === null) return null;
-    let found: number | null = null;
-    let reached = -1;
-    for (const turn of turns) {
-      const atMs = turn.data.atMs;
-      if (typeof atMs !== 'number') continue;
-      const offset = recordingOffset(atMs, call.audio_lead_ms);
-      if (offset <= time && offset >= reached) {
-        found = turn.seq;
-        reached = offset;
-      }
-    }
-    return found;
-  }, [time, turns, call.audio_lead_ms]);
-  return (
-    <>
-      {player}
-      <Transcript events={turns} playback={{ onPlay: playAt, playingSeq }} />
-    </>
-  );
-}
-
 function isRecord(call: CallRecord | CallSummary): call is CallRecord {
   return 'rules_hash' in call;
 }
@@ -236,7 +210,7 @@ export function CallDetail({ id }: { id: string }) {
   const from = untrustedAt(loaded.untrusted, 'call.caller_number');
   const line = phoneLines.find((one) => one.id === call.line_id);
   const record = isRecord(call) ? call : null;
-  const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
+  const audible = record !== null && isAudible(record);
 
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>

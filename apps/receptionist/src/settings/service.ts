@@ -377,7 +377,8 @@ function withInvitations(
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
   const newHearing = choice?.hearing !== undefined && choice.hearing !== now.hearing;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
-  const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
+  const newRecordAudio =
+    choice?.record_audio !== undefined && (choice.record_audio !== now.record_audio || !now.record_audio_chosen);
   if (!newHearing && !newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio)
     return { document, changed: [] };
   return {
@@ -2224,7 +2225,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     // A number: an id is often the operator's own address, and `settings.show` needs only `read`.
     { setting: 'meetings.your_calendars', value: meetings.your_calendars.length || 'none' },
     { setting: 'meetings.order', value: list(meetings.order) },
-    { setting: 'meetings.record_audio', value: meetings.record_audio },
+    { setting: 'meetings.record_audio', value: meetings.record_audio_chosen ? meetings.record_audio : 'not chosen' },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },

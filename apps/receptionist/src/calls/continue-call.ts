@@ -17,6 +17,7 @@ export interface Continued {
 
 interface Earlier {
   started_at: string;
+  ended_at: string;
   outcome_kind: string;
   recording_state: 'on' | 'off' | 'stopped';
   transcript_stopped_at_turn: number | null;
@@ -25,6 +26,7 @@ interface Earlier {
   recording_mode: string | null;
   audio_recording_id: string | null;
   more_audio_recording_ids: string | null;
+  audio_end_ms: number | null;
 }
 
 /** The earlier call of the same meeting, when it is still there: one that was erased is not brought back. */
@@ -32,8 +34,8 @@ async function earlierCall(tx: Store, call: CallWrite): Promise<Earlier | undefi
   const { meeting } = call.facts;
   if (meeting?.continues === undefined) return undefined;
   return tx.get<Earlier>(
-    `select started_at, outcome_kind, recording_state, transcript_stopped_at_turn, counters_json, summary,
-       recording_mode, audio_recording_id, more_audio_recording_ids from calls where id = ? and meeting_id = ?`,
+    `select started_at, ended_at, outcome_kind, recording_state, transcript_stopped_at_turn, counters_json, summary,
+       recording_mode, audio_recording_id, more_audio_recording_ids, audio_end_ms from calls where id = ? and meeting_id = ?`,
     [meeting.continues, meeting.id],
   );
 }
@@ -123,7 +125,8 @@ export async function continueCall(
     const more = JSON.parse(earlier.more_audio_recording_ids ?? '[]') as string[];
     const first = earlier.audio_recording_id ?? audioIds[0];
     const rest = earlier.audio_recording_id === null ? audioIds.slice(1) : audioIds;
-    const all = [...more, ...rest];
+    // One meeting has one recording, which both parts name (PANT-4250).
+    const all = [...new Set([...more, ...rest])].filter((id) => id !== first);
     await tx.run(
       `update calls set recording_mode = 'audio', audio_recording_id = ?, more_audio_recording_ids = ? where id = ?`,
       [first, all.length === 0 ? null : JSON.stringify(all), callId],
@@ -134,6 +137,16 @@ export async function continueCall(
         callId,
       ]);
     }
+    await tx.run('update calls set audio_end_ms = ? where id = ?', [
+      facts.audioEndMs === undefined ? null : shift + Math.max(0, Math.round(facts.audioEndMs)),
+      callId,
+    ]);
+  } else if (earlier.audio_recording_id !== null && state !== 'stopped' && turns.length > 0) {
+    // The words went on and the sound did not: it ends where the earlier part did.
+    await tx.run('update calls set audio_end_ms = coalesce(audio_end_ms, ?) where id = ?', [
+      Math.max(0, Date.parse(earlier.ended_at) - Date.parse(earlier.started_at)),
+      callId,
+    ]);
   }
 
   const seqs = await tx.get<{ low: number | null; high: number | null }>(

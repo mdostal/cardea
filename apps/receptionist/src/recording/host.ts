@@ -64,8 +64,18 @@ export interface CallRecorder {
    * Without it, it starts with the caller's first words after the announcement.
    */
   readonly fromAnnouncement?: true;
-  start(channelSessionRef: string): Promise<{ recordingId: string }>;
+  start(channelSessionRef: string): Promise<{
+    recordingId: string;
+    /** When the recording begins, for one that is gone on with; left out, it begins now. */
+    beganAtMs?: number;
+    /** Since when nothing is recorded any more, for a recorder that can tell. */
+    lostAtMs?(): number | undefined;
+    /** Ends this start and no later one of the same recording; `stop` of the recorder when left out. */
+    stop?(): Promise<void>;
+  }>;
   stop(channelSessionRef: string, recordingId: string): Promise<void>;
+  /** In place of `stop` when somebody asked for it: ends the recording and deletes what there is of it (D170). */
+  discard?(channelSessionRef: string, recordingId: string): Promise<void>;
   /**
    * Deletes a finished recording at the carrier, for good. Absent when the carrier offers no deletion.
    * Resolves when the carrier no longer has it, also when it was already gone.
@@ -199,8 +209,13 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
     (deps.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(deps.channelId));
 
   const starter = (channelSessionRef: string, recorder: CallRecorder) => async (): Promise<AudioHandle> => {
-    const { recordingId } = await recorder.start(channelSessionRef);
-    return { recordingId, stop: () => recorder.stop(channelSessionRef, recordingId) };
+    const { recordingId, ...told } = await recorder.start(channelSessionRef);
+    return {
+      recordingId,
+      ...told,
+      stop: () => told.stop?.() ?? recorder.stop(channelSessionRef, recordingId),
+      ...(recorder.discard === undefined ? {} : { discard: () => recorder.discard?.(channelSessionRef, recordingId) }),
+    };
   };
 
   const mode = async (): Promise<RecordingMode> =>
@@ -219,7 +234,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const state = owner === undefined ? undefined : sessions.state(owner);
       if (owner === undefined || state === undefined) return undefined;
       const notes = state === 'recording';
-      return { notes, audio: notes && sessions.mode(owner) === 'audio' };
+      return { notes, audio: notes && sessions.mode(owner) === 'audio' && !sessions.audioLost(owner) };
     },
     announced(channelSessionRef) {
       const owner = owners.get(channelSessionRef);

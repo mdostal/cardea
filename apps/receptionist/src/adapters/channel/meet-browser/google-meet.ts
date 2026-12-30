@@ -24,6 +24,7 @@ import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
+import { pageSoundReader } from './page-sound.js';
 import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
 import { createEchoGuard } from './speech.js';
@@ -441,9 +442,22 @@ export function googleMeet(
   onJoinError?: (info: JoinErrorInfo) => void,
   liveKit?: GoogleMeetLiveKit,
 ) {
-  let active: { id: string; close: (endForAll?: boolean) => Promise<void> } | undefined;
+  let active:
+    | {
+        id: string;
+        close: (endForAll?: boolean) => Promise<void>;
+        sound?: (heard: (samples: Int16Array, atMs: number) => void) => Promise<() => void>;
+      }
+    | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
+  async function enter({
+    target,
+    meetingId,
+    signal,
+    onWaiting,
+    onKnocks,
+    keepSound,
+  }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -506,7 +520,7 @@ export function googleMeet(
       heardBy = await liveKit?.open().catch(() => undefined);
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
-      page = meetPage(tab, !!stt && !heardBy);
+      page = meetPage(tab, !!stt && !heardBy, keepSound === true);
       cameraCopy = camera ? await cameraOpts?.openCameraCopy?.() : undefined;
       if (left.signal.aborted) {
         cameraCopy?.close();
@@ -621,6 +635,10 @@ export function googleMeet(
         play(true);
         media.pauseRoomSound = (paused) => play(!paused);
       }
+      if (keepSound && active) {
+        const joinedPage = page;
+        active.sound = (heard) => joinedPage.sound(pageSoundReader(clock.now, heard));
+      }
       joined = true;
       return { state: 'joined', media };
     } catch (error) {
@@ -658,6 +676,10 @@ export function googleMeet(
   }
   return {
     enter,
+    async sound(id: string, heard: (samples: Int16Array, atMs: number) => void) {
+      if (active?.id !== id || active.sound === undefined) throw new Error('This meeting hands over no sound');
+      return active.sound(heard);
+    },
     async leave(id: string, reason?: LeaveReason) {
       if (active?.id === id) await active.close(reason === 'asked_to_end');
     },

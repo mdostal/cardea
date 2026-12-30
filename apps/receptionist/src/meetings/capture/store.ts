@@ -77,6 +77,8 @@ export interface MeetingCaptureStore {
   endCutOff(id: string, lastAt: string): Promise<void>;
   /** Marks the captures of a meeting that have no stop, and are not `running`, as stopped for `reason`. */
   endOrphans(meetingId: string, reason: CaptureStopReason, running?: string): Promise<number>;
+  /** The sound could not be kept after all. */
+  noSound(id: string): Promise<void>;
   /** Records an objection or a removal on a capture that had stopped already. */
   markObjection(id: string, reason: 'objection' | 'removed'): Promise<void>;
   addSegment(captureId: string, meetingId: string, segment: CapturedSegment): Promise<void>;
@@ -147,6 +149,9 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
         [at, reason, meetingId, running ?? null],
       );
       return done.changes;
+    },
+    async noSound(id) {
+      await db.run('update meeting_captures set audio_kept = 0 where id = ?', [id]);
     },
     async markObjection(id, reason) {
       await db.run('update meeting_captures set stop_reason = ? where id = ?', [reason, id]);

@@ -73,6 +73,8 @@ export interface CallFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How long after the call started the first audio recording began, in ms; set when it starts. */
   audioLeadMs?: number;
+  /** When the sound stopped before the transcript did, in ms from the call's start (PANT-4250). */
+  audioEndMs?: number;
   /** Somebody had said "stop recording" before this conversation began (PANT-4247): it kept nothing from the start. */
   beganStopped?: boolean;
   /**
@@ -262,6 +264,13 @@ export async function recordCall(
     if (audioId !== null && facts.audioLeadMs !== undefined && Number.isSafeInteger(Math.round(facts.audioLeadMs))) {
       await tx.run('update calls set audio_lead_ms = ? where id = ?', [
         Math.max(0, Math.round(facts.audioLeadMs)),
+        call.callId,
+      ]);
+    }
+    // A column of migration 0085, the same way.
+    if (audioId !== null && facts.audioEndMs !== undefined && Number.isSafeInteger(Math.round(facts.audioEndMs))) {
+      await tx.run('update calls set audio_end_ms = ? where id = ?', [
+        Math.max(0, Math.round(facts.audioEndMs)),
         call.callId,
       ]);
     }
