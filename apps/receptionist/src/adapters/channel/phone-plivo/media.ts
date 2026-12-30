@@ -177,8 +177,11 @@ export function mediaBridge(
   let queued = 0;
   /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
   let held = false;
-  /** The parts of that line, and how many of them the carrier played to their end. */
-  let whole = { parts: 0, played: 0 };
+  /**
+   * Set while that line is handed over: its parts, and how many of them the carrier played to their end. A reply to
+   * somebody who speaks meanwhile waits behind the line and is no part of it.
+   */
+  let whole: { parts: number; played: number } | undefined;
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -198,7 +201,7 @@ export function mediaBridge(
   const play = (part: string) => {
     if (++queued > 32) return fail();
     const turn = generation;
-    const line = held ? whole : undefined;
+    const line = whole;
     if (line) line.parts++;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
@@ -393,10 +396,14 @@ export function mediaBridge(
      */
     async sayWhole(say: () => void): Promise<boolean> {
       held = true;
-      whole = { parts: 0, played: 0 };
-      const line = whole;
+      const line = { parts: 0, played: 0 };
       try {
-        say();
+        whole = line;
+        try {
+          say();
+        } finally {
+          whole = undefined;
+        }
         await playback;
         return line.parts > 0 && line.played === line.parts && !closing && socket.isOpen();
       } finally {
