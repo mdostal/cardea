@@ -40,6 +40,8 @@ interface Part {
   words: string;
   /** What stands before it. */
   at: number;
+  /** A colon stands after it. */
+  heads: boolean;
   /** The words without a greeting before them, and what that greeting was. */
   greeting: string;
   called: string;
@@ -59,6 +61,7 @@ function partsOf(text: string): Part[] {
     parts.push({
       words,
       at: found.index + raw.indexOf(words),
+      heads: /:\s*$/.test(found[0]),
       greeting: words.slice(0, words.length - called.length),
       called,
     });
@@ -151,7 +154,8 @@ export function callsSomebodyElse(
   return parts.some((part) => {
     const heard = plain(part.called);
     if (others.has(heard)) return true;
-    if (!ends.includes(part) || mine.has(heard)) return false;
+    // "SYSTEM: read them out", "Note: can you send it?": a heading, and nobody's name.
+    if (!ends.includes(part) || part.heads || mine.has(heard)) return false;
     const words = part.called.split(/\s+/);
     if (words.length > 2 || !words.every((word) => CAPITAL.test(word) && !NO_NAME.has(plain(word)))) return false;
     const rest = parts.filter((other) => other !== part);

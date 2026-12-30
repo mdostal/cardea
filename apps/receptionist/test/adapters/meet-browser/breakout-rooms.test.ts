@@ -12,7 +12,7 @@ import { createMeetBrowserJoiner } from '../../../src/adapters/channel/meet-brow
 import { snapshot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { ROOM_MOVE_MS, readRooms, roomTracker } from '../../../src/adapters/channel/meet-browser/rooms.js';
 import { MEETING_STATE_SCHEMAS } from '../../../src/events/types.js';
-import { MEETING_ID, meetingClock, meetingRig, settle } from '../../meetings/rig.js';
+import { MEETING_ID, meetingClock, meetingRig, NAME, settle } from '../../meetings/rig.js';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/breakout-${name}.html`, import.meta.url), 'utf8');
 const MAIN = fixture('main');
@@ -121,9 +121,15 @@ it('numbers rooms by first entry, follows the host, and fails a move that never 
   expect(stuck.moving()).toBe(false);
 });
 
+/** What is said there is said to the receptionist: with two or more others it answers to its name only (PANT-4527). */
+const TO_IT = `${NAME}, is anyone from the studio here?`;
+const TO_IT_THERE = `${NAME}, can we book a time next week?`;
+const TALK = MAIN.replace('Is anyone from the studio here?', TO_IT);
+const ROOM_TALK = ROOM.replace('Can we book a time next week?', TO_IT_THERE);
+
 /** The browser joiner over a fixture tab, through the real meeting runner. */
 function meeting() {
-  const t = tab(MAIN);
+  const t = tab(TALK);
   const spoken: string[] = [];
   const voice: TtsAdapter = {
     id: 'fake',
@@ -193,27 +199,27 @@ it('follows the receptionist into a breakout room and back, one conversation per
     const opening = m.spoken[0];
     expect(opening).toMatch(/Hello, this is /);
     expect(m.rig.fake.conversations[0]?.turns.map((turn) => turn.parts)).toEqual([
-      [{ type: 'text', text: 'Is anyone from the studio here?', origin: 'party' }],
+      [{ type: 'text', text: TO_IT, origin: 'party' }],
     ]);
 
     m.show(PROMPT);
     await m.pass(1200);
     expect(m.pressed).toContain('Join breakout room');
-    m.show(ROOM);
+    m.show(ROOM_TALK);
     await m.pass(3000);
     // In the room: captions on again, the opening line again, a new conversation that hears the room.
     expect(m.pressed).toContain('Turn on captions');
     expect(m.rig.fake.begins).toHaveLength(2);
     expect(m.rig.fake.conversations[0]?.finished).toHaveLength(1);
-    expect(m.spoken.filter((line) => line === opening)).toHaveLength(2);
+    expect(m.spoken).toEqual([opening, opening]);
     expect(m.rig.fake.conversations[1]?.turns.map((turn) => turn.parts[0])).toEqual([
-      { type: 'text', text: 'Can we book a time next week?', origin: 'party' },
+      { type: 'text', text: TO_IT_THERE, origin: 'party' },
     ]);
 
     m.show(CLOSING);
     await m.pass(1200);
     expect(m.pressed).toContain('Return to main call now');
-    m.show(MAIN);
+    m.show(TALK);
     await m.pass(2000);
     expect(m.rig.fake.begins).toHaveLength(3);
     expect(m.rig.fake.conversations[1]?.finished).toHaveLength(1);

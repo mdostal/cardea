@@ -12,6 +12,8 @@ import {
 import { defaultSettings } from '../../src/settings/presets.js';
 
 const OPERATOR = 'avery@example.com';
+/** The id of a calendar that is nobody's address. */
+const SHARED = 'shared-1';
 const none = { seen: false, fromCalendar: false };
 
 describe('which sign counts', () => {
@@ -56,7 +58,7 @@ describe('which addresses are theirs', () => {
     ({ ...defaultSettings('full'), meetings, adapters }) as Parameters<typeof operatorAddresses>[0];
   it('their own one, and those of the accounts they connected', () => {
     const document = settings(
-      { operator_address: OPERATOR, notes_calendars: ['notes@example.com', 'abc@group.calendar.google.com'] },
+      { operator_address: OPERATOR, notes_calendars: ['notes@example.com', `${SHARED}@group.calendar.google.com`] },
       { calendar: { id: 'calendar.google', settings: { calendar: 'work@example.com' } } },
     );
     expect(operatorAddresses(document, ['account@example.com', null])).toEqual([

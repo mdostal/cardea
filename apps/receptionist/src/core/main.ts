@@ -168,6 +168,7 @@ import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf }
 import {
   createSettingsChooser,
   createSettingsServices,
+  keepOperatorName,
   readSettings,
   receptionistSettings,
   storedMailConnections,
@@ -1056,6 +1057,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     // The call screen's points step (s24-points) runs under the room's gate, wall and spend.
     screen: live.screenRoom,
     kinds: mechanism.joinerKinds,
+    keepName: keepOperatorName,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),

@@ -170,7 +170,7 @@ import {
 } from '../settings/schema.js';
 import { screenOf } from '../settings/screen.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
-import { keepOperatorName, readSettings } from '../settings/service.js';
+import { readSettings } from '../settings/service.js';
 import { spokenName } from '../store/answers-for.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -196,6 +196,11 @@ import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-m
 
 import { joinFollowUp } from './setup-follow-up.js';
 export interface LiveMeetingsDeps {
+  /**
+   * Keeps the operator's name after "This is me" on the page (PANT-4524). Handed in, because nothing on this side of a
+   * conversation writes settings.
+   */
+  keepName(tx: Store, receptionistId: string, name: string, by: ChangeBy): Promise<readonly string[]>;
   followUpSlugs?(): Promise<Slug[]>;
   home: HomePath;
   registry: Registry;
@@ -1181,7 +1186,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if (name === undefined) return false;
       operatorNames = await store.transaction(async (tx) => {
         await auditMeeting(tx, store.receptionistId, 'operator_confirmed', id, by);
-        return keepOperatorName(tx, store.receptionistId, name, by);
+        return input.keepName(tx, store.receptionistId, name, by);
       });
       for (const tell of tapped) tell();
       await operatorSeen();
