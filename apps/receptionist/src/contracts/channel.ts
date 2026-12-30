@@ -137,6 +137,11 @@ export interface LiveConversation {
    * after each `tick` that ended nothing, and says it. Optional; absent means a quiet caller only meets the limit.
    */
   quietLine?(): string | undefined;
+  /**
+   * Whether a line of its own may be heard now: an answer, a wait line, a goodbye. A meeting where it only listens
+   * says no (PANT-4301). A way in whose runtime speaks by itself asks before each. Absent: always.
+   */
+  mayBeHeard?(): boolean;
   outcome(): ConversationOutcome | undefined;
   /**
    * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads

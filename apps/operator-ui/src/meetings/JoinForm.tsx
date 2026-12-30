@@ -19,6 +19,7 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
   const id = useId();
   const [wayIn, setWayIn] = useState('');
   const [onlyNotes, setOnlyNotes] = useState(false);
+  const [lastCall, setLastCall] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -41,13 +42,14 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
     try {
       const answer = await client.call(
         'meetings.join',
-        { slug, way_in: given, ...(onlyNotes ? { notes: true } : {}) },
+        { slug, way_in: given, ...(onlyNotes ? { notes: true } : {}), ...(lastCall ? { last_call: true } : {}) },
         { confirm },
       );
       if (answer.kind === 'done') {
         setResult({ tone: 'ok', text: `${stateText(answer.data.state)}.` });
         // The next meeting is asked about again.
         setOnlyNotes(false);
+        setLastCall(false);
       }
       setWayIn('');
       onJoined();
@@ -94,6 +96,20 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
       </label>
       <p id={`${id}-notes`} className="small muted">
         It says that it takes notes, answers only to its name, and stays until the others have left.
+      </p>
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={lastCall}
+          aria-describedby={`${id}-last`}
+          onChange={(event) => setLastCall(event.target.checked)}
+        />
+        It may take my last phone call
+      </label>
+      <p id={`${id}-last`} className="small muted">
+        Only for a number. Calling a meeting uses one of the calls your phone account holds at once. Without this,
+        Cardea does not call when nobody could ring you any more; with it, whoever rings meanwhile gets no ring and you
+        do not hear of them from Cardea.
       </p>
       <Button type="submit" aria-disabled={busy || wayIn.trim() === ''}>
         Join

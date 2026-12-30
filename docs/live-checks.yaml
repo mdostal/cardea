@@ -1173,3 +1173,19 @@ checks:
     claims:
       - hears nobody in a meeting
       - listen only, take part
+  - id: meeting-dial-in-plivo
+    tickets: [PANT-4256]
+    where: docs/testing/dial-in-plivo.md (the run sheet); apps/receptionist/test/phone/plivo-meeting.join.test.ts, plivo-meeting.stay.test.ts and test/meetings/by-phone.test.ts (a scripted bridge)
+    title: Joining a meeting by its phone number on a Plivo line
+    criterion: >-
+      On a conference bridge of our own (scripts/live/dial-in-bridge.mjs: a prompt for the id and one for the passcode,
+      a wait for the host, then two voices for ten minutes): the receptionist enters the digits, says nothing before it
+      is let in, then says who it is and what it keeps without being cut off, answers its name, stays the ten minutes,
+      and afterwards the transcript holds every remark, the notes and the sound are there, and Plivo holds no recording.
+      A call ended in Plivo's console is dialled again; after a killed Cardea the old call ends before the new one; a
+      caller who rings while every call is taken hears what docs/meetings.md says they hear.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - on a Plivo line too

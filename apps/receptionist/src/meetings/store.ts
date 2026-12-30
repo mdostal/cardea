@@ -422,6 +422,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         // Unchanged, the operator's approval stands, and one whose start went by is the scheduler's to
         // close. Only a cancelled one moves.
         const stands = (state === 'scheduled' && known.reason === 'operator') || decision.reason === 'too_late';
+        // Asked and answered for another time, or another call (PANT-4256): both are asked anew.
+        if (changed) await tx.run('delete from meeting_phone where meeting_id = ?', [id]);
         if (!changed && stands && decided !== 'cancelled') return { id, state };
         await writeTarget(tx, id, next.target);
         if (decided !== state) await moveIn(tx, id, decided, { reason: decision.reason, at });

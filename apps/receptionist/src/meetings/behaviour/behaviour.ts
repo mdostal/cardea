@@ -86,8 +86,16 @@ export const ASKED_TO_END = 'asked_to_end';
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
 export const REPEAT_EVERY_MS = 15 * 60_000;
+/**
+ * By phone nobody can be seen coming in (PANT-4256): taking notes only, it says once more what it keeps, this long
+ * after it came in, when nobody was heard for the pause.
+ */
+export const LATE_NOTICE_MS = 5 * 60_000;
+export const LATE_NOTICE_PAUSE_MS = 2_500;
 /** Whoever came in so soon after the announcement began has heard most of it, or hears the next one. */
 export const REPEAT_GAP_MS = 10_000;
+/** How long after a turn a runtime that speaks by itself hands over what it answered (PANT-4301). */
+const ANSWER_HANDED_MS = 500;
 /** How many of its own last turns a question is not asked again after (PANT-2716). */
 export const REPEAT_QUESTION_TURNS = 2;
 /** After it asked somebody to do something and come back, how long a done word answers it (S21, plan 9.2). */
@@ -176,6 +184,8 @@ export interface MeetingBehaviour {
    * to "are you a person?", that the recording was stopped, and one to a turn it took while it listened already. Told not to answer, none.
    */
   answerRight(text: string): () => boolean;
+  /** Whether the answer last given, where the way in speaks by itself, may still be heard to its end. */
+  answerStands(): boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
   runs(): boolean;
   /** How long it hears nobody, at the least, before it says so, in ms. */
@@ -311,6 +321,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       detectStopRequest(text);
     return () => !listens() || (!silent() && (from === hushes || asked));
   };
+  /** The right of the last answer given, or of the line into the quiet; and when its turn was over. */
+  let stands: () => boolean = () => !listens();
+  let turnOverAt = Number.NEGATIVE_INFINITY;
   /** The last lines of the meeting, for the conversation after it left and came back: data, in memory only. */
   const lines: { who: 'they' | 'you'; text: string }[] = [];
   const carry = (who: 'they' | 'you', text: string): void => {
@@ -388,6 +401,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let heard = false;
   let spokenTo = false;
   let announcedAt = Number.NEGATIVE_INFINITY;
+  let cameInAt = Number.POSITIVE_INFINITY;
+  /** What it keeps was said again after somebody may have come in late. */
+  let saidLate = false;
   let somebodyCame = false;
   /** The opening was said to nobody: the first to come has not missed a word of it. */
   let openedToNobody = false;
@@ -415,6 +431,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   const again = (): string => {
     announcedAt = clock.now();
+    saidLate ||= announcedAt >= cameInAt + LATE_NOTICE_MS;
     somebodyCame = false;
     const whole = openedToNobody && !heard && !interview;
     openedToNobody = false;
@@ -599,10 +616,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       running += 1;
       try {
         right = answerRight(textOf(turn.parts));
+        stands = right;
         // Told to only listen while it was thinking: the answer is not given any more.
         for await (const event of answerTurn(turn, signal)) if (event.type !== 'reply' || right()) yield event;
       } finally {
         running -= 1;
+        turnOverAt = clock.now();
         settleIdle();
       }
     }
@@ -932,7 +951,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         const { finalLine: _, ...rest } = outcome;
         return rest;
       },
-      ...(inner.quietLine === undefined ? {} : { quietLine: () => (listens() ? undefined : inner.quietLine?.()) }),
+      ...(inner.quietLine === undefined
+        ? {}
+        : {
+            quietLine() {
+              const asked = listens() ? undefined : inner.quietLine?.();
+              if (asked !== undefined) stands = () => !listens();
+              return asked;
+            },
+          }),
+      // Only listening: the answer it may give, as its turn hands it over, and no goodbye or wait line of a runtime.
+      mayBeHeard: () => !listens() || (stands() && (running > 0 || clock.now() <= turnOverAt + ANSWER_HANDED_MS)),
       noteSpeaker(label, saidAt) {
         speaker = label.trim() === '' ? undefined : label.trim();
         inner.noteSpeaker?.(label, saidAt);
@@ -965,6 +994,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return () => void quieter.delete(cb);
     },
     answerRight,
+    answerStands: () => stands(),
     sayDeafAfterMs: deps.deafNoticeMs ?? 0,
     runs: () => runsIt() && deps.deafNoticeMs !== 0,
     comingBack() {
@@ -1038,6 +1068,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       available = way.available ?? (async () => ['leave']);
       canEndForAll = way.canEndForAll ?? (async () => false);
       announcedAt = clock.now();
+      cameInAt = clock.now();
       heardAt = clock.now();
     },
     participantJoined() {
@@ -1096,7 +1127,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (interview || present === 0 || allTold(told)) return undefined;
         return again();
       }
-      const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
+      const due = reportsParticipants
+        ? somebodyCame && since >= REPEAT_GAP_MS
+        : listens()
+          ? !saidLate && since >= LATE_NOTICE_MS && clock.now() - heardAt >= LATE_NOTICE_PAUSE_MS
+          : since >= REPEAT_EVERY_MS;
       if (!due) return undefined;
       // The first to come hears the opening itself, not a welcome to a group before it.
       const first = openedToNobody && !heard;

@@ -106,6 +106,8 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.tools                            default',
         'meetings.stance                           auto',
         'meetings.answer_to_name                   true',
+        'meetings.dial_in.allowed                  not chosen',
+        'meetings.dial_in.notes                    false',
         'meetings.dial_in.allowed_countries        own',
         'meetings.dial_in.settle_seconds           8',
         'meetings.sync_minutes                     5',

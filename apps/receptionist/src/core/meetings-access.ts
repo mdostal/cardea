@@ -4,7 +4,7 @@
 import type { HomePath } from '../home/resolve.js';
 import { MEETING_ACTION, type MeetingAction, writeAudit } from '../log/audit.js';
 import { dialInCountries } from '../meetings/joiners.js';
-import { type LimitReason, limitOf, type PolicyDay, wayInOf } from '../meetings/policy.js';
+import { type LimitReason, limitOf, type PolicyDay, type Ways, wayInOf } from '../meetings/policy.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type { ChangeBy } from '../operations/types.js';
 import { meetingsOf, type SettingsDocument } from '../settings/schema.js';
@@ -20,6 +20,8 @@ export class MeetingRefusal extends Error {
 export const LIMIT_TEXT: Readonly<Record<LimitReason, string>> = Object.freeze({
   cancelled: 'it was cancelled.',
   no_way_in: 'the receptionist has no way into it: no joiner for its link, and no phone channel that dials in.',
+  dial_in_off:
+    'the receptionist may not call meetings yet. To allow it, run cardea settings set <receptionist> meetings.dial_in.allowed true (Settings shows the command too).',
   number_not_allowed:
     'the receptionist may not call its number (meetings.dial_in.allowed_countries says which countries it may call).',
   too_late: 'it is over, or it started too long ago (meetings.late_join_minutes).',
@@ -27,11 +29,23 @@ export const LIMIT_TEXT: Readonly<Record<LimitReason, string>> = Object.freeze({
   daily_cap: 'the receptionist already has as many meetings that day as it may join (meetings.max_joins_per_day).',
 });
 
+/** Why a meeting that waits for a yes to the last call is not approved by one that does not name it. */
+export const LAST_CALL_NEEDED =
+  'This meeting would take the last call your phone account holds: whoever calls you meanwhile gets no ring. Approve it with that (--last-call, or last_call: true).';
+
+/** Why a meeting cannot be given the last call: it is not one this receptionist calls. */
+export const NO_CALL_TO_TAKE =
+  'There is no call to allow: this receptionist does not call this meeting over a Plivo line. The meeting needs a number, and calling meetings must be allowed (meetings.dial_in.allowed).';
+
+/** Why a meeting that can only be called waits, on an account that holds one call at a time (PANT-4256). */
+export const LAST_CALL_TEXT =
+  'its number is the only way in, and that call would be the last one your phone account holds: whoever calls you meanwhile gets no ring. Allow that for this meeting (--last-call, or the box under Join a meeting), or raise phone_calls_at_once to what your account holds.';
+
 /** Throws when a limit of the join policy stops this join; what the operator asks for obeys them too. */
 export function assertJoinable(
   meeting: { startsAt: number; endsAt: number; way: HandWay },
   document: SettingsDocument,
-  ways: { link: boolean; dialIn: boolean },
+  ways: Ways,
   day: PolicyDay,
   now: number,
 ): void {

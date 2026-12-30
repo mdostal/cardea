@@ -1,5 +1,6 @@
 // Which of the operator's own meetings "Take notes in my meetings" is for (PANT-4248), as pure functions: a Google
-// Meet meeting they organised or accepted, on a calendar they switched it on for. Whatever is unanswered, declined,
+// Meet meeting they organised or accepted, on a calendar they switched it on for; or one with a phone number, where the
+// operator also allowed notes by phone (PANT-4256). Whatever is unanswered, declined,
 // private or not known is never joined, so a stranger who puts an event on their calendar sends nobody anywhere.
 import type { CalendarEvent } from '../contracts/calendar.js';
 import type { MeetingPlatform } from '../contracts/meeting.js';
@@ -11,10 +12,17 @@ export interface MeetingCopy {
   /** The operator's calendar; null for the receptionist's own invitation. */
   calendar: string | null;
   event: CalendarEvent;
+  /** What names it: its link, or `phoneKeyOf` its number where it has no link. */
   link: string;
+  /** Notes are taken in it by calling its number. */
+  byPhone?: boolean;
   platform: MeetingPlatform;
   series: boolean;
 }
+
+/** Names a meeting that has a number and no link, for comparing only: the number with its digits. */
+export const phoneKeyOf = (dialIn: { e164: string; digits: string } | undefined): string | undefined =>
+  dialIn === undefined ? undefined : `tel:${dialIn.e164},${dialIn.digits}`;
 
 /** The same meeting is one group: the same event, or the same link at the same time. */
 export function grouped<C extends Pick<MeetingCopy, 'key' | 'link' | 'event'>>(copies: readonly C[]): C[][] {
@@ -31,7 +39,9 @@ export function grouped<C extends Pick<MeetingCopy, 'key' | 'link' | 'event'>>(c
 /** `yes`, or why nobody takes notes in it. */
 export type NotesAnswer = 'yes' | 'declined' | 'private' | 'unanswered' | 'unknown' | 'no_meet_link';
 
-type Said = Pick<MeetingCopy, 'platform'> & { event: Pick<CalendarEvent, 'answer' | 'private'> };
+type Said = Pick<MeetingCopy, 'platform' | 'byPhone'> & { event: Pick<CalendarEvent, 'answer' | 'private'> };
+
+const reached = ({ platform, byPhone }: Said): boolean => platform === 'google_meet' || byPhone === true;
 
 const theirs = ({ event }: Said): boolean =>
   (event.answer === 'organised' || event.answer === 'accepted') && event.private === false;
@@ -40,15 +50,15 @@ const theirs = ({ event }: Said): boolean =>
 export function notesAnswer(copies: readonly Said[]): NotesAnswer {
   if (copies.some(({ event }) => event.answer === 'declined')) return 'declined';
   if (copies.some(({ event }) => event.private === true)) return 'private';
-  if (!copies.some(({ platform }) => platform === 'google_meet')) return 'no_meet_link';
-  if (copies.some((copy) => copy.platform === 'google_meet' && theirs(copy))) return 'yes';
+  if (!copies.some(reached)) return 'no_meet_link';
+  if (copies.some((copy) => reached(copy) && theirs(copy))) return 'yes';
   const open = copies.some(({ event }) => event.answer === 'unanswered' || event.answer === 'tentative');
   return open ? 'unanswered' : 'unknown';
 }
 
 /** The copy that says yes. */
 export const yesOf = <C extends Said>(copies: readonly C[]): C | undefined =>
-  copies.find((copy) => copy.platform === 'google_meet' && theirs(copy));
+  copies.find((copy) => reached(copy) && theirs(copy));
 
 /**
  * Whether notes are taken in a meeting by the switch, or why not (PANT-4248). `soon` is planned at the next look at

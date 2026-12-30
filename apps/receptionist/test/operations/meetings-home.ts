@@ -18,6 +18,7 @@ import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { hold, occurrence } from '../meetings/store-rig.js';
 import { slug as toSlug } from '../store/fixtures.js';
 import { type CliRun, type FakeInstallOptions, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
+import { freePort } from '../support/free-port.js';
 import { type ScriptedJoiner, scriptedJoiner } from '../support/scripted-joiner.js';
 
 export const LINK_JOINER = 'channel.test-meet';
@@ -102,6 +103,8 @@ export async function meetingsHome({
   const install = fakeInstall({
     publicListener: false,
     ...opts,
+    // A Plivo line turns the public listener on: never on the default port, which a real Cardea may hold.
+    env: { CARDEA_PUBLIC_DEFAULT_PORT: String(await freePort()), ...opts.env },
     adapters: [
       joinerAdapter(LINK_JOINER, link),
       joinerAdapter(SPARE_JOINER, spare),
@@ -157,15 +160,16 @@ export async function meetingsHome({
     dial,
     withStore,
     addJoiner: (adapter = LINK_JOINER, name = SLUG) => must(['meetings', 'joiners', 'add', name, adapter], person),
-    /** Gives `studio` the test phone channel, with a number of its own in the United States. */
-    async addPhone() {
+    /** Gives `studio` a phone channel, with a number of its own in the United States, that may call meetings. */
+    async addPhone({ adapter = DIAL_JOINER, allowed = true } = {}) {
       const settings = { numberE164: '+14155550199' };
       const made = await services.setAdapter(
         home,
-        { slug: toSlug(SLUG), capability: 'channel', adapter: DIAL_JOINER, settings },
+        { slug: toSlug(SLUG), capability: 'channel', adapter, settings },
         { actor: 'operator', via: 'cli', confirmedVia: 'prompt' },
       );
       if (!made.ok) throw new Error(made.reason);
+      if (allowed) await must(['settings', 'set', SLUG, 'meetings.dial_in.allowed', 'true'], person);
     },
     /** Stores a held invitation that starts in half an hour from now, and returns its id. */
     async hold(change: Partial<MeetingOccurrence> = {}, name = SLUG): Promise<string> {

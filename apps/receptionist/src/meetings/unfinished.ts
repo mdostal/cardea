@@ -49,6 +49,8 @@ export interface Resumed {
   silenced?: Silenced;
   /** It only listened at some time in this meeting (PANT-4301). */
   listened?: true;
+  /** A call into it was up, or had been: dialled again it takes nothing that a caller had (PANT-4256). */
+  heldCall?: boolean;
 }
 
 /**

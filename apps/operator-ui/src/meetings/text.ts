@@ -38,6 +38,8 @@ export const REASONS: Record<string, string> = {
   auto_join_off: 'joining by itself is turned off',
   no_way_in: 'it has no link or number that this receptionist can use',
   number_not_allowed: 'this receptionist may not call its number',
+  dial_in_off:
+    'calling meetings is not allowed to this receptionist yet; Settings, under Meetings, says how to allow it',
   daily_cap: 'the day already has as many meetings as it may join',
   busy: 'another meeting is at the same time',
   too_late: 'it had started too long ago',
@@ -53,6 +55,7 @@ export const REASONS: Record<string, string> = {
   no_display: 'Chrome has no hidden display to draw on',
   profile_in_use: "the receptionist's Chrome profile is open in another window",
   no_voice: 'the receptionist has no voice set',
+  no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   // why it left
   outcome: 'the conversation was finished',
   scheduled_end: 'its time was over',
@@ -103,6 +106,8 @@ export const FIXES: Record<string, string> = {
   no_display: 'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   profile_in_use: "Close the other Chrome window open on the receptionist's profile, then try again.",
   no_voice: 'Choose a voice for the receptionist: open Settings, then How it runs.',
+  no_line_free:
+    'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 };
 
 /** The kept terminal command after a fix, shown under a closed "At a terminal" line (PANT-3649). */
@@ -172,9 +177,15 @@ export const hasBrowserJoiner = (value: string) => value.split(', ').includes(BR
 /** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
 const JOINERS: Record<string, string> = {
   'channel.phone-twilio': 'dial-in',
+  'channel.phone-plivo': 'dial-in',
   [BROWSER_JOINER]: 'browser',
   'channel.meet-hosted': 'hosted bot',
 };
+
+/** Why the transcript of a meeting joined by phone names nobody (PANT-4256). */
+export const NOBODY_NAMED =
+  'Joined by phone: everybody is heard over one line, so nobody can be told apart and no names are shown.';
+export const byPhone = (joiner: string | null): boolean => joiner !== null && JOINERS[joiner] === 'dial-in';
 
 export const joinerText = (id: string): string => JOINERS[id] ?? id;
 

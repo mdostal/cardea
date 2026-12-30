@@ -15,6 +15,7 @@ import {
   WORD_EVERY_MS,
 } from '../../../src/adapters/channel/phone-plivo/ring.js';
 import type { RingStarted } from '../../../src/phone/ring-target.js';
+import { noLineLine } from '../../../src/phone/wiring.js';
 import { fakeClock } from '../../support/scripted-conversation.js';
 
 const PHONES: Record<string, string> = { desk: '+15550100142', studio: '+15550100143', porch: '+15550100144' };
@@ -428,4 +429,39 @@ it('a call that is not one of these is not answered for', async () => {
   await settle();
   const other = new URLSearchParams({ CallUUID: randomUUID(), RequestUUID: randomUUID(), To: '15550100142' });
   expect(await h.put.leg(other)).toBeUndefined();
+});
+
+describe('the account holds no more calls (PANT-4256)', () => {
+  it('tries until the window ends, says that no phone was rung, and does so only then', async () => {
+    let tries = 0;
+    const h = ringing({
+      ring: async () => {
+        tries += 1;
+        return { rang: false, why: 'line_full' };
+      },
+    });
+    await settle();
+    expect(tries).toBe(1);
+    await h.wait(RING_WINDOW_MS + 5_000);
+    expect(tries).toBeGreaterThan(1);
+    expect(h.end()).toBeDefined();
+    expect(h.put.noLine()).toBe(true);
+    expect(h.streamClosed()).toBe(0);
+  });
+
+  it('a phone that did ring and was not answered is not a full line', async () => {
+    const h = ringing();
+    await settle();
+    await h.person(0).post({ Event: 'Hangup', CallStatus: 'no-answer', HangupCause: 'NO_ANSWER' });
+    await h.wait(RING_WINDOW_MS + 5_000);
+    expect(h.put.noLine()).toBe(false);
+  });
+
+  it('what the caller hears does not say that somebody could not take the call', () => {
+    for (const books of [false, true]) {
+      expect(noLineLine(books)).toMatch(/our phone line is full/);
+      expect(noLineLine(books)).toMatch(/take a message/);
+      expect(noLineLine(books)).not.toMatch(/could not take your call/);
+    }
+  });
 });

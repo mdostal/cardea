@@ -99,6 +99,9 @@
         "id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "last_call": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3340,6 +3343,9 @@
         },
         "notes": {
           "type": "boolean"
+        },
+        "last_call": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3822,6 +3828,9 @@
                   "null"
                 ]
               },
+              "can_take_last_call": {
+                "type": "boolean"
+              },
               "missing": {
                 "type": "array",
                 "items": {
@@ -3878,6 +3887,7 @@
               "platform",
               "way_in",
               "joiner",
+              "can_take_last_call",
               "missing",
               "title",
               "organiser"
@@ -4422,6 +4432,9 @@
                 "null"
               ]
             },
+            "can_take_last_call": {
+              "type": "boolean"
+            },
             "missing": {
               "type": "array",
               "items": {
@@ -4477,6 +4490,9 @@
                 "string",
                 "null"
               ]
+            },
+            "last_call": {
+              "type": "boolean"
             },
             "call_id": {
               "type": [
@@ -4534,11 +4550,13 @@
             "platform",
             "way_in",
             "joiner",
+            "can_take_last_call",
             "missing",
             "title",
             "organiser",
             "link",
             "number",
+            "last_call",
             "call_id",
             "history"
           ],

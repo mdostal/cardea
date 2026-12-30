@@ -209,6 +209,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The one-pager ask reads `house_rules.ask_one_pager` and `one_pager_auto_send` (PANT-3530).
       join('core', 'call-one-pager.ts'),
       join('core', 'caller-cards.ts'),
+      // How many calls the phone account holds, where a Plivo line may call meetings (PANT-4256): reads `meetings` only.
+      join('core', 'calls-at-once.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
@@ -295,6 +297,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-cover.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
+      // The form of a calendar id, for the choice made for a calendar (PANT-4301).
+      join('operations', 'ops', 'meetings-stance.ts'),
       // The form of a calendar id and the most that may be chosen (PANT-3758).
       join('operations', 'ops', 'meetings-yours.ts'),
       // The phone agent page (PANT-3646) reads the chosen phone agent's settings and voice runtime, and keeps the voice

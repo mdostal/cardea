@@ -165,6 +165,7 @@ export function occurrenceOf(
       startsAt: Date.parse(event.start),
       endsAt: Date.parse(event.end),
       wayIn: reason === 'number_not_allowed' ? reason : rules.wayIn({ platform, ...target }),
+      ...(rules.takesLastCall(target) ? { takesLastCall: true } : {}),
       cancelled: event.status === 'cancelled',
     },
   };
@@ -173,6 +174,8 @@ export function occurrenceOf(
 /** The operator sent for it: that is their yes, and the limits on joining still apply, as to an approval. */
 function decideSent(invitation: PolicyInvitation, rules: JoinRules, day: PolicyDay, now: number): MeetingDecision {
   const limit = limitOf(invitation, rules.settings, day, now);
+  // Sent for before anybody said that it takes the last call: that is asked first.
+  if (limit === undefined && invitation.takesLastCall === true) return { act: 'hold', reason: 'no_line_free' };
   if (limit === undefined) return { act: 'join', reason: 'operator' };
   return limit === 'daily_cap' ? { act: 'hold', reason: limit } : { act: 'skip', reason: limit };
 }

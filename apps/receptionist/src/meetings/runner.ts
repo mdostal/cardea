@@ -51,7 +51,7 @@ import { type HearingCause, MEETING_PEOPLE_MAX, type MeetingState, untrustedText
 import { NAMELESS_ASSISTANT } from '../store/answers-for.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
-import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
+import { DEFAULT_MAX_MINUTES, leaveRule, SILENT_MS } from './behaviour/leave-rules.js';
 import {
   MEETING_AUDIO_REJOIN_LINE,
   meetingGaveUpLine,
@@ -81,6 +81,8 @@ import { type Welcome, welcomeRoom } from './welcome.js';
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
 /** How long the one rejoin after a dropped connection may take (`meetings.rejoin_seconds`, PANT-2764). */
 export const DEFAULT_REJOIN_SECONDS = 30;
+/** Before each go back in: the first at once, then after a while, for what broke may need one. */
+const REJOIN_PAUSES_MS = [0, 10_000, 30_000];
 /** How long the meeting waits for an operator who was asked to join (`meetings.operator_wait_seconds`). */
 export const DEFAULT_OPERATOR_WAIT_SECONDS = 120;
 /** How often the leave rules and the announcement are looked at. */
@@ -97,6 +99,11 @@ export interface MeetingRunnerClock extends TextSessionTimers {
 export interface OrderedJoiner {
   id: string;
   joiner: MeetingJoiner;
+  /**
+   * The same way in as it is set up now, where a settings change replaces it while a meeting runs (the phone channel):
+   * a rejoin goes through that one, for the one before takes nothing new. Undefined when there is none any more.
+   */
+  current?(): Promise<MeetingJoiner | undefined>;
 }
 
 /** One log entry: ids and enums only. */
@@ -164,6 +171,12 @@ export interface MeetingRunnerDeps {
   holds?: (sessionId: string) => boolean;
   /** The sound of the meeting may be kept (PANT-4250): the way in gets ready to hand it over. */
   keepSound?: boolean;
+  /** The operator allowed this meeting the phone account's last call (PANT-4256). */
+  lastCall?: boolean;
+  /** It was in this meeting before the service was cut off: by phone it may come back to an empty room. */
+  cameBack?: boolean;
+  /** Told the phone company's id of each call into the meeting. */
+  onCall?: (meetingId: string, callId: string) => void;
   /** Everybody there has been told what is kept. */
   onAnnounced?: (meetingId: string) => void;
   /** For the owner, who hears it once (PANT-4301): it hears nobody, gave up, or did not get back in. */
@@ -229,7 +242,7 @@ export type MeetingRunResult =
   | { state: 'ended'; reason: LeaveReason; joinerId: string }
   | { state: 'failed'; reason: JoinRefusal | JoinFailure | 'cancelled'; joinerId?: string };
 
-/** How one stay in the meeting ends: as the run does, or dropped, to be joined once more (PANT-2764). */
+/** How one stay in the meeting ends: as the run does, or dropped, to be joined again (PANT-2764). */
 type StayResult = MeetingRunResult | { state: 'dropped'; joinerId: string };
 
 export interface MeetingRun {
@@ -354,10 +367,24 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let companionRoomLineNow: ((text: string, via: 'voice' | 'chat') => Promise<boolean>) | undefined;
       let inside: GatedMedia | undefined;
       /** Every line said in the meeting passes here: only listening, it says no more than it has to (PANT-4301). */
-      const gate = createVoiceGate(behaviour.listens);
+      const gate = createVoiceGate(behaviour.listens, behaviour.answerStands);
       const ungate = behaviour.onListens(gate.changed);
-      /** The one rejoin after a dropped connection was used (PANT-2764). */
-      let rejoined = false;
+      /** How often it went back in after a dropped connection (PANT-2764, PANT-4256). */
+      let rejoined = 0;
+      const mostRejoins = ({ joiner }: OrderedJoiner) => (rejoinMs > 0 ? (joiner.rejoins?.times ?? 1) : 0);
+      /** When somebody was last heard, on whichever connection. */
+      let lastHeard: number | undefined;
+      /**
+       * Whether a meeting by phone, where nobody can be counted, still runs: until its planned end, and after it
+       * while somebody was heard in the last minutes. A way in that sees people needs no such guess.
+       */
+      const stillRuns = () => {
+        const now = deps.clock.now();
+        if (request.scheduledEnd === undefined || now < request.scheduledEnd) return true;
+        return lastHeard !== undefined && now < lastHeard + SILENT_MS;
+      };
+      /** When it first came in: its longest stay counts from there, however often the line dropped. */
+      let cameIn: number | undefined;
       /** What it does when it hears nobody (PANT-4301), across its stays in the meeting. */
       const deaf = createDeafWatch(() => deps.clock.now());
       /** Leaving to come back because it hears nobody: since when. */
@@ -412,6 +439,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         entry: OrderedJoiner,
         target: MeetingJoinTarget,
         waitMs = admitWaitMs,
+        lastCall = deps.lastCall === true,
       ): Promise<JoinResult | { state: 'stopped'; reason: LeaveReason }> {
         const abort = new AbortController();
         let timedOut = false;
@@ -434,6 +462,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               target,
               signal: abort.signal,
               ...(deps.keepSound === true ? { keepSound: true } : {}),
+              ...(lastCall ? { lastCall: true } : {}),
+              ...(deps.maxMinutes === undefined ? {} : { stayMinutes: deps.maxMinutes() }),
+              onCall: (callId) => deps.onCall?.(meetingId, callId),
               onWaiting: () => {
                 if (waited || abort.signal.aborted) return;
                 waited = true;
@@ -526,43 +557,72 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       }
 
       /**
-       * The one rejoin after the joiner reported a dropped connection (PANT-2764): the same joiner, bounded by
-       * `rejoinMs`. A rejoin that does not get in ends the meeting `lost` (or `not_admitted`, when the meeting
-       * refused it), and the notetaker fallback is offered from there; a second drop is not rejoined. Hearing
-       * nobody it comes back the same way, and that does not use up the one rejoin (PANT-4301).
+       * Goes back in after the joiner reported a dropped connection (PANT-2764): the same joiner, once within `rejoinMs`,
+       * or as often and as long as the joiner says (`rejoins`: by phone three times, PANT-4256). One that does not get in
+       * ends the meeting `lost` (or `not_admitted`, when the meeting refused it), and the notetaker fallback is offered
+       * from there. Each go has a wait of its own before it, and none begins once the meeting is over by its plan.
+       * Hearing nobody it comes back the same way, once and at once, and uses up none of those goes (PANT-4301).
        */
       async function rejoin(entry: OrderedJoiner, target: MeetingJoinTarget): Promise<StayResult> {
         const since = deafSince;
         deafSince = undefined;
-        if (since === undefined) {
-          rejoined = true;
-          behaviour.opensAnew();
-        } else behaviour.comingBack();
+        if (since === undefined) behaviour.opensAnew();
+        else behaviour.comingBack();
+        const waitMs = entry.joiner.rejoins === undefined ? rejoinMs : entry.joiner.rejoins.waitSeconds * 1000;
         const end = async (reason: LeaveReason): Promise<MeetingRunResult> => {
           publish('left', { joinerId: entry.id, reason });
           await store('ended', { joinerId: entry.id, reason });
           return { state: 'ended', reason, joinerId: entry.id };
         };
-        // A stop asked for while it was leaving: nothing is joined again.
-        if (stopReason !== undefined) return end(stopReason);
-        publish('rejoining', { joinerId: entry.id, reason: 'lost' });
-        await store('joining', { joinerId: entry.id, reason: 'lost' });
-        const result = await joinOnce(entry, target, rejoinMs);
-        if (result.state === 'joined') {
-          return inMeeting(entry, result.media);
+        for (;;) {
+          if (since === undefined) {
+            await pause(REJOIN_PAUSES_MS[rejoined] ?? 0);
+            rejoined += 1;
+          }
+          // A stop asked for while it was leaving: nothing is joined again.
+          if (stopReason !== undefined) return end(stopReason);
+          publish('rejoining', { joinerId: entry.id, reason: 'lost' });
+          await store('joining', { joinerId: entry.id, reason: 'lost' });
+          const now = await entry.current?.().catch(() => undefined);
+          if (now !== undefined) entry.joiner = now;
+          // It held this call a moment ago: going back takes nothing that a caller had.
+          const result = await joinOnce(entry, target, waitMs, true);
+          if (result.state === 'joined') return inMeeting(entry, result.media);
+          const again =
+            since === undefined &&
+            result.state === 'failed' &&
+            FALLBACK_FAILURES.includes(result.reason) &&
+            rejoined < mostRejoins(entry) &&
+            stillRuns() &&
+            stopReason === undefined;
+          if (again) continue;
+          const reason: LeaveReason =
+            result.state === 'stopped'
+              ? stopReason !== undefined
+                ? result.reason
+                : 'lost'
+              : result.state === 'refused' && result.reason === 'not_admitted'
+                ? 'not_admitted'
+                : 'lost';
+          if (since !== undefined && stopReason === undefined) deps.onDeaf?.({ kind: 'not_back', since });
+          // As on the first way in: only a join that was stopped part way has anything to leave.
+          if (result.state === 'stopped') await entry.joiner.leave(meetingId, reason).catch(() => {});
+          return end(reason);
         }
-        const reason: LeaveReason =
-          result.state === 'stopped'
-            ? stopReason !== undefined
-              ? result.reason
-              : 'lost'
-            : result.state === 'refused' && result.reason === 'not_admitted'
-              ? 'not_admitted'
-              : 'lost';
-        if (since !== undefined && stopReason === undefined) deps.onDeaf?.({ kind: 'not_back', since });
-        // As on the first way in: only a join that was stopped part way has anything to leave.
-        if (result.state === 'stopped') await entry.joiner.leave(meetingId, reason).catch(() => {});
-        return end(reason);
+      }
+
+      /** Waits, and no longer than until somebody stops the run. */
+      function pause(ms: number): Promise<void> {
+        if (ms === 0 || stopper.signal.aborted) return Promise.resolve();
+        return new Promise((resolve) => {
+          const done = () => {
+            deps.clock.clearTimeout(timer);
+            stopper.signal.removeEventListener('abort', done);
+            resolve();
+          };
+          const timer = deps.clock.setTimeout(done, ms);
+          stopper.signal.addEventListener('abort', done, { once: true });
+        });
       }
 
       async function inMeeting(entry: OrderedJoiner, wayIn: MeetingMedia): Promise<StayResult> {
@@ -605,6 +665,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const { answersFor, receptionistName } = behaviour.names;
         const contact = meetingContact(deps.salt, request.source);
         const joinedAt = deps.clock.now();
+        cameIn ??= joinedAt;
+        const stayedFrom = cameIn;
+        const uncounted = !entry.joiner.abilities.reports_participants && media.kind === 'runtime';
 
         let live: LiveConversation | undefined;
         /** The conversation that only takes a message, after a forward nobody took. It is never finished itself. */
@@ -711,6 +774,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             async *handler(turn, signal) {
               heard = true;
               quietSince = deps.clock.now();
+              lastHeard = quietSince;
               for await (const event of begun.handler(turn, signal)) {
                 if (event.type === 'end' && (event.reason === ASKED_TO_LEAVE || event.reason === ASKED_TO_END)) {
                   // Before the conversation's record is written, which says why it left.
@@ -992,11 +1056,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           noteLeaving(wanted);
           // Sitting in, the conversation was handed over: the meeting ends for its own reason.
           const reason = sitting === undefined ? (leavingFor ?? wanted) : wanted;
-          // The joiner reported the connection dropped, nothing else was ending it, and the one rejoin is
-          // still unused: it is joined once more (PANT-2764). A removal is the host's decision and never is.
+          // The joiner reported the connection dropped, nothing else was ending it and a rejoin is left: it goes back
+          // in (PANT-2764), by phone while the meeting still runs. A removal is the host's decision and never is.
           const drop =
             reason === 'lost' &&
-            (back || (over === 'lost' && !rejoined)) &&
+            (back || (over === 'lost' && rejoined < mostRejoins(entry) && (!uncounted || stillRuns()))) &&
             rejoinMs > 0 &&
             stopReason === undefined &&
             sitting === undefined;
@@ -1154,7 +1218,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             lookDeaf();
             const rule = leaveRule(
               {
-                joinedAt,
+                joinedAt: stayedFrom,
                 maxMinutes: deps.maxMinutes?.() ?? DEFAULT_MAX_MINUTES,
                 ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
                 ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: true }),
@@ -1237,6 +1301,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         if (stopReason !== undefined) return leave(stopReason);
 
         /** It hears nobody, and the next step about that is due (deaf.ts): true when it leaves for it. */
+        // Only a way in that reports what it hears ever gets here deaf. By phone, silence and a dead line are the same:
+        // there `leaveRule` (uncounted) says when to go, and a line that is up is never dialled again for silence.
         const lookDeaf = (): boolean => {
           const since = deaf.since();
           if (welcoming || changing || fetching !== undefined) return false;
@@ -1285,7 +1351,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (deps.holdsQuiet?.() === true) quietSince = deps.clock.now();
           const rule = leaveRule(
             {
-              joinedAt,
+              joinedAt: stayedFrom,
+              ...(uncounted ? { uncounted } : {}),
+              ...((rejoined > 0 || deps.cameBack === true) && !heard ? { unheardSince: joinedAt } : {}),
               maxMinutes: deps.maxMinutes?.() ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),
@@ -1329,7 +1397,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             session?.say(line, { whole: true, right }) ??
             (media.kind === 'runtime' ? media.speak?.(line, { right }) : undefined);
           void spoken?.then(
-            () => said(line),
+            () => {
+              said(line);
+              // The opening may have broken off; what is kept has been said now.
+              if (uncounted && notice !== undefined) deps.onAnnounced?.(meetingId);
+            },
             () => {},
           );
         };
@@ -1510,6 +1582,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               deps.onAnnounced?.(meetingId);
               await media.attach({ ...first, openingLine: '' }, contact);
             } else await media.attach(first, contact);
+            void media.announced?.().then((whole) => {
+              if (whole && result === undefined && leavingFor === undefined) deps.onAnnounced?.(meetingId);
+            });
           } catch {
             return leave('lost');
           }

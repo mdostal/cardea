@@ -56,6 +56,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.select': 'meetings',
   'meetings.invite_address': 'meetings',
   'meetings.record_audio': 'meetings',
+  // Calling a meeting's phone number: it costs money and takes one of the account's calls (PANT-4256).
+  'meetings.dial_in.allowed': 'meetings',
+  'meetings.dial_in.notes': 'meetings',
   'meetings.dial_in.allowed_countries': 'meetings',
   'meetings.order': 'meetings',
   'meetings.max_minutes': 'meetings',

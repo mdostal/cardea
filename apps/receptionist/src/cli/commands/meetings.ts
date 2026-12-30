@@ -144,7 +144,17 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
-  registerOperationCommand(meetings, meetingsApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(meetings, meetingsApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id],
+    options: [
+      {
+        flags: '--last-call',
+        field: 'last_call',
+        description: 'it may take the last call your phone account holds; also for a meeting that is already planned',
+      },
+    ],
+  });
   registerOperationCommand(meetings, meetingsDeclineOperation, { name: 'decline', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsJoinOperation, {
     name: 'join',
@@ -165,6 +175,11 @@ export function registerCommands(program: Command): void {
         flags: '--notes',
         field: 'notes',
         description: 'just take notes: say who it is and that it takes notes, and answer only when spoken to by name',
+      },
+      {
+        flags: '--last-call',
+        field: 'last_call',
+        description: 'calling its number may take the last call your phone account holds; a caller then gets no ring',
       },
     ],
     ask: {

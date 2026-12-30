@@ -29,6 +29,9 @@ export interface JoinRequest {
   signal: AbortSignal;
   onWaiting: () => void;
   keepSound?: boolean;
+  stayMinutes?: number;
+  lastCall?: boolean;
+  onCall?: (callId: string) => void;
 }
 
 export interface MeetingRecorder {
@@ -105,8 +108,14 @@ speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional
 
 forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
 
+interrupt: fn<() => void>().optional(),
+
+announced: fn<() => Promise<boolean>>().optional(),
+
 canJoin: fn<(target: MeetingJoinTarget) => boolean>(),
 
 join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
 
 leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
+
+endCall: fn<(callId: string) => Promise<void>>().optional(),

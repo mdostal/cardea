@@ -110,6 +110,8 @@ A switch at the top of **On your calendars**. Turn it on, choose the calendars i
 - **More of it waits for a person.** Turning it on, one more calendar and a higher number of meetings a day (`meetings.max_joins_per_day`, 20 is proposed) are approved by a person, whoever asks. Fewer calendars, a lower number and turning it off need no approval, and what was planned for them is taken back at once.
 - **Do not use `meetings.select` `every_event` for this.** That setting is for the receptionist's own calendar: it sends the receptionist as a participant and not only to take notes, and has none of the choices above.
 
+- **Meetings that have only a phone number** are left out, until you allow that as well: `cardea settings set <slug> meetings.dial_in.notes true`, an approval of its own, beside `meetings.dial_in.allowed` ([Joining by phone](#joining-by-phone)). Then it calls the Zoom, Teams and other meetings of yours that name a number it may call; Google Meet is still joined by its link. Each is a phone call you pay for.
+
 On the command line: `cardea meetings yours notes <slug> --calendars <ids> [--per-day <n>]`, with the ids from `cardea meetings yours calendars <slug>`; `--calendars none` turns it off.
 
 ### Which invitations are joined
@@ -521,7 +523,7 @@ The meeting's own choice wins, then its calendar's, then the receptionist's. A m
 
 Choosing **Listen only** while it waits to [cover for you](#cover-for-me), or covers already, ends that for this meeting. Once it has only listened in a meeting it stays by [those leave rules](#when-it-leaves) to the end, also when you let it take part later, and after a restart of Cardea.
 
-Chosen in the middle of a meeting, it holds within a few seconds, whatever is on its way: an answer it was still thinking about is not given, the line it is saying is cut, and what waited behind it is dropped. Every line passes one place in the code that asks this right before it is heard (`src/meetings/voice-gate.ts`). Four things still go through: the notice of notes and recording, your own words when you speak through it, an answer to somebody who called it by its name, and the truthful answer to "are you a real person?". With **Answers when spoken to by name** off, the last two are not said either. On a phone dial-in or over LiveKit, a line that has already begun is said to its end.
+Chosen in the middle of a meeting, it holds within a few seconds, whatever is on its way: an answer it was still thinking about is not given, the line it is saying is cut, and what waited behind it is dropped. Every line passes one place in the code that asks this right before it is heard (`src/meetings/voice-gate.ts`). Four things still go through: the notice of notes and recording, your own words when you speak through it, an answer to somebody who called it by its name, and the truthful answer to "are you a real person?". With **Answers when spoken to by name** off, the last two are not said either. By phone on a Plivo line an answer it is giving is cut off too, and the speech service behind the line says no wait line or goodbye of its own; a single fixed line it has begun is said to its end. On a Twilio line and over LiveKit nothing that has begun can be taken back: it is said to its end.
 
 `cardea meetings stance set <slug> (--id <id> | --calendar <id>) [--stance <stance>] [--answer-to-name <on|off|unset>]` does the same in a terminal, `cardea meetings stance status <slug>` says what holds and who chose it, and both are on the operator API and MCP. Only what makes it quieter goes straight through; everything else waits for a person. While it only listens it hears the captions, and a speech-to-speech voice has no link to its model. When you let it speak later in that meeting it answers in the captions' way, and somewhat slower. Not proven live.
 
@@ -566,7 +568,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 | Asked to record, nothing kept | "Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by *Example Studio*." |
 | It heard nothing for a while though people are there | "Sorry, I can't hear anyone right now." |
 
-**People who come later are told, too.** When a join is reported, the receptionist welcomes the new arrivals together and repeats the notice about what it keeps. It waits at least ten seconds between announcements. Set `meetings.greet_arrivals` to `false` to skip the welcome and keep the notice. In Google Meet a visible participant list can reveal a swap even when the count stays the same. With only a count, swaps are invisible. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
+**People who come later are told, too.** When a join is reported, the receptionist welcomes the new arrivals together and repeats the notice about what it keeps. It waits at least ten seconds between announcements. Set `meetings.greet_arrivals` to `false` to skip the welcome and keep the notice. In Google Meet a visible participant list can reveal a swap even when the count stays the same. With only a count, swaps are invisible. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes; only taking notes, once, after five minutes. Somebody who dials in between two of these may have spoken before they heard it.
 
 ### When it answers
 
@@ -615,7 +617,7 @@ Where the receptionist only takes notes (the stance `notes`, `join --notes`, **O
 - **It leaves 30 seconds after the others have left.** Recorders do not count as people.
 - **It makes room for its next meeting.** When that begins and this one is past its planned end, it leaves (`scheduled_end`) and joins the next at the following look, a few seconds later. Before the planned end it stays, and [you are told beforehand](#take-notes-in-my-meetings) about two of your own that overlap. A meeting joined by hand has no planned end, so it makes room for nothing.
 - **`meetings.max_minutes` still holds when you set it.** When you never did, it stays up to four hours, the most that setting allows, instead of one.
-- **Where nobody came, or the way in cannot tell who is there** (a phone dial-in), the rules in the table hold, with five quiet minutes. A meeting bot of another company also has its own time limit, `meetings.max_minutes`.
+- **Where nobody came, or the way in cannot tell who is there**, the rules in the table hold, with five quiet minutes. **By phone** nobody can be counted, so other rules hold, whatever its stance (PANT-4256): silence before the planned end never ends the meeting; after it, it stays while somebody was heard in the last five minutes; and at `meetings.max_minutes`, four hours at most, it always leaves. Dialled in again after a dropped line or a restart, it leaves when nobody is heard for three minutes. A meeting joined by hand has no planned end: there it leaves after twelve minutes in which nobody was heard. A meeting bot of another company also has its own time limit, `meetings.max_minutes`.
 
 Every other stance leaves by the table alone.
 
@@ -624,7 +626,7 @@ Every other stance leaves by the table alone.
 Being removed and losing the connection are told apart (PANT-2764):
 
 - **Removed.** The host put it out. That is the host's decision, so it never rejoins by itself. The meeting ends `removed`, the live view shows `left` with that reason, and you get the [notetaker fallback offer](#when-the-notetaker-is-out) once, as an objection: your own voice notes and the chat, no room audio.
-- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again. It says its opening again, and it stays one meeting: one transcript, one set of notes written when the meeting is over, with the gap marked. A second drop is not rejoined. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
+- **Dropped.** The joiner reported the connection lost (`lost`). It joins once more, with the same joiner, within `meetings.rejoin_seconds` (30 by default; 0 turns rejoining off). The live view shows `rejoining` with the reason `lost`, then `in_meeting` again. It says its opening again, and it stays one meeting: one transcript, one set of notes written when the meeting is over, with the gap marked. A second drop is not rejoined, except [by phone on a Plivo line](#joining-by-phone), where it dials again up to three times and as long as the wait to be let in takes. When the rejoin does not get back in within that time, the meeting ends `lost` and you get the offer with the signal `dropped`, which is no objection. If the meeting refuses it at the door, it ends `not_admitted`, which is.
 
 #### When Cardea is cut off
 
@@ -773,7 +775,15 @@ After the call, `cardea calls show <slug> <id>` lists under `research` the findi
 
 ## Joining by phone
 
-Most meeting services have a dial-in number. A receptionist that answers the phone can use it: it calls that number from its own number, sends the meeting id and the passcode as tones, and then talks and listens as on any call. There is nothing more to set up. It needs a number bought or taken over with a carrier account Cardea holds; `cardea doctor` says when it cannot dial in, and why.
+Most meeting services have a dial-in number. A receptionist that answers the phone can use it: it calls that number from its own number, sends the meeting id and the passcode as tones, and then talks and listens as on any call. It works on a Twilio and on a Plivo line (PANT-4256; on Plivo not proven live, [the run sheet](testing/dial-in-plivo.md) says what a check has to show). It needs a number bought or taken over with a carrier account Cardea holds; `cardea doctor` says when it cannot dial in, and why.
+
+**It has to be allowed** (`meetings.dial_in.allowed`), because every such meeting is a phone call you pay for. A Twilio line that joined meetings before there was this setting goes on; on a Plivo line nothing is called until you say so:
+
+```bash
+cardea settings set studio meetings.dial_in.allowed true
+```
+
+Until then an invitation with only a number is skipped as `dial_in_off`, and the page says how to allow it.
 
 ```bash
 cardea meetings join studio
@@ -785,23 +795,47 @@ cardea meetings join studio
 1. The number policy is checked once more, right before the call. The digits may only be `0-9`, `*`, `#` and pauses.
 2. The carrier places one call, with its own time limit: the longest meeting (`meetings.max_minutes`) plus the longest wait to be let in, plus a minute. The call ends then even if Cardea is no longer running.
 3. Once the bridge answers, the tones are sent. A comma is a pause of two seconds.
-4. After the last tone the receptionist stays silent for `meetings.dial_in.settle_seconds`. If the bridge says that the id or the passcode is wrong, the join fails as `bad_target`; if the meeting is locked, full or over, it is refused as `locked`. If the bridge says to wait for the host, the receptionist waits, at most `meetings.admit_wait_seconds`, until the bridge or somebody in the meeting speaks to it.
+4. After the last tone the receptionist stays silent for `meetings.dial_in.settle_seconds`. If the bridge says that the id or the passcode is wrong and asks again, the receptionist gives it once more and waits at least 15 seconds for the answer; otherwise, or refused again, the join fails as `bad_target`; if the meeting is locked, full or over, it is refused as `locked`. If the bridge says to wait for the host, the receptionist waits, at most `meetings.admit_wait_seconds`, until the bridge or somebody in the meeting speaks to it.
 5. Then it is in the meeting and says [what it is and why it is there](#what-people-hear).
 
 **What the bridge says is never an answer.** Bridges speak their own lines ("you are the only participant", "this meeting is being recorded"). Code compares what is heard with a fixed list of phrases per service; what matches is not passed on, so no model is asked and nothing is kept. If nobody says anything else, the receptionist leaves when it has been quiet for too long, and no message is stored.
 
 **Bringing you in.** When the conversation ends in putting somebody through, the meeting hears that you are being called, and your phone rings. You press 1 and are in the meeting, on the receptionist's line. The call then lasts until you hang up; no limit of the meeting ends it, and only the carrier's own limit of four hours applies. If you do not take it, the receptionist says so and takes a message, in the same meeting.
 
+On a Plivo line it does not bring you into the meeting: it says so and takes a message.
+
+**Listen only, take part or run it** ([the choice](#listen-only-take-part-or-run-the-meeting)) holds by phone as well, also when you change it during the call, after the line dropped and after a restart of Cardea. Nobody can be seen coming in, so with **Listen only** it says once more, after five minutes and in a pause, that it takes notes (and records, if it does), also with **Answers when spoken to by name** off. Changed to **Listen only** late in a call, it may stay longer than the time limit the call was placed with: the phone company then ends that call, and Cardea dials in again if the meeting should still run. Tried with a scripted phone line; not proven live.
+
+### Your phone line while it is in a meeting
+
+A phone company holds only so many calls for one account at once, and counts every one: each caller, each phone that rings for them, and each meeting, on every receptionist of the install. Tell Cardea how many yours holds:
+
+```bash
+cardea settings install set phone_calls_at_once 5
+```
+
+Plivo shows the number under Organization settings, Account limits. Cardea starts from 2, the smallest account. This holds on Plivo lines (PANT-4256).
+
+- **A meeting never takes the last call by itself.** Before it dials, Cardea counts its own calls and asks the account what else is up; no answer counts as no free line. Where that would leave none for a caller it looks again every ten seconds for up to two minutes, and then does not go (`no_line_free`), and you are told.
+- **On an account of two calls, which is what Cardea starts from, it never asks.** The meeting takes one, and the other is left for one caller. While that caller is on the phone the account is full, and the next one is turned away.
+- **While it is in a meeting on such an account, nobody can be put through to you**: ringing you needs a call of its own, and there is none left. The receptionist says so and takes a message.
+- **On an account of one call, a meeting that has only a number waits for you** (`held`, `no_line_free`), and you get a message beforehand. Approve it on the Meetings page, which says what callers get meanwhile, or with `cardea meetings approve studio <id> --last-call`, and that one meeting may take the call. When the organiser moves the meeting or changes its number, you are asked again. By hand it is `cardea meetings join studio --last-call`, or the box **It may take my last phone call** on the join form.
+- **You can allow the last call for any planned meeting beforehand**, so an important one goes in even when somebody is on the phone at its start: **Let it take my last phone call** on the meeting, or `cardea meetings approve studio <id> --last-call`. It holds for that one meeting.
+- **Going back into a meeting it was already in never asks**, after a dropped line or a restart: it held that call a moment ago.
+- **Somebody who rings while every call is taken does not reach you.** The phone company turns them away before Cardea hears of it: no ring, no voice, no message, and nothing on the Missed calls list. Plivo sends the owner of the account a mail about it. Only a higher limit at the phone company changes that.
+- **Somebody who gets through while no call is left to ring you with** is told the truth: the phone line is full, and the receptionist takes a message or offers a time. You get a notice at once.
+
 **What to know before using it**
 
 - **It costs money**: a call to the bridge for as long as the receptionist is in the meeting, and a second one to your phone if you are brought in. `meetings.max_minutes`, `meetings.max_joins_per_day`, `meetings.dial_in.allowed_countries` and the number policy bound it.
 - **The meeting sees a phone number, not a name.** The spoken introduction says who it is.
-- **It cannot tell who speaks**, and it does not see who joins or leaves. For a group, set `meetings.listen` to `addressed`.
+- **It cannot tell who speaks**: everybody comes over one line, so the transcript names nobody. It does not see who joins or leaves either. Only taking notes, it says once more after five minutes, in a pause, what it keeps, for whoever came in late. For a group, set `meetings.listen` to `addressed`.
 - **The phrase lists are English** and were written from what the services are known to say; they have not been compared with a live bridge. A prompt that is missing from the list is taken for a person: the receptionist introduces itself to a machine, and leaves when it has been quiet for too long.
-- **A bridge that asks for a spoken name**, or asks for the digits later than the pauses allow, cannot be joined this way.
-- **Audio is recorded only if you turn it on for meetings** (`meetings.record_audio`): by the carrier when it dials in, as for a call, and by Cardea itself when it joins Google Meet in the browser ([the sound of a meeting](#the-sound-of-a-meeting)). The setting for calls does not apply. Until you answer, the Meetings page asks and none is kept.
+- **A bridge that asks for a spoken name**, or asks for the digits later than the pauses allow, cannot be joined on a Twilio line. On a Plivo line Cardea can still press keys once it listens: it gives the id, the passcode or its name when the bridge asks again, at most four times, and unmutes itself when it is told how.
+- **When the line drops** on Plivo, it dials again: at once, after 10 and after 30 seconds, three times at most. It does so until the planned end, and after it while somebody was heard in the last five minutes. When the service says that the host has ended the meeting and keeps the line up, it leaves after ten quiet seconds; somebody who goes on talking keeps it there. By phone a host who ends the meeting can also look like a dropped line, so once back in, it leaves when nobody is heard for three minutes. When it does not get back in, you are told that the line was lost. A settings change meanwhile takes none of this away. On Twilio a line that goes is the end of the meeting. After a restart of Cardea the old call is ended by its id before a new one is made. It stays one meeting with one transcript.
+- **Audio is recorded only if you turn it on for meetings** (`meetings.record_audio`): by Twilio when it dials in there, as for a call, and by Cardea itself on a Plivo line, where the phone company keeps none, and when it joins Google Meet in the browser ([the sound of a meeting](#the-sound-of-a-meeting)). The setting for calls does not apply. Until you answer, the Meetings page asks and none is kept.
 
-A settings change during a meeting does not disturb it: the meeting stays with the channel that made the call, and the next caller gets the new settings.
+A settings change during a meeting does not disturb it: the meeting stays with the channel that made the call, and the next caller gets the new settings. **A caller who is on a Plivo line at that moment is cut off**; on Twilio that call goes on to its end.
 
 | What the carrier reports | Result of the join |
 |---|---|
@@ -810,13 +844,14 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 | The bridge refuses the id or the passcode | `failed`, `bad_target` |
 | The meeting is locked, full or over | `refused`, `locked` |
 | The number is not allowed | `refused`, `number_not_allowed`; no call is placed |
+| The account has no call left for it | `failed`, `no_line_free`; no call is placed |
 | Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `not_admitted` |
 
 ### The sound of a meeting
 
-With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it joined in the browser, and of a meeting captured on your own computer (PANT-4250). In a real Google Meet of 21 minutes it kept 56 of 57 lines (live check `meeting-sound`).
+With `meetings.record_audio` on, Cardea keeps the sound of a Google Meet it joined in the browser, of a meeting it joined by phone on a Plivo line, and of a meeting captured on your own computer (PANT-4250). In a real Google Meet of 21 minutes it kept 56 of 57 lines (live check `meeting-sound`).
 
-**A computer that has too much to do can lose a sentence of the sound.** Google Meet itself then does not hear it, so nobody listening on that computer would have. The words usually still come, some seconds late, because Google writes the captions. A meeting captured on your own computer is not proven live.
+**A computer that has too much to do can lose a sentence of the sound.** Google Meet itself then does not hear it, so nobody listening on that computer would have. The words usually still come, some seconds late, because Google writes the captions. A meeting by phone and one captured on your own computer are not proven live.
 
 - **It does not matter how the meeting is heard.** With captions it is recorded all the same, and no speech service is used for it.
 - **Everyone is told first.** The opening says that the audio is recorded and how to stop it; recording starts when that has been said. Without a voice nothing is recorded.
@@ -921,7 +956,15 @@ Silence is neither, however long it lasts. **Noise is not deafness either**: whe
 
 It is one meeting with one transcript all the while, and the call and its notes say what is missing: "Nothing heard from 10:04 to 10:09." It stays quiet while it is fetching you or you are in the meeting, and with nobody else in the room it does nothing at all. Words that come through again, or captions back on, give `hearing_restored` and clear the banner. Time in which it cannot hear does not count as silence, so it does not leave a meeting because it is deaf; once it hears again and nobody speaks, the rule of five silent minutes applies as before. A move to a breakout room starts the count again.
 
-**Where this works.** Only Google Meet in the browser shows who is speaking and whether there are captions. A phone dial-in and a LiveKit room cannot tell a silent meeting from one it does not hear, so there Cardea stays quiet, tells you nothing and marks no gap. In a meeting with one other person Meet does not always mark who is speaking; where it does not, and the captions are on but stay empty, lost words are not noticed. With a speech-to-speech voice, the earlier lines are not given to the new conversation after it joined again. None of this is proven live: it was tried with scripted meetings, the pop-up with a page of our own.
+**Which rule holds for which way in.** Only Google Meet in the browser shows who is speaking and whether there are captions, so only there can Cardea know that it is deaf.
+
+| Way in | Hears nothing | The connection drops |
+| --- | --- | --- |
+| Google Meet in the browser | The steps above: you are told, and it leaves and joins again when listening is really gone. | Joins once more. The rejoins for hearing nobody are counted apart. |
+| By phone | A silent meeting and a dead line sound the same. No line, no notice to you, no gap marked, and **a call that is up is never dialled again because it is quiet**. It leaves after five silent minutes once the planned end is past, or three minutes after it was dialled again if it heard nobody since. | Dials again, three times at the most, while the meeting should still run. |
+| LiveKit | It cannot tell either: no line, no notice, no gap. | Joins once more. |
+
+In a meeting with one other person Meet does not always mark who is speaking; where it does not, and the captions are on but stay empty, lost words are not noticed. With a speech-to-speech voice, the earlier lines are not given to the new conversation after it joined again. None of this is proven live: it was tried with scripted meetings, the pop-up with a page of our own.
 
 Its own lines are never taken as somebody's words, also when another participant's microphone picks them up and Meet captions them under that name. The captions write down what was heard, so a pronunciation hint ("Example Desk" said as "Eggs Ample Desk") changes the words: a caption of six words or more that is within one word edit in four of a stretch of a line it said in the last 15 seconds is its echo. Shorter captions must match word for word, and a reply is never matched against words scattered across a long line.
 
@@ -1053,6 +1096,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen`, `notes` | yes, except for `notes` | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), screens it as a call (`screen`), or just takes notes (`notes`): it says who it is and that it takes notes, and answers only its name. `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
 | `meetings.answer_to_name` | `true` | `true`, `false` | only for `true` | Whether it answers when it is spoken to by name while it only listens (`notes`). `false`: not a word after its first line. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | Running a meeting, how long it hears nobody, at the least, before it says so and joins again (never before about 35 seconds: 20 to be certain and 15 to mend it). `0`: it does neither. See [When it cannot hear](#when-it-cannot-hear). |
+| `meetings.dial_in.allowed` | not chosen | `true`, `false` | yes | Whether it may call a meeting's phone number. Not chosen, a Twilio line may and a Plivo line may not. |
+| `meetings.dial_in.notes` | `false` | `true`, `false` | yes | Whether "Take notes in my meetings" also calls the meetings that have only a number. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
 | `meetings.sync_minutes` | 5 | 1 to 60 | no | How often the calendar is read. |

@@ -243,6 +243,37 @@ describe('the gate (PANT-4301)', () => {
     expect(page.spoken).toEqual([]);
   });
 
+  it('cuts the reply of a way in that speaks by itself, unless that may be heard or a needed line is being said', async () => {
+    let listens = false;
+    let answering = false;
+    const gate = createVoiceGate(
+      () => listens,
+      () => answering,
+    );
+    const interrupt = vi.fn();
+    let said = () => {};
+    const speak = () => new Promise<void>((resolve) => (said = resolve));
+    const media = gate.around({ ...scriptedRuntimeMedia(), interrupt, speak });
+    gate.changed();
+    expect(interrupt).not.toHaveBeenCalled();
+    listens = true;
+    answering = true;
+    gate.changed();
+    expect(interrupt).not.toHaveBeenCalled();
+    answering = false;
+    const needed = media.kind === 'runtime' ? media.speak?.('what it keeps', { right: 'required' }) : undefined;
+    gate.changed();
+    expect(interrupt).not.toHaveBeenCalled();
+    said();
+    await needed;
+    gate.changed();
+    expect(interrupt).toHaveBeenCalledTimes(1);
+    // On its next way in, which cannot take back a line, nothing of the old one is touched.
+    gate.around(scriptedRuntimeMedia());
+    gate.changed();
+    expect(interrupt).toHaveBeenCalledTimes(1);
+  });
+
   it('plays no more of a speech model, and stops what is playing', async () => {
     let listens = false;
     const gate = createVoiceGate(() => listens);

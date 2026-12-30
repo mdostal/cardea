@@ -15,6 +15,8 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.select': 'attendee|every_event',
   'meetings.invite_address': '<address>',
   'meetings.record_audio': 'true|false',
+  'meetings.dial_in.allowed': 'true|false',
+  'meetings.dial_in.notes': 'true|false',
   'meetings.dial_in.allowed_countries': '<country codes>',
   'meetings.order': 'dial_in,browser,hosted',
   'meetings.max_minutes': '<minutes>',

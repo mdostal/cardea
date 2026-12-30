@@ -202,6 +202,8 @@ export interface MeetingsServer {
   sent: Ran[];
   /** The next call of `name` is refused with this sentence. */
   refuse(name: string, message: string): void;
+  /** The meetings that were given the last call of the phone account. */
+  lastCall: string[];
   /** While true nothing answers. */
   offline: boolean;
   /** While true the list answers with an error. */
@@ -266,10 +268,17 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       }
       case 'meetings.show': {
         const history = [{ state: row?.state, reason: row?.reason ?? null, at: minutes(-60) }];
-        const shown = { ...row, link: 'Zoom link', number: null, history };
+        const shown = {
+          ...row,
+          link: 'Zoom link',
+          number: null,
+          last_call: server.lastCall.includes(String(input.id)),
+          history,
+        };
         return { data: { meeting: shown }, untrusted: textOf(String(input.id), 'meeting') };
       }
       case 'meetings.approve':
+        if (input.last_call === true) server.lastCall.push(String(input.id));
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
@@ -622,6 +631,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     says,
     ran: [],
     sent: [],
+    lastCall: [],
     offline: false,
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],

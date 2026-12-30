@@ -33,13 +33,17 @@ export interface VoiceGate {
   changed(): void;
 }
 
-export function createVoiceGate(listens: () => boolean): VoiceGate {
+/** `answering`: whether the answer the way in is giving by itself may be heard to its end. */
+export function createVoiceGate(listens: () => boolean, answering: () => boolean = () => !listens()): VoiceGate {
   const may = (right: LineRight | undefined): boolean =>
     !listens() || right === 'required' || right === 'person' || (typeof right === 'function' && right());
   /** The lines being said now, with what stops each. */
   const saying = new Set<{ right: LineRight | undefined; stop(): void }>();
   /** Stops the sound of a speech model that is still playing. */
   const streams = new Set<() => void>();
+
+  /** Stops the reply a way in that speaks by itself is giving; undefined where it cannot be taken back. */
+  let cutReply: (() => void) | undefined;
 
   const pass = async (right: LineRight | undefined, stop: () => void, speak: () => Promise<void>): Promise<void> => {
     if (!may(right)) throw new LineRefused();
@@ -79,14 +83,16 @@ export function createVoiceGate(listens: () => boolean): VoiceGate {
 
   return {
     around(media) {
+      cutReply = undefined;
       if (media.kind === 'text') return aroundText(media);
-      const { speak, welcomeMedia } = media;
+      const { speak, welcomeMedia, interrupt } = media;
+      cutReply = interrupt && (() => interrupt());
       return {
         ...media,
         speak:
           speak &&
           ((text: string, { right, ...opts }: { last?: boolean; right?: LineRight } = {}) =>
-            // A phone line and a voice worker cannot take back a line they were given.
+            // A line that was handed over is said to its end: a phone line holds it, a voice worker cannot take it back.
             pass(
               right,
               () => {},
@@ -101,6 +107,7 @@ export function createVoiceGate(listens: () => boolean): VoiceGate {
       // A line everybody has to hear is not cut for the sound of a model behind it.
       if ([...saying].every(({ right }) => !may(right))) for (const stop of streams) stops.add(stop);
       for (const stop of stops) stop();
+      if (!answering() && [...saying].every(({ right }) => !may(right))) cutReply?.();
     },
   };
 }

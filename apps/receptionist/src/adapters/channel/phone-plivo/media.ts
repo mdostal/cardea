@@ -8,6 +8,7 @@ import { createDeepgramListener } from '../../stt/deepgram-listener.js';
 import { isVoice } from '../../stt/google.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 import { adapterListening } from './listening.js';
+import type { SoundTap } from './sound-tap.js';
 
 export interface Speech {
   listen(
@@ -23,6 +24,8 @@ export interface Speech {
   parts?(text: string): string[];
   /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice (PANT-2785). */
   greets?: boolean;
+  /** It neither hears nor speaks by itself: the receptionist's own adapters have to. */
+  deaf?: boolean;
 }
 export function deepgram(key: string): Speech {
   const headers = { Authorization: `Token ${key}` };
@@ -108,24 +111,29 @@ export function mediaBridge(
   streamId: string,
   callId: string,
   speech: Speech,
-  interruptible = true,
+  /** Whether what somebody says over a line cuts it short; a function is asked with the words. */
+  interruptible: boolean | ((words: string) => boolean) = true,
   /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
   onSpeechFailure: () => void = () => {},
   /** How long one reply took, from the end of what the caller said (PANT-3707). No words. */
   onReply: (took: ReplyTiming) => void = () => {},
   /** Asked when a conversation on the stream ends: true keeps the stream open for what follows it (PANT-4151). */
   keeps: () => boolean = () => false,
+  /** Hears both sides of the line, for a recording made here (PANT-4256). */
+  tap?: Pick<SoundTap, 'line' | 'spoken' | 'cleared'>,
 ) {
   let bed: RoomSoundMixer | undefined;
   let bedTimer: ReturnType<typeof setInterval> | undefined;
   const controller = new AbortController();
-  const sendAudio = (bytes: Buffer) =>
+  const sendAudio = (bytes: Buffer) => {
+    tap?.spoken(muLawDecode(bytes));
     socket.send(
       JSON.stringify({
         event: 'playAudio',
         media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload: bytes.toString('base64') },
       }),
     );
+  };
   /** True while a spoken line (with the bed under it) is playing at the carrier. */
   let speaking = false;
   /** The clock time up to which bed-only audio has been sent. */
@@ -169,8 +177,11 @@ export function mediaBridge(
   let queued = 0;
   /** True while a line is spoken that the caller cannot talk over: the recording announcement. */
   let held = false;
-  /** The parts of that line, and how many of them the carrier played to their end. */
-  let whole = { parts: 0, played: 0 };
+  /**
+   * Set while that line is handed over: its parts, and how many of them the carrier played to their end. A reply to
+   * somebody who speaks meanwhile waits behind the line and is no part of it.
+   */
+  let whole: { parts: number; played: number } | undefined;
   let generation = 0;
   /** Ends the synthesis of the parts a barge-in dropped. */
   let cut = new AbortController();
@@ -190,7 +201,7 @@ export function mediaBridge(
   const play = (part: string) => {
     if (++queued > 32) return fail();
     const turn = generation;
-    const line = held ? whole : undefined;
+    const line = whole;
     if (line) line.parts++;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
@@ -261,18 +272,25 @@ export function mediaBridge(
       })
       .filter(Boolean)
       .join(' ');
+  /** Drops what is being said and what waits behind it. */
+  const cutOff = () => {
+    if (queued === 0) return;
+    generation++;
+    queued = 0;
+    cut.abort();
+    cut = new AbortController();
+    socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
+    tap?.cleared();
+    completed?.();
+    deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
+    heard = [];
+  };
+  /** Asked to stop while a line was said whole: what waits behind it is dropped once it was heard. */
+  let cutLater = false;
   const listener = speech.listen((voicePrompt, last, quiet) => {
     if (closing || !voicePrompt.trim()) return;
-    if (interruptible && !held && queued > 0) {
-      generation++;
-      queued = 0;
-      cut.abort();
-      cut = new AbortController();
-      socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
-      completed?.();
-      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
-      heard = [];
-    }
+    const cuts = typeof interruptible === 'function' ? interruptible(voicePrompt) : interruptible;
+    if (cuts && !held) cutOff();
     if (last) {
       heardAt = Date.now();
       answeredAt = undefined;
@@ -341,6 +359,10 @@ export function mediaBridge(
     /** The stream for the next conversation on it. */
     again: relayOf,
     say,
+    /** Presses keys on the call: the stream's `sendDTMF`, which takes no pauses (Plivo docs, 29 December 2026). */
+    press(keys: string) {
+      if (socket.isOpen()) socket.send(JSON.stringify({ event: 'sendDTMF', dtmf: keys }));
+    },
     /** Hears what is said while no conversation is on the stream. */
     listen(said: (text: string) => void) {
       deliver = (frame) => {
@@ -373,20 +395,31 @@ export function mediaBridge(
       socket.close(1000);
     },
     roomSound: startBed,
+    /** Stops what is being said, at once or, while a line is said whole, right after it (PANT-4301). */
+    cut() {
+      if (held) cutLater = true;
+      else cutOff();
+    },
     /**
      * Runs `say` and waits until what it said has been heard whole. False when the call ended first, when a part made
      * no sound, or when the carrier did not say that it was played.
      */
     async sayWhole(say: () => void): Promise<boolean> {
       held = true;
-      whole = { parts: 0, played: 0 };
-      const line = whole;
+      const line = { parts: 0, played: 0 };
       try {
-        say();
+        whole = line;
+        try {
+          say();
+        } finally {
+          whole = undefined;
+        }
         await playback;
         return line.parts > 0 && line.played === line.parts && !closing && socket.isOpen();
       } finally {
         held = false;
+        if (cutLater) cutOff();
+        cutLater = false;
       }
     },
     frame(text: string) {
@@ -401,6 +434,7 @@ export function mediaBridge(
           const audio = Buffer.from(frame.media.payload, 'base64');
           if (!audio.length || audio.length > 8000) return socket.close(1008);
           listener.audio(audio);
+          tap?.line(muLawDecode(audio));
           soundOn(audio);
         }
       } catch {

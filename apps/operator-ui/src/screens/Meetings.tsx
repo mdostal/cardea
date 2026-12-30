@@ -91,6 +91,12 @@ const LET_IN = {
   detail: 'It goes in at the start and says its opening line. Other meetings of a series stay held.',
   action: 'Approve',
 } as const;
+const LAST_CALL = {
+  title: 'Let this meeting take your last phone call?',
+  detail:
+    'Calling a meeting uses one of the calls your phone account holds at once. When you allow it, whoever rings while no call is free gets no ring, and you do not hear of them from Cardea.',
+  action: 'Allow it',
+} as const;
 const KEEP_OUT = {
   title: 'Decline this meeting?',
   detail: 'Cardea does not join it, its link is deleted, and nobody is told. This cannot be taken back.',
@@ -141,15 +147,32 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
     }
   };
 
-  const act = (what: MeetingAct, { id }: MeetingRow) => {
+  const act = (what: MeetingAct, { id, reason }: MeetingRow) => {
     const ref = { slug, id };
     const asking = (question: Parameters<typeof ask>[0]): CallOptions => ({ confirm: ask(question) });
     if (what === 'join_by_hand') return join.current?.focus();
     void run(async () => {
       switch (what) {
         case 'release':
-          await client.call('meetings.approve', ref, asking(LET_IN));
+          // It waits because it takes the last call: the yes says so (PANT-4256).
+          if (reason === 'no_line_free')
+            await client.call(
+              'meetings.approve',
+              { ...ref, last_call: true },
+              asking({ ...LET_IN, detail: LAST_CALL.detail }),
+            );
+          else await client.call('meetings.approve', ref, asking(LET_IN));
           return { tone: 'ok', text: 'Approved: Cardea joins it at its start.' };
+        case 'last_call': {
+          const allowed = await client.call('meetings.approve', { ...ref, last_call: true }, asking(LAST_CALL));
+          return {
+            tone: 'ok',
+            text:
+              allowed.kind === 'done' && !allowed.data.changed
+                ? 'You allowed that before.'
+                : 'Allowed: this meeting may take your last phone call.',
+          };
+        }
         case 'refuse':
           await client.call('meetings.decline', ref, asking(KEEP_OUT));
           return { tone: 'ok', text: 'Declined: Cardea keeps out of it.' };

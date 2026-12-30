@@ -33,7 +33,7 @@ const DEFAULTS = {
   listen: 'conversation',
   stance: 'auto',
   answer_to_name: true,
-  dial_in: { allowed_countries: [], settle_seconds: 8 },
+  dial_in: { notes: false, allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
   late_join_minutes: 10,
@@ -91,8 +91,37 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.wait_for_people', 'true', { wait_for_people: true }],
   ['meetings.room_picture', 'ask', { room_picture: 'ask' }],
   ['meetings.room_picture', 'off', { room_picture: 'off' }],
-  ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
-  ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
+  // Calling a meeting's number, and doing so by itself for the operator's own meetings (PANT-4256).
+  [
+    'meetings.dial_in.allowed',
+    'true',
+    { dial_in: { allowed: true, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.notes',
+    'true',
+    { dial_in: { allowed: true, notes: true, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.notes',
+    'false',
+    { dial_in: { allowed: true, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed',
+    'false',
+    { dial_in: { allowed: false, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed_countries',
+    'us, GB',
+    { dial_in: { allowed: false, notes: false, allowed_countries: ['US', 'GB'], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed_countries',
+    'own',
+    { dial_in: { allowed: false, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
   ['meetings.order', 'dial_in', { order: ['dial_in'] }],
   ['meetings.max_minutes', '240', { max_minutes: 240 }],
