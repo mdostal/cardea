@@ -77,7 +77,7 @@ node scripts/load-test.mjs --live-home <the Cardea home> --only idle,calls-1
 node scripts/load-test.mjs --live-home <the Cardea home>               # everything, a quarter of an hour or more
 ```
 
-`<the Cardea home>` is the home of the install that answers your real calls. On a machine without one, say `--no-live-home`. Closing the terminal ends the test, so start it inside `tmux` when you want to leave.
+`<the Cardea home>` is the home of the install that answers your real calls. The meeting parts use the Chrome that `cardea setup chrome` put into a Cardea home of this account, or one on the `PATH`; name another with `--chrome`. On a machine without one, say `--no-live-home`. Closing the terminal ends the test, so start it inside `tmux` when you want to leave.
 
 **Your real calls come first.**
 
