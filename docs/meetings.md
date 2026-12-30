@@ -327,7 +327,7 @@ A meeting that starts with cover enabled begins as a guest, even if the usual st
 
 A partial name, initials, a suffix or a count without names leaves it unsure. A phone line also leaves it unsure. It asks the room once, “Has Sam joined yet?”, using your spoken name. A clear “no” keeps the original deadline. A “yes” or 20 seconds without a clear answer keeps it on notes and sends you a notice. Chat cannot answer. The live view uses `cover.presence` events. Names are marked as `untrusted`.
 
-Choose **I am here** in the live view to keep the assistant in the meeting taking notes. You can also run `cardea meetings here studio <id>` or call `meetings.here` with `slug` and `id` on the operator API or MCP with write scope. **I am in it, leave** also marks you present and sends the assistant out.
+Choose **I am here** in the live view (or **This is me** beside your name, see [Be quiet](#be-quiet)) to keep the assistant in the meeting taking notes. You can also run `cardea meetings here studio <id>` or call `meetings.here` with `slug` and `id` on the operator API or MCP with write scope. **I am in it, leave** also marks you present and sends the assistant out.
 
 ### It asks you first
 
@@ -528,6 +528,56 @@ Chosen in the middle of a meeting, it holds within a few seconds, whatever is on
 
 `cardea meetings stance set <slug> (--id <id> | --calendar-id <id>) [--stance <stance>] [--answer-to-name <on|off|unset>]` does the same in a terminal, `cardea meetings stance status <slug>` says what holds and who chose it, and both are on the operator API and MCP. Only what makes it quieter goes straight through; everything else waits for a person. While it only listens it hears the captions, and a speech-to-speech voice has no link to its model. When you let it speak later in that meeting it answers in the captions' way, and somewhat slower. Not proven live.
 
+#### When you are there
+
+In a meeting you are in yourself, or are expected in, you speak for yourself and the assistant holds back (PANT-4525). The setting `meetings.with_operator` says how: `listen` (it only listens, and answers when somebody says its name) or `take_part` (as in any other meeting).
+
+Code decides whether you are there, from signs, never from anything said in the meeting:
+
+| Sign | Counts as |
+|---|---|
+| You pressed **I am here** or **This is me**, or exactly one tile has one of your names (`meetings.cover.operator_names`, or the name of your own calendar in the connected account) | **there**, to the end of the meeting |
+| Your answer to "I will be there myself", asked where you send it to a meeting or have it join one; yes is chosen (`--operator-there <yes|no>`, `operator_there`) | expected, or not there |
+| Your address is on the invitation, or organises it: `meetings.operator_address`, or the address of a connected calendar account. If you declined, you are not there | expected, or not there |
+| The meeting came from one of your calendars, however it was sent for | expected |
+
+- A stance chosen for the meeting, or for its calendar, wins, unless it is **Decide for me**. The receptionist's own `meetings.stance` does not.
+- A call the assistant booked or organises is its own to run; there it holds back only once you are seen in it.
+- With [cover for me](#cover-for-me) on, those rules decide about a late operator.
+- The meeting's card says beforehand what it will do and why: "Listen only, because you are expected." You change it right there. The live view says when it does not see you, with **I am here** beside it.
+- With cover off, and you expected and not seen five minutes after the first guest, you get one message with a link to the live view. Nothing is said in the room, and there is no message when it cannot tell.
+- **Take part** or **Run the meeting**, chosen while the meeting runs, also lifts the rule that it answers only to its name.
+
+Not proven live.
+
+#### Be quiet
+
+"Robin, be quiet for the rest of the call, please": told that by you, it stops at once, says "Okay." and then nothing more in that meeting (PANT-4524). It goes on taking notes. While it is quiet:
+
+- **you** still get one answer when you ask it something by its name, and it knows what was said meanwhile; then it is quiet again. Nobody else gets one;
+- it still says that it takes notes to whoever comes later, that it is no person when somebody asks, that the recording stopped, and its goodbye when it is asked to leave. These are fixed lines.
+
+**For the rest, or for now.** "Be quiet", "shut up", and anything with "for the rest", "from now on" or "for this call" hold for the rest of the meeting. "Stop", "stop talking", "that's enough" and "give us a minute" hold for three minutes, and then it is as it was; a longer time that was said ("for ten minutes") counts as said. "Only take notes" is the choice **Listen only** for this meeting. "You can speak again" brings back how it was. Its name has to be in the sentence; only a clear "be quiet" or "stop talking" also counts without it, within ten seconds after its own words and when nobody else is named. A fixed list of English phrases in code decides this, not the model.
+
+**Who may tell it that.** A name on a tile can be typed by anybody, so code asks how sure it is that the voice is yours:
+
+| The voice | In the room it can |
+|---|---|
+| **Confirmed**: you tapped **This is me** beside your name in the live view. It holds for that meeting while your tile is there, and your name is added to `meetings.cover.operator_names` | quiet it, let it speak again, have it only take notes |
+| **Likely**: exactly one tile has one of those names, and you sent it to the meeting or it came from your own calendar | the same, except that it cannot lift a quiet that was set on the page |
+| **Without a name**, or with your name where that is not enough | pause it for three minutes; it says nothing to that. This cannot lift anything |
+| **Anybody else** | nothing that lasts: it stops the line it is saying, and says once in a meeting that only you can do that. Asking it to leave and "stop recording" work for everybody, as before |
+
+Nobody can have it take part or run the meeting by voice; that is on the page, with its approval. Stopping it from hosting while it [covers for you](#it-steps-in) is yours too since this version. A host who is not you would be able to pause it, but no way in tells Cardea reliably who is the host, so a host counts as anybody else. By phone nobody has a name: every such request there is a pause of three minutes.
+
+The recognizer often has the words before the page shows whose they were. The assistant then falls silent at once and waits up to three seconds for the caption with the name before it decides.
+
+**On the page**, the live view of a running meeting has **Quiet** and **Speak again**, one tap each and without an approval: they only make it quieter, or put it back to what was approved. The view says until when it is quiet, and when a voice in the room let it speak again. The same is `cardea meetings stance set <slug> --id <id> --quiet <rest|now|off>` and `cardea meetings here <slug> <id> --name "<your name there>"`, on the operator API and on MCP. A quiet is kept through a dropped connection and a restart of Cardea.
+
+A voice that speaks by itself (speech to speech) is cut off from the meeting while it is quiet, and linked again afterwards with what was said meanwhile. If that fails, it goes on answering from the captions.
+
+Not proven live: tested with scripted meetings only.
+
 A stance you chose earlier stays as you set it; only a receptionist without a choice of its own changes to `auto`. In Google Meet a known recorder bot does not count as a person; other ways in may count it.
 
 Phone calls always screen. In every stance, code (not the model) keeps it from talking like a phone script:
@@ -576,7 +626,7 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 `meetings.listen` decides:
 
 - **`conversation`** (the default): it is there to hold the conversation, so everything that is said gets an answer.
-- **`addressed`**: it listens and stays quiet until it is spoken to. That is when somebody says its whole name or "AI assistant", calls it by the first word of its name ("Hey Robin", "Robin, can you..."), or, within 20 seconds of its own last answer, asks a question or answers the one it asked. A first word that is also an ordinary word ("front", "desk", "studio") does not count. Fixed rules in code decide this; nothing else that is said is sent to a model.
+- **`addressed`**: it listens and stays quiet until it is spoken to. That is when somebody says its whole name or "AI assistant", calls it by the first word of its name ("Hey Robin", "Robin, can you..."), or, within 20 seconds of its own last answer, asks a question or answers the one it asked. A first word that is also an ordinary word ("front", "desk", "studio") does not count. Fixed rules in code decide this. Nothing else that is said gets an answer; the next time it is spoken to, the model also gets what was said since, with the names on the tiles, up to 12,000 characters of it, so that it knows what the question is about. Nothing is held for that once the notes were stopped.
 
 With `conversation` it still changes to the rule of `addressed`, so that it does not talk over a group:
 
@@ -593,7 +643,7 @@ A meeting joined by hand has no invitation, so only the second applies there. Th
 
 You can also speak through it or take the conversation over from the live view, as on a call ([takeover.md](takeover.md)). The people in the meeting are told when you start and when you stop. A meeting cannot be put through to a number from there.
 
-Nobody in the meeting is ever taken for you, whatever they say or call themselves.
+Whatever people in the meeting say or call themselves, nobody there can have it send, book, share or show anything as you. A person with your name can only make it [quieter](#be-quiet), or let it speak as it did before.
 
 ### When it leaves
 
@@ -1192,7 +1242,7 @@ cardea settings set studio meetings.trusted_organisers.add host@example.com   # 
 cardea settings set studio meetings.sync_minutes 10
 ```
 
-A **protected** key widens what an invitation can do, what it can cost, or who hears the meeting, or changes the fixed rules the receptionist follows in it (`meetings.stance`, D41). Only a person answering the prompt in a terminal changes one, in either direction. Two values only make it quieter in every meeting and go straight through: `meetings.stance` `notes` and `meetings.answer_to_name` `false`. `--yes` does not apply, and over the operator API or MCP `settings.set` only creates a pending approval (see [control-surfaces.md](control-surfaces.md)).
+A **protected** key widens what an invitation can do, what it can cost, or who hears the meeting, or changes the fixed rules the receptionist follows in it (`meetings.stance`, D41). Only a person answering the prompt in a terminal changes one, in either direction. Three values only make it quieter and go straight through: `meetings.stance` `notes`, `meetings.answer_to_name` `false` and `meetings.with_operator` `listen`. `--yes` does not apply, and over the operator API or MCP `settings.set` only creates a pending approval (see [control-surfaces.md](control-surfaces.md)).
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
@@ -1212,6 +1262,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
 | `meetings.tools` | `default` | comma-separated permissions | yes | See Host controls. |
 | `meetings.stance` | `auto` | `auto`, `host`, `meeting`, `screen`, `notes` | yes, except for `notes` | Whether it runs the meeting (`host`), takes part as a guest (`meeting`), screens it as a call (`screen`), or just takes notes (`notes`): it says who it is and that it takes notes, and answers only its name. `auto` hosts a meeting its own account organises or one with a single other person, and takes part in any other. Calls always screen. |
+| `meetings.with_operator` | `listen` | `polite`, `listen`, `take_part` | all but `listen` | How it is in a meeting you are in yourself, or expected in: see [When you are there](#when-you-are-there). |
 | `meetings.answer_to_name` | `true` | `true`, `false` | only for `true` | Whether it answers when it is spoken to by name while it only listens (`notes`). `false`: not a word after its first line. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | Running a meeting, how long it hears nobody, at the least, before it says so and joins again (never before about 35 seconds: 20 to be certain and 15 to mend it). `0`: it does neither. See [When it cannot hear](#when-it-cannot-hear). |
 | `meetings.dial_in.allowed` | not chosen | `true`, `false` | yes | Whether it may call a meeting's phone number. Not chosen, a Twilio line may and a Plivo line may not. |

@@ -494,6 +494,15 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
  * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
  */
 export const MEETING_STANCE = STANCE_SETTINGS;
+/**
+ * How it is in a meeting the operator is in, or expected in (PANT-4525): `polite` answers its name and seldom adds
+ * something, `listen` only answers its name, and `take_part` is as in any other meeting. The operator speaks for
+ * themselves there.
+ */
+export const MEETING_WITH_OPERATOR = ['polite', 'listen', 'take_part'] as const;
+export type MeetingWithOperator = (typeof MEETING_WITH_OPERATOR)[number];
+/** The one place that says which it is where nobody chose. */
+export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'listen';
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
@@ -749,6 +758,7 @@ const meetings = z.strictObject({
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   answer_to_name: flag('meetings.answer_to_name').optional(),
+  with_operator: meetingChoice('with_operator', MEETING_WITH_OPERATOR),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
   room_picture: meetingChoice('room_picture', ROOM_PICTURE),
@@ -1225,6 +1235,8 @@ export interface MeetingSettings {
   few_entries_ok: boolean;
   /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name (PANT-4301). */
   answer_to_name: boolean;
+  /** How it is in a meeting the operator is in, or expected in (PANT-4525). */
+  with_operator: MeetingWithOperator;
   greet_arrivals: boolean;
   wait_for_people: boolean;
   /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
@@ -1336,6 +1348,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
     answer_to_name: stored.answer_to_name ?? true,
+    with_operator: stored.with_operator ?? WITH_OPERATOR_DEFAULT,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
     room_picture: stored.room_picture ?? 'off',

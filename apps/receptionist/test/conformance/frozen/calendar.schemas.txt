@@ -66,6 +66,10 @@
       "address": {
         "type": "string",
         "minLength": 1
+      },
+      "declined": {
+        "type": "boolean",
+        "const": true
       }
     },
     "required": [
@@ -196,6 +200,10 @@
           "address": {
             "type": "string",
             "minLength": 1
+          },
+          "declined": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -211,6 +219,10 @@
             "address": {
               "type": "string",
               "minLength": 1
+            },
+            "declined": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [
@@ -395,6 +407,10 @@
                 "address": {
                   "type": "string",
                   "minLength": 1
+                },
+                "declined": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -410,6 +426,10 @@
                   "address": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "declined": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [

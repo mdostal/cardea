@@ -23,6 +23,7 @@ import type { OtherCalendarRead } from '../contracts/other-calendars.js';
 import { invitationAgenda } from './cover/agenda.js';
 import { parseInvite } from './invite/parse.js';
 import type { NotesSync } from './notes-sync.js';
+import { invitationSign } from './operator-there.js';
 import { expectedPeople } from './people.js';
 import { decide, limitOf, type PolicyDay, type PolicyInvitation } from './policy.js';
 import type { JoinRules } from './rules.js';
@@ -131,6 +132,8 @@ export const uidOf = ({ uid }: Pick<CalendarEvent, 'uid'>): string =>
 export function occurrenceOf(
   event: CalendarEvent,
   rules: JoinRules,
+  /** It was read from one of the operator's own calendars, so what it says of its owner is their answer. */
+  theirs = false,
 ): { occurrence: MeetingOccurrence; invitation: PolicyInvitation } {
   const { platform, link, dialIn, reason } = parseInvite(
     {
@@ -143,6 +146,7 @@ export function occurrenceOf(
   const target = { ...(link === undefined ? {} : { link }), ...(dialIn === undefined ? {} : { dialIn }) };
   const address = event.organiser?.address;
   const organiser = address !== undefined && address.length <= ADDRESS_MAX ? { organiser: address } : {};
+  const operatorSign = invitationSign(event, rules.operatorAddresses, theirs);
   const title = event.text.summary.slice(0, TITLE_MAX);
   const agenda = invitationAgenda(event.text.description);
   return {
@@ -159,6 +163,7 @@ export function occurrenceOf(
       ...(agenda.length ? { agenda } : {}),
       ...(title === '' ? {} : { title }),
       ...expectedPeople(event, rules.settings),
+      ...(operatorSign === undefined ? {} : { operatorSign }),
     },
     invitation: {
       ...organiser,
@@ -212,11 +217,13 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     rules: JoinRules,
     booked: ReadonlySet<string> | undefined,
     sent: boolean,
+    /** Read from a calendar of the operator's, not from the receptionist's own. */
+    theirs: boolean,
   ): Promise<{ meeting: StoredMeeting; changed: boolean } | undefined> => {
     const cancelled = event.status === 'cancelled';
     // Cancelled before it was ever known: there is nothing to keep.
     if (cancelled && known === undefined) return undefined;
-    const { occurrence, invitation } = occurrenceOf(event, rules);
+    const { occurrence, invitation } = occurrenceOf(event, rules, theirs);
     const { id } = await store.put(occurrence, (day) =>
       sent ? decideSent(invitation, rules, day, now()) : decide(invitation, rules.settings, day, now()),
     );
@@ -338,7 +345,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
       const key = keyOf(uidOf(event), event.originalStart);
       seen.add(key);
       if (notes?.taken.has(key) && !sent.events.has(key)) continue;
-      const taken = await take(event, known.get(key), rules, booked, sent.events.has(key));
+      const taken = await take(event, known.get(key), rules, booked, sent.events.has(key), !invited.has(key));
       if (taken === undefined) continue;
       known.set(key, taken.meeting);
       states.set(key, taken.meeting.state);

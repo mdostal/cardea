@@ -30,6 +30,7 @@ import {
 } from '../meetings/notes-for.js';
 import { isForNotes, markNotes, markPassedOver, notesMarks } from '../meetings/notes-marks.js';
 import { CLAIMS_KEPT, claimsOf, dropNotes, notesLimit } from '../meetings/notes-sync.js';
+import { noteOperatorAnswer } from '../meetings/operator-there.js';
 import { PLATFORM_NAMES } from '../meetings/platform-names.js';
 import type { WayIn } from '../meetings/policy.js';
 import { type JoinRules, joinRulesOf } from '../meetings/rules.js';
@@ -48,7 +49,7 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { HomeRuntime } from './adapters.js';
-import { callsAtOnceOf } from './calls-at-once.js';
+import { joinFactsOf } from './calls-at-once.js';
 import { withJoinerCheck } from './meetings.js';
 import { assertJoinable, auditMeeting, LIMIT_TEXT, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
@@ -117,6 +118,13 @@ export interface YourMeeting {
   notes: NotesState | null;
 }
 
+export interface SendTo {
+  /** From the list. */
+  id: string;
+  /** Their answer to "Will you be there yourself?"; undefined when they were not asked. */
+  there?: 'yes' | 'no' | undefined;
+}
+
 export interface YourCalendars {
   calendars(
     home: HomePath,
@@ -135,12 +143,12 @@ export interface YourCalendars {
     problem: CalendarsProblem | null;
   }>;
   /** Sends the receptionist's assistant to one of them. Asking again changes nothing. */
-  send(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  send(home: HomePath, slug: Slug, wanted: SendTo, by: ChangeBy): Promise<MeetingActionResult>;
   /**
    * Takes notes in one the switch is for but that nobody goes to: it was left out, or another one is at that time.
    * That other one is then not joined, when it is one of the switch's too.
    */
-  noteInstead(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  noteInstead(home: HomePath, slug: Slug, wanted: SendTo, by: ChangeBy): Promise<MeetingActionResult>;
   /** Takes it back out before it goes in; it can be sent again. `id` is the planned meeting's. */
   unsend(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   /** Whether this joins more meetings than a person agreed to: one more calendar, or a higher number a day. */
@@ -542,17 +550,22 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       });
     },
 
-    send: (home, slug, id, by) =>
+    send: (home, slug, { id, there }, by) =>
       refusing(async () => {
         const document = await documentOf(home, slug);
         const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
         const { group, blocked } = await find(home, slug, id, document, [...new Set([...shown, ...noted])]);
         return withReceptionistFile(home, slug, async (store) => {
-          const rules = joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
+          const rules = joinRulesOf(document, deps.kinds, await joinFactsOf(home, document));
           const sent = await store.transaction(async (tx) => {
             const meetings = createMeetingStore(tx, now);
             const known = await storedFor(meetings, group, await planned(meetings, new Date(now()).toISOString()));
+            if (known !== undefined && there !== undefined) await noteOperatorAnswer(tx, known.id, there);
             if (known !== undefined && COMING.includes(known.state)) {
+              // Planned some other way: from now on it is known to be on this calendar too.
+              if (!(await isForNotes(tx, known.id))) {
+                await markSent(tx, known.id, (group[0] as Copy).calendar, now());
+              }
               return { id: known.id, state: known.state, changed: false };
             }
             refuseOver(known);
@@ -565,13 +578,14 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               const times = { startsAt: Date.parse(known.startsAt), endsAt: Date.parse(known.endsAt) };
               assertJoinable({ ...times, way }, document, ways, await meetings.day(known), now());
               await meetings.move(known.id, 'scheduled', { reason: 'operator' });
+              await markSent(tx, known.id, (group[0] as Copy).calendar, now());
               await auditMeeting(tx, store.receptionistId, 'send', known.id, by);
               return { id: known.id, state: 'scheduled' as const, changed: true };
             }
             const copy = own ?? (group[0] as Copy);
             // Before it is decided: one that was taken back stays out until it is sent for again.
             if (known !== undefined && own !== undefined) await markSent(tx, known.id, copy.calendar, now());
-            const { occurrence } = occurrenceOf(copy.event, rules);
+            const { occurrence } = occurrenceOf(copy.event, rules, true);
             const put = await meetings.put(occurrence, (day) => {
               const way = { platform: occurrence.platform, ...occurrence.target };
               const times = { startsAt: Date.parse(occurrence.startsAt), endsAt: Date.parse(occurrence.endsAt) };
@@ -584,6 +598,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               throw new MeetingRefusal('The meeting cannot be joined: it is over, or it started too long ago.');
             }
             await markSent(tx, put.id, copy.calendar, now());
+            if (there !== undefined) await noteOperatorAnswer(tx, put.id, there);
             await auditMeeting(tx, store.receptionistId, 'send', put.id, by);
             return { id: put.id, state: put.state, changed: true };
           });
@@ -593,7 +608,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         });
       }),
 
-    noteInstead: (home, slug, id, by) =>
+    noteInstead: (home, slug, { id, there }, by) =>
       refusing(async () => {
         const document = await documentOf(home, slug);
         const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
@@ -605,18 +620,19 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
           throw new MeetingRefusal(NOT_FOR_NOTES[answer === 'yes' ? 'unknown' : answer]);
         }
         if (blocked !== null) throw new MeetingRefusal(blocked);
-        const rules = joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
+        const rules = joinRulesOf(document, deps.kinds, await joinFactsOf(home, document));
         return withFileAndClaims(home, slug, async (store, claims) => {
           const taken = await store.transaction(async (tx) => {
             const meetings = createMeetingStore(tx, now);
             const known = await storedFor(meetings, group, await planned(meetings, new Date(now()).toISOString()));
+            if (known !== undefined && there !== undefined) await noteOperatorAnswer(tx, known.id, there);
             if (known !== undefined && COMING.includes(known.state)) {
               return { id: known.id, state: known.state, changed: false };
             }
             refuseOver(known);
             const own = known && theirs.find(({ key }) => key === keyOf(known.eventUid, known.originalStart));
             const copy = own ?? yes;
-            const { occurrence, invitation } = occurrenceOf(copy.event, rules);
+            const { occurrence, invitation } = occurrenceOf(copy.event, rules, true);
             const { startsAt, endsAt } = occurrence;
             const mine = own === undefined ? {} : { id: (known as StoredMeeting).id };
             await makeRoom(tx, meetings, { ...mine, startsAt, endsAt, wayIn: invitation.wayIn }, rules);
@@ -635,6 +651,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               throw new MeetingRefusal('The meeting cannot be joined: it is over, or it started too long ago.');
             }
             await auditMeeting(tx, store.receptionistId, 'send', put.id, by);
+            if (there !== undefined) await noteOperatorAnswer(tx, put.id, there);
             // Last, so that nothing else can refuse: the operator's "Not this one" is taken back here.
             const claim = await claims.claim(store.receptionistId, mark.claims, endsAt, true);
             if (claim === 'other') {

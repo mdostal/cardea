@@ -993,6 +993,19 @@ export const MeetingPeopleEventSchema = z.strictObject({
     people: count().max(999),
     recorders: count().max(999),
     complete: z.boolean(),
+    /**
+     * Which of them is the operator, and how sure that is (PANT-4524): `n` is their place among the names. `named`:
+     * a name of the operator is known at all.
+     */
+    operator: z
+      .strictObject({
+        sign: z.enum(['confirmed', 'likely', 'unknown']),
+        n: count()
+          .max(MEETING_PEOPLE_MAX - 1)
+          .optional(),
+        named: z.boolean(),
+      })
+      .optional(),
   }),
   untrusted: z
     .record(z.string().regex(MEETING_PEOPLE_KEY), untrustedSchema('party'))

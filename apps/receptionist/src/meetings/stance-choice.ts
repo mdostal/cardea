@@ -1,10 +1,15 @@
 // Which way it is in one meeting, and who chose that (PANT-4301): listen only, take part, run the meeting or decide.
 // The meeting's own choice comes first, then its calendar's, then the receptionist's (`meetings.stance`). Between the
 // last two stands "just take notes", said when it was sent there: a meeting of "Take notes in my meetings", or a join
-// by hand with --notes. This is the one module that reads and writes `meeting_stance` and `calendar_stance`. They hold
+// by hand with --notes. Where the operator is in the meeting themselves, or expected (./operator-there.ts), it only
+// listens instead of the receptionist's own choice (PANT-4525). This is the one module that reads and writes `meeting_stance` and `calendar_stance`. They hold
 // no word of any meeting; a calendar's id is often an address, so it stays out of logs and audit rows.
+import type { MeetingSettings } from '../settings/schema.js';
 import type { Store } from '../store/sqlite.js';
 import { STANCE_SETTINGS, type StanceSetting } from './behaviour/stance.js';
+import { effectiveCover } from './cover/settings.js';
+import { readMeetingCover } from './cover/store.js';
+import { listensForOperator, type OperatorThere, readOperatorThere } from './operator-there.js';
 
 export { STANCE_SETTINGS };
 
@@ -15,13 +20,17 @@ export interface StanceChoice {
   answersToName?: boolean;
 }
 
-export type StanceFrom = 'meeting' | 'calendar' | 'notes' | 'receptionist';
+export type StanceFrom = 'meeting' | 'calendar' | 'notes' | 'operator' | 'receptionist';
 
 export interface EffectiveStance {
   stance: StanceSetting;
   stanceFrom: StanceFrom;
   answersToName: boolean;
-  answersFrom: Exclude<StanceFrom, 'notes'>;
+  answersFrom: Exclude<StanceFrom, 'notes' | 'operator'>;
+  /** For one meeting: whether the operator is there themselves. */
+  operator?: OperatorThere;
+  /** They said they would not be there: a name on a tile is no proof of them then. */
+  operatorAway?: boolean;
 }
 
 export type StanceOwner = { meetingId: string } | { calendar: string };
@@ -87,28 +96,58 @@ async function calendarOf(db: Pick<Store, 'get'>, meetingId: string): Promise<st
   return row?.calendar;
 }
 
+/** What the receptionist's settings say about it. */
+export type StanceRole = Pick<
+  MeetingSettings,
+  'stance' | 'answer_to_name' | 'with_operator' | 'cover' | 'invite_address' | 'operator_address'
+>;
+
+/** Whether it only listens there because of the operator. Cover for me has its own rules about a late operator. */
+async function withOperator(
+  db: Pick<Store, 'get'>,
+  role: StanceRole,
+  meetingId: string,
+): Promise<{ operator: OperatorThere; operatorAway: boolean; quieter: boolean }> {
+  const { there, own, saidAway } = await readOperatorThere(db, role, meetingId);
+  const covers = effectiveCover(role.cover, await readMeetingCover(db, meetingId)).mode === 'cover';
+  return {
+    operator: there,
+    operatorAway: saidAway,
+    quieter: role.with_operator !== 'take_part' && !covers && listensForOperator(there, own),
+  };
+}
+
 /** How it is in a meeting, or in any meeting when none is named. `notes`: it was sent there just to take notes. */
 export async function effectiveStance(
   db: Pick<Store, 'get'>,
-  role: { stance: StanceSetting; answer_to_name: boolean },
+  role: StanceRole,
   meeting?: { id: string; notes: boolean },
 ): Promise<EffectiveStance> {
   const calendar = meeting === undefined ? undefined : await calendarOf(db, meeting.id);
   const own = meeting === undefined ? {} : await readStanceChoice(db, { meetingId: meeting.id });
   const theirs = calendar === undefined ? {} : await readStanceChoice(db, { calendar });
+  const self = meeting === undefined ? undefined : await withOperator(db, role, meeting.id);
   const [stance, stanceFrom]: [StanceSetting, StanceFrom] =
-    own.stance !== undefined
+    own.stance !== undefined && !(own.stance === 'auto' && self?.quieter)
       ? [own.stance, 'meeting']
-      : theirs.stance !== undefined
+      : theirs.stance !== undefined && !(theirs.stance === 'auto' && self?.quieter)
         ? [theirs.stance, 'calendar']
         : meeting?.notes === true
           ? ['notes', 'notes']
-          : [role.stance, 'receptionist'];
+          : self?.quieter
+            ? ['notes', 'operator']
+            : [role.stance, 'receptionist'];
   const [answersToName, answersFrom]: [boolean, EffectiveStance['answersFrom']] =
     own.answersToName !== undefined
       ? [own.answersToName, 'meeting']
       : theirs.answersToName !== undefined
         ? [theirs.answersToName, 'calendar']
         : [role.answer_to_name, 'receptionist'];
-  return { stance, stanceFrom, answersToName, answersFrom };
+  return {
+    stance,
+    stanceFrom,
+    answersToName,
+    answersFrom,
+    ...(self === undefined ? {} : { operator: self.operator, operatorAway: self.operatorAway }),
+  };
 }

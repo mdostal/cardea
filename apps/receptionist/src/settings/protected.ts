@@ -77,6 +77,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
   'meetings.answer_to_name': 'meetings',
+  // Whether it speaks in a meeting the operator is in themselves (PANT-4525).
+  'meetings.with_operator': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
   // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).
@@ -198,7 +200,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
  * through, as the same choice for one meeting or calendar does (`meetings.stance`). Everything else waits.
  */
 export const isQuieter = (key: string, value: string): boolean =>
-  (key === 'meetings.stance' && value === 'notes') || (key === 'meetings.answer_to_name' && value === 'false');
+  (key === 'meetings.stance' && value === 'notes') ||
+  (key === 'meetings.answer_to_name' && value === 'false') ||
+  (key === 'meetings.with_operator' && value === 'listen');
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>

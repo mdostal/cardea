@@ -363,6 +363,7 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         takesLastCall: () => false,
         notesPossible: false,
         forNotes: () => undefined,
+        operatorAddresses: [],
       },
       startsAt,
     );

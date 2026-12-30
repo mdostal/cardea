@@ -90,3 +90,14 @@ export async function follow(db: Store, sent: SentFor, originalStart: string, no
     return other.id;
   });
 }
+
+/** The operator sent it to this meeting: by hand, or it came from one of their own calendars. */
+export async function sentByOperator(db: Pick<Store, 'get'>, meetingId: string): Promise<boolean> {
+  const row = await db.get(
+    `select 1 as found from meetings where id = ?1 and origin = 'operator'
+       union all select 1 from meeting_notes_for where meeting_id = ?1
+       union all select 1 from meeting_sent_for where meeting_id = ?1 and withdrawn = 0 limit 1`,
+    [meetingId],
+  );
+  return row !== undefined;
+}

@@ -3,7 +3,9 @@
 // text: no link, number, title or address is in one.
 import type { HomePath } from '../home/resolve.js';
 import { MEETING_ACTION, type MeetingAction, writeAudit } from '../log/audit.js';
+import type { Quiet } from '../meetings/behaviour/behaviour.js';
 import { dialInCountries } from '../meetings/joiners.js';
+import { noteRunQuiet } from '../meetings/live-transcript.js';
 import { type LimitReason, limitOf, type PolicyDay, type Ways, wayInOf } from '../meetings/policy.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type { ChangeBy } from '../operations/types.js';
@@ -75,17 +77,38 @@ export async function auditMeeting(
   receptionistId: string,
   action: MeetingAction,
   meetingId: string,
-  by: ChangeBy,
+  /** `voice`: said in the room, and carried out by the service itself. */
+  by: ChangeBy | 'voice',
 ): Promise<void> {
+  const row = { kind: MEETING_ACTION, receptionistId, subjectId: meetingId, action } as const;
+  if (by === 'voice') {
+    await writeAudit(tx, { ...row, actor: 'system' });
+    return;
+  }
   await writeAudit(tx, {
-    kind: MEETING_ACTION,
+    ...row,
     actor: by.actor,
-    receptionistId,
-    subjectId: meetingId,
-    action,
     surface: by.via,
     via: by.via,
     ...(by.client === undefined ? {} : { client: by.client }),
     ...(by.tokenId === undefined ? {} : { tokenId: by.tokenId }),
   });
+}
+
+/**
+ * Quiet in this meeting (PANT-4524), or no longer (undefined), whoever said so and wherever: stored for a return
+ * and a restart, with one audit row. Whether that was a change.
+ */
+export async function storeQuiet(
+  tx: Store,
+  { receptionistId, meetingId }: { receptionistId: string; meetingId: string },
+  quiet: Quiet | undefined,
+  by: ChangeBy | 'voice',
+  now: number,
+  /** Lifted by a voice in the room: how sure it was that this was the operator. */
+  lifted?: 'confirmed' | 'likely',
+): Promise<boolean> {
+  if (!(await noteRunQuiet(tx, meetingId, quiet, now, lifted))) return false;
+  await auditMeeting(tx, receptionistId, quiet === undefined ? 'quiet_lifted' : `quiet_${quiet.kind}`, meetingId, by);
+  return true;
 }

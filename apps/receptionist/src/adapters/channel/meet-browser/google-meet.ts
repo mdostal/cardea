@@ -142,6 +142,7 @@ export function mediaFor(
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
   const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
+  const captionReaders = new Set<(rows: readonly { speaker?: string; text: string }[]) => void>();
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
@@ -268,6 +269,7 @@ export function mediaFor(
       // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
       allow?.present(sample.tiles);
       allow?.captionRows(sample.captions);
+      if (!left.aborted) for (const cb of captionReaders) cb(sample.captions);
       const said = read(sample.captions, clock.now());
       allow?.speech(said);
       ears.captions(said);
@@ -362,6 +364,9 @@ export function mediaFor(
     },
     onRoster(cb) {
       reportRoster = cb;
+    },
+    onCaptions(cb) {
+      captionReaders.add(cb);
     },
     onPeople(cb) {
       counters.add(cb);

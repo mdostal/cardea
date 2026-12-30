@@ -186,6 +186,11 @@ const mediaBase = {
    * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
    */
   onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
+  /**
+   * The captions as they stand, each time they are read, also while one is still being written (PANT-4524): so that
+   * a voice whose words came without a name can be named a moment later. Outside text, read by code and never kept.
+   */
+  onCaptions: fn<(cb: (rows: readonly { speaker?: string; text: string }[]) => void) => void>().optional(),
   removePerson: fn<(name: string) => Promise<void>>().optional(),
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),

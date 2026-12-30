@@ -26,7 +26,7 @@ export async function bookedGuest(store: Store, link: string, start: string) {
 }
 
 /** Whether this receptionist booked a meeting in this room: a booked request of its own holds the exact link. */
-export async function bookedRoom(store: Store, link: string): Promise<boolean> {
+export async function bookedRoom(store: Pick<Store, 'get'>, link: string): Promise<boolean> {
   const row = await store.get<{ found: number }>(
     "select 1 as found from booking_requests where state = 'booked' and meeting_url = ? limit 1",
     [link],

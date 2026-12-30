@@ -10,7 +10,7 @@ import type { ExchangedLine } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createMeetingBehaviour } from '../../../src/meetings/behaviour/behaviour.js';
 import { SILENT_MS } from '../../../src/meetings/behaviour/leave-rules.js';
-import { type Kept, meetingRecordingNotice } from '../../../src/meetings/behaviour/lines.js';
+import { type Kept, meetingNotYoursLine, meetingRecordingNotice } from '../../../src/meetings/behaviour/lines.js';
 import type { StanceSetting } from '../../../src/meetings/behaviour/stance.js';
 import { type CoverAsk, type CoverDecision, createCoverAsk } from '../../../src/meetings/cover/ask.js';
 import { attachCoverAsk } from '../../../src/meetings/cover/live.js';
@@ -46,6 +46,7 @@ async function covering(opts: { stance?: StanceSetting; organises?: boolean } = 
     stance: opts.stance ?? 'meeting',
     organises: opts.organises ?? false,
     kept: () => KEPT,
+    operator: { roster() {}, who: (label) => (label === OPERATOR ? 'confirmed' : 'other') },
     cover: {
       spokenName: OPERATOR,
       stopped: () => {
@@ -82,6 +83,8 @@ async function covering(opts: { stance?: StanceSetting; organises?: boolean } = 
     contact,
     timers: clock,
     mayInterrupt: behaviour.mayInterrupt,
+    hearCommand: behaviour.hearCommand,
+    answerRight: behaviour.answerRight,
   });
   await session.announced;
   return {
@@ -237,14 +240,14 @@ describe('s19-step-in: it hosts as the role', () => {
   it('S19.36: "please stop hosting" gets one acknowledgement, then notes only for the rest of the meeting', async () => {
     const room = await covering();
     await room.stepIn();
-    expect(await room.hear('Please stop hosting, we will wait for Sam.')).toEqual([COVER_STOP_LINE]);
+    expect(await room.hear('Please stop hosting, we will wait for Sam.', OPERATOR)).toEqual([COVER_STOP_LINE]);
     expect(room.stops()).toBe(1);
     expect(room.behaviour.covering()).toBe(false);
     const calls = room.scripted.modelCalls.length;
     // Whatever is said, by its name or not, gets nothing more than notes.
     expect(await room.hear('Robin, what is on the agenda?')).toEqual([]);
     expect(await room.hear('Can you agree a price of two thousand dollars?')).toEqual([]);
-    expect(await room.hear('Robin, please stop hosting.')).toEqual([]);
+    expect(await room.hear('Robin, please stop hosting.', OPERATOR)).toEqual([]);
     expect(room.scripted.modelCalls.length).toBe(calls);
     expect(room.stops()).toBe(1);
     // It cannot start hosting again in this meeting.
@@ -253,6 +256,16 @@ describe('s19-step-in: it hosts as the role', () => {
     // "Well, wait" is not "we will wait".
     expect(asksToStopHosting('Well, wait a second, I have a question.')).toBe(false);
     expect(asksToStopHosting("We'll just wait for Sam.")).toBe(true);
+  });
+
+  it('S19.36, PANT-4524: a guest cannot stop it hosting; they hear once whose that is', async () => {
+    const room = await covering();
+    await room.stepIn();
+    expect(await room.hear('Please stop hosting, we will wait for Sam.')).toEqual([
+      meetingNotYoursLine('Example Studio'),
+    ]);
+    expect(await room.hear('Robin, please stop hosting.')).toEqual([]);
+    expect([room.stops(), room.behaviour.covering()]).toEqual([0, true]);
   });
 
   it('S19.36: the room stop is the live state `stopped` with `room_stop`, and only ever takes hosting away', () => {

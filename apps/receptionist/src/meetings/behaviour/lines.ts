@@ -244,6 +244,18 @@ export function meetingLanguagesLine(languages: readonly string[], answersFor: s
   return `Sorry, I only speak ${spoken}. I can take a message for ${answersFor}.`;
 }
 
+/** All it says when the operator tells it to be quiet, or lifts that (PANT-4524). */
+export const MEETING_QUIET_LINE = 'Okay.';
+/** Only listening, all it had to say to its name was a question (PANT-4525). */
+export const MEETING_ONLY_NOTES_LINE = 'I only take notes in this meeting.';
+
+/** Once in a meeting, to somebody with another name who tells it to be quiet: only the operator can. */
+export const meetingNotYoursLine = (answersFor: string): string => `Only ${answersFor} can do that.`;
+
+/** The answer to "are you a person?" while it only listens or is not spoken to (s48), whichever way it is asked. */
+export const meetingNotPersonLine = (receptionistName: string): string =>
+  `I am not a person. I am ${receptionistName}, an automated assistant.`;
+
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
 export function meetingNameReadBack(name: string): string {
   return `Did I get that right: ${name}?`;

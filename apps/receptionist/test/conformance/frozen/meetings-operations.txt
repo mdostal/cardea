@@ -3176,6 +3176,11 @@
         "id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         }
       },
       "required": [
@@ -3349,6 +3354,13 @@
         },
         "last_call": {
           "type": "boolean"
+        },
+        "operator_there": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
         }
       },
       "required": [
@@ -4833,6 +4845,14 @@
             "off",
             "unset"
           ]
+        },
+        "quiet": {
+          "type": "string",
+          "enum": [
+            "rest",
+            "now",
+            "off"
+          ]
         }
       },
       "required": [
@@ -4866,6 +4886,7 @@
                 "meeting",
                 "calendar",
                 "notes",
+                "operator",
                 "receptionist"
               ]
             },
@@ -4879,6 +4900,61 @@
                 "calendar",
                 "receptionist"
               ]
+            },
+            "operator": {
+              "type": "string",
+              "enum": [
+                "seen",
+                "expected",
+                "away"
+              ]
+            },
+            "quiet": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rest",
+                    "now"
+                  ]
+                },
+                "until": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "page",
+                    "voice"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "by"
+              ],
+              "additionalProperties": false
+            },
+            "quiet_lifted": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "sign": {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "likely"
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "sign"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -4960,6 +5036,7 @@
                 "meeting",
                 "calendar",
                 "notes",
+                "operator",
                 "receptionist"
               ]
             },
@@ -4973,6 +5050,61 @@
                 "calendar",
                 "receptionist"
               ]
+            },
+            "operator": {
+              "type": "string",
+              "enum": [
+                "seen",
+                "expected",
+                "away"
+              ]
+            },
+            "quiet": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rest",
+                    "now"
+                  ]
+                },
+                "until": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "enum": [
+                    "page",
+                    "voice"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "by"
+              ],
+              "additionalProperties": false
+            },
+            "quiet_lifted": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "sign": {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "likely"
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "sign"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -7659,6 +7791,13 @@
         },
         "instead": {
           "type": "boolean"
+        },
+        "operator_there": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ]
         }
       },
       "required": [

@@ -8,6 +8,7 @@ import type { PendingApproval } from '../api/client';
 import type { MeetingStance as Stance, StanceView } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
+import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { declined } from './calendars-trouble';
 import { refusal } from './text';
@@ -25,8 +26,13 @@ const NAMES: Record<Stance, string> = {
 };
 const CHOICES: readonly Stance[] = ['notes', 'meeting', 'host', 'auto'];
 
+type Change = { stance: Stance | 'unset' } | { answer: boolean } | { quiet: 'rest' | 'off' };
+
+/** How often the live view looks again: it may have been told to be quiet in the room. */
+const FOLLOW_MS = 5_000;
+
 /** What waits for a yes, in the words of what was asked. */
-const waits = (next: { stance: Stance | 'unset' } | { answer: boolean }): string => {
+const waits = (next: Exclude<Change, { quiet: unknown }>): string => {
   if ('answer' in next) return next.answer ? 'It answers to its name again' : 'It stops answering to its name';
   return next.stance === 'unset' ? 'It goes back to the usual way' : `“${NAMES[next.stance]}” starts`;
 };
@@ -44,8 +50,13 @@ const WHOSE: Record<StanceView['stance_from'], string> = {
   meeting: '',
   calendar: ', as you chose for this calendar',
   notes: ', because it goes there to take notes',
+  operator: ', because you are expected',
   receptionist: ', as in all its meetings',
 };
+
+/** Why it does that there, where it is not this place's own choice. */
+const why = (view: StanceView): string =>
+  view.stance_from === 'operator' && view.operator === 'seen' ? ', because you are there' : WHOSE[view.stance_from];
 
 /** What it does there, in one line. */
 export function stanceText(view: StanceView): string {
@@ -58,7 +69,30 @@ export function stanceText(view: StanceView): string {
   return `${DOES[view.stance]}${says}`;
 }
 
-export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf; label: string }) {
+/** For how long it is quiet, and who still gets an answer. */
+function quietText({ kind, until }: NonNullable<StanceView['quiet']>): string {
+  const at = kind === 'now' && until !== undefined ? new Date(until) : undefined;
+  const time = at?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `It is quiet ${time === undefined ? 'for the rest of the meeting' : `until ${time}`}. It still takes notes, and answers only you, by its name.`;
+}
+
+/** A voice in the room let it speak again: who, as far as that is known, and when. */
+function liftedText({ at, sign }: NonNullable<StanceView['quiet_lifted']>): string {
+  const time = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `Told to speak again in the meeting at ${time}, ${sign === 'confirmed' ? 'by you' : 'by a person shown with your name'}.`;
+}
+
+export interface MeetingStanceProps {
+  slug: string;
+  of: StanceOf;
+  label: string;
+  /** The meeting runs, and is watched: what changes there is shown within seconds. */
+  follow?: boolean;
+  /** Whether it says here that it does not see the operator there, with "I am here" beside it. */
+  asksHere?: boolean;
+}
+
+export function MeetingStance({ slug, of, label, follow = false, asksHere = follow }: MeetingStanceProps) {
   const { client } = useServices();
   const { ask, sheet } = useAsk();
   const [view, setView] = useState<StanceView | null>(null);
@@ -84,7 +118,27 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
     void load();
   }, [load]);
 
-  const change = async (next: { stance: Stance | 'unset' } | { answer: boolean }) => {
+  useEffect(() => {
+    if (!follow) return;
+    const timer = setInterval(() => void load(), FOLLOW_MS);
+    return () => clearInterval(timer);
+  }, [follow, load]);
+
+  const here = async () => {
+    if (busy || id === undefined) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await client.call('meetings.here', { slug, id });
+      await load();
+    } catch (error) {
+      setProblem(refusal(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const change = async (next: Change) => {
     if (busy) return;
     setBusy(true);
     setProblem(null);
@@ -100,7 +154,7 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
     });
     try {
       const result =
-        of === null
+        of === null && !('quiet' in next)
           ? await client.call(
               'settings.set',
               'answer' in next
@@ -113,11 +167,16 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
               {
                 slug,
                 ...of,
-                ...('answer' in next ? { answer_to_name: next.answer ? 'on' : 'off' } : { stance: next.stance }),
+                ...('quiet' in next
+                  ? next
+                  : 'answer' in next
+                    ? { answer_to_name: next.answer ? 'on' : 'off' }
+                    : { stance: next.stance }),
               },
               { confirm },
             );
-      if (result.kind === 'pending_approval') setApproval({ asked: result.approval, waits: waits(next) });
+      if (result.kind === 'pending_approval' && !('quiet' in next))
+        setApproval({ asked: result.approval, waits: waits(next) });
       else {
         setApproval(null);
         await load();
@@ -154,9 +213,50 @@ export function MeetingStance({ slug, of, label }: { slug: string; of: StanceOf;
         ))}
       </select>
       <p id={`${field}-does`} className="muted">
-        {own ? null : `${NAMES[view.stance]}${WHOSE[view.stance_from]}. `}
+        {own ? null : `${NAMES[view.stance]}${why(view)}. `}
         {stanceText(view)}
       </p>
+      {asksHere && view.operator !== 'seen' ? (
+        <div className="meeting-actions" data-operator={view.operator ?? 'unknown'}>
+          <p className="muted">
+            {view.operator === 'expected'
+              ? 'I do not see you there yet.'
+              : view.operator === 'away'
+                ? 'You said that you are not there.'
+                : 'I do not know whether you are there.'}
+          </p>
+          <Button variant="secondary" aria-disabled={busy} onClick={() => void here()}>
+            I am here
+          </Button>
+        </div>
+      ) : null}
+      {follow || view.quiet ? (
+        <div className="meeting-actions" data-quiet={view.quiet?.kind ?? 'off'}>
+          {view.quiet ? (
+            <StatusLine tone="warn" still>
+              {quietText(view.quiet)}
+            </StatusLine>
+          ) : view.quiet_lifted ? (
+            <StatusLine tone="info" still>
+              {liftedText(view.quiet_lifted)}
+            </StatusLine>
+          ) : null}
+          <Button
+            variant="secondary"
+            aria-disabled={busy || view.quiet?.kind === 'rest'}
+            onClick={() => void (view.quiet?.kind === 'rest' ? undefined : change({ quiet: 'rest' }))}
+          >
+            Quiet
+          </Button>
+          <Button
+            variant="secondary"
+            aria-disabled={busy || !view.quiet}
+            onClick={() => void (view.quiet ? change({ quiet: 'off' }) : undefined)}
+          >
+            Speak again
+          </Button>
+        </div>
+      ) : null}
       {view.stance === 'notes' ? (
         <label className="start-choice">
           <input

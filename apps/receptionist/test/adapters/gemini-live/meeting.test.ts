@@ -2,6 +2,7 @@ import { type ConversationLimits, defaultLimits } from '@cardea/conversation';
 import { describe, expect, it, vi } from 'vitest';
 import { downsample, meetingDuplex } from '../../../src/adapters/voice-runtime/gemini-live/meeting.js';
 import { LOST_AGAIN_MS } from '../../../src/adapters/voice-runtime/gemini-live/session.js';
+import type { LiveConversation } from '../../../src/contracts/channel.js';
 import { NEVER_SILENT_LINES } from '../../../src/contracts/index.js';
 import type { MeetingPcm, MeetingUtterance, StreamingStt } from '../../../src/contracts/meeting.js';
 import { type ConversationEvent, createEventBus, withEvents } from '../../../src/events/index.js';
@@ -47,8 +48,23 @@ async function meeting(addressed = false, limits?: ConversationLimits) {
     clock,
     names: { receptionistName: 'Desk', answersFor: 'Studio' },
     listen: addressed ? 'addressed' : 'conversation',
+    operator: { roster() {}, who: (label) => (label === 'A' ? 'confirmed' : 'other') },
   });
-  const host = withEvents(behaviour.wrap({ begin: async () => rig.conversation }), bus, {
+  // As calls/host.ts gives a line to a speech model that is not linked: the next link begins with it.
+  const held: LiveConversation = {
+    ...rig.conversation,
+    noteExchange(line) {
+      if ('party' in line)
+        console.error(
+          'NOTE',
+          JSON.stringify(line),
+          rig.governor.observe({ type: 'heard', turn: line.party }),
+          rig.governor.outcome(),
+        );
+      return undefined;
+    },
+  };
+  const host = withEvents(behaviour.wrap({ begin: async () => held }), bus, {
     scopeId: 'fixture',
     channel: { id: 'channel.meet-browser', kind: 'live' },
     clock,
@@ -60,13 +76,17 @@ async function meeting(addressed = false, limits?: ConversationLimits) {
   behaviour.onListens(gate.changed);
   const gated = gate.around(media);
   if (gated.kind !== 'text') throw new Error('unreachable');
+  const timers = meetingClock();
   const session = startTextSession({
     media: gated,
     conversation,
     contact: LIVE_CONTACT,
-    timers: meetingClock(),
+    timers,
     duplex: meetingDuplex(rig.runtime, rig.now),
     mayInterrupt: behaviour.mayInterrupt,
+    hearCommand: behaviour.hearCommand,
+    speaksAgain: behaviour.speaksAgain,
+    onRelink: behaviour.catchUp,
     onlyListens: behaviour.listens,
     onListens: behaviour.onListens,
     answerRight: behaviour.answerRight,
@@ -78,7 +98,7 @@ async function meeting(addressed = false, limits?: ConversationLimits) {
   media.release();
   await session.announced;
   await rig.advance(60);
-  return { behaviour, events, rig, session, media, play, heard, stream, caption, barge };
+  return { timers, behaviour, events, rig, session, media, play, heard, stream, caption, barge };
 }
 it('selects one labelled receiver, checks audio, rotates on goAway and answers again without repeating disclosure', async () => {
   const { events, rig, session, stream, media, play, heard, barge } = await meeting();
@@ -213,6 +233,78 @@ describe('told to only listen while it runs (PANT-4301)', () => {
     media.hear('Can you hear us again?', 'A');
     await settle();
     expect(rig.handled).toHaveLength(1);
+    await session.end({ by: 'operator_ended' });
+  });
+});
+
+describe('told in the room to be quiet (PANT-4524)', () => {
+  it('the link is closed from that moment, "Okay." is a fixed line, and nothing is played after it', async () => {
+    const { behaviour, rig, media, play, session } = await meeting();
+    const live = rig.fake.latest();
+    live.hear('What does the example plan cost?');
+    void live.reply('The example plan costs ninety dollars a month, and the longer one is a little more than that.');
+    for (let i = 0; i < 100 && play.mock.calls.length < 5; i += 1) await rig.advance(100);
+    const played = play.mock.calls.length;
+    expect(played).toBeGreaterThanOrEqual(5);
+    media.holdSpeech = false;
+    media.hear('Desk, be quiet for the rest of the call, please.', 'A');
+    await settle();
+    await rig.advance(3_000);
+    expect(live.closed).toBe(true);
+    expect(play.mock.calls.length).toBe(played);
+    expect(media.spoken.at(-1)).toBe('Okay.');
+    media.hear('Desk, what does the longer plan cost?', 'B');
+    await settle();
+    expect(media.spoken.at(-1)).toBe('Okay.');
+    expect(rig.fake.sessions).toHaveLength(1);
+    expect(behaviour.quieted()).toBe(true);
+    await session.end({ by: 'operator_ended' });
+  });
+
+  it('heard by the model alone nobody is known to have said it; the caption with its speaker holds', async () => {
+    const { behaviour, rig, media, session } = await meeting();
+    const live = rig.fake.latest();
+    live.hear('Desk, please stop talking.');
+    void live.reply('Of course, I will be quiet from now on, and I will not say another word.');
+    await rig.advance(1_000);
+    expect(behaviour.quieted()).toBe(false);
+    media.holdSpeech = false;
+    media.hear('Desk, please stop talking.', 'A');
+    await settle();
+    expect(behaviour.quieted()).toBe(true);
+    await rig.advance(1_000);
+    expect(live.closed).toBe(true);
+    await session.end({ by: 'operator_ended' });
+  });
+
+  it.each([
+    ['after a pause', 'Desk, give us a minute, please.', undefined],
+    ['when it is lifted', 'Desk, be quiet for the rest of the call.', 'Desk, you can speak again.'],
+  ])('%s the link is there again, with what was said meanwhile', async (_when, hush, lift) => {
+    // The pause alone is longer than a whole call with the usual limits.
+    const limits = { ...defaultLimits, maxCostUnits: 1_000_000, maxDurationMs: 600_000, maxSilenceMs: 600_000 };
+    const { timers, rig, media, play, session } = await meeting(false, limits);
+    media.holdSpeech = false;
+    media.hear(hush, 'A');
+    await settle();
+    await rig.advance(2_000);
+    expect(rig.fake.latest().closed).toBe(true);
+    media.hear('The gate will be painted green.', 'B');
+    await settle();
+    expect(rig.fake.sessions).toHaveLength(1);
+    if (lift !== undefined) media.hear(lift, 'A');
+    else await rig.advance(3 * 60_000);
+    await settle();
+    timers.elapse(2_000);
+    await rig.advance(2_000);
+    expect(rig.fake.sessions).toHaveLength(2);
+    const live = rig.fake.latest();
+    expect(JSON.stringify(live.clientTurns())).toContain('B: The gate will be painted green.');
+    play.mockClear();
+    live.hear('What does the example plan cost?');
+    void live.reply('Ninety dollars a month.');
+    await rig.advance(3_000);
+    expect(play).toHaveBeenCalled();
     await session.end({ by: 'operator_ended' });
   });
 });

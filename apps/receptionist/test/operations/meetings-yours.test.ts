@@ -9,7 +9,16 @@ import { readCalendarPolicy } from '../../src/policy/index.js';
 import { type CalendarHome, calendarHome } from '../meetings/service-rig.js';
 import { MINUTE } from '../meetings/store-rig.js';
 import { signInBrowser } from '../support/browser-session.js';
-import { calendarDouble, invite, moved, OTHER_WAY_IN, type OwnCalendar, WAY_IN } from '../support/calendar-double.js';
+import {
+  calendarDouble,
+  DESK,
+  HOST,
+  invite,
+  moved,
+  OTHER_WAY_IN,
+  type OwnCalendar,
+  WAY_IN,
+} from '../support/calendar-double.js';
 import { SLUG } from '../support/fake-providers.js';
 
 const WORK = 'work@example.com';
@@ -108,6 +117,28 @@ describe('your calendars (PANT-3758)', () => {
     await home.pass(118 * MINUTE);
     expect(home.link.media).toHaveLength(1);
     expect(await rows()).toHaveLength(1);
+  });
+
+  it('every way of sending writes down the calendar, also for a meeting already planned (PANT-4525)', async () => {
+    const { home, service, shared, choose, list, rows, sync } = await rig();
+    await choose([WORK]);
+    // The receptionist is invited to the same meeting and has it planned.
+    home.calendar.events = [{ ...shared, organiser: { address: HOST }, attendees: [{ address: DESK }] }];
+    await sync();
+    expect(await rows()).toMatchObject([{ state: 'scheduled' }]);
+    const id = (await rows())[0]?.id as string;
+    const how = async () => (await service.call('meetings.stance.status', { slug: SLUG, id })).body.data.meeting;
+    expect((await how()).operator).toBeUndefined();
+
+    const row = (await list()).data.meetings[0].id as string;
+    const send = (extra = {}) => service.confirmed('meetings.yours.send', { slug: SLUG, id: row, ...extra });
+    expect((await send()).body.data).toMatchObject({ id, state: 'scheduled', changed: false });
+    expect(await how()).toMatchObject({ stance: 'notes', stance_from: 'operator', operator: 'expected' });
+    // "Will you be there yourself?" answered with no.
+    await send({ operator_there: 'no' });
+    expect(await how()).toMatchObject({ stance_from: 'receptionist', operator: 'away' });
+    await sync();
+    expect(await rows()).toMatchObject([{ id, state: 'scheduled' }]);
   });
 
   it('a meeting it was sent to is followed when it moves, and dropped when it is cancelled', async () => {
