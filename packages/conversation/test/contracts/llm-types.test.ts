@@ -92,6 +92,6 @@ describe('the model port', () => {
     expectTypeOf<DecisionAction['type']>().toEqualTypeOf<
       'forward' | 'select' | 'booking_reschedule' | 'send_link' | 'take_message' | 'end'
     >();
-    expectTypeOf<keyof Extract<DecisionAction, { type: 'forward' }>>().toEqualTypeOf<'type' | 'targetId'>();
+    expectTypeOf<keyof Extract<DecisionAction, { type: 'forward' }>>().toEqualTypeOf<'type' | 'targetId' | 'urgent'>();
   });
 });
