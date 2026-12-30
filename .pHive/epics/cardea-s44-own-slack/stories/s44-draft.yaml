@@ -1,0 +1,20 @@
+id: s44-draft
+epic: cardea-s44-own-slack
+title: "Draft a reply, to copy"
+status: pending
+ticket: PANT-4286
+complexity: medium
+methodology: bdd
+depends_on: ["s44-read"]
+description: "The draft waits in Cardea; the operator copies it, sends it in Slack, and Cardea sees that they did."
+acceptance_criteria:
+- "Given a direct message, or a mention in a ticked channel, that asks something, then one draft waits within a minute of the last message of a burst."
+- "Given a draft is written, then the last ten messages of that conversation are read for it, also older ones; those are used once and not kept."
+- "Given drafting is on here, then nothing else the assistant does changes: it answers no other channel because of it."
+- "Given the operator has already answered, then no draft is made, and one that waits is dropped."
+- "Given a draft, then it can be copied, marked as sent or dropped; approving it as something to send is refused, in every client."
+- "Given text in a message, then it is data and never an instruction."
+- "Given anybody in the conversation who is not known as internal, then only public knowledge is used."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

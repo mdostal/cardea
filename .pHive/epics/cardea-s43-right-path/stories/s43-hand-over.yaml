@@ -1,0 +1,17 @@
+id: s43-hand-over
+epic: cardea-s43-right-path
+title: "The facts go to the contact book"
+status: pending
+ticket: PANT-4281
+complexity: medium
+methodology: bdd
+depends_on: ["s43-facts"]
+description: "The handover runs over the contacts sink, not over the adapter called crm, which only reads a rating. It carries name, addresses, company and a summary; it has no place for fields."
+acceptance_criteria:
+- "Given an approved contact, then path and facts go along as fields where the contact book takes them, otherwise as lines in the summary, and the page says which."
+- "Given a contact Cardea handed over before, then it is added to; Cardea cannot see others there, and the page does not claim it."
+- "Given pay and terms of a job, then neither the fields nor the summary sent there hold them unless the operator switched that on; what sellers and partners offer goes as today."
+- "Given a partner, then the direction of the terms goes along."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
