@@ -1295,3 +1295,16 @@ checks:
     evidence: null
     claims:
       - A held mail draft is no longer put into your mailbox
+  - id: live-face-3d-meet
+    tickets: [PANT-4482, PANT-4483, PANT-4485]
+    where: apps/receptionist/scripts/research/face-recorder.ts (a local connection), apps/receptionist/test/character/live-face-alive.test.ts, apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts
+    title: A moving 3D face in a real Google Meet
+    criterion: >-
+      In a Google Meet of our own, a second guest sees the assistant's 3D face for ten minutes, head and shoulders,
+      at 14 frames a second or more: it breathes, blinks, looks about, nods while it listens, and its mouth follows
+      its voice and closes with it. The guest can tell listening, thinking and speaking apart without reading the sign.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - 3D face of your assistant in a meeting now looks alive

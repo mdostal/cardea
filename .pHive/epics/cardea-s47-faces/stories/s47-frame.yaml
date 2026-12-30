@@ -1,7 +1,7 @@
 id: s47-frame
 epic: cardea-s47-faces
 title: "Head and shoulders, with a background and quiet signs"
-status: pending
+status: in_progress   # built: head and shoulders, light, soft background and a quiet sign in a meeting. Open: settings for frame, background and sign; not proven live
 ticket: PANT-4485
 complexity: medium
 methodology: bdd

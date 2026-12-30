@@ -331,6 +331,42 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     }
   }, 60000);
 
+  it('breathes and stirs in every part while it listens; a still picture does not (PANT-4482, PANT-4483)', async () => {
+    const page = await meeting({ ...live, budgetMs: 5_000 });
+    /** The most that changed from the first look, over three seconds. */
+    const stir = async (boxes: Record<string, { x0: number; y0: number; x1: number; y1: number }>) => {
+      const first = await sample(page);
+      const most: Record<string, number> = {};
+      for (let i = 0; i < 12; i++) {
+        await pause(250);
+        const now = await sample(page);
+        for (const [name, box] of Object.entries(boxes))
+          most[name] = Math.max(most[name] ?? 0, changed(first, now, box));
+      }
+      return most;
+    };
+    const boxes = {
+      head: { x0: 100, y0: 0, x1: 220, y1: 110 },
+      chest: { x0: 120, y0: 120, x1: 200, y1: 150 },
+      wing: { x0: 200, y0: 90, x1: 300, y1: 180 },
+    };
+    await pause(300);
+    for (const [name, moved] of Object.entries(await stir(boxes))) expect(moved, `still ${name}`).toBeLessThan(5);
+    const read = readFaceModel(faceModelBytes({ figure: true }));
+    if (!read.ok) throw new Error(read.reason);
+    expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), faceModelPayload(read.model))).toBe(true);
+    await page.evaluate(() => window.cardeaCamera?.setState('listening'));
+    await until(
+      () => stats(page),
+      (s) => (s?.frames ?? 0) >= 10,
+      'live face frames',
+    );
+    const moved = await stir(boxes);
+    expect(moved.head).toBeGreaterThan(60);
+    expect(moved.chest).toBeGreaterThan(5);
+    expect(moved.wing).toBeGreaterThan(20);
+  }, 60_000);
+
   it('falls back to the stills when frames miss the budget', async () => {
     // A budget no frame can keep: every live frame is a miss, so the camera goes to the stills.
     const page = await meeting({ budgetMs: 0.001, cooldownMs: 60_000, maxFallbacks: 3 });

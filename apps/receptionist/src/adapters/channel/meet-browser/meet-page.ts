@@ -79,8 +79,11 @@ interface LiveKitClient {
   RoomEvent: { TrackSubscribed: string; TrackUnsubscribed: string };
   Track: { Kind: { Audio: string }; Source: { Microphone: string } };
 }
+interface PageGradient {
+  addColorStop(at: number, colour: string): void;
+}
 interface PageCanvasContext {
-  fillStyle: string;
+  fillStyle: string | PageGradient;
   strokeStyle: string;
   lineWidth: number;
   fillRect(x: number, y: number, w: number, h: number): void;
@@ -91,6 +94,9 @@ interface PageCanvasContext {
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
+  measureText?(text: string): { width: number };
+  roundRect?(x: number, y: number, w: number, h: number, radius: number): void;
+  createRadialGradient?(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): PageGradient;
   ellipse?(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
   fill(): void;
   stroke(): void;
@@ -342,6 +348,74 @@ export function installVoice(camera?: MeetCameraBoot) {
         };
         faceStats = () => budget?.stats();
 
+        // Behind a 3D face a plain colour is lit like a wall: lighter behind the head, darker to the edges.
+        let wall: PageGradient | undefined;
+        const backdrop = (colour: string) => {
+          if (wall || typeof ctx.createRadialGradient !== 'function') return wall;
+          const parts = (colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? []).slice(1);
+          if (parts.length < 3) return undefined;
+          const shade = (by: number, to: number) =>
+            `rgb(${parts.map((part) => Math.round(Number.parseInt(part, 16) * (1 - by) + to * by)).join(', ')})`;
+          wall = ctx.createRadialGradient(
+            canvas.width * 0.46,
+            canvas.height * 0.36,
+            40,
+            canvas.width / 2,
+            canvas.height * 0.5,
+            820,
+          );
+          wall.addColorStop(0, shade(0.45, 255));
+          wall.addColorStop(0.5, shade(0.02, 0));
+          wall.addColorStop(1, shade(0.2, 0));
+          return wall;
+        };
+        // One quiet sign in the lower left corner for a 3D face (PANT-4485): the state's colour and word, the
+        // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
+        const quietSign = (cue: { label: string; colour: string } | undefined) => {
+          const width = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
+          const pill = (x: number, y: number, w: number, h: number) => {
+            if (typeof ctx.roundRect !== 'function') return ctx.fillRect(x, y, w, h);
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, h / 2);
+            ctx.fill();
+          };
+          ctx.textAlign = 'left';
+          const nameFont = 'bold 42px sans-serif';
+          const titleFont = '32px sans-serif';
+          const label = cue?.label ?? '';
+          ctx.font = nameFont;
+          const nameWide = persona ? Math.min(width(persona, 24), 620) : 0;
+          ctx.font = titleFont;
+          const titleWide = title ? Math.min(width(title, 17), 380) + 18 : 0;
+          // Room for the longest word at all times, so the sign does not jump with the state.
+          const labelWide = Math.max(0, ...Object.values(camera.cues ?? {}).map((c) => (c ? width(c.label, 17) : 0)));
+          const wide = 60 + nameWide + titleWide + (labelWide > 0 ? labelWide + 34 : 0);
+          if (wide <= 60) return;
+          const top = canvas.height - 100;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          pill(28, top, wide, 72);
+          ctx.beginPath();
+          ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
+          if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
+          if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
+          ctx.arc(60, top + 36, 9 + Math.round(Math.min(1, voice) * 6), 0, Math.PI * 2);
+          ctx.fill();
+          let x = 84;
+          ctx.fillStyle = '#ffffff';
+          if (persona) {
+            ctx.font = nameFont;
+            ctx.fillText(persona, x, top + 51, 620);
+            x += nameWide + 18;
+          }
+          ctx.font = titleFont;
+          ctx.fillStyle = '#cbd5e1';
+          if (title) {
+            ctx.fillText(title, x, top + 48, 380);
+            x += titleWide;
+          }
+          if (label) ctx.fillText(label, x, top + 48, 300);
+        };
+
         let tick = 0;
         let voice = 0;
         const ripples: { r: number; alpha: number; out: boolean }[] = [];
@@ -369,7 +443,8 @@ export function installVoice(camera?: MeetCameraBoot) {
           if (bgImg?.complete && bgImg.naturalWidth > 0) {
             ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
           } else {
-            ctx.fillStyle = camera.background.startsWith('#') ? camera.background : '#111827';
+            const colour = camera.background.startsWith('#') ? camera.background : '#111827';
+            ctx.fillStyle = (face?.budget.live(now) ? backdrop(colour) : undefined) ?? colour;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
 
@@ -513,7 +588,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
           // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
-          // thinking turns a bright arc round the ring.
+          // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
+          if (drewFace) {
+            quietSign(camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>]);
+            return;
+          }
           const cx = canvas.width / 2;
           const cy = canvas.height / 2 - bounce;
           const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
