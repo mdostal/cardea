@@ -122,10 +122,20 @@ const subjects = (own: readonly string[]): string =>
       .filter(Boolean)
       .join('|') || 'we'
   })(?:['’](?:re|m|ve))?`;
+/**
+ * A pattern's source that reads every letter in both cases: "we" is "[wW][eE]". For a part of a pattern whose rest
+ * minds the case. Never `(?i:...)`: once a process holds 16 MB of machine code, V8 (Node 24) no longer matches that
+ * form next to a lookbehind, so a service that had run for a while let every invented tie through.
+ */
+const anyCase = (source: string): string =>
+  source.replace(/\\[pP]\{[^}]*\}|\\.|\p{L}/gu, (part) => {
+    const [low, up] = [part.toLowerCase(), part.toUpperCase()];
+    return part.startsWith('\\') || low === up || low.length !== up.length ? part : `[${low}${up}]`;
+  });
 /** Everything but the name reads the same in capitals. */
 const tiesOf = (own: readonly string[]): RegExp =>
   new RegExp(
-    `(?<![\\p{L}\\p{N}])(?i:${subjects(own)}${BETWEEN}\\s+${TIED.replaceAll(' ', '\\s+')}${THE})\\s+(?<name>${NAME})`,
+    `(?<![\\p{L}\\p{N}])${anyCase(`${subjects(own)}${BETWEEN}\\s+${TIED.replaceAll(' ', '\\s+')}${THE}`)}\\s+(?<name>${NAME})`,
     'gu',
   );
 
@@ -180,7 +190,7 @@ export function tieHold(text: string, said: readonly string[], known: KnownTies 
   if (at >= 0 && (!open || (at < last.trimEnd().length && !/^\s+\p{Ll}[\p{L}'’-]*$/u.test(last.slice(at)))))
     return 'cut';
   if (!open) return text.length;
-  const subject = new RegExp(`(?<![\\p{L}\\p{N}])(?i:${subjects(known.own ?? [])})(?![\\p{L}\\p{N}])`, 'gu');
+  const subject = new RegExp(`(?<![\\p{L}\\p{N}])${anyCase(subjects(known.own ?? []))}(?![\\p{L}\\p{N}])`, 'gu');
   for (const { 0: we, index } of [...last.matchAll(subject)].reverse()) {
     // What follows it is on the way to a name, or a name that is not whole; a last word still arriving may be one.
     const rest = last.slice(index + we.length).replace(new RegExp(`(?:${NAME}|[\\p{L}'’]+)\\s*$`, 'u'), '');
