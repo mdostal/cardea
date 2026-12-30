@@ -134,11 +134,16 @@ export function answers(question: string, reply: string): boolean {
  */
 const URGENT = [
   /\b(?:urgent(?:ly)?|emergency|asap|as soon as possible|right away|right now|immediately|at once|can(?:'?t|’t|not) wait|deadline is|losing (?:money|customers|orders|clients))\b/i,
-  /\b(?:not|n['’]t|stopped)\b[^.?!]{0,30}\bany ?more\b|\b(?:can(?:'?t|’t|not)|won['’]?t) (?:turn|switch|get|shut) (?:it|them|this|that) (?:off|on|out|back)\b|\b(?:is|are|got|get|stands?) stuck\b|\blost access\b|\bcan \w+ (?:come|help|call|fix it)\b[^.?!]*\b(?:today|now|tonight)\b/i,
-  /\b(?:broken?|broke|crash\w*|hacked|breached|outage|offline|(?:nobody|no one|none of us)\b[^.?!]{0,15}\bcan (?:\w+ )?(?:work|place|enter|get|open|order|pay|log)|not (?:been )?(?:working(?! (?:well|with|for|as|on|at|in|from|together)\b)|responding|loading|opening)|(?:doesn|don|didn|isn|aren|won|wasn|hasn|haven)['’]?t (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:does|do|did|has|have|will|is|are) not (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:has |have |just |suddenly )?stopped|(?:is|are|went|gone|completely|totally) dead|locked out|nothing(?: is|['’]s)? work(?:s|ing)|(?:shows?|get|getting|gives?) (?:an? |only )?errors?)\b/i,
+  /\b(?:not|n['’]t|stopped)\b[^.?!]{0,30}\bany ?more\b|\b(?:can(?:'?t|’t|not)|won['’]?t) (?:turn|switch|get|shut) (?:it|them|this|that) (?:off|on|out|back)\b|\b(?:is|are|got|get|stands?) stuck\b|\blost access\b/i,
+  /\b(?:crash\w*|hacked|breached|outage|offline|(?:nobody|no one|none of us)\b[^.?!]{0,15}\bcan (?:\w+ )?(?:work|place|enter|get|open|order|pay|log)|not (?:been )?(?:working(?! (?:well|with|for|as|on|at|in|from|together)\b)|responding|loading|opening)|(?:doesn|don|didn|isn|aren|won|wasn|hasn|haven)['’]?t (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:does|do|did|has|have|will|is|are) not (?:work\w*(?! (?:well|with|for|as|on|at|in|from|together)\b)|open|start|load|lock|turn on|respond)|(?:has |have |just |suddenly )?stopped|(?:is|are|went|gone|completely|totally) dead|locked out|nothing(?: is|['’]s)? work(?:s|ing)|(?:shows?|get|getting|gives?) (?:an? |only )?errors?)\b/i,
   /\b(?:is|are|'s|’s|was|were|been|went|gone|goes|system|site|website|server|network|phones?|line|internet|power) (?:all |completely )?(?:down|out)\b(?! (?:to|of|for|there|here|with|about|by|from|in \d)\b)/i,
   /\b(?:nobody|no one|none of us|nothing|everybody|everyone|we|i|customers?|clients?|people|staff)\b[^.?!]{0,20}\b(?:can(?:'?t|’t|not)|unable to|not able to) (?:\w+ )?(?:work|log ?in|sign in|order|pay|open|place|reach|call|get in(?:to)?|enter|send|print|invoice|leave|access|use|check out|do anything)\b(?=[^.?!]*\b(?:any ?more|right now|at the moment|since|today|suddenly|now)\b|(?: (?:the|our|into|in|to|any|on) \w+| \w+){0,2}(?:, the\b|\W*$))/i,
   /\b(?:fire|flood\w*|leak\w*|burst|smoke|gas|explosion|accident|injured|hurt|bleeding|unconscious|ambulance|robbed|robbery|break-?in|broken into|water coming)\b(?! (?:alarms?|safety|station|doors?|insurance|protection|extinguishers?|departments?|leads?|pages?|company|supplier)\b)/i,
+];
+/** No sign from somebody with a new project: "our process is broken", "help us with that today" (PANT-4292). */
+const URGENT_UNLESS_PROJECT = [
+  /\b(?:broken?|broke)\b/i,
+  /\bcan \w+ (?:come|help|call|fix it)\b[^.?!]*\b(?:today|now|tonight)\b/i,
   /\b(?:need|needs|needed|must|has to|have to|had to|want|due|by|before|until|deliver|finish|fix\w*|help|somebody|someone)\b[^.?!]{0,30}\b(?:today|tonight|this (?:morning|afternoon|evening|minute))\b/i,
 ];
 /** "Not urgent", "no emergency": those words are no sign; the rest of the sentence may still be one. */
@@ -154,8 +159,9 @@ const contentOf = (text: string): string[] =>
   (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !PLAIN.has(word));
 
 /** Whether they sound urgent: the usual words, or most of the words of a sign the operator wrote. */
-export function soundsUrgent(line: string, signs: readonly string[] = []): boolean {
-  if (sentences(line.replace(NOT_URGENT, ' ')).some((one) => URGENT.some((sign) => sign.test(one)))) return true;
+export function soundsUrgent(line: string, signs: readonly string[] = [], project = false): boolean {
+  const usual = project ? URGENT : [...URGENT, ...URGENT_UNLESS_PROJECT];
+  if (sentences(line.replace(NOT_URGENT, ' ')).some((one) => usual.some((sign) => sign.test(one)))) return true;
   if (/\b(?:not|no|isn't|isn’t|nothing)\b/i.test(line)) return false;
   const said = new Set(contentOf(line));
   return signs.some((sign) => {
@@ -289,7 +295,7 @@ export function talkState(
     }
     justAnswered = false;
     turns += 1;
-    if (soundsUrgent(text, rules.urgent?.signs) || knowsThem(text)) free = true;
+    if (knowsThem(text)) free = true;
     if (asksForSomebody(text)) requests += 1;
     if (open !== undefined) {
       if (answers(open.question, text)) {
@@ -311,6 +317,12 @@ export function talkState(
   if (brings !== undefined) kind = brings === 'partner' ? 'partner' : 'other';
   else if (running && kind !== undefined && !lines.some((line) => line.role === 'party' && NEW_ONE.test(line.text)))
     kind = 'other';
+  if (
+    exchanges(lines).some(
+      ({ role, text }) => role === 'party' && soundsUrgent(text, rules.urgent?.signs, kind === 'project'),
+    )
+  )
+    free = true;
   if (kind === undefined) answered.push(...early);
   const needed = rules.questionsFirst?.[kind ?? 'other'] ?? 0;
   // What they answered about the same thing in an earlier conversation counts: nobody is asked all of it again.

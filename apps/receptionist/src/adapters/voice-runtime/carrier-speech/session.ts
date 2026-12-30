@@ -12,6 +12,7 @@ import {
   type ConversationOutcome,
   defaultLimits,
   type GuardReasonCode,
+  mayBeLeaving,
   runTurnWithSession,
   type Turn,
 } from '@cardea/conversation';
@@ -105,6 +106,8 @@ export const TICK_MS = 1000;
 
 const DTMF_WINDOW_MS = 60_000;
 const NORMAL_CLOSE = 1000;
+/** Sound holds the line after a goodbye for this long at most, so a radio does not keep a call open. */
+const SOUND_HOLDS_MS = 10_000;
 
 const quietLog: RelayLog = { warn: () => {} };
 
@@ -150,6 +153,8 @@ export function createRelaySession(
   let listening = false;
   /** They were asked whether they are still there, and said nothing since. */
   let askedStillThere = false;
+  /** When they last said something, once a word of parting was heard: the line may be about to close (PANT-4295). */
+  let partedAt: number | undefined;
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
     resolveDone = resolve;
@@ -302,6 +307,7 @@ export function createRelaySession(
         speaking = false;
         listening = false;
         speakingUntil = opts.clock.now();
+        if (partedAt !== undefined || mayBeLeaving(message.voicePrompt)) partedAt = speakingUntil;
         enqueue(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
         return;
       case 'dtmf': {
@@ -328,7 +334,12 @@ export function createRelaySession(
         return;
       case 'sound':
         // Hold music, or a voice no words were made of: they are asked once whether they are there, and not left.
-        if (askedStillThere) conversation.noteActivity?.();
+        // After a goodbye it may be the start of what they still want to say; that holds the line for a while only.
+        if (
+          askedStillThere ||
+          (partedAt !== undefined && opts.clock.now() < Math.max(partedAt, speakingUntil) + SOUND_HOLDS_MS)
+        )
+          conversation.noteActivity?.();
         return;
       case 'info':
         return;

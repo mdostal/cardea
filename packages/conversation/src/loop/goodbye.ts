@@ -1,6 +1,7 @@
 // Whether the other party just said goodbye (PANT-4295). A guess from words is sometimes wrong, so nothing ends on it:
 // they get a goodbye back, and the conversation ends only after `GOODBYE_WAIT_MS` of quiet. Whatever they say in that
 // time is answered, and the goodbye is forgotten. Pure, and read by code only; nothing here is copied. English only.
+import { asksForAMoment } from './quiet.js';
 
 /** The quiet after a goodbye, counted from the last word of either side, before the conversation ends. */
 export const GOODBYE_WAIT_MS = 5_000;
@@ -66,6 +67,26 @@ export function saysGoodbye(said: string): boolean {
 
 /** Whether it may be a goodbye: an end the model chooses on it waits for the quiet as well. */
 export const mayBeLeaving = (said: string): boolean => saysGoodbye(said) || PARTS_SOMEHOW.test(plain(said));
+
+const MOMENT =
+  '(?:please|just|wait|hold on|hang on|bear with me|(?:give me |just )?(?:one|a) (?:moment|minute|second|sec|min))';
+const ONLY_A_MOMENT = new RegExp(`^(?:(?:${MOMENT}|${FILLED}|${PART})(?: |$))+$`, 'iu');
+
+/**
+ * Whether they only asked for a moment beside a goodbye, which is then most likely for somebody else: "bye Lena, hang
+ * on". Nothing is said to that. With anything more in the line it is a turn like any other, and is answered.
+ */
+export const onlyAMoment = (said: string): boolean =>
+  asksForAMoment(said) &&
+  mayBeLeaving(said) &&
+  sentencesOf(said).every((sentence) => {
+    const words = plain(sentence);
+    // One name may stand in it, whichever of its capitalised words that is.
+    const without = [...words.matchAll(/(?<!\p{L})\p{Lu}\p{Ll}+/gu)].map(({ 0: name, index }) =>
+      plain(words.slice(0, index) + words.slice(index + name.length)),
+    );
+    return [words, ...without].some((left) => ONLY_A_MOMENT.test(left));
+  });
 
 /** Whether a line is nothing but a goodbye or thanks: after a goodbye it lets the quiet run on. */
 export function onlyParting(said: string): boolean {

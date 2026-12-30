@@ -85,6 +85,14 @@ describe.each([
 describe('after the third review: a word sign, and the plain ties only', () => {
   it.each(sixth.URGENT_BY_WORD.yes)('urgent: %s', (said) => expect(soundsUrgent(said)).toBe(true));
   it.each(sixth.URGENT_BY_WORD.no)('not urgent: %s', (said) => expect(soundsUrgent(said)).toBe(false));
+  const RULES = { questionsFirst: { project: 2, job: 2, partner: 2, other: 2 } };
+  const left = (text: string) => talkState(RULES, [{ role: 'party', text }]);
+  it.each(sixth.PROJECT_HURRY.yes)('an urgent project: %s', (said) =>
+    expect(left(said)).toMatchObject({ kind: 'project', left: 0 }),
+  );
+  it.each(sixth.PROJECT_HURRY.no)('a project in no hurry: %s', (said) =>
+    expect(left(said)).toMatchObject({ kind: 'project', left: 2 }),
+  );
   it.each(sixth.URGENT_WRONGLY)('urgent, wrongly and without harm: %s', (said) =>
     expect(soundsUrgent(said)).toBe(true),
   );

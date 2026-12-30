@@ -20,7 +20,7 @@
 import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
 import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
-import { GOODBYE_WAIT_MS, mayBeLeaving, onlyGoodbye, saidGoodbye } from '../loop/goodbye.js';
+import { GOODBYE_WAIT_MS, mayBeLeaving, onlyAMoment, onlyGoodbye, saidGoodbye } from '../loop/goodbye.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import { asksForAMoment, createQuietWatch } from '../loop/quiet.js';
 import {
@@ -158,7 +158,7 @@ export function createRealtimeGovernor(
   let leaving = false;
   /** Where in the history the first of their goodbyes stands. */
   let leftAt = 0;
-  /** They asked for a moment beside a goodbye, which is most likely for somebody else: nothing is said to them. */
+  /** They only asked for a moment beside a goodbye (`onlyAMoment`): nothing is said to them. */
   let moment = false;
   /** It may be a goodbye: an end the model chooses waits for the quiet too. */
   let mayLeave = false;
@@ -302,13 +302,13 @@ export function createRealtimeGovernor(
     const read = held || line.length === 0 ? {} : (cfg.heardFacts?.(line, state()) ?? {});
     if (line.length > 0) history.push({ role: 'party', text: line });
     quiet.heard(line);
-    moment = cfg.onLeaving !== undefined && !held && mayBeLeaving(line) && asksForAMoment(line);
+    moment = cfg.onLeaving !== undefined && !held && onlyAMoment(line);
     // A thanks after a goodbye, on a line of its own, takes nothing back.
     const already = leaving;
     leaving =
       cfg.onLeaving !== undefined &&
       !held &&
-      !moment &&
+      !asksForAMoment(line) &&
       saidGoodbye(history.filter((one) => one.role === 'party').map((one) => one.text));
     if (leaving && !already) leftAt = history.length;
     mayLeave = leavesWith !== undefined || (cfg.onLeaving !== undefined && !held && mayBeLeaving(line));
@@ -767,7 +767,7 @@ export function createRealtimeGovernor(
     if (current) return undefined;
     const now = cfg.clock.now();
     const silentMs = quiet.counted(now - lastActivity);
-    if ((leaving || leavesWith) && !held && now - lastActivity >= GOODBYE_WAIT_MS) {
+    if ((leaving || leavesWith) && !held && silentMs >= GOODBYE_WAIT_MS) {
       const action = leavingWith('goodbye', leavesWith ?? waiting) ?? leavesWith;
       if (action) {
         // The model said its goodbye, so nothing is said again; when it said nothing, code does.

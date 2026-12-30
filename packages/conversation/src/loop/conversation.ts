@@ -45,7 +45,7 @@ import {
   TurnDecisionSchema,
 } from './actions.js';
 import { type BrainConfig, type BrainTurn, createThoughtDesk, NOT_YET_NOTICE, type ThoughtRecord } from './brain.js';
-import { GOODBYE_WAIT_MS, mayBeLeaving, onlyGoodbye, onlyParting, saysGoodbye } from './goodbye.js';
+import { GOODBYE_WAIT_MS, mayBeLeaving, onlyAMoment, onlyGoodbye, onlyParting, saysGoodbye } from './goodbye.js';
 import { beforeParting, createHoldingLines } from './holding.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
@@ -779,9 +779,8 @@ export async function createConversation(
 
   async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
-    // A goodbye beside "hang on" is most likely for somebody else.
-    const moment = cfg.onLeaving !== undefined && mayBeLeaving(party) && asksForAMoment(party);
-    const leaving = cfg.onLeaving !== undefined && !moment && saysGoodbye(party);
+    const moment = cfg.onLeaving !== undefined && onlyAMoment(party);
+    const leaving = cfg.onLeaving !== undefined && !asksForAMoment(party) && saysGoodbye(party);
     /** An end the model chooses on this turn waits for the quiet too. */
     const mayLeave = leavesWith !== undefined || (cfg.onLeaving !== undefined && mayBeLeaving(party));
 
@@ -1329,7 +1328,7 @@ export async function createConversation(
     const now = cfg.clock.now();
     // Silence is not counted while a turn is being answered, nor while a person holds the conversation.
     const idle = activeTurns === 0 && !held;
-    if (leavesWith && idle && now - lastActivity >= GOODBYE_WAIT_MS) {
+    if (leavesWith && idle && quiet.counted(now - lastActivity) >= GOODBYE_WAIT_MS) {
       // Our goodbye was said: nothing is said again.
       finish(leavingWith('goodbye', leavesWith) ?? leavesWith, 'decision', undefined, '');
       session.abort();

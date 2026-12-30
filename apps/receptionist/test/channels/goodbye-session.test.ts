@@ -70,6 +70,36 @@ describe('turn by turn', () => {
   });
 });
 
+describe('sound after a goodbye, turn by turn', () => {
+  const sound = async (call: Awaited<ReturnType<typeof phone>>, seconds: number) => {
+    for (let i = 0; i < seconds; i += 1) {
+      call.relay.raw(JSON.stringify({ type: 'sound' }));
+      await call.wait(1000);
+    }
+  };
+
+  it('does not close on a caller who is already speaking', async () => {
+    const call = await phone();
+    await call.says('Hello. Thanks, bye.');
+    await call.wait(3000);
+    await sound(call, 6);
+    expect(call.relay.isOpen()).toBe(true);
+    await call.says('Oh, are you open on Friday?');
+    expect(call.relay.spoken()).toEqual(['Goodbye.', 'Yes, on Friday.']);
+  });
+
+  it('a radio does not keep the call open', async () => {
+    const call = await phone();
+    await call.says('Hello. Thanks, bye.');
+    await sound(call, 9);
+    expect(call.relay.isOpen()).toBe(true);
+    // The goodbye itself takes a second or so to say; then 5 seconds, and 10 more at most.
+    await sound(call, 9);
+    expect(call.relay.isOpen()).toBe(false);
+    expect(call.relay.spoken()).toEqual(['Goodbye.']);
+  });
+});
+
 describe('on live speech', () => {
   const onLeaving = () => ({ type: 'end', reason: 'caller_request' }) as const;
 
@@ -87,7 +117,7 @@ describe('on live speech', () => {
 
   it('stays open for a caller who goes on, and says nothing to one who asked for a moment', async () => {
     const rig = await liveRig({ onLeaving });
-    rig.fake.latest().hear('One moment, my daughter is leaving, bye Lena.');
+    rig.fake.latest().hear('Bye Lena, hang on.');
     void rig.fake.latest().reply('Goodbye, and thank you.');
     await rig.advance(GOODBYE_WAIT_MS + 3000);
     expect(rig.governor.outcome()).toBeUndefined();

@@ -99,6 +99,7 @@ describe('contact assurance (B4.35)', () => {
       'isRealtimeFunction',
       'isSecretName',
       'isSecretScope',
+      'mayBeLeaving',
       'mayHoldPrivate',
       'memoryPart',
       'normaliseReply',

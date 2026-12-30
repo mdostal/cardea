@@ -17,6 +17,29 @@ export const NOT_GONE: readonly (readonly [string, string])[] = [
   ['I have to go, bye.', 'Hm, I do have a minute. What do you need from me?'],
 ];
 
+/** "Hang on" beside a word of parting, and something to answer: a turn like any other (fourth review). */
+export const GOES_ON: readonly string[] = [
+  'Okay, bye. Oh, hang on, one more thing, please tell Robin I need the keys tonight.',
+  'I have to run in one minute, please tell Robin the server is down.',
+  'Okay bye. Wait, one second, my number is 402 555 0147.',
+];
+
+/** A new project, with words that alone are no hurry (fourth review), and what still is one. */
+export const PROJECT_HURRY = {
+  yes: [
+    'We need an app, and it is urgent.',
+    'We need an app, our system is down.',
+    'We want to automate our invoicing, we are locked out of the old system.',
+    'We need a new website, there was a fire and the server is gone.',
+  ],
+  no: [
+    'We need an app, our current process is broken.',
+    'Our current process is broken. We need an app.',
+    'We want to automate our invoicing, I would like some help with that today.',
+    'We want to automate our invoicing. Can you help us today?',
+  ],
+};
+
 /** Somebody who is gone, with what they may add to it. */
 export const GONE: readonly (readonly string[])[] = [
   ['Okay, bye.'],

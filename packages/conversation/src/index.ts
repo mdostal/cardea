@@ -82,6 +82,7 @@ export {
 } from './loop/conversation.js';
 export {
   GOODBYE_WAIT_MS,
+  mayBeLeaving,
   onlyGoodbye,
   saidGoodbye,
   saidSomething,

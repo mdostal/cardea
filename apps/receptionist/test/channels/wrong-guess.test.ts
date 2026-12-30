@@ -8,7 +8,7 @@ import { createConversationHost } from '../../src/channels/host.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
 import type { OutcomeEntry } from '../adapters/phone/helpers.js';
 import { baseConfig } from '../screening/fixtures.js';
-import { GONE, NOT_GONE, URGENT_BY_MODEL } from '../screening/tables/sixth.js';
+import { GOES_ON, GONE, NOT_GONE, URGENT_BY_MODEL } from '../screening/tables/sixth.js';
 import { recordingModel } from '../support/compromised-model.js';
 import { fakeClock, partyTurn, runTurn } from '../support/record-events.js';
 
@@ -89,7 +89,7 @@ async function start(path: 'turn' | 'live', model: Reply[] = [], questions = 0) 
 describe.each(['turn', 'live'] as const)('a goodbye (%s)', (path) => {
   it.each(NOT_GONE)('"%s" does not end the call: "%s" is answered', async (line, next) => {
     // The model takes it for a goodbye, where it is asked at all.
-    const waits = /moment|second|h[ao](?:ng|ld) on/i.test(line);
+    const waits = line === 'One second, bye Tom.';
     const call = await start(path, [
       ...(waits ? [] : [{ say: 'Goodbye.', action: END }]),
       { say: 'Of course, go on.' },
@@ -123,13 +123,28 @@ describe.each(['turn', 'live'] as const)('a goodbye (%s)', (path) => {
 
   it('says nothing to somebody who asks for a moment, and asks after a while whether they are there', async () => {
     const call = await start(path, [{ say: 'Goodbye.', action: END }]);
-    expect(await call.says('One moment, my daughter is leaving, bye Lena.')).toBe('');
+    expect(await call.says('Bye Lena, hang on.')).toBe('');
     expect(call.llm.requests).toHaveLength(0);
     call.quiet(10_000);
     expect(call.stillThere()).toBeUndefined();
     call.quiet(17_000);
     expect(call.stillThere()).toMatch(/still there/);
     expect(call.live.outcome()).toBeUndefined();
+  });
+
+  it.each(GOES_ON)('answers "%s", and takes the message', async (line) => {
+    const message: DecisionAction = { type: 'take_message', message: { reason: 'Something for Robin.' } };
+    const call = await start(path, [{ say: 'I will pass it on.', action: message }]);
+    expect(await call.says(line, 'I will pass it on.', false)).toMatch(/pass it on/);
+    if (path === 'live')
+      expect(
+        await call.live.realtime?.call({ name: 'take_message', arguments: { reason: 'Something for Robin.' } }),
+      ).toMatchObject({ code: 'ok' });
+    // They asked for a moment as well, so the line is not closed on them after five seconds.
+    call.quiet(GOODBYE_WAIT_MS + 1000);
+    expect(call.live.outcome()).toBeUndefined();
+    call.quiet(25_000);
+    expect(call.live.outcome()?.action.type).toBe('take_message');
   });
 
   it('keeps the message, whether they hang up in the quiet or not', async () => {
