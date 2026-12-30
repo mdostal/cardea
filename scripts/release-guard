@@ -1,3 +1,32 @@
 #!/bin/sh
 set -eu
-exec vulcan release-guard "${1:-previous/release.json}" "${2:-release.json}" --extract
+# A PR exercises both verdicts without needing release credentials.
+if [ "${1:-}" = --test ]; then
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  cp release.json "$scratch/release.json"
+  scripts/release-surface > "$scratch/surface.json"
+  node -e '
+    const m = require("./release.json");
+    const [major,minor,patch] = m.version.split(".");
+    m.version = [major,minor,Number(patch)+1].join(".");
+    m.kind = "easy";
+    m.breaks = [];
+    console.log(JSON.stringify(m));
+  ' > "$scratch/candidate.json"
+  vulcan release-guard "$scratch/release.json" "$scratch/candidate.json" --extract
+  node -e '
+    const file = process.argv[1];
+    const fs = require("node:fs");
+    const surface = JSON.parse(fs.readFileSync(file));
+    surface.config.push("update.retired");
+    fs.writeFileSync(file,JSON.stringify(surface));
+  ' "$scratch/surface.json"
+  if vulcan release-guard "$scratch/release.json" "$scratch/candidate.json" --extract > "$scratch/result" 2>&1; then
+    echo "An easy release removed a setting" >&2
+    exit 1
+  fi
+  grep -F 'easy release breaks: config: update.retired' "$scratch/result"
+  exit 0
+fi
+exec vulcan release-guard "${CARDEA_PREVIOUS_RELEASE:-previous/release.json}" "${1:-release.json}" --extract
