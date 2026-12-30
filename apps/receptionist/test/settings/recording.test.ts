@@ -209,6 +209,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // The one-pager ask reads `house_rules.ask_one_pager` and `one_pager_auto_send` (PANT-3530).
       join('core', 'call-one-pager.ts'),
       join('core', 'caller-cards.ts'),
+      // How many calls the phone account holds, where a Plivo line may call meetings (PANT-4256): reads `meetings` only.
+      join('core', 'calls-at-once.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),

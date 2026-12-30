@@ -51,6 +51,8 @@ export function carrier(loseResponse = false) {
   let attached = false;
   const calls: string[] = [];
   const dials: Record<string, string>[] = [];
+  /** The ids of the calls the account has up, whoever placed them. */
+  const live = new Set<string>();
   const localFetch = globalThis.fetch;
   const recordings = fakePlivoRecordings(`Basic ${Buffer.from(`${CARRIER_SID}:${CARRIER_TOKEN}`).toString('base64')}`);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -61,7 +63,8 @@ export function carrier(loseResponse = false) {
     calls.push(`${init.method} ${path}`);
     const body = JSON.parse(String(init.body ?? '{}'));
     // Reading the call list (calls that never arrived, PANT-3654) rings nobody; only a POST places a call.
-    if (path === 'Call/' && (init.method ?? 'GET') === 'GET') return Response.json({ objects: [] });
+    if (path === 'Call/' && (init.method ?? 'GET') === 'GET')
+      return Response.json(new URL(url).searchParams.has('status') ? { calls: [...live] } : { objects: [] });
     if (path === 'Call/') {
       const request_uuid = randomUUID();
       dials.push({ ...body, request_uuid });
@@ -89,7 +92,7 @@ export function carrier(loseResponse = false) {
     }
     throw new Error('Unexpected request');
   });
-  return { calls, dials, recordings, application: () => app, attached: () => attached };
+  return { calls, dials, live, recordings, application: () => app, attached: () => attached };
 }
 
 /** The answers file of a Plivo setup on the fake install, greeting with "Welcome to our studio." */

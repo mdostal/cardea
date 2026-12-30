@@ -2341,7 +2341,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
 }
 
 /** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
-const auditValue = (value: unknown): string => (value === null ? 'not_chosen' : String(value));
+const auditValue = (value: unknown): string => (value === null || value === undefined ? 'not_chosen' : String(value));
 
 /** Why the adapters of `document` cannot be used with this build's registry, or undefined. Never holds a value. */
 export function settingsProblem(document: SettingsDocument, registry: Registry): string | undefined {

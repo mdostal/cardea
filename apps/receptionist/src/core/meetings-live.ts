@@ -79,7 +79,16 @@ import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
 import { isForNotes } from '../meetings/notes-marks.js';
 import { uncoveredText } from '../meetings/notes-told.js';
 import { organisedByAccount } from '../meetings/people.js';
-import { allowLastCall, clearCalls, forgetCall, lastCallAllowed, noteCall, openCalls } from '../meetings/phone-line.js';
+import {
+  allowLastCall,
+  askedText,
+  clearCalls,
+  forgetCall,
+  lastCallAllowed,
+  noLineText,
+  noteCall,
+  openCalls,
+} from '../meetings/phone-line.js';
 import { missingText } from '../meetings/readiness.js';
 import { readMeetingResearch } from '../meetings/research.js';
 import { joinRulesOf } from '../meetings/rules.js';
@@ -121,6 +130,7 @@ import { installMaxConcurrentMeetings, installMeetingSeatMb, openInstalledRegist
 import { personaOf } from '../settings/persona.js';
 import { researchFor, researchOf } from '../settings/research.js';
 import {
+  bookingOf,
   coverSpokenName,
   MEETING_NUMBERS,
   type MeetingSettings,
@@ -1293,6 +1303,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       },
     });
     const finished = run.done
+      .then(async (result) => {
+        if (result.state !== 'failed' || result.reason !== 'no_line_free') return;
+        const meeting = await createMeetingStore(store).get(id);
+        if (meeting !== undefined) await deps.notify?.(slug, noLineText(meeting, bookingOf(document).time_zone));
+      })
       .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
       .then(async () => {
         history?.close();
@@ -1970,6 +1985,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               await deps
                 .notify?.(slug, uncoveredText(meetings, timeZone))
                 .catch((error: unknown) => warn(error, 'the operator could not be told that nobody takes notes'));
+            },
+            asksForLine: async (meetings, timeZone) => {
+              await deps
+                .notify?.(slug, askedText(meetings, timeZone))
+                .catch((error: unknown) => warn(error, 'the operator could not be asked about the last call'));
             },
             waits: () => makeRoom(slug),
             join(meeting, target) {

@@ -443,9 +443,11 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
+  // Whether it may call a meeting's phone number: not chosen until the operator says.
+  [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   // How long a past meeting stays: days, or no period chosen (PANT-4255).
   [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
-  [/^meetings\.dial_in\.(allowed|notes)$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.dial_in\.notes$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [
     /^meetings\.(dial_in\.settle_seconds|[a-z_]+_(seconds|minutes|days|per_day)|max_minutes)$/,
