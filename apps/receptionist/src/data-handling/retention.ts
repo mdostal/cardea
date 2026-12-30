@@ -227,6 +227,8 @@ export async function sweep(
              or meeting_id in (select meeting_id from calls where id in (select value from json_each(?)))`,
           [before(now, periods.transcripts_days), ids],
         );
+        // The words captured from this computer are a transcript as well, whether or not a call was saved of them.
+        await tx.run('delete from meeting_capture_segments where at < ?', [before(now, periods.transcripts_days)]);
       }
       if (transcripts.length > 0) {
         await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [

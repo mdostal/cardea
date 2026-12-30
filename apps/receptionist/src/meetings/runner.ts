@@ -161,6 +161,10 @@ export interface MeetingRunnerDeps {
   keepSound?: boolean;
   /** Everybody there has been told what is kept. */
   onAnnounced?: (meetingId: string) => void;
+  /** Whether its sound is being kept now. */
+  soundKept?: (meetingId: string) => boolean;
+  /** Somebody asked to stop recording while it only sat in, where no conversation hears it, in these words. */
+  onStopAsked?: (meetingId: string, words: string) => void;
   /** Publishes the steps of bringing the operator in. */
   forwards?: ForwardReports;
   log?: (entry: MeetingLogEntry) => void;
@@ -1007,7 +1011,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         sitInNow = async (sit) => {
           if (media.kind !== 'text' || !session || result !== undefined || leavingFor !== undefined || changing)
             return false;
-          const lines = companionLines(sit);
+          const lines = companionLines(sit, deps.soundKept?.(meetingId) ?? false);
           const quiet = quietMedia(media, lines);
           const say = (line: string): void => {
             if (sitting === undefined || result !== undefined) return;
@@ -1082,6 +1086,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 return;
               case 'stop':
                 stopListening('stop_recording');
+                deps.onStopAsked?.(meetingId, line.text);
                 return;
               case 'person':
                 say(lines.notPerson);

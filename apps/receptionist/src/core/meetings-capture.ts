@@ -46,7 +46,7 @@ import { createMeetingChatStore } from '../meetings/chat/store.js';
 import type { InsideStep } from '../meetings/companion/notice.js';
 import { meetingContact } from '../meetings/contact.js';
 import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
-import { meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
+import { dropMeetingSound, stoppedMessage } from '../meetings/sound.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
 import type { LocalRecordings } from '../recording/local-recordings.js';
@@ -220,8 +220,8 @@ async function recordCaptured(
   recordings: LocalRecordings,
   /** Set for one an earlier service was cut off from: the last moment it heard anything. */
   cutOff?: string,
-  /** When the sound stopped while the capture went on. */
-  soundEndedAtMs?: number,
+  /** How it ended, when that is not in its row yet; `soundEndedAtMs`: the sound stopped while the capture went on. */
+  end?: { stoppedAt: string; reason: string; soundEndedAtMs: number | undefined },
 ): Promise<void> {
   const captures = createMeetingCaptureStore(store, now);
   const capture = await store.get<{
@@ -237,7 +237,9 @@ async function recordCaptured(
   const meeting = await createMeetingStore(store, now).get(capture.meeting_id);
   if (meeting === undefined) return;
   const turns = capturedTurns(await captures.captureSegments(captureId), capture.started_at);
-  const objected = capture.stop_reason === 'objection' || capture.stop_reason === 'removed';
+  const reason = end?.reason ?? capture.stop_reason;
+  const objected = reason === 'objection' || reason === 'removed';
+  const soundEndedAtMs = end?.soundEndedAtMs;
   const sound = Number(capture.audio_kept) === 1 && !objected && recordings.has(captureId);
   // With no speech service nothing is written down, and the sound is still the meeting's.
   if (turns.length === 0 && !sound) return;
@@ -251,7 +253,7 @@ async function recordCaptured(
     ])) !== undefined
   )
     return;
-  const endedAt = cutOff ?? capture.stopped_at ?? new Date(now()).toISOString();
+  const endedAt = cutOff ?? end?.stoppedAt ?? capture.stopped_at ?? new Date(now()).toISOString();
   const salt = await ensureContactSalt(store);
   await recordCall(store, {
     callId: newOpaqueId(),
@@ -311,7 +313,7 @@ export function createMeetingCaptureServices(
   deps: { live?: CaptureLive; now?: () => number } = {},
 ): MeetingCaptureServices {
   const now = deps.now ?? Date.now;
-  const sessions = new Map<string, { capture: string; session: CaptureSession }>();
+  const sessions = new Map<string, { capture: string; session: CaptureSession; written(): Promise<unknown> }>();
 
   const asked = async (home: HomePath, operation: string, body: Record<string, unknown>) => {
     const answer = await askService(home, operation, body, SERVICE_ANSWER_MS).catch(() => 'silent' as const);
@@ -490,9 +492,23 @@ export function createMeetingCaptureServices(
             stopInside();
             live.listening?.(slug, request.id, false, reason);
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
-            void write((captures) => captures.end(capture.id, reason));
-            // After every segment it heard is written: the meeting's call, and its notes after it (PANT-3660).
-            void write((_, store) => recordCaptured(store, capture.id, now, recordings, undefined, soundEndedAtMs));
+            // After every segment it heard is written: the meeting's call, and its notes after it (PANT-3660). Its end
+            // is written last, so one that fails here is stored by the next start.
+            const stoppedAt = new Date(now()).toISOString();
+            void write(async (captures, store) => {
+              if (reason === 'objection' || reason === 'removed') {
+                // First of all, so it holds whatever happens next.
+                await captures.markObjection(capture.id, reason);
+                // What an earlier capture of the same meeting recorded goes too.
+                await dropMeetingSound(store, recordings, request.id);
+              }
+              await recordCaptured(store, capture.id, now, recordings, undefined, {
+                stoppedAt,
+                reason,
+                soundEndedAtMs,
+              });
+              await captures.end(capture.id, reason, stoppedAt);
+            });
           },
         });
       } catch {
@@ -503,7 +519,7 @@ export function createMeetingCaptureServices(
         stopInside();
         return { ok: false, reason: 'The audio source ended as it was opened; nothing was captured.' };
       }
-      sessions.set(key, { capture: capture.id, session });
+      sessions.set(key, { capture: capture.id, session, written: () => write(async () => {}) });
       live.listening?.(slug, request.id, true);
       return {
         ok: true,
@@ -540,6 +556,8 @@ export function createMeetingCaptureServices(
         sessions.delete(key);
         // Both tracks and both speech streams are closed before this returns.
         held.session.stop(reason);
+        // Its call is stored before its end is.
+        await held.written();
       }
       try {
         return await withReceptionistFile(home, slug, (store) =>
@@ -553,9 +571,8 @@ export function createMeetingCaptureServices(
             // A stop that came after the capture had ended still records the objection or the removal.
             if (!closed && reason !== 'done' && latest.stopReason !== 'objection' && latest.stopReason !== 'removed') {
               await captures.markObjection(latest.id, reason);
-              localRecordingsOf(home, slug).delete(latest.id);
-              await meetingSoundNote(tx, id).gone(latest.id);
             }
+            if (reason !== 'done') await dropMeetingSound(tx, localRecordingsOf(home, slug), id);
             await auditMeeting(tx, store.receptionistId, 'capture_stop', id, by);
             return { ok: true as const, id, capture: latest.id, stopped: held !== undefined || closed, reason };
           }),

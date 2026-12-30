@@ -998,7 +998,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                     recording === undefined
                       ? governor
                       : tapRealtime(governor, {
-                          heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
+                          heard: (turn) => recording.heardLine(realtimeTurnText(turn)),
+                          due: () => recording.dueLine(),
                           spoke: (text) => recording.noteLine('assistant', text),
                         }),
                 },

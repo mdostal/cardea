@@ -73,6 +73,8 @@ export interface ScriptedJoiner extends MeetingJoiner {
   heard: ((samples: Int16Array, atMs: number) => void) | undefined;
   /** Whether the last join said that the sound may be kept. */
   keepsSound: boolean;
+  /** The sound cannot be had. */
+  soundFails?: boolean;
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
   /** The receptionist hosts the meetings it joins, and may end them. */
@@ -230,6 +232,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
           sound: {
             possible: () => true,
             async open(_meetingId, heard) {
+              if (joiner.soundFails) throw new Error('no sound');
               joiner.heard = heard;
               return () => {
                 if (joiner.heard === heard) joiner.heard = undefined;

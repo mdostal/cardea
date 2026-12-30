@@ -163,4 +163,24 @@ describe('the sound of a meeting (PANT-4250)', () => {
     expect(ended).toBeGreaterThanOrEqual(19_000);
     expect(ended).toBeLessThan(21_000);
   });
+
+  it('back after a kill, "stop recording" before the sound has begun again deletes what was recorded before', async () => {
+    const home = await inMeeting(ON);
+    await sound(home, 20);
+    await kill(home);
+    // The page gives no sound this time: this part of the meeting has none of its own to delete.
+    home.link.soundFails = true;
+    await home.open();
+    await expect.poll(() => home.link.joinCalls).toBe(2);
+    await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+    await home.quiet();
+    expect(files(home)).toHaveLength(1);
+    home.media().hear('Please stop recording.', 'Avery Example');
+    await home.quiet();
+    await expect.poll(() => files(home)).toEqual([]);
+    await over(home);
+    expect(await calls(home)).toEqual([
+      expect.objectContaining({ audio_recording_id: null, recording_state: 'stopped' }),
+    ]);
+  });
 });

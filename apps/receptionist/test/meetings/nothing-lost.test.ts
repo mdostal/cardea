@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
 import { deletePerson } from '../../src/data-handling/person.js';
 import { fakeLlm, notesAnswer } from '../calls/support.js';
+import { LINK } from '../operations/meetings-home.js';
 import { invite } from '../support/calendar-double.js';
 import { SLUG } from '../support/fake-providers.js';
 import { kill } from './kill.js';
@@ -234,6 +235,31 @@ describe('a connection that drops (PANT-4247)', () => {
   });
 });
 
+describe('a meeting joined by hand (PANT-4249)', () => {
+  it('only taking notes, it goes back in after more than the hour nobody chose', async () => {
+    const home = await calendarHome();
+    h = home;
+    await home.set('meetings.stance', 'notes');
+    const service = await home.open();
+    await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+    await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+    const talk = async (minutes: number) => {
+      for (let i = 0; i < minutes / 4; i += 1) {
+        home.media().hear(`Point number ${i} of the example plan.`, 'Avery Example');
+        await home.pass(4 * MINUTE);
+      }
+    };
+    await talk(68);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+    await kill(home);
+    await home.open();
+    await expect.poll(() => home.link.joinCalls).toBe(2);
+    await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+    await talk(20);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+  });
+});
+
 describe('"stop recording" holds for the meeting (PANT-4247)', () => {
   const SECRET = 'The example budget is forty.';
 
@@ -268,6 +294,19 @@ describe('"stop recording" holds for the meeting (PANT-4247)', () => {
     expect(after.calls).toEqual([expect.objectContaining({ recording_state: 'stopped' })]);
     expect(heard(after.turns)).toEqual(['Good morning.', 'Please stop recording.']);
     expect(JSON.stringify(after)).not.toContain(SECRET);
+  });
+
+  it('a part that began after it had stopped, cut off before a word, is not a recorded one', async () => {
+    const home = await inMeeting();
+    await say(home, ['Good morning.']);
+    await home.withStore(async (_meetings, store) => {
+      await store.run("update meeting_runs set silenced = 'operator'");
+      await store.run("delete from meeting_live_lines where role = 'party'");
+    });
+    await kill(home);
+    await home.open();
+    await home.quiet();
+    expect((await read(home)).calls).toEqual([expect.objectContaining({ recording_state: 'stopped' })]);
   });
 
   it('killed between hearing it and writing that it stopped, it still counts', async () => {

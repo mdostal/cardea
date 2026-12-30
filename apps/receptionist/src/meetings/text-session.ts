@@ -207,9 +207,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           return;
         }
       } else if (held.openingLine !== undefined) await say(held.openingLine);
+      // Only when it was said: nothing is recorded in a room that was not told.
+      markAnnounced();
     } finally {
       deaf = false;
-      markAnnounced();
     }
     if (!stopper.signal.aborted && held === conversation) {
       if (held.realtime && deps.duplex && media.pcm) {

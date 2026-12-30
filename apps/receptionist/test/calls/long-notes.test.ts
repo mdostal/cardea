@@ -99,7 +99,7 @@ describe('notes of a long meeting', () => {
           })),
         }),
         decisions: [{ text: 'We move to Mars.', words: 'we move to mars' }],
-      },
+      } as unknown as Parameters<typeof capNotes>[0],
       [said(0, 'We stay here.')],
     );
     expect(notes.leftOut).toEqual({ topics: 2, points: 3, actions: 0, decisions: 0, unproven: 1 });

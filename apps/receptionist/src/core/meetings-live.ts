@@ -59,6 +59,7 @@ import {
   endRun,
   type LiveTranscript,
   noteRunLeaving,
+  type RunPurpose,
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
@@ -74,12 +75,12 @@ import {
   meetingDisplayName,
   type OrderedJoiner,
 } from '../meetings/runner.js';
-import { meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
+import { dropMeetingSound, meetingSoundNote, stoppedMessage } from '../meetings/sound.js';
 import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
 import type { SyncOutcome } from '../meetings/sync.js';
-import { goesOn, type Resumed, storeUnfinished } from '../meetings/unfinished.js';
+import { goesOn, plannedEnd, type Resumed, storeUnfinished } from '../meetings/unfinished.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type {
   ChangeBy,
@@ -282,6 +283,10 @@ export const staysFor = (document: Pick<SettingsDocument, 'meetings'>, justNotes
   justNotes && document.meetings?.max_minutes === undefined
     ? MEETING_NUMBERS.max_minutes.max
     : meetingsOf(document).max_minutes;
+
+/** Whether a meeting is one it only takes notes in: chosen for it, or the receptionist's default. */
+const onlyNotes = (settings: { stance: string }, purpose: RunPurpose | undefined): boolean =>
+  purpose !== 'interview' && (purpose === 'notes' || settings.stance === 'notes');
 
 interface Live {
   agenda: readonly string[];
@@ -732,6 +737,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       },
       stopped(sessionId, atTurn, by) {
         transcript.stopped(sessionId, atTurn, by);
+        // The sound from before a dropped connection or a restart goes too, whether or not this part has any yet.
+        void dropMeetingSound(store, localRecordingsOf(home, slug), id).catch((error: unknown) =>
+          warn(error, 'the sound of a meeting in which recording was stopped could not be deleted'),
+        );
         if (by !== 'caller') return;
         void deps
           .notify?.(slug, stoppedMessage(lastSaid, keepsSound))
@@ -1155,6 +1164,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       onAnnounced: (meetingId) => {
         const hooks = held?.recording;
         hooks?.announced(meetingId);
+      },
+      soundKept: (meetingId) => held?.recording.kept(meetingId)?.audio ?? false,
+      onStopAsked: (meetingId, words) => {
+        lastSaid = words;
+        void held?.recording.askedToStop(meetingId);
       },
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
@@ -1696,7 +1710,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const resumed = again === undefined ? {} : { again, notes: again.purpose === 'notes' };
       if (meeting.origin === 'operator') {
         // Joined by hand: it has no invitation, and its time runs from when it was asked for.
-        const left = Math.max(1, Math.ceil((Date.parse(meeting.endsAt) - clock.now()) / MINUTE));
+        const until = plannedEnd(meeting, staysFor(from.document, onlyNotes(from.settings, again?.purpose)));
+        const left = Math.max(1, Math.ceil((until - clock.now()) / MINUTE));
         const way = { platform, ...target };
         await enter(slug, from, { id, source: sourceOf(way), target: way, maxMinutes: left, ...resumed });
         return;
@@ -1820,11 +1835,13 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             // First the words, whatever becomes of the meeting.
             const calls = await storeUnfinished(store, warn, localRecordingsOf(home, slug));
             const { document } = await readSettings(store);
-            const rejoins = meetingsOf(document).rejoin_seconds > 0;
+            const settings = meetingsOf(document);
+            const rejoins = settings.rejoin_seconds > 0;
+            const stays = (purpose: RunPurpose) => staysFor(document, onlyNotes(settings, purpose));
             const again: Resumed[] = [];
             const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned(
               async (tx, meeting, target) => {
-                const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, calls });
+                const resumed = await goesOn(tx, meeting, target, { now: clock.now(), rejoins, stays, calls });
                 if (resumed !== undefined) again.push(resumed);
                 return resumed !== undefined;
               },

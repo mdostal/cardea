@@ -424,6 +424,11 @@ export function registerCommands(program: Command): void {
         description: 'room_and_mic (default), or mic for your own voice notes with no room audio',
       },
       { flags: '--source <source>', field: 'source', description: 'auto (default), pipewire or pulse' },
+      {
+        flags: '--no-sound',
+        field: 'sound',
+        description: 'keep no sound of this one, also when meetings.record_audio is on',
+      },
     ],
   });
   registerOperationCommand(capture, meetingsCaptureStopOperation, {

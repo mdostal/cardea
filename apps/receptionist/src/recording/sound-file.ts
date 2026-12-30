@@ -36,6 +36,8 @@ const LATE = 5 * SOUND_RATE;
 const JITTER = 1 * SOUND_RATE;
 /** The most kept in memory. */
 const WINDOW = 12 * SOUND_RATE;
+/** How much silence is written at once after a gap: about 50 ms of work. */
+const PIECE = 10 * SOUND_RATE;
 /** How often the file is forced to the disk, for a power cut. */
 const SYNC_MS = 5_000;
 
@@ -105,6 +107,18 @@ export async function openSoundTrack(options: SoundTrackOptions): Promise<SoundT
       written += count;
     }
   };
+
+  // Going on after a long gap: its silence is written in pieces, so a running call is never held up by it.
+  try {
+    while (sampleAt(clock.now()) - DELAY - written > PIECE) {
+      writeTo(written + PIECE);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  } catch (error) {
+    closeSync(file);
+    throw error;
+  }
+  lastHeardMs = clock.now();
 
   const failed = (error: unknown) => {
     if (failedAtMs !== undefined) return;

@@ -68,7 +68,14 @@ export async function storeUnfinished(
       );
       // The service can be killed between hearing the request and writing that it stopped.
       const asked = lines.findIndex((line) => line.role === 'party' && detectStopRequest(line.text));
-      const stoppedAt = row.stopped_at_turn ?? (asked < 0 ? null : (lines[asked]?.idx ?? 0) + 1);
+      // A part that began after it had stopped has no turn at which it did.
+      const run = await store.get<{ silenced: Silenced | null }>(
+        'select silenced from meeting_runs where meeting_id = ?',
+        [row.meeting_id],
+      );
+      const stoppedAt =
+        row.stopped_at_turn ??
+        (asked >= 0 ? (lines[asked]?.idx ?? 0) + 1 : run?.silenced != null ? lines.length : null);
       if (row.stopped_at_turn === null && asked >= 0) {
         await store.run("update meeting_runs set silenced = 'caller' where meeting_id = ?", [row.meeting_id]);
       }
@@ -126,6 +133,10 @@ export async function storeUnfinished(
   return calls;
 }
 
+/** When a meeting is over: by its invitation, or for one joined by hand after as long as Cardea may stay in it. */
+export const plannedEnd = (meeting: StoredMeeting, staysMinutes: number): number =>
+  meeting.origin === 'operator' ? Date.parse(meeting.startsAt) + staysMinutes * 60_000 : Date.parse(meeting.endsAt);
+
 /** The call a conversation's words are in: its own, or the one it went on with. */
 const callHolding = async (db: Store, id: string): Promise<string> =>
   (await db.get<{ call_id: string }>('select call_id from call_parts where session_id = ?', [id]))?.call_id ?? id;
@@ -138,7 +149,13 @@ export async function goesOn(
   tx: Store,
   meeting: StoredMeeting,
   target: MeetingTarget | undefined,
-  facts: { now: number; rejoins: boolean; calls: ReadonlyMap<string, string> },
+  facts: {
+    now: number;
+    rejoins: boolean;
+    /** How many minutes it may stay in a meeting it was in for this. */
+    stays(purpose: RunPurpose): number;
+    calls: ReadonlyMap<string, string>;
+  },
 ): Promise<Resumed | undefined> {
   const run = await tx.get<{
     purpose: RunPurpose;
@@ -150,7 +167,7 @@ export async function goesOn(
     run === undefined ||
     target === undefined ||
     !facts.rejoins ||
-    facts.now >= Date.parse(meeting.endsAt) ||
+    facts.now >= plannedEnd(meeting, facts.stays(run.purpose)) ||
     // Whoever has a reason for it to be gone keeps it: only a dropped connection was nobody's wish.
     (run.leaving !== null && run.leaving !== 'lost') ||
     run.silenced === 'caller' ||

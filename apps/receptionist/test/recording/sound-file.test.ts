@@ -86,4 +86,25 @@ describe('the sound of a meeting as a file (PANT-4250)', () => {
     clock.elapse(60_000);
     expect(track.lostAtMs()).toBe(BEGAN + 5_000);
   });
+
+  it('gone on with after a long gap, the silence is written in pieces and other work goes on meanwhile', async () => {
+    const first = await rig();
+    first.hear(5_000, 'room');
+    first.track.stop();
+    const clock = meetingClock(BEGAN + 5 * 60_000);
+    let others = 0;
+    let open = false;
+    const other = () => {
+      others += 1;
+      if (!open) setImmediate(other);
+    };
+    setImmediate(other);
+    const again = await rig(first.path, clock);
+    open = true;
+    expect(others).toBeGreaterThan(20);
+    again.hear(2_000, 'room');
+    again.track.stop();
+    expect(playsMs(first.path)).toBeGreaterThanOrEqual(302_000);
+    expect(playsMs(first.path)).toBeLessThan(302_300);
+  });
 });

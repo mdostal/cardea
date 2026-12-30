@@ -170,6 +170,10 @@ export interface SessionRecording {
    * PANT-2921): what the caller said, or what they heard.
    */
   noteLine(role: 'party' | 'assistant', text: string): void;
+  /** `noteLine` of what the caller said, with the stop detector behind it: such a conversation has no turn that is read. */
+  heardLine(text: string): void;
+  /** The acknowledgement of a stop asked for in `heardLine`, once, for the runtime to say word for word. */
+  dueLine(): string | undefined;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -185,6 +189,8 @@ export interface HostRecording {
   announced(channelSessionRef: string): void;
   /** The call is about to be put through: its recording ends first. Never rejects. */
   leaving(channelSessionRef: string): Promise<void>;
+  /** Somebody asked for it to stop where no conversation reads it: after a hand-over to the operator. Never rejects. */
+  askedToStop(channelSessionRef: string): Promise<void>;
   /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
   audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
   /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
@@ -246,6 +252,15 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const owner = owners.get(channelSessionRef);
       if (owner !== undefined) await sessions.endAudio(owner);
     },
+    async askedToStop(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      if (owner === undefined) return;
+      try {
+        await deps.callerStop.stop(owner);
+      } catch (error) {
+        warn(error, 'a request to stop recording was not fully carried out');
+      }
+    },
     audioStarter(sessionId) {
       const ref = refs.get(sessionId);
       return canRecordAudio && deps.recorder !== undefined && ref !== undefined
@@ -269,6 +284,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       let speaker: string | undefined;
       /** True while a turn is answered whose model calls carry the stop notice. */
       let notice: RecordingChange['reason'] | undefined;
+
+      /** A stop asked for in a conversation without turns, still to be answered. */
+      let answerStop = false;
 
       const startAudio = (): void => {
         if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
@@ -327,6 +345,11 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         }
       }
 
+      const noteLine = (role: 'party' | 'assistant', text: string): void => {
+        const line = text.trim();
+        if (line !== '') sessions.noteTurn(sessionId, role, line);
+      };
+
       return {
         mode: sessions.mode(sessionId) ?? decided,
         llm: (inner) => {
@@ -352,9 +375,22 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
         },
-        noteLine(role, text) {
-          const line = text.trim();
-          if (line !== '') sessions.noteTurn(sessionId, role, line);
+        noteLine,
+        heardLine(text) {
+          noteLine('party', text);
+          if (sessions.stoppedByCaller(sessionId) || !detectStopRequest(text)) return;
+          void deps.callerStop.stop(sessionId).then(
+            () => {
+              answerStop = true;
+            },
+            (error: unknown) => warn(error, "a caller's request to stop recording was not fully carried out"),
+          );
+        },
+        dueLine() {
+          if (sessions.takeLateStop(sessionId)) answerStop = true;
+          if (!answerStop) return undefined;
+          answerStop = false;
+          return STOP_ACKNOWLEDGEMENT;
         },
         noteSpeaker(label) {
           // A platform's text: one line of it, and not more than a name needs.

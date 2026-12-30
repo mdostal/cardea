@@ -2,6 +2,8 @@
 // in it", as the internal role's assistant (D108): announced once, listening, and saying nothing else. With the
 // switch off it leaves as it always did. "Stop recording" stops it listening and the live view says why.
 // Stand-ins only: a scripted way in, no network, invented names and links.
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asksIfPerson,
@@ -142,6 +144,11 @@ describe('the silence gate (s18-sit-in)', () => {
     expect(LINES.notPerson).toMatch(/not a person/);
   });
 
+  it('whoever comes in later is told of the audio only when it is recorded (PANT-4250)', () => {
+    expect(companionLines({ name: NAME }).lateArrival).not.toMatch(/audio/);
+    expect(companionLines({ name: NAME }, true).lateArrival).toContain('the audio of this meeting is being recorded');
+  });
+
   it('reads what is asked of it, and nothing else', () => {
     expect(asksIfPerson(`${NAME}, are you human?`, NAME)).toBe(true);
     expect(asksIfPerson('Are you a bot or a real person?', NAME)).toBe(true);
@@ -160,9 +167,10 @@ afterEach(async () => {
 });
 
 /** The running service with the link way in, the inside role answering as Bo, and one meeting joined. */
-async function joinedService() {
-  h = await meetingsHome();
+async function joinedService(sound = false) {
+  h = await meetingsHome({ linkSound: sound });
   await h.addJoiner();
+  if (sound) await h.must(['settings', 'set', SLUG, 'meetings.record_audio', 'true'], person);
   await h.must(['assistants', 'set', 'bo', '--name', NAME], person);
   await h.must(['roles', 'assign', OTHER_SLUG, '--audience', 'inside', '--default', 'bo'], person);
   const service = await h.start();
@@ -195,6 +203,25 @@ describe('"I am in it" in the running service (s18-sit-in)', () => {
     // Leaving it later is the operator's ordinary leave.
     expect((await service.call('meetings.leave', { slug: SLUG, id })).body.data.state).toBe('ended');
     expect(home.link.leaveCalls).toHaveLength(1);
+  });
+
+  it('"stop recording" while it only sits in deletes the sound of the meeting (PANT-4250)', async () => {
+    const { home, service, id, media } = await joinedService(true);
+    const folder = join(home.home, 'receptionists', SLUG, 'recordings');
+    const files = () => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.mp3')) : []);
+    await expect.poll(files).toHaveLength(1);
+    await service.confirmed('meetings.companion', { slug: SLUG, id, companion: 'on' });
+    await service.call('meetings.leave', { slug: SLUG, id, handed_over: true });
+    await expect.poll(() => media.spoken.at(-1)).toBe(LINES.announcement);
+    expect(files()).toHaveLength(1);
+    media.hear('Please stop recording.', 'Guest One');
+    await expect.poll(files).toEqual([]);
+    expect(home.link.heard).toBeUndefined();
+    await service.call('meetings.leave', { slug: SLUG, id });
+    const calls = await home.withStore((_meetings, store) =>
+      store.all('select audio_recording_id, recording_state from calls'),
+    );
+    expect(calls).toEqual([{ audio_recording_id: null, recording_state: 'stopped' }]);
   });
 
   it('S18.02: switch off: "I am in it" leaves exactly as today', async () => {

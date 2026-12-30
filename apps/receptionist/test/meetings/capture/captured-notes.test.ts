@@ -347,6 +347,21 @@ describe('the sound of a captured meeting (PANT-4250)', () => {
     expect(await kept(r)).toMatchObject({ audio_recording_id: null });
   });
 
+  it('an objection deletes what an earlier capture of the same meeting recorded as well', async () => {
+    const r = await rig(true);
+    const first = await start(r);
+    hear(r, 5);
+    r.speech.streams[0]?.final('We agreed to ship on Friday.');
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'done' }, BY);
+    expect(r.recordings.has(first.capture)).toBe(true);
+    const second = await start(r);
+    expect(second.capture).not.toBe(first.capture);
+    hear(r, 5);
+    await r.services.stop(r.home, r.slug, { id: r.id, reason: 'objection' }, BY);
+    expect([r.recordings.has(first.capture), r.recordings.has(second.capture)]).toEqual([false, false]);
+    expect(await r.file.store.all('select 1 from calls where audio_recording_id is not null')).toEqual([]);
+  });
+
   it('killed: the sound so far is the call after the next start', async () => {
     const r = await rig(true);
     const started = await start(r);

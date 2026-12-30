@@ -67,7 +67,7 @@ export interface MeetingCaptureStore {
     audioKept: boolean;
   }): Promise<StoredCapture>;
   /** Records a stop once; a second stop of the same capture changes nothing. */
-  end(id: string, reason: CaptureStopReason): Promise<boolean>;
+  end(id: string, reason: CaptureStopReason, at?: string): Promise<boolean>;
   /**
    * The captures a service that was killed left without a stop (PANT-4247), oldest first, each with the last moment
    * it heard anything.
@@ -122,8 +122,7 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
       ]);
       return toCapture(row);
     },
-    async end(id, reason) {
-      const at = new Date(now()).toISOString();
+    async end(id, reason, at = new Date(now()).toISOString()) {
       const done = await db.run(
         'update meeting_captures set stopped_at = ?, stop_reason = ? where id = ? and stopped_at is null',
         [at, reason, id],
@@ -137,7 +136,7 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
       ),
     async endCutOff(id, lastAt) {
       await db.run(
-        "update meeting_captures set stopped_at = ?, stop_reason = 'service_stopped' where id = ? and stopped_at is null",
+        "update meeting_captures set stopped_at = ?, stop_reason = coalesce(stop_reason, 'service_stopped') where id = ? and stopped_at is null",
         [lastAt, id],
       );
     },
