@@ -212,7 +212,13 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     ]);
     const later = { ...sounded, 'context_asks.now': false };
     expect(walk(later)).toBe('recording');
-    const done = { ...later, 'recording.audio_default': true, 'recording.announce': true };
+    const done = {
+      ...later,
+      'recording.audio_default': true,
+      'recording.announce': true,
+      'recording.wording': 'short',
+      'recording.own_sentence': '',
+    };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.
