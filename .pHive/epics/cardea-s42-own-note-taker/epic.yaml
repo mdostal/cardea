@@ -84,3 +84,8 @@ stories:
   title: "Each meeting says which way in is used and what it can do"
   complexity: medium
   depends_on: ["s42-dial-in"]
+- id: s42-listen-or-run
+  ticket: PANT-4301
+  title: "Listen only, take part or run the meeting, and hearing nobody"
+  complexity: high
+  depends_on: ["s42-nothing-lost", "s42-stay"]

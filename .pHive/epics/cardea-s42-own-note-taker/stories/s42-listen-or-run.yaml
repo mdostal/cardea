@@ -1,0 +1,27 @@
+id: s42-listen-or-run
+epic: cardea-s42-own-note-taker
+title: "Listen only, take part or run the meeting, and hearing nobody"
+status: done
+proof:
+- apps/receptionist/test/meetings/listen-or-run.test.ts
+- apps/receptionist/test/meetings/deaf.test.ts
+- apps/receptionist/test/calls-store/gaps.test.ts
+- apps/receptionist/test/adapters/meet-browser/new-layout.test.ts
+- apps/operator-ui/test/meetings-stance.test.tsx
+ticket: PANT-4301
+complexity: high
+methodology: bdd
+depends_on: ["s42-nothing-lost", "s42-stay"]
+description: "One plain choice of how it is in a meeting, for a receptionist, a calendar and one meeting, and what it does when it hears nobody."
+acceptance_criteria:
+- "The choice is on the page, the command line, the operator API and MCP, for a receptionist, a calendar and one meeting; the meeting's own choice wins."
+- "Given listen only with answering to its name off, when it is spoken to by name, then not one word follows the announcement."
+- "Given it hears nobody while it listens or takes part, then nothing is said in the room and the operator has one notice within 60 seconds."
+- "Given it hears nobody while it runs the meeting, then it says so, joins again and goes on where it was; still deaf after two times, it says that it cannot go on and tells the operator."
+- "Given five minutes of real silence, then there is no notice and no line."
+- "The time in which nothing was heard is in the call and its notes."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: recording
+  action: No choice switches off the announcement of notes and recording.
