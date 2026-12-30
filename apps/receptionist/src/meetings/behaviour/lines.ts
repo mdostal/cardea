@@ -256,6 +256,13 @@ export const meetingNotYoursLine = (answersFor: string): string => `Only ${answe
 export const meetingNotPersonLine = (receptionistName: string): string =>
   `I am not a person. I am ${receptionistName}, an automated assistant.`;
 
+/** Asked which languages it speaks (s48-language-once): code says what is so, never the model. */
+export function meetingLanguagesAnswer(languages: readonly string[] | 'any'): string {
+  if (languages === 'any') return 'I speak English, and I try to answer you in your own language.';
+  if (languages.length <= 1) return `I only speak ${languages[0] ?? 'English'}.`;
+  return `I speak ${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}.`;
+}
+
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
 export function meetingNameReadBack(name: string): string {
   return `Did I get that right: ${name}?`;

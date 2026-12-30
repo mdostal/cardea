@@ -44,7 +44,15 @@ import {
   QUIET_NOW_MS,
   type VoiceRole,
 } from './commands.js';
-import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
+import {
+  asksWhichLanguage,
+  type Hearing,
+  hearingOf,
+  languageName,
+  readableOf,
+  type Script,
+  saysLanguage,
+} from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   helloOf,
@@ -62,6 +70,7 @@ import {
   meetingBackLine,
   meetingForwardFailedLine,
   meetingGoodbyeLine,
+  meetingLanguagesAnswer,
   meetingLanguagesLine,
   meetingLeavingLine,
   meetingMoveOnLines,
@@ -805,6 +814,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         continue;
       }
       if (hosting && isQuestion(sentence) && kept.some(isQuestion)) continue;
+      // Which languages it speaks is said by code, once, and when somebody asks (s48-language-once).
+      if (saysLanguage(sentence)) continue;
       if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
       if (reintroduces(sentence, names.receptionistName)) {
         // A greeting answers a greeting, once; otherwise it is a restart.
@@ -826,6 +837,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       kept.push(withoutCalling(sentence));
     }
     return kept.length === 0 && askedOnly ? MEETING_ONLY_NOTES_LINE : kept.join(' ');
+  };
+
+  /** The turn without the words in letters it cannot read, where enough others are left (s48-language-once). */
+  const readable = (turn: Turn): Turn => {
+    const text = textOf(turn.parts);
+    const kept = interview ? text : readableOf(text, languages);
+    if (kept === text) return turn;
+    const others = turn.parts.filter((part) => part.type !== 'text');
+    return { ...turn, parts: [{ type: 'text', text: kept, origin: 'party' }, ...others] };
   };
 
   /** What a turn could be, by its languages and the transcriber's confidence (PANT-3314). */
@@ -1007,8 +1027,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
     }
 
-    async function* answerTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+    async function* answerTurn(wholeTurn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+      const turn = readable(wholeTurn);
       const text = textOf(turn.parts);
+      const asCommand = textOf(wholeTurn.parts).trim();
       if (leaving || gone) return;
       const from = speaker !== undefined && speaker !== UNNAMED_SPEAKER ? speaker : undefined;
       if (from !== undefined) voices.add(from);
@@ -1030,7 +1052,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
       // Only listening, with nothing to say: not a word is answered. Asked to leave it goes, without a line.
       if (silent()) {
-        commands.delete(text.trim());
+        commands.delete(asCommand);
         inner.noteActivity?.();
         if (asksToLeave(text, { receptionistName: names.receptionistName, group: true })) {
           leaving = true;
@@ -1075,9 +1097,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // A command is no turn of the conversation (PANT-4524): a short fixed answer, or none.
-      if (commands.has(text.trim())) {
-        const reply = await commands.get(text.trim());
-        commands.delete(text.trim());
+      if (commands.has(asCommand)) {
+        const reply = await commands.get(asCommand);
+        commands.delete(asCommand);
         yield* fixedReply(turn, reply);
         return;
       }
@@ -1169,6 +1191,14 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (asksAboutRecording(text)) {
         const reply = meetingRecordingAnswer(keptNow(), names.answersFor);
         noteTurn(turn);
+        inner.noteExchange?.({ said: reply });
+        yield* answer(reply);
+        return;
+      }
+      // Asked which languages it speaks: code answers; what the model says about that is never spoken.
+      if (!interview && asksWhichLanguage(text, names.receptionistName)) {
+        const reply = meetingLanguagesAnswer(languages === 'any' ? 'any' : languages.map(languageName));
+        inner.noteExchange?.({ party: turn });
         inner.noteExchange?.({ said: reply });
         yield* answer(reply);
         return;
