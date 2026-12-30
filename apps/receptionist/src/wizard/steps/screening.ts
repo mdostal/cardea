@@ -14,6 +14,7 @@ import { teamGreeting } from '../../screening/config.js';
 import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
 import { BRAIN_MODEL_MAX, BRAIN_MODEL_PATTERN } from '../../settings/schema.js';
 import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
+import { isPersonal, spokenName } from '../../store/answers-for.js';
 import { homeCountry, internationalNumber, numberFormatHint } from '../number-format.js';
 import type { ChoiceOption } from '../options.js';
 import type { CoreWizardStep } from '../plan.js';
@@ -62,13 +63,15 @@ function lines(value: Answers[string]): string[] {
 }
 
 /** The screening rule block these answers describe, as the settings store it. Throws `ScreeningConfigError`. */
-export function screeningBlock(answers: Answers, receptionistName: string, way?: RoleWay): Record<string, unknown> {
+export function screeningBlock(answers: Answers, brand: string, way?: RoleWay): Record<string, unknown> {
+  const receptionistName = spokenName(brand);
   // A number written as at home is read in the operator's country (PANT-2746, f16).
   const typed = text(answers[FORWARD_NUMBER_KEY]);
   const number = typed === '' ? '' : (internationalNumber(typed, homeCountry(answers)) ?? typed);
   const greeting = text(answers[GREETING_KEY]) || (way?.opensWithHelp ? teamGreeting(receptionistName) : '');
   const setup = parseScreeningConfig({
     receptionistName,
+    ...(isPersonal(brand) ? { personal: true } : {}),
     fitCriteria: lines(answers[FIT_CRITERIA_KEY]),
     ...(greeting === '' ? {} : { greeting }),
     ...(way?.questions === undefined ? {} : { questions: way.questions }),

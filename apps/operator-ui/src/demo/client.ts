@@ -21,6 +21,7 @@ import type {
 } from '../api/operations';
 import type { PersonClient, PhoneLine } from '../api/person';
 import { ANSWERING } from '../app/connections';
+import { personalBrand } from '../app/whom';
 import { demoConversations, demoPeople } from './conversations';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
 import { demoInsights } from './insights';
@@ -273,6 +274,14 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
             ]),
           ),
         };
+      case 'receptionist.answers_for': {
+        const brand = input.personal ? personalBrand(input.name) : String(input.name);
+        brands.set(input.slug, brand);
+        return {
+          data: { receptionist: input.slug, personal: input.personal === true, changed: [input.slug] },
+          untrusted: { answers_for: untrusted(brand, 'operator') },
+        };
+      }
       case 'receptionist.rename':
         if (input.name) names.set(input.slug, String(input.name));
         else names.delete(input.slug);

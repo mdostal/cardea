@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLineKeeper, type LineKeeperDeps, NO_WAY_IN, WAY_IN_SILENT } from '../../src/phone/line-keeper.js';
 import { lines } from '../../src/phone/lines.js';
+import { LINK_NAME_UNKNOWN } from '../../src/public-address/service.js';
+import { TunnelError } from '../../src/tunnel/port.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { freePorts } from '../support/fake-livekit.js';
 import { type FakeInstall, fakeInstall } from '../support/fake-providers.js';
@@ -55,6 +57,22 @@ function rig(over: Partial<LineKeeperDeps> = {}) {
 }
 
 describe('keeping the phone line up', () => {
+  it('says that the name of the free link is not known, and offers the fixed address (PANT-4118)', async () => {
+    const { keeper, pass } = rig({ answers: async () => 'unknown_name' });
+    await keeper.start();
+    expect(await pass(3)).toEqual([LINK_NAME_UNKNOWN]);
+  });
+
+  it('puts the link of the fixed address on the numbers while it waits for a person (PANT-4118)', async () => {
+    const { keeper, did } = rig({
+      open: async () => {
+        throw new TunnelError('needs_link', 'Sign in at the link.', 'https://login.example/one');
+      },
+    });
+    await keeper.start();
+    expect(did).toEqual(['Sign in at the link. https://login.example/one']);
+  });
+
   it('opens a way in that did not open at the start, with growing pauses, and says so meanwhile', async () => {
     const { keeper, state, did, pass } = rig();
     state.opens = false;

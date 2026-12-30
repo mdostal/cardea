@@ -38,6 +38,8 @@ const lineOutput = z.strictObject({
   last_call_at: z.string().nullable(),
   /** The phone company looks up each caller's registered name (CNAM) and bills each call for it (PANT-3641). */
   name_lookup: z.boolean(),
+  /** When Cardea found that changed at the phone company, not here, and took it over; null for a change made here. */
+  name_lookup_changed_at: z.string().nullable(),
 });
 export type PhoneNumberView = z.infer<typeof lineOutput>;
 
@@ -67,6 +69,8 @@ export async function phoneNumbersOf(home: HomePath, can: (slug: string) => bool
       problem,
       last_call_at: line.last_call === null ? null : new Date(line.last_call).toISOString(),
       name_lookup: line.name_lookup === 1,
+      name_lookup_changed_at:
+        line.name_lookup_changed_at === null ? null : new Date(line.name_lookup_changed_at).toISOString(),
     });
   }
   return found;

@@ -7,6 +7,7 @@ import { OperationError } from '../api/client';
 import { untrustedAt } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';
 import { useServices } from '../app/services';
+import { fillAnswersFor, spokenName } from '../app/whom';
 import { Button } from '../components/Button';
 import { Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
@@ -63,7 +64,7 @@ export function withAutomated(line: string, on: boolean): string {
 }
 
 export const heard = (line: string, name: string, company: string): string =>
-  line.replaceAll('{name}', name).replaceAll('{answers_for}', company);
+  fillAnswersFor(line, spokenName(company)).replaceAll('{name}', name);
 
 interface PartProps {
   slug: string;

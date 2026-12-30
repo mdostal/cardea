@@ -364,7 +364,7 @@ export interface CallSummary {
    * A phone caller who got nobody and left no word (PANT-3654): put through and not taken, gone before a word,
    * a busy line, or a call the phone company lists that Cardea never saw. Null: not a missed call.
    */
-  missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | null;
+  missed: 'forward_failed' | 'silent' | 'busy' | 'unseen' | 'our_failure' | null;
   /** The name the phone company lists for the number (PANT-3641), only in `untrusted` and with `read_sensitive`. */
   listed_as?: string | null;
   /** The number the caller rang from (PANT-3747), only in `untrusted` and with `read_sensitive`. */
@@ -1604,6 +1604,8 @@ export interface PhoneEntry {
   last_call_at: string | null;
   /** Whether the phone company looks up each caller's registered name (CNAM, PANT-3641). Off unless turned on. */
   name_lookup: boolean;
+  /** When Cardea found that changed at the phone company, not here, and took it over (PANT-4168). */
+  name_lookup_changed_at?: string | null;
 }
 
 export interface Operations {
@@ -1749,6 +1751,11 @@ export interface Operations {
   };
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   /** An empty name goes back to the usual one. The name now shown is in `untrusted`. */
+  /** Whom it answers for (PANT-4260): a company by its name, or a person. The new one is in `untrusted`. */
+  'receptionist.answers_for': {
+    input: { slug: string; personal: boolean; name: string; together?: boolean };
+    output: { receptionist: string; personal: boolean; changed: string[] };
+  };
   'receptionist.rename': { input: { slug: string; name: string }; output: { slug: string; named: boolean } };
   // The Characters screen (PANT-3379). Operator text (names, manner, licence) is under `untrusted`, so those fields
   // are absent from `data` unless null.
@@ -2721,6 +2728,7 @@ export interface Operations {
   'public_address.show': { input: Record<string, never>; output: PublicAddressView };
   'public_address.check': { input: Record<string, never>; output: PublicAddressView };
   'public_address.set': { input: { address: string }; output: PublicAddressView };
+  'public_address.fixed': { input: Record<string, never>; output: PublicAddressView };
   'update.check': { input: { host?: string }; output: UpdateCheck };
   'update.apply': { input: { host?: string }; output: { outcome: string; from: string; to?: string; lines: string[] } };
   // PANT-3605: a newer version installed beside the running service, waiting for a live call to end.
@@ -2793,10 +2801,21 @@ export interface OperatorAddressView {
 export interface PublicAddressView {
   url: string | null;
   wanted: string | null;
-  state: 'none' | 'quick_tunnel' | 'dns_missing' | 'dns_wrong' | 'no_answer' | 'wrong_service' | 'answers';
+  state:
+    | 'none'
+    | 'quick_tunnel'
+    | 'open_link'
+    | 'not_ready'
+    | 'dns_missing'
+    | 'dns_wrong'
+    | 'no_answer'
+    | 'wrong_service'
+    | 'answers';
   records: { type: 'A' | 'AAAA'; name: string; value: string }[];
   found: string[];
   certificates: boolean;
+  /** Tailscale's own page to open once, with `open_link`. */
+  link?: string;
   lines: string[];
 }
 

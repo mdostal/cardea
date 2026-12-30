@@ -86,6 +86,11 @@ export function tapRealtime(governor: RealtimeGovernor, tap: RealtimeTap): Realt
       const verdict = governor.tick();
       return verdict === undefined ? undefined : answered(verdict);
     },
+    quietLine() {
+      const line = governor.quietLine();
+      if (line !== undefined) safely(() => tap.spoke?.(line, 'fixed'));
+      return line;
+    },
     hold: (held: boolean) => governor.hold(held),
     outcome: () => governor.outcome(),
     state: () => governor.state(),

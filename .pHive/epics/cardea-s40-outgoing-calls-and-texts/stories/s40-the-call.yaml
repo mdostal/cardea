@@ -1,0 +1,19 @@
+id: s40-the-call
+epic: cardea-s40-outgoing-calls-and-texts
+title: "An outgoing conversation, to the operator's own phone"
+status: pending
+ticket: PANT-4231
+complexity: high
+methodology: bdd
+depends_on: ["s40-locks"]
+description: "The fixed beginning, then a conversation with an outgoing role, stop by key and voice, results. It rings only the operator's confirmed phone."
+acceptance_criteria:
+- "Given the call is answered, then the first words are the name, that it is automated, the company and the way out, in this order, from code."
+- "Given nobody has said who they are, then the reason is not told."
+- "Given 9 or \"stop calling me\", then the stop is stored before the answer and the call ends."
+- "Given a doubtful no, then it asks once."
+- "Given a voicemail, then the call ends at once and leaves no message."
+- "Given a line on a live voice, then calling out cannot be chosen and the page says why."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -97,7 +97,7 @@ import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
 import { installName, localAddress, openInstallsList } from '../home/installs-list.js';
-import { removeRunFile, writeRunFile } from '../home/run-file.js';
+import { removeRunFile, runningService, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { characterModelMount } from '../http/character-model.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
@@ -129,7 +129,7 @@ import type {
 } from '../operations/types.js';
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
-import { createOperatorAddressService } from '../operator-address/service.js';
+import { createOperatorAddressService, tailscaleHere } from '../operator-address/service.js';
 import { settleOperatorCalls } from '../operator-call/store.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
@@ -150,6 +150,8 @@ import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { openRoomSound } from '../room-sound/clips.js';
+import { ROOM_SOUND_LEVEL } from '../room-sound/kinds.js';
 import { writeWav } from '../room-sound/pcm.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
@@ -171,7 +173,10 @@ import { openReceptionistFile, readReceptionistFile } from '../store/receptionis
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
+import type { Fetcher } from '../tunnel/check.js';
+import { listenerAt } from '../tunnel/port.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
@@ -274,6 +279,9 @@ import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sam
 import { createYourCalendars } from './your-calendars.js';
 
 type Env = Record<string, string | undefined>;
+
+/** What a caller on hold hears without a room sound: Cardea's own soft music, as loud as a room sound may be. */
+const HOLD_SOUND = { choice: 'music', kinds: ['music'], level_dbfs: ROOM_SOUND_LEVEL.max } as const;
 
 export interface StartServiceOptions {
   /** The instance home; it must already hold an instance (`cardea init`). */
@@ -437,7 +445,7 @@ export function instanceServices(
   const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
   const { showAnswerRules, previewAnswerRules, setAnswerRules, previewAccountRules, setAccountRules } =
     settingsServices;
-  const { showForwardTargets, setForwardTargets } = settingsServices;
+  const { showForwardTargets, setForwardTargets, setAnswersFor } = settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -483,6 +491,12 @@ export function instanceServices(
     store: publicAddressStore,
     server: () => where.server(),
     repoint: (home, which) => repointNumbers(home, phone, which),
+    fixed: async (home) => tailscaleFunnelProvider(await tailscaleHere(home, env)),
+    listener(home) {
+      const url = runningService(home)?.publicUrl;
+      return url === undefined ? undefined : listenerAt(url);
+    },
+    ...(mechanism.addressFetch === undefined ? {} : { fetcher: mechanism.addressFetch }),
   });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
   const update = createUpdateServices({ version, env });
@@ -606,6 +620,7 @@ export function instanceServices(
     setInstallSetting,
     showForwardTargets,
     setForwardTargets,
+    setAnswersFor,
     showAnswerRules,
     previewAnswerRules,
     setAnswerRules,
@@ -1803,6 +1818,8 @@ export interface AdapterMechanismOptions {
   stored?: StoredSettingsAccess;
   /** Test seam: how a phone agent adapter reaches its provider, in place of the network (PANT-3646). */
   phoneAgentFetch?: typeof fetch;
+  /** Test seam: how the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  addressFetch?: Fetcher;
 }
 
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
@@ -1812,6 +1829,8 @@ export interface AdapterMechanism {
   readonly joinerKinds: JoinerKinds;
   /** How receptionists' stored settings are read; absent in a process built without them. */
   readonly stored?: StoredSettingsAccess;
+  /** How the public address is asked; the network when absent. */
+  readonly addressFetch?: Fetcher;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
   readonly services: AdapterServices & { wizard: WizardServices };
   /**
@@ -1909,6 +1928,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           onCall(engine, store, event),
         ),
       roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
+      holdSound: async () => openRoomSound(origin.home, HOLD_SOUND, 8000)?.mixer,
+      // The account the line's number belongs to: people are rung from the same number (PANT-4151).
+      async numbers() {
+        const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
+        return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
+      },
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
@@ -2255,6 +2280,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   return {
     registry,
     joinerKinds: opts.joinerKinds ?? buildJoinerKinds,
+    ...(opts.addressFetch === undefined ? {} : { addressFetch: opts.addressFetch }),
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,

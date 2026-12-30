@@ -1,0 +1,17 @@
+id: s39-reminders
+epic: cardea-s39-respect-the-date
+title: "Reminders the operator sees"
+status: pending
+ticket: PANT-4219
+complexity: medium
+methodology: bdd
+depends_on: ["s39-the-check"]
+description: "A store with day, person, words, promise and channel; Home, the person's page and a notification on the day. Nothing is sent by itself."
+acceptance_criteria:
+- "Given the day has come, then a notification without any text of the person goes out and the entry stays at the top of Home until it is closed."
+- "Given a changed day, then the wait moves with it."
+- "Given the person is erased, then the reminder is gone and the page names the outreach lists they were taken off."
+- "reminders.list, set, close give the same on CLI, API and MCP, with the person's words as untrusted text."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

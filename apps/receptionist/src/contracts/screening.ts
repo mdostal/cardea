@@ -183,6 +183,8 @@ export interface HouseRules {
  */
 export interface ScreeningConfig {
   receptionistName: string;
+  /** It answers for a person, not for a company (PANT-4260). */
+  personal?: boolean | undefined;
   /**
    * Who is speaking (PANT-3333, D108): the name of the assistant paired with this role, when it differs from
    * `receptionistName`. A name only; what may be said and done is the role's.

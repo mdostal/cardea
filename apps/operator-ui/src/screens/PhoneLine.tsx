@@ -277,6 +277,19 @@ function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] &
   );
 }
 
+/**
+ * On a computer of their own, before the first number: the free link works at once, the fixed address does not change.
+ * A free link that does not work is said here too, whatever was connected.
+ */
+function AddressChoice({ address, onAddress }: Parameters<typeof PublicAddress>[0]) {
+  return (
+    <details className="card">
+      <summary>How calls reach this computer</summary>
+      <PublicAddress address={address} onAddress={onAddress} />
+    </details>
+  );
+}
+
 /** The number is connected; "answers" is claimed only when the receptionist is switched on too. */
 function Connected({ slug, number }: { slug: string; number: string }) {
   const { client } = useServices();
@@ -366,6 +379,7 @@ export function PhoneLine({ slug }: { slug: string }) {
       <h1 id="screen-title">{PHONE_TITLE}</h1>
       <p>People call this number and your assistant answers.</p>
       {step()}
+      {address && !address.certificates ? <AddressChoice address={address} onAddress={setAddress} /> : null}
       <YourOwnPhone />
     </section>
   );

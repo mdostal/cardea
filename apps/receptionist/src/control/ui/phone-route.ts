@@ -469,7 +469,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       before?.publicAddress ??
       (tunnel?.provider === 'own_url' && tunnel.publicBaseUrl !== undefined
         ? { provider: 'own_url', url: tunnel.publicBaseUrl }
-        : { provider: 'cloudflared' });
+        : { provider: tunnel?.provider === 'tailscale' ? 'tailscale' : 'cloudflared' });
     const outcome = await phone.finish(home, slug, by, {
       number: { choice, e164: number, buy: 'named', country: where },
       publicAddress,

@@ -1,0 +1,18 @@
+id: s38-at-once
+epic: cardea-s38-ring-a-team
+title: "All phones ring, the first 1 wins"
+status: pending
+ticket: PANT-4216
+complexity: high
+methodology: bdd
+depends_on: ["s38-in-turn"]
+description: "Several phones of one try ring at the same time, as many as the account has places for, with one kept free for callers."
+acceptance_criteria:
+- "Given two people press 1 in either order or at the same moment, then exactly one is joined with the caller and the other hears that it is taken."
+- "Given a winner, then all other phones stop ringing at that moment."
+- "Given the winner hangs up before the caller is joined, then the try goes on in the time left."
+- "Given an account with 2 places, then all at once cannot be chosen and the page says why."
+- "It stays switched off until a try with room on the account has been recorded in live-checks."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

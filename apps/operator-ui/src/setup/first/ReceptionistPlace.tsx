@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../../api/client';
 import { useServices } from '../../app/services';
+import { isPersonal, personOf, spokenName } from '../../app/whom';
 import { Button } from '../../components/Button';
 import { StatusLine } from '../../components/StatusLine';
 import { UntrustedText } from '../../components/UntrustedText';
@@ -86,7 +87,7 @@ export function ReceptionistPlace() {
       {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
       <p>
         One receptionist to begin with. It answers the people who call
-        {company ? ` ${company}` : ' you'}, and helps them or takes a message.
+        {company && personOf(company) !== '' ? ` ${spokenName(company)}` : ' you'}, and helps them or takes a message.
       </p>
       <div className="card first-who">
         <label>
@@ -149,7 +150,7 @@ export function ReceptionistPlace() {
         >
           {HEAR_IT}
         </Button>
-        {state.facts.length === 0 ? (
+        {state.facts.length === 0 && !isPersonal(company) ? (
           <p className="small muted">
             It knows nothing about the company yet. <Link href={COMPANY_PATH}>Give it your web address</Link>.
           </p>

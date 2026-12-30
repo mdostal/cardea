@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import type { PublicAddressView, WhereShown } from '../../src/api/operations';
 import { CONNECT_PHONE, FREE_LINK, PhoneLine } from '../../src/screens/PhoneLine';
-import { ADDRESS_LABEL, CHECK_ADDRESS, USE_NAME } from '../../src/screens/PublicAddress';
+import { ADDRESS_LABEL, CHECK_ADDRESS, USE_FIXED, USE_NAME } from '../../src/screens/PublicAddress';
 import { WhereItRuns } from '../../src/screens/WhereItRuns';
 import { fakeServices } from '../support/render';
 import { renderScreen, SLUG } from '../support/screens';
@@ -60,18 +60,45 @@ it('goes on without a name on request, and never asks on a computer', async () =
   expect(await screen.findByRole('button', { name: CONNECT_PHONE })).toBeTruthy();
 });
 
+it('takes the free fixed address with no domain, through the link Tailscale asks for (PANT-4118)', async () => {
+  const user = userEvent.setup();
+  const waiting: PublicAddressView = {
+    ...NONE,
+    state: 'open_link',
+    link: 'https://login.example/one',
+    lines: ['Sign this computer in to Tailscale (free) at the link, then check again.'],
+  };
+  const { client } = clientOver({
+    'public_address.show': () => ok(NONE),
+    'public_address.fixed': () => pending('ap-0011'),
+    'public_address.check': () =>
+      ok({ ...NONE, url: 'https://desk.example', state: 'answers', lines: ['It answers.'] }),
+  });
+  const services = fakeServices({ client, person: { approve: async () => ({ data: waiting, untrusted: {} }) } });
+  renderScreen(<PhoneLine slug={SLUG} />, { services });
+  await user.click(await screen.findByRole('button', { name: USE_FIXED }));
+  await user.click(await screen.findByRole('button', { name: /^Approve/ }));
+  expect((await screen.findByRole('link', { name: 'Open Tailscale' })).getAttribute('href')).toBe(waiting.link);
+  await user.click(screen.getByRole('button', { name: CHECK_ADDRESS }));
+  expect(await screen.findByRole('button', { name: CONNECT_PHONE })).toBeTruthy();
+});
+
 it('names the keys to paste again, the numbers left alone and the tunnel', async () => {
   const shown: WhereShown = {
     place: 'this machine',
     service: null,
     moved: null,
     held: [SLUG],
-    keys: [{ receptionist: SLUG, adapter: 'numbers.example', name: 'AUTH_TOKEN' }],
+    keys: [
+      { receptionist: SLUG, adapter: 'numbers.example', name: 'AUTH_TOKEN' },
+      { receptionist: '_install', adapter: 'google.install', name: 'REFRESH_TOKEN' },
+    ],
     server: { tunnel: 'ssh -N -L 18752:127.0.0.1:8752 root@192.0.2.10', open: 'http://127.0.0.1:18752/' },
   };
   const { client } = clientOver({ 'where.show': () => ok(shown), 'public_address.show': () => ok(NONE) });
   renderScreen(<WhereItRuns slug={SLUG} />, { services: fakeServices({ client }) });
   expect((await screen.findByRole('list', { name: 'Keys to paste again' })).textContent).toContain('AUTH_TOKEN');
+  expect(screen.getByText(/^Every receptionist/)).toBeTruthy();
   expect(screen.getByText(/leaves the phone numbers of/)).toBeTruthy();
   expect(screen.getByText('ssh -N -L 18752:127.0.0.1:8752 root@192.0.2.10')).toBeTruthy();
 });

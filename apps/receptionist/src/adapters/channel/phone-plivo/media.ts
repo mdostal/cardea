@@ -5,6 +5,7 @@ import type { PublicSocket } from '../../../contracts/public-routes.js';
 import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import { muLawDecode, muLawEncode } from '../../../room-sound/pcm.js';
 import { createDeepgramListener } from '../../stt/deepgram-listener.js';
+import { isVoice } from '../../stt/google.js';
 import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
 import { adapterListening } from './listening.js';
 
@@ -112,6 +113,8 @@ export function mediaBridge(
   onSpeechFailure: () => void = () => {},
   /** How long one reply took, from the end of what the caller said (PANT-3707). No words. */
   onReply: (took: ReplyTiming) => void = () => {},
+  /** Asked when a conversation on the stream ends: true keeps the stream open for what follows it (PANT-4151). */
+  keeps: () => boolean = () => false,
 ) {
   let bed: RoomSoundMixer | undefined;
   let bedTimer: ReturnType<typeof setInterval> | undefined;
@@ -173,8 +176,11 @@ export function mediaBridge(
   /** When the words now being answered were whole, and when their answer began; timed once per answer. */
   let heardAt: number | undefined;
   let answeredAt: number | undefined;
+  /** Our listening or speaking failed: the stream ends for that, not because the caller left. */
+  let broke = false;
   const fail = () => {
     if (!socket.isOpen()) return;
+    broke = true;
     onSpeechFailure();
     socket.close(1011);
   };
@@ -199,7 +205,11 @@ export function mediaBridge(
             heardAt = undefined;
           }
           speaking = true;
+          if (sent === 0) heard.push({ text: part, from: Date.now(), ms: 0 });
           sent += spoken.length;
+          // Eight bytes are a millisecond of the line.
+          const playing = heard.at(-1);
+          if (playing) playing.ms = sent / 8;
           const bytes = bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));
           for (let i = 0; i < bytes.length; i += 8000) sendAudio(bytes.subarray(i, i + 8000));
         };
@@ -234,8 +244,19 @@ export function mediaBridge(
         bedUntil = 0;
       });
   };
+  /** The words of the reply being spoken that have been heard, by how far its sound has played. */
+  let heard: { text: string; from: number; ms: number }[] = [];
+  const heardSoFar = () =>
+    heard
+      .map(({ text, from, ms }) => {
+        const words = text.split(/\s+/);
+        const share = ms <= 0 ? 0 : (Date.now() - from) / ms;
+        return words.slice(0, Math.max(0, Math.floor(words.length * share))).join(' ');
+      })
+      .filter(Boolean)
+      .join(' ');
   const listener = speech.listen((voicePrompt, last, quiet) => {
-    if (closing) return;
+    if (closing || !voicePrompt.trim()) return;
     if (interruptible && !held && queued > 0) {
       generation++;
       queued = 0;
@@ -243,7 +264,8 @@ export function mediaBridge(
       cut = new AbortController();
       socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
       completed?.();
-      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
+      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: heardSoFar() }));
+      heard = [];
     }
     if (last) {
       heardAt = Date.now();
@@ -257,30 +279,93 @@ export function mediaBridge(
     listener.close();
     completed?.();
   });
-  const relay: RelaySocket = {
-    isOpen: () => !closing && socket.isOpen(),
-    onClose: (cb) => socket.onClose(cb),
-    onMessage(cb) {
-      deliver = cb;
-      cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));
-      for (const frame of pending.splice(0)) cb(frame);
-    },
-    send(frame) {
-      const message = JSON.parse(frame);
-      if (message.type !== 'text' || !message.token.trim()) return;
-      answeredAt ??= Date.now();
-      for (const part of speech.parts?.(message.token) ?? [message.token]) play(part);
-    },
-    close(code) {
-      closing = true;
-      void playback.then(() => {
-        stopBed(true);
-        if (socket.isOpen()) socket.close(code);
-      });
-    },
+  /** Tells the session at most once a second that something can be heard, whether or not words come of it. */
+  let soundAt = 0;
+  const soundOn = (audio: Buffer) => {
+    const now = Date.now();
+    if (now - soundAt < 1000 || !isVoice(muLawDecode(audio))) return;
+    soundAt = now;
+    deliver(JSON.stringify({ type: 'sound' }));
   };
+  let kept = false;
+  const say = (text: string) => {
+    if (queued === 0) heard = [];
+    for (const part of speech.parts?.(text) ?? [text]) play(part);
+  };
+  const close = (code: number) => {
+    closing = true;
+    void playback.then(() => {
+      stopBed(true);
+      if (socket.isOpen()) socket.close(code);
+    });
+  };
+  /** The stream as one conversation has it; the stream may outlive it and carry another. */
+  const relayOf = (): RelaySocket => {
+    let over = false;
+    return {
+      isOpen: () => !over && !closing && socket.isOpen(),
+      onClose: (cb) => socket.onClose(() => cb(broke)),
+      onMessage(cb) {
+        deliver = cb;
+        cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));
+        for (const frame of pending.splice(0)) cb(frame);
+      },
+      send(frame) {
+        if (over) return;
+        const message = JSON.parse(frame);
+        if (message.type !== 'text' || !message.token.trim()) return;
+        answeredAt ??= Date.now();
+        say(message.token);
+      },
+      close(code) {
+        if (over) return;
+        over = true;
+        if (code === 1000 && socket.isOpen() && keeps()) {
+          kept = true;
+          deliver = () => {};
+        } else close(code);
+      },
+    };
+  };
+  let holding = false;
   return {
-    relay,
+    relay: relayOf(),
+    /** The conversation ended and the stream was kept open for what follows. */
+    kept: () => kept && !closing && socket.isOpen(),
+    /** The stream for the next conversation on it. */
+    again: relayOf,
+    say,
+    /** Hears what is said while no conversation is on the stream. */
+    listen(said: (text: string) => void) {
+      deliver = (frame) => {
+        const message = JSON.parse(frame);
+        if (message.type === 'prompt' && message.last) said(message.voicePrompt);
+      };
+    },
+    /** Whether there is sound under and between the lines. */
+    sounding: () => bedTimer !== undefined,
+    /** Sound for somebody who waits; the room sound already playing is kept, so it never breaks off. */
+    hold(mixer: RoomSoundMixer | undefined) {
+      if (bedTimer !== undefined || mixer === undefined) return;
+      holding = true;
+      startBed(mixer);
+    },
+    unhold() {
+      if (!holding) return;
+      holding = false;
+      clearInterval(bedTimer);
+      bedTimer = undefined;
+      bed = undefined;
+    },
+    close: () => close(1000),
+    /** Closes at once, with nothing left to play: the caller goes on to somebody who is waiting. */
+    leave() {
+      closing = true;
+      stopBed(false);
+      if (!socket.isOpen()) return;
+      socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
+      socket.close(1000);
+    },
     roomSound: startBed,
     /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
     async sayWhole(say: () => void): Promise<boolean> {
@@ -305,6 +390,7 @@ export function mediaBridge(
           const audio = Buffer.from(frame.media.payload, 'base64');
           if (!audio.length || audio.length > 8000) return socket.close(1008);
           listener.audio(audio);
+          soundOn(audio);
         }
       } catch {
         socket.close(1008);

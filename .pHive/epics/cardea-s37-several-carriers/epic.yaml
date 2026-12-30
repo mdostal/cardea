@@ -1,0 +1,51 @@
+name: cardea-s37-several-carriers
+title: "Several phone companies side by side in one install"
+status: planned
+ticket: PANT-4183
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D27", "D41", "D45", "D138", "D141", "D152", "D157"]
+proposed_decisions:
+- "D163: Cardea may ring one of its own numbers from another of its own, for a test a person started and approved"
+done_when: "One receptionist answers a Plivo number and a number at another company at once, each number says what it can do there, and the same test has run on both."
+stories:
+- id: s37-line-company
+  ticket: PANT-4184
+  title: "Each number uses the phone company of its own row"
+  complexity: high
+  depends_on: []
+- id: s37-line-voice
+  ticket: PANT-4185
+  title: "The way of speaking follows the line"
+  complexity: medium
+  depends_on: ["s37-line-company"]
+- id: s37-abilities
+  ticket: PANT-4186
+  title: "What a number can do at each company, before renting"
+  complexity: medium
+  depends_on: []
+- id: s37-test-call
+  ticket: PANT-4187
+  title: "The same short test call between two own numbers"
+  complexity: high
+  depends_on: ["s37-line-company"]
+- id: s37-compare
+  ticket: PANT-4188
+  title: "Phone companies beside each other, over time"
+  complexity: medium
+  depends_on: ["s37-test-call"]
+- id: s37-change-company
+  ticket: PANT-4189
+  title: "A guided change to a number at another company"
+  complexity: low
+  depends_on: ["s37-line-company", "s37-abilities"]
+- id: s37-first-twilio
+  ticket: PANT-4190
+  title: "The first real calls on a Twilio number"
+  complexity: medium
+  depends_on: ["s37-line-company", "s37-line-voice"]

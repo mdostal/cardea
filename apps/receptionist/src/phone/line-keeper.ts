@@ -7,7 +7,8 @@
 // - it answers again, or a number did not take its address: give the numbers their address again.
 //
 // One step runs at a time, so two repairs never cross. Nothing here logs an address or a number.
-import type { TunnelHandle } from '../tunnel/port.js';
+import { LINK_NAME_UNKNOWN } from '../public-address/service.js';
+import { TunnelError, type TunnelHandle } from '../tunnel/port.js';
 
 /** What the operator reads on a number while the way in does not open. */
 export const NO_WAY_IN =
@@ -38,8 +39,8 @@ export interface LineKeeperDeps {
   bind(address: string): Promise<boolean>;
   /** Puts `problem` on every number. */
   tell(problem: string): Promise<void>;
-  /** Whether the address answers with Cardea's own ping. */
-  answers(address: string): Promise<boolean>;
+  /** Whether the address answers with Cardea's own ping; `unknown_name` when its name is not in DNS. */
+  answers(address: string): Promise<boolean | 'unknown_name'>;
   /** How many calls are live. */
   liveCalls(): Promise<number>;
   warn(error: unknown, message: string): void;
@@ -142,7 +143,9 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
       if (stopping.signal.aborted) return;
       if (opening.first()) deps.warn(error, 'the way in from the internet did not open, so no call can arrive yet');
       opening.failed();
-      await tell(NO_WAY_IN);
+      // The fixed free address waits for a person at a link, or says what to do at Tailscale.
+      const known = error instanceof TunnelError && ['needs_link', 'tailscale'].includes(error.code);
+      await tell(known ? [error.message, error.link].filter(Boolean).join(' ') : NO_WAY_IN);
       return;
     } finally {
       starting = undefined;
@@ -167,7 +170,8 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
     }
     const address = await deps.address();
     if (address === undefined) return;
-    if (await deps.answers(address)) {
+    const answer = await deps.answers(address);
+    if (answer === true) {
       missed = 0;
       if (told || (!bound && binding.due())) await bind(address);
       return;
@@ -175,7 +179,7 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
     missed += 1;
     if (missed === TELL_AFTER) {
       deps.warn(undefined, 'the public address does not answer, so calls may not arrive');
-      await tell(WAY_IN_SILENT);
+      await tell(ours && answer === 'unknown_name' ? LINK_NAME_UNKNOWN : WAY_IN_SILENT);
     }
     if (!ours || missed < REPLACE_AFTER || now() - openedAt < REPLACE_EVERY_MS) return;
     if ((await deps.liveCalls()) > 0) return;

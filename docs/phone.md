@@ -23,10 +23,23 @@ On each number:
 
 Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
 
+### A free address that stays the same
+
+The quick tunnel gets a new address at each start and comes with no promise. With a free [Tailscale](https://tailscale.com) account you get a fixed address instead, with no domain and nothing to renew (PANT-4118):
+
+1. Install Tailscale on the computer Cardea runs on. On Linux let your account change it, once: `sudo tailscale set --operator=$USER`.
+2. On **Phone line**, open **How calls reach this computer** (also on **Where it runs**) and press **Use the fixed free address**, then approve. At a terminal: `cardea public-address fixed`. In setup, choose **A free fixed address**.
+3. When it shows a link, open it: one signs the computer in, one allows Funnel for your account. Then press **Check again** (`cardea public-address check`).
+4. The first time, the name and its certificate take up to ten minutes. Calls move to the address only once it answers; until then they arrive where they did.
+
+Funnel publishes the part of Cardea that takes calls and nothing else, at port 443, 8443 or 10000 of the computer's Tailscale name. It keeps running in Tailscale's own service, so a restart of Cardea does not change it. The computer's Tailscale name becomes public, in the address and in public certificate logs. Cardea never replaces something you already publish there. To take it down: `tailscale funnel --https=443 off` with the port it uses.
+
+
 Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
 
 - When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
 - When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
+- When the name of the free link is not known on the internet, the number says that, and offers the fixed address. That is a fault at Cloudflare; a new link can have it too.
 - When the phone company did not take the address, Cardea gives it again.
 
 The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.
@@ -162,14 +175,35 @@ A forward is a "cold" transfer with a check on the operator's side. When the ope
 
 > A call from Sam with Oak Kitchens about the kitchen quote; press 1 to take it.
 
-The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
+The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". Except on Plivo (below), the operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
 - Pressing **1** connects the caller. The outcome is `forwarded`, reached `yes`.
 - Pressing anything else, pressing nothing for 10 seconds (15 on Plivo), or hanging up declines the call.
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
 
-On Plivo, Cardea does not go by the status of the dial alone, since voicemail may end it as `completed` too. It asks Plivo for the events of the dial (`callbackUrl`) and counts a call as taken only when `connected` came after `answer`. When those events are missing, or come in an order Cardea does not know, the call counts as not taken and the caller is asked for a message. This follows Plivo's documentation, which does not define the events, and has not been checked on a live call (`plivo-callbacks` in [live-checks.yaml](live-checks.yaml)). The service log has the event names and statuses of each dial, never a number.
+### On a Plivo line, the caller stays with the receptionist
+
+On Plivo, Cardea rings your phones itself, one after the other, on calls of its own, while the caller stays on the line (PANT-4151, D161). It works like this:
+
+1. The receptionist says it will try, and your first phone rings within about two seconds of that decision.
+2. You hear who it is and why, said twice, with time to answer: at least 20 seconds in all. **1** takes the call and **2** passes. A key counts at any moment, also in the middle of the sentence.
+3. Meanwhile the caller hears quiet music, or the room sound when that is on, with a few words about every 20 seconds. They can say that they would rather leave a message, or stop.
+4. After your **1** the two of you are joined, and the receptionist is gone.
+5. When nobody takes it, the same receptionist goes on with the same caller: it says so and takes a message. Nothing is asked again that the caller already said.
+
+What this changes for you:
+
+- Your phone shows the receptionist's number, not the caller's. Save it under a name of its own, so that you know who rings. The caller's number is on the call's page.
+- Voicemail never gets the caller, because it does not press 1. It can use up the time for the other phones, though.
+- The phone the caller is calling from is never rung.
+- All phones together ring for at most a minute, then the caller is told.
+- One caller can cause at most 6 rings in an hour, and one line at most 60 in a day. After that a message is taken.
+- Every phone that rings counts as one of the calls your Plivo account may have at once, beside the caller's own. When the account has no room for it, the caller is asked for a message.
+
+The service log says for each phone when it rang, answered, pressed a key (never which other digits) and was joined, without a number or a name.
+
+This applies where a receptionist hears and speaks on the line with its own speech providers. A line on Gemini Live, Grok or LiveKit, and a Telnyx or Bandwidth line, still uses the carrier's own dial: there the caller hears ringing, and `connected` after `answer` in the events of the dial is what counts as taken.
 
 ## Where a caller is put through
 
@@ -229,21 +263,28 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are reconnected to the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are back with the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. A caller who says that the number they are calling from is the best one is not asked for a number: it goes into the message, and it is read back digit by digit when they ask for that or as the call closes. A caller who hid their number is asked for one (PANT-4152). In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
 
 ## Busy line
 
 A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at most 20). A call over the limit gets a busy signal and is not answered, so it costs nothing and starts no conversation. It still shows in Calls as a missed call (see [Missed calls](#missed-calls)).
 
+## When Cardea cannot hear
+
+On a Plivo line your speech-to-text provider hears the caller over an internet connection of its own. When that connection is not ready in time, is lost or goes silent, Cardea opens it again during the call, up to five times in a row, and it hears again what the caller said meanwhile (PANT-4160). A key the provider refuses is not tried again.
+
+Only when that does not help does the caller hear "Sorry, I cannot hear or speak properly right now. Please call again in a moment. Goodbye." The call then shows as a missed call of the kind `our_failure`, not as a caller who hung up. The log says each time that the listener was opened again, and why, without anything that was said. Seeing this often means the internet connection of the computer Cardea runs on is unsteady: a network cable is better than Wi-Fi.
+
 ## Missed calls
 
-A caller who got nobody and left no word shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
+A caller who got nobody and left no word, or whose call broke on our side, shows in Calls as a missed call, and you get a `missed` push (setting `push.missed`). The push holds only its kind and the call's id, never a number or anything the caller said. There are four kinds:
 
 | Kind | In Calls | When |
 | --- | --- | --- |
 | `forward_failed` | Missed: put through, nobody answered | The receptionist put the caller through, nobody took it, and the caller hung up without leaving a message. |
 | `silent` | Missed: hung up before a word | The caller hung up before saying anything. |
 | `busy` | Missed: line busy | The line answered busy: every line was in use, the service was shutting down, or the call could not be started. This applies on Twilio, Plivo and Sinch. A call already under way that gets a busy answer again is not a new missed call. |
+| `our_failure` | Missed: something of ours broke | Listening, speaking or the conversation itself failed for good and the call ended for it, whatever the caller had said. |
 | `unseen` | Missed: Cardea could not be reached | The phone company lists an incoming call that Cardea never saw. |
 
 `cardea calls list` and `calls.list` give the kind as `missed` (null for any other call), and the Calls page has a **Missed** filter.
@@ -276,10 +317,16 @@ Each phone call also records what the phone network said of the caller's number.
 | Carrier | Field read (signed callback only) | Number verified by the phone network (`verified`) | Number not verified: it could be spoofed (`not_verified`) | Could not be checked (`unchecked`) |
 | --- | --- | --- | --- | --- |
 | Twilio | `StirVerstat` | `TN-Validation-Passed-A` | every other documented value: partial attestation (B, C), failures, `No-TN-Validation`, diverted or passed-through calls | absent, or a value Cardea does not know |
-| Plivo | `StirVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
+| Plivo | `STIRVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
 | SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
 
-A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the exact name of the callback field. `StirVerification` is the name Plivo has used publicly; check it against the first real signed call.
+A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the name of the callback field; a real signed call sends `STIRVerification` (PANT-4167). The log names the fields of each new Plivo call, never their values, so a name the carrier changes is seen.
+
+When a Plivo callback gives no answer, Cardea reads Plivo's own record of the finished call (`stir_verification`) up to three times in the minutes after it. That fills in `number_check` for you only: the conversation is over, and the caller's assurance and memory stay as they were.
+
+### Who called, side by side (PANT-4169)
+
+The call card opens with "Who called": the name the caller gave, the name the phone company lists, the number they called from, the number to call back and what the phone network said of the number. Where these do not fit, it says so in a sentence: another name in the listing, another number to call back, or a number the network did not confirm. The names fit when one word of one begins a word of the other, since a listing is cut at 15 characters and often puts the family name first. A difference is a note for you, never a verdict: it refuses nobody and changes nothing. In the list, a verified number says so, and the listed name shows under the caller's own when the two differ.
 
 ### The caller's number and the dialled line (PANT-3747, D157)
 
@@ -294,6 +341,8 @@ All three are null for calls from before they were kept. A SIP line that is not 
 ### Listed name (CNAM, PANT-3641)
 
 The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.
+
+The lookup can also be switched on the phone company's own page, and a company may switch it on for every new number. Cardea asks at start and once a day (PANT-4168). What the company has is what happens and what it bills, so Cardea takes that over, and the number's card says that it was changed there and when Cardea noticed, with the switch below it (`name_lookup_changed_at` in `numbers.list`). Cardea never switches it back by itself.
 
 The name is outside text from a carrier database. Anyone can register any name, so it is never proof of who is calling:
 

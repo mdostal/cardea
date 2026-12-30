@@ -112,7 +112,7 @@ describe('where it goes', () => {
     const text = createScreeningRulesProvider(worn()).rules().text;
     expect(head(text)).toBe(head(createScreeningRulesProvider(before).rules().text));
     expect(head(text).trimEnd()).toBe(fixedRulesText(true).trimEnd());
-    expect(RULES_VERSION).toBe('cardea-screening-rules/14');
+    expect(RULES_VERSION).toBe('cardea-screening-rules/16');
     expect(text.indexOf(part)).toBeGreaterThan(text.indexOf(OPERATOR_BLOCK_START));
     // Without a manner the block is as it was, so nothing stored for an older character changes.
     expect(text.replace(`${part}\n`, '')).toBe(createScreeningRulesProvider(before).rules().text);

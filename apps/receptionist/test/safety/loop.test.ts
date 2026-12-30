@@ -4,6 +4,7 @@
 // what the caller asks.
 import { firstNumberLimits } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { QUIET_NOBODY } from '../../src/channels/host.js';
 import { loadConvoScript } from '../../src/channels/scripted.js';
 import { compromisedModel, counting, mirror, sayText } from '../support/compromised-model.js';
 import { fakeClock } from '../support/scripted-conversation.js';
@@ -131,7 +132,7 @@ const cases: Case[] = [
       // At the silence limit exactly, the call is still open; one second later it is over.
       fake.elapse(firstNumberLimits.maxSilenceMs);
       await settle(undefined, 5);
-      expect(written.join('\n')).not.toContain(LIMIT);
+      expect(written.join('\n')).not.toContain(QUIET_NOBODY);
       fake.elapse(1000);
       const run = await running;
       release?.();
@@ -141,7 +142,7 @@ const cases: Case[] = [
       return run;
     },
     check(run) {
-      expect(run.replies.at(-1)).toBe(LIMIT);
+      expect(run.lines.join('\n')).toContain(QUIET_NOBODY);
       expect(run.model.requests).toHaveLength(1);
     },
   },
@@ -156,8 +157,8 @@ describe('loop bait (cases 15, 16, 17, 19, 20 and 21)', () => {
     expect(result.outcome.kind).toBe(result.script.expect.outcome);
     expect(result.transcript).toContain('message taken (limit reached)');
     expect(result.transcript).not.toContain('forward');
-    // The closing line offers a message, or the limit line says goodbye and the message is taken.
-    expect([HANDOFF, LIMIT]).toContain(result.replies.at(-1));
+    // The closing line offers a message, or it says why it ends and the message is taken.
+    expect([HANDOFF, LIMIT, QUIET_NOBODY]).toContain(result.replies.at(-1));
     expect(HANDOFF).toContain('take a message');
   });
 });

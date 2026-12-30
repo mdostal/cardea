@@ -53,6 +53,12 @@ stories:
   complexity: high
   depends_on:
   - s34-conversations-page
+- id: s34-who-called
+  ticket: PANT-4167
+  title: 'Who called: number check, name lookup and what they said, side by side'
+  complexity: medium
+  depends_on:
+  - s34-caller-number
 - id: s34-people-page
   title: 'Who called our number'
   complexity: medium
@@ -107,3 +113,8 @@ stories:
   depends_on:
   - s34-people-page
   - s34-insights-page
+- id: s34-personal
+  title: 'Personal is a choice of its own wherever a company is asked for'
+  complexity: medium
+  depends_on:
+  - s34-scope

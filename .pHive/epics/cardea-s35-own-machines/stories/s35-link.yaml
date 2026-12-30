@@ -1,0 +1,20 @@
+id: s35-link
+epic: cardea-s35-own-machines
+title: "A connection between two machines that only they can read"
+status: pending
+ticket: PANT-4197
+complexity: high
+methodology: bdd
+depends_on: []
+description: "A listener of its own for machines on the operator side, and a `machine_link` adapter that finds the other one over Tailscale, then over the local network. TLS with a shared secret of 32 random bytes per pair; no certificates."
+acceptance_criteria:
+- "Given a wrong or struck-off secret, then the connection is refused and nothing is told."
+- "Given a machine whose clock is wrong by a year, then it connects."
+- "A test shows that each connection uses a fresh key exchange, so a secret stolen later does not open old recordings of the traffic."
+- "The listener is never reachable through the public listener or Funnel."
+- "Given a removed machine that is connected, then the connection closes at once."
+context:
+  notes: "Node's tls pskCallback; tried with Node 24.18 and 24.24 on 29 December"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -1,6 +1,6 @@
-// S11.16 on Plivo (PANT-3090): a fit caller whose forward nobody takes is told so on a new stream that
-// can only take a message; the call's one outcome is `message_taken` why `forward_failed`, and
-// `cardea messages list` shows it. A caller who is gone by then is not streamed back.
+// S11.16 on Plivo (PANT-3090, PANT-4151): the operator is rung on a call of its own while the caller stays on the
+// stream. When nobody takes it the caller is told so on that same stream and can only leave a message; the call's one
+// outcome is `message_taken` why `forward_failed`, and `cardea messages list` shows it.
 import { createHmac, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { TurnDecision } from '@cardea/conversation';
@@ -37,14 +37,15 @@ const TAKES_MESSAGE: TurnDecision = {
 };
 
 interface CallRow {
+  id: string;
   outcome: { kind: string; why?: string; reached?: string };
   number_check: string | null;
 }
 
-/** A started Plivo install, one call screened up to its forward, and the dial Cardea answers with. */
+/** A started Plivo install, one call screened up to its forward, with the operator's phone ringing. */
 async function screenedToForward(
   run: (call: Awaited<ReturnType<typeof setUp>>) => Promise<void>,
-  after: { says: string[]; decides: TurnDecision[]; calendar?: FakeCalcomBookingServer } = {
+  after: { says: string[]; decides: TurnDecision[]; calendar?: FakeCalcomBookingServer; recorded?: boolean } = {
     says: [MESSAGE_LINE],
     decides: [TAKES_MESSAGE],
   },
@@ -81,7 +82,15 @@ async function screenedToForward(
             'booking.time_zone': 'America/Chicago',
             'booking.event_type': '101',
           };
-    expect((await h.run(['init', '--answers', plivoAnswers(h, booking)])).err).toBe('');
+    expect(
+      (
+        await h.run([
+          'init',
+          '--answers',
+          plivoAnswers(h, { ...booking, ...(after.recorded ? { 'recording.audio_default': true } : {}) }),
+        ])
+      ).err,
+    ).toBe('');
     expect((await h.run(['start'])).err).toBe('');
     const hooks = new URL(fake.application().answer_url ?? '').pathname.replace(/\/voice$/, '');
     const local = h.started[0]?.publicUrl ?? '';
@@ -104,8 +113,8 @@ async function screenedToForward(
         },
       });
     };
-    /** Opens the stream an answer names and says `turns` lines into it; resolves once Cardea closes it. */
-    const stream = async (body: string, turns: number, hangsUp = false) => {
+    /** Opens the stream an answer names; the caller says a line with `say` and hears one back. */
+    const open = async (body: string) => {
       const ticket = body.match(/extraHeaders="([^"]+)"/)?.[1];
       const path = new URL(body.match(/>(wss:[^<]+)/)?.[1] ?? '').pathname;
       const streamId = randomUUID();
@@ -114,20 +123,28 @@ async function screenedToForward(
       let heard = 0;
       socket.on('message', (data) => {
         const message = JSON.parse(data.toString());
-        if (message.event === 'playAudio') heard++;
+        // The sound of a line is three bytes here; whatever is longer is music.
+        if (message.event === 'playAudio' && message.media.payload.length <= 8) heard++;
         if (message.event === 'checkpoint')
           socket.send(JSON.stringify({ event: 'playedStream', streamId, name: message.name }));
       });
       await waitFor(() => socket.readyState === WebSocket.OPEN);
       socket.send(JSON.stringify({ event: 'start', start: { callId: id, streamId }, extra_headers: ticket }));
-      for (let n = 0; n < turns; n++) {
-        const before = heard;
-        socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
-        await waitFor(() => heard > before);
-      }
-      if (hangsUp) socket.close();
-      await waitFor(() => socket.readyState === WebSocket.CLOSED);
-      return ticket;
+      const hearsMoreThan = (before: number) => waitFor(() => heard > before);
+      return {
+        heard: () => heard,
+        hearsMoreThan,
+        async say(turns = 1) {
+          for (let n = 0; n < turns; n++) {
+            const before = heard;
+            socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
+            await hearsMoreThan(before);
+          }
+        },
+        isOpen: () => socket.readyState === WebSocket.OPEN,
+        hangsUp: () => socket.close(),
+        closes: () => waitFor(() => socket.readyState === WebSocket.CLOSED),
+      };
     };
     /** The calls `cardea calls list` shows once `count` of them are stored. */
     const stored = async (count: number) => {
@@ -144,11 +161,28 @@ async function screenedToForward(
       ),
     );
     // The network did not verify the number: the call is still screened, and the record says so (PANT-3622).
-    const answer = await post('voice', { StirVerification: 'Not Verified' });
-    const ticket = await stream(answer.body, CALLER_LINES.length);
-    const dial = await post('action');
-    expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
-    return { h, post, stream, stored, ticket, close: () => transport.close() };
+    const answer = await post('voice', { STIRVerification: 'Not Verified' });
+    const stream = await open(answer.body);
+    await stream.say(CALLER_LINES.length);
+    // The operator is rung on a call of its own from the line's number, and the caller is still on the stream.
+    await waitFor(() => fake.dials.length === 1);
+    expect(fake.dials[0]).toMatchObject({ from: PLIVO_NUMBER, to: FORWARD_NUMBER.slice(1), ring_timeout: '25' });
+    expect(stream.isOpen()).toBe(true);
+    const leg = {
+      CallUUID: randomUUID(),
+      RequestUUID: fake.dials[0]?.request_uuid ?? '',
+      From: PLIVO_NUMBER,
+      To: FORWARD_NUMBER.slice(1),
+    };
+    /** What the phone company posts about the operator's call. */
+    const operator = (more: Record<string, string> = {}) => post('ring', { ...leg, ...more });
+    /** The operator's phone rings out; the caller hears that nobody came. */
+    const nobody = async () => {
+      const before = stream.heard();
+      expect((await operator({ Event: 'Hangup', HangupCause: 'NO_ANSWER' })).status).toBe(200);
+      await stream.hearsMoreThan(before);
+    };
+    return { h, post, operator, nobody, stream, stored, recordings: fake.recordings, close: () => transport.close() };
   }
   try {
     const call = await setUp();
@@ -161,13 +195,10 @@ async function screenedToForward(
 }
 
 it('an unanswered forward tells the caller, takes a message and lists it (S11.16)', async () => {
-  await screenedToForward(async ({ h, post, stream, stored, ticket }) => {
-    const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
-    expect(result.status).toBe(200);
-    expect(result.body).toContain('could not take your call just now. I can take a message instead.');
-    expect(result.body).not.toContain('<Hangup');
-    const again = await stream(result.body, 1);
-    expect(again).not.toBe(ticket);
+  await screenedToForward(async ({ h, post, nobody, stream, stored }) => {
+    await nobody();
+    await stream.say();
+    await stream.closes();
     const calls = await stored(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
@@ -180,17 +211,39 @@ it('an unanswered forward tells the caller, takes a message and lists it (S11.16
     expect(messages[0]?.caller_name).toBe('Riley Sample');
     // Said before the put-through, and not asked for again.
     expect(messages[0]?.callback_number).toBe('512 555 0177 ext. 4417');
+    // The record says what the caller heard, not the opening of a new call (PANT-4151).
+    const shown = (await h.run(['calls', 'show', SLUG, calls[0]?.id ?? '', '--json'])).out;
+    expect(shown).toContain('could not take your call just now. I can take a message');
+    expect(shown).not.toContain('Hello, you have reached');
     // The stream that took the message is over: the redirect after it ends the call.
     expect((await post('action')).body).toContain('<Hangup/>');
   });
 });
 
+it('while the phone rings and the message is left, the recording goes on (PANT-4151)', async () => {
+  await screenedToForward(
+    async ({ nobody, stream, stored, recordings }) => {
+      const ends = () => recordings.log.filter((one) => one === 'DELETE Call/{id}/Record/').length;
+      expect(recordings.log).toEqual(['POST Call/{id}/Record/']);
+      await nobody();
+      expect(ends()).toBe(0);
+      await stream.say();
+      await stream.closes();
+      expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+      // One recording for the whole call, not a second one for the message.
+      expect(recordings.log.filter((one) => one === 'POST Call/{id}/Record/')).toHaveLength(1);
+    },
+    { says: [MESSAGE_LINE], decides: [TAKES_MESSAGE], recorded: true },
+  );
+});
+
 it('a caller who gives the details and hangs up at once has left a message all the same (PANT-4102)', async () => {
   const words = 'Have them call me on 512 555 0148 extension 4417. Bye!';
   await screenedToForward(
-    async ({ h, post, stream, stored }) => {
-      const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
-      await stream(result.body, 1, true);
+    async ({ h, nobody, stream, stored }) => {
+      await nobody();
+      await stream.say();
+      stream.hangsUp();
       expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
       const { messages } = JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out);
       expect(messages).toHaveLength(1);
@@ -205,9 +258,10 @@ it('a caller who gives the details and hangs up at once has left a message all t
 
 it('a caller who only declines before hanging up has left no message (PANT-4102)', async () => {
   await screenedToForward(
-    async ({ h, post, stream, stored }) => {
-      const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
-      await stream(result.body, 1, true);
+    async ({ h, nobody, stream, stored }) => {
+      await nobody();
+      await stream.say();
+      stream.hangsUp();
       expect((await stored(1))[0]?.outcome.kind).toBe('ended');
       expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
     },
@@ -222,10 +276,10 @@ it('with booking on, the caller is offered a time and picks one without saying a
   const picks: TurnDecision = { say: 'One moment.', action: { type: 'select', optionId: 'slot-1' }, facts: {} };
   try {
     await screenedToForward(
-      async ({ h, post, stream, stored }) => {
-        const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'in-progress' });
-        expect(result.body).toContain('I can find a time for you to talk, or take a message. Which would you like?');
-        await stream(result.body, 4);
+      async ({ h, nobody, stream, stored }) => {
+        await nobody();
+        await stream.say(4);
+        await stream.closes();
         // Recorded like any call that ended with a time: the request waits for the operator.
         expect((await stored(1))[0]?.outcome).toEqual({ kind: 'ended', why: 'completed' });
         expect(JSON.parse((await h.run(['booking', 'list', SLUG, '--json'])).out).bookings).toMatchObject([
@@ -257,34 +311,51 @@ it('with booking on, the caller is offered a time and picks one without saying a
   }
 });
 
-it('a caller who is gone when the forward fails is not streamed back', async () => {
-  await screenedToForward(async ({ h, post, stored }) => {
-    const result = await post('result', { DialStatus: 'no-answer', CallStatus: 'completed' });
-    expect(result.body).toContain('<Hangup/>');
-    expect(result.body).not.toContain('<Stream');
+it('a caller who hangs up while the phone rings: it stops ringing, and no message is made up', async () => {
+  await screenedToForward(async ({ h, operator, stream, stored }) => {
+    stream.hangsUp();
     const calls = await stored(1);
     expect(calls[0]?.outcome.kind).not.toBe('message_taken');
     expect(JSON.parse((await h.run(['messages', 'list', SLUG, '--json'])).out).messages).toEqual([]);
+    expect((await operator()).body).not.toContain('<Conference');
   });
 });
 
-it('voicemail that took the dial is not a put-through: the caller is asked for a message (PANT-3653)', async () => {
-  await screenedToForward(async ({ post, stream, stored }) => {
-    for (const DialAction of ['answer', 'hangup']) expect((await post('dial', { DialAction })).status).toBe(200);
-    const result = await post('result', { DialStatus: 'completed', CallStatus: 'in-progress' });
-    expect(result.body).toContain('could not take your call just now. I can take a message instead.');
-    await stream(result.body, 1);
-    const calls = await stored(1);
-    expect(calls[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
+it('voicemail that answers and presses nothing does not get the caller (PANT-3653)', async () => {
+  await screenedToForward(async ({ operator, nobody, stream, stored }) => {
+    const offer = await operator();
+    expect(offer.body).toContain(
+      '<Speak>Call from Riley Sample with Example Publishing about book design project next month. Press 1 to take it, or 2 to pass.</Speak>',
+    );
+    expect((await operator({ Event: 'MachineDetection', Machine: 'true' })).body).toBe('<Response></Response>');
+    await nobody();
+    await stream.say();
+    expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'message_taken', why: 'forward_failed' });
   });
 });
 
-it('a forward the operator accepted with 1 is recorded as put through (PANT-3653)', async () => {
-  await screenedToForward(async ({ post, stored }) => {
-    for (const DialAction of ['answer', 'connected', 'hangup'])
-      expect((await post('dial', { DialAction })).status).toBe(200);
-    expect((await post('result', { DialStatus: 'completed', CallStatus: 'in-progress' })).body).toContain('<Hangup/>');
-    const calls = await stored(1);
-    expect(calls[0]?.outcome).toMatchObject({ kind: 'forwarded', reached: 'yes' });
+it('the operator presses 1: both are sent into one room, and it is recorded as put through (PANT-4151)', async () => {
+  await screenedToForward(async ({ post, operator, stream, stored }) => {
+    await operator();
+    const room = (await operator({ Digits: '1' })).body.match(/>([0-9a-f]{32})<\/Conference>/)?.[1];
+    expect(room).toBeDefined();
+    await stream.closes();
+    const caller = (await post('action')).body;
+    expect(caller).toContain(`>${room}</Conference>`);
+    expect(caller).toContain('endConferenceOnExit="true"');
+    // They talk; four seconds together are enough to say so.
+    await new Promise((resolve) => setTimeout(resolve, 4300));
+    expect(await stored(0)).toEqual([]);
+    expect((await post('result', { CallStatus: 'completed' })).body).toContain('<Hangup/>');
+    expect((await stored(1))[0]?.outcome).toMatchObject({ kind: 'forwarded', reached: 'yes' });
+  });
+});
+
+it('nobody outside can take a call: a post that is not signed, or about another call, gets nothing', async () => {
+  await screenedToForward(async ({ operator, stream }) => {
+    const other = { CallUUID: randomUUID(), RequestUUID: randomUUID(), Digits: '1' };
+    expect((await operator(other)).body).toBe('<Response><Hangup/></Response>');
+    expect((await operator({ From: '14155550123' })).status).toBe(403);
+    expect(stream.isOpen()).toBe(true);
   });
 });

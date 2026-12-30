@@ -1886,6 +1886,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'receptionist.answers_for': {
+    input: { slug: 'studio', personal: true, name: 'Alex Example' },
+    output: { receptionist: 'studio', answers_for: 'Personal: Alex Example', personal: true, changed: ['studio'] },
+  },
   'receptionist.rename': {
     input: { slug: 'studio', name: 'Desk' },
     output: { slug: 'studio', name: 'Desk', named: true },
@@ -2110,6 +2114,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'where.answer': { input: {}, output: { changed: true, lines: [] } },
   'public_address.set': { input: { address: 'calls.example.org' }, output: PUBLIC_ADDRESS },
+  'public_address.fixed': { input: {}, output: PUBLIC_ADDRESS },
   'public_address.check': { input: {}, output: PUBLIC_ADDRESS },
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {

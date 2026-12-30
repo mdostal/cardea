@@ -17,6 +17,7 @@ import { VALUE_OPERATIONS } from './ops/value.js';
 
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
+import { receptionistAnswersForOperation } from './ops/answers-for.js';
 import { approvalsListOperation, approvalsRanOutOperation } from './ops/approvals.js';
 import { ASSISTANT_GREETINGS_OPERATIONS } from './ops/assistant-greetings.js';
 import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
@@ -175,6 +176,7 @@ export const ALL_OPERATIONS = [
   setupTalkStartOperation,
   receptionistListOperation,
   receptionistRenameOperation,
+  receptionistAnswersForOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,

@@ -4,7 +4,7 @@
 // Beside them goes a copy of the registry, for what belongs to the install and not to one receptionist: names,
 // assistants, who answers which number, desk rules, the value policy and the install settings.
 //
-// Two copies never answer the same number. Packing to move stops this install first (settings/standing.ts); a copy
+// Two copies never answer the same number. Packing to move ends with this install parked (settings/standing.ts); a copy
 // made with `keep` leaves this one answering, and then the unpacked one leaves the numbers alone.
 import {
   chmodSync,
@@ -20,8 +20,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Registry } from '@cardea/conversation';
+import { INSTALL_SCOPE, type Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { GOOGLE_INSTALL } from '../adapters/calendar/google/install.js';
 import { libraryRoot } from '../character/library.js';
 import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
@@ -56,6 +57,12 @@ const keySchema = z.strictObject({
 /** The name of a key this install held; never its value. */
 export type KeyName = z.infer<typeof keySchema>;
 export const keyNames = z.array(keySchema);
+
+/** Sign-ins of the whole install. They belong to no adapter, so the registry does not name them (PANT-4235). */
+const INSTALL_SIGN_INS = [
+  { adapter: GOOGLE_INSTALL, name: 'CLIENT_SECRET' },
+  { adapter: GOOGLE_INSTALL, name: 'REFRESH_TOKEN' },
+] as const;
 
 const packSchema = z.strictObject({
   format: z.literal(1),
@@ -115,11 +122,11 @@ export interface PackInput {
   via: OperationVia;
   registry?: Registry;
   /** Whether this install holds a value for a key of one receptionist. */
-  holdsKey?(key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+  holdsKey?(key: { slug: string; adapterId: string; name: string }): Promise<boolean>;
   now?: Date;
 }
 
-/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: the caller stops it first. */
+/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: for a move the caller stops it first. */
 export async function packInstall(home: HomePath, input: PackInput): Promise<{ folder: string; pack: InstallPack }> {
   const now = input.now ?? new Date();
   let parent = resolve(input.to);
@@ -161,6 +168,11 @@ export async function packInstall(home: HomePath, input: PackInput): Promise<{ f
             keys.push({ receptionist: slug, adapter: adapter.id, name });
           }
         }
+      }
+    }
+    for (const { adapter, name } of INSTALL_SIGN_INS) {
+      if (await input.holdsKey?.({ slug: INSTALL_SCOPE, adapterId: adapter, name })) {
+        keys.push({ receptionist: INSTALL_SCOPE, adapter, name });
       }
     }
     const pack: InstallPack = {

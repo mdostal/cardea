@@ -62,6 +62,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'receptionist.list': 'run',
   // The operator's own name for a receptionist (PANT-3519): shown in the app, never heard by a caller.
   'receptionist.rename': 'run',
+  // Whom it answers for, a company or a person (PANT-4260): callers hear it, so a signed-in person approves it.
+  'receptionist.answers_for': 'request',
   'approvals.list': 'run',
   // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
   'approvals.ran_out': 'run',
@@ -340,6 +342,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'public_address.show': 'run',
   'public_address.check': 'run',
   'public_address.set': 'request',
+  'public_address.fixed': 'request',
   // The private address of the person's own devices (D92, PANT-3606), under Add a device and "Where it runs": asked for and
   // approved in place, and kept only once it answers.
   'operator_address.get': 'run',

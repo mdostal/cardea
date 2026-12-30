@@ -1,0 +1,16 @@
+id: s37-compare
+epic: cardea-s37-several-carriers
+title: "Phone companies beside each other, over time"
+status: pending
+ticket: PANT-4188
+complexity: medium
+methodology: bdd
+depends_on: ["s37-test-call"]
+description: "One page with the runs of each company: failures, times and cost."
+acceptance_criteria:
+- "Given runs at two companies, then both are shown for the same period with the number of runs."
+- "Given a company without runs, then it says not tested."
+- "A cost is shown only when the company reported it."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -8,6 +8,7 @@ One Cardea install can run several receptionists side by side. Each receptionist
 cardea receptionist add [slug]
 cardea receptionist list
 cardea receptionist rename <slug> [name]
+cardea receptionist answers-for <slug> [name] [--personal] [--together]
 ```
 
 Left out, the short name (slug) is suggested from the name callers hear, as you type it; when another receptionist already uses it, the next free one is suggested (`example-tax-desk-2`). You can change it. A script (`--yes` or `--answers`) still gives it.

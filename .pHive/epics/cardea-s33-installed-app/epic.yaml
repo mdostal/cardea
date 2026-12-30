@@ -49,11 +49,36 @@ stories:
   title: "Choose on the page which calls are put through, to which number, when, and for how long"
   complexity: high
   depends_on: []
+- id: s33-ring-on-own-calls
+  ticket: PANT-4151
+  title: "The caller stays with the receptionist while Cardea rings the phones itself"
+  complexity: high
+  depends_on: ["s33-put-through-page"]
 - id: s33-message-on-hangup
   ticket: PANT-4102
   title: "A caller who gives the details and hangs up at once has left a message"
   complexity: low
   depends_on: ["s33-put-through-page"]
+- id: s33-ports-in-use
+  ticket: PANT-4116
+  title: "A second home's service skips ports another program holds"
+  complexity: low
+  depends_on: []
+- id: s33-linux-arm64
+  ticket: PANT-4117
+  title: "Cardea on a small arm64 server, a Raspberry Pi 5 among them"
+  complexity: low
+  depends_on: []
+- id: s33-fixed-free-address
+  ticket: PANT-4118
+  title: "A free public address that stays the same, as a choice in setup"
+  complexity: medium
+  depends_on: []
+- id: s33-backups-google
+  ticket: PANT-4119
+  title: "Backups to a Google Cloud Storage bucket, or to Google Drive"
+  complexity: low
+  depends_on: []
 - id: s33-call-sound
   ticket: PANT-3736
   title: "A Plivo call is recorded with both sides apart and plays on its page"

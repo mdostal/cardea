@@ -3,6 +3,7 @@
 // operator config.
 import type { ConversationState, DecisionAction, TrustedRules } from '@cardea/conversation';
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
+import { SOMEBODY } from '../store/answers-for.js';
 import { renderGreeting } from './config.js';
 import { createActionGate, type PolicyGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
@@ -39,7 +40,10 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
   const provider =
     answering === undefined ? createScreeningRulesProvider(config) : createAnsweringRulesProvider(config, answering);
   const { receptionistName } = config;
-  const messageOnly = `Hello, you have reached ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
+  const messageOnly =
+    receptionistName === SOMEBODY
+      ? 'Hello. I cannot put you through right now, but I can take a message. May I have your name?'
+      : `Hello, you have reached ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
   return policyOver(config, provider, (mode) =>
     mode === 'screen' ? renderGreeting(config.greeting, receptionistName) : messageOnly,
   );
