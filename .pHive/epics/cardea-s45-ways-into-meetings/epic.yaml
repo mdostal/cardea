@@ -1,0 +1,68 @@
+name: cardea-s45-ways-into-meetings
+title: "Several ways into a meeting, through each service's own app"
+status: planned
+ticket: PANT-4305
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D8", "D41", "D97", "D170"]
+proposed_decisions:
+- "D176: ways into a meeting are ordered per service; one live way at a time; a person's refusal ends all of them for that meeting"
+- "D177: a transcript the service made is fetched afterwards as a named source and never mixed into Cardea's own words"
+- "D178: each operator makes the app in their own account; Cardea ships no shared app"
+done_when: "In meetings of our own on Google Meet, Zoom and Teams, each way that is set up brings notes, a broken one gives over to the next, and the page says which was used and why."
+stories:
+- id: s45-dial-in
+  ticket: PANT-4256
+  title: "Into a meeting by phone, with Plivo"
+  complexity: high
+  depends_on: ["s42-stay"]
+- id: s45-shown
+  ticket: PANT-4299
+  title: "Each meeting says which way in is used and what it can do"
+  complexity: medium
+  depends_on: ["s45-dial-in"]
+- id: s45-order
+  ticket: PANT-4311
+  title: "An order of ways in for each meeting service"
+  complexity: high
+  depends_on: []
+- id: s45-after
+  ticket: PANT-4312
+  title: "The service's own transcript, after the meeting"
+  complexity: medium
+  depends_on: ["s45-order"]
+- id: s45-meet-after
+  ticket: PANT-4313
+  title: "Google Meet's transcript, after the meeting"
+  complexity: medium
+  depends_on: ["s45-after"]
+- id: s45-meet-panel
+  ticket: PANT-4315
+  title: "Cardea in Google Meet's side panel"
+  complexity: high
+  depends_on: ["s45-order"]
+- id: s45-teams-after
+  ticket: PANT-4316
+  title: "Teams' transcript, after the meeting"
+  complexity: high
+  depends_on: ["s45-after"]
+- id: s45-teams-guest
+  ticket: PANT-4317
+  title: "Into Teams as an honest guest in the browser"
+  complexity: high
+  depends_on: ["s45-order"]
+- id: s45-zoom-after
+  ticket: PANT-4314
+  title: "Zoom's cloud transcript, after the meeting"
+  complexity: medium
+  depends_on: ["s45-after"]
+- id: s45-zoom-feed
+  ticket: PANT-4298
+  title: "Notes from Zoom's official feed"
+  complexity: high
+  depends_on: ["s45-order"]
