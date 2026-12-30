@@ -24,7 +24,10 @@ import type {
   OutcomeSink,
   RuntimeEvent,
 } from '../contracts/index.js';
+import { recordConversation } from '../outgoing/calls.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Store } from '../store/sqlite.js';
 import type { ConversationEventBus } from './bus.js';
 import {
   type EventingHost,
@@ -107,7 +110,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   const phoneEnds = new Map<string, PhoneEnds>();
   const events = createSqliteEventStore(deps.store);
   const writeEvents =
-    (beganStopped: boolean): InCallTransaction =>
+    (beganStopped: boolean, heard: (tx: Store, spoke: boolean) => Promise<void>): InCallTransaction =>
     async (tx, sessionId, continued) => {
       const kept = deps.journal.drain(sessionId);
       const callId = continued?.callId ?? sessionId;
@@ -119,6 +122,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       const ended = kept?.events.find((e) => e.type === 'session.ended');
       const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
       if (missed !== undefined) await markMissed(tx, callId, missed);
+      await heard(tx, kept?.events.some((e) => e.type === 'turn.heard') === true);
     };
 
   const persist = async (sessionId: string) => {
@@ -147,7 +151,14 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
         ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
       },
       'system',
-      writeEvents(facts.beganStopped === true),
+      writeEvents(facts.beganStopped === true, async (tx, spoke) =>
+        recordConversation(tx, deps.store.contactSalt ?? (await ensureContactSalt(tx)), {
+          ...entry,
+          endedAt,
+          facts,
+          spoke,
+        }),
+      ),
     );
     await deps.onStored?.(entry);
   };

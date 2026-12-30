@@ -52,7 +52,10 @@ export interface OutboundDraft {
 }
 
 export interface ChannelContext
-  extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply' | 'taken'> {
+  extends Pick<
+    TextRunnerDeps,
+    'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply' | 'taken' | 'record'
+  > {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   stayOut?(person: string, thread: string): Promise<boolean>;
   /**

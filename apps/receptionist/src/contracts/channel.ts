@@ -209,6 +209,11 @@ export interface LiveConversation {
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
   /**
+   * What may be kept of a line now, before anything answers it (s46-record): the words as the transcript keeps
+   * them, or undefined while nothing is kept. Optional; absent means no words are kept.
+   */
+  keptWords?(line: ExchangedLine): string | undefined;
+  /**
    * A person holds the conversation (`true`) or the model answers again (`false`): the engine's
    * silence and turn limits do not apply while a person answers; the duration limit does. Optional
    * for hosts without an engine behind them.

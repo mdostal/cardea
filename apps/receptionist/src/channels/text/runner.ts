@@ -64,6 +64,22 @@ export interface HeldReplyDraft {
   readonly text: string;
 }
 
+/** One message of a thread, for the record of what was heard and what left. */
+export interface TextLine {
+  readonly thread: ThreadRef;
+  /** The address it is with: the author's own id, or the group's in a shared thread. */
+  readonly contactId: string;
+  readonly at: string;
+}
+
+/** The durable record of a channel's messages (s46-record), written as each is heard or has left. */
+export interface TextRecord {
+  heard(line: TextLine & { ref: string }): Promise<void>;
+  /** The session a message heard was taken into, and its words when they are kept. */
+  words(line: { thread: ThreadRef; ref: string; contactId: string; sessionId: string; words?: string }): Promise<void>;
+  left(line: TextLine & { purpose: 'answer' | 'operator'; sessionId?: string; words?: string }): Promise<void>;
+}
+
 export interface TextRunnerDeps {
   /** The receptionist's salt: contact ids are derived with it from the adapter's identity kind and the author's id. */
   salt: string;
@@ -73,6 +89,8 @@ export interface TextRunnerDeps {
   repliesHold?(): boolean;
   /** Stores a held reply draft and notifies the operator; called instead of delivering when `repliesHold()` is true. */
   onHoldReply?(draft: HeldReplyDraft): Promise<void>;
+  /** Where every message heard and every one that left is written down at that moment. */
+  record?: TextRecord;
   /** The contact id a session is keyed on, from the author's own id; identity by default (`c4-contact-identity-linking`). */
   resolveContact?(aliasId: string): string | Promise<string>;
   /**
@@ -127,6 +145,8 @@ interface Session {
   readonly thread: ThreadRef;
   readonly live: LiveConversation;
   readonly contact: Turn['contact'];
+  /** The address the thread is with, whatever contact it is linked to. */
+  readonly aliasId: string;
   readonly queue: Pending[];
   running: Promise<void> | undefined;
   waitingForReply: boolean;
@@ -140,7 +160,16 @@ interface Session {
 /** The message a line answers. */
 interface Asked {
   readonly thread: ThreadRef;
+  /** The address the thread is with: the author's, or the group's in a shared thread. */
+  readonly contactId: string;
   readonly messageRef: string;
+}
+
+/** Where a line goes, and the conversation it belongs to, when there is one. */
+interface To {
+  readonly thread: ThreadRef;
+  readonly contactId: string;
+  readonly live?: LiveConversation;
 }
 
 interface Window {
@@ -160,6 +189,10 @@ class Bounded<V> extends Map<string, V> {
 }
 
 const textOf = (parts: readonly ContentPart[]) => parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+
+/** A group or a channel with several people is one address of its own: nobody in it is the person written to. */
+export const groupContactId = (salt: string, of: Pick<MessageChannelParts, 'identity'>, thread: ThreadRef): string =>
+  deriveContactId(salt, of.identity.kind, `group:${thread.id}`);
 
 /** The parts of a text adapter plus the runner's `run`: the complete text channel. */
 export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps): TextChannel {
@@ -212,14 +245,37 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     work.add(settledOne);
     return promise;
   };
-  const deliver = (to: ThreadRef, text: string, inReplyTo?: string) =>
-    parts.deliver(to, text, inReplyTo).then(
-      () => true,
-      (error: unknown) => {
-        failed(error);
-        return false;
-      },
-    );
+  const at = () => new Date(deps.clock.now()).toISOString();
+  /** A line that left, on record at once; what was sent is not taken back by a record that failed. */
+  const left = async (to: To, text: string, purpose: 'answer' | 'operator') => {
+    const sessionId = to.live?.sessionId;
+    const words = to.live?.keptWords?.({ said: text });
+    await deps.record
+      ?.left({
+        thread: to.thread,
+        contactId: to.contactId,
+        at: at(),
+        purpose,
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(words === undefined ? {} : { words }),
+      })
+      .catch(failed);
+  };
+  const deliver = async (to: To, text: string, inReplyTo?: string) => {
+    try {
+      await parts.deliver(to.thread, text, inReplyTo);
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+    await left(to, text, 'answer');
+    return true;
+  };
+  const toSession = (session: Session): To => ({
+    thread: session.thread,
+    contactId: session.aliasId,
+    live: session.live,
+  });
 
   /** Tells the adapter that a message has had its answer, or the fixed line that says why it gets none. */
   function answered(asked: Asked, refused?: string): void {
@@ -257,7 +313,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     const told = !window.told;
     window.told = true;
     note({ note: 'limit_reached', limit, contactId, told });
-    if (told) await deliver(asked.thread, TEXT_LINES.flood, asked.messageRef);
+    if (told) await deliver(asked, TEXT_LINES.flood, asked.messageRef);
     answered(asked, TEXT_LINES.flood);
   }
 
@@ -266,7 +322,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     const at = toldToday.get(key);
     if (at === undefined || deps.clock.now() - at >= DAY_MS) {
       toldToday.set(key, deps.clock.now());
-      await deliver(asked.thread, line, asked.messageRef);
+      await deliver(asked, line, asked.messageRef);
     }
     answered(asked, line);
   }
@@ -289,11 +345,11 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     session.ended = Promise.resolve().then(async () => {
       for (const pending of session.queue.splice(0)) {
         refs.delete(`${session.thread.id}\u0000${pending.messageRef}`);
-        answered({ thread: session.thread, messageRef: pending.messageRef }, TEXT_LINES.unavailable);
+        answered({ ...toSession(session), messageRef: pending.messageRef }, TEXT_LINES.unavailable);
       }
       const outcome = session.live.outcome();
       if (how.by === 'engine' && outcome?.finalLine !== undefined && !session.endEvent) {
-        await deliver(session.thread, outcome.finalLine);
+        await deliver(toSession(session), outcome.finalLine);
       }
       return session.live.finish(how);
     });
@@ -322,7 +378,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
           ) {
             const pending = session.queue.shift() as Pending;
             refs.set(`${session.thread.id}\u0000${pending.messageRef}`, { session, state: 'answered' });
-            const asked = { thread: session.thread, messageRef: pending.messageRef };
+            const asked = { ...toSession(session), messageRef: pending.messageRef };
             try {
               await turn(session, pending);
               answered(asked);
@@ -390,14 +446,14 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       for (const reply of replies) await sendSplit(session, reply, pending.messageRef);
     }
     if (pending.attachments > 0 && session.live.outcome()?.action.type !== 'forward') {
-      await deliver(session.thread, TEXT_LINES.files, pending.messageRef);
+      await deliver(toSession(session), TEXT_LINES.files, pending.messageRef);
     }
   }
 
   async function sendSplit(session: Session, text: string, inReplyTo: string) {
     if (text.trim().length === 0) return;
     const split = splitReply(text, parts.limits.maxTextLength);
-    for (const part of split.parts) await deliver(session.thread, part, inReplyTo);
+    for (const part of split.parts) await deliver(toSession(session), part, inReplyTo);
     if (split.cut) note({ note: 'reply_cut', sessionId: session.live.sessionId, parts: split.parts.length });
   }
 
@@ -451,6 +507,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       thread,
       live,
       contact: { contactId, assurance: parts.identity.assurance },
+      aliasId,
       queue: [],
       running: undefined,
       waitingForReply: false,
@@ -468,7 +525,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   }
 
   /** The answer to a message that is nothing but `link` or `unlink`, given outside the model; undefined for any other. */
-  async function pairingLine(text: string, aliasId: string, thread: ThreadRef): Promise<string | undefined> {
+  async function pairingLine(text: string, aliasId: string, asked: Asked): Promise<string | undefined> {
     const { pairing } = deps;
     const { kind, assurance, selfPairing } = parts.identity;
     if (pairing === undefined || !selfPairing) return undefined;
@@ -476,7 +533,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (word === 'unlink') return pairing.unlink(aliasId);
     if (word !== 'link') return undefined;
     return pairing.link({ aliasId, kind, attested: assurance === 'carrier_attested' }, async (line) => {
-      await deliver(thread, line);
+      await deliver(asked, line);
     });
   }
 
@@ -491,7 +548,16 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       end(session, { by: 'caller_hung_up' }).catch(() => {});
       return;
     }
-    const asked: Asked = { thread: event.thread, messageRef: event.messageRef };
+    const asked: Asked = {
+      thread: event.thread,
+      messageRef: event.messageRef,
+      contactId:
+        event.type !== 'message'
+          ? ''
+          : event.direct
+            ? aliasOf(event.author)
+            : groupContactId(deps.salt, parts, event.thread),
+    };
     if (stop.signal.aborted) {
       if (event.type === 'message') answered(asked, TEXT_LINES.unavailable);
       return;
@@ -512,12 +578,18 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       return;
     }
 
+    // On record before anything else: what was heard outlives the conversation and this process.
+    if (known === undefined)
+      await deps.record
+        ?.heard({ thread: event.thread, contactId: asked.contactId, ref: event.messageRef, at: at() })
+        .catch(failed);
+
     if (!event.direct) {
       if (event.mention !== true) return note({ note: 'ignored_shared', threadId: event.thread.id });
       if (mentionTold.has(event.thread.id)) return answered(asked, TEXT_LINES.mention);
       mentionTold.set(event.thread.id, true);
       note({ note: 'mention_answered', threadId: event.thread.id });
-      await deliver(event.thread, TEXT_LINES.mention, event.messageRef);
+      await deliver(asked, TEXT_LINES.mention, event.messageRef);
       return answered(asked, TEXT_LINES.mention);
     }
 
@@ -545,9 +617,9 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       return overLimit(minute, 'messagesPerMinute', aliasId, asked);
     }
 
-    const line = event.attachments > 0 ? undefined : await pairingLine(clean.text, aliasId, event.thread);
+    const line = event.attachments > 0 ? undefined : await pairingLine(clean.text, aliasId, asked);
     if (line !== undefined) {
-      await deliver(event.thread, line, event.messageRef);
+      await deliver(asked, line, event.messageRef);
       return answered(asked);
     }
 
@@ -562,9 +634,32 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       attachments: Math.max(0, Math.trunc(event.attachments)),
     });
     refs.set(refKey, { session, state: 'queued' });
+    await keepWords(event, session, clean.text);
     tell(event, session);
     armIdle(session);
     pump(session);
+  }
+
+  /** The words of a message heard join its row, as far as the recording policy keeps them. */
+  async function keepWords(event: Extract<InboundEvent, { type: 'message' }>, session: Session, text: string) {
+    const { sessionId } = session.live;
+    const words = session.live.keptWords?.({
+      party: {
+        sessionId,
+        contact: session.contact,
+        modality: 'text',
+        parts: [{ type: 'text', text, origin: 'party' }],
+      },
+    });
+    await deps.record
+      ?.words({
+        thread: event.thread,
+        ref: event.messageRef,
+        contactId: session.aliasId,
+        sessionId,
+        ...(words === undefined ? {} : { words }),
+      })
+      .catch(failed);
   }
 
   function tell(event: Extract<InboundEvent, { type: 'message' }>, session: Session): void {
@@ -610,6 +705,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         thread: event.thread,
         live,
         contact,
+        aliasId,
         queue: [],
         running: undefined,
         waitingForReply: false,
@@ -626,6 +722,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     }
     refs.set(`${event.thread.id}\u0000${event.messageRef}`, { session, state: 'answered' });
     const sessionId = session.live.sessionId;
+    await keepWords(event, session, text);
     try {
       session.live.noteExchange?.({
         party: {
@@ -693,7 +790,10 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       const session = [...sessions.values()].find((s) => s.live.sessionId === sessionId);
       if (session === undefined || session.ended) throw new Error(`no live text session ${sessionId}`);
       const split = splitReply(text, parts.limits.maxTextLength);
-      for (const part of split.parts) await parts.deliver(session.thread, part);
+      for (const part of split.parts) {
+        await parts.deliver(session.thread, part);
+        await left(toSession(session), part, 'operator');
+      }
       if (split.cut) note({ note: 'reply_cut', sessionId, parts: split.parts.length });
     },
 

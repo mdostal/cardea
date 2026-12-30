@@ -5,6 +5,7 @@ import type { ExportRecord, KnowledgeNode, MemoryCapability } from '@cardea/conv
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { aliasesOf, removeForContact } from '../knowledge/contact-links.js';
 import { deleteMeetings, organisedBy } from '../meetings/store.js';
+import { addressIds } from '../outgoing/record.js';
 import type { Store } from '../store/sqlite.js';
 import { DataHandlingRefusal, type PersonCounts, type PersonRef } from './types.js';
 
@@ -114,6 +115,9 @@ export async function findPerson(
     nodeIds.add(person.node.id);
     for (const id of person.contactIds) contactIds.add(id);
   }
+  // A mail conversation is kept under the address's own id, a contact card under another one (D58).
+  for (const email of [ref.email, ...matched.flatMap((person) => person.emails)])
+    for (const id of addressIds(salt, { email: email ?? null })) contactIds.add(id);
   // The chat accounts linked to this person are this person, with whatever they wrote before the link.
   for (const id of await aliasesOf(db, contactIds)) contactIds.add(id);
   // Pre-migration contact ids mapped to or from this person's ids are this person too (S8.05).
@@ -349,6 +353,8 @@ export async function deletePerson(
     [subjects, subjects, contacts],
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
+  await tx.run(`delete from message_record where contact_id in ${IN()} or session_id in ${IN()}`, [contacts, callIds]);
+  await tx.run(`delete from address_ties where contact_id in ${IN()} or other_id in ${IN()}`, [contacts, contacts]);
   await tx.run(`delete from booking_requests where contact_id in ${IN()}`, [contacts]);
   // The greeting they heard last and the assistant they met (PANT-3657).
   await tx.run(`delete from greeting_picks where contact_id in ${IN()}`, [contacts]);

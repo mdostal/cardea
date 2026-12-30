@@ -1,6 +1,7 @@
 // M5.70 and what goes with it: one person is erased everywhere Cardea stores them, and nobody else is.
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { addressIds, recordHeard, recordTie } from '../../src/outgoing/record.js';
 import {
   bytesUnder,
   call,
@@ -115,11 +116,22 @@ describe('contacts.forget (M5.70)', () => {
     ]);
     await call(r, 1, PHONE);
     await call(r, 2, OTHER_PHONE);
+    // What was heard and what left is kept under the address itself, which for mail is an id of its own (PANT-4338).
+    for (const [i, contactId] of addressIds(r.salt, { email: EMAIL }).entries())
+      await recordHeard(r.store, r.salt, {
+        contactId,
+        channelId: 'channel.gmail',
+        ref: `m${i}`,
+        at: '2026-01-01T00:00:00Z',
+      });
+    await recordTie(r.store, r.salt, r.contactId(PHONE), { email: EMAIL }, '2026-01-01T00:00:00Z');
     const data = await r.open();
     const result = await data.forget({ email: 'Jordan@Example.com' }, { actor: 'operator', via: 'cli' });
     await data.close();
     expect(result.erased).toMatchObject({ people: 1, calls: 2 });
     expect(await rows(r, 'calls')).toBe(0);
+    expect(await rows(r, 'message_record')).toBe(0);
+    expect(await rows(r, 'address_ties')).toBe(0);
   });
 
   it('nothing changes when the person at the terminal does not confirm', async () => {

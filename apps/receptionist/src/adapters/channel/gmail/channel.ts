@@ -131,6 +131,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   const observing = new Map<string, ObserveReasonNote>();
   /** What `host.begin` is told about the sender of each message being handed over, by reference. */
   const beginnings = new Map<string, SessionBeginning>();
+  /** When each message being handed over reached the mailbox, by reference. */
+  const received = new Map<string, string>();
   /** The triage decision of each message being handed over, until it is recorded. */
   const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
   const mismatches = new Set<string>();
@@ -480,6 +482,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
           .catch(() => ctx.onError(new Error('A one-page summary could not be filed')));
       }
       if (why !== undefined) observing.set(mail.ref, why);
+      if (mail.receivedAt !== undefined) received.set(mail.ref, mail.receivedAt);
       beginnings.set(mail.ref, {
         identity: mailIdentity(mail.sender, mail.meta),
         ...(vetted === undefined ? {} : { inbound: { route: vetted.decision.route, seller: vetted.decision.seller } }),
@@ -503,6 +506,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         mismatches.delete(mail.ref);
         observing.delete(mail.ref);
         beginnings.delete(mail.ref);
+        received.delete(mail.ref);
         vetting.delete(mail.ref);
       }
       if (why === undefined || why === 'context_ask') await flush();
@@ -602,5 +606,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     observing: (messageRef: string) => observing.get(messageRef),
     /** What `host.begin` is told about the sender of a message, while it is being handed over. */
     beginning: (messageRef: string) => beginnings.get(messageRef),
+    /** When a message reached the mailbox, while it is being handed over. */
+    receivedAt: (messageRef: string) => received.get(messageRef),
   };
 }

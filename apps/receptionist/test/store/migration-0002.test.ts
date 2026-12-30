@@ -162,10 +162,12 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0083',
       '0084',
       '0085',
+      '0091',
     ]);
     expect(await tables(store)).toEqual([
       'a2a_peers',
       'adapter_kv',
+      'address_ties',
       'assistant_picks',
       'audit_log',
       'booking_requests',
@@ -256,6 +258,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'memory_conversations_fts_data',
       'memory_conversations_fts_docsize',
       'memory_conversations_fts_idx',
+      'message_record',
       'messages',
       'meta',
       'note_deliveries',

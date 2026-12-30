@@ -22,6 +22,7 @@ import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts
 import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
+import { channelRecord } from '../outgoing/channel.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
 import { cardeaMaySend } from '../replies/review.js';
@@ -336,6 +337,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       // no longer counts (PANT-3807). Only the reference and a count are kept, never the text.
       const heardStore = scope.storage ? storeForScopeStorage(scope.storage) : undefined;
       if (heardStore) {
+        context.record = channelRecord(heardStore, context.salt, key);
         context.taken = (event) => {
           noteHeard(heardStore, key, event.thread.id, event.messageRef, new Date(clock.now())).catch((error) =>
             warn(error, 'a heard message could not be noted for Human Review'),

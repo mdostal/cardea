@@ -16,6 +16,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Words of a running meeting | `cardea.db` | what is being said in a meeting Cardea is in, written as it is said so that a crash loses nothing; moved into the transcript when it ends or at the next start, gone when the meeting or its contact is erased, and nothing after "stop recording" |
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
+| Record of messages | `cardea.db` | one row for every message heard and every one that left, on every channel: when, which way, which channel, and its words. Nothing is worded here after "stop recording", and the words go with `transcripts_days`; the day and the channel stay. Also which derived ids were given together (a caller's mail address, a booking), which only says "maybe the same person" |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |

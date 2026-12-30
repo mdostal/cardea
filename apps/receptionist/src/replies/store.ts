@@ -5,6 +5,8 @@
 import { randomUUID } from 'node:crypto';
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
+import { recordLeft } from '../outgoing/record.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import { threadQuarantined } from '../triage/quarantine.js';
 import { replyKind } from './trust.js';
@@ -304,13 +306,41 @@ export async function markHeldReplySent(
   automatic = false,
 ): Promise<StoredHeldReply> {
   const nowIso = now.toISOString();
-  await store.run(
-    "UPDATE held_replies SET state = 'sent', automatic=?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
-    [Number(automatic), sentText, nowIso, nowIso, id],
-  );
+  const salt = await ensureContactSalt(store);
+  await store.transaction(async (tx) => {
+    const { changes } = await tx.run(
+      "UPDATE held_replies SET state = 'sent', automatic=?, sent_text = ?, sent_at = ?, updated_at = ? WHERE id = ? AND state = 'sending'",
+      [Number(automatic), sentText, nowIso, nowIso, id],
+    );
+    if (changes > 0) await recordSentReply(tx, salt, id);
+  });
   const row = await getHeldReply(store, id);
   if (row === undefined) throw new Error(`held reply ${id} missing after mark sent`);
   return row;
+}
+
+/**
+ * A reply that went out, on the record as it was sent and not as it was drafted (s46-record). Its words are kept as
+ * those of its conversation are; a message Cardea started has no conversation, and its text is the operator's own.
+ */
+export async function recordSentReply(tx: Store, salt: string, id: string): Promise<void> {
+  const reply = await getHeldReply(tx, id);
+  if (reply?.sentAt == null) return;
+  const heard = await tx.all<{ kept: number }>(
+    "select words is not null as kept from message_record where session_id = ? and direction = 'heard'",
+    [reply.sessionId],
+  );
+  const kept = reply.sessionId.startsWith('dispatch:') || heard.some((row) => Number(row.kept) === 1);
+  await recordLeft(tx, salt, {
+    contactId: reply.contactId,
+    channelId: reply.channelId,
+    threadId: reply.threadId,
+    ref: reply.id,
+    sessionId: reply.sessionId,
+    purpose: 'reply',
+    at: reply.sentAt,
+    ...(kept && reply.sentText !== null ? { words: reply.sentText } : {}),
+  });
 }
 
 export async function releaseHeldReplyClaim(store: Store, id: string, now: Date = new Date()): Promise<void> {

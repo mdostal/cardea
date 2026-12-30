@@ -23,6 +23,7 @@ import type { ConversationEvent } from '../../../src/events/types.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
+import { channelRecord } from '../../../src/outgoing/channel.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -209,6 +210,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     timers: time.timers,
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     events: { bus, scopeId: slug, channelId },
+    record: channelRecord(store, TEXT_SALT, channelId),
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });
