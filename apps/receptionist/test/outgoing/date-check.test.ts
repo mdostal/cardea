@@ -1,7 +1,6 @@
 // s46-dates (PANT-4343): no message leaves with a date that does not fit what was said or the calendars. Real files of
 // a real install with two receptionists; the calendars are the reader the running service would put in.
 import { describe, expect, it } from 'vitest';
-import { createDateCheck } from '../../src/outgoing/date-check.js';
 import { type DiaryPart, type DiaryRead, serveDiary } from '../../src/outgoing/diary.js';
 import { createGate } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
@@ -128,11 +127,21 @@ describe('an agreed date', () => {
 
 describe('a date that cannot be right', () => {
   it.each([
-    ['outside the days they gave', 'I can do Tuesday 10 or Wednesday 11 March.', 'Friday 13 March works.', /outside the days/],
+    [
+      'outside the days they gave',
+      'I can do Tuesday 10 or Wednesday 11 March.',
+      'Friday 13 March works.',
+      /outside the days/,
+    ],
     ['a day they ruled out', 'Any day but not Thursday 12 March.', 'Thursday 12 March works.', /do(es)? not suit/],
     ['the weekday is not that of the date', 'When?', 'How about Friday 10 March?', /Friday 10 March/],
     ['already past', 'When?', 'How about today at 3 AM?', /already past/],
-    ['outside the hours they gave', 'Tuesday 10 March after 3 PM suits me.', 'Tuesday 10 March at 1 PM works.', /outside the hours/],
+    [
+      'outside the hours they gave',
+      'Tuesday 10 March after 3 PM suits me.',
+      'Tuesday 10 March at 1 PM works.',
+      /outside the hours/,
+    ],
   ])('%s', async (_name, theirs, ours, reason) => {
     const r = await rig();
     await r.heard(theirs);
@@ -195,7 +204,9 @@ describe('the calendars', () => {
   it('one that does not answer is named, and nothing with a date leaves', async () => {
     const r = await rig([FREE, { name: 'the calendar of sales (calendar.fake)' }]);
     await r.heard('When?');
-    expect(await r.why('How about Tuesday 10 March at 2 PM?')).toMatch(/the calendar of sales \(calendar\.fake\) could not be read/);
+    expect(await r.why('How about Tuesday 10 March at 2 PM?')).toMatch(
+      /the calendar of sales \(calendar\.fake\) could not be read/,
+    );
     expect(await r.why('Thank you, noted.')).toBe('it left');
   });
 
@@ -243,41 +254,39 @@ describe('what the reader is not sure of', () => {
 });
 
 describe('a waiting reply', () => {
-  const hold = async (r: Awaited<ReturnType<typeof rig>>, draftText: string) =>
-    (
-      await holdReply(r.store, {
-        sessionId: null,
-        channelId: 'channel.slack',
-        thread: 'D1',
-        inReplyTo: 'm1',
-        contactId: r.id,
-        draftText,
-        address: MAIL,
-        expireDays: 30,
-        now: r.time.now,
-      } as never)
-    ).id;
+  const hold = async (r: Awaited<ReturnType<typeof rig>>, draftText: string) => {
+    const held = await holdReply(r.store, {
+      sessionId: 's1',
+      channelId: 'channel.slack',
+      threadId: 'D1',
+      contactId: r.id,
+      draftText,
+      mailTo: MAIL,
+      expireDays: 7,
+      now: new Date(r.time.now),
+    });
+    if (!held.ok) throw new Error(held.reason);
+    return held.reply;
+  };
 
   it('shows what does not fit; a yes given with it in front of them sends, one for other words does not', async () => {
     const r = await rig();
     await r.heard('I can do Tuesday 10 March.');
-    const id = await hold(r, 'Friday 13 March works.');
-    const shown = await readShown(r.store, id, r.time.now);
-    expect(shown?.unread.join(' ')).toMatch(/outside the days/);
-    expect(shown?.seen).toBeDefined();
-    const go = { replyId: id, seenAt: undefined } as never;
-    expect(await r.why('Friday 13 March works.', go)).toMatch(/outside the days/);
-    expect(await r.why('Friday 13 March works.', { ...(go as object), seen: shown?.seen } as never)).toBe('it left');
+    const reply = await hold(r, 'Friday 13 March works.');
+    const shown = await readShown(r.store, reply, { now: r.time.now });
+    await claimHeldReplyForSend(r.store, reply.id);
+    expect(shown.unread.join(' ')).toMatch(/outside the days/);
+    expect(shown.seen).toBeDefined();
+    const go = { replyId: reply.id, seenAt: undefined };
+    expect(await r.why('Friday 13 March works.', go as never)).toMatch(/outside the days/);
+    expect(await r.why('Friday 13 March works.', { ...go, seen: shown.seen } as never)).toBe('it left');
   });
 
   it('with a calendar that does not answer there is nothing to say yes to', async () => {
     const r = await rig([{ name: 'the calendar of studio (calendar.fake)' }]);
     await r.heard('When?');
-    const shown = await readShown(r.store, await hold(r, 'Tuesday 10 March at 2 PM?'), r.time.now);
-    expect(shown?.unread.join(' ')).toMatch(/could not be read/);
-    expect(shown?.seen).toBeUndefined();
+    const shown = await readShown(r.store, await hold(r, 'Tuesday 10 March at 2 PM?'), { now: r.time.now });
+    expect(shown.unread.join(' ')).toMatch(/could not be read/);
+    expect(shown.seen).toBeUndefined();
   });
 });
-
-void claimHeldReplyForSend;
-void createDateCheck;
