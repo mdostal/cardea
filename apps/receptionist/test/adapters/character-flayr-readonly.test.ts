@@ -8,7 +8,7 @@ it('S9.13 reads only library data and approved images, without leaking the beare
   await apply();
   for (const req of requests) {
     expect(req.method).toBe('GET');
-    expect(req.path).toMatch(/^\/(api\/v2\/characters(\?status=all|\/two(\/bible|\/assets)?)|hero|smile)$/);
+    expect(req.path).toMatch(/^\/(api\/v2\/characters(\?status=all|\/two\/export)|hero|smile)$/);
     expect(req.headers).toEqual(req.path.startsWith('/api') ? { Authorization: `Bearer ${KEY}` } : {});
   }
 });

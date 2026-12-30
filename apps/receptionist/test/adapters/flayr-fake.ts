@@ -55,8 +55,14 @@ export function fakeFlayr(files: Record<string, Buffer> = {}) {
   const statuses: Record<string, number> = {};
   const routes: Record<string, unknown> = {
     [base + '?status=all']: { characters },
-    [base + '/two']: { character: characters[1] },
-    [base + '/two/bible']: { characterId: 'two', bible },
+    [base + '/two/export']: {
+      format: 'flayr.open-character',
+      formatVersion: 1,
+      character: characters[1],
+      bibleVersionId: 'ver_1',
+      bible,
+      assets,
+    },
     [base + '/two/assets']: { characterId: 'two', assets },
   };
   const serve = (url: URL, opts: https.RequestOptions, callback: (res: Readable) => void) => {
