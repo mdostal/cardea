@@ -282,11 +282,12 @@ export function mediaFor(
           if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
         }
         theirs = seen;
-        // Who is shown speaking, the captions and the sound together: with the recogniser at work the captions may be
-        // off, and a voice in the sound is somebody speaking also where the page does not show it (PANT-4301).
+        // Who is shown speaking, the captions and the sound together (PANT-4301): with the recogniser at work the
+        // captions may be off, and then a voice in the sound is somebody speaking too. With the captions on the page
+        // says who speaks; loud music that nobody says a word in is not a meeting it cannot hear.
         const heardNow = {
           captionsOn: captionsOn || ears.working(),
-          othersSpeaking: othersSpeaking || ears.voice(),
+          othersSpeaking: othersSpeaking || (!captionsOn && ears.voice()),
           othersCaptioned,
         };
         for (const cb of hearingListeners) cb(heardNow);

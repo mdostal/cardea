@@ -3,7 +3,9 @@
 // meeting in which nobody was heard. Scripted meetings on a clock of their own, invented names.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MeetingHearingSample } from '../../src/contracts/meeting.js';
+import { writeWaitingNotes } from '../../src/core/call-notes.js';
 import { MEETING_AUDIO_REJOIN_LINE, meetingBackLine } from '../../src/meetings/behaviour/lines.js';
+import { fakeLlm, notesAnswer } from '../calls/support.js';
 import { CHAT } from '../channels/harness.js';
 import { newProbe, textChannel } from '../channels/support.js';
 import { person } from '../operations/meetings-home.js';
@@ -279,6 +281,14 @@ describe('hearing nobody, over the whole service (PANT-4301)', () => {
     expect(gap?.why).toBe('not_heard');
     expect((gap?.to_ms ?? 0) - (gap?.from_ms ?? 0)).toBeGreaterThanOrEqual(55_000);
     expect((await m.call()).data.call.gaps).toEqual([expect.objectContaining({ why: 'not_heard' })]);
+    // And its notes say so, in times on the clock.
+    const summary = await m.home.withStore(async (_meetings, store) => {
+      const model = fakeLlm(notesAnswer({ summary: 'The example plan was discussed.', topics: [], actions: [] }));
+      await writeWaitingNotes(store, { model: async () => model, signal: new AbortController().signal });
+      const row = await store.get<{ result: string }>('select result from call_notes');
+      return (JSON.parse(row?.result ?? '{}') as { summary?: string }).summary;
+    });
+    expect(summary).toMatch(/Nothing heard from \d\d:\d\d to \d\d:\d\d\./);
   });
 
   it('running it: one line, out and in again, one call, and it goes on where it was', async () => {
