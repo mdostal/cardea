@@ -445,7 +445,7 @@ The first four gaps (route mounting, the binding lookup, raw-body access and the
 
 The core mounts adapter routes; the public module never sees adapters. An adapter declares static route templates on its descriptor and exposes handlers on its instance. The composition root (`apps/receptionist/src/core/main.ts`) reads the templates from the registry and hands the public listener a `mount` function built by `apps/receptionist/src/public/mount.ts`. The files under `src/public/` and `src/http/public.ts` import no store, registry, resolver, capability or adapter module; `test/boundary/public-imports.test.ts` holds that.
 
-**Templates.** `routes` on the descriptor is a list of at most eight templates: `{ kind: "http" | "ws", method: "GET" | "POST", pathSuffix, rawBody? }`. `pathSuffix` is 1 to 32 of `a-z`, `0-9` and `-`: no slash, no wildcard, no parameter. A `ws` template is always `GET`. `rawBody: true` is allowed only on an `http` `POST`. The registry refuses anything else when it is built and names the adapter.
+**Templates.** `routes` on the descriptor is a list of at most twelve templates: `{ kind: "http" | "ws", method: "GET" | "POST", pathSuffix, rawBody? }`. `pathSuffix` is 1 to 32 of `a-z`, `0-9` and `-`: no slash, no wildcard, no parameter. A `ws` template is always `GET`. `rawBody: true` is allowed only on an `http` `POST`. The registry refuses anything else when it is built and names the adapter.
 
 **Paths.** An adapter never chooses a path. The core mounts:
 

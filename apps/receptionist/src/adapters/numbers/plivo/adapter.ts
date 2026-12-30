@@ -106,9 +106,18 @@ async function reasonOf(response: Response, hide: readonly string[]): Promise<st
   return plain.trim().slice(0, 200) || undefined;
 }
 
+export interface DialLimits {
+  ringSeconds: number;
+  cutSeconds: number;
+  /** False where a machine is what is rung, as a meeting's bridge is. */
+  detectMachine?: boolean;
+}
+
 export type PlivoNumbers = NumbersAdapter & {
   /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does (PANT-3665). */
-  dial(from: string, to: string, answer: string, limits?: { ringSeconds: number; cutSeconds: number }): Promise<string>;
+  dial(from: string, to: string, answer: string, limits?: DialLimits): Promise<string>;
+  /** How many calls the whole account has up now, whoever placed or took them. */
+  liveCalls(): Promise<number>;
   /** Takes back a request to ring, by the id `dial` gave (PANT-4151). */
   cancel(request: string): Promise<void>;
   /** Ends one call. Plivo ends every call of the account when the id is missing, so only a whole id is sent. */
@@ -201,6 +210,11 @@ export function plivoNumbers(
       if (!address.startsWith('https://')) throw failed();
       await request(`Call/${wholeId(call)}/`, z.unknown(), { legs: 'aleg', aleg_url: address, aleg_method: 'POST' });
     },
+    // Retrieve all live calls: GET Call/?status=live gives `{ calls: [uuid, …] }` (docs read on 29 December 2026).
+    async liveCalls() {
+      const { calls } = await request('Call/?status=live', z.object({ calls: z.array(z.string()) }));
+      return calls.length;
+    },
     async dial(from, to, answer, limits) {
       if (!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
       const result = await request('Call/', z.object({ request_uuid: z.string().uuid() }), {
@@ -208,9 +222,9 @@ export function plivoNumbers(
         to,
         answer_url: answer,
         answer_method: 'POST',
-        machine_detection: 'true',
-        machine_detection_url: answer,
-        machine_detection_method: 'POST',
+        ...(limits?.detectMachine === false
+          ? {}
+          : { machine_detection: 'true', machine_detection_url: answer, machine_detection_method: 'POST' }),
         hangup_url: answer,
         hangup_method: 'POST',
         ...(limits && { ring_timeout: String(limits.ringSeconds), time_limit: String(limits.cutSeconds) }),

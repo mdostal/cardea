@@ -25,6 +25,7 @@ export function routing(own: Answers) {
  * and spoken by the tts adapter, and anything left to it fails, which the caller hears as the failure line.
  */
 const keyless: Speech = {
+  deaf: true,
   listen(_receive, fail) {
     queueMicrotask(fail);
     return { audio() {}, close() {} };
@@ -45,14 +46,24 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     settingsVersion: 1,
     settingsSchema,
     routes: [
-      ...['voice', 'menu', 'action', 'result', 'confirm', 'dial', 'outbound', 'screen', 'operator', 'ring'].map(
-        (pathSuffix) => ({
-          kind: 'http' as const,
-          method: 'POST' as const,
-          pathSuffix,
-          rawBody: true as const,
-        }),
-      ),
+      ...[
+        'voice',
+        'menu',
+        'action',
+        'result',
+        'confirm',
+        'dial',
+        'outbound',
+        'screen',
+        'operator',
+        'ring',
+        'meeting',
+      ].map((pathSuffix) => ({
+        kind: 'http' as const,
+        method: 'POST' as const,
+        pathSuffix,
+        rawBody: true as const,
+      })),
       { kind: 'ws', method: 'GET', pathSuffix: 'media' },
     ],
     secrets: [

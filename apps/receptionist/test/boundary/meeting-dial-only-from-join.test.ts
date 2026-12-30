@@ -1,5 +1,6 @@
-// J3.50: Cardea starts a phone call in one place, for one reason. The carrier request that creates a call
-// is in `meeting-dial.ts`; only `meeting.ts` can reach it, and only its `join` does.
+// J3.50: Cardea starts a phone call to a meeting in one place, for one reason. Each carrier's request is in its own
+// `meeting-dial.ts`; only that carrier's `meeting.ts` can reach it, and only the shared leg table's `join` uses it
+// (PANT-4256).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -9,9 +10,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
-const PHONE = ['adapters', 'channel', 'phone-twilio'];
-const DIALER = [...PHONE, 'meeting-dial.ts'].join(sep);
-const LEGS = [...PHONE, 'meeting.ts'].join(sep);
+const at = (...path: string[]) => ['adapters', 'channel', ...path].join(sep);
+const DIALER = at('phone-twilio', 'meeting-dial.ts');
+const DIALERS = [at('phone-plivo', 'meeting-dial.ts'), DIALER];
+const MEETINGS = [at('phone-plivo', 'meeting.ts'), at('phone-twilio', 'meeting.ts')];
+const LEGS = at('phone-meeting', 'legs.ts');
 
 /** The name of the function or constant a node is written in, the innermost first. */
 function namesAround(node: ts.Node): string[] {
@@ -41,7 +44,7 @@ function scan(src: string): DialScan {
     for (const ref of collectModuleReferences(source)) {
       if (!ref.specifier.startsWith('.')) continue;
       const target = relative(src, resolve(dirname(path), ref.specifier)).replace(/\.js$/, '.ts');
-      if (target === DIALER) found.importers.push(file);
+      if (DIALERS.includes(target)) found.importers.push(file);
     }
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -77,7 +80,7 @@ describe('outbound calls', () => {
   it('no other outbound call exists', () => {
     const { creates, importers, places } = scan(appSrc);
     expect(creates).toEqual([DIALER]);
-    expect(importers).toEqual([LEGS]);
+    expect(importers.sort()).toEqual(MEETINGS);
     expect(places).toHaveLength(1);
     expect(places[0]?.file).toBe(LEGS);
     expect(places[0]?.within).toContain('join');

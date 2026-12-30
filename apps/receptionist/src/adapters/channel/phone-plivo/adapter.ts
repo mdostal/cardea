@@ -8,6 +8,7 @@ import {
   type ForwardResult,
   type LiveChannelAdapter,
   type LiveConversation,
+  type MeetingJoiner,
   type MessageAfterForward,
   NEVER_SILENT_LINES,
   type NumberCheck,
@@ -33,6 +34,7 @@ import type { LiveKitPhone } from '../../voice-runtime/livekit/phone.js';
 import { plivoNumberCheck } from '../number-check.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { FORWARD_TEST_LINE, phoneContact, putThroughNow } from '../phone-twilio/handlers.js';
+import { type CallOwner, createCallOwners } from '../phone-twilio/owners.js';
 import { dialOperator, proceed, whisperPrompt } from '../phone-twilio/twiml.js';
 import {
   CONFIRM_SECONDS,
@@ -47,6 +49,7 @@ import type { Dialect, Verbs } from './dialect.js';
 import { adapterListening, hearsPhone, unheard } from './listening.js';
 import { heldMedia } from './live-media.js';
 import { mediaBridge, type Speech } from './media.js';
+import { createPlivoMeetings, PLIVO_MEETING_ROUTE, type PlivoMeetingConfig } from './meeting.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 import { createPutThrough, type PutThrough } from './ring.js';
 import { adapterSpeech, speaksOnPhone } from './voice.js';
@@ -65,7 +68,13 @@ export const settingsSchema = z.strictObject({
   maxConcurrentCalls: z.number().int().min(1).max(20).default(3),
 });
 export type Settings = z.infer<typeof settingsSchema>;
-export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime'> {
+export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime' | 'meetings'> {
+  /** What it needs to dial into a meeting (PANT-4256); without it this line joins none. */
+  dialsMeetings?: PlivoMeetingConfig;
+  /** Counts this line's calls for the account's limit; returns what stops counting them. */
+  countCalls?(legs: () => number): () => void;
+  /** A caller could not be put through, for the account had no call left to ring anybody with. */
+  noLine?(): void;
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
@@ -242,7 +251,7 @@ export async function speechOf(desk: Desk, contact?: ContactRef): Promise<Speech
  * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
  * with the speech failure line; its audio never goes to the channel's own listener instead.
  */
-async function hearingOf(desk: Desk, contact: ContactRef): Promise<Speech> {
+async function hearingOf(desk: Desk, contact: ContactRef | undefined): Promise<Speech> {
   const { wiring } = desk;
   const voice = await speechOf(desk, contact);
   let stt: SttAdapter | undefined;
@@ -480,7 +489,12 @@ function forwardedTo(call: Call): string | undefined {
 /** Readies the call for the message after phones nobody answered; its opening line, or undefined when it has none. */
 async function messageLine(call: Call): Promise<string | undefined> {
   call.settle((failedForward(call) as { result: ForwardResult }).result);
-  const line = await call.desk.wiring.openingLine('message_only', call.contact).catch(() => undefined);
+  // Nobody was rung: it does not say that somebody could not take the call, and the operator hears of it (PANT-4256).
+  const noLine = call.ringing?.noLine() === true;
+  if (noLine) call.owner.wiring.noLine?.();
+  const line = await call.desk.wiring
+    .openingLine('message_only', call.contact, ...(noLine ? (['no_line'] as const) : []))
+    .catch(() => undefined);
   call.mode = 'message_only';
   // Said once, as the call was answered; the recording goes on through what follows.
   delete call.announcement;
@@ -627,6 +641,13 @@ export function plivoChannel(
       return xml(
         `<GetDigits action="${hook('screen')}" method="POST" numDigits="1" retries="1"><Speak>Hello, I am an automated assistant. ${escapeXml(text)} Press 1 if you are interested, 2 if you have already booked, or 9 to opt out of future calls.</Speak></GetDigits><Hangup/>`,
       );
+    }
+    if (route === PLIVO_MEETING_ROUTE) {
+      if (dialect || !settings.numberE164 || international(params.get('From')) !== settings.numberE164) return refused;
+      // A settings change since the call was placed: the channel that placed it answers.
+      const placedBy = owners.of(params.get('CallUUID') ?? '') ?? owners.of(params.get('RequestUUID') ?? '');
+      if (placedBy !== undefined && placedBy !== meetingOwner) return placedBy.http(route, req);
+      return xml(await meetings.post(params));
     }
     if (route === 'operator') return operatorCall(req, params, base, hook);
     if (route === 'ring') {
@@ -1059,6 +1080,47 @@ export function plivoChannel(
     const speech = { ...(await hearingOf(desk, leg.contact)), greets: true };
     return { id, from: '', contact: leg.contact, desk, speech, greeting: leg.greeting };
   }
+  // --- meetings it dials into (PANT-4256) ---
+  const owners = wiring.owners ?? createCallOwners();
+  const meetingOwner: CallOwner = {
+    http: (_route, req) => Promise.resolve(http(req)),
+    async relay(socket, text) {
+      const frame = JSON.parse(text);
+      const taken = meetings.take(socket, frame.start.callId, frame.start.streamId, (ticket) =>
+        carriesTicket(frame.extra_headers, ticket),
+      );
+      if (!taken) socket.close(1008);
+    },
+  };
+  const meetings = createPlivoMeetings({
+    config: dialect ? undefined : wiring.dialsMeetings,
+    ownNumber: settings.numberE164,
+    wiring,
+    async speech() {
+      const [stt, tts] = await Promise.all([wiring.stt?.(), wiring.tts?.()]);
+      if (speech.deaf && (stt === undefined || tts === undefined || !speaksOnPhone(tts))) return undefined;
+      if (stt !== undefined && !hearsPhone(stt)) return undefined;
+      return hearingOf(self, undefined);
+    },
+    async addresses() {
+      const base = (await wiring.publicBaseUrl().catch(() => undefined))?.replace(/\/+$/, '');
+      const routeId = await wiring.dialsMeetings?.routeId();
+      if (!base?.startsWith('https://') || routeId === undefined) return undefined;
+      return {
+        hook: base + publicRoutePath('http', routeId, PLIVO_MEETING_ROUTE),
+        stream: base.replace(/^https:/, 'wss:') + publicRoutePath('ws', routeId, 'media'),
+      };
+    },
+    refusing: () => self.draining,
+    changed: () => {},
+    claim: (key) => owners.claim(key, meetingOwner),
+    release: (key) => owners.release(key, meetingOwner),
+  });
+  const uncount = wiring.countCalls?.(
+    () =>
+      [...calls.values()].reduce((sum, one) => sum + 1 + (one.ringing?.legs() ?? (one.dialled ? 1 : 0)), 0) +
+      meetings.active(),
+  );
   const media = (socket: PublicSocket) => {
     const timer = setTimeout(() => socket.close(1008), 5000);
     socket.onClose(() => clearTimeout(timer));
@@ -1066,7 +1128,15 @@ export function plivoChannel(
       clearTimeout(timer);
       try {
         const frame = JSON.parse(text);
-        const call = calls.get(frame.start?.callId);
+        const callId = frame.start?.callId;
+        const call = calls.get(callId);
+        if (!dialect && call === undefined && frame.event === 'start' && typeof frame.start.streamId === 'string') {
+          const placedBy = owners.of(String(callId));
+          if (placedBy !== undefined) {
+            void placedBy.relay(socket, text, () => {}).catch(() => socket.close(1011));
+            return;
+          }
+        }
         if (
           frame.event !== 'start' ||
           !call ||
@@ -1126,14 +1196,30 @@ export function plivoChannel(
       })
       .catch(() => socket.close(1011));
   };
+  const endCalls = () =>
+    Promise.all(
+      [...calls.values()].map((c) => {
+        if (c.ringing?.stop()) return c.finish(tookIt(c));
+        c.socket?.close(1001);
+        return c.finish({ by: 'caller_hung_up' });
+      }),
+    );
+  /** A settings change builds the next channel: calls end as ever, a meeting it is in goes on to its own end. */
+  const letGo = async () => {
+    self.draining = true;
+    await endCalls();
+    await meetings.settled();
+  };
   const channel: LiveChannelAdapter &
+    Partial<MeetingJoiner> &
     RoutedAdapterInstance & {
       forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
       activeCalls(): number;
       refuse(): void;
       stop(): Promise<void>;
     } = {
-    traits: { kind: 'live', features: ['audio', 'dtmf'] },
+    traits: { kind: 'live', features: dialect ? ['audio', 'dtmf'] : ['audio', 'dtmf', 'can_join_meeting'] },
+    ...(dialect ? {} : meetings.joiner),
     routeHandlers: {
       http: dialect
         ? { voice: http, action: http, confirm: http, accept: http, result: http }
@@ -1148,31 +1234,28 @@ export function plivoChannel(
             screen: http,
             operator: http,
             ring: http,
+            [PLIVO_MEETING_ROUTE]: http,
           },
       ws: { media: signedMedia },
     },
-    activeCalls: () => calls.size,
+    activeCalls: () => calls.size + meetings.active(),
     refuse() {
       self.draining = true;
     },
     async stop() {
       self.draining = true;
-      await Promise.all(
-        [...calls.values()].map((c) => {
-          if (c.ringing?.stop()) return c.finish(tookIt(c));
-          c.socket?.close(1001);
-          return c.finish({ by: 'caller_hung_up' });
-        }),
-      );
+      await meetings.stop();
+      await endCalls();
     },
     async run(host, signal) {
       self.host = host;
       if (!signal.aborted)
         await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
-      await channel.stop();
+      await letGo();
     },
     async dispose() {
-      await channel.stop();
+      await letGo();
+      uncount?.();
       await wiring.close?.();
     },
     async forwardNow(session, targetId, opts) {

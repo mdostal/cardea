@@ -10,7 +10,7 @@ import {
 import { CHANNEL, routedDescriptor } from './support.js';
 
 const hook = { kind: 'http', method: 'POST', pathSuffix: 'voice', rawBody: true } as const;
-const twelve = Array.from({ length: 12 }, (_, n) => ({ kind: 'http', method: 'GET', pathSuffix: `s${n}` }));
+const thirteen = Array.from({ length: 13 }, (_, n) => ({ kind: 'http', method: 'GET', pathSuffix: `s${n}` }));
 
 const REFUSED: [string, unknown][] = [
   ['a wildcard', [{ ...hook, pathSuffix: '*' }]],
@@ -23,7 +23,7 @@ const REFUSED: [string, unknown][] = [
   ['a suffix of 33 characters', [{ ...hook, pathSuffix: 'a'.repeat(33) }]],
   ['a dot', [{ ...hook, pathSuffix: '..' }]],
   ['a percent escape', [{ ...hook, pathSuffix: 'voice%2f' }]],
-  ['twelve templates', twelve],
+  ['thirteen templates', thirteen],
   ['rawBody on a GET', [{ kind: 'http', method: 'GET', pathSuffix: 'status', rawBody: true }]],
   ['rawBody on a ws template', [{ kind: 'ws', method: 'GET', pathSuffix: 'relay', rawBody: true }]],
   ['a ws template that is not GET', [{ kind: 'ws', method: 'POST', pathSuffix: 'relay' }]],
@@ -37,7 +37,7 @@ const REFUSED: [string, unknown][] = [
 const ACCEPTED: [string, unknown][] = [
   ['one raw-body webhook', [hook]],
   ['no template', []],
-  ['eleven templates', twelve.slice(0, 11)],
+  ['twelve templates', thirteen.slice(0, 12)],
   ['a suffix of 32 characters', [{ ...hook, pathSuffix: 'a'.repeat(32) }]],
   ['digits and hyphens', [{ kind: 'http', method: 'GET', pathSuffix: 'status-2' }]],
   ['a socket', [{ kind: 'ws', method: 'GET', pathSuffix: 'relay' }]],
@@ -53,7 +53,7 @@ const ACCEPTED: [string, unknown][] = [
 
 describe('S1.70 route grammar', () => {
   it('grammar table', () => {
-    expect(MAX_ROUTE_TEMPLATES).toBe(11);
+    expect(MAX_ROUTE_TEMPLATES).toBe(12);
     for (const [what, routes] of REFUSED) {
       expect(routesViolation(routes), what).toEqual(expect.any(String));
       // The registry refuses the same value, naming the adapter.
