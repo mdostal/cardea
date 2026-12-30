@@ -358,7 +358,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
         ...(kind === 'first'
           ? { state: 'drafted' as const, draftedAt: at }
           : { followUpsMade: item.followUpsMade + 1 }),
-        thread: result.thread,
+        // A mail that Cardea keeps has no thread yet; it gets one when it is written or sent.
+        thread: result.thread === '' ? item.thread : result.thread,
         replyId: result.replyId,
         autonomy: allowed.mode,
         send: allowed.send,
@@ -368,12 +369,13 @@ export function createDispatchEngine(deps: DispatchDeps) {
     );
     await release();
     // The thread is Cardea's from the first message on: the replies are answered by this receptionist.
-    await setThreadOwner(store, {
-      connection: dispatch.connection,
-      thread: result.thread,
-      owner: 'cardea',
-      by: 'dispatch',
-    });
+    if (result.thread !== '')
+      await setThreadOwner(store, {
+        connection: dispatch.connection,
+        thread: result.thread,
+        owner: 'cardea',
+        by: 'dispatch',
+      });
     const prepared = await reload(item);
     await recordOutcomeRow(store, {
       item: prepared,

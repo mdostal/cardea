@@ -37,4 +37,5 @@ export const openGate: ChannelGate = {
     return deliver(permitFor(thread, text, addresses.length === 0 ? undefined : addresses));
   },
   draft: async ({ thread, text }, write) => ({ value: await write(permitFor(thread, text)) }),
+  onTop: async () => undefined,
 };

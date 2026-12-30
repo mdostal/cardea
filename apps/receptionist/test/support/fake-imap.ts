@@ -4,6 +4,7 @@ import { gmailChannel, type MailboxContext } from '../../src/adapters/channel/gm
 import { imapApi } from '../../src/adapters/channel/imap/api.js';
 import { ImapSettings } from '../../src/adapters/channel/imap/descriptor.js';
 import { fakeGmail, intervals } from './fake-gmail.js';
+import { mailboxStub } from './mailbox.js';
 import { openGate } from './permits.js';
 
 export const config = ImapSettings.parse({
@@ -98,12 +99,12 @@ export function fakeImap(overrides: Partial<MailboxContext> = {}) {
     onError(e) {
       throw e;
     },
-    mailbox: {
+    mailbox: mailboxStub({
       async hold() {
         return 'held';
       },
       async finish() {},
-    },
+    }),
     ...overrides,
   };
   const channel = gmailChannel({ ...api, wait: time.wait }, storage, config, ctx);

@@ -59,6 +59,8 @@ export function fakeGmail() {
     sent: [] as string[],
     /** The bytes each went out as (s46-gate). */
     sentRaw: [] as string[],
+    /** The mails sent without a draft in the mailbox (s46-approve). */
+    posted: [] as { raw: string; threadId?: string | undefined }[],
     /** What the operator changed in the draft in Gmail before it was approved. */
     edited: undefined as Edits | undefined,
     exists: true,
@@ -74,6 +76,11 @@ export function fakeGmail() {
         return Response.json({ access_token: 'example-access', expires_in: 3600 });
       fake.queries.push(url);
       const path = url.pathname.split('/me/')[1];
+      if (init?.method === 'DELETE') {
+        fake.writes.push(`delete ${path}`);
+        fake.exists = false;
+        return new Response(null, { status: 204 });
+      }
       if (init?.method === 'POST') {
         fake.writes.push(path ?? '');
         if (path === 'drafts/send') {
@@ -83,6 +90,11 @@ export function fakeGmail() {
           fake.sent.push(id);
           fake.exists = false;
           return Response.json({ id: 's' + fake.sent.length, threadId: 'thread1' });
+        }
+        if (path === 'messages/send') {
+          const { raw, threadId } = JSON.parse(String(init.body)) as { raw: string; threadId?: string };
+          fake.posted.push({ raw: Buffer.from(raw, 'base64url').toString(), threadId });
+          return Response.json({ id: `p${fake.posted.length}`, threadId: threadId ?? 'tnew1' });
         }
         if (path !== 'drafts') throw new Error('Unexpected write');
         if (fake.failWrite) return new Response('outside error', { status: 503 });
@@ -118,7 +130,7 @@ export function fakeGmail() {
             return Response.json({
               id: 'd1',
               message: {
-                id: 'dm1',
+                id: fake.edited ? 'dm9' : 'dm1',
                 raw: Buffer.from(fake.edited?.text ?? fake.drafts[0]?.raw ?? '').toString('base64url'),
               },
             });
@@ -127,7 +139,7 @@ export function fakeGmail() {
                 id: 'd1',
                 message: draftMessage(fake.drafts[0]?.raw ?? '', fake.edited, fake.drafts[0]?.threadId),
               })
-            : Response.json({ id: 'd1' });
+            : Response.json({ id: 'd1', message: { id: fake.edited ? 'dm9' : 'dm1' } });
         default: {
           const other = path?.startsWith('threads/') ? fake.threads[path.slice('threads/'.length)] : undefined;
           if (other) return Response.json({ messages: other });
@@ -162,7 +174,8 @@ function draftMessage(raw: string, edited?: Edits, threadId?: string): Message {
   const text = edited?.text ?? Buffer.from(body, 'base64').toString();
   const plain = { mimeType: 'text/plain', body: { data: Buffer.from(text).toString('base64url') } };
   return {
-    id: 'dm1',
+    // Gmail gives an edited draft another message id.
+    id: edited ? 'dm9' : 'dm1',
     threadId: threadId ?? 'tnew1',
     labelIds: ['DRAFT'],
     payload: edited?.attachment

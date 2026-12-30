@@ -66,6 +66,19 @@ export type ChannelOutgoing = Outgoing extends infer One
     : never
   : never;
 
+/** A draft somebody sends by hand later. With `replyId` it is a held one a person said yes to, having `seen` that much. */
+export type DraftOutgoing = OutgoingLine & { readonly replyId?: string; readonly seen?: string };
+
+/** Written; or not, and `note` says what is already out without an answer. */
+export type Drafted<T> = { value: T; note?: undefined } | { value?: undefined; note: string };
+
+/** A held reply whose draft lies in a mailbox, and the mark its yes came with. */
+export interface HeldDraft {
+  readonly to: OutgoingTo;
+  readonly replyId: string;
+  readonly seen?: string | undefined;
+}
+
 export interface OutgoingGate {
   /**
    * Sends one message through `deliver`, which gets the permit. Throws `StoppedError` when the check stopped it,
@@ -73,19 +86,19 @@ export interface OutgoingGate {
    */
   send<T>(message: Outgoing, deliver: (permit: SendPermit) => Promise<T>): Promise<T>;
   /**
-   * For a draft a person sends by hand later: written only when the record can be read. `note` says what already is
-   * out without an answer.
+   * For a draft a person sends by hand later: written only when the record can be read and nothing of ours is out
+   * without an answer. One that a person said yes to is judged like a send, and stopped with `StoppedError`.
    */
-  draft<T>(message: OutgoingLine, write: (permit: SendPermit) => Promise<T>): Promise<{ value: T; note?: string }>;
+  draft<T>(message: DraftOutgoing, write: (permit: SendPermit) => Promise<T>): Promise<Drafted<T>>;
+  /** What of ours is out to these people now that the draft's yes did not name, in words; undefined for nothing. */
+  onTop(draft: HeldDraft): Promise<string | undefined>;
 }
 
 /** The same gate for one channel. */
 export interface ChannelGate {
   send<T>(message: ChannelOutgoing, deliver: (permit: SendPermit) => Promise<T>): Promise<T>;
-  draft<T>(
-    message: Omit<OutgoingLine, 'channelId'>,
-    write: (permit: SendPermit) => Promise<T>,
-  ): Promise<{ value: T; note?: string }>;
+  draft<T>(message: Omit<DraftOutgoing, 'channelId'>, write: (permit: SendPermit) => Promise<T>): Promise<Drafted<T>>;
+  onTop(draft: HeldDraft): Promise<string | undefined>;
 }
 
 /** The fixed lines that belong to the answer of one message, beside its reply. */

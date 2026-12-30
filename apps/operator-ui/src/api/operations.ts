@@ -1229,6 +1229,8 @@ export interface HeldReplyRow {
   stop_reason?: string | null;
   /** The service never said whether it went out; it counts as sent. */
   send_unknown?: boolean;
+  /** A mail draft that is not in the mailbox: edited, dropped and approved here. */
+  kept_here?: boolean;
 }
 
 /** A message or call whose end nobody knows (s46-gate). */
@@ -2579,6 +2581,14 @@ export interface Operations {
       conversation: HeldReplyConversationLine[];
       /** What they wrote after the reply was written, on any channel, newest first. */
       newer?: { channel: string; at: string }[];
+      /** Our own messages to them, on any channel, that have no answer yet; the words are under `untrusted`. */
+      out?: { channel: string; at: string; other_receptionist: boolean; text?: null }[];
+      /** What could not be read, a sentence each. */
+      unread?: string[];
+      /** Who a mail draft kept in Cardea goes to; the values are under `untrusted`. */
+      mail?: { to?: null; subject?: null } | null;
+      /** What approving does; absent from an older service. */
+      yes?: 'sends' | 'writes' | 'in_human_review' | 'by_hand' | null;
       /** Handed to `replies.approve`: the person has seen all of it. */
       seen?: string | null;
     };

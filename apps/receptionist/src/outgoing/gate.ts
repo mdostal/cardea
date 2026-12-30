@@ -10,7 +10,6 @@
 // `answer` (the reply to a message just heard) goes once for each part of it. `operator` (they type it themselves) is
 // never stopped. Both read the receptionist's own file only. Booking, moving and cancelling (`calendar.ts`) is never stopped and is only written down.
 // A message to the operator alone is none of this: notices, the daily brief, their own phones do not come here.
-import { createHmac } from 'node:crypto';
 import { type SendPermit, SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -18,7 +17,6 @@ import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { installOf, UNREADABLE, withInstallFiles } from './files.js';
 import {
   type ChannelGate,
-  FIXED_PARTS,
   idsOf,
   type Outgoing,
   type OutgoingGate,
@@ -26,10 +24,11 @@ import {
   replyPart,
   surelyNotSent,
 } from './message.js';
-import { type Basis, basisOf, newerThan } from './newer.js';
+import { type Basis, basisOf, type HeldFor, newerThan, readMark } from './newer.js';
+import { answerId, type OutMessage, saidBetween, together } from './out.js';
 import { mintPermit } from './permit.js';
 import { type InstallFile, type Person, personOf } from './person.js';
-import { type Purpose, RECORD_COLUMNS, type RecordRow, recordLeft, threadKey } from './record.js';
+import { recordLeft, threadKey } from './record.js';
 import type { OutgoingSend } from './sends.js';
 
 /** How long the answer in a running conversation waits for another send to the same person. */
@@ -39,6 +38,7 @@ const LOOK_AGAIN_MS = 250;
 export const gateOf = (gate: OutgoingGate, channelId: string): ChannelGate => ({
   send: (message, deliver) => gate.send({ ...message, channelId }, deliver),
   draft: (message, write) => gate.draft({ ...message, channelId }, write),
+  onTop: (reply) => gate.onTop(reply),
 });
 
 export interface GateDeps {
@@ -61,12 +61,11 @@ const UNSAID = 'Not sent: it does not say up to where the conversation was read.
 const TAKEN = 'Not sent: another message to this person is being sent at this moment. Try again in a minute.';
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-interface Known {
-  /** Our last one without an answer. */
-  readonly open: { ref: string; channelId: string; at: string; other: boolean } | undefined;
-  /** When they were last heard, and by whom: another value later means they wrote in between. */
-  readonly heard: string;
-}
+/** A call has no reply that could be approved; everything else can be let go by a yes given with this shown. */
+const stays = (purpose: Outgoing['purpose']) =>
+  purpose === 'call'
+    ? 'It stays here until they answer.'
+    : 'It stays here until they answer, or until you look at what is out and approve this there (Waiting replies, or cardea replies show).';
 
 export function createGate(store: ReceptionistStore, deps: GateDeps = {}): OutgoingGate {
   const now = deps.now ?? Date.now;
@@ -81,78 +80,10 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
   const withFiles = <T>(read: (files: InstallFile[]) => Promise<T>) => withInstallFiles(store, read, warn);
   const own: InstallFile = { receptionistId: store.receptionistId, db: store };
 
-  const answerId = (message: Pick<Outgoing, 'channelId' | 'thread'>, ref: string, part: string) =>
-    `ans_${createHmac('sha256', salt())
-      .update(JSON.stringify([store.receptionistId, message.channelId, message.thread, ref, part]), 'utf8')
-      .digest('hex')
-      .slice(0, 24)}`;
+  const between = (files: InstallFile[], person: Person, skip: readonly string[]) =>
+    saidBetween(files, install().outgoing, store.receptionistId, person.maybe, new Set(skip));
 
-  /** What was last said between us and one person, over every receptionist and channel. */
-  async function between(
-    files: InstallFile[],
-    person: Person,
-    message: Pick<Outgoing, 'channelId' | 'thread' | 'answers'>,
-    sendId: string,
-    partsLeft = 0,
-  ): Promise<Known> {
-    const people = JSON.stringify([...person.maybe]);
-    let heard: { at: string; key: string } | undefined;
-    let ours: Known['open'];
-    // The fixed lines of the message this one answers belong to it, and so do the parts of this very reply that left
-    // before its rest was held: they are not "on top of" anything.
-    const { answers, channelId, thread } = message;
-    const together = new Set(
-      answers === undefined
-        ? []
-        : [...FIXED_PARTS, ...Array.from({ length: partsLeft }, (_, n) => replyPart(n))].map((part) =>
-            answerId({ channelId, thread }, answers.ref, part),
-          ),
-    );
-    const seen = new Set<string>();
-    for (const { receptionistId, db } of files) {
-      const rows = await db.all<RecordRow>(
-        `select ${RECORD_COLUMNS} from message_record where contact_id in (select value from json_each(?))
-           order by at desc, seq desc limit 200`,
-        [people],
-      );
-      for (const row of rows) if (row.direction === 'left') seen.add(row.ref);
-      const lastHeard = rows.find((row) => row.direction === 'heard');
-      if (lastHeard && (heard === undefined || lastHeard.at > heard.at))
-        heard = { at: lastHeard.at, key: `${receptionistId}:${lastHeard.seq}` };
-      const left = rows.find(
-        (row) => row.direction === 'left' && row.purpose !== 'calendar' && !together.has(row.ref) && row.ref !== sendId,
-      );
-      // Within one file the order of writing decides; it also holds for two within one millisecond.
-      if (
-        left &&
-        !(lastHeard && lastHeard.at === left.at && lastHeard.seq > left.seq) &&
-        (ours === undefined || left.at > ours.at)
-      )
-        ours = {
-          ref: left.ref,
-          channelId: left.channelId,
-          at: left.at,
-          other: receptionistId !== store.receptionistId,
-        };
-    }
-    // Handed over and not on any record yet: a crash, or another process.
-    for (const send of await install().outgoing.leftTo([...person.maybe])) {
-      if (send.sendId === sendId || seen.has(send.messageRef) || together.has(send.sendId)) continue;
-      if (ours === undefined || send.at > ours.at)
-        ours = {
-          ref: send.messageRef,
-          channelId: send.channelId,
-          at: send.at,
-          other: send.receptionistId !== store.receptionistId,
-        };
-    }
-    return {
-      open: ours !== undefined && (heard === undefined || ours.at >= heard.at) ? ours : undefined,
-      heard: heard?.key ?? '',
-    };
-  }
-
-  const onTopOf = ({ ref, channelId, at, other }: NonNullable<Known['open']>): string =>
+  const onTopOf = ({ ref, channelId, at, other }: OutMessage): string =>
     other
       ? `another of your assistants wrote to this person on ${channelId} on ${DAY.format(new Date(at))}, and there is no answer yet`
       : `our message ${ref} on ${channelId} of ${DAY.format(new Date(at))} has no answer yet`;
@@ -175,11 +106,15 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
         : await basisOf(store, salt(), message.replyId);
     if (basis === undefined) throw new StoppedError(UNSAID);
     return withFiles(async (files) => {
+      // Only a person's yes names what it was given on top of; what a setting sends has none, whatever it carries.
+      const seen = await readMark(files, salt(), basis.held, message.automatic ? undefined : message.seen);
+      const skip = [...together(salt(), store.receptionistId, message, basis.partsLeft), sendId];
       const heard: string[] = [];
       for (const person of persons) {
-        const known = await between(files, person, message, sendId, basis.partsLeft);
-        if (known.open) throw new StoppedError(`Not sent: ${onTopOf(known.open)}. It stays here until they answer.`);
-        const [newer] = await newerThan(files, store.receptionistId, salt(), person.maybe, basis, message.seen);
+        const known = await between(files, person, skip);
+        const [newer] = await newerThan(files, store.receptionistId, person.maybe, basis, seen);
+        const out = known.open.find((one) => !seen.has(one));
+        if (out) throw new StoppedError(`Not sent: ${onTopOf(out)}. ${stays(message.purpose)}`);
         if (newer !== undefined)
           throw new StoppedError(
             `Not sent: a new message came in from this person on ${newer.channelId} on ${DAY.format(new Date(newer.at))}, after this was written. ${readIt(message.purpose)}`,
@@ -189,6 +124,23 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
       return heard.join('\n');
     });
   }
+
+  /** The newest of ours without an answer that `mark` does not name, in words. */
+  const outTo = (
+    persons: Person[],
+    skip: readonly string[],
+    say: (out: OutMessage) => string,
+    held?: HeldFor,
+    mark?: string,
+  ): Promise<string | undefined> =>
+    withFiles(async (files) => {
+      const seen = await readMark(files, salt(), held, mark);
+      for (const person of persons) {
+        const out = (await between(files, person, skip)).open.find((one) => !seen.has(one));
+        if (out) return say(out);
+      }
+      return undefined;
+    });
 
   async function heardIt(message: Outgoing): Promise<boolean> {
     if (message.answers === undefined) return false;
@@ -240,7 +192,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     const { ids, persons } = await people(message.to, !checked);
     const sendId =
       purpose === 'answer' && message.answers !== undefined
-        ? answerId(message, message.answers.ref, message.answers.part ?? replyPart(0))
+        ? answerId(salt(), store.receptionistId, message, message.answers.ref, message.answers.part ?? replyPart(0))
         : `snd_${newOpaqueId()}`;
     const claim = () =>
       outgoing.claim(
@@ -314,24 +266,19 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     send,
     async draft(message, write) {
       const { persons } = await people(message.to);
-      const open = await withFiles(async (files) => {
-        for (const person of persons) {
-          const known = await between(files, person, message, '');
-          if (known.open) return known.open;
-        }
-        return undefined;
-      });
-      const value = await write(
-        mintPermit({
-          thread: message.thread,
-          text: message.text,
-          hand: async () => {},
-        }),
-      );
-      return {
-        value,
-        ...(open === undefined ? {} : { note: `As things stand Cardea will not send this: ${onTopOf(open)}.` }),
-      };
+      let note: string | undefined;
+      if (message.replyId === undefined) {
+        const skip = together(salt(), store.receptionistId, message);
+        note = await outTo(persons, skip, (out) => `As things stand Cardea will not send this: ${onTopOf(out)}.`);
+      } else await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '');
+      if (note !== undefined) return { note };
+      const { thread, text } = message;
+      return { value: await write(mintPermit({ thread, text, hand: async () => {} })) };
+    },
+    async onTop({ to, replyId, seen: mark }) {
+      const { persons } = await people(to);
+      const basis = await basisOf(store, salt(), replyId);
+      return outTo(persons, [], onTopOf, basis?.held, mark);
     },
   };
 }

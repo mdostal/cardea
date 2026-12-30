@@ -3,8 +3,12 @@
 // They say that they have with the mark `replies.show` gives, which names the last row of every record at that moment.
 // The mark is signed with the install's own key for that one reply and that person, with every account that was known as
 // theirs: a changed number, a mark of another reply, or one from before an account was linked says nothing.
+//
+// The same mark names what of ours was out then (s46-approve): a message of ours the approver was shown may be written
+// on top of, any later one may not.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
+import type { OutMessage } from './out.js';
 import { type InstallFile, personOf } from './person.js';
 import { threadKey } from './record.js';
 
@@ -64,60 +68,90 @@ export async function basisOf(store: Store, salt: string, replyId: string): Prom
 const keyOf = (salt: string, receptionistId: string) =>
   createHmac('sha256', salt).update(`seen:${receptionistId}`, 'utf8').digest('hex').slice(0, 12);
 
-async function signature(files: readonly InstallFile[], salt: string, held: HeldFor, rows: string): Promise<string> {
-  const { maybe } = await personOf(files, salt, [held.contactId]);
-  return createHmac('sha256', salt)
-    .update(JSON.stringify(['seen', held.replyId, held.contactId, [...maybe].sort(), rows]), 'utf8')
-    .digest('hex');
-}
+/** A send no record has yet is named by itself; the rest by the number of the row. */
+const sendKey = (salt: string, sendId: string) =>
+  createHmac('sha256', salt).update(`sent:${sendId}`, 'utf8').digest('hex').slice(0, 12);
 
-/** The mark for everything on record now, for whoever approves this one reply. */
-export async function seenMark(files: readonly InstallFile[], salt: string, held: HeldFor): Promise<string> {
+const signature = (salt: string, held: HeldFor, people: ReadonlySet<string>, rows: string): string =>
+  createHmac('sha256', salt)
+    .update(JSON.stringify(['seen', held.replyId, held.contactId, [...people].sort(), rows]), 'utf8')
+    .digest('hex');
+
+/**
+ * The mark for everything on record now, for whoever approves this one reply. `sends` are those shown with it that no
+ * record has.
+ */
+export async function seenMark(
+  files: readonly InstallFile[],
+  salt: string,
+  held: HeldFor,
+  sends: readonly string[] = [],
+): Promise<string> {
   const parts: string[] = [];
   for (const { receptionistId, db } of files) {
     const row = await db.get<{ seq: number }>('select coalesce(max(seq), 0) as seq from message_record');
     parts.push(`${keyOf(salt, receptionistId)}-${Number(row?.seq ?? 0)}`);
   }
+  parts.push(...sends.map((sendId) => `${sendKey(salt, sendId)}-1`));
   const rows = parts.join('.');
-  return `${rows}_${await signature(files, salt, held, rows)}`;
+  const { maybe } = await personOf(files, salt, [held.contactId]);
+  return `${rows}_${signature(salt, held, maybe, rows)}`;
 }
 
 export const SEEN_MARK = /^[0-9a-f]{12}-\d{1,15}(\.[0-9a-f]{12}-\d{1,15})*_[0-9a-f]{64}$/;
 
-/** The rows a mark names; none for one this install did not give for this reply and this person. */
-async function rowsSeen(
+/** What a mark says was seen: up to which row of each record, of whom, and which sends that no record has. */
+export interface Seen {
+  row(receptionistId: string): number;
+  has(out: OutMessage): boolean;
+  readonly people: ReadonlySet<string>;
+}
+const NOTHING_SEEN: Seen = { row: () => 0, has: () => false, people: new Set() };
+
+/** What a mark names; nothing for one this install did not give for this reply and this person. */
+export async function readMark(
   files: readonly InstallFile[],
   salt: string,
   held: HeldFor | undefined,
   mark: string | undefined,
-): Promise<Map<string, string>> {
-  if (held === undefined || mark === undefined || !SEEN_MARK.test(mark)) return new Map();
+): Promise<Seen> {
+  if (held === undefined || mark === undefined || !SEEN_MARK.test(mark)) return NOTHING_SEEN;
   const [rows, signed] = mark.split('_') as [string, string];
-  const own = await signature(files, salt, held, rows);
-  if (!timingSafeEqual(Buffer.from(signed, 'hex'), Buffer.from(own, 'hex'))) return new Map();
-  return new Map(rows.split('.').map((part) => part.split('-') as [string, string]));
+  const { maybe } = await personOf(files, salt, [held.contactId]);
+  const own = signature(salt, held, maybe, rows);
+  if (!timingSafeEqual(Buffer.from(signed, 'hex'), Buffer.from(own, 'hex'))) return NOTHING_SEEN;
+  const named = new Map(rows.split('.').map((part) => part.split('-') as [string, string]));
+  const row = (receptionistId: string) => Number(named.get(keyOf(salt, receptionistId)) ?? 0);
+  return {
+    row,
+    has: (out) =>
+      out.row === undefined
+        ? out.sendId !== undefined && named.has(sendKey(salt, out.sendId))
+        : maybe.has(out.row.contactId) && out.row.seq <= row(out.receptionistId),
+    people: maybe,
+  };
 }
 
 /** Everything heard from these ids after `basis` that `seen` does not name, newest first. */
 export async function newerThan(
   files: readonly InstallFile[],
   own: string,
-  salt: string,
   people: Iterable<string>,
   basis: Basis,
-  seen?: string,
+  seen: Seen = NOTHING_SEEN,
 ): Promise<NewerMessage[]> {
   const ids = JSON.stringify([...people]);
-  const marks = await rowsSeen(files, salt, basis.held, seen);
+  const shown = JSON.stringify([...seen.people]);
   const found: NewerMessage[] = [];
   for (const { receptionistId, db } of files) {
     const bySeq = receptionistId === own && basis.seq !== undefined;
     const rows = await db.all<{ channelId: string; at: string }>(
       `select channel_id as channelId, at from message_record
-        where contact_id in (select value from json_each(?)) and direction = 'heard' and seq > ?
+        where contact_id in (select value from json_each(?)) and direction = 'heard'
+          and not (seq <= ? and contact_id in (select value from json_each(?)))
           and ${bySeq ? 'seq > ?' : 'at > ?'}
         order by seq desc limit 20`,
-      [ids, Number(marks.get(keyOf(salt, receptionistId)) ?? 0), bySeq ? (basis.seq as number) : basis.at],
+      [ids, seen.row(receptionistId), shown, bySeq ? (basis.seq as number) : basis.at],
     );
     found.push(...rows.map((row) => ({ ...row, other: receptionistId !== own })));
   }

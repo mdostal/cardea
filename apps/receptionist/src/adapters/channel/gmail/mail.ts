@@ -192,7 +192,7 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
 
 export type Mail = NonNullable<ReturnType<typeof inspect>>['mail'];
 
-export function draft(mail: Mail, address: string, text: string) {
+export function draft(mail: Pick<Mail, 'sender' | 'subject' | 'parent' | 'thread'>, address: string, text: string) {
   const raw = [
     'From: ' + z.email().parse(address),
     'To: ' + mail.sender,

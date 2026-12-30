@@ -55,6 +55,7 @@ export async function tidyReply(tx: Store, salt: string, id: string): Promise<vo
     [id],
   );
   if (reply === undefined) return;
+  await tx.run('update held_replies set kept_mail = null, yes_seen = null where id = ?', [id]);
   if (Number(reply.raw) === 1) {
     const { answers } = reply;
     await tx.run('update held_replies set thread_id = ?, in_reply_to = ? where id = ?', [

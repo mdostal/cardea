@@ -5,6 +5,7 @@ import type { InboundEvent } from '../../../../src/contracts/index.js';
 import { heldReplySentFrom } from '../../../../src/replies/service.js';
 import { memoryThreadOwners } from '../../../../src/threads/owners.js';
 import { config, fakeImap } from '../../../support/fake-imap.js';
+import { mailboxStub } from '../../../support/mailbox.js';
 
 it('keeps credentials out of settings and enforces the polling bounds', () => {
   expect(imapDescriptor.wizardSteps?.[0]?.fields[0]).toMatchObject({ kind: 'secret', name: 'IMAP_PASSWORD' });
@@ -97,12 +98,12 @@ it('holds a signed draft by APPEND even at approval autonomy and reconciles oper
   const finish = vi.fn(async () => {});
   const { channel, post, appended, client } = fakeImap({
     autonomy: () => 'approve_before_send',
-    mailbox: {
+    mailbox: mailboxStub({
       async hold() {
         return 'held';
       },
       finish,
-    },
+    }),
   });
   post('Can we meet?');
   await channel.poll(async (e) => {

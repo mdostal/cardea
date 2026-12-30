@@ -89,10 +89,15 @@ export interface ChannelInstance {
    * the text that left. Throws, with nothing sent, when it may not go.
    */
   sendHeld?(heldId: string, how?: SendHow): Promise<{ text: string }>;
-  /** A held mail draft as the mailbox holds it now (PANT-3807). */
+  /**
+   * Writes a mail draft that Cardea kept into the mailbox, after a yes, on a connection that only drafts
+   * (s46-approve): the operator sends it there. Throws, with nothing written, when it may not go on top of what is out.
+   */
+  writeHeld?(heldId: string, how?: SendHow): Promise<void>;
+  /** A held mail draft as the mailbox holds it now (PANT-3807), or as Cardea keeps it. */
   heldDraft?(heldId: string): Promise<HeldDraftContent>;
   /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
-  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
+  sendApproved?(heldId: string, exact: HeldDraftContent, how?: SendHow): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -321,6 +326,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
           : { operatorReply: deps.operatorReply }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
         ...(account === undefined ? {} : { account }),
+        ...(deps.tell === undefined ? {} : { tell: deps.tell }),
         outbound: async (draft) => {
           if (deps.outbound === undefined) return false;
           return deps.outbound(draft, (refusal) => {

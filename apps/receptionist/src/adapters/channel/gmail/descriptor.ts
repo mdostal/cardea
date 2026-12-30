@@ -176,6 +176,8 @@ export function runMailbox(
     ...runner,
     /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
     sendHeld: mail.sendHeld,
+    /** Writes a draft Cardea kept into the mailbox, after a yes on a connection that only drafts (s46-approve). */
+    writeHeld: mail.writeHeld,
     /** The held draft as Gmail holds it, and its send once Human Review approved exactly that (PANT-3807). */
     heldDraft: mail.heldDraft,
     sendApproved: mail.sendApproved,

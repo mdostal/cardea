@@ -1,8 +1,9 @@
 // A mailbox owns its drafts. Give the adapter only the two transitions for its own channel.
 import type { HeldReplyDraft } from '../channels/text/runner.js';
-import { SendUnknownError } from '../contracts/outgoing.js';
+import { type KeptDraft, type KeptMail, SendUnknownError } from '../contracts/outgoing.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
+import { setThreadOwner } from '../threads/owners.js';
 import { reviewNeeded } from './review.js';
 import {
   claimHeldReplyForSend,
@@ -16,8 +17,63 @@ import { tidyReply } from './tidy.js';
 import { maySend } from './trust.js';
 
 export function mailboxReplies(store: Store, channelId: string, expireDays: number) {
+  /** A reply that started a thread is in it from now on: a dispatch finds its answers there, and it is Cardea's. */
+  const inThread = async (tx: Store, id: string, thread: string) => {
+    if (thread === '') return;
+    await tx.run('UPDATE held_replies SET thread_id=? WHERE channel_id=? AND id=?', [thread, channelId, id]);
+    const item = await tx.run("UPDATE dispatch_items SET thread=? WHERE reply_id=? AND coalesce(thread, '') <> ?", [
+      thread,
+      id,
+      thread,
+    ]);
+    if (item.changes > 0) await setThreadOwner(tx, { connection: channelId, thread, owner: 'cardea', by: 'dispatch' });
+  };
+  // One being sent counts as waiting too: `getHeldReply` says `held` for it.
+  const waiting = async (id: string) => {
+    const held = await getHeldReply(store, id);
+    return held?.channelId === channelId && held.state === 'held' ? held : undefined;
+  };
   return {
-    async hold(input: HeldReplyDraft) {
+    waits: async (id: string) => (await waiting(id)) !== undefined,
+    async kept(id: string): Promise<KeptDraft | undefined> {
+      const held = await waiting(id);
+      if (held?.keptMail == null) return undefined;
+      return {
+        mail: held.keptMail,
+        text: held.editedText ?? held.draftText,
+        thread: held.threadId,
+        session: held.sessionId,
+        contactId: held.contactId,
+      };
+    },
+    async keep(id: string, mail: KeptMail, reason: string) {
+      const { changes } = await store.run(
+        `UPDATE held_replies SET kept_mail=?, stop_reason=?, yes_seen=NULL, updated_at=?
+          WHERE channel_id=? AND id=? AND state='held'`,
+        [JSON.stringify(mail), reason, new Date().toISOString(), channelId, id],
+      );
+      return changes > 0;
+    },
+    placed: (id: string, thread: string, note: string, seen?: string) =>
+      store.transaction(async (tx) => {
+        await tx.run(
+          `UPDATE held_replies SET state='held', kept_mail=NULL, stop_reason=?, yes_seen=?, updated_at=?
+            WHERE channel_id=? AND id=? AND state IN ('held','sending')`,
+          [note, seen ?? null, new Date().toISOString(), channelId, id],
+        );
+        await inThread(tx, id, thread);
+      }),
+    started: (id: string, thread: string) => store.transaction((tx) => inThread(tx, id, thread)),
+    contact: async (id: string) => (await waiting(id))?.contactId,
+    yes: async (id: string) => (await waiting(id))?.yesSeen ?? undefined,
+    async remark(id: string, reason: string) {
+      await store.run("UPDATE held_replies SET stop_reason=? WHERE channel_id=? AND id=? AND state='held'", [
+        reason,
+        channelId,
+        id,
+      ]);
+    },
+    async hold(input: HeldReplyDraft & { kept?: KeptMail | undefined }) {
       const held = await holdReply(store, {
         channelId,
         sessionId: input.sessionId,
@@ -28,6 +84,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         expireDays,
         stopReason: input.stopped,
         keepWords: input.keep,
+        keptMail: input.kept,
       });
       if (!held.ok) {
         // A restart may follow the insert but precede the mailbox checkpoint.

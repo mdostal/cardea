@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { SEEN_MARK } from '../../outgoing/newer.js';
+import { YES_DOES } from '../../replies/service.js';
 import { HELD_REPLY_STATES, REVIEW_OUTCOMES, REVIEW_STATES, type StoredHeldReply } from '../../replies/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext, RepliesServices } from '../types.js';
@@ -43,6 +44,8 @@ const replyFields = {
   // s46-gate: why it was not sent, in Cardea's own words; and whether nobody knows that it went out.
   stop_reason: z.string().nullable(),
   send_unknown: z.boolean(),
+  // s46-approve: a mail draft that is not in the mailbox: it is edited, dropped and approved here.
+  kept_here: z.boolean(),
 };
 
 export const toRow = (r: StoredHeldReply) => ({
@@ -68,6 +71,7 @@ export const toRow = (r: StoredHeldReply) => ({
   review_at: r.reviewAt,
   stop_reason: r.stopReason,
   send_unknown: r.sendUnknown,
+  kept_here: r.keptMail !== null,
 });
 
 const conversationLineSchema = z.strictObject({
@@ -119,13 +123,39 @@ const showOutput = z.strictObject({
   newer: z
     .array(z.strictObject({ channel: z.string(), at: z.string() }))
     .describe('what this person wrote after the reply was written, on any channel; read it before approving'),
+  out: z
+    .array(
+      z.strictObject({
+        channel: z.string(),
+        at: z.string(),
+        other_receptionist: z.boolean(),
+        text: untrusted(z.string(), { source: 'assistant' }).nullable(),
+      }),
+    )
+    .describe(
+      'our messages to this person, on any channel, that have no answer yet; of another receptionist only the channel and the day',
+    ),
+  mail: z
+    .strictObject({
+      to: untrusted(z.string(), { source: 'party' }),
+      subject: untrusted(z.string(), { source: 'party' }),
+    })
+    .nullable()
+    .describe('who a mail draft kept in Cardea goes to, and its subject'),
+  unread: z.array(z.string()).describe('what could not be read or is not known, a sentence each'),
+  yes: z
+    .enum(YES_DOES)
+    .nullable()
+    .describe(
+      'what approving does: sends it, writes it into the mailbox as a draft, nothing because it is approved in Human Review, or nothing because it is sent by hand',
+    ),
   seen: z.string().nullable().describe('hand this to replies.approve to say that all of it was seen'),
 });
 
 export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput> = {
   name: 'replies.show',
   description:
-    'Show one held reply with its draft, edited and sent text, and the conversation lines as text (conversation text comes back under untrusted).',
+    'Show one held reply with its draft, edited and sent text, why it waits, what of ours is already out to this person, what could not be read, and the conversation lines as text (conversation text comes back under untrusted).',
   input: oneInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -143,6 +173,18 @@ export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput>
         at: line.at,
       })),
       newer: found.newer.map(({ channelId, at }) => ({ channel: channelId, at })),
+      out: found.out.map(({ channelId, at, other, words }) => ({
+        channel: channelId,
+        at,
+        other_receptionist: other,
+        text: maySeeSensitive(ctx) ? words : null,
+      })),
+      mail:
+        found.reply.keptMail === null || !maySeeSensitive(ctx)
+          ? null
+          : { to: found.reply.keptMail.to, subject: found.reply.keptMail.subject },
+      unread: [...found.unread],
+      yes: found.yes,
       seen: found.seen ?? null,
     };
   },
@@ -183,13 +225,15 @@ const approveInput = z.strictObject({
     .max(4000)
     .regex(SEEN_MARK, 'not a mark from replies.show')
     .optional()
-    .describe('the mark from replies.show; without it a reply they wrote after is refused'),
+    .describe(
+      'the mark from replies.show; without it a reply is refused when they wrote after it or a message of ours has no answer yet',
+    ),
 });
 
 export const repliesApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
   name: 'replies.approve',
   description:
-    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. Refused when the person wrote again after the reply was written, unless seen carries the mark of replies.show. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
+    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts. Refused when the person wrote again after the reply was written, or when a message of ours to them has no answer yet, unless seen carries the mark of replies.show, which lists both. A mail draft kept in Cardea is written and sent, or on a connection that only drafts written into the mailbox: the reply then stays held and stop_reason says so. A Gmail draft is sent as Gmail holds it, only while its connection is in approve_before_send or auto_screen, and only after the leak guard passes it; over MCP approving a Gmail draft is refused with the terminal command.',
   input: approveInput,
   output: oneOutput,
   surfaces: { cli: true, api: true, mcp: true },

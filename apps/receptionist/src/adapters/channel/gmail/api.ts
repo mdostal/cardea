@@ -37,8 +37,8 @@ export function gmailApi(
     refreshToken: () => scope.secrets.get(GMAIL_GRANT),
     limits,
   });
-  // Only drafts.create and drafts.send write; drafts.send only for one draft the operator approved
-  // (PANT-2940). Never follow a redirect with mailbox credentials.
+  // What writes: drafts.create, drafts.send for one draft the operator approved (PANT-2940), messages.send for one
+  // Cardea kept itself, and drafts.delete for one of its own that nobody changed (s46-approve). Never follow a redirect with mailbox credentials.
   async function request<T>(
     path: string,
     schema: z.ZodType<T>,
@@ -46,7 +46,9 @@ export function gmailApi(
     body?:
       | ReturnType<typeof draft>
       | ReturnType<typeof compose>
-      | { id: string; message?: { raw: string; threadId: string } },
+      | { id: string; message?: { raw: string; threadId: string } }
+      | { raw: string; threadId?: string }
+      | 'delete',
   ): Promise<T | undefined> {
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
@@ -65,12 +67,12 @@ export function gmailApi(
           return 'http_error';
         },
         request: {
-          method: body ? 'POST' : 'GET',
+          method: body === 'delete' ? 'DELETE' : body ? 'POST' : 'GET',
           headers: { authorization: 'Bearer ' + token.reveal(), 'content-type': 'application/json' },
-          ...(body ? { body: JSON.stringify(body) } : {}),
+          ...(body && body !== 'delete' ? { body: JSON.stringify(body) } : {}),
         },
       });
-      return parseAnswer(schema, answer);
+      return parseAnswer(schema, body === 'delete' ? { ...answer, text: '{}' } : answer);
     } catch {
       if (missing && !body) return;
       // An answer that says no is one: nothing was made or sent.
@@ -132,6 +134,29 @@ export function gmailApi(
       const raw = z.object({ id, raw: z.string().min(1) });
       return (await request('drafts/' + id.parse(draftId), z.object({ id, message: raw }), { format: 'raw' }))?.message;
     },
+    /** A draft of ours as it is now, while nobody changed it: `stamp` is the message id it was made with. */
+    async unchanged(draftId: string, _parent: string, stamp: string) {
+      const message = await this.draft(draftId);
+      return message?.id === stamp ? message : undefined;
+    },
+    /** Deletes a draft of ours; false, with nothing deleted, when somebody changed it since. */
+    async remove(draftId: string, parent: string, stamp: string) {
+      if ((await this.unchanged(draftId, parent, stamp)) === undefined) return false;
+      await request('drafts/' + id.parse(draftId), z.object({}), {}, 'delete');
+      return true;
+    },
+    /** Sends a mail that is no draft in the mailbox (`messages.send`), with the permit for it. */
+    async post(what: Handing & { raw: string }, permit: SendPermit) {
+      await handOver(permit, what);
+      const sent = await request(
+        'messages/send',
+        z.object({ id, threadId: id }),
+        {},
+        { raw: what.raw, ...(what.thread === '' ? {} : { threadId: id.parse(what.thread) }) },
+      );
+      if (!sent) throw new Error('Gmail send unavailable');
+      return sent;
+    },
     /**
      * Sends one draft (`drafts.send`), with the permit for it. With `raw` it goes out as these bytes and not as the
      * draft reads by then.
@@ -160,13 +185,23 @@ export function gmailApi(
         compose(to, address, subject, text, thread),
       );
       if (!created) throw new Error('Gmail draft unavailable');
-      return { draft: created.id, thread: created.message.threadId };
+      return { draft: created.id, thread: created.message.threadId, stamp: created.message.id };
     },
-    async create(mail: Mail, address: string, text: string, permit: SendPermit) {
+    async create(
+      mail: Pick<Mail, 'sender' | 'subject' | 'parent' | 'thread'>,
+      address: string,
+      text: string,
+      permit: SendPermit,
+    ) {
       await handOver(permit, { thread: mail.thread, text });
-      const created = await request('drafts', z.object({ id }), {}, draft(mail, address, text));
+      const created = await request(
+        'drafts',
+        z.object({ id, message: z.object({ id }) }),
+        {},
+        draft(mail, address, text),
+      );
       if (!created) throw new Error('Gmail draft unavailable');
-      return created.id;
+      return { draft: created.id, stamp: created.message.id as string | undefined };
     },
   };
 }

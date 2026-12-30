@@ -1,5 +1,6 @@
 import { gmailChannel } from '../../../src/adapters/channel/gmail/channel.js';
 import { fakeGmail, incoming, intervals, settings } from '../../support/fake-gmail.js';
+import { mailboxStub } from '../../support/mailbox.js';
 import type { MessageHarnessFile } from '../message-channel.suite.js';
 export const harness: MessageHarnessFile = {
   id: 'channel.gmail',
@@ -17,12 +18,12 @@ export const harness: MessageHarnessFile = {
       onError(e) {
         throw e;
       },
-      mailbox: {
+      mailbox: mailboxStub({
         async hold() {
           throw new Error('Unexpected hold');
         },
         async finish() {},
-      },
+      }),
     });
     async function post(text: string, labels = ['INBOX'], auto = false, attachments = 0) {
       if (disposed) return;

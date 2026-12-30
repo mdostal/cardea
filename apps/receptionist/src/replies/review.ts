@@ -9,6 +9,7 @@ import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import {
   type ApprovalAsk,
+  type ApprovalElsewhere,
   ApprovalError,
   type ApprovalOutcome,
   type ApprovalStatus,
@@ -26,12 +27,15 @@ import { readConversationLines } from './conversation.js';
 import {
   claimReviewUse,
   contentHashOf,
+  forgetReview,
   NO_THREAD,
   type ReviewRecord,
   reviewOf,
   setReview,
+  textHashOf,
   threadStateOf,
 } from './review-store.js';
+import type { Shown } from './shown.js';
 import {
   claimHeldReplyForSend,
   dropHeldReply,
@@ -40,6 +44,7 @@ import {
   markHeldReplySent,
   type ReviewState,
   releaseHeldReplyClaim,
+  type SendHow,
   type StoredHeldReply,
   settleFailedSend,
 } from './store.js';
@@ -74,13 +79,16 @@ export interface ReviewSender {
   /** What would be sent and to whom, as the channel holds it now (Gmail: the draft as Gmail holds it). */
   content(reply: StoredHeldReply): Promise<HeldDraftContent>;
   /** Sends exactly `approved`; a refusal before anything left is a `NotSentError`. */
-  send(reply: StoredHeldReply, approved: HeldDraftContent): Promise<{ text: string }>;
+  /** `how.seen`: the mark of what the request showed; the approval counts on top of that and nothing later. */
+  send(reply: StoredHeldReply, approved: HeldDraftContent, how?: SendHow): Promise<{ text: string }>;
 }
 
 export interface ReviewDeps {
   /** The receptionist's approvals adapter; undefined when none is set or it cannot be made. */
   client: ApprovalsClient | undefined;
   sender: ReviewSender;
+  /** What of ours is out to this person and what they wrote since, to be filed with the request (s46-approve). */
+  shown?(reply: StoredHeldReply): Promise<Shown>;
   /** Whether Cardea sends this reply on approval now (a Gmail connection may only draft). */
   sendsHere?(reply: StoredHeldReply): Promise<boolean>;
   /** Tells the owner through the operator's notices; never the conversation with the outside person. */
@@ -154,7 +162,8 @@ async function ask(
   // A request stops counting once a new message arrives; one that already arrived is never asked for.
   const kind = reviewKindOf(reply);
   const heard = await threadStateOf(store, reply.channelId, reply.threadId);
-  if (kind === 'reply' && reply.inReplyTo !== null && heard.newerThan(reply.inReplyTo)) {
+  // One the check before sending held back is filed again with what came since, which the approver then sees.
+  if (kind === 'reply' && reply.stopReason === null && reply.inReplyTo !== null && heard.newerThan(reply.inReplyTo)) {
     await move(store, reply, record, deps, 'stale', 'A newer message arrived in the conversation.', { textHash });
     return;
   }
@@ -162,13 +171,24 @@ async function ask(
     await move(store, reply, record, deps, 'unavailable', 'No approvals service is set up.', { textHash });
     return;
   }
+  const shown = await deps.shown?.(reply);
+  if (shown !== undefined && shown.seen === undefined) {
+    // Its yes could not name what is out, so nothing would leave: asked once it can be read.
+    await move(store, reply, record, deps, 'unavailable', shown.unread[0] ?? 'the record could not be read.', {
+      textHash,
+    });
+    return;
+  }
   const lines = await conversationOf(store, reply, kind);
   // A follow-up of a dispatch is written into the thread of the earlier mail: that conversation is filed with
   // it, and a reply there makes its approval stop counting. Only a first mail in a new thread has none.
   const inThread = kind === 'reply' || (reply.threadId !== '' && (lines.length > 0 || heard.any));
+  const elsewhere = shown === undefined ? undefined : elsewhereOf(shown, reply.channelId);
+  // Another list of what is out is another request, for the same text too.
+  const beside = elsewhere !== undefined && elsewhere.unanswered.length + elsewhere.newer.length > 0;
   const request: ApprovalAsk = {
     // One that came back after its approval was used needs an approval of its own, for the same text too.
-    key: `${reply.id}:${textHash.slice(0, 16)}${reply.stopReason === null ? '' : `:${Date.parse(reply.updatedAt).toString(36)}`}`,
+    key: `${reply.id}:${textHash.slice(0, 16)}${reply.stopReason === null ? '' : `:${Date.parse(reply.updatedAt).toString(36)}`}${beside ? `:${textHashOf(JSON.stringify(elsewhere)).slice(0, 8)}` : ''}`,
     channel: reply.channelId.slice(0, 60),
     account: accountOf(reply.channelId).slice(0, 200),
     to: content.to.length > 0 ? content.to.slice(0, 50) : [reply.contactId],
@@ -181,13 +201,15 @@ async function ask(
           ? `Cardea drafted this follow-up in an earlier conversation on ${reply.channelId}.`
           : `Cardea drafted this new message for a dispatch on ${reply.channelId}.`,
     contactType: 'other',
+    ...(elsewhere === undefined ? {} : { elsewhere }),
     ...(inThread
       ? {
           thread: {
             id: reply.threadId,
             state: heard.state,
             // The service's `unanswered`: the owner's side wrote last and nobody answered since.
-            unanswered: lines.length > 0 && lines[lines.length - 1]?.speaker !== 'party',
+            unanswered:
+              (shown?.out.length ?? 0) > 0 || (lines.length > 0 && lines[lines.length - 1]?.speaker !== 'party'),
             messages: lines.slice(-THREAD_MESSAGES).map((line) => ({
               from: line.speaker === 'party' ? 'them' : line.speaker,
               at: line.at,
@@ -219,6 +241,7 @@ async function ask(
     threadState: inThread ? heard.state : NO_THREAD,
     outcome: null,
     note: null,
+    seen: shown?.seen ?? null,
     now: deps.now(),
   });
   await deps.notify?.(`A ${kindWords(kind)} waits for your approval in Human Review (${reply.id}).`);
@@ -343,13 +366,13 @@ async function sendApproved(
   };
   let sent: { text: string };
   try {
-    sent = await deps.sender.send(claim.reply, exact);
+    sent = await deps.sender.send(claim.reply, exact, current.seen === null ? {} : { seen: current.seen });
   } catch (error) {
     if (error instanceof StoppedError) {
-      // The check before sending held it back: the reply stays, and a new text is asked for again.
+      // The check before sending held it back: the reply stays, and is filed again with what is out now.
       await settleFailedSend(store, reply.id, error, deps.now());
       await report(store, reply, client, 'failed', error.message, deps);
-      await setReview(store, reply.id, { state: 'thread_changed', note: error.message, now: deps.now() });
+      await forgetReview(store, reply.id);
       return;
     }
     if (error instanceof SendUnknownError) {
@@ -478,6 +501,20 @@ async function conversationOf(store: Store, reply: StoredHeldReply, kind: HumanR
   return [...earlier.map((line) => ({ speaker: 'receptionist' as const, ...line })), ...kept].sort((a, b) =>
     a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
   );
+}
+
+/** What the approver has to know beside the thread: our own messages that wait for an answer, and theirs elsewhere. */
+function elsewhereOf({ out, newer, unread }: Shown, channelId: string): ApprovalElsewhere {
+  return {
+    unanswered: out.map(({ channelId: channel, at, other, words }) => ({
+      channel,
+      at,
+      byAnother: other,
+      ...(words === null ? {} : { text: words }),
+    })),
+    newer: newer.filter((one) => one.channelId !== channelId).map(({ channelId: channel, at }) => ({ channel, at })),
+    unread,
+  };
 }
 
 const kindWords = (kind: HumanReviewKind): string => (kind === 'reply' ? 'reply' : 'new message');

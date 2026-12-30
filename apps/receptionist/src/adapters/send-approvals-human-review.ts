@@ -5,6 +5,7 @@ import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type ApprovalAsk,
+  type ApprovalElsewhere,
   ApprovalError,
   type ApprovalStatus,
   type ApprovalsClient,
@@ -40,6 +41,37 @@ function toStatus(data: unknown): ApprovalStatus {
     ...(parsed.replacedBy !== undefined && { replacedBy: parsed.replacedBy }),
     ...(parsed.reason !== undefined && { reason: parsed.reason }),
   };
+}
+
+/** The service takes at most this many characters of `why`, and has no field for what is out on other channels. */
+const WHY_MAX = 2000;
+const SHOWN_MAX = 3;
+const oneLine = (text: string, max: number) => {
+  const line = text.replace(/[\p{C}\s]+/gu, ' ').trim();
+  return line.length > max ? `${line.slice(0, max)}…` : line;
+};
+const day = (at: string) => `${at.slice(0, 16).replace('T', ' ')} UTC`;
+
+/** Why it is sent, and what the approver has to know beside the thread. */
+export function whyOf({ why, elsewhere }: { why: string; elsewhere?: ApprovalElsewhere | undefined }): string {
+  if (elsewhere === undefined) return why;
+  const { unanswered, newer, unread } = elsewhere;
+  const more = unanswered.length - SHOWN_MAX;
+  return [
+    why,
+    ...unanswered
+      .slice(0, SHOWN_MAX)
+      .map(({ channel, at, byAnother, text }) =>
+        byAnother
+          ? `Already sent, no answer yet: another of your assistants wrote on ${channel}, ${day(at)}.`
+          : `Already sent, no answer yet: ${channel}, ${day(at)}${text === undefined ? '' : `: "${oneLine(text, 300)}"`}.`,
+      ),
+    ...(more > 0 ? [`And ${more} more without an answer.`] : []),
+    ...(newer[0] === undefined ? [] : [`They wrote since on ${newer[0].channel}, ${day(newer[0].at)}.`]),
+    ...unread,
+  ]
+    .join('\n')
+    .slice(0, WHY_MAX);
 }
 
 /** The Human Review client. `fetchImpl` is for tests. */
@@ -100,7 +132,7 @@ export function humanReviewClient(
           key: ask.key,
           kind: 'message.send',
           content,
-          why: ask.why,
+          why: whyOf(ask),
           contactType: ask.contactType,
           askedBy: 'cardea',
           ...(ask.thread === undefined

@@ -1,7 +1,7 @@
 // Sends whose end nobody knows (s46-gate, D181): they count as sent. At a start this sorts out what a crash left
 // behind; later the operator says whether one went out.
 import { newOpaqueId } from '../log/audit.js';
-import { setReview } from '../replies/review-store.js';
+import { forgetReview, setReview } from '../replies/review-store.js';
 import { markHeldReplySent, releaseHeldReplyClaim } from '../replies/store.js';
 import { tidyFinished, tidyReply } from '../replies/tidy.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -100,14 +100,6 @@ async function finishCut(store: ReceptionistStore, outgoing: OutgoingSends, now:
       await setReview(store, id, { state: 'done', outcome: unknown ? 'unknown' : 'sent', now: new Date(now()) });
   }
 }
-
-/** Its approval counts no longer; with Human Review on it is asked for again. */
-const forgetReview = (store: Store, id: string) =>
-  store.run(
-    `update held_replies set review_state = null, review_request_id = null, review_outcome = null, review_note = null,
-       review_at = null where id = ?`,
-    [id],
-  );
 
 const installOf = (store: ReceptionistStore): InstallStore => {
   if (store.install === undefined) throw new Error('This receptionist file was opened without its install.');

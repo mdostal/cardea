@@ -143,8 +143,22 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     async create(mail, address, text, permit) {
       await handOver(permit, { thread: mail.thread, text });
       const raw = Buffer.from(draft(mail, address, text).message.raw, 'base64url');
-      if (!(await client.append(s.drafts, raw, ['\\Draft']))) throw new Error('Draft append failed');
-      return randomUUID();
+      const made = await client.append(s.drafts, raw, ['\\Draft']);
+      if (!made) throw new Error('Draft append failed');
+      // A mail in a folder never changes: an edited draft is another one, with another number.
+      const stamp = made.uid && made.uidValidity ? `${made.uidValidity}:${made.uid}` : undefined;
+      return { draft: randomUUID(), stamp };
+    },
+    async unchanged(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await select(s.drafts);
+      return String(box.uidValidity) === epoch ? read(Number(n)) : undefined;
+    },
+    async remove(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await client.mailboxOpen(s.drafts, { readOnly: false });
+      if (String(box.uidValidity) !== epoch || !(await read(Number(n)))) return false;
+      return client.messageDelete(String(n), uid);
     },
     async wait(signal) {
       const box = await select(s.label);

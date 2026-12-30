@@ -43,9 +43,6 @@ export function screenerMay(action: string): asserts action is ScreenerAction {
 export const SCREENER_QUESTION =
   'Thank you for your message. Before we go further, could you tell us which organisation you are writing on behalf of?';
 
-/** The thank-you the sender gets after a confirmed hand-off; a draft like every other reply. */
-export const SCREENER_SENDER_NOTICE = 'Thank you for your patience. We verified your request and passed it along.';
-
 /**
  * How the operator checked, independently of the item. A number, address or link the sender gave is never a
  * check: verification uses a published directory or a contact already on file.

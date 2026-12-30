@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
-import { SendUnknownError, StoppedError } from '../contracts/outgoing.js';
+import { type KeptMail, SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { recordLeft } from '../outgoing/record.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
@@ -74,6 +74,10 @@ export interface StoredHeldReply {
   readonly stopReason: string | null;
   /** Handed to the service with no answer: it counts as sent until the operator says it did not go out. */
   readonly sendUnknown: boolean;
+  /** A mail draft that is not in the mailbox: Cardea keeps it, and a yes here writes or sends it (s46-approve). */
+  readonly keptMail: KeptMail | null;
+  /** The mark of the yes it was written with, or of the request filed for it: what was out then. */
+  readonly yesSeen: string | null;
 }
 
 interface HeldReplyRow {
@@ -104,6 +108,8 @@ interface HeldReplyRow {
   review_at: string | null;
   stop_reason?: string | null;
   send_unknown?: number;
+  kept_mail?: string | null;
+  yes_seen?: string | null;
 }
 
 /** How an approved reply is sent. */
@@ -139,6 +145,8 @@ const mapRow = (row: HeldReplyRow): StoredHeldReply => ({
   reviewAt: row.review_at ?? null,
   stopReason: row.state === 'held' || row.state === 'sending' ? (row.stop_reason ?? null) : null,
   sendUnknown: Number(row.send_unknown ?? 0) === 1,
+  keptMail: row.kept_mail == null ? null : (JSON.parse(row.kept_mail) as KeptMail),
+  yesSeen: row.yes_seen ?? null,
 });
 
 export interface HoldReplyInput {
@@ -156,6 +164,8 @@ export interface HoldReplyInput {
   keepWords?: boolean | undefined;
   /** How many parts of this reply left already, when it is the rest of one. */
   partsLeft?: number | undefined;
+  /** For a mail draft that is not written into the mailbox. */
+  keptMail?: KeptMail | null | undefined;
   now?: Date;
 }
 
@@ -179,8 +189,8 @@ export async function holdReply(
     await store.run(
       `INSERT INTO held_replies (
         id, session_id, channel_id, thread_id, thread_kind, in_reply_to, contact_id,
-        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, keep_words, parts_left, record_seq, route, reply_kind
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(seq), 0) FROM message_record),
+        draft_text, edited_text, sent_text, state, created_at, updated_at, expires_at, stop_reason, keep_words, parts_left, kept_mail, record_seq, route, reply_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'held', ?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(seq), 0) FROM message_record),
       (SELECT route FROM inbound_threads WHERE channel_id=? AND thread_id=? AND session_id=? AND message_id=? AND held=0 AND route<>'quarantine_scam'), ?)`,
       [
         id,
@@ -197,6 +207,7 @@ export async function holdReply(
         input.stopReason ?? null,
         input.keepWords === undefined ? null : Number(input.keepWords),
         input.partsLeft ?? 0,
+        input.keptMail == null ? null : JSON.stringify(input.keptMail),
         input.channelId,
         input.threadId,
         input.sessionId,
