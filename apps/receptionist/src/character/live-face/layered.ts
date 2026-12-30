@@ -59,13 +59,13 @@ export function layeredFace(pose: LayeredPose, parts: LayeredParts = {}, reduced
   const eyes =
     blink >= 0.5
       ? ['closed', 'squint', 'open']
-      : w('eyesWide') >= 0.08 || w('browUp') >= 0.55
+      : w('eyesWide') >= 0.08 || w('browUp') >= 0.9
         ? ['wide', 'open']
         : w('smile') >= 0.5
           ? ['squint', 'open']
           : ['open'];
   const brows =
-    w('browDown') >= 0.2 ? ['furrowed', 'neutral'] : w('browUp') >= 0.25 ? ['raised', 'neutral'] : ['neutral'];
+    w('browDown') >= 0.2 ? ['furrowed', 'neutral'] : w('browUp') >= 0.55 ? ['raised', 'neutral'] : ['neutral'];
 
   // The mouth: each shape's nearest neighbours, for a character that has only some of them.
   const NEAR: Record<string, string[]> = {

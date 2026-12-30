@@ -97,7 +97,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
   const PRESETS: Record<string, Bearing> = {
     idle: { w: { smile: 0.15, browUp: 0.25 } },
     listening: {
-      w: { smile: 0.42, browUp: 0.58, eyesWide: 0.3 },
+      w: { smile: 0.42, browUp: 0.5, eyesWide: 0.3 },
       yaw: 3,
       pitch: 1,
       roll: -6,
@@ -105,11 +105,18 @@ export function createFaceDriver(seed = 1): FaceDriver {
       ears: 13,
       wings: 2,
     },
-    thinking: { w: { browDown: 0.34, browUp: 0.12 }, yaw: -11, pitch: 7, roll: 7, lean: -2, ears: -7, wings: -3 },
+    thinking: { w: { browDown: 0.34, browUp: 0.12 }, yaw: -12, pitch: 7, roll: 7, lean: -2, ears: -7, wings: -3 },
     speaking: { w: { smile: 0.38, browUp: 0.48 }, yaw: 2, lean: 1, ears: 4, wings: 3 },
-    pleased: { w: { smile: 0.85, browUp: 0.55 }, pitch: 3, roll: 4, lean: 2, ears: 12, wings: 13 },
+    pleased: { w: { smile: 0.85, browUp: 0.62 }, pitch: 3, roll: 4, lean: 2, ears: 12, wings: 13 },
     sorry: { w: { frown: 0.85, browUp: 0.75 }, yaw: -3, pitch: -8, roll: -5, lean: -3, ears: -12, wings: -10 },
-    confused: { w: { browUp: 0.7, frown: 0.3, browDown: 0.12 }, roll: 11, yaw: 4, lean: 1, ears: 6, wings: -2 },
+    confused: {
+      w: { browUp: 0.7, eyesWide: 0.15, frown: 0.3, browDown: 0.12 },
+      roll: 11,
+      yaw: 4,
+      lean: 1,
+      ears: 6,
+      wings: -2,
+    },
     goodbye: { w: { smile: 0.75, browUp: 0.45 }, pitch: 1, roll: -4, lean: 2, ears: 8, wings: 16 },
   };
   // Feelings that stay as a trace while the face speaks after them.
@@ -231,15 +238,17 @@ export function createFaceDriver(seed = 1): FaceDriver {
   };
   // A new place to look, by state: mostly at the camera, up and aside when thinking.
   const glance = (now: number) => {
-    const towards = state === 'listening' ? 0.72 : state === 'thinking' ? 0.12 : 0.55;
+    const towards = state === 'listening' ? 0.72 : state === 'thinking' ? 0.12 : 0.5;
     const away = gazeTarget.x !== 0 || gazeTarget.y !== 0;
     if (random() < (away && state !== 'thinking' ? Math.max(towards, 0.8) : towards)) {
       // At the camera, with the small jumps eyes make between somebody's eyes and mouth.
       lookAt((random() * 2 - 1) * 0.07, (random() * 2 - 1) * 0.05);
-    } else if (state === 'thinking')
-      lookAt((random() < 0.75 ? 1 : -1) * (0.45 + random() * 0.4), 0.35 + random() * 0.45);
-    else lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.45), (random() * 2 - 1) * 0.4);
-    nextGaze = now + (state === 'thinking' ? 700 : 900) + random() * (state === 'listening' ? 2600 : 1900);
+    } else if (state === 'thinking') {
+      // Mostly to the side the head is turned to; a look the other way is small and does not turn it back.
+      const x = 0.45 + random() * 0.4;
+      lookAt(random() < 0.75 ? x : -x * 0.45, 0.35 + random() * 0.45);
+    } else lookAt((random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.45), (random() * 2 - 1) * 0.4);
+    nextGaze = now + (state === 'listening' ? 900 + random() * 2600 : 700 + random() * 1700);
   };
   /** A bump that rises and falls once while `t` runs from 0 to 1. */
   const bump = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2);
@@ -362,7 +371,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       // A new bearing every few seconds, sooner and larger while speaking, small while listening.
       if (nextPosture === undefined) nextPosture = now + 600 + random() * 1200;
       if (now >= nextPosture) {
-        const size = state === 'speaking' ? 1.3 : state === 'listening' ? 0.6 : state === 'thinking' ? 0.7 : 0.9;
+        const size = state === 'speaking' ? 1.3 : state === 'listening' ? 0.6 : state === 'thinking' ? 0.4 : 0.9;
         // Away from where it was, so that every change is one.
         const aside = random() < 0.8 ? (posture.yaw > 0 ? -1 : 1) : random() < 0.5 ? -1 : 1;
         posture.yaw = aside * (3 + random() * 5) * size;
@@ -459,7 +468,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
         flutterStart = now;
         nextFlutter = now + 5000 + random() * 6500;
       }
-      const fluttering = flutterStart < 0 ? 1 : (now - flutterStart) / 900;
+      const fluttering = flutterStart < 0 ? 1 : (now - flutterStart) / 1100;
       const flutter = fluttering >= 1 ? 0 : Math.sin(fluttering * Math.PI * 6) * Math.sin(fluttering * Math.PI) * 9;
       const wing = clamp(held.wings + fill * 3.2 + wander(seconds, 5) * 1.8, 24);
       // Tail: a wave that runs to its tip, livelier while it speaks or is pleased.
