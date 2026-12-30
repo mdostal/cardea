@@ -52,6 +52,7 @@ export interface LookDeps {
 }
 
 const ASK_MS = 60_000;
+const NOT_CHECKED = { state: 'not_there', reason: 'not_checked' } as const;
 
 async function ask(
   { transcripts }: OpenedTranscripts,
@@ -82,19 +83,28 @@ async function ask(
   }
 }
 
-/** What was decided under another entry for the same room at that time counts here too: a no, and "not after". */
-async function heedTwins(store: ReceptionistStore, id: string, now: number): Promise<'no' | 'go on'> {
-  const { why, notAfter } = await wordOfTwins(store, id);
+/**
+ * What was decided under another entry for the same room at that time counts here too: a no, and "not after". While the
+ * file of another receptionist cannot be read, nobody knows: nothing is fetched, and it is looked at again. True to go on.
+ */
+async function heedTwins(store: ReceptionistStore, id: string, now: number, until: number): Promise<boolean> {
+  let unread = false;
+  const { why, notAfter } = await wordOfTwins(store, id, store, () => (unread = true));
   if (why !== undefined) {
     await settle(store, id, now, { state: 'not_there', reason: 'another_entry' });
-    return 'no';
+    return false;
+  }
+  if (unread) {
+    const nextAt = Math.min(until, now + pauseAfter(1));
+    await settle(store, id, now, now < until ? { state: 'waiting', nextAt, until } : NOT_CHECKED);
+    return false;
   }
   if (notAfter !== undefined)
     await store.run(
       'update meeting_transcripts set not_after = min(coalesce(not_after, ?1), ?1) where meeting_id = ?2',
       [notAfter, id],
     );
-  return 'go on';
+  return true;
 }
 
 async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: LookDeps): Promise<void> {
@@ -110,7 +120,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     await settle(store, id, now, { state: 'waiting', nextAt: overAt + SETTLE_MS, until });
     return;
   }
-  if ((await heedTwins(store, id, now)) === 'no') return;
+  if (!(await heedTwins(store, id, now, until))) return;
   const missing = await lacks(store, id);
   if (missing.kind === 'off') return void (await settle(store, id, now, { state: 'not_there', reason: 'off' }));
   if (missing.kind === 'nothing' && !asked) return void (await settle(store, id, now, { state: 'own_words', until }));
@@ -138,7 +148,7 @@ async function lookOnce(store: ReceptionistStore, row: TranscriptRow, deps: Look
     for (const one of opened) {
       if (deps.signal.aborted) return;
       // Somebody may have said no since the last question.
-      if ((await objectionTo(store, id)) !== undefined || (await heedTwins(store, id, deps.now())) === 'no') return;
+      if ((await objectionTo(store, id)) !== undefined || !(await heedTwins(store, id, deps.now(), until))) return;
       const answer = await ask(one, row, meeting, over, deps);
       if (deps.signal.aborted) return;
       if (answer.kind === 'found') {

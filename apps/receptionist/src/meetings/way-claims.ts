@@ -61,9 +61,9 @@ async function roomsOfMeeting(store: ReceptionistStore, db: Store, meetingId: st
 
 /**
  * The other entries for one of these rooms at a time that overlaps, with the no to each and since when nothing said in
- * there is Cardea's any more. One that is over ends when it was over, if that is known: joined by hand it had no planned
- * end. One the calendar has goes on without Cardea until its planned end, unless it ended for everybody. When a no was
- * written down says nothing about that: it may be told a week later.
+ * there is Cardea's any more. What the calendar planned is compared by its planned times alone: left a few seconds late,
+ * it is not in the next one on the same link. Joined by hand it had no planned end, so there it is when it was over.
+ * When a no was written down says nothing about that: it may be told a week later.
  */
 const twinsOf = (db: Pick<Store, 'all'>, ask: { rooms: string; id: string; from: string; to: string }) =>
   db.all<{ why: Objection | null; not_after: string | null }>(
@@ -78,11 +78,7 @@ const twinsOf = (db: Pick<Store, 'all'>, ask: { rooms: string; id: string; from:
          and m.reason in ('operator', 'handed_over', 'max_minutes', 'scheduled_end') then m.over_at end) as not_after
        from twin m left join meeting_objections o on o.meeting_id = m.id
          left join meeting_transcripts t on t.meeting_id = m.id
-       where max(m.heard_until, case
-           when m.state = 'ended' and (m.origin = 'operator' or m.reason in ('ended', 'asked_to_end')) then m.over_at
-           when m.state = 'ended' then max(m.ends_at, m.over_at)
-           when m.state = 'failed' and m.origin = 'operator' then min(m.ends_at, m.over_at)
-           else m.ends_at end) > ?4`,
+       where case when m.origin = 'operator' then min(m.ends_at, max(m.heard_until, m.over_at)) else m.ends_at end > ?4`,
     [ask.rooms, ask.id, ask.to, ask.from],
   );
 

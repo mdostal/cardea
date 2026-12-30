@@ -35,6 +35,8 @@ const WHY: Readonly<Record<NoTranscript, (service: string) => string>> = {
   empty: (s) => `${s}'s transcript has nothing in it that was said in this meeting`,
   another_entry: () =>
     'nothing is fetched for this entry of the meeting: something else of yours was in there, or somebody there said no',
+  not_checked: () =>
+    'the records of another of your receptionists could not be read within a day, so whether somebody said no is not known',
   off: () => 'recording was off or was stopped in this meeting, or somebody in it was forgotten since',
 };
 

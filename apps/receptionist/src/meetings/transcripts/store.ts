@@ -22,7 +22,9 @@ export type NoTranscript =
   | 'empty'
   | 'off'
   /** Another entry for the same meeting decides: something of yours was in there under it, or somebody said no. */
-  | 'another_entry';
+  | 'another_entry'
+  /** The records of another receptionist could not be read for the whole day, so a no there is not ruled out. */
+  | 'not_checked';
 
 const MINUTE = 60_000;
 /** How long it is looked for after the meeting. */

@@ -44,7 +44,9 @@ function roomOfLink(link: string): string {
     if (thread !== undefined) {
       const chat = decoded(thread).toLowerCase();
       // A channel holds many meetings, each under a message of its own.
-      return chat.endsWith('@thread.tacv2') && message !== undefined ? `teams:${chat}:${message}` : `teams:${chat}`;
+      return /@thread\.(?:tacv2|skype)$/.test(chat) && message !== undefined
+        ? `teams:${chat}:${message}`
+        : `teams:${chat}`;
     }
     const number = /^\/meet\/(\d+)$/.exec(path)?.[1];
     if (number !== undefined) return `teams:${number}`;

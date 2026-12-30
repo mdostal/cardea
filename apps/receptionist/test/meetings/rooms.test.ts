@@ -49,8 +49,8 @@ describe('the room behind a link (PANT-4311)', () => {
     expect(new Set(links.flatMap((link) => roomsOf('unknown', { link }))).size).toBe(links.length);
   });
 
-  it('two meetings of one Teams channel are two rooms, the thread of one meeting is one', () => {
-    const channel = 'https://teams.microsoft.com/l/meetup-join/19%3aExample%40thread.tacv2';
+  it.each(['tacv2', 'skype'])('two meetings of one Teams channel (%s) are two rooms, one meeting is one', (kind) => {
+    const channel = `https://teams.microsoft.com/l/meetup-join/19%3aExample%40thread.${kind}`;
     const room = (link: string) => roomsOf('teams', { link })[0];
     expect(room(`${channel}/1700000000001?context=a`)).not.toBe(room(`${channel}/1700000000002?context=a`));
     expect(room(`${channel}/1700000000001?context=a`)).toBe(room(`${channel}/1700000000001/`));

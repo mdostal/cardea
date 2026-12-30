@@ -1,6 +1,7 @@
 // PANT-4312 (s45-after): what a meeting service wrote down itself, for what Cardea did not hear. Looked for after the
 // meeting, for a day at growing pauses, also after a restart; only what is missing is taken, each line with its source;
 // a person's no ends it for good. A fake service and a moved clock only.
+import { chmodSync } from 'node:fs';
 import type { LlmRequest } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { openGap } from '../../src/calls/gaps.js';
@@ -14,7 +15,9 @@ import { type LookDeps, lookForTranscripts } from '../../src/meetings/transcript
 import { askForTranscript, transcriptStatus } from '../../src/meetings/transcripts/status.js';
 import { objectionTo, objectTo } from '../../src/meetings/way-claims.js';
 import type { ReceptionistStore } from '../../src/store/receptionist-store.js';
+import type { HomePath } from '../../src/store/slug.js';
 import { fakeLlm, notesAnswer } from '../calls/support.js';
+import { receptionistDbPath } from '../store/fixtures.js';
 import { type FakeTranscriptService, fakeTranscriptService, fakeTranscripts } from '../support/fake-transcripts.js';
 import { at, join, LINK, MINUTE, meetingStore, NOON, occurrence } from './store-rig.js';
 
@@ -362,6 +365,55 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
       await w.pass(5 * MINUTE);
       const [call] = await w.calls();
       expect((await w.turns(call?.id as string)).map(([text]) => text)).toEqual(['Before.']);
+    }
+  });
+
+  it('the meeting before it on the same link ended a moment late: that takes nothing from this one', async () => {
+    const w = await world();
+    const before = await w.store.put(
+      occurrence({
+        eventUid: 'before@example.com',
+        platform: 'google_meet',
+        originalStart: at(0),
+        startsAt: at(0),
+        endsAt: at(30),
+      }),
+      join,
+    );
+    w.clock.now = START + 2_137;
+    await w.store.move(before.id, 'joining', {});
+    await w.store.move(before.id, 'in_meeting', {});
+    await objectTo(w.db, before.id, 'stop_recording', START - MINUTE);
+    await w.store.move(before.id, 'ended', { reason: 'scheduled_end' });
+    w.clock.now = END;
+    await w.over('failed', 'unreachable');
+    w.ready(lines([5, 'Early.'], [15, 'Late.']));
+    await w.pass(5 * MINUTE);
+    const [call] = await w.calls();
+    expect((await w.turns(call?.id as string)).map(([text]) => text)).toEqual(['Early.', 'Late.']);
+  });
+
+  it('the file of another receptionist cannot be read: nothing is fetched until it can, and for a day at most', async () => {
+    for (const mends of [true, false]) {
+      const w = await world();
+      const annex = await w.another('annex');
+      const file = receptionistDbPath(annex.install?.home as HomePath, 'annex');
+      chmodSync(file, 0o000);
+      await w.over('failed', 'unreachable');
+      w.ready(lines([5, 'Said.']));
+      await w.pass(10 * MINUTE);
+      expect(w.service.asked).toEqual([]);
+      expect((await w.status()).state).toBe('waiting');
+      if (mends) {
+        chmodSync(file, 0o600);
+        await w.pass(5 * MINUTE);
+        expect((await w.status()).state).toBe('found');
+      } else {
+        w.clock.now = END + 24 * HOUR;
+        await w.look();
+        expect(w.service.asked).toEqual([]);
+        expect((await w.status()).says).toContain('could not be read within a day');
+      }
     }
   });
 

@@ -578,12 +578,16 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             continue;
           }
           const lost = dropped ? { reason: 'lost' as const } : {};
-          const free = await whether(entry);
-          const again = dropped ? 'rejoining' : 'joining';
-          if (free === 'yes') {
-            publish(again, { joinerId: entry.id, ...lost });
+          let told = false;
+          const onItsWay = async () => {
+            if (told) return;
+            told = true;
+            publish(dropped ? 'rejoining' : 'joining', { joinerId: entry.id, ...lost });
             await store('joining', { joinerId: entry.id, ...lost });
-          }
+          };
+          const free = await whether(entry, onItsWay);
+          // Stopped before it could go in, it was on its way all the same, and ends as such.
+          if (free === 'yes' || stopper.signal.aborted) await onItsWay();
           const result: JoinResult | { state: 'stopped'; reason: LeaveReason } =
             free === 'yes'
               ? await joinOnce(entry, target)
@@ -641,11 +645,15 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           () => false,
         );
 
-      /** Whether this way may start now. While that cannot be found out it is asked again, for about a minute. */
-      const whether = async (entry: OrderedJoiner): Promise<MayEnter> => {
+      /**
+       * Whether this way may start now. While that cannot be found out it is asked again, for about a minute. `waits` is
+       * told of that first: whoever asked for the join does not wait for it, and can stop it.
+       */
+      const whether = async (entry: OrderedJoiner, waits?: () => Promise<void>): Promise<MayEnter> => {
         for (let asked = 1; ; asked += 1) {
           const may = await (deps.mayEnter?.(entry.id).catch(() => 'unsure' as const) ?? 'yes');
           if (may !== 'unsure' || asked === ASK_TIMES || stopper.signal.aborted) return may;
+          await waits?.();
           await pause(RENEW_MS);
         }
       };

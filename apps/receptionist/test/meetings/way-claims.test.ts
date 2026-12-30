@@ -274,6 +274,17 @@ describe('one way into a meeting at a time (PANT-4311)', () => {
     expect(await enter((await put('later', time(45, 75))).id)).toBe('yes');
     expect(await enter((await put('same-time', time(0, 30))).id)).toBe('kept_out');
 
+    // Back to back on one standing link: the first is left two seconds into the second.
+    const first = await put('first', time(120, 150));
+    await store.move(first.id, 'scheduled', { reason: 'operator' });
+    await store.move(first.id, 'joining', {});
+    await store.move(first.id, 'in_meeting', {});
+    await objectTo(db, first.id, 'stop_recording', NOON + 130 * MINUTE);
+    now = NOON + 150 * MINUTE + 2_137;
+    await store.move(first.id, 'ended', { reason: 'scheduled_end' });
+    expect(await enter((await put('second', time(150, 180))).id)).toBe('yes');
+    expect(await enter((await put('beside-it', time(149, 180))).id)).toBe('kept_out');
+
     // The notetaker's removal is told a week later.
     const week = 7 * 24 * 60;
     const old = await put('old', time(300, 330));

@@ -2,6 +2,7 @@
 // the same room, and one that was killed a moment ago in another container. Scripted joiners, invented names, no network.
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { roomKeys } from '../../src/meetings/rooms.js';
 import { HOLDER_GONE_MS, RENEW_MS } from '../../src/meetings/ways-live.js';
 import { readSettings, writeSettings } from '../../src/settings/service.js';
 import { openStore } from '../../src/store/sqlite.js';
@@ -136,6 +137,36 @@ describe('one that woke up after another took its meeting over (PANT-4311)', () 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('sent in by hand while whoever was in there has fallen silent (PANT-4311)', () => {
+  it.each(['leave', 'close'] as const)('%s ends the wait at once, and the meeting with it', async (how) => {
+    const home = await calendarHome();
+    h = home;
+    const service = await home.open();
+    const receptionist = await home.withStore(async (_meetings, store) => store.receptionistId);
+    const registry = await openStore(join(home.home, INSTANCE_DB));
+    const { contact_salt: salt } = (await registry.get<{ contact_salt: string }>(
+      "select value as contact_salt from meta where key = 'contact_salt'",
+    )) ?? { contact_salt: '' };
+    await registry.run(
+      `insert into meeting_ways_live (holder, receptionist_id, meeting_id, way, start_id, seen_at)
+         values ('killed', ?, 'before', ?, 'the-start-before', ?)`,
+      [receptionist, LINK_JOINER, new Date(Date.now() - HOLDER_GONE_MS - 1000).toISOString()],
+    );
+    for (const room of roomKeys(salt, 'zoom', { link: LINK }))
+      await registry.run("insert into meeting_way_rooms (holder, room) values ('killed', ?)", [room]);
+    await registry.close();
+    // Nobody moves the clock: whatever waits for it waits for ever.
+    const joined = await service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+    expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+    expect(joined.body.data.state).toBe('joining');
+    expect(home.link.joinCalls).toBe(0);
+    if (how === 'leave') await service.confirmed('meetings.leave', { slug: SLUG, id: joined.body.data.id });
+    else await home.started.shift()?.close();
+    expect((await home.states())[0]).toEqual(['ended', how === 'leave' ? 'cancelled' : 'drain']);
+    expect(home.link.joinCalls).toBe(0);
   });
 });
 
