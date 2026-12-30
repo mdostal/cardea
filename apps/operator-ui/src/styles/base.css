@@ -7519,3 +7519,80 @@ details.card[open] > summary::before {
 .messages-said:empty {
   margin: 0;
 }
+
+/* background sound (PANT-4293): each sound with its play button at the end of its line */
+.sound-row,
+.own-sounds li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--touch) + 2 * var(--space-1));
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sound-row > .choice,
+.own-sounds li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.own-sounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.own-sounds li {
+  flex-wrap: wrap;
+}
+
+.sound-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.sound-field input[type="range"] {
+  width: 100%;
+  max-width: 28rem;
+  min-height: var(--touch);
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.sound-state[data-state="playing"],
+.sound-state[data-state="making"],
+.sound-state[data-state="needed"] {
+  font-weight: 600;
+}
+
+.own-sound > summary {
+  min-height: var(--touch);
+  align-content: center;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.own-sound-form,
+.own-sound-keep {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.own-sound-form > p {
+  margin: 0;
+}
+
+.own-sound-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.own-sound-clock {
+  font-variant-numeric: tabular-nums;
+}
