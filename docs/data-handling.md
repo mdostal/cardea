@@ -19,7 +19,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Last greeting and assistant | `cardea.db` | under the contact's derived id: the greeting this caller heard last and the assistant they met, so the next call can differ or stay the same |
-| Recordings | a Twilio line: the carrier, under your account; a Plivo line: `recordings/` on this machine, the carrier's copy being deleted | audio |
+| Recordings | a Twilio line: the carrier, under your account; a Plivo line: `recordings/` on this machine, the carrier's copy being deleted; a meeting: `recordings/` on this machine | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 
 Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.

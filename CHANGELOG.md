@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Keep the sound of your meetings and play it from any line of the transcript: a Google Meet your assistant joined, or one you start on your own computer. The Meetings page asks first and nothing is kept until you say yes. Everyone is told, and "stop recording" stops it and deletes the sound (**not proven live**).
 - A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (not proven live).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).

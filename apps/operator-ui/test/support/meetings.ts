@@ -378,7 +378,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           notice,
           notice_at: notice === null ? null : minutes(0),
           transcribing: true,
-          audio_kept: false,
+          audio_kept: input.sound === true,
         };
         return { data, untrusted: {} };
       }
@@ -423,6 +423,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           samples: null,
           transcribing: null,
           audio_kept: false,
+          keeps_sound: server.settings.some((one) => one.setting === 'meetings.record_audio' && one.value === true),
           segments: heard.length,
           notice_line: NOTICE_LINE,
           recent,

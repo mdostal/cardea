@@ -99,6 +99,13 @@ describe('S7.40: play the recording from any transcript line', () => {
     expect(fetched).toHaveLength(1);
   });
 
+  it('says since when there is no sound, and nothing of it when it went to the end (PANT-4250)', async () => {
+    setup({ ...AUDIO_CALL, audio_end_ms: 65_000 });
+    expect(
+      await screen.findByText(/The sound stopped at 01:05\. What was said later is written down only\./),
+    ).toBeTruthy();
+  });
+
   it('a call kept as text only says "Transcript only" and has no player', async () => {
     const textOnly: CallRecord = { ...AUDIO_CALL, recording_mode: 'transcript_only', audio_recording_id: null };
     const { fetched } = setup(textOnly);

@@ -35,6 +35,8 @@ export interface CalendarHomeOptions {
   calendarFetch?: FetchLike;
   /** The way in by link can record the audio of a meeting. */
   linkRecords?: boolean;
+  /** The way in by link hands over the sound of the meeting (PANT-4250). */
+  linkSound?: boolean;
 }
 
 export async function calendarHome(opts: CalendarHomeOptions = {}) {
@@ -45,6 +47,7 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
     meetingsClock: clock,
     adapters: [calendar.adapter, ...(opts.booking ? [opts.booking] : [])],
     linkRecords: opts.linkRecords === true,
+    linkSound: opts.linkSound === true,
     ...(opts.calendarFetch === undefined ? {} : { calendarFetch: opts.calendarFetch }),
   });
   const set = (key: string, value: string, name = SLUG) => h.must(['settings', 'set', name, key, value], person);

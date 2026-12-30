@@ -1103,3 +1103,18 @@ checks:
     evidence: null
     claims:
       - helper programs on Windows
+  - id: meeting-sound
+    tickets: [PANT-4250]
+    where: docs/meetings.md (The sound of a meeting); apps/receptionist/test/meetings/sound.test.ts and test/adapters/meet-browser/page-sound.test.ts (scripted joiner, a page of our own)
+    title: The sound of a real Google Meet, kept and played from its transcript
+    criterion: >-
+      In a Google Meet of our own of 20 minutes or more with two or more people, `meetings.record_audio` on and the
+      meeting heard by captions: the opening says that the audio is recorded; afterwards the meeting's page plays the
+      others and Cardea's own voice, once each and without gaps; a line pressed near the beginning and one near the
+      end each play what they say, within two seconds; and the file is about 0.36 MB a minute. In a second meeting,
+      "stop recording" said by a guest deletes the file and the operator is told.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - the sound of your meetings

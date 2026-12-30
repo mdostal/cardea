@@ -231,6 +231,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Whether a receptionist is ready for a meeting (PANT-3284): these two read everything but `recording`.
       join('core', 'meeting-readiness.ts'),
       join('core', 'meetings-access.ts'),
+      join('core', 'meetings-capture.ts'),
       join('core', 'meetings-chat.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),

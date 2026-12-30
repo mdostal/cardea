@@ -1130,7 +1130,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: maxMinutes ?? settings.max_minutes,
       ...(keepsSound ? { keepSound: true } : {}),
-      onAnnounced: (meetingId) => held?.recording.announced(meetingId),
+      onAnnounced: (meetingId) => {
+        const hooks = held?.recording;
+        hooks?.announced(meetingId);
+      },
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),

@@ -1,0 +1,89 @@
+// PANT-4250 (s42-sound): the sound of the room, mixed in the page in a real, hidden browser: what comes in over a
+// connection and what Cardea says itself. No Meet, no network: two connections of the page to each other.
+import { type Browser, chromium } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { installVoice } from '../../../src/adapters/channel/meet-browser/meet-page.js';
+import { installPageSound, pageSoundReader } from '../../../src/adapters/channel/meet-browser/page-sound.js';
+import { findChromium } from './chromium.js';
+
+describe('what the page hands over', () => {
+  const packet = (at: number, samples = 4096) => ({ at, audio: Buffer.alloc(samples * 2).toString('base64') });
+  it('is put on this clock by the quickest packet, and anything else is left out', () => {
+    let now = 10_000;
+    const heard: number[] = [];
+    const read = pageSoundReader(
+      () => now,
+      (_samples, atMs) => heard.push(atMs),
+    );
+    read(packet(100));
+    now = 13_000; // Three seconds late, for a sound of a fifth of a second later.
+    read(packet(300));
+    read(packet(400, 100));
+    read('<script>');
+    read({ at: -1, audio: '' });
+    expect(heard).toEqual([10_000, 10_200]);
+  });
+});
+
+const browserPath = findChromium();
+describe.skipIf(!browserPath)('the sound of the room in the page', () => {
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await chromium.launch({
+      executablePath: browserPath,
+      headless: true,
+      args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'],
+    });
+  }, 60_000);
+  afterAll(() => browser?.close());
+
+  it('has what the others say, runs through silence, and stops when told', async () => {
+    const page = await browser.newPage();
+    const packets: { samples: Int16Array; atMs: number }[] = [];
+    await page.exposeFunction(
+      'cardeaSoundFrame',
+      pageSoundReader(Date.now, (samples, atMs) => packets.push({ samples, atMs })),
+    );
+    await page.addInitScript(installVoice, undefined);
+    await page.addInitScript(installPageSound);
+    await page.route('https://meet.google.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Meet' }),
+    );
+    await page.goto('https://meet.google.com/abc-defg-hij');
+    const loudest = () => Math.max(0, ...packets.slice(-3).flatMap(({ samples }) => [...samples]));
+    await page.evaluate(() =>
+      (globalThis as unknown as { cardeaSound: { start(): Promise<void> } }).cardeaSound.start(),
+    );
+    // Nobody speaks: it runs all the same, silent.
+    await expect.poll(() => packets.length, { timeout: 20_000 }).toBeGreaterThan(3);
+    expect(loudest()).toBe(0);
+
+    await page.evaluate(`(async () => {
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      const out = context.createMediaStreamDestination();
+      tone.connect(out);
+      tone.start();
+      const [a, b] = [new RTCPeerConnection(), new RTCPeerConnection()];
+      a.onicecandidate = ({ candidate }) => candidate && b.addIceCandidate(candidate);
+      b.onicecandidate = ({ candidate }) => candidate && a.addIceCandidate(candidate);
+      a.addTrack(out.stream.getAudioTracks()[0], out.stream);
+      await a.setLocalDescription(await a.createOffer());
+      await b.setRemoteDescription(a.localDescription);
+      await b.setLocalDescription(await b.createAnswer());
+      await a.setRemoteDescription(b.localDescription);
+    })()`);
+    await expect.poll(loudest, { timeout: 20_000 }).toBeGreaterThan(3_000);
+    // One packet after another, each a sixth of a second on.
+    const [first, last] = [packets[0], packets.at(-1)];
+    const each = ((last?.atMs as number) - (first?.atMs as number)) / (packets.length - 1);
+    expect(each).toBeGreaterThan(120);
+    expect(each).toBeLessThan(260);
+
+    await page.evaluate(() => (globalThis as unknown as { cardeaSound: { stop(): void } }).cardeaSound.stop());
+    const count = packets.length;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(packets.length).toBeLessThanOrEqual(count + 1);
+    await page.close();
+  }, 60_000);
+});
