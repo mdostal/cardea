@@ -169,13 +169,25 @@ describe('story-status', () => {
     const repo = repository();
     const open = (fields: string) =>
       write(repo, '.pHive/epics/cardea-x/stories/x-greeting.yaml', story('x-greeting', `ticket: PANT-1\n${fields}`));
-    const check = (status: string) =>
-      write(repo, 'docs/live-checks.yaml', `checks:\n  - id: greeting-live\n    status: ${status}\n`);
+    const check = (status: string, ticket = 'PANT-1') =>
+      write(
+        repo,
+        'docs/live-checks.yaml',
+        `checks:\n  - id: greeting-live\n    tickets: [${ticket}]\n    status: ${status}\n`,
+      );
     check('not_run');
     open('status: in_review\nwaits_for: greeting-live\n');
-    expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
+    const waiting = run(repo);
+    expect(waiting).toMatchObject({ status: 0, stderr: '' });
+    expect(waiting.stdout).toContain(
+      'x-greeting.yaml waits for the live check greeting-live, which nobody has run yet',
+    );
+    // A check that failed is not waited for, and one of another ticket proves nothing here.
     check('failed');
-    expect(run(repo)).toMatchObject({ status: 0, stderr: '' });
+    expect(run(repo).stderr).toContain('x-greeting.yaml: waits for greeting-live, which failed');
+    check('not_run', 'PANT-2');
+    expect(run(repo).stderr).toContain('waits for greeting-live, which does not name its ticket');
+    check('not_run');
     // Only a story that is built can wait for its check.
     open('status: pending\nwaits_for: greeting-live\n');
     expect(run(repo).stderr).toContain('x-greeting.yaml: says pending although PANT-1 has merged');

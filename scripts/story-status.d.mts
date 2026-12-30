@@ -7,4 +7,4 @@ export declare const LEDGER_KINDS: string[];
 export declare function testNames(text: string): string[];
 export declare function resolvesTest(name: string, files: string[]): boolean;
 export declare function mergedTickets(root: string): Set<string> | undefined;
-export declare function checkStories(root: string, merged?: Set<string>): string[];
+export declare function checkStories(root: string, merged?: Set<string>, waitingStories?: string[]): string[];
