@@ -52,6 +52,11 @@ for (const dir of dirs) {
     copied += 1;
   }
   if (dir === join(root, 'apps', 'receptionist')) {
+    // The same static module must resolve in npm tarballs, containers and compiled releases.
+    const updater = 'update/shared-updater';
+    if (existsSync(join(src, updater))) {
+      cpSync(join(src, updater), join(dist, updater), { recursive: true, filter: (path) => !path.endsWith('.d.ts') });
+    }
     for (const guide of GUIDES) {
       const target = join(dist, guide);
       rmSync(target, { recursive: true, force: true });

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 export function stageUpdater(work, core) {
   if (!core) throw new Error('Set CARDEA_UPDATER_CORE to the built updater dist/src/core directory');
-  const dest = join(work, 'shared-updater');
+  const dest = join(work, 'apps/receptionist/src/update/shared-updater');
   mkdirSync(dest, { recursive: true });
   for (const [name, digest] of Object.entries({
     'index.js': '689c0186fa0d1c0ce7b9d212337fcd20c195543086fbb140bdae112b784176a9',

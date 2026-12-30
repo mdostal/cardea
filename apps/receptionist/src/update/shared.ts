@@ -1,7 +1,7 @@
 import { createHash, createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { core as bundled, type SharedCore } from '../../../../shared-updater/runtime.js';
+import { core as bundled, type SharedCore } from './shared-updater/runtime.js';
 import { type ReleaseSource, releaseFiles, UpdateSourceError } from './source.js';
 
 // The release builder ships this module inside the authenticated Cardea archive.
