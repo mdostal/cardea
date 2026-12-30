@@ -1,0 +1,21 @@
+id: s43-heard-as
+epic: cardea-s43-right-path
+title: "Names of the operator and the company, with 'also heard as'"
+status: pending
+ticket: PANT-4275
+complexity: medium
+methodology: bdd
+depends_on: ["s43-invented-ties"]
+description: "The company's name is known as the brand; the operator's own name has no field on the phone. Both get a list of spellings they are heard as."
+acceptance_criteria:
+- "Given a spelling on the list, when a caller asks for the operator with it, then the reply treats it as the operator and names no other company."
+- "Given such a message, then its reason and summary carry the right name, and the caller's own name is never changed by the list."
+- "Given a caller who really has that name, then their name stays as they gave it."
+- "Given the transcript, then it shows the right name with a mark, and the words as heard can be opened and are what is stored."
+- "Given a wrong name in a message, then the operator can correct the message, by page, command line, API and MCP, and is offered to add the spelling."
+- "Given a live voice, then the list is in its instructions, and the scripted callers show whether it keeps to it."
+- "Given the names already set for meetings, then they are the same list and are not asked twice."
+- "Given a spelling that is an everyday word, then it is refused with the reason."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

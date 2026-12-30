@@ -115,6 +115,7 @@ import { slackOperatorReplies } from '../meetings/companion/slack-replies.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
+import { startNotesTo } from '../meetings/notes-to.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
@@ -215,6 +216,7 @@ import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { deskService } from './desk.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
+import { startFindIndex } from './find-index.js';
 import { workHumanReview } from './human-review.js';
 import {
   closeCoreStores,
@@ -248,7 +250,7 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
-import { collectRecordings, startRecordingsCollection } from './recordings.js';
+import { collectRecordings, localRecordingsOf, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
@@ -583,6 +585,7 @@ export function instanceServices(
       playRecording(
         {
           callRecords: coreServices.callRecords,
+          local: (h, s) => localRecordingsOf(h, s),
           async recorder(h, s, channelId) {
             const runtime = mechanism.open(h);
             try {
@@ -1051,6 +1054,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
       // The call screen's steps may run on a capture with its notice (s24-listening-gate).
       listening: (slug, meetingId, running, reason) => live.screenGate.capture(slug, meetingId, running, reason),
+      notify: async (slug, text) => notices?.tell(slug, text),
     },
   });
   const baseServices = instanceServices(env, mechanism, logger);
@@ -1220,6 +1224,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
+  // The full notes of a meeting (PANT-4251): off until the operator chooses where they go.
+  const notesTo =
+    connected === undefined
+      ? undefined
+      : startNotesTo({
+          home,
+          now: () => Date.now(),
+          channelsOf: (slug) => connected.get(slug),
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
   // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
   // and taken messages, each as `{kind, id}` only.
   const secretsBackend = createLocalSecretBackend({ home, env });
@@ -1270,6 +1285,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
     await connected?.start(ready);
     await meetings.start(ready);
+    await capture.recover(home, ready, (slug, error) =>
+      logger.warn({ receptionist: slug, err: error }, 'what an earlier run captured could not be stored'),
+    );
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
       const open = openedHome();
@@ -1513,6 +1531,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
     dailyBrief?.close();
+    notesTo?.close();
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
@@ -1531,6 +1550,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     receptionists: () => receptionistStatus(home),
     expires: (slug) => hasSomethingToExpire(home, slug),
     open: (slug) => openDataHandling(mechanism, home, slug),
+    log: logger,
+  });
+  // What was said becomes findable a moment after a conversation ends, and once for all earlier ones (PANT-4255).
+  const findIndex = startFindIndex({
+    home,
+    receptionists: () => receptionistStatus(home),
+    live: async (slug) => (await live.services.liveCalls(home, slug)).list().length > 0,
     log: logger,
   });
   // Recordings still at the phone company are brought here now and every ten minutes (PANT-3736).
@@ -1700,6 +1726,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([
           phoneAgentRefresh.stop(),
           retention.stop(),
+          findIndex.stop(),
           recordings.stop(),
           cardRetries.stop(),
           comparisons.stop(),
@@ -1723,6 +1750,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await notices?.settled();
         notices?.close();
         dailyBrief?.close();
+        notesTo?.close();
         await push.notifier.settled();
         push.close();
         await connected?.close();

@@ -214,7 +214,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
 
     // The person who decides reads what it would let in.
     const said = settingsWizardOperation.confirm?.describe(input);
-    expect(said).toContain('Every event on the calendar counts as an invitation.');
+    expect(said).toContain('Every event its account made or accepted counts as an invitation.');
     expect(said).toContain('on this machine or a private network');
     expect(
       settingsWizardOperation.confirm?.describe({

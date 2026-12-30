@@ -1,8 +1,9 @@
 // The retention sweep (plan section 4.9). Everything is kept until the operator sets a period. Then
 // what is older is deleted: the words of a call (its turns, events and summary; the row keeps the
 // outcome), its recordings, and contacts nobody gave a relation to that have been idle for the period.
-// Meetings are the exception: they always have a period, `meetings.keep_days`.
+// Meetings have a period of their own, `meetings.keep_days`.
 // The plan is made first and then carried out, so a dry run reports what a run would delete.
+import { scrubIndex } from '../calls/find-index.js';
 import { inTurn } from '../calls/in-turn.js';
 import { indexLine } from '../calls/recall-index.js';
 import { forgetGoneMeetingPeople } from '../contacts-outbox/meeting-forget.js';
@@ -76,7 +77,7 @@ async function idlePeople(
 export async function sweep(
   scope: DataScope,
   periods: RetentionPeriods,
-  meetingsKeepDays: number,
+  meetingsKeepDays: number | null,
   opts: { dryRun: boolean },
   by: DataHandlingBy,
 ): Promise<RetentionReport> {
@@ -92,10 +93,14 @@ export async function sweep(
     meetings: { keep_days: meetingsKeepDays, deleted: 0 },
     notes,
   };
-  const meetingsBefore = before(now, meetingsKeepDays);
-  report.meetings.deleted = await countPastMeetings(db, meetingsBefore);
+  const meetingsBefore = meetingsKeepDays === null ? null : before(now, meetingsKeepDays);
+  if (meetingsBefore !== null) report.meetings.deleted = await countPastMeetings(db, meetingsBefore);
   if (Object.values(periods).every((days) => days === null)) {
-    notes.push('No retention period is set, so everything but past meetings is kept.');
+    notes.push(
+      meetingsKeepDays === null
+        ? 'No retention period is set, so everything is kept.'
+        : 'Only past meetings have a retention period, so everything else is kept.',
+    );
     if (report.meetings.deleted === 0) return report;
   }
 
@@ -222,6 +227,8 @@ export async function sweep(
              or meeting_id in (select meeting_id from calls where id in (select value from json_each(?)))`,
           [before(now, periods.transcripts_days), ids],
         );
+        // The words captured from this computer are a transcript as well, whether or not a call was saved of them.
+        await tx.run('delete from meeting_capture_segments where at < ?', [before(now, periods.transcripts_days)]);
       }
       if (transcripts.length > 0) {
         await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [
@@ -240,7 +247,7 @@ export async function sweep(
             [Date.parse(before(now, periods.contacts_days)), JSON.stringify([...staying])],
           );
       }
-      await purgePastMeetings(tx, meetingsBefore);
+      if (meetingsBefore !== null) await purgePastMeetings(tx, meetingsBefore);
       await writeAudit(tx, {
         kind: RETENTION_SWEPT,
         receptionistId: scope.receptionistId,
@@ -260,6 +267,7 @@ export async function sweep(
   });
   // Past meetings and deleted transcript turns took review rows with them; their proposals follow.
   await forgetGoneMeetingPeople(db as typeof db & { installMemory?: Store }, scope.receptionistId, scope.salt);
+  await scrubIndex(db);
   if (!(await clearWriteAheadLog(db))) notes.push(NOTES.busy);
   return report;
 }

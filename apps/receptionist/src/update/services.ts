@@ -204,10 +204,16 @@ const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
  * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
  */
-export function serviceCommands(names: ServiceNames): { stop: string; start: string; podmanHealth: string } {
+export function serviceCommands(names: ServiceNames): {
+  stop: string;
+  start: string;
+  runs: string;
+  podmanHealth: string;
+} {
   return {
     stop: `systemctl --user stop ${names.unit}`,
     start: `systemctl --user start ${names.unit}`,
+    runs: `systemctl --user is-active ${names.unit} | grep -Eqx 'active|activating|reloading'`,
     podmanHealth: `podman healthcheck run ${names.container} >/dev/null 2>&1`,
   };
 }
@@ -499,6 +505,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           : podmanMigrate,
       stop: serviceCommands(names).stop,
       start: serviceCommands(names).start,
+      // The home the update was asked for is started as it always was; another one only when it ran.
+      ...(ownsCode ? {} : { runs: serviceCommands(names).runs }),
       ...podmanParts(kind, names),
       healthy:
         kind === 'systemd'

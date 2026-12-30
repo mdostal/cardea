@@ -15,7 +15,8 @@ interface Tile {
   querySelector(selector: string): { textContent: string | null } | null;
 }
 interface Node {
-  connect(target: unknown): void;
+  readonly numberOfOutputs?: number;
+  connect(target: unknown, output?: number): void;
   disconnect(): void;
 }
 declare const Audio: new () => {
@@ -172,17 +173,20 @@ export function installReceivers() {
     });
   }
   // Meet takes the encoded audio off its receivers (createEncodedStreams) and decodes it in an audio
-  // worklet of its own, so their tracks carry only silence. Listen where that decoder puts the sound.
+  // worklet of its own, so their tracks carry only silence. Listen where that decoder puts the sound: on
+  // each of its outputs, one for each voice heard at once.
   if (window.AudioWorkletNode)
     window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
       construct(target, args, newTarget) {
         const node = Reflect.construct(target, args, newTarget);
         if (args[1] === 'neteq-processor')
           try {
-            const out = args[0].createMediaStreamDestination();
-            node.connect(out);
-            decodes = true;
-            for (const track of out.stream.getAudioTracks()) tap(track, [], true);
+            for (let i = 0; i < (node.numberOfOutputs ?? 1); i++) {
+              const out = args[0].createMediaStreamDestination();
+              node.connect(out, i);
+              decodes = true;
+              for (const track of out.stream.getAudioTracks()) tap(track, [], true);
+            }
           } catch {
             fail();
           }

@@ -67,9 +67,18 @@ export interface MeetingCaptureStore {
     audioKept: boolean;
   }): Promise<StoredCapture>;
   /** Records a stop once; a second stop of the same capture changes nothing. */
-  end(id: string, reason: CaptureStopReason): Promise<boolean>;
+  end(id: string, reason: CaptureStopReason, at?: string): Promise<boolean>;
+  /**
+   * The captures a service that was killed left without a stop (PANT-4247), oldest first, each with the last moment
+   * it heard anything.
+   */
+  cutOff(): Promise<{ id: string; lastAt: string }[]>;
+  /** Ends one of them as `service_stopped`, at that moment. */
+  endCutOff(id: string, lastAt: string): Promise<void>;
   /** Marks the captures of a meeting that have no stop, and are not `running`, as stopped for `reason`. */
   endOrphans(meetingId: string, reason: CaptureStopReason, running?: string): Promise<number>;
+  /** The sound could not be kept after all. */
+  noSound(id: string): Promise<void>;
   /** Records an objection or a removal on a capture that had stopped already. */
   markObjection(id: string, reason: 'objection' | 'removed'): Promise<void>;
   addSegment(captureId: string, meetingId: string, segment: CapturedSegment): Promise<void>;
@@ -113,13 +122,23 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
       ]);
       return toCapture(row);
     },
-    async end(id, reason) {
-      const at = new Date(now()).toISOString();
+    async end(id, reason, at = new Date(now()).toISOString()) {
       const done = await db.run(
         'update meeting_captures set stopped_at = ?, stop_reason = ? where id = ? and stopped_at is null',
         [at, reason, id],
       );
       return done.changes > 0;
+    },
+    cutOff: () =>
+      db.all<{ id: string; lastAt: string }>(
+        `select id, coalesce((select max(at) from meeting_capture_segments where capture_id = c.id), started_at) as lastAt
+           from meeting_captures c where stopped_at is null order by started_at, rowid`,
+      ),
+    async endCutOff(id, lastAt) {
+      await db.run(
+        "update meeting_captures set stopped_at = ?, stop_reason = coalesce(stop_reason, 'service_stopped') where id = ? and stopped_at is null",
+        [lastAt, id],
+      );
     },
     async endOrphans(meetingId, reason, running) {
       const at = new Date(now()).toISOString();
@@ -129,6 +148,9 @@ export function createMeetingCaptureStore(db: Store, now: () => number = Date.no
         [at, reason, meetingId, running ?? null],
       );
       return done.changes;
+    },
+    async noSound(id) {
+      await db.run('update meeting_captures set audio_kept = 0 where id = ?', [id]);
     },
     async markObjection(id, reason) {
       await db.run('update meeting_captures set stop_reason = ? where id = ?', [reason, id]);

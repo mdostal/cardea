@@ -10,7 +10,7 @@ notes, and finds later what was said. This is shown side by side with the paid t
 
 ## Which parts are needed to cancel
 
-| | Google Meet only | Also Zoom or Teams |
+| | Google Meet first | Zoom next, Teams last |
 |---|---|---|
 | Nothing lost, my meetings, stay to the end, notes to me, trial | needed | needed |
 | Old notes | needed, before the account with the paid tool is closed | same |
@@ -80,21 +80,28 @@ The search looks in transcripts and notes of meetings and calls, and shows the l
 Titles, transcripts and notes stay until the operator sets a period; today a meeting's title and page go after 30 days. Sound has its own
 period, 30 days.
 
-### 7. Zoom and Teams
+### 7. Zoom, Teams and Webex
 
-Neither is proven today, and neither new way gives everything:
+**Third version, evening of 29 December 2026,** after reading what each service allows. The guest in a browser is dropped for Zoom.
 
-| | By phone | On this computer |
-|---|---|---|
-| New work | Yes: Cardea joins meetings by phone only with Twilio today. Plivo is to be added | A question when the meeting begins |
-| Works when Cardea runs on the small device | Yes | **No.** It hears only the computer it runs on |
-| Needs | A phone number in the invitation; many Teams invitations have none | The operator at that computer, one press, after telling the others (D97) |
-| Names | No | No |
-| Costs | Minutes, and one of the calls the account can hold at once | Nothing |
+| Way | Hears | Speaks | Names | Needs | Order |
+|---|---|---|---|---|---|
+| By phone with Plivo (s42-dial-in) | yes, telephone sound, all in one | yes | no | a number in the invitation; the host's plan with dial-in; one of the calls the account holds | 1 |
+| Zoom's official feed (s42-zoom-feed) | yes, each person | no | yes | a private app in the operator's own Zoom account on a paid plan; the operator in the meeting; the host's side may refuse | 2 |
+| This computer (Start a meeting) | yes | no | no | the operator at that computer | there today |
+| Google Meet in the signed-in browser | yes | yes | yes | as today | there today |
 
-By phone Cardea cannot see who is there. It leaves at the scheduled end when nobody has spoken for five minutes, or at four hours.
+- **Zoom's Meeting SDK is not used.** Zoom's page says that it "does not support bots or AI notetakers".
+- **Teams:** Microsoft holds outside bots in the lobby for the organiser and lets a company block them. So by phone first, and an honest message
+  when held or refused. The browser is never disguised as a person.
+- **Webex:** its documents name a guest way, not tried. The phone covers it.
+- **Google Meet** stays the real browser: Google ends its Meet Media API on 15 January 2027. Recordings and transcripts over its REST API after a
+  meeting the operator hosted are a possible later extra.
+- joinly and Recall.ai stay as they are.
 
-joinly and Recall.ai stay as they are.
+By phone Cardea cannot see who is there. It leaves after the scheduled end once nobody has spoken for five minutes, or at four hours. A meeting uses one way in at a time; phone and
+feed together are not part of this. Every meeting
+shows its way in and what that way can do (s42-ways-in).
 
 ### 8. The old notes
 
@@ -116,7 +123,7 @@ Good enough: ten of ten joined to the end, no missing item that mattered, one me
 
 ## Order
 
-1, 2, 3 and 5, with 9 when Cardea runs on the device. The trial begins there. Then 4 and 8, then 6. 7 only after question 1.
+1, 2, 3 and 5, with 9 when Cardea runs on the device. The trial begins there. Then 4 and 8, then 6. 7 begins with the phone.
 
 ## Risks
 
@@ -126,15 +133,15 @@ Good enough: ten of ten joined to the end, no missing item that mattered, one me
 
 ## Not in this epic
 
-Video, questions to all meetings at once, notes to the other people, Zoom or Teams in Cardea's own Chrome (Zoom checks for robots), Webex.
+Video, questions to all meetings at once, notes to the other people, Zoom or Teams in Cardea's own Chrome.
 
 ## Questions, with the default taken
 
-1. **Which services do the operator's meetings use?** Default: Google Meet only. Zoom and Teams decide whether part 7 is needed and which way.
+1. **Which services do the operator's meetings use?** Answered 29 Dec: Google Meet and Zoom, both needed before the paid tool can go; Teams last.
 2. Which calendars, and how many meetings at the same time? Default: none until chosen; one at a time.
 3. Keep the sound? Default: yes for this operator, 30 days. In a new install it is asked.
 4. Where do the notes go? Default: their own mailbox.
-5. May Cardea dial into meetings with the account of the business line? Default: no, as long as that account holds two calls at once (read
+5. May Cardea dial into meetings with the account of the business line? Asked for on 29 December for one coming meeting; as a rule: no, as long as that account holds two calls at once (read
    from the phone company on 29 December; the code does not know it).
 6. Is video needed? Default: no.
 
@@ -163,3 +170,19 @@ announced; full notes go to the operator only; the paid tool is cancelled only a
 ## Scale
 
 Medium: eleven stories over calendar, meetings, recording, notes, search and phone. No new service.
+
+## Answers to the grill of the ways in (`grill-record-ways-in.md`)
+
+| Finding | Answer |
+|---|---|
+| W1 | Cardea records from the stream itself, not the phone company |
+| W2 | A limit for the account, counted over all legs; a caller goes first |
+| W3 | Meetings with only a number: a switch and an approval of its own |
+| W4 | A rule for the phone: silence counts only after the scheduled end |
+| W5 | Said in the story: the parts are lifted first, and the fourth place that may dial is written down |
+| W6 | Dials again, at most three times; the old call is ended first |
+| W7, W8 | Criteria added |
+| W9 | By phone the notice is said twice; with the feed nothing is stored before the operator's word |
+| W10 | One way at a time |
+| W11 | Done means fakes and, for the phone, our own bridge; the feed stays "not proven live" until somebody pays for it |
+| W12 | No service was tried but Google Meet. That a caller by phone passes a Teams lobby is an assumption |

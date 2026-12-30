@@ -72,6 +72,7 @@ import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import { MEETING_FAREWELL_LINE, meetingClosingLine } from '../meetings/behaviour/lines.js';
+import type { LiveTranscript } from '../meetings/live-transcript.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
 import { readOperatorPhone } from '../operator-call/store.js';
@@ -157,6 +158,8 @@ export interface MeetingPath {
   recordSummary?: ConversationHostDeps['recordSummary'];
   offers?: (tool: 'book' | 'forward', enabled: boolean) => void;
   allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
+  /** The meeting's words on disk while it runs (PANT-4247), and which call a conversation goes on with. */
+  live?: LiveTranscript;
   /** The meeting in the call record, read when the conversation ends. */
   facts(): NonNullable<CallFacts['meeting']>;
   /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
@@ -740,6 +743,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       clock,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
+      ...(meeting?.live === undefined ? {} : { sink: meeting.live }),
     });
     const audit = async (change: RecordingChange): Promise<void> => {
       await writeAudit(store, {
@@ -771,6 +775,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       sessions,
       callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit, ...reported }),
       ...(deps.recorder === undefined ? {} : { recorder: deps.recorder }),
+      ...(meeting?.live === undefined ? {} : { silenced: meeting.live.silenced }),
       warn,
     });
 
@@ -790,6 +795,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const facts = (sessionId: string): CallFacts => {
       const begun = started.get(sessionId);
       started.delete(sessionId);
+      meeting?.live?.closing(sessionId);
+      const continues = meeting?.live?.continues(sessionId);
       const kept = sessions.facts(sessionId);
       sessions.forget(sessionId);
       const startedAt = begun?.startedAt ?? new Date(clock.now()).toISOString();
@@ -802,19 +809,25 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         rulesHash: begun?.rulesHash ?? 'unknown',
         ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(begun?.greeted === true ? { greetedContact: begun.contactId } : {}),
-        ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
+        ...(deps.path.meeting === undefined
+          ? {}
+          : {
+              meeting: { ...deps.path.meeting.facts(), ...(continues === undefined ? {} : { continues }) },
+            }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
           : {
               recordingState: kept.recordingState,
               recordingMode: kept.recordingMode,
               turns: kept.turns,
+              ...(kept.beganStopped === undefined ? {} : { beganStopped: kept.beganStopped }),
               ...(kept.transcriptStoppedAtTurn === undefined
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
               // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
               ...(kept.audioLeadMs === undefined ? {} : { audioLeadMs: kept.audioLeadMs }),
+              ...(kept.audioEndMs === undefined ? {} : { audioEndMs: kept.audioEndMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),
@@ -1282,9 +1295,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
           outcomeSink,
           guardFactory(info) {
+            const rulesHash = createHash('sha256').update(info.rulesText, 'utf8').digest('hex');
+            meeting?.live?.described(info.sessionId, {
+              contactId: info.contact.contactId,
+              channelId: deps.path.channelId,
+              runtimeId: deps.path.runtimeId,
+              modelId,
+              rulesHash,
+            });
             started.set(info.sessionId, {
               startedAt: new Date(clock.now()).toISOString(),
-              rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
+              rulesHash,
               modelId,
               contactId: info.contact.contactId,
               ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),

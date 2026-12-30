@@ -37,8 +37,8 @@ const CHOSEN = 'cardea-receptionist';
  * scope's (`scope.tsx`), not this.
  */
 function lastChosen(): string | null {
-  // A booking notice names its receptionist in the address: #<receptionist>/<request>.
-  const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
+  // A booking notice or a meeting's notes name their receptionist in the address: #<receptionist>/<request>, …/notes.
+  const linked = /^#([^/]+)\/(?:bk_[^/]+|notes)$/.exec(window.location.hash)?.[1];
   if (linked) return linked;
   try {
     return localStorage.getItem(CHOSEN);

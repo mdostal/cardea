@@ -19,6 +19,7 @@ import { ChatImportForm } from '../meetings/ChatImportForm';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { MeetingPage } from '../meetings/MeetingPage';
+import { MeetingSound, useSoundKept } from '../meetings/MeetingSound';
 import { OPENED, openMeeting } from '../meetings/open';
 import { StartMeeting } from '../meetings/StartMeeting';
 import { refusal } from '../meetings/text';
@@ -99,6 +100,7 @@ const KEEP_OUT = {
 function ReceptionistMeetings({ slug }: { slug: string }) {
   const { client } = useServices();
   const { list, problem, reload } = useMeetings(slug);
+  const sound = useSoundKept(slug);
   const now = useClock();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
@@ -223,7 +225,12 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 
   return (
     <>
-      <StartMeeting slug={slug} meetings={list?.meetings ?? null} />
+      <StartMeeting
+        slug={slug}
+        meetings={list?.meetings ?? null}
+        sound={sound.kept !== false && sound.kept !== 'not_asked'}
+      />
+      <MeetingSound slug={slug} kept={sound.kept} changed={sound.read} />
       <div className="meeting-top">
         <Button variant="secondary" aria-disabled={busy} onClick={sync}>
           Read the calendar now

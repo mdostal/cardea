@@ -69,6 +69,12 @@ export interface ScriptedJoiner extends MeetingJoiner {
   readonly media: (ScriptedTextMedia | ScriptedRuntimeMedia)[];
   /** What the recorder was asked, when the joiner has one. */
   readonly recordings: { started: string[]; stopped: string[] };
+  /** Who the sound of the meeting is handed to now; undefined while nobody asked for it. */
+  heard: ((samples: Int16Array, atMs: number) => void) | undefined;
+  /** Whether the last join said that the sound may be kept. */
+  keepsSound: boolean;
+  /** The sound cannot be had. */
+  soundFails?: boolean;
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
   /** The receptionist hosts the meetings it joins, and may end them. */
@@ -189,6 +195,8 @@ export interface ScriptedJoinerOptions {
   media?: 'text' | 'runtime';
   /** The way in can record the audio of a meeting. */
   records?: boolean;
+  /** The way in hands over the sound of the meeting (PANT-4250). */
+  sound?: boolean;
 }
 
 export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner {
@@ -216,6 +224,22 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     leaveCalls: [],
     media: [],
     recordings: { started: [], stopped: [] },
+    heard: undefined,
+    keepsSound: false,
+    ...(opts.sound !== true
+      ? {}
+      : {
+          sound: {
+            possible: () => true,
+            async open(_meetingId, heard) {
+              if (joiner.soundFails) throw new Error('no sound');
+              joiner.heard = heard;
+              return () => {
+                if (joiner.heard === heard) joiner.heard = undefined;
+              };
+            },
+          },
+        }),
     ...(opts.records !== true
       ? {}
       : {
@@ -254,6 +278,7 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     },
     async join(req: JoinRequest): Promise<JoinResult> {
       counts.join += 1;
+      joiner.keepsSound = req.keepSound === true;
       counts.platform += 1;
       const step = steps[Math.min(next, steps.length - 1)] ?? { state: 'joined' };
       next += 1;

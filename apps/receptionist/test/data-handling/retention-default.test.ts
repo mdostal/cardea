@@ -1,4 +1,4 @@
-// M5.76: with no period set everything but past meetings is kept; a period is chosen, shown and cleared like any setting,
+// M5.76: with no period set everything is kept; a period is chosen, shown and cleared like any setting,
 // and the running service sweeps at start and once a day.
 import { describe, expect, it, vi } from 'vitest';
 import { startRetention } from '../../src/core/data-handling.js';
@@ -29,7 +29,7 @@ describe('retention by default (M5.76)', () => {
       transcripts: { calls: 0 },
       recordings: { due: 0 },
       contacts: { people: 0 },
-      notes: ['No retention period is set, so everything but past meetings is kept.'],
+      notes: ['No retention period is set, so everything is kept.'],
     });
     expect(await rows(r, 'call_turns')).toBe(2);
     expect(await rows(r, 'messages')).toBe(1);

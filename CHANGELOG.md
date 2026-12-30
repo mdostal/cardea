@@ -4,8 +4,14 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Keep the sound of your meetings and play it from any line of the transcript: a Google Meet your assistant joined, or one you start on your own computer. The Meetings page asks first and nothing is kept until you say yes. Everyone is told, and "stop recording" stops it and deletes the sound (**not proven live**).
+- A meeting survives a crash or a dropped connection: what was said is saved while the meeting runs, Cardea goes back in when it may, and you get one transcript and one set of notes that say what is missing. After "stop recording" nothing more is saved, also after a restart (the crash was tried in a real Google Meet; the dropped connection is not proven live).
+- Find what was said: type words in the search box on Conversations and see the lines of calls, meetings and notes that hold them, who said them and when. A press opens the conversation at that line. Past meetings now stay until you set a period, instead of 30 days (not proven live).
+- The full notes of a meeting come to you by themselves: the summary, what was decided, and who does what by when, in your own mailbox or on a channel only you read. Choose where in Settings; until then you get a notice with a link, as before. A meeting without notes says why (**not proven live**).
+- Notes of a long meeting cover all of it, to the last minute. What does not fit is counted and said (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
+- When several Cardeas on one computer share a program folder, an update leaves the ones you switched off switched off (tried with stand-in services: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
 - Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.
 - Open a phone call and see who called, side by side: the name they gave, the name the phone company lists, their number, and whether the phone network checked it, with a sentence where these do not fit. If the name lookup is switched on or off at the phone company, the Phone numbers page notices and says so. (**not proven live**)
@@ -16,6 +22,8 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - See everybody's conversations in one list: choose a company, then Everyone, a group or one receptionist by face. The list shows calls, missed calls, messages, meetings and typed talks, and can be narrowed to one phone line, a day or a word. People shows everyone who called, once each (phone calls and meetings: not proven live).
 - See who did what on the Insights page: calls, missed calls, messages, bookings, time talked and more for each receptionist and all together, compared with the time before. Every number opens the conversations behind it (phone calls and meetings: not proven live).
 - See the video meetings on your own Google calendars on the Meetings page, and send your assistant to the ones you choose with one button. Nobody joins anything you did not press, and callers still only hear which times are free (not proven live).
+- Turn on "Take notes in my meetings" and your assistant goes by itself into the Google Meet meetings you organised or accepted, only to take notes for you. It never joins what you did not answer, declined or marked private, tells you beforehand when two meetings overlap, and you can leave out any single one (not proven live).
+- When your assistant only takes notes, it stays to the end: neither quiet nor the planned end makes it leave while others are there, it goes within a minute of them leaving, and it leaves a meeting that runs over when your next one begins. "Only take notes" can be ticked when you send it into a meeting from the page (not proven live).
 - Record phone calls on a Plivo line and play them back from the list or the call's page, with the caller and the receptionist on separate sides. Callers hear it first and can stop it. The sound is kept on your computer, Plivo's copy is deleted, and Settings says for how long it is kept (not proven live).
 
 ## 0.1.0 (2026-12-28)

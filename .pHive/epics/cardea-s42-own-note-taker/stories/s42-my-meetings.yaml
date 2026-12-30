@@ -1,7 +1,12 @@
 id: s42-my-meetings
 epic: cardea-s42-own-note-taker
 title: "Take notes in my meetings"
-status: pending
+status: done
+proof:
+- apps/receptionist/test/meetings/notes-mine.test.ts
+- apps/receptionist/test/calendar/select.test.ts
+- apps/receptionist/test/adapters/calendar/answer-and-privacy.test.ts
+- apps/operator-ui/test/screens/Meetings.notes-switch.test.tsx
 ticket: PANT-4248
 complexity: high
 methodology: bdd

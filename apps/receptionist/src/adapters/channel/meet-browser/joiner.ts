@@ -305,6 +305,14 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     abilities: Object.freeze({ can_wait: true, labels_speakers: true, reports_participants: true }),
     canJoin,
     join,
+    // The separate bot for Zoom and Teams hands over words and no sound.
+    sound: {
+      possible: (target) => target.platform === 'google_meet' && target.link !== undefined && deps.meet !== undefined,
+      async open(meetingId, heard) {
+        if (!deps.meet) throw new Error('This meeting hands over no sound');
+        return deps.meet.sound(meetingId, heard);
+      },
+    },
     async leave(meetingId, reason) {
       await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId, reason)]);
     },

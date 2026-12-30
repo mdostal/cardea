@@ -9,7 +9,8 @@
 // test passed; that step sets CARDEA_HIDDEN_CHROME=1. Without it, or without a browser or a display program,
 // the test is skipped with the reason printed.
 
-import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { delimiter, join } from 'node:path';
 import type { TtsAdapter } from '@cardea/conversation';
@@ -17,7 +18,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   type AttachedChrome,
   attachChrome,
+  OWNER_FILE,
   PORT_FILE,
+  ProfileInUseError,
   proveDisplay,
 } from '../../src/adapters/channel/meet-browser/attach.js';
 import { profileOf } from '../../src/adapters/channel/meet-browser/chrome.js';
@@ -267,6 +270,37 @@ describe.skipIf(skipped !== undefined)(
       expect(await proveDisplay(browser as string, running.env)).toBe(true);
     });
 
+    it('closes the Chrome a killed service left in the meeting, and no other (PANT-4247)', async ({
+      onTestFinished,
+    }) => {
+      const dir = join(testHomeRoot(), 'left-behind');
+      const opts = {
+        binary: browser as string,
+        env: running.env,
+        ownedOnly: true,
+        extraArgs: ['--disable-gpu', '--host-resolver-rules=MAP * ~NOTFOUND'],
+      };
+      const first = await attachChrome(dir, opts);
+      onTestFinished(async () => first.close());
+      // This service has it open: nobody takes it away.
+      await expect(attachChrome(dir, opts)).rejects.toThrow(ProfileInUseError);
+
+      const file = join(profileOf(dir), OWNER_FILE);
+      const owner = JSON.parse(readFileSync(file, 'utf8')) as { path: string; pid: number };
+      expect(owner.pid).toBe(process.pid);
+      // A process that has ended: its number is nobody's now.
+      const { pid } = spawnSync('true');
+      writeFileSync(file, JSON.stringify({ path: '/devtools/browser/another-one', pid }));
+      await expect(attachChrome(dir, opts)).rejects.toThrow(ProfileInUseError);
+      writeFileSync(file, JSON.stringify({ path: owner.path, pid }));
+      const second = await attachChrome(dir, opts);
+      onTestFinished(async () => second.close());
+      expect(second.started).toBe(true);
+      expect(await refused(first.port)).toBe(second.port !== first.port);
+      await second.close();
+      expect(existsSync(file)).toBe(false);
+    });
+
     it('hears a recorded question through WebRTC and returns checked Gemini PCM to the visitor', async ({
       onTestFinished,
     }) => {
@@ -507,7 +541,7 @@ describe.skipIf(skipped !== undefined)(
 
       const media = (result as { media: TextMeetingMedia }).media;
       const heard = await new Promise<MeetingUtterance>((resolve) => media.onUtterance(resolve));
-      expect(heard).toEqual({ speaker: 'Visitor', text: SAID });
+      expect(heard).toMatchObject({ speaker: 'Visitor', text: SAID });
 
       const turns: string[] = [];
       media.onUtterance((line) => turns.push(line.text));

@@ -283,6 +283,12 @@ async function recover(deps: ApplyDeps, journal: Journal): Promise<ApplyResult> 
   return rollBack(target, { ...journal, reason: journal.reason ?? `the update to ${to} did not end` }, lines);
 }
 
+/** One line for each home that was off before the update and stays off. */
+async function stayedOff(target: UpdateTarget): Promise<string[]> {
+  const homes = (await target.leftOff?.().catch(() => [])) ?? [];
+  return homes.map((home) => `${home} was switched off before the update: its databases follow, and it stays off.`);
+}
+
 async function update(deps: ApplyDeps): Promise<ApplyResult> {
   const { target } = deps;
   const from = deps.current;
@@ -365,6 +371,7 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
         ? `Cardea ${to} runs and answers its health check on ${target.where}.`
         : `Cardea ${to} runs and answers its health check for every home on ${target.where}.`,
     );
+    lines.push(...(await stayedOff(target)));
     await target.finish();
     return { outcome: 'updated', from, to, lines };
   } catch (error) {
@@ -406,6 +413,7 @@ async function rollBack(target: UpdateTarget, journal: Journal, lines: string[])
         `${from} did not answer its health check${at === undefined ? '' : ` at ${at}`} after the rollback`,
       );
     }
+    lines.push(...(await stayedOff(target)));
     await target.finish();
   } catch (rollback) {
     lines.push(`${message(rollback)}.`);

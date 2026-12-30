@@ -237,3 +237,9 @@ export const roomVoiceUp = (key: string, value: string): 'ask' | 'auto' | undefi
   const to = value.trim().toLowerCase();
   return to === 'ask' || to === 'auto' ? to : undefined;
 };
+
+/** Whether a change of "Take notes in my meetings" joins or keeps more than before: that waits for a person (PANT-4248). */
+export const widensNotes = (
+  before: { calendars: readonly string[]; perDay: number },
+  next: { calendars: readonly string[]; perDay: number },
+): boolean => next.perDay > before.perDay || next.calendars.some((id) => !before.calendars.includes(id));

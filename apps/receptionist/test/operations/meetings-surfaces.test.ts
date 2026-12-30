@@ -96,6 +96,8 @@ const PLAN = [
   ['meetings.yours.send', 'confirmed', 'write', true, { slug: 'studio', id: 'a'.repeat(32) }],
   ['meetings.yours.unsend', 'plain', 'write', false, ONE],
   ['meetings.yours.choose', 'conditional', 'write', true, { slug: 'studio', show: [], busy: [] }],
+  // "Take notes in my meetings" (PANT-4248): one more calendar, or more meetings a day, waits for a person.
+  ['meetings.yours.notes', 'conditional', 'write', true, { slug: 'studio', calendars: ['work@example.com'] }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
   // One meeting's research override (PANT-3342): raising it waits for a person.
@@ -111,9 +113,13 @@ const classOf = (name: string, input: Record<string, unknown>): string => {
   return op.mutates ? 'plain' : 'read';
 };
 
+/** Where the full notes go is one choice for the install (PANT-4251): test/meetings/notes-to.test.ts has it. */
+const ofOneReceptionist = (op: { name: string; installWide?: boolean }) =>
+  op.name.startsWith('meetings.') && op.installWide !== true;
+
 describe('meetings operations (J3.38)', () => {
   it('every operation on every surface it belongs to', async () => {
-    const mine = operations.operations.filter((op) => op.name.startsWith('meetings.'));
+    const mine = operations.operations.filter(ofOneReceptionist);
     expect(mine.map((op) => op.name)).toEqual(PLAN.map(([name]) => name));
     for (const [name, kind, scope, onMcp, input] of PLAN) {
       const op = operations.get(name);
@@ -129,8 +135,7 @@ describe('meetings operations (J3.38)', () => {
     const services = {} as OperationServices;
     const full = createMcpServer(operations, { home: makeHome(), services }, { scope: 'full' });
     const reading = createMcpServer(operations, { home: makeHome(), services });
-    const names = (server: typeof full) =>
-      server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
+    const names = (server: typeof full) => server.operations.filter(ofOneReceptionist).map((op) => op.name);
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
       expect(names(reading)).toEqual([

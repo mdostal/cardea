@@ -75,6 +75,7 @@ const operations = createOperationRegistry([
 const USED = [
   'conversations.list',
   'conversations.people',
+  'conversations.search',
   'calls.show',
   'calls.compare',
   'calls.notes',
@@ -226,6 +227,35 @@ function recordingHandlers(log: Exchange[]): Handlers {
           'people[0].listed_as': { text: 'S EXAMPLE', source: 'carrier', truncated: false },
         },
       ),
+    'conversations.search': () =>
+      done(
+        {
+          lines: [
+            {
+              receptionist: 'front-desk',
+              conversation: 'c-0001',
+              type: 'meeting',
+              started_at: NOW.toISOString(),
+              meeting_id: 'mt-1',
+              kind: 'said',
+              line: 2,
+              at_ms: 65_000,
+              role: 'party',
+            },
+          ],
+          found: 1,
+          conversations: 1,
+          waiting: 0,
+          next: null,
+          not_read: [],
+        },
+        {
+          'lines[0].meeting_title': { text: 'Roof planning', source: 'party', truncated: false },
+          'lines[0].caller_name': { text: 'Sam Example', source: 'party', truncated: false },
+          'lines[0].speaker': { text: 'Sam', source: 'party', truncated: false },
+          'lines[0].text': { text: 'Where is my parcel?', source: 'party', truncated: false },
+        },
+      ),
     'channels.list': () => done({ receptionist: 'front-desk', channels: [] }),
     'booking.list': () => done({ bookings: [], cannot_book: null }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
@@ -267,6 +297,9 @@ async function exercise(): Promise<Exchange[]> {
   await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(2));
   await userEvent.setup().click(screen.getByRole('button', { name: 'Tests 1' }));
   await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(1));
+  cleanup();
+  mount('/calls?type=calls&when=week&q=parcel');
+  await screen.findByRole('list', { name: 'What was said' });
   cleanup();
   mount('/calls?view=people&when=week&line=ln_1&q=sam');
   await screen.findByRole('list', { name: 'People who called' });

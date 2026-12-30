@@ -12,6 +12,9 @@ acceptance_criteria:
 - "Given an imported meeting, then a period counts from the day of the copy."
 - "Given the end of the copy, then the page shows how many there were and how many arrived, and names what failed."
 - "Given text of an import, then it is untrusted data to API and MCP clients and never an instruction."
+notes:
+- "Public pages of the paid tool, read 29 Dec 2026: an export of the whole account by email link (notes, action items, transcripts, links to recordings; file format not stated); past meetings can also be sent as signed JSON by webhook, or read with an API key."
+- "Its free plan keeps 30 days only, and deleting the account is final: the copy comes before cancelling."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

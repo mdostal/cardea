@@ -86,4 +86,25 @@ describe('shared text session (J3.127)', () => {
     expect(outcome).toBeDefined();
     expect(finishCount).toBe(1);
   });
+
+  it('an opening line that could not be said announces nothing (PANT-4250)', async () => {
+    const media = scriptedTextMedia();
+    media.speak = async () => {
+      throw new Error('the voice is down');
+    };
+    const base = createScriptedConversation(() => ({ say: 'Hello.' }), 'meeting-conv-text-2');
+    const session = startTextSession({
+      media,
+      conversation: { ...base, openingLine: 'The audio of this meeting is being recorded.' },
+      contact: { contactId: 'meeting:test-contact', assurance: 'claimed' },
+      timers: meetingClock(),
+    });
+    let announced = false;
+    void session.announced.then(() => {
+      announced = true;
+    });
+    await session.done.catch(() => undefined);
+    await settle();
+    expect(announced).toBe(false);
+  });
 });

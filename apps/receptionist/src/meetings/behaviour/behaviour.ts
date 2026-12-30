@@ -26,6 +26,7 @@ import { asksToDo, FOLLOW_UP_MS, isAddressed, isDirectQuestion, type OwnTurn } f
 import { type Hearing, hearingOf, languageName, type Script } from './languages.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
+  helloOf,
   type Kept,
   MEETING_CLOSING_LINE,
   MEETING_DEAF_LINE,
@@ -342,7 +343,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     const whole = openedToNobody && !heard && !interview;
     openedToNobody = false;
     // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
-    return whole ? meetingOpening(names, keptNow(), !onlyAddressed(), stance()) : meetingAnnouncement(names, keptNow());
+    return whole
+      ? meetingOpening(names, keptNow(), !onlyAddressed(), stance())
+      : meetingAnnouncement({ ...names, openingLine: helloOf(names) }, keptNow());
   };
 
   /** Remembers what it said: for the follow-up window, the repeated questions and the name asks. */
@@ -822,9 +825,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           }
         : {}),
       handler,
-      noteSpeaker(label) {
+      noteSpeaker(label, saidAt) {
         speaker = label.trim() === '' ? undefined : label.trim();
-        inner.noteSpeaker?.(label);
+        inner.noteSpeaker?.(label, saidAt);
       },
     };
   };

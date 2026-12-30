@@ -2,7 +2,9 @@
 // `read`: outcome, ids and counters are not caller text. The transcript and summary are caller
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
+
 import { z } from 'zod';
+import { leftOutLine } from '../../calls/long-notes.js';
 import { MISSED_KINDS } from '../../calls/missed.js';
 import type { CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
@@ -99,7 +101,7 @@ export function callView(call: StoredCall) {
     message_id: call.messageId,
     recording_state: call.recordingState,
     recording_mode: call.recordingMode,
-    has_audio: call.audioRecordingId !== null && call.channelId.startsWith('channel.phone-'),
+    has_audio: call.audioRecordingId !== null,
     path: callPathOf(call),
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
@@ -175,6 +177,19 @@ const showOutput = z.strictObject({
     more_audio_recording_ids: z.array(z.string()),
     /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
     audio_lead_ms: z.number().int().nonnegative().nullable(),
+    /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+    audio_end_ms: z.number().int().nonnegative().nullable(),
+    /**
+     * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
+     * dropped, or the service stopped. `to_ms` is null when it did not get back in. Empty for any other call.
+     */
+    gaps: z.array(
+      z.strictObject({
+        from_ms: z.number().int().nonnegative(),
+        to_ms: z.number().int().nonnegative().nullable(),
+        why: z.enum(['connection', 'restart']),
+      }),
+    ),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -241,13 +256,16 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, id }) {
+  async handler(ctx, { slug, id: asked }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
-    const found = await records.getCall(id);
+    const found = await records.getCall(asked);
     if (found === undefined) {
       throw new OperationError(`There is no such call for receptionist ${slug}; run cardea calls list ${slug}.`);
     }
     const { call, turns } = found;
+    // The session of a meeting's later part leads to the one call of that meeting (PANT-4247).
+    const { id } = call;
+    const gaps = (await records.gaps?.(id)) ?? [];
     const sensitive = maySeeSensitive(ctx);
     const shown = sensitive && call.recordingState !== 'off';
     // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
@@ -268,6 +286,8 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
         audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
+        audio_end_ms: sensitive ? (call.audioEndMs ?? null) : null,
+        gaps: gaps.map(({ fromMs, toMs, why }) => ({ from_ms: fromMs, to_ms: toMs, why })),
         memory: call.memory,
         sensitive_withheld: !sensitive,
         caller_name: sensitive ? (call.callerName ?? null) : null,
@@ -363,6 +383,8 @@ const notesOutput = z.strictObject({
    * its done mark; `calls.items.tick` ticks one. PANT-3400: the words of every request and complaint.
    */
   actions: z.array(z.strictObject(itemFields)).optional(),
+  /** What was left out of the notes (PANT-4251), as one fixed sentence with counts; absent when nothing was. */
+  left_out: z.string().optional(),
   /**
    * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
    * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
@@ -430,6 +452,7 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
       summary: notes.summary ?? null,
+      ...(leftOutLine(notes.leftOut) === undefined ? {} : { left_out: leftOutLine(notes.leftOut) }),
       decisions: (notes.decisions ?? []).map((d) => ({ text: d.text, words: d.words, said_by: d.saidBy ?? null })),
       // The rows, which hold the ticks and Circleback's items; the stored value only where rows are not kept.
       actions: records.actionItems

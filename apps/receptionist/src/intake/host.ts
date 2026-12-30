@@ -139,9 +139,9 @@ export async function beginIntake(
     noteInterrupted: (heard: string) => live.noteInterrupted?.(heard),
     noteActivity: () => live.noteActivity?.(),
     noteExchange: (line: Parameters<NonNullable<typeof live.noteExchange>>[0]) => live.noteExchange?.(line),
-    noteSpeaker: (label: string) => {
-      recording?.noteSpeaker(label);
-      live.noteSpeaker?.(label);
+    noteSpeaker: (label: string, saidAt?: number) => {
+      recording?.noteSpeaker(label, saidAt);
+      live.noteSpeaker?.(label, saidAt);
     },
     discard: (how?: EndHow) => {
       live.discard?.(how);

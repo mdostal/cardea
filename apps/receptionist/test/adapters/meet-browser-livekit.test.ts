@@ -60,6 +60,7 @@ function liveKitPage() {
   const meetContext = { createMediaStreamDestination: () => ({ stream: { id: 'meet-decoder' } }) };
   class Worklet {
     connect = vi.fn();
+    numberOfOutputs = 3;
     constructor(
       public context: unknown,
       public name: string,
@@ -199,7 +200,7 @@ it('LK-M1 publishes the other participantsâ€™ audio to the room, never the botâ€
   expect(page.into(output).map((one) => one.name)).toEqual(['gain']);
   const fed = page.into(heard);
   // Into what is published: Meet's peer tracks (through their gain) and Meet's decoder.
-  expect(fed.map((one) => one.name).sort()).toEqual(['gain', 'source']);
+  expect(fed.map((one) => one.name).sort()).toEqual(['gain', 'source', 'source', 'source']);
   expect(fed.find((one) => one.name === 'source')?.stream).toEqual({ id: 'meet-decoder' });
   for (const one of fed) expect(page.into(one).every((from) => from.name === 'source')).toBe(true);
   expect(page.into(page.into(output)[0]).map((one) => one.name)).toEqual(['delay']);

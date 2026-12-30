@@ -149,12 +149,22 @@ export interface MeetingRunnerDeps {
   rejoinSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
+  /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
+  onlyNotes?: boolean;
   onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
   onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
   holds?: (sessionId: string) => boolean;
+  /** The sound of the meeting may be kept (PANT-4250): the way in gets ready to hand it over. */
+  keepSound?: boolean;
+  /** Everybody there has been told what is kept. */
+  onAnnounced?: (meetingId: string) => void;
+  /** Whether its sound is being kept now. */
+  soundKept?: (meetingId: string) => boolean;
+  /** Somebody asked to stop recording while it only sat in, where no conversation hears it, in these words. */
+  onStopAsked?: (meetingId: string, words: string) => void;
   /** Publishes the steps of bringing the operator in. */
   forwards?: ForwardReports;
   log?: (entry: MeetingLogEntry) => void;
@@ -181,7 +191,7 @@ export interface MeetingRunnerDeps {
 }
 
 /** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
-export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain'>;
+export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain' | 'scheduled_end'>;
 
 /** What a run is asked to join. The display name is not the caller's to choose. */
 export type MeetingRunTarget = Omit<MeetingJoinTarget, 'displayName'> & { displayName?: string };
@@ -396,6 +406,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               meetingId,
               target,
               signal: abort.signal,
+              ...(deps.keepSound === true ? { keepSound: true } : {}),
               onWaiting: () => {
                 if (waited || abort.signal.aborted) return;
                 waited = true;
@@ -575,6 +586,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let aloneSince: number | undefined;
         /** Somebody came in or spoke: once they are gone it does not wait for others. */
         let hadCompany = false;
+        /** The way in said that somebody else is or was here; what is only heard does not say who is left. */
+        let company = false;
         /** Why a conversation that ended by itself did. */
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
@@ -613,13 +626,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           } else {
             aloneSince = undefined;
             hadCompany = true;
+            company = true;
             behaviour.participantJoined();
             // Anyone who joins re-locks a passphrase unlock (D94).
             (fallback ?? live)?.noteOutsideParty?.();
           }
         });
 
-        media.onPeople?.((others) => behaviour.people(others));
+        media.onPeople?.((others) => {
+          company ||= others > 0;
+          behaviour.people(others);
+        });
+        const notesToTheEnd = () => (deps.onlyNotes === true && company ? { notesToTheEnd: true } : {});
 
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
@@ -993,7 +1011,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         sitInNow = async (sit) => {
           if (media.kind !== 'text' || !session || result !== undefined || leavingFor !== undefined || changing)
             return false;
-          const lines = companionLines(sit);
+          const lines = companionLines(sit, deps.soundKept?.(meetingId) ?? false);
           const quiet = quietMedia(media, lines);
           const say = (line: string): void => {
             if (sitting === undefined || result !== undefined) return;
@@ -1033,6 +1051,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
                 ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
                 ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: true }),
+                ...notesToTheEnd(),
               },
               deps.clock.now(),
             );
@@ -1067,6 +1086,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 return;
               case 'stop':
                 stopListening('stop_recording');
+                deps.onStopAsked?.(meetingId, line.text);
                 return;
               case 'person':
                 say(lines.notPerson);
@@ -1123,7 +1143,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               maxMinutes: deps.maxMinutes ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),
               ...(fetching === 'waiting' ? {} : { quietSince }),
-              ...(aloneSince === undefined ? {} : { aloneSince, hadCompany: hadCompany || heard }),
+              ...(aloneSince === undefined
+                ? {}
+                : { aloneSince, hadCompany: hadCompany || heard || notesToTheEnd().notesToTheEnd === true }),
+              ...notesToTheEnd(),
             },
             deps.clock.now(),
           );
@@ -1204,6 +1227,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           fetching = undefined;
           heard = false;
           aloneSince = undefined;
+          company = false;
           quietSince = deps.clock.now();
           hearing.reset();
           degraded = false;
@@ -1248,6 +1272,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 hearingChanged(hearing.sample(sample));
               });
             }
+            void session?.announced.then(() => {
+              if (result === undefined && leavingFor === undefined) deps.onAnnounced?.(meetingId);
+            });
             const onRoomAllow = media.onRoomAllow;
             if (onRoomAllow !== undefined) {
               // The room picture asks (s20-guest-allow): one fixed sentence after the opening line, said and
@@ -1320,6 +1347,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 page.speak(line),
               );
               if (!ready) return leave(endedWith);
+              deps.onAnnounced?.(meetingId);
               await media.attach({ ...first, openingLine: '' }, contact);
             } else await media.attach(first, contact);
           } catch {

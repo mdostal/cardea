@@ -14,6 +14,7 @@ import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.j
 import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
 import { words } from './ears.js';
+import { installPageSound } from './page-sound.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
 import { installRoomPicture, roomPictureBytes } from './room-picture.js';
 import { readRooms } from './rooms.js';
@@ -49,7 +50,8 @@ interface PageStream {
   getTracks?(): unknown[];
 }
 interface PageNode {
-  connect(destination: unknown): void;
+  connect(target: unknown, output?: number): void;
+  readonly numberOfOutputs?: number;
   disconnect(): void;
 }
 interface PageDelay extends PageNode {
@@ -798,10 +800,13 @@ export function installVoice(camera?: MeetCameraBoot) {
           const node = Reflect.construct(target, args, newTarget);
           if (args[1] === 'neteq-processor')
             try {
-              const out = args[0].createMediaStreamDestination();
-              node.connect(out);
-              peerTracks.gain.value = 0;
-              hear(out.stream, heard);
+              // One output for each voice heard at once: the first alone is one person.
+              for (let i = 0; i < (node.numberOfOutputs ?? 1); i++) {
+                const out = args[0].createMediaStreamDestination();
+                node.connect(out, i);
+                peerTracks.gain.value = 0;
+                hear(out.stream, heard);
+              }
             } catch {}
           return node;
         },
@@ -883,6 +888,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (!heard || !client) throw new Error('LiveKit is not loaded on this page');
     // From here on a new peer connection is LiveKit's: what it receives is the agent, never the meeting.
     meetPeers = false;
+    window.cardeaSound?.peersDone();
     await context.resume();
     const lk = new client.Room();
     lk.on(client.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -923,6 +929,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     cardeaVoice: {
       startVoiceCopy,
       stopVoiceCopy: () => stopVoiceCopy(),
+      own: () => output.stream,
       stop,
       stopRoomSound,
       liveKit: joinLiveKit,
@@ -1042,6 +1049,8 @@ interface MeetWindow {
   cardeaVoice: {
     startVoiceCopy(): void;
     stopVoiceCopy(): void;
+    /** What the meeting hears of Cardea: its voice and the room sound. */
+    own(): PageStream;
     pcm(encoded: string): Promise<void>;
     drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
@@ -1053,6 +1062,8 @@ interface MeetWindow {
     leaveLiveKit(): Promise<void>;
   };
   LivekitClient?: LiveKitClient;
+  /** The meeting's sound for its recording (page-sound.ts). */
+  cardeaSound?: { start(): Promise<void>; stop(): void; peersDone(): void };
   cardeaCamera?: {
     setState(state: string): void;
     state(): string;
@@ -1163,7 +1174,7 @@ export function snapshot() {
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
   const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
-  const captionsOn = region !== null || labelled(/^turn off captions/i);
+  const captionsOn = region !== null || labelled(/^turn off (?:live )?captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
@@ -1211,6 +1222,9 @@ export function snapshot() {
 const SETTLED_MS = 600;
 const NUMBER_SETTLED_MS = 1800;
 
+/** How long after somebody starts to speak Meet shows the first words. */
+const CAPTION_LAG_MS = 1000;
+
 /**
  * What `text` adds to what was already passed on. Meet goes back over a caption: a full stop becomes a comma,
  * a capital goes. That is not said again; another word or another number is, with its sentence.
@@ -1223,20 +1237,28 @@ function added(sent: string, text: string): string {
 }
 
 export function captionReader() {
-  const rows = new Map<number, { text: string; sent: string; since: number }>();
+  const rows = new Map<number, { speaker: string; text: string; sent: string; since: number; began: number }>();
   return (captions: ReturnType<typeof snapshot>['captions'], now: number): MeetingUtterance[] => {
     const fresh: MeetingUtterance[] = [];
     const visible = new Set(captions.map((row) => row.id));
-    for (const id of rows.keys()) if (!visible.has(id)) rows.delete(id);
+    // Gone before it stood still: Meet shows a few lines, and on a busy computer the looks at it are far apart.
+    for (const [id, { speaker, text, sent, began }] of rows) {
+      if (visible.has(id)) continue;
+      const delta = sent === text ? '' : added(sent, text);
+      if (delta) fresh.push({ speaker, text: delta, saidAt: began - CAPTION_LAG_MS });
+      rows.delete(id);
+    }
     for (const { id, text, speaker } of captions) {
       if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
       const last = rows.get(id);
       if (!last || last.text !== text) {
-        rows.set(id, { text, sent: last?.sent ?? '', since: now });
+        // Its time is that of its first words: it is passed on only once it stands still, many seconds later.
+        const began = last && last.sent !== last.text ? last.began : now;
+        rows.set(id, { speaker, text, sent: last?.sent ?? '', since: now, began });
       } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
         const delta = added(last.sent, text);
         last.sent = text;
-        if (delta) fresh.push({ speaker, text: delta });
+        if (delta) fresh.push({ speaker, text: delta, saidAt: last.began - CAPTION_LAG_MS });
       }
     }
     return fresh;
@@ -1246,7 +1268,7 @@ export function captionReader() {
 /** The longest it spends on removing others before it leaves anyway. */
 const CLEAR_ROOM_MS = 15_000;
 
-export function meetPage(page: Page, capture = false) {
+export function meetPage(page: Page, capture = false, keepSound = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   // "Switch here" shows when a stopped service is still counted as in the call.
@@ -1288,15 +1310,16 @@ export function meetPage(page: Page, capture = false) {
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
+  let soundTo: ((packet: unknown) => void) | undefined;
   let installed = false;
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
-    const on = button(/^turn off captions/i)
-      .or(item(/^turn off captions/i))
+    const on = button(/^turn off (?:live )?captions/i)
+      .or(item(/^turn off (?:live )?captions/i))
       .first();
-    const off = button(/^turn on captions/i)
-      .or(item(/^turn on captions/i))
+    const off = button(/^turn on (?:live )?captions/i)
+      .or(item(/^turn on (?:live )?captions/i))
       .first();
     // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
     const menu = button(/^captions and translation/i)
@@ -1314,7 +1337,7 @@ export function meetPage(page: Page, capture = false) {
       await off.or(on).first().waitFor({ timeout: 5000 });
       if (await off.isVisible()) await off.click({ timeout: 3000 });
     } finally {
-      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+      if ((await page.getByRole('dialog', { name: /^captions and translation/i }).count()) || (await on.isVisible()))
         await page.keyboard.press('Escape');
     }
   };
@@ -1409,6 +1432,17 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
+      if (keepSound) {
+        try {
+          await page.exposeBinding('cardeaSoundFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              soundTo?.(packet);
+          });
+          await page.addInitScript(installPageSound);
+        } catch {
+          /* The meeting goes on without its sound being kept; starting it says so. */
+        }
+      }
       // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
       const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await load().catch(load);
@@ -1452,6 +1486,17 @@ export function meetPage(page: Page, capture = false) {
       receive = cb;
       return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
+    /** Hands over the meeting's sound for its recording until the returned function is called. */
+    async sound(cb: (packet: unknown) => void) {
+      if (!(await page.evaluate(() => Boolean(window.cardeaSound)))) throw new Error('This tab hands over no sound');
+      soundTo = cb;
+      await page.evaluate(() => window.cardeaSound?.start());
+      return () => {
+        if (soundTo !== cb) return;
+        soundTo = undefined;
+        void page.evaluate(() => window.cardeaSound?.stop()).catch(() => {});
+      };
+    },
     ensureCaptions,
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
@@ -1460,8 +1505,14 @@ export function meetPage(page: Page, capture = false) {
         const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
         if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
         if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
-        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
-        return 'lost' as const;
+        const dialog = page.getByRole('dialog');
+        if (!(await dialog.first().isVisible())) return 'lost' as const;
+        // A hint of Meet's lies over the call, which hides the whole bar from a lookup by role. It is still in the
+        // call while the button is there: it goes on hearing, and puts a hint with nothing to decide away.
+        const hint = dialog.getByRole('button', { name: /^got it$/i }).first();
+        if (await hint.isVisible()) await hint.click({ timeout: 1000 }).catch(() => {});
+        const there = page.locator('button[aria-label="Leave call" i]').first();
+        if (!(await there.isVisible())) return 'overlay' as const;
       }
       return page.evaluate(snapshot);
     },

@@ -43,8 +43,30 @@ describe('calendar invitation selection (J3.19)', () => {
     for (const marker of markers) {
       expect(serialized).not.toContain(marker);
     }
+  });
 
-    const all = selectInvitations(events, { select: 'every_event' });
-    expect(all).toHaveLength(6);
+  it('every_event takes what its account made or accepted or a trusted organiser made, never what a stranger put there', () => {
+    const event = (uid: string, more: Partial<CalendarEvent> = {}): CalendarEvent => ({
+      ...makeEvent(uid, uid, ['me@example.com']),
+      ...more,
+    });
+    const { organiser: _nobody, ...own } = makeEvent('own entry of a feed', '', []);
+    const events = [
+      event('made', { answer: 'organised' }),
+      event('accepted', { answer: 'accepted' }),
+      event('unanswered', { answer: 'unanswered' }),
+      event('maybe', { answer: 'tentative' }),
+      event('declined', { answer: 'declined', organiser: { address: 'friend@example.com' } }),
+      event('not known'),
+      event('trusted', { answer: 'unanswered', organiser: { address: 'Friend@example.com' } }),
+      { ...makeEvent('named', '', ['desk@example.com']), answer: 'unanswered' as const },
+      own,
+    ];
+    const kept = selectInvitations(events, {
+      select: 'every_event',
+      inviteAddress: 'desk@example.com',
+      trusted: ['friend@example.com'],
+    });
+    expect(kept.map(({ uid }) => uid)).toEqual(['made', 'accepted', 'trusted', 'named', 'own entry of a feed']);
   });
 });

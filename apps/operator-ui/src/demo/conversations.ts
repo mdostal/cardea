@@ -10,7 +10,7 @@ import {
   type Untrusted,
   untrustedAt,
 } from '../api/operations';
-import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleCalls, text } from './examples';
+import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleCalls, exampleLines, text } from './examples';
 
 /** The numbers the example callers rang from, by call. */
 const NUMBERS: Readonly<Record<string, string>> = {
@@ -115,6 +115,51 @@ export function demoPeople(
         [`people[${i}].company`, text(EXAMPLE_BRAND, 'operator')],
         ...(words.name ? [[`people[${i}].names[0].name`, text(words.name, 'party')]] : []),
         ...(words.number ? [[`people[${i}].caller_number`, text(words.number, 'carrier')]] : []),
+      ]),
+    ),
+  };
+}
+
+/** The lines of the example calls that hold every word, as the service finds them. */
+export function demoSearch(
+  now: () => number,
+  input: ConversationFilter & { words: string; types?: ConversationKind[] },
+): { data: OperationOutput<'conversations.search'>; untrusted: Untrusted } {
+  const { search: _, ...narrowed } = input;
+  const words = input.words.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const rows = rowsFor(now, narrowed).filter((row) => !input.types || input.types.some((kind) => isKind(row, kind)));
+  const found = rows.flatMap(({ call, words: { name } }) =>
+    exampleLines(call.id).flatMap(({ role, text: said }, line) =>
+      words.length > 0 && words.every((word) => said.toLowerCase().includes(word))
+        ? [{ call, name, role, said, line }]
+        : [],
+    ),
+  );
+  const from = Number(input.cursor ?? 0);
+  const page = found.slice(from, from + (input.limit ?? 50));
+  return {
+    data: {
+      lines: page.map(({ call, role, line }) => ({
+        receptionist: EXAMPLE_SLUG,
+        conversation: call.id,
+        type: 'call' as const,
+        started_at: call.started_at,
+        meeting_id: null,
+        kind: 'said' as const,
+        line,
+        at_ms: line * 6000,
+        role,
+      })),
+      found: found.length,
+      conversations: new Set(found.map(({ call }) => call.id)).size,
+      waiting: 0,
+      next: from + page.length < found.length ? String(from + page.length) : null,
+      not_read: [],
+    },
+    untrusted: Object.fromEntries(
+      page.flatMap(({ name, said }, i) => [
+        [`lines[${i}].text`, text(said, 'party')],
+        ...(name ? [[`lines[${i}].caller_name`, text(name, 'party')]] : []),
       ]),
     ),
   };

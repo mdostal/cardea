@@ -1,8 +1,15 @@
 id: s42-find
 epic: cardea-s42-own-note-taker
 title: "Find what was said"
-status: pending
+status: done
 ticket: PANT-4255
+proof:
+- apps/receptionist/test/calls-store/find-said.test.ts
+- apps/receptionist/test/data-handling/find-forgotten.test.ts
+- apps/receptionist/test/control/call-untrusted.test.ts
+- apps/receptionist/test/meetings/retention.test.ts
+- apps/receptionist/test/settings/meetings-schema.test.ts
+- apps/operator-ui/test/screens/said-lines.test.tsx
 complexity: medium
 methodology: bdd
 depends_on: []

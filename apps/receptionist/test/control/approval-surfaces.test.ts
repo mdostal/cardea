@@ -194,12 +194,20 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "meetings.notes_to.set",
+          "when": "choosing or changing the destination",
+        },
+        {
           "operation": "meetings.research",
           "when": "in_calls other than off, depth deep, drive on, or clearing the override",
         },
         {
           "operation": "meetings.yours.choose",
           "when": "busy leaves out a calendar that counts as busy now",
+        },
+        {
+          "operation": "meetings.yours.notes",
+          "when": "calendars adds one, or per_day is higher than now",
         },
         {
           "operation": "memory.account.import",

@@ -1,5 +1,6 @@
 export interface MeetingUtterance {
   speechEnd?: number;
+  saidAt?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
@@ -27,11 +28,17 @@ export interface JoinRequest {
   target: MeetingJoinTarget;
   signal: AbortSignal;
   onWaiting: () => void;
+  keepSound?: boolean;
 }
 
 export interface MeetingRecorder {
   start(meetingId: string): Promise<{ recordingId: string }>;
   stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+export interface MeetingSound {
+  possible(target: MeetingJoinTarget): boolean;
+  open(meetingId: string, heard: (samples: Int16Array, atMs: number) => void): Promise<() => void>;
 }
 
 export interface MeetingPcm {

@@ -29,9 +29,20 @@ Cardea is built first for **Cal.com** (`calendar.calcom`) and **Calendly** (`cal
 `apps/receptionist/src/calendar/select.ts` applies `meetings.select`:
 
 - `attendee` (default): keeps only events where `meetings.invite_address` appears in `attendees` (case-insensitive). Every other event on the calendar is dropped before anything is stored, logged or published.
-- `every_event`: keeps every event on the calendar, intended for a dedicated calendar that belongs only to the receptionist.
+- `every_event`: also keeps what the calendar's account organised or accepted, and events of an organiser on `meetings.trusted_organisers`. **An event somebody else puts on the calendar is dropped until it is accepted.** A feed does not say what was accepted: there only trusted organisers count, and entries with no organiser and no guests. Intended for a calendar that belongs only to the receptionist. To have notes taken in your own meetings, use [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) instead, which joins only what you organised or accepted.
 
 Both `meetings.select` and `meetings.invite_address` are protected settings and require a person in the terminal to change.
+
+## What you answered, and what is private
+
+An event can say what the person whose calendar it is has answered (`answer`: `organised`, `accepted`, `tentative`, `declined` or `unanswered`) and whether it is marked private (`private`). [Take notes in my meetings](meetings.md#take-notes-in-my-meetings) needs both. Where a service does not say one, the field is absent, which means not known; nothing is guessed.
+
+| Calendar | `answer` | `private` |
+|---|---|---|
+| Google | Yes. On a calendar that several people share, only for events your account made or answered. An event Google made from an email has none | Yes |
+| Cal.com | A booking that waits for you is `unanswered`, a rejected one `declined`. An accepted one has none, because the booking page may have accepted it for you | No |
+| Calendly | No | No |
+| iCalendar feed, CalDAV | No: it lists what guests answered, not whose calendar it is | When the event has a `CLASS` |
 
 ## Setting it up
 

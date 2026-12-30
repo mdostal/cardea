@@ -320,7 +320,8 @@
       "canJoin": {},
       "join": {},
       "leave": {},
-      "recorder": {}
+      "recorder": {},
+      "sound": {}
     },
     "required": [
       "abilities",

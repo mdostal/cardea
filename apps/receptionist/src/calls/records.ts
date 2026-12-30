@@ -51,6 +51,8 @@ export interface StoredCall {
   moreAudioRecordingIds: readonly string[];
   /** How long after the call started the first audio recording began, in ms; null without audio or for an older call. */
   audioLeadMs: number | null;
+  /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+  audioEndMs: number | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;
@@ -169,6 +171,8 @@ export interface StoredCallScore {
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
+  /** The stretches Cardea was out of a meeting's call (PANT-4247); none for a call that ran through. */
+  gaps?(id: string): Promise<import('./gaps.js').CallGap[]>;
   companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;

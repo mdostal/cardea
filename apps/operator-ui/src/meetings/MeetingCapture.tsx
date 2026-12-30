@@ -129,7 +129,9 @@ export function MeetingCapture({
   const start = (tracks: CaptureTracks) => async (confirm: Confirm) => {
     setProblem(null);
     try {
-      const input = tracks === 'mic' ? { slug, id, tracks } : { slug, id, tracks, ...(notice ? { notice } : {}) };
+      // What the line on the page said is what is done, also when the setting has changed since.
+      const sound = shown?.status.keeps_sound === true;
+      const input = { slug, id, tracks, ...(tracks !== 'mic' && notice ? { notice } : {}), sound };
       await client.call('meetings.capture.start', input, { confirm });
       setNotice(null);
     } catch (error) {
@@ -168,6 +170,7 @@ export function MeetingCapture({
             {status.tracks === 'mic'
               ? 'Your microphone is being transcribed, as your own voice notes.'
               : 'This meeting is being heard from this machine: the meeting app and your microphone.'}
+            {status.audio_kept ? ' The sound is kept too.' : null}
           </StatusLine>
           {status.transcribing === false ? (
             <StatusLine tone="warn">

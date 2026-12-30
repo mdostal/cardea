@@ -665,7 +665,7 @@ function calendarAsked(input: Readonly<Record<string, unknown>>): string {
   const address = answers[INVITE_ADDRESS_KEY];
   const asked = [
     ...(answers[INVITATIONS_SELECT_KEY] === 'every_event'
-      ? ['Every event on the calendar counts as an invitation.']
+      ? ['Every event its account made or accepted counts as an invitation.']
       : typeof address === 'string'
         ? [`Invitations are the events that invite ${JSON.stringify(address)}.`]
         : []),

@@ -634,6 +634,9 @@ export type CompanionStop = (typeof COMPANION_STOPS)[number];
 /** The operator chose that a meeting waits while its receptionist is not ready for it (PANT-3284). */
 export const NOT_READY = 'not_ready';
 
+/** It takes notes in a meeting the operator organised or accepted, because they switched that on (PANT-4248). */
+export const YOUR_MEETING = 'your_meeting';
+
 /**
  * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
  * and why the join policy held it or keeps out of it (4.7).
@@ -647,6 +650,7 @@ export const MEETING_STATE_REASONS = [
     ...HEARING_CAUSES,
     ...COMPANION_STOPS,
     NOT_READY,
+    YOUR_MEETING,
   ]),
 ] as [string, ...string[]];
 
@@ -663,7 +667,15 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause | CompanionStop | typeof NOT_READY;
+  reason?:
+    | JoinRefusal
+    | JoinFailure
+    | LeaveReason
+    | PolicyReason
+    | HearingCause
+    | CompanionStop
+    | typeof NOT_READY
+    | typeof YOUR_MEETING;
 };
 
 /** A meeting state before the bus numbers and stamps it. */

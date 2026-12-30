@@ -32,9 +32,10 @@ describe('recording in a meeting (J3.82)', () => {
     await h.arrive();
     expect(h.spoken()[0]).toContain('The audio of this meeting is being recorded, and I take notes.');
     expect(h.spoken()[0]).toContain('"stop recording"');
-    expect(h.link.recordings.started).toEqual([]);
-    await h.say('Hello, this is Riley.', 'Riley');
+    // From the end of the opening on, before anybody has said a word (PANT-4250).
     expect(h.link.recordings.started).toEqual([await h.meetingId()]);
+    await h.say('Hello, this is Riley.', 'Riley');
+    expect(h.link.recordings.started).toHaveLength(1);
 
     const [told] = await h.say(STOP, 'Somebody else');
     expect(told).toContain(STOP_ACKNOWLEDGEMENT);

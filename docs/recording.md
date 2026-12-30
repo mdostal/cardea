@@ -11,11 +11,11 @@ What Cardea records, where it is kept, how a caller stops it, and what the opera
 | Browser voice (LiveKit) | Never | Kept; the call record says transcript only |
 | Terminal | Never | Kept; the call record says transcript only |
 | Text channels ([channels](channels.md)) | Never | Kept; the call record says transcript only |
-| Meetings ([meetings](meetings.md#recording)) | Only when `meetings.record_audio` is on, and the way in can do it (dialling in can) | Kept, with the speaker's name where the meeting service gives it |
+| Meetings ([meetings](meetings.md#recording)) | Only when `meetings.record_audio` is on, and the way in can do it: dialling in (the carrier records), Google Meet in the browser and local capture (Cardea records, on this machine) | Kept, with the speaker's name where the meeting service gives it |
 
-The setup wizard's "Call recording" step says the same in five lines: "Phone: the sound can be recorded, by your phone company.", "Voice in the browser: written transcript only.", "Typing at the terminal: written transcript only.", "Text channels: transcript only.", "Meetings: transcript only, unless audio is turned on for meetings and the way in can record it."
+The setup wizard's "Call recording" step says the same in five lines: "Phone: the sound can be recorded, by your phone company.", "Voice in the browser: written transcript only.", "Typing at the terminal: written transcript only.", "Text channels: transcript only.", "Meetings: written transcript only, unless you turn on recording for meetings. The Meetings page asks."
 
-- **Audio is the carrier's recording, not Cardea's.** On Twilio no audio is stored by Cardea; [a Plivo line differs](#a-plivo-line). When audio is on, Cardea asks the carrier to record the call (both sides, as two channels) under the operator's own carrier account, and keeps only the carrier's recording id with the call record (`calls.show` returns it with `read_sensitive`). You can play it, save it and delete it from Cardea too.
+- **The audio of a phone call is the carrier's recording, not Cardea's** ([a meeting's is](meetings.md#the-sound-of-a-meeting)). On Twilio no audio is stored by Cardea; [a Plivo line differs](#a-plivo-line). When audio is on, Cardea asks the carrier to record the call (both sides, as two channels) under the operator's own carrier account, and keeps only the carrier's recording id with the call record (`calls.show` returns it with `read_sensitive`). You can play it, save it and delete it from Cardea too.
 - **The transcript stays on this machine**, in the receptionist's own file, written once at the end of the call. Each call record carries `recording_mode` (`audio` or `transcript_only`) and `recording_state` (`on`, `off` or `stopped`).
 - **Audio covers the conversation with the receptionist.** The recording starts when the caller first speaks after the announcement (on a Plivo line, once the announcement has been heard to its end) and stops when the conversation ends, or before you and the caller are connected; what you two say to each other is not recorded.
 - If the carrier cannot start the recording, the call goes on, a warning is logged, and the call record says `transcript_only`.
@@ -43,7 +43,7 @@ Each receptionist has its own `recording.audio_default`, asked outright by the w
 - `false`: no audio is recorded. A transcript is still kept.
 - not chosen: **the receptionist takes no call.** A phone call is refused with a busy signal, and `cardea doctor` fails for a receptionist that has a channel set up, naming the question that has not been answered. There is no silent default.
 
-When meetings are set up and the joiner can record audio (dial-in), the wizard also asks "Record meeting audio?" (`meetings.record_audio`) with `record` preselected and shows what participants hear and how they stop it; an answers file without the key leaves it not chosen. Where the meeting joiner cannot record audio (such as a browser or hosted joiner), the question is not asked and the review says why.
+When meetings are set up and the joiner can record audio (dial-in), the wizard also asks "Record meeting audio?" (`meetings.record_audio`) with `record` preselected and shows what participants hear and how they stop it; an answers file without the key leaves it not chosen. For any other way in the Meetings page asks instead, and until it is answered no sound is kept.
 
 Changing the default is a settings change (`cardea settings set <slug> recording.audio_default true|false`), audited like any other. Nothing in a call can change it.
 

@@ -10,7 +10,7 @@
 // audio has a player and a play button on each timed line (`records/Playback`); one kept as text only
 // says "Transcript only".
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
 import type { StreamEvent } from '../api/events';
 import { type CallRecord, type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
@@ -27,8 +27,8 @@ import { CallReviewPanel } from '../records/CallReview';
 import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
-import { recordingOffset, usePlayback } from '../records/Playback';
-import { channelName, outcomeWords, recordingWords } from '../records/plain';
+import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
+import { channelName, gapWords, outcomeWords, recordingWords } from '../records/plain';
 import {
   counterLabel,
   duration,
@@ -165,32 +165,6 @@ function useCaller(
   return caller;
 }
 
-/** The transcript with the call's recording: a player, and a play button on each line with a time. */
-function PlayableTranscript({ slug, call, turns }: { slug: string; call: CallRecord; turns: readonly StreamEvent[] }) {
-  const { playAt, time, player } = usePlayback(slug, call.id, call.audio_lead_ms);
-  const playingSeq = useMemo(() => {
-    if (time === null) return null;
-    let found: number | null = null;
-    let reached = -1;
-    for (const turn of turns) {
-      const atMs = turn.data.atMs;
-      if (typeof atMs !== 'number') continue;
-      const offset = recordingOffset(atMs, call.audio_lead_ms);
-      if (offset <= time && offset >= reached) {
-        found = turn.seq;
-        reached = offset;
-      }
-    }
-    return found;
-  }, [time, turns, call.audio_lead_ms]);
-  return (
-    <>
-      {player}
-      <Transcript events={turns} playback={{ onPlay: playAt, playingSeq }} />
-    </>
-  );
-}
-
 function isRecord(call: CallRecord | CallSummary): call is CallRecord {
   return 'rules_hash' in call;
 }
@@ -198,6 +172,9 @@ function isRecord(call: CallRecord | CallSummary): call is CallRecord {
 export function CallDetail({ id }: { id: string }) {
   const { slug } = useSelection();
   const scope = useScope();
+  // `at`: the line a search opened (PANT-4255).
+  const wanted = /^\d{1,9}$/.exec(new URLSearchParams(useSearch()).get('at') ?? '')?.[0];
+  const found = wanted === undefined ? null : Number(wanted);
   const { loaded, retry } = useCall(slug, id);
   const call = loaded.kind === 'call' ? loaded.call : null;
   const withheld = loaded.kind === 'call' && loaded.withheld;
@@ -236,7 +213,7 @@ export function CallDetail({ id }: { id: string }) {
   const from = untrustedAt(loaded.untrusted, 'call.caller_number');
   const line = phoneLines.find((one) => one.id === call.line_id);
   const record = isRecord(call) ? call : null;
-  const audible = record !== null && record.recording_mode === 'audio' && record.audio_recording_id !== null;
+  const audible = record !== null && isAudible(record);
 
   return (
     <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
@@ -314,11 +291,17 @@ export function CallDetail({ id }: { id: string }) {
       ) : (
         <>
           {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
+          {/* An older service sends no gaps. */}
+          {(record?.gaps ?? []).map((gap) => (
+            <p className="small muted call-gap" key={gap.from_ms}>
+              {gapWords(gap)}
+            </p>
+          ))}
           {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
           {record && audible && slug ? (
-            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />
+            <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} found={found} />
           ) : (
-            <Transcript events={turns} />
+            <Transcript events={turns} found={found} />
           )}
           {record?.transcript_stopped_at_turn != null ? (
             <p className="small muted">
