@@ -120,6 +120,15 @@ const COMMON: PhraseList = Object.freeze({
     'enter the meeting passcode',
     'enter the pin',
     'enter your pin',
+    'star 6 to unmute',
+    'star six to unmute',
+    'unmute press star 6',
+    'unmute press star six',
+    'unmute yourself press star 6',
+    'unmute yourself press star six',
+    'you have been removed from',
+    'host has ended',
+    'organizer has ended',
     'participants in the meeting',
     'participants in the conference',
   ],
@@ -207,4 +216,54 @@ const BRIDGE_SHARE = 0.5;
 export function isBridgeSpeech(platform: MeetingPlatform, text: string): boolean {
   const { covered, words } = found(platform, text);
   return words > 0 && covered / words >= BRIDGE_SHARE;
+}
+
+/** What a bridge asks a caller for, one thing at a time. */
+export type BridgeAsk = 'unmute' | 'name' | 'participant' | 'passcode' | 'meeting_id';
+
+/** The first that is found is what is answered: "enter your participant id or press pound" is the third. */
+const ASKS: readonly [BridgeAsk, RegExp][] = [
+  ['unmute', /\b(star (6|six) to unmute|unmute( yourself)? press star (6|six))\b/],
+  ['name', /\b(record|say|state) your (first and last |full )?name\b/],
+  ['participant', /\b(participant|attendee) id\b|\bpress (the )?(pound|hash)( key)? to (continue|join|skip)\b/],
+  ['passcode', /\benter (your|the)( meeting| conference)? (passcode|password|pin)\b/],
+  ['meeting_id', /\benter (your|the) (meeting|conference|access) (id|code|number|pin)\b/],
+];
+
+/** What the bridge asks for here, or undefined. */
+export function bridgeAsk(platform: MeetingPlatform, text: string): BridgeAsk | undefined {
+  const heard = normalise(text);
+  const ask = ASKS.find(([, wording]) => wording.test(heard))?.[0];
+  // Google Meet and most bridges have one number to enter, which they call a PIN or an access code.
+  return ask === 'passcode' && platform === 'google_meet' ? 'meeting_id' : ask;
+}
+
+/** Zoom, Teams and Webex all unmute a caller with these two keys. */
+export const UNMUTE_KEYS = '*6';
+
+/** The keys that answer it: a part of the invitation's own digits, or the key that goes on without one. */
+export function keysFor(ask: BridgeAsk, digits: string): string {
+  if (ask === 'unmute') return UNMUTE_KEYS;
+  const parts = digits.split(/[,#]+/).filter((part) => /\d/.test(part));
+  const first = parts[0];
+  if (ask === 'participant' || ask === 'name' || first === undefined) return '#';
+  if (ask === 'meeting_id') return `${first}#`;
+  const last = parts.at(-1) as string;
+  // An invitation writes `*` before a passcode to skip a step the bridge has already passed.
+  return parts.length < 2 ? '#' : `${last.replace(/^\*+/, '')}#`;
+}
+
+const OVER = [
+  'meeting has ended',
+  'meeting is over',
+  'conference has ended',
+  'host has ended',
+  'organizer has ended',
+  'you have been removed from',
+];
+
+/** Whether the bridge says that this meeting is over, or that the caller was put out of it. */
+export function saysOver(text: string): boolean {
+  const heard = ` ${normalise(text)} `;
+  return OVER.some((phrase) => heard.includes(` ${phrase} `));
 }

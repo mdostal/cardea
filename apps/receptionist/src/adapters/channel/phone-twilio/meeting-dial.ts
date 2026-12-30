@@ -1,6 +1,6 @@
-// The one place Cardea starts a phone call (j3-dial-in-join, meetings plan 4.3): the carrier requests
-// of a dial-in join, through the `twilio` SDK. Only `meeting.ts` imports it, and only its `join` calls
-// `place` (test/boundary/meeting-dial-only-from-join.test.ts). It takes a number the number policy
+// The one place Cardea starts a phone call at Twilio (j3-dial-in-join, meetings plan 4.3): the carrier requests
+// of a dial-in join, through the `twilio` SDK. Only `meeting.ts` imports it, and only the shared leg table's
+// `join` calls `place` (test/boundary/meeting-dial-only-from-join.test.ts). It takes a number the number policy
 // allowed; it decides nothing itself.
 //
 // The API (twilio 6.4.0), read on 2026-12-13 at https://www.twilio.com/docs/voice/api/call-resource:
@@ -18,6 +18,7 @@
 import type { Secret } from '@cardea/conversation';
 import twilio from 'twilio';
 import type { TwilioHttpClient } from '../../numbers/twilio/client.js';
+import { MeetingDialError, type MeetingDialer } from '../phone-meeting/dialer.js';
 
 /** The carrier account the receptionist's number is on, read at the moment of each request. */
 export interface MeetingDialAccount {
@@ -26,36 +27,14 @@ export interface MeetingDialAccount {
   httpClient?: TwilioHttpClient;
 }
 
-export class MeetingDialError extends Error {
-  override readonly name = 'MeetingDialError';
-}
-
-export interface PlaceCall {
-  /** The meeting's dial-in number. */
-  to: string;
-  /** The receptionist's own number. */
-  from: string;
-  /** Where the carrier asks what to do once the call is answered. */
-  answerUrl: string;
-  /** Where the carrier reports that the call is over, or never started. */
-  statusUrl: string;
-  ringSeconds: number;
-  /** The carrier ends the call after this long, whatever happens to this process. */
-  limitSeconds: number;
-}
-
-export interface MeetingDialer {
-  /** Starts the call and gives the carrier's id of it. */
-  place(call: PlaceCall): Promise<string>;
-  /** Ends a call. A call that is over already is no failure. */
-  hangUp(callSid: string): Promise<void>;
+export interface TwilioMeetingDialer extends MeetingDialer {
   /** Gives a call in progress a new time limit, counted from its start. */
   extend(callSid: string, limitSeconds: number): Promise<void>;
 }
 
 const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
 
-export function createMeetingDialer(account: MeetingDialAccount): MeetingDialer {
+export function createMeetingDialer(account: MeetingDialAccount): TwilioMeetingDialer {
   const client = async () => {
     const credentials = await account.credentials();
     if (credentials === undefined) throw new MeetingDialError('The carrier account is not set up.');

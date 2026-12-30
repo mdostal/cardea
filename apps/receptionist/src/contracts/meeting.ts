@@ -23,7 +23,8 @@ export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
 /**
  * The way in is broken. Every failure but `bad_target` lets the next joiner try. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
- * no Chrome found, no hidden display, the profile open in another Chrome, no voice set.
+ * no Chrome found, no hidden display, the profile open in another Chrome, no voice set. `no_line_free`: a call
+ * to the meeting would leave the phone account no call for a caller (PANT-4256).
  */
 export const JoinFailureSchema = z.enum([
   'unreachable',
@@ -33,6 +34,7 @@ export const JoinFailureSchema = z.enum([
   'no_display',
   'profile_in_use',
   'no_voice',
+  'no_line_free',
 ]);
 export type JoinFailure = z.infer<typeof JoinFailureSchema>;
 
@@ -68,6 +70,7 @@ export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
   'no_display',
   'profile_in_use',
   'no_voice',
+  'no_line_free',
 ]);
 
 /** The suffix every display name ends with; the runner builds the name, a caller never passes one. */
@@ -240,6 +243,8 @@ export const RuntimeMeetingMediaSchema = z.object({
    * Called once the conversation's outcome is that forward. Absent where the way in cannot.
    */
   forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
+  /** Settles once the opening line was spoken: true when it was heard to its end. Absent where that is not known. */
+  announced: fn<() => Promise<boolean>>().optional(),
 });
 
 /** What was said and what happens in the meeting, once joined. */
@@ -276,6 +281,12 @@ export interface JoinRequest {
   onWaiting: () => void;
   /** The sound of this meeting may be kept (PANT-4250): a way in with `sound` gets ready to hand it over. */
   keepSound?: boolean;
+  /** The longest it may stay, in minutes: a phone company is told to end the call after it, and not before. */
+  stayMinutes?: number;
+  /** The operator allowed this meeting the phone account's last call (PANT-4256). */
+  lastCall?: boolean;
+  /** The phone company's id of the call into the meeting, so that a start after a crash can end it. */
+  onCall?: (callId: string) => void;
 }
 
 /**
@@ -310,6 +321,13 @@ export const MeetingJoinerSchema = z.object({
   recorder: z.custom<MeetingRecorder>((value) => typeof value === 'object' && value !== null).optional(),
   /** Absent where the sound does not come to this computer. */
   sound: z.custom<MeetingSound>((value) => typeof value === 'object' && value !== null).optional(),
+  /**
+   * How often it goes back in after a dropped connection, and how long each try may take. Left out, once, within
+   * `meetings.rejoin_seconds`.
+   */
+  rejoins: z.object({ times: z.number().int().min(1).max(5), waitSeconds: z.number().positive() }).optional(),
+  /** Ends a call an earlier run of Cardea left in a meeting, by its id. One that is over is no failure. */
+  endCall: fn<(callId: string) => Promise<void>>().optional(),
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
 
@@ -320,6 +338,8 @@ export const POLICY_REASONS = [
   'auto_join_off',
   'no_way_in',
   'number_not_allowed',
+  'dial_in_off',
+  'no_line_free',
   'daily_cap',
   'busy',
   'too_late',

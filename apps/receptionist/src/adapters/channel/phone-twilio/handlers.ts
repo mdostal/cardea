@@ -208,7 +208,7 @@ export interface PhoneCallDeps {
    * The line the carrier speaks as the relay opens; `undefined` for a silent start. `contact` is the caller, so
    * a role with several assistants greets with the one this call is picked for (PANT-3386).
    */
-  openingLine(mode: RelayMode, contact?: ContactRef): Promise<string | undefined>;
+  openingLine(mode: RelayMode, contact?: ContactRef, why?: 'no_line'): Promise<string | undefined>;
   /**
    * What must be said before the greeting of a new call (s1-recording-minimum): the recording
    * announcement while audio is recorded, `undefined` otherwise. A rejection means the
