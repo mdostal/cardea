@@ -110,6 +110,11 @@ export interface MeetingCaptureServices {
     by: ChangeBy,
   ): Promise<Result<CaptureStopped>>;
   status(home: HomePath, slug: Slug, request: { id: string; limit: number }): Promise<Result<CaptureStatus>>;
+  /**
+   * At the start of the service (PANT-4247): what an earlier one was capturing when it was killed becomes that
+   * meeting's call, so its notes are written. Nothing is captured again. A failure is reported and stops no other.
+   */
+  recover(home: HomePath, slugs: readonly Slug[], warn: (slug: Slug, error: unknown) => void): Promise<void>;
   /** Stops every capture this process holds (the running service, as it stops). */
   closeAll(): void;
 }
@@ -192,7 +197,13 @@ export function capturedTurns(segments: readonly StoredSegment[], startedAt: str
  * Records a capture that ended as the meeting's call, once (PANT-3660). A capture nothing was heard in records
  * nothing. The contact is the meeting's own, from its event uid: one meeting, one contact (D58).
  */
-async function recordCaptured(store: ReceptionistStore, captureId: string, now: () => number): Promise<void> {
+async function recordCaptured(
+  store: ReceptionistStore,
+  captureId: string,
+  now: () => number,
+  /** Set for one an earlier service was cut off from: the last moment it heard anything. */
+  cutOff?: string,
+): Promise<void> {
   const captures = createMeetingCaptureStore(store, now);
   const capture = await store.get<{
     meeting_id: string;
@@ -205,7 +216,17 @@ async function recordCaptured(store: ReceptionistStore, captureId: string, now: 
   if (meeting === undefined) return;
   const turns = capturedTurns(await captures.captureSegments(captureId), capture.started_at);
   if (turns.length === 0) return;
-  const endedAt = capture.stopped_at ?? new Date(now()).toISOString();
+  // Killed between storing the call and ending the capture: it is stored already.
+  if (
+    cutOff !== undefined &&
+    (await store.get('select 1 from calls where meeting_id = ? and channel_id = ? and started_at = ?', [
+      meeting.id,
+      CAPTURE_CHANNEL,
+      capture.started_at,
+    ])) !== undefined
+  )
+    return;
+  const endedAt = cutOff ?? capture.stopped_at ?? new Date(now()).toISOString();
   const objected = capture.stop_reason === 'objection' || capture.stop_reason === 'removed';
   const salt = await ensureContactSalt(store);
   await recordCall(store, {
@@ -224,7 +245,11 @@ async function recordCaptured(store: ReceptionistStore, captureId: string, now: 
       recordingState: objected ? 'stopped' : 'on',
       ...(objected ? { transcriptStoppedAtTurn: turns.length } : {}),
       recordingMode: 'transcript_only',
-      meeting: { id: meeting.id, leaveReason: objected ? 'asked_to_leave' : 'outcome' },
+      meeting: {
+        id: meeting.id,
+        leaveReason: objected ? 'asked_to_leave' : cutOff !== undefined ? 'lost' : 'outcome',
+        ...(cutOff !== undefined ? { gap: 'restart' as const } : {}),
+      },
       turns,
     },
   });
@@ -472,6 +497,22 @@ export function createMeetingCaptureServices(
         );
       } catch (error) {
         return refusal(error);
+      }
+    },
+
+    async recover(home, slugs, warn) {
+      for (const slug of slugs) {
+        await withReceptionistFile(home, slug, async (store) => {
+          const captures = createMeetingCaptureStore(store, now);
+          for (const { id, lastAt } of await captures.cutOff()) {
+            try {
+              await recordCaptured(store, id, now, lastAt);
+              await captures.endCutOff(id, lastAt);
+            } catch (error) {
+              warn(slug, error); // It has no stop yet, so the next start tries again.
+            }
+          }
+        }).catch((error: unknown) => warn(slug, error));
       }
     },
 

@@ -123,6 +123,41 @@ describe('the turns of a capture (PANT-3660)', () => {
 });
 
 describe('a captured meeting gets notes (PANT-3660)', () => {
+  it('a service killed while it captured: after the next start the words are the call and its notes are queued', async () => {
+    const r = await rig();
+    const started = await r.services.start(
+      r.home,
+      r.slug,
+      { id: r.id, tracks: 'room_and_mic', notice: 'chat', source: 'auto' },
+      BY,
+    );
+    if (!started.ok) throw new Error(started.reason);
+    r.speech.streams[0]?.final('We agreed to ship on Friday.');
+    r.speech.streams[1]?.final('I will send the proofs.');
+    await r.segments(2);
+    // Nothing of the first service is told to stop: the next one only finds its file.
+    const next = createMeetingCaptureServices({ now: () => NOON + 3_600_000 });
+    const failures: unknown[] = [];
+    for (let start = 0; start < 2; start += 1) {
+      await next.recover(r.home, [r.slug], (_slug, error) => failures.push(error));
+    }
+    expect(failures).toEqual([]);
+    const call = await r.call();
+    expect(call).toMatchObject({ channel_id: CAPTURE_CHANNEL, recording_state: 'on', leave_reason: 'lost' });
+    const all = async (sql: string) => r.file.store.all<Record<string, unknown>>(sql);
+    expect(await all('select id from calls')).toHaveLength(1);
+    expect((await all('select text from call_turns order by idx')).map((row) => row.text)).toEqual([
+      'We agreed to ship on Friday.',
+      'I will send the proofs.',
+    ]);
+    expect(await all('select state from call_notes')).toEqual([{ state: 'waiting' }]);
+    expect(await all('select to_ms, why from call_gaps')).toEqual([{ to_ms: null, why: 'restart' }]);
+    const [capture] = await all(
+      'select stop_reason, stopped_at, (select max(at) from meeting_capture_segments) as last from meeting_captures',
+    );
+    expect(capture).toMatchObject({ stop_reason: 'service_stopped', stopped_at: capture?.last });
+  });
+
   it('a capture that ends becomes the meeting call, and its notes are queued', async () => {
     const r = await rig();
     const started = await r.services.start(

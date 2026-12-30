@@ -13,6 +13,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
 | Calls | `cardea.db` | times, channel, outcome, the model's summary; for a phone call also the caller's number, or that it was withheld, the name it is listed under, and which of your lines was dialled, by an id (D157) |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
+| Words of a running meeting | `cardea.db` | what is being said in a meeting Cardea is in, written as it is said so that a crash loses nothing; moved into the transcript when it ends or at the next start, gone when the meeting or its contact is erased, and nothing after "stop recording" |
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |

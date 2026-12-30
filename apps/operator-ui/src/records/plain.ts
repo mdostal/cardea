@@ -1,7 +1,7 @@
 // Plain words for where a conversation ran and how it ended (PANT-3419). Ids such as `channel.local`, runtime and
 // model ids and the rules hash stay out of the headline; screens put them in a closed "Technical details" part.
 // Everything here is built from trusted codes only; caller text never passes through it.
-import type { CallOutcome, CallSummary } from '../api/operations';
+import type { CallOutcome, CallRecord, CallSummary } from '../api/operations';
 import { knownChannel, targetLabel, words } from '../live/text';
 
 /** Where the conversation ran: "Phone call", "Test talk", "Meeting", "Email". */
@@ -58,4 +58,16 @@ export function missedWords(missed: CallSummary['missed']): string {
 /** The recording state in words. */
 export function recordingWords(state: CallSummary['recording_state']): string {
   return { on: 'Recorded', off: 'Not recorded', stopped: 'Recording stopped part way' }[state] ?? 'Not known';
+}
+
+const minuteOf = (ms: number): number => Math.floor(ms / 60_000) + 1;
+
+/** What is missing from a meeting's transcript because Cardea was out of it (PANT-4247), one line for each time. */
+export function gapWords({ from_ms, to_ms }: CallRecord['gaps'][number]): string {
+  const from = minuteOf(from_ms);
+  if (to_ms === null)
+    return `Cardea dropped out in minute ${from} and did not get back in. Anything said later is missing.`;
+  const to = minuteOf(to_ms);
+  const when = from === to ? `in minute ${from}` : `from minute ${from} to minute ${to}`;
+  return `Cardea was out of the meeting ${when}. What was said then is missing.`;
 }

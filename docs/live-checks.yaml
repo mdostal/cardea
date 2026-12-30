@@ -798,6 +798,22 @@ checks:
       - speaks up
       - room voice
       - room line
+  - id: meeting-survives-kill
+    tickets: [PANT-4247]
+    where: docs/meetings.md (When Cardea is cut off), apps/receptionist/test/meetings/nothing-lost.test.ts (scripted joiner only)
+    title: A Google Meet meeting is one call after the service was killed in it
+    criterion: >-
+      In a consenting test meeting on Google Meet, say a few numbered sentences, kill the service
+      with SIGKILL and start it again within the planned time. It gets back in, the Chrome left
+      behind is gone from the meeting, and after the meeting there is one call with every sentence,
+      one set of notes and the gap marked. Then say "stop recording", kill it again, and check that
+      nothing said after it is stored and that it does not come back.
+    status: not_run
+    date: null
+    evidence: null
+    claims: [survives a crash]
+    commit: null
+    measurements: null
   - id: companion-call-record
     tickets: [PANT-3354]
     where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)

@@ -28,7 +28,7 @@ import { CallScorePanel } from '../records/CallScore';
 import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
 import { recordingOffset, usePlayback } from '../records/Playback';
-import { channelName, outcomeWords, recordingWords } from '../records/plain';
+import { channelName, gapWords, outcomeWords, recordingWords } from '../records/plain';
 import {
   counterLabel,
   duration,
@@ -314,6 +314,12 @@ export function CallDetail({ id }: { id: string }) {
       ) : (
         <>
           {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
+          {/* An older service sends no gaps. */}
+          {(record?.gaps ?? []).map((gap) => (
+            <p className="small muted call-gap" key={gap.from_ms}>
+              {gapWords(gap)}
+            </p>
+          ))}
           {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}
           {record && audible && slug ? (
             <PlayableTranscript key={`${slug}:${record.id}`} slug={slug} call={record} turns={turns} />

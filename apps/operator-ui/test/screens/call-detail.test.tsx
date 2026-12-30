@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import type { CallEvent, Untrusted } from '../../src/api/operations';
-import { SUMMARY_LABEL } from '../../src/screens/CallDetail';
+import { CallDetail, SUMMARY_LABEL } from '../../src/screens/CallDetail';
 import { CallsScreen } from '../../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { callRecord, callRow, done, FORWARDED } from '../support/records';
@@ -75,6 +75,26 @@ function setup(withEvents: boolean) {
 }
 
 describe('UI.63 call detail', () => {
+  it('says from when to when Cardea was out of a meeting (PANT-4247)', async () => {
+    const gaps = [
+      { from_ms: 125_000, to_ms: 260_000, why: 'connection' as const },
+      { from_ms: 600_000, to_ms: null, why: 'restart' as const },
+    ];
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'calls.show': () => done({ call: { ...RECORD, gaps } }, UNTRUSTED),
+    });
+    renderScreen(<CallDetail id="c-0007" />, { services: fakeServices({ client }) });
+    expect(
+      await screen.findByText(
+        'Cardea was out of the meeting from minute 3 to minute 5. What was said then is missing.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Cardea dropped out in minute 11 and did not get back in. Anything said later is missing.'),
+    ).toBeTruthy();
+  });
+
   it('transcript is marked and inert; no numbers of targets', async () => {
     const { container, calls } = setup(true);
     const transcript = await screen.findByRole('list', { name: 'Transcript' });

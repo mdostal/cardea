@@ -206,8 +206,13 @@ export interface MeetingStore extends MeetingStorePort {
    * to join it, one finds it scheduled. Undefined when `decide` moves nothing.
    */
   settle(id: string, decide: DecideStart): Promise<StoredMeeting | undefined>;
-  /** Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. */
-  closeAbandoned(): Promise<StoredMeeting[]>;
+  /**
+   * Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. A meeting
+   * `goesOn` answers true for goes back to `joining`, reason `lost`: it is walked into again (PANT-4247).
+   */
+  closeAbandoned(
+    goesOn?: (tx: Store, meeting: StoredMeeting, target: MeetingTarget | undefined) => Promise<boolean>,
+  ): Promise<StoredMeeting[]>;
   /**
    * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
    * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
@@ -508,13 +513,16 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         return toMeeting(row);
       }),
 
-    closeAbandoned: () =>
+    closeAbandoned: (goesOn) =>
       db.transaction(async (tx) => {
-        const rows = await tx.all<{ id: string }>(
-          "select id from meetings where state in ('joining', 'in_meeting') order by starts_at, id",
+        const rows = await tx.all<Row>(
+          `select ${COLUMNS} from meetings where state in ('joining', 'in_meeting') order by starts_at, id`,
         );
         const closed: StoredMeeting[] = [];
-        for (const { id } of rows) closed.push(await moveIn(tx, id, 'failed', { reason: 'lost' }));
+        for (const row of rows) {
+          const again = (await goesOn?.(tx, toMeeting(row), await readTarget(tx, row.id))) === true;
+          closed.push(await moveIn(tx, row.id, again ? 'joining' : 'failed', { reason: 'lost' }));
+        }
         return closed;
       }),
   };

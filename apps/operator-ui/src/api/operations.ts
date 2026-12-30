@@ -397,6 +397,8 @@ export interface CallRecord extends CallSummary {
   more_audio_recording_ids: string[];
   /** Milliseconds from the start of the call to the start of its audio recording; null when none was kept. */
   audio_lead_ms: number | null;
+  /** The stretches Cardea was out of the meeting, in ms from the start; `to_ms` null: it did not get back in. */
+  gaps: { from_ms: number; to_ms: number | null; why: 'connection' | 'restart' }[];
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;

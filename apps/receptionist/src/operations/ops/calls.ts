@@ -175,6 +175,17 @@ const showOutput = z.strictObject({
     more_audio_recording_ids: z.array(z.string()),
     /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
     audio_lead_ms: z.number().int().nonnegative().nullable(),
+    /**
+     * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
+     * dropped, or the service stopped. `to_ms` is null when it did not get back in. Empty for any other call.
+     */
+    gaps: z.array(
+      z.strictObject({
+        from_ms: z.number().int().nonnegative(),
+        to_ms: z.number().int().nonnegative().nullable(),
+        why: z.enum(['connection', 'restart']),
+      }),
+    ),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -241,13 +252,16 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, id }) {
+  async handler(ctx, { slug, id: asked }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
-    const found = await records.getCall(id);
+    const found = await records.getCall(asked);
     if (found === undefined) {
       throw new OperationError(`There is no such call for receptionist ${slug}; run cardea calls list ${slug}.`);
     }
     const { call, turns } = found;
+    // The session of a meeting's later part leads to the one call of that meeting (PANT-4247).
+    const { id } = call;
+    const gaps = (await records.gaps?.(id)) ?? [];
     const sensitive = maySeeSensitive(ctx);
     const shown = sensitive && call.recordingState !== 'off';
     // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
@@ -268,6 +282,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
         audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
+        gaps: gaps.map(({ fromMs, toMs, why }) => ({ from_ms: fromMs, to_ms: toMs, why })),
         memory: call.memory,
         sensitive_withheld: !sensitive,
         caller_name: sensitive ? (call.callerName ?? null) : null,
