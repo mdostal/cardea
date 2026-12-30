@@ -1,0 +1,21 @@
+id: s47-frame
+epic: cardea-s47-faces
+title: "Head and shoulders, with a background and quiet signs"
+status: pending
+ticket: PANT-4485
+complexity: medium
+methodology: bdd
+depends_on: ["s47-states"]
+description: "The meeting's tile shows head and shoulders by default, found from the model, with a setting for head, half and whole. The ring goes for moving faces, the state stays as a small sign in the name bar."
+acceptance_criteria:
+- "Given the example dragon, a VRM person and the test figure, then head and shoulders fill the tile and no horn, hair or ear is cut in any state."
+- "Given the setting or the character file, then head, half or whole is used, on the page and in the meeting alike."
+- "Given a moving face, then no ring crosses it; the name, '(AI assistant)' and the sign stay readable at 320 wide."
+- "Given a background is chosen, then it fills the tile behind 3D, 2D and still pictures."
+- "Given a still picture, then a mouth is drawn only where the character says it is."
+- "Given a 2D face, then its bottom does not go below the name bar."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

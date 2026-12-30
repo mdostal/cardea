@@ -1,0 +1,85 @@
+name: cardea-s47-faces
+title: "Faces end to end: a 2D face from the start, an own 2D one, and a 3D one that is alive"
+status: planned
+ticket: PANT-4434
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D8", "D19", "D65", "D66", "D67", "D115"]
+proposed_decisions:
+- "D192: the rate of a moving face is measured on the frames the machine makes, and the face steps down in a fixed order within one look when it cannot hold it"
+- "D193: the default face is the Doorway in 2D and 3D from our own shapes, moving from the start for new receptionists, with a small builder; Cardea still makes no character art"
+- "D194: one motion script moves the face on the page, on calls and in meetings"
+- "D195: a face in a meeting is framed head and shoulders unless the operator or the character says otherwise"
+- "D196: an assistant may show the look of another character from the library, per drawing, without its name, manner or voice"
+done_when: "In a Google Meet of our own, a second guest sees the assistant in 3D and then in 2D for ten minutes each, at 14 frames a second or more, can name what it is doing without reading a word, and the page offered all three faces with a preview before the meeting."
+stories:
+- id: s47-look
+  ticket: PANT-4482
+  title: "See and measure a face as the other guest does"
+  complexity: medium
+  depends_on: []
+- id: s47-body
+  ticket: PANT-4483
+  title: "The whole 3D body moves"
+  complexity: high
+  depends_on: ["s47-look"]
+- id: s47-states
+  ticket: PANT-4484
+  title: "Each state looks different, with a greeting and a surprise"
+  complexity: high
+  depends_on: ["s47-body"]
+- id: s47-frame
+  ticket: PANT-4485
+  title: "Head and shoulders, with a background and quiet signs"
+  complexity: medium
+  depends_on: ["s47-states"]
+- id: s47-rate
+  ticket: PANT-4486
+  title: "The real frame rate, and stepping down when it drops"
+  complexity: high
+  depends_on: ["s47-frame"]
+- id: s47-measure
+  ticket: PANT-4487
+  title: "The doctor measures what this computer can draw"
+  complexity: medium
+  depends_on: ["s47-rate"]
+- id: s47-chip
+  ticket: PANT-4488
+  title: "The hidden display uses the graphics chip, also on a small device"
+  complexity: high
+  depends_on: ["s47-measure"]
+- id: s47-packages
+  ticket: PANT-4489
+  title: "What a face needs is brought or named"
+  complexity: medium
+  depends_on: ["s47-chip"]
+- id: s47-default-2d
+  ticket: PANT-4490
+  title: "A 2D face from the start"
+  complexity: high
+  depends_on: ["s47-states"]
+- id: s47-bring
+  ticket: PANT-4491
+  title: "Bring an own face"
+  complexity: high
+  depends_on: ["s47-default-2d"]
+- id: s47-builder
+  ticket: PANT-4492
+  title: "Make an own face"
+  complexity: high
+  depends_on: ["s47-bring"]
+- id: s47-choose
+  ticket: PANT-4493
+  title: "Choose and try a face in one place"
+  complexity: high
+  depends_on: ["s47-builder", "s47-measure"]
+- id: s47-proof
+  ticket: PANT-4494
+  title: "Ten minutes in a real meeting, in 3D and in 2D"
+  complexity: medium
+  depends_on: ["s47-packages", "s47-choose"]

@@ -588,3 +588,6 @@ tickets:
   PANT-4120:
     kind: fix
     why: "The voice makes the first sentence while the model writes the rest, and connections to Google stay open between turns; proved by apps/receptionist/test/adapters/phone-plivo/voice-ahead.test.ts and packages/conversation/test/loop/words-ahead.test.ts, measured by apps/receptionist/test/speed/turn-speed.live.test.ts."
+  PANT-4434:
+    kind: epic
+    why: "Epic ticket for faces end to end; its work is in the stories of cardea-s47-faces."
