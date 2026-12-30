@@ -5,13 +5,13 @@ status: pending
 ticket: PANT-0
 complexity: medium
 methodology: bdd
-depends_on: ["s48-let-them-finish"]
-description: "The line 'I cannot help with that' does not answer a plain statement in a meeting, and the record says which rule refused."
+depends_on: ["s48-first-rehearsal"]
+description: "The line 'I cannot help with that' does not answer a plain statement in a meeting, and the record says which check refused."
 acceptance_criteria:
 - "Given a guest tells about themselves and the guard refuses the model's reply, then the fixed refusal is not said; hosting, the next move-on question is, and otherwise nothing."
-- "Given a question whose answer is refused, then one fitting line is said, once in a meeting."
-- "Given any refusal, on a call or in a meeting, then the event names the rule by a closed word and never holds the refused text."
-- "Given the invented sentences of the same shape as those that were refused, then the rule that refused them is found and named in the story; a rule that stops an ordinary sentence is mended."
+- "Given a question whose answer is refused, then one fitting line is said."
+- "Given any refusal, on a call or in a meeting, then the event names the check by a closed word and never holds the refused text."
+- "Given invented sentences of the shape that was refused, then the check is found and named in the story; one that stops an ordinary sentence is mended."
 - "Given the adversarial suite, then not one case passes the guard that did not pass before."
 cross_cutting:
 - concern: generic-core

@@ -5,14 +5,13 @@ status: pending
 ticket: PANT-0
 complexity: high
 methodology: bdd
-depends_on: ["s48-with-me"]
-description: "Each line has the name the page gives it, or an honest 'Speaker 1'. The operator is marked."
+depends_on: ["s48-first-rehearsal"]
+description: "Each line has the name the page gives it, or an honest 'Somebody'."
 acceptance_criteria:
-- "Given a track without an owner, when a caption has the same words, or only one tile was shown speaking for most of the utterance, then the line has that name."
-- "Given neither, then different tracks are 'Speaker 1' and 'Speaker 2' where Meet keeps one per person, and 'Somebody' where it does not; never a guessed name."
-- "Given the operator is known by the signs of s48-with-me, then their lines are marked as theirs in the live view, the transcript and the notes."
+- "Given a voice without a name, when a caption has the same words, or only one tile was shown speaking for most of the utterance, then the line has that name; else it is 'Somebody', never a guess."
+- "Given the operator is expected or pressed 'I am here' and exactly one tile has their name, then those lines are marked 'shown with your name' in the live view, the transcript and the notes, and so are promises."
+- "Given a guest who calls themselves like the operator, then no line and no task is marked as the operator's."
 - "Given two people with the same first name, or somebody who changes their shown name, then no line goes to the wrong person."
-- "Given two unnamed voices, then rules for a group hold as for named ones."
 cross_cutting:
 - concern: generic-core
   action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

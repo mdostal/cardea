@@ -274,6 +274,9 @@ D82 belongs to PANT-2919. D83 to D85 remain reserved. See D97 to D101 for meetin
 182. **D194 — one motion script moves a face on the page, on calls and in meetings (PROPOSED 2026-12-30, epic s47; nothing built).**
 183. **D195 — in a meeting a face is framed head and shoulders (PROPOSED 2026-12-30, epic s47; nothing built).** Unless the operator or the character says otherwise.
 184. **D196 — an assistant may show the look of another character (PROPOSED 2026-12-30, epic s47; nothing built).** Per drawing, from the install's own library, without that character's name, manner or voice.
+185. **D198 — with the operator in the meeting, the assistant only listens (PROPOSED 2026-12-30, epic s48; nothing built).** Also when the operator is expected there. It takes notes, answers to its name alone, and asks nothing back. A choice for that meeting or its calendar wins; a meeting it booked itself it runs until the operator is seen. Plan: [design discussion](../../.pHive/epics/cardea-s48-meeting-manners/docs/design-discussion.md).
+186. **D199 — told to be quiet, it is quiet for the rest of the meeting (PROPOSED 2026-12-30, epic s48; nothing built).** Fixed lines still pass: the notice to newcomers (D51), whether it is a person, stopping the recording, its goodbye. Only the operator lifts it, never words in the room.
+187. **D200 — a name shown in a meeting is no proof (PROPOSED 2026-12-30, epic s48; nothing built).** A line under the operator's shown name is marked as shown with that name, and so is a promise in it.
 
 ## Decision History (D3–D7 as presented at kickoff)
 

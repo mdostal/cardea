@@ -8,12 +8,13 @@ methodology: bdd
 depends_on: ["s48-with-me"]
 description: "When it takes part or hosts, it leaves alone what is said to another person, also when nobody's name is known."
 acceptance_criteria:
-- "Given a turn that calls another person by name, or asks somebody else in the room something about themselves, then it says nothing."
-- "Given the way in counts two or more others and no speaker is named, then it is treated as a group: only its name, or an answer to its own question, gets a reply."
-- "Given one single guest and no operator, then it still answers without its name."
+- "Given the way in counts two or more others, known recorders left out, then it is a group, named or not: only its name, or the next turn after its own question, gets a reply."
+- "Given one single guest and no operator, then it still answers without its name; given that guest calls somebody else by name, then not."
+- "Given two sound outputs in use by one guest, then that is no group; the test 'a voice without a name is not a second person' stays as it is."
 - "Given 'are you a person?' or 'stop recording', then it is always answered."
-- "Given the recognizer writes its name in a known wrong way, then it still counts as its name; a word that only looks like it does not."
-- "Given any runtime, spoken or written, then the same rules hold; the tests run against each."
+- "Given the recognizer writes its name in a known wrong way, then it counts as its name; a word that only looks like it does not."
+- "Given a runtime that answers by itself, in a group or with the operator expected, then it gets words first and no sound before the rule said yes."
+- "Given the table of runtimes and rules in docs/meetings.md, then the suite tests each cell of it."
 cross_cutting:
 - concern: generic-core
   action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

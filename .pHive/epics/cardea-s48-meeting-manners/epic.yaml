@@ -11,20 +11,21 @@ git_flow:
   branch_strategy: per-story
 decisions: ["D38", "D51", "D170"]
 proposed_decisions:
-- "D198: when the operator is in the meeting, or expected there, the assistant only listens and takes notes, and speaks only when called by name; a stance chosen by the operator wins"
-- "D199: in a meeting code alone says which languages the assistant speaks, once"
+- "D198: when the operator is in the meeting, or expected there, the assistant only listens and takes notes, and speaks only when called by name; a choice for that meeting or its calendar wins, and calls it booked itself it runs until the operator is seen"
+- "D199: told in the room to be quiet, the assistant is silent for the rest of the meeting but for fixed duties, and only the operator lifts it"
+- "D200: a name shown in a meeting is no proof of who somebody is; a line is marked as shown with that name"
 done_when: "In a meeting of our own with two accounts, the assistant opens with one short line, says nothing more until its name is said, and its notes name both people and say where and why they begin, pause and end."
 stories:
 - id: s48-all-heard
   ticket: PANT-0
-  title: "Both people are heard, or the operator is told"
-  complexity: high
+  title: "Both people are heard"
+  complexity: medium
   depends_on: []
 - id: s48-be-quiet
   ticket: PANT-0
   title: "'Be quiet' works"
-  complexity: medium
-  depends_on: ["s48-all-heard"]
+  complexity: high
+  depends_on: []
 - id: s48-with-me
   ticket: PANT-0
   title: "Quiet when the operator is in the meeting"
@@ -45,24 +46,29 @@ stories:
   title: "The language line once, and never to somebody who speaks the language"
   complexity: medium
   depends_on: ["s48-with-me"]
+- id: s48-first-rehearsal
+  ticket: PANT-0
+  title: "A first meeting of our own shows that it keeps quiet and hears everybody"
+  complexity: medium
+  depends_on: ["s48-all-heard", "s48-opening", "s48-not-mine", "s48-language-once"]
 - id: s48-let-them-finish
   ticket: PANT-0
   title: "It waits until a sentence is over"
   complexity: high
-  depends_on: ["s48-not-mine"]
+  depends_on: ["s48-first-rehearsal"]
 - id: s48-refusal
   ticket: PANT-0
   title: "A refusal says something that fits, and why it came is known"
   complexity: medium
-  depends_on: ["s48-let-them-finish"]
+  depends_on: ["s48-first-rehearsal"]
 - id: s48-who-spoke
   ticket: PANT-0
   title: "Who said it"
   complexity: high
-  depends_on: ["s48-with-me"]
+  depends_on: ["s48-first-rehearsal"]
 - id: s48-quiet-or-deaf
   ticket: PANT-0
-  title: "Two silent minutes are explained"
+  title: "Silent minutes are explained"
   complexity: medium
   depends_on: ["s48-who-spoke"]
 - id: s48-notes-cut
@@ -72,6 +78,6 @@ stories:
   depends_on: ["s48-who-spoke"]
 - id: s48-rehearsal
   ticket: PANT-0
-  title: "A meeting of our own shows that it behaves"
+  title: "A second meeting of our own, for the whole epic"
   complexity: medium
-  depends_on: ["s48-opening", "s48-language-once", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]
+  depends_on: ["s48-let-them-finish", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]

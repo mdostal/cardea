@@ -6,15 +6,18 @@ ticket: PANT-0
 complexity: high
 methodology: bdd
 depends_on: ["s48-be-quiet"]
-description: "One module answers whether the operator is in a meeting, from the invitation, the calendar it came from, the tiles and a press on 'I am here'. Expected or seen, it only listens and answers to its name."
+description: "One module answers whether the operator is seen, expected or away. Seen or expected, the assistant only listens and answers to its name alone."
 acceptance_criteria:
-- "Given a meeting read from, or sent for from, one of the operator's calendars, and no `operator_address` set, when it joins, then it only listens; the same with the address on the invitation, or a tile with one of the operator's names."
-- "Given it only listens, when two guests talk, ask each other questions and pause for a minute, then it says not one word after its opening."
-- "Given its name is said, then it answers that turn, and the next turn without its name gets no answer unless its reply asked a question."
-- "Given a stance chosen for the meeting, its calendar or the receptionist, then that wins; given `meetings.with_operator` is `take_part`, then it behaves as before. The setting is on the page, the command line, the operator API and MCP."
-- "Given the operator declined the meeting or sent the assistant in their place, then it is not taken as expected; where a meeting is sent for, the page asks 'Will you be there yourself?' with yes chosen."
-- "Given the operator leaves and guests stay, then it goes on listening; given the operator was expected and is not there after five minutes, with cover off, then the operator gets one message with a button to let it take part, and the room hears nothing."
-- "Given cover for me is on, then its own rules decide, unchanged."
+- "Given a meeting sent for from one of the operator's calendars, new, already planned or held before, and no `meetings.operator_address`, then it only listens; the same with an address of a connected account on the invitation, or one tile with the operator's name, also one that comes late."
+- "Given it only listens, when guests talk, ask each other questions and pause for a minute, then it says not one word after its opening."
+- "Given its name is said, then it answers that turn; its answer holds no question and no read-back of a name, and the next turn without its name gets nothing."
+- "Given 'Will you be there yourself?' was answered with no, or the operator declined, then it is not taken as expected; the question stands where a meeting is sent for and joined by hand, with yes chosen."
+- "Given a call the assistant booked or organises, then it runs it, also when it stands in the operator's calendar, until the operator is seen."
+- "Given a stance other than 'decide' for the meeting or its calendar, then that wins; given only the receptionist's general stance, then it does not; given `meetings.with_operator` is `take_part`, then it behaves as before. The setting is on the page, the command line, the operator API and MCP."
+- "Given a planned meeting on the page, then one line says what it will do there and why, with a way to change it."
+- "Given cover for me is on, then its tests pass unchanged; given it is off and the operator is not seen five minutes after the first guest, then one message goes to the operator and nothing is said in the room."
+- "Given the operator chooses 'take part' or 'run it' while it runs, then it answers without its name from then on."
+- "Given the sit-in assistant, the research in calls and putting people through, then they behave as before; given a setup interview, then too."
 cross_cutting:
 - concern: generic-core
   action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.
