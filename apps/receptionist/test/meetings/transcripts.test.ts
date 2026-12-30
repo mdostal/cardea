@@ -421,7 +421,7 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     const said = [
       [
         'transcription_off',
-        'There is no transcript from Google Meet: transcription was off in Google Meet for this meeting. Whoever runs the meeting turns it on there.',
+        'There is no transcript from Google Meet: transcription was off in Google Meet for this meeting. Whoever runs the meeting turns it on there; where that cannot be found, their plan has none.',
       ],
       [
         'no_right',
@@ -444,7 +444,7 @@ describe('the transcript of the meeting service (PANT-4312)', () => {
     await late.over();
     await late.pass(25 * HOUR);
     expect((await late.status()).says).toBe(
-      'There is no transcript from Google Meet: Google Meet did not have it ready within a day.',
+      'There is no transcript from Google Meet: Google Meet did not have it ready within a day. Some services show it only to whoever organised the meeting.',
     );
   });
 
