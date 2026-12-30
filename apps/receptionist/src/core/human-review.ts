@@ -5,7 +5,8 @@ import type { ApprovedReply } from '../channels/text/runner.js';
 import type { ApprovalsClient, HeldDraftContent } from '../contracts/send-approvals.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { type ReviewSender, reviewHeldReplies } from '../replies/review.js';
-import { type RepliesServiceDeps, replySentFrom } from '../replies/service.js';
+import { cardeaSends, type RepliesServiceDeps } from '../replies/service.js';
+import { readShown } from '../replies/shown.js';
 import type { SendHow, StoredHeldReply } from '../replies/store.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
@@ -39,13 +40,13 @@ export function channelReviewSender(instance: (channelId: string) => ChannelInst
       if (channel.heldDraft !== undefined) return channel.heldDraft(reply.id);
       return { text: reply.editedText ?? reply.draftText, to: [reply.contactId] };
     },
-    async send(reply, approved) {
+    async send(reply, approved, how) {
       const channel = running(reply);
-      if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved);
+      if (channel.sendApproved !== undefined) return channel.sendApproved(reply.id, approved, how);
       if (channel.sendHeld !== undefined)
         throw new NotSentError('This channel can only send its draft as it holds it.');
       if (channel.sendReply === undefined) throw new NotSentError(`Channel ${reply.channelId} cannot send.`);
-      return channel.sendReply(approvedReply(reply, approved.text));
+      return channel.sendReply(approvedReply(reply, approved.text, how));
     },
   };
 }
@@ -79,7 +80,8 @@ export async function workHumanReview(deps: HumanReviewWorkDeps): Promise<void> 
     await reviewHeldReplies(store, {
       client,
       sender: channelReviewSender(deps.instance),
-      sendsHere: async (reply) => (await replySentFrom(store, deps.slug, reply.id, deps.mailConnections)) === 'cardea',
+      shown: (reply) => readShown(store, reply, { serving: true, now: deps.now().getTime() }),
+      sendsHere: (reply) => cardeaSends(store, deps.slug, reply.id, deps.mailConnections),
       notify: deps.notify,
       resume: (reply) => deps.instance(reply.channelId)?.resumeHeldReply?.(reply.sessionId),
       now: deps.now,

@@ -23,7 +23,9 @@ import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import { channelRecord } from '../outgoing/channel.js';
+import type { MailSearch } from '../outgoing/found-mail.js';
 import { createGate, gateOf } from '../outgoing/gate.js';
+import { serveMailbox } from '../outgoing/mailboxes.js';
 import type { PolicyRefusal } from '../policy/leak-guard.js';
 import { mailboxReplies } from '../replies/mailbox.js';
 import { cardeaMaySend } from '../replies/review.js';
@@ -89,10 +91,15 @@ export interface ChannelInstance {
    * the text that left. Throws, with nothing sent, when it may not go.
    */
   sendHeld?(heldId: string, how?: SendHow): Promise<{ text: string }>;
-  /** A held mail draft as the mailbox holds it now (PANT-3807). */
+  /**
+   * Writes a mail draft that Cardea kept into the mailbox, after a yes, on a connection that only drafts
+   * (s46-approve): the operator sends it there. Throws, with nothing written, when it may not go on top of what is out.
+   */
+  writeHeld?(heldId: string, how?: SendHow): Promise<void>;
+  /** A held mail draft as the mailbox holds it now (PANT-3807), or as Cardea keeps it. */
   heldDraft?(heldId: string): Promise<HeldDraftContent>;
   /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
-  sendApproved?(heldId: string, exact: HeldDraftContent): Promise<{ text: string }>;
+  sendApproved?(heldId: string, exact: HeldDraftContent, how?: SendHow): Promise<{ text: string }>;
   /** Resumes a session that was waiting for a held reply to be approved or dropped. */
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
@@ -101,6 +108,8 @@ export interface ChannelInstance {
    * Present on a Gmail connection.
    */
   toSelf?(subject: string, text: string): Promise<void>;
+  /** The mail of this connection with one address (s46-gmail), for the check before sending. */
+  searchMail?: MailSearch;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
   /** Its connection to the platform, for an adapter that keeps one: `stopped` is one it gave up. */
@@ -226,6 +235,8 @@ interface Held {
   abort?: AbortController;
   running?: Promise<void>;
   closeHost?: () => Promise<void>;
+  /** Takes the mailbox away from the check before sending, with what was read of it. */
+  closeMail?: () => Promise<void>;
   sessions: { day: string; count: number };
   stopping?: Promise<void>;
 }
@@ -321,6 +332,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
           : { operatorReply: deps.operatorReply }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: key } }),
         ...(account === undefined ? {} : { account }),
+        ...(deps.tell === undefined ? {} : { tell: deps.tell }),
         outbound: async (draft) => {
           if (deps.outbound === undefined) return false;
           return deps.outbound(draft, (refusal) => {
@@ -393,6 +405,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const opened = await deps.host(item.entry);
       const abort = new AbortController();
       item.instance = instance;
+      if (heardStore && instance.searchMail) item.closeMail = serveMailbox(heardStore, key, instance.searchMail);
       item.abort = abort;
       item.closeHost = opened.close;
       // An adapter may declare a route that this connection does not serve (Slack over its socket).
@@ -425,7 +438,9 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
 
   /** Disposes what a channel holds; safe to call twice. */
   const release = async (item: Held): Promise<void> => {
-    const { instance, closeHost } = item;
+    const { instance, closeHost, closeMail } = item;
+    delete item.closeMail;
+    await closeMail?.().catch((error: unknown) => warn(error, 'what was read of a mailbox could not be cleared'));
     delete item.instance;
     delete item.closeHost;
     await instance?.dispose().catch((error: unknown) => warn(error, 'a text channel failed to dispose'));

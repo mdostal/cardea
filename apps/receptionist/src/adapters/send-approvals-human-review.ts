@@ -5,10 +5,12 @@ import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   type ApprovalAsk,
+  type ApprovalElsewhere,
   ApprovalError,
   type ApprovalStatus,
   type ApprovalsClient,
   type ApprovedContent,
+  TOO_MUCH_OPEN,
 } from '../contracts/send-approvals.js';
 
 const TOKEN = 'HUMAN_REVIEW_TOKEN';
@@ -40,6 +42,45 @@ function toStatus(data: unknown): ApprovalStatus {
     ...(parsed.replacedBy !== undefined && { replacedBy: parsed.replacedBy }),
     ...(parsed.reason !== undefined && { reason: parsed.reason }),
   };
+}
+
+/** The service takes at most this many characters of `why`, and has no field for what is out on other channels. */
+const WHY_MAX = 2000;
+const oneLine = (text: string, max: number) => {
+  const line = text.replace(/[\p{C}\s]+/gu, ' ').trim();
+  return line.length > max ? `${line.slice(0, max)}…` : line;
+};
+const day = (at: string) => `${at.slice(0, 16).replace('T', ' ')} UTC`;
+/** How much of our own words is shown, less of them when more is open. */
+const WORDS = [300, 120, 40, 0];
+
+/**
+ * Why it is sent, and what the approver has to know beside the thread. Every message their yes counts for is named,
+ * theirs by channel, number and the last time; when that is more than the service takes, nothing is filed.
+ */
+export function whyOf({ why, elsewhere }: { why: string; elsewhere?: ApprovalElsewhere | undefined }): string {
+  if (elsewhere === undefined) return why;
+  const { unanswered, newer, unread } = elsewhere;
+  const theirs = new Map<string, string[]>();
+  for (const { channel, at } of newer) theirs.set(channel, [...(theirs.get(channel) ?? []), at].sort());
+  for (const max of WORDS) {
+    const text = [
+      why,
+      ...unanswered.map(({ channel, at, byAnother, text }) =>
+        byAnother
+          ? `Already sent, no answer yet: another of your assistants wrote on ${channel}, ${day(at)}.`
+          : `Already sent, no answer yet: ${channel}, ${day(at)}${text === undefined || max === 0 ? '' : `: "${oneLine(text, max)}"`}.`,
+      ),
+      ...[...theirs].map(([channel, at]) =>
+        at.length === 1
+          ? `They wrote since on ${channel}, ${day(at[0] as string)}.`
+          : `They wrote ${at.length} times since on ${channel}, the last ${day(at.at(-1) as string)}.`,
+      ),
+      ...unread,
+    ].join('\n');
+    if (text.length <= WHY_MAX) return text;
+  }
+  throw new ApprovalError(TOO_MUCH_OPEN, 'More is open with this person than a request can show.');
 }
 
 /** The Human Review client. `fetchImpl` is for tests. */
@@ -100,7 +141,7 @@ export function humanReviewClient(
           key: ask.key,
           kind: 'message.send',
           content,
-          why: ask.why,
+          why: whyOf(ask),
           contactType: ask.contactType,
           askedBy: 'cardea',
           ...(ask.thread === undefined

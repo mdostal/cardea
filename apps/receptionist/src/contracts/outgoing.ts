@@ -41,3 +41,24 @@ export class SendUnknownError extends Error {
     this.name = 'SendUnknownError';
   }
 }
+
+/** What a mail draft that Cardea keeps itself needs to be written or sent later; its text is the held reply's own. */
+export interface KeptMail {
+  readonly to: string;
+  readonly subject: string;
+  /** The Message-ID it answers; empty for a mail Cardea starts. */
+  readonly parent: string;
+  /** For a mail Cardea starts: how many mails of its thread were ours, and how many theirs, when it was written. */
+  readonly outbound?: number | undefined;
+  readonly heard?: number | undefined;
+}
+
+/** Such a draft with the operator's edits. */
+export interface KeptDraft {
+  readonly mail: KeptMail;
+  readonly text: string;
+  /** Empty for a mail that starts a thread. */
+  readonly thread: string;
+  readonly session: string;
+  readonly contactId: string;
+}

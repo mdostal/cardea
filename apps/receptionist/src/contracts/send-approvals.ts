@@ -15,6 +15,22 @@ export interface ApprovalThreadMessage {
   readonly mine: boolean;
 }
 
+/** What the thread alone does not show (s46-approve): the approval counts on top of exactly this. */
+export interface ApprovalElsewhere {
+  /** Messages of the owner's side without an answer yet, on any channel; words only where the asking side may see them. */
+  readonly unanswered: readonly {
+    readonly channel: string;
+    readonly at: string;
+    /** Another of the owner's assistants wrote it. */
+    readonly byAnother: boolean;
+    readonly text?: string;
+  }[];
+  /** What the other person wrote on other channels since the text was drafted. */
+  readonly newer: readonly { readonly channel: string; readonly at: string }[];
+  /** What could not be read, a sentence each. */
+  readonly unread: readonly string[];
+}
+
 /** A message Cardea wants to send in the owner's name. */
 export interface ApprovalAsk {
   /** The same key with the same content returns the same request; a changed text is a new key. */
@@ -27,6 +43,7 @@ export interface ApprovalAsk {
   /** Why it is being sent, in a sentence (the service wants at least fifteen characters). */
   readonly why: string;
   readonly contactType: ApprovalContactType;
+  readonly elsewhere?: ApprovalElsewhere;
   /** The conversation it answers, or none for a new message. */
   readonly thread?: {
     readonly id: string;
@@ -57,6 +74,9 @@ export interface ApprovedContent {
 }
 
 export type ApprovalOutcome = 'sent' | 'failed' | 'unknown';
+
+/** The code of an ask that was never filed: more is open with this person than the service can show. */
+export const TOO_MUCH_OPEN = 'too-much-open';
 
 /** A refusal or failure of the approval service; `unreachable` when it could not be reached at all. */
 export class ApprovalError extends Error {

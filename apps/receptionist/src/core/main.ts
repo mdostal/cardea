@@ -1112,6 +1112,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       }
       return instance.sendHeld(reply.id, how);
     },
+    writeHeld: async (slug, reply, how) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.writeHeld === undefined)
+        throw new Error(`Channel ${reply.channelId} is not running, so nothing was written.`);
+      await instance.writeHeld(reply.id, how);
+    },
     resume: (slug, channelId, sessionId) => {
       connected?.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
     },

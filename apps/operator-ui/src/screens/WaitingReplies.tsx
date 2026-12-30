@@ -30,8 +30,14 @@ interface Detail {
   conversation: HeldReplyConversationLine[];
   untrusted: Untrusted;
   newer: { channel: string; at: string }[];
+  out: { channel: string; at: string; other_receptionist: boolean; by_hand?: boolean }[];
+  unread: string[];
+  yes: 'sends' | 'writes' | 'in_human_review' | 'by_hand' | null;
   seen: string | null;
 }
+
+const isMailbox = (channel: string) => /^channel\.(gmail|imap)(:|$)/.test(channel);
+const named = (channel: string) => channelName({ channel_id: channel, path: null });
 
 /** No page shows a reply longer than an answer carries yet (PANT-3649); the terminal shows it whole. */
 export const TOO_LONG_HERE = 'This reply is too long to show here in full, and no page shows all of it yet.';
@@ -100,6 +106,9 @@ export function WaitingReplies() {
           conversation: res.data.conversation,
           untrusted: res.untrusted,
           newer: res.data.newer ?? [],
+          out: res.data.out ?? [],
+          unread: res.data.unread ?? [],
+          yes: res.data.yes ?? null,
           seen: res.data.seen ?? null,
         });
         const draft = replyText(res.untrusted);
@@ -155,7 +164,8 @@ export function WaitingReplies() {
         ...(detail.seen === null ? {} : { seen: detail.seen }),
       });
       if (res.kind === 'done') {
-        setNotice('Reply sent.');
+        // Written into the mailbox, not sent: it waits on, and says so.
+        setNotice(res.data.reply.state === 'held' ? (res.data.reply.stop_reason ?? 'Not sent yet.') : 'Reply sent.');
         setSelectedId(null);
         setDetail(null);
         await reload(slug);
@@ -204,6 +214,11 @@ export function WaitingReplies() {
       setBusy(false);
     }
   };
+
+  const kept = detail?.reply.kept_here === true;
+  const inMailbox = detail !== null && isMailbox(detail.reply.channel_id) && !kept;
+  const to = detail && untrustedAt(detail.untrusted, 'mail.to');
+  const subject = detail && untrustedAt(detail.untrusted, 'mail.subject');
 
   return (
     <section aria-label="Waiting replies">
@@ -309,6 +324,44 @@ export function WaitingReplies() {
                   . Read it before you send this.
                 </StatusLine>
               )}
+              {detail.out.length > 0 && (
+                <section aria-label="Already sent, no answer yet">
+                  <StatusLine tone="warn">Already sent to them, with no answer yet:</StatusLine>
+                  <ul className="conversation-lines">
+                    {detail.out.map((one, i) => {
+                      const words = untrustedAt(detail.untrusted, `out[${i}].text`);
+                      const by = one.by_hand
+                        ? ' (written by hand in your mailbox)'
+                        : one.other_receptionist
+                          ? ' (another of your assistants)'
+                          : '';
+                      return (
+                        <li key={`${one.channel}-${one.at}`}>
+                          {words ? (
+                            <UntrustedText
+                              label={`${named(one.channel)}, ${when(one.at)}${by}`}
+                              source="assistant"
+                              text={words.text}
+                              truncated={words.truncated}
+                            />
+                          ) : (
+                            <p>
+                              {named(one.channel)}, {when(one.at)}
+                              {by}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="small">Approving this sends it on top of that. Nothing does so by itself.</p>
+                </section>
+              )}
+              {detail.unread.map((line) => (
+                <p className="small muted" key={line}>
+                  {line}
+                </p>
+              ))}
               <details className="technical">
                 <summary>Technical details</summary>
                 <p className="small muted">
@@ -333,15 +386,33 @@ export function WaitingReplies() {
               )}
 
               <h3>Draft reply</h3>
-              {/^channel\.imap(:|$)/.test(detail.reply.channel_id) ? (
-                <p>Review, edit, send or delete this draft in your IMAP mail client.</p>
-              ) : detail.reply.channel_id === 'channel.gmail' ? (
-                <>
-                  <p>Review, edit, send or delete this draft in Gmail. Cardea shows the original draft here.</p>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{replyText(detail.untrusted)?.text}</p>
-                </>
+              {to && <UntrustedText label="To" source="party" text={to.text} inline />}
+              {subject && <UntrustedText label="Subject" source="party" text={subject.text} inline />}
+              {inMailbox ? (
+                /^channel\.imap/.test(detail.reply.channel_id) ? (
+                  <p>Review, edit, send or delete this draft in your IMAP mail client.</p>
+                ) : (
+                  <>
+                    <p>Review, edit, send or delete this draft in Gmail. Cardea shows the original draft here.</p>
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{replyText(detail.untrusted)?.text}</p>
+                    {detail.yes === 'sends' && (
+                      <div className="actions">
+                        <Button variant="primary" onClick={handleApprove} disabled={busy}>
+                          Approve and send as it is in Gmail
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )
               ) : (
                 <>
+                  {detail.yes === 'in_human_review' && <p>This waits for your approval in Human Review.</p>}
+                  {detail.yes === 'writes' && (
+                    <p>
+                      Cardea does not send mail on this connection. Approving writes this into your mailbox as a draft,
+                      and you send it there.
+                    </p>
+                  )}
                   <textarea
                     aria-label="Reply text"
                     rows={5}
@@ -365,9 +436,9 @@ export function WaitingReplies() {
                           void reload(slug);
                         }}
                       />
-                    ) : (
+                    ) : detail.yes === 'in_human_review' || (kept && detail.yes === 'by_hand') ? null : (
                       <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
-                        Approve and send
+                        {detail.yes === 'writes' ? 'Approve and put in my mailbox' : 'Approve and send'}
                       </Button>
                     )}
                     <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>

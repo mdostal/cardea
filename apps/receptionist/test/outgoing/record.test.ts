@@ -3,7 +3,7 @@
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UNKNOWN_CALL_FACTS } from '../../src/calls/sqlite-store.js';
 import { deriveContactId } from '../../src/contracts/contact.js';
 import { contactIdFor } from '../../src/knowledge/contact-id.js';
@@ -220,7 +220,7 @@ describe('what an install has from before', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cardea-record-'));
     onCleanup(() => rmSync(dir, { recursive: true, force: true }));
     cpSync(RECEPTIONIST_MIGRATIONS, dir, { recursive: true });
-    rmSync(join(dir, '0091_message_record.sql'));
+    for (const file of ['0091_message_record.sql', '0098_mail_seen.sql']) rmSync(join(dir, file));
     const db = await openStore(':memory:');
     onCleanup(() => db.close());
     await migrate(db, dir);
@@ -295,5 +295,60 @@ describe('a booked meeting', () => {
       },
     });
     expect((await all(db)).map((row) => row.contact_id).sort()).toEqual(['ct_meeting', phoneId].sort());
+  });
+});
+
+describe('looking a person up among many', () => {
+  const sender = (db: Store, n: number | string, address = `sender${n}@example.com`) =>
+    db.run(
+      `insert into inbound_threads (channel_id, thread_id, session_id, sender_address, preview, route, held, verified, seller,
+         signals_json, notes_json, received_at, triaged_at)
+       values ('channel.gmail', ?, 's', ?, '', 'rolodex_or_deflect', 0, 0, 0, '[]', '[]', ?, ?)`,
+      [`t${n}`, address, AT, AT],
+    );
+  const look = (db: Store, email: string) =>
+    personOf([{ receptionistId: 'many', db }], SALT, addressIds(SALT, { email }).slice(0, 1));
+
+  it('reads the addresses once, lets others run meanwhile, and again only after one changed', async () => {
+    const { stores, slugs } = await homeWith(['studio']);
+    const db = await stores.get(slugs.studio as never);
+    await db.transaction(async (tx) => {
+      for (let n = 0; n < 2_000; n++) await sender(tx, n);
+    });
+    let turns = 0;
+    let on = true;
+    const turn = () => void (turns++, on && setImmediate(turn));
+    setImmediate(turn);
+    expect((await look(db, 'sender7@example.com')).emails).toEqual(['sender7@example.com']);
+    on = false;
+    // Nothing else could have run if the file was read in one go.
+    expect(turns).toBeGreaterThan(5);
+    const all = vi.spyOn(db, 'all');
+    const read = () => all.mock.calls.filter(([sql]) => /from inbound_threads/.test(String(sql))).length;
+    for (let n = 0; n < 20; n++) await look(db, `sender${n}@example.com`);
+    await recordHeard(db, SALT, { contactId: 'ct_1', channelId: 'channel.slack', ref: 'm1', at: AT });
+    await look(db, 'sender1@example.com');
+    expect(read()).toBe(0);
+    await sender(db, 'new', 'late@example.com');
+    expect((await look(db, 'late@example.com')).emails).toEqual(['late@example.com']);
+    await db.run("update inbound_threads set sender_address = 'moved@example.com' where thread_id = 'tnew'");
+    expect((await look(db, 'moved@example.com')).emails).toEqual(['moved@example.com']);
+    expect((await look(db, 'late@example.com')).emails).toEqual([]);
+    await db.run("delete from inbound_threads where thread_id = 'tnew'");
+    expect((await look(db, 'moved@example.com')).emails).toEqual([]);
+    expect(read()).toBe(3);
+  });
+
+  it('a tag at a relay is nobody else’s', async () => {
+    const { stores, slugs } = await homeWith(['studio']);
+    const db = await stores.get(slugs.studio as never);
+    for (const tag of ['one', 'two']) await sender(db, tag, `reply+${tag}@relay.example`);
+    expect([...(await look(db, 'reply+one@relay.example')).emails].sort()).toEqual([
+      'reply+one@relay.example',
+      'reply@relay.example',
+    ]);
+    const [bare = ''] = addressIds(SALT, { email: 'reply@relay.example' });
+    const person = await personOf([{ receptionistId: 'many', db }], SALT, [bare], ['reply@relay.example']);
+    expect(person.emails).toEqual(['reply@relay.example']);
   });
 });

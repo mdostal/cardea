@@ -324,6 +324,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Previews the proposed seed before creation. No stored recording policy is read.
       join('operations', 'ops', 'setup-apply.ts'),
       join('operations', 'types.ts'),
+      // The check before sending reads which mailboxes are connected.
+      join('outgoing', 'mailboxes.ts'),
       // A phone agent's instructions (PANT-3630) are written from the screening settings; it never reads `recording`.
       join('phone-agent', 'services.ts'),
       // Who holds and who answers each phone number (PANT-3521); it reads `adapters` and never `recording`.

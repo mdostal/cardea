@@ -17,7 +17,7 @@
 //             drafts one fixed neutral question; any other destination holds it for the operator. Only the
 //             operator's independent check ends the screening (S13.18, PANT-3241, desk/screener.ts): scam is
 //             quarantined, unsure is held, vetted real is handed off once to the follow-up receptionist the
-//             approved rules give for a clear item, and the sender's thank-you is drafted after that one has it.
+//             approved rules give for a clear item; that one's reply is the only draft for the sender.
 //
 // Mail comes in pages from one cursor per connection and mailbox: the page's receipts and the moved cursor
 // are one transaction, so a replayed page adds nothing and the cursor never goes back. A call is admitted
@@ -51,7 +51,6 @@ import {
   type DeskUnsureReason,
   SCAM_NOTE,
   SCREENER_QUESTION,
-  SCREENER_SENDER_NOTICE,
   SCREENER_TYPE,
   screenerMay,
   unsureNote,
@@ -441,7 +440,7 @@ async function rulesAt(store: Store, revision: number): Promise<DeskRules | unde
   return row === undefined ? undefined : deskRulesSchema.parse(JSON.parse(row.rules_json));
 }
 
-/** Work left on an item: routing, delivery, the screener's question, the sender's notice after a hand-off. */
+/** Work left on an item: routing, delivery, the screener's question, and what an older version left to finish. */
 const UNFINISHED = `(state in ('received', 'assigned')
   or (state = 'screening' and question_id is null)
   or (state = 'delivered' and handoffs = 1 and notice_id is null and staged_json is not null))`;
@@ -807,7 +806,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
         await route(id);
         await ask(id);
         await deliver(id);
-        await notice(id);
+        await settle(id);
       }
     } finally {
       if (claimed) {
@@ -977,48 +976,23 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     );
   }
 
-  /** After a hand-off reached its receptionist: the sender's thank-you, a draft in the screener's thread. */
-  async function notice(id: string): Promise<void> {
-    const row = await withDeskRegistry(home, (store) => itemRow(store, id));
-    if (
-      row?.state !== 'delivered' ||
-      Number(row.handoffs) !== 1 ||
-      row.notice_id !== null ||
-      row.screener === null ||
-      row.staged_json === null
-    )
-      return;
-    const staged = JSON.parse(row.staged_json) as StagedArrival;
-    // A screener that only observes now drafts no thank-you either; the hand-off itself stands.
-    const noticeId = (await deps.drafts(row.screener))
-      ? await deps.draftFixed(row.screener, staged, `${deskReplyRef(id)}:notice`, SCREENER_SENDER_NOTICE)
-      : null;
+  /**
+   * An item an older version handed off without finishing it: its staged copy is dropped. The sender gets one draft, the
+   * reply of the receptionist it went to, and no thank-you beside it (s46-approve).
+   */
+  async function settle(id: string): Promise<void> {
     await withDeskRegistry(home, (store) =>
-      store.transaction(async (tx) => {
-        const at = now();
-        // Both receptionists have what they need: the staged copy is dropped.
-        const changed = await tx.run(
-          'update desk_items set notice_id = ?, staged_json = null, updated_at = ? where id = ? and staged_json is not null',
-          [noticeId, at, id],
-        );
-        if (changed.changes === 1)
-          await addEvent(
-            tx,
-            id,
-            'notice',
-            at,
-            noticeId === null ? {} : { reply: noticeId },
-            noticeId === null ? 'observe_only' : null,
-            'screener',
-          );
-      }),
+      store.run(
+        "update desk_items set staged_json = null, updated_at = ? where id = ? and state = 'delivered' and staged_json is not null",
+        [now(), id],
+      ),
     );
   }
 
   /**
    * The operator's own check of a screened item (S13.18). Only this ends a screening: `impersonation`
    * quarantines and reports, `unconfirmed` holds as unsure, `confirmed` with an independent check hands the
-   * item once to the receptionist the approved rules give for a clear item, then drafts the sender's thanks.
+   * item once to the receptionist the approved rules give for a clear item, whose reply is the sender's only draft.
    */
   async function resolve(id: string, resolution: DeskScreenResolution): Promise<DeskItem> {
     const row = await withDeskRegistry(home, (store) => itemRow(store, id));
@@ -1181,10 +1155,10 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     await withDeskRegistry(home, (store) =>
       store.transaction(async (tx) => {
         const at = now();
-        // The destination has the item: the staged copy is dropped, unless a hand-off still owes the sender's notice.
+        // The destination has the item: the staged copy is dropped.
         const changed = await tx.run(
           `update desk_items set state = 'delivered', reply_id = ?,
-             staged_json = case when handoffs = 1 then staged_json else null end, updated_at = ?
+             staged_json = null, updated_at = ?
              where id = ? and state = 'assigned'`,
           [replyId, at, id],
         );

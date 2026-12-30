@@ -43,6 +43,7 @@ import { createTakeoverService, messageOutput } from '../../../src/takeover/serv
 import { context, homeWith } from '../../calls-store/fixtures.js';
 import { builtinMemoryOf } from '../../knowledge/support.js';
 import { baseConfig } from '../../screening/fixtures.js';
+import { addReceptionist } from '../../store/fixtures.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 
 export const TEXT_CHANNEL_ID = 'channel.text-scripted';
@@ -248,6 +249,8 @@ export async function textRig(opts: TextRigOptions = {}) {
   return {
     home: f.home,
     host,
+    /** Another receptionist of the same install. */
+    addReceptionist: (name: string) => addReceptionist(f.home, f.registry, name),
     bus,
     slug,
     store,

@@ -3,7 +3,7 @@
 // into `unreachable` and a refusal into its code only, never the service's message.
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
-import { humanReviewClient } from '../../src/adapters/send-approvals-human-review.js';
+import { humanReviewClient, whyOf } from '../../src/adapters/send-approvals-human-review.js';
 import { ApprovalError } from '../../src/contracts/send-approvals.js';
 
 interface Seen {
@@ -129,5 +129,63 @@ describe('send_approvals.human_review client', () => {
       }) as typeof fetch,
     });
     await expect(down.status('r1')).rejects.toMatchObject({ code: 'unreachable' });
+  });
+});
+
+describe('what is out on other channels (s46-approve)', () => {
+  const why = 'Cardea drafted this reply.';
+  const at = '2026-03-02T10:15:00.000Z';
+  const one = { channel: 'channel.slack', at, byAnother: false, text: 'Did you\nget my mail?' };
+
+  it('is in the reason, in words of ours, because the service has no field for it', () => {
+    expect(
+      whyOf({
+        why,
+        elsewhere: {
+          unanswered: [one, { ...one, byAnother: true, channel: 'channel.gmail' }],
+          newer: [{ channel: 'channel.telegram', at }],
+          unread: ['Other mail was not read.'],
+        },
+      }).split('\n'),
+    ).toEqual([
+      why,
+      'Already sent, no answer yet: channel.slack, 2026-03-02 10:15 UTC: "Did you get my mail?".',
+      'Already sent, no answer yet: another of your assistants wrote on channel.gmail, 2026-03-02 10:15 UTC.',
+      'They wrote since on channel.telegram, 2026-03-02 10:15 UTC.',
+      'Other mail was not read.',
+    ]);
+  });
+
+  it('names every message the yes counts for: shorter words when there are more, theirs by number', () => {
+    const many = Array.from({ length: 9 }, (_, n) => ({
+      ...one,
+      at: `2026-03-0${n + 1}T10:15:00.000Z`,
+      text: 'x'.repeat(5000),
+    }));
+    const newer = [1, 2, 3].map((n) => ({ channel: 'channel.slack', at: `2026-03-10T10:1${n}:00.000Z` }));
+    const text = whyOf({ why, elsewhere: { unanswered: many, newer, unread: ['Other mail was not read.'] } });
+    expect(text.length).toBeLessThanOrEqual(2000);
+    for (const { at: when } of many) expect(text).toContain(when.slice(0, 10));
+    expect(text).toContain('They wrote 3 times since on channel.slack, the last 2026-03-10 10:13 UTC.');
+    expect(text.endsWith('Other mail was not read.')).toBe(true);
+  });
+
+  it('files nothing when they cannot all be named', async () => {
+    const { impl, seen } = fakeFetch(() => ({ status: 200, body: status }));
+    const client = humanReviewClient('http://127.0.0.1:7806', Secret.of('token'), { fetchImpl: impl });
+    const unanswered = Array.from({ length: 60 }, () => one);
+    await expect(
+      client.ask({
+        key: 'k',
+        channel: 'c',
+        account: 'a',
+        to: ['t'],
+        body: 'b',
+        why,
+        contactType: 'other',
+        elsewhere: { unanswered, newer: [], unread: [] },
+      }),
+    ).rejects.toMatchObject({ code: 'too-much-open' });
+    expect(seen).toEqual([]);
   });
 });

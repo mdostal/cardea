@@ -89,6 +89,8 @@ export interface ReviewRecord {
   readonly textHash: string | null;
   readonly threadState: string | null;
   readonly outcome: ReviewOutcome | null;
+  /** The mark of what the request showed. */
+  readonly seen: string | null;
 }
 
 export async function reviewOf(store: Store, id: string): Promise<ReviewRecord | undefined> {
@@ -99,8 +101,9 @@ export async function reviewOf(store: Store, id: string): Promise<ReviewRecord |
     review_text_hash: string | null;
     review_thread_state: string | null;
     review_outcome: ReviewOutcome | null;
+    yes_seen: string | null;
   }>(
-    `select review_state, review_request_id, review_request_hash, review_text_hash, review_thread_state, review_outcome
+    `select review_state, review_request_id, review_request_hash, review_text_hash, review_thread_state, review_outcome, yes_seen
      from held_replies where id = ?`,
     [id],
   );
@@ -112,6 +115,7 @@ export async function reviewOf(store: Store, id: string): Promise<ReviewRecord |
     textHash: row.review_text_hash,
     threadState: row.review_thread_state,
     outcome: row.review_outcome,
+    seen: row.yes_seen,
   };
 }
 
@@ -123,6 +127,7 @@ export interface ReviewPatch {
   threadState?: string | null;
   outcome?: ReviewOutcome | null;
   note?: string | null;
+  seen?: string | null;
   now: Date;
 }
 
@@ -133,6 +138,7 @@ const COLUMNS = {
   threadState: 'review_thread_state',
   outcome: 'review_outcome',
   note: 'review_note',
+  seen: 'yes_seen',
 } as const;
 
 /** Records where the approval stands; fields left out keep their value. */
@@ -147,6 +153,14 @@ export async function setReview(store: Store, id: string, patch: ReviewPatch): P
   }
   await store.run(`update held_replies set ${sets.join(', ')} where id = ?`, [...values, id]);
 }
+
+/** Its approval counts no longer; with Human Review on it is asked for again. */
+export const forgetReview = (store: Store, id: string) =>
+  store.run(
+    `update held_replies set review_state = null, review_request_id = null, review_outcome = null, review_note = null,
+       review_at = null, yes_seen = null where id = ?`,
+    [id],
+  );
 
 /**
  * Moves an approval from `asked` to `used` once: of two ticks or processes, only one gets true. The held reply
