@@ -535,8 +535,9 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 | The same, screening the meeting (`meetings.stance` `screen`) | "... I am here to find out what this meeting is about and to pass it on to *Example Studio*. Who is here, and what would you like to talk about?" |
 | The same, just taking notes (`meetings.stance` `notes`, or `meetings join --notes`) | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop." and nothing more |
 | The same, when it only answers when spoken to | "... Say *Robin Desk* when you need me." (screening: "... I will stay out of the way; say *Robin Desk* when you want to talk to me.") |
-| Somebody comes later | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop." |
+| Somebody comes later | "Hello, this is *Robin Desk* with *Example Studio*. I take notes. Say "stop recording" and I stop." Of an opening line of your own it says the part that tells who is speaking, never the joke or the question after it. |
 | The same, when audio is recorded | "The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop." |
+| It is in again after it was cut off | "I was cut off for a moment and am back.", then the same |
 | You are asked to join by yourself | "I have asked *Example Studio* to join this meeting. Please wait a moment." |
 | You did not come | "Sorry, I could not reach *Example Studio* to join this meeting. I can take a message instead. What would you like me to pass on?" |
 | You take over, and hand back | "A person from *Example Studio* is speaking through me now." and "This is *Robin Desk* again." |
