@@ -19,7 +19,9 @@ import type {
   Registry,
   ThoughtEvent,
 } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { deepModelOf } from '../adapters/llm/deep.js';
+import { CARRIER_SPEECH_RUNTIME_ID } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
@@ -1254,6 +1256,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
           earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
+          // Only this line has a voice of ours that can start before the reply is whole (PANT-4120).
+          wordsAhead:
+            meeting === undefined && deps.path.channelId === PLIVO && deps.path.runtimeId === CARRIER_SPEECH_RUNTIME_ID,
           recall: {
             memory,
             vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },

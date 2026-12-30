@@ -188,6 +188,8 @@ export interface ConversationHostDeps {
    * so far while the end of the turn is still being decided. Absent, or failing: off. Never on a Live session.
    */
   earlyAnswer?(): Promise<boolean>;
+  /** The channel's voice makes the first sentence of a reply while the rest is still written (PANT-4120). Absent: no. */
+  wordsAhead?: boolean;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   /** Receptionist id, used to filter install memory when `callers.shared_memory` is off. */
@@ -1178,6 +1180,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               deps.realtime === undefined ? [text] : [text, speechRulesText(text)],
             ),
           },
+          ...(deps.wordsAhead === true ? { wordsAhead: true } : {}),
           ...(deps.memory ? { memory: deps.memory } : {}),
           ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
           ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
@@ -1331,6 +1334,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             asked.cutOff(heardText);
           }
         },
+        ...(live.onWordsAhead === undefined ? {} : { onWordsAhead: live.onWordsAhead }),
         ...(elevation
           ? {
               noteOutsideParty: () => elevation.noteOutsideParty(),

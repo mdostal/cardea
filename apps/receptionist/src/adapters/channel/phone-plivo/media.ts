@@ -58,7 +58,14 @@ async function* spokenBy(speech: Speech, part: string, signal: AbortSignal): Asy
 }
 
 /** Runs `source` at once and hands its pieces out in order; `done` settles when it has made its last. */
-function eager(source: AsyncIterable<Buffer>): { pieces: AsyncIterable<Buffer>; done: Promise<void> } {
+interface Eager {
+  pieces: AsyncIterable<Buffer>;
+  done: Promise<void>;
+  /** It failed before it made a sound. */
+  failed(): boolean;
+}
+
+function eager(source: AsyncIterable<Buffer>): Eager {
   const made: Buffer[] = [];
   let over = false;
   let error: unknown;
@@ -88,7 +95,7 @@ function eager(source: AsyncIterable<Buffer>): { pieces: AsyncIterable<Buffer>; 
     }
     if (error !== undefined) throw error;
   }
-  return { pieces: pieces(), done };
+  return { pieces: pieces(), done, failed: () => error !== undefined && made.length === 0 };
 }
 
 /** Milliseconds from the caller's finished words to the first words of the answer, and to its first sound. */
@@ -198,14 +205,14 @@ export function mediaBridge(
     onSpeechFailure();
     socket.close(1011);
   };
-  const play = (part: string) => {
+  const play = (part: string, ready?: Eager) => {
     if (++queued > 32) return fail();
     const turn = generation;
     const line = whole;
     if (line) line.parts++;
     const signal = AbortSignal.any([controller.signal, cut.signal]);
     const live = () => turn === generation && socket.isOpen();
-    const audio = synthesis.then(() => (live() ? eager(spokenBy(speech, part, signal)) : undefined));
+    const audio = synthesis.then(() => ready ?? (live() ? eager(spokenBy(speech, part, signal)) : undefined));
     synthesis = audio.then((one) => one?.done);
     playback = playback
       .then(async () => {
@@ -261,6 +268,33 @@ export function mediaBridge(
         bedUntil = 0;
       });
   };
+  /**
+   * The sound of the words the model wrote first, made while it wrote the rest (PANT-4120). It is played only when the
+   * line to say begins with exactly these words; until then nobody hears it, and it is thrown away when it does not.
+   */
+  let ahead: { words: string; sound: Eager; stop: AbortController } | undefined;
+  const forget = () => {
+    ahead?.stop.abort();
+    ahead = undefined;
+  };
+  const prepare = (words: string) => {
+    forget();
+    if (closing || !socket.isOpen() || speech.parts === undefined || speech.parts(words).length !== 1) return;
+    const stop = new AbortController();
+    const signal = AbortSignal.any([controller.signal, stop.signal]);
+    ahead = { words, sound: eager(spokenBy(speech, words, signal)), stop };
+  };
+  /** Takes the sound made ahead for the start of `text`, if that is what it begins with; what is left to say. */
+  const playAhead = (text: string): string => {
+    const made = ahead;
+    if (made === undefined || !text.startsWith(made.words) || /^\S/.test(text.slice(made.words.length))) return text;
+    ahead = undefined;
+    if (made.sound.failed()) return text;
+    // Whoever talks over the line stops this as well.
+    cut.signal.addEventListener('abort', () => made.stop.abort(), { once: true });
+    play(made.words, made.sound);
+    return text.slice(made.words.length).trim();
+  };
   /** The words of the reply being spoken that have been heard, by how far its sound has played. */
   let heard: { text: string; from: number; ms: number }[] = [];
   const heardSoFar = () =>
@@ -287,6 +321,7 @@ export function mediaBridge(
       heard = [];
     }
     if (last) {
+      forget();
       heardAt = Date.now();
       answeredAt = undefined;
     }
@@ -309,7 +344,8 @@ export function mediaBridge(
   let kept = false;
   const say = (text: string) => {
     if (queued === 0) heard = [];
-    for (const part of speech.parts?.(text) ?? [text]) play(part);
+    const rest = playAhead(text.trim());
+    if (rest !== '') for (const part of speech.parts?.(rest) ?? [rest]) play(part);
   };
   const close = (code: number) => {
     closing = true;
@@ -335,6 +371,9 @@ export function mediaBridge(
         if (message.type !== 'text' || !message.token.trim()) return;
         answeredAt ??= Date.now();
         say(message.token);
+      },
+      prepare(words) {
+        if (!over) prepare(words);
       },
       close(code) {
         if (over) return;

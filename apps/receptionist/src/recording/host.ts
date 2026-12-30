@@ -438,7 +438,11 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
               ? req
               : { ...req, input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(told)]) };
           };
-          const adapter: LlmAdapter = { id: inner.id, generate: (req) => inner.generate(noticed(req)) };
+          const adapter: LlmAdapter = {
+            id: inner.id,
+            ...(inner.streams === undefined ? {} : { streams: inner.streams }),
+            generate: (req) => inner.generate(noticed(req)),
+          };
           // An early call asks what the turn's own call would ask now (PANT-3435).
           if (!startsEarly(inner)) return adapter;
           const early: EarlyLlmAdapter = { ...adapter, early: (req, call) => inner.early(noticed(req), call) };

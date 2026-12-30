@@ -195,6 +195,11 @@ export interface LiveConversation {
    */
   anticipate?(turn: Turn): void;
   /**
+   * `cb` is told of the first sentence of a reply while the model still writes the rest (PANT-4120), so that a voice can
+   * start making it. Nothing has checked it: it is never played before a reply that begins with the same words arrives.
+   */
+  onWordsAhead?(cb: (words: string) => void): void;
+  /**
    * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
    * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not
    * waiting. Optional; absent means it never waits.

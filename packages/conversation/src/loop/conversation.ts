@@ -61,6 +61,7 @@ import {
   type TargetRef,
 } from './types.js';
 import { withinLength } from './within-length.js';
+import { wordsAhead } from './words-ahead.js';
 
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 4000;
@@ -267,6 +268,12 @@ export interface ConversationConfig {
    * `party`, what the other party said this turn. A hook that fails leaves the reply as it was.
    */
   shapeReply?: (text: string, state: Readonly<ConversationState>, party: string) => string;
+  /**
+   * Told of the first sentence of a reply while the model still writes the rest (PANT-4120), once a turn at most and only
+   * by a model that `streams`, so that a voice can start making the sound. NOTHING HAS CHECKED THESE WORDS: they may not
+   * be played, shown or kept. The `reply` event stays the only thing that is said, and it may begin differently.
+   */
+  onWordsAhead?: (words: string) => void;
   /**
    * What the application adds to the model's context for this turn only, asked once per turn before
    * the model. The parts are data: only text parts of origin `memory` or `system_notice` are taken,
@@ -506,7 +513,11 @@ export async function createConversation(
   const timeoutMs = cfg.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
   const retryTimeoutMs = Math.min(timeoutMs, cfg.modelRetryTimeoutMs ?? DEFAULT_MODEL_RETRY_TIMEOUT_MS);
   const session = new AbortController();
-  const schema = modelDecisionSchema(cfg.factKeys, { thought: cfg.brain !== undefined });
+  const onWordsAhead = cfg.llm.streams === true ? cfg.onWordsAhead : undefined;
+  const schema = modelDecisionSchema(cfg.factKeys, {
+    thought: cfg.brain !== undefined,
+    sayFirst: onWordsAhead !== undefined,
+  });
   const decisionSchema = cfg.brain === undefined ? TurnDecisionSchema : ThoughtfulDecisionSchema;
 
   const choices: ReadonlySet<TrustedRules> = new Set(cfg.rulesChoice?.texts);
@@ -839,6 +850,7 @@ export async function createConversation(
     const offeredParts = gathered.seen;
     const ask = (parts: ContentPart[], maxOutputTokens: number, callTimeoutMs?: number) =>
       abortable(cfg.llm.generate(request(parts, maxOutputTokens, signal, callTimeoutMs)), signal);
+    const ahead = onWordsAhead && !leaving ? { onPartial: wordsAhead(onWordsAhead, signal) } : {};
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -846,7 +858,8 @@ export async function createConversation(
       const timedOut = failure?.kind === 'timeout';
       const parts = attempt === 0 || timedOut ? context : [...context, systemNotice(REPAIR_NOTICE)];
       try {
-        const result = await ask(parts, limits.maxTokensPerTurn, timedOut ? retryTimeoutMs : undefined);
+        const asked = request(parts, limits.maxTokensPerTurn, signal, timedOut ? retryTimeoutMs : undefined);
+        const result = await abortable(cfg.llm.generate({ ...asked, ...ahead }), signal);
         if (result === ABORTED || signal.aborted) return;
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
         const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
