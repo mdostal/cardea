@@ -89,7 +89,8 @@ export async function readShown(
           ...mail.gaps.map((gap) => gap.text),
           ...dates.map(({ text }) => text),
         ],
-        // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to. The same for a calendar and a text with a date.
+        // While a mailbox cannot be read nothing leaves, so there is nothing to say yes to. With a date in the text the
+        // same goes for a calendar.
         ...(failed.length > 0 || noCalendar ? {} : { seen }),
       };
     });

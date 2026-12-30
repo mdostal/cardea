@@ -76,6 +76,8 @@ it.each([
   ['Tuesday at half past two', /what time of day/],
   ['Tuesday at 9 AM IST', /time zone/],
   ['Tuesday at 9 AM Dubai time', /time zone/],
+  ['Tuesday at 9 AM your time', /time zone/],
+  ['Tuesday at 9 AM, all in Singapore Time.', /time zone/],
   ['Tuesday at 14h30', /does not understand/],
   ['on 05.06.26', /which of the two is the month/],
 ])('not sure: %s', (text, why) => {

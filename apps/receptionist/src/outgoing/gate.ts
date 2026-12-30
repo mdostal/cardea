@@ -28,7 +28,7 @@ import {
   replyPart,
   surelyNotSent,
 } from './message.js';
-import { type Basis, basisOf, type HeldFor, newerThan, readMark } from './newer.js';
+import { type Basis, basisOf, type HeldFor, newerThan, readMark, textOf } from './newer.js';
 import { answerId, type OutMessage, saidBetween, together } from './out.js';
 import { mintPermit } from './permit.js';
 import { type InstallFile, type Person, personOf } from './person.js';
@@ -187,9 +187,14 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
         for (const { kind, text, name } of await dates.look(files, persons, plainly(message.to), now())) {
           if (kind === 'failed' || kind === 'away') throw new StoppedError(`Not sent: ${text}`);
           if (message.automatic) throw new StoppedError(NOT_ALL_READ(text));
-          // As with mail: a yes counts for what it was shown with. Without a yes only what is wrong stops it.
-          if (basis.held === undefined ? kind === 'wrong' : !seen.names(name))
-            throw new StoppedError(`Not sent: ${lower(text)} ${readIt(message.purpose)}`);
+          // As with mail: a yes counts for what it was shown with. Without one, or in words the operator wrote into the
+          // draft in their mailbox, which are shown nowhere here, only what is wrong stops it.
+          const inMailbox =
+            isMail(message.channelId) && basis.held !== undefined && basis.held.text !== textOf(message.text);
+          if (basis.held === undefined || inMailbox ? kind === 'wrong' : !seen.names(name))
+            throw new StoppedError(
+              `Not sent: ${lower(text)} ${inMailbox ? 'Change it in your mailbox, or send it from there yourself.' : readIt(message.purpose)}`,
+            );
         }
       // A yes covers what could not be read only where that was said to whoever gave it.
       const unsaid = basis.held === undefined ? undefined : mail.gaps.find((gap) => !seen.names(gap.name));
@@ -384,10 +389,13 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
             return missing.length > 0 ? MAIL_FAILED(missing, why) : undefined;
           },
         );
-        const [odd] =
+        // What is only not known is said beside the draft in Cardea; it may still go into the mailbox.
+        const odd =
           note === undefined
-            ? await withFiles((files) => datesIn(message.text).look(files, persons, plainly(message.to), now()))
-            : [];
+            ? (await withFiles((files) => datesIn(message.text).look(files, persons, plainly(message.to), now()))).find(
+                ({ kind }) => kind !== 'gap',
+              )
+            : undefined;
         if (odd !== undefined) note = `As things stand Cardea will not send this: ${lower(odd.text)}`;
       } else
         await judge({ ...message, purpose: 'reply', replyId: message.replyId }, persons, '', 0, datesIn(message.text));

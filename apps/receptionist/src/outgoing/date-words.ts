@@ -146,11 +146,51 @@ const ZONES: Record<string, string> = {
   MOUNTAIN: 'America/Denver',
   PACIFIC: 'America/Los_Angeles',
 };
-const ZONE_WORDS =
-  '(?:(?:UTC|GMT)\\s?[+-]\\s?\\d{1,2}(?::?\\d{2})?|(?:Eastern|Central|Mountain|Pacific)(?:\\s+(?:Standard|Daylight))?(?:\\s+[Tt]ime)?|(?:UTC|GMT|EST|EDT|ET|CST|CDT|CT|MST|MDT|MT|PST|PDT|PT|CEST|CET|EEST|EET|BST)\\b)';
+const ZONE_NAMES: Record<string, string> = {
+  'central european': 'Europe/Berlin',
+  'eastern european': 'Europe/Helsinki',
+  'greenwich mean': 'UTC',
+  'coordinated universal': 'UTC',
+  'united kingdom': 'Europe/London',
+  uk: 'Europe/London',
+  london: 'Europe/London',
+};
+/** In full, so that it is one wherever it stands. */
+const ZONE_FULL =
+  '(?:(?:Central European|Eastern European|Greenwich Mean|Coordinated Universal|United Kingdom|UK|London)(?:\\s+(?:Standard|Summer))?\\s+[Tt]ime|(?:Eastern|Central|Mountain|Pacific)(?:\\s+(?:Standard|Daylight))?\\s+[Tt]ime)\\b';
+const ZONE_SHORT =
+  '(?:(?:UTC|GMT)\\s?[+-]\\s?\\d{1,2}(?::?\\d{2})?|(?:UTC|GMT|EST|EDT|ET|CST|CDT|CT|MST|MDT|MT|PST|PDT|PT|CEST|CET|EEST|EET|BST)\\b)';
+const ZONE_WORDS = `(?:${ZONE_FULL}|${ZONE_SHORT}|(?:Eastern|Central|Mountain|Pacific)\\b(?!\\s+(?:Europe|Africa|Asia|Australia|Indonesia|Greenland|Standard|Daylight|Summer|Western)))`;
+/** One we do not know: "Gulf Standard Time", "in Singapore Time". */
+const ANY_ZONE =
+  /\b(?:in\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s(?:Standard|Summer|Daylight)\s[Tt]ime\b|\bin\s+[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s[Tt]ime\b|\b(?:your|their|his|her|local)\s(?:local\s)?time\b(?=\s*[.,;:!)]|\s*$)/gm;
 /** Right after a time and none of the above: `9 AM IST`, `9 AM Dubai time`. */
 const OTHER_ZONE =
-  /^\s*\(?(?:(?!AM\b|PM\b|OK\b|TBC\b|TBD\b)[A-Z]{2,4}T\b|[A-Z]{1,2}ST\b|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s+time\b)/;
+  /^\s*,?\s*\(?(?:(?:your|their|his|her|local)\s+(?:local\s+)?time\b|(?!AM\b|PM\b|OK\b|TBC\b|TBD\b)[A-Z]{2,4}T\b|[A-Z]{1,2}ST\b|[A-Z][a-z]+(?:\s[A-Z][a-z]+){0,3}\s+[Tt]ime\b)/;
+
+const OWN = new Map<string, RegExp>();
+/** The names of the zone the text is read in, where they are not among those above: they add nothing to a time. */
+function ownNames(zone: string): RegExp {
+  let names = OWN.get(zone);
+  if (names === undefined) {
+    const known = new RegExp(`^${ZONE_FULL}$`);
+    const said = (['longGeneric', 'long'] as const).flatMap((style) =>
+      [0, 6].map(
+        (month) =>
+          new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: style })
+            .formatToParts(new Date(Date.UTC(2026, month, 1)))
+            .find(({ type }) => type === 'timeZoneName')?.value ?? '',
+      ),
+    );
+    const own = [...new Set(said)].filter((name) => / Time$/.test(name) && !known.test(name));
+    names =
+      own.length === 0
+        ? /(?!)/g
+        : new RegExp(`\\b(?:${own.map((name) => name.replace(/\W/g, '\\$&')).join('|')})\\b`, 'g');
+    OWN.set(zone, names);
+  }
+  return names;
+}
 
 function zoneOf(words: string): string | undefined {
   const offset = /^(?:UTC|GMT)\s?([+-])\s?(\d{1,2})(?::?(\d{2}))?$/.exec(words);
@@ -161,7 +201,8 @@ function zoneOf(words: string): string | undefined {
     const hours = Number(offset[2]);
     return hours === 0 ? 'UTC' : `Etc/GMT${offset[1] === '+' ? '-' : '+'}${hours}`;
   }
-  return ZONES[(words.split(/\s/)[0] ?? '').toUpperCase()];
+  const name = /^(.+?)(?:\s+(?:standard|summer))?\s+time$/.exec(words.toLowerCase().replace(/\s+/g, ' '))?.[1] ?? '';
+  return ZONE_NAMES[name] ?? ZONES[(words.split(/\s/)[0] ?? '').toUpperCase()];
 }
 
 /** The first of `text` replaced by as many blanks, so that every other place stays where it was. */
@@ -297,7 +338,7 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   const days: DayFound[] = [];
   const times: TimeFound[] = [];
   const odd: string[] = [];
-  let left = clean;
+  let left = clean.replace(ownNames(zone), (name) => ' '.repeat(name.length));
   const quote = (said: string) => `"${said.trim().replace(/\s+/g, ' ').slice(0, 60)}"`;
   const doubt = (said: string, why: string) => odd.push(`says ${quote(said)}, and ${why}`);
   /** Goes over all matches; what `use` takes is blanked, so that nothing reads it twice. */
@@ -506,10 +547,11 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
   };
   const zoneAfter = (end: number): { zone?: string; length: number; unknown?: string } => {
     const rest = left.slice(end);
-    const m = new RegExp(`^\\s*\\(?(${ZONE_WORDS})\\)?`).exec(rest);
+    const m = new RegExp(`^(?:\\s*\\(?(${ZONE_WORDS})\\)?|\\s*,\\s*(${ZONE_FULL}|${ZONE_SHORT}))`).exec(rest);
     if (m) {
-      const named = zoneOf(m[1] ?? '');
-      return named === undefined ? { length: m[0].length, unknown: m[1] ?? '' } : { zone: named, length: m[0].length };
+      const words = m[1] ?? m[2] ?? '';
+      const named = zoneOf(words);
+      return named === undefined ? { length: m[0].length, unknown: words } : { zone: named, length: m[0].length };
     }
     const other = OTHER_ZONE.exec(rest);
     return other ? { length: other[0].length, unknown: other[0].trim().replace('(', '') } : { length: 0 };
@@ -607,6 +649,24 @@ export function readDates(text: string, writtenAt: number, zone: string): Read {
       times.push({ index: m.index, end: m.index + m[0].length, said: m[0], clock: { from, to } });
     return true;
   });
+
+  // "All times are Eastern Time", "in Central Time: Tuesday at 2 PM": said once, for every time without one of its own.
+  const bare = times.filter(({ clock }) => clock.zone === undefined);
+  if (bare.length > 0) {
+    const said = [
+      ...left.matchAll(
+        new RegExp(`\\b${ZONE_FULL}|\\b(?:in|[Tt]imes?(?:\\s+(?:are|is))?(?:\\s+in)?)\\s+(${ZONE_SHORT})`, 'g'),
+      ),
+    ].map((m) => ({ words: m[0], zone: zoneOf(m[1] ?? m[0]) }));
+    const [one, ...more] = said;
+    const other = said.length > 0 ? undefined : left.match(ANY_ZONE)?.[0];
+    if (
+      other !== undefined ||
+      (one !== undefined && (one.zone === undefined || more.some((it) => it.zone !== one.zone)))
+    )
+      doubt(other ?? one?.words ?? '', 'it is not sure which time zone the times are in');
+    else if (one?.zone !== undefined) for (const time of bare) time.clock = { ...time.clock, zone: one.zone };
+  }
 
   // What is left over and still looks like one.
   for (const pattern of [

@@ -44,7 +44,8 @@ export const heldPerson = (
     ? personOf(files, salt, [contactId])
     : personOf(files, salt, [contactId, ...addressIds(salt, { email: address })], [address]);
 
-const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+/** The digest `HeldFor.text` is. */
+export const textOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export interface NewerMessage {
   readonly channelId: string;

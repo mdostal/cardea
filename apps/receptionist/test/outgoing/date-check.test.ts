@@ -1,10 +1,12 @@
 // s46-dates (PANT-4343): no message leaves with a date that does not fit what was said or the calendars. Real files of
 // a real install with two receptionists; the calendars are the reader the running service would put in.
 import { describe, expect, it } from 'vitest';
+import { createDateCheck } from '../../src/outgoing/date-check.js';
 import { type DiaryPart, type DiaryRead, serveDiary } from '../../src/outgoing/diary.js';
 import { createGate } from '../../src/outgoing/gate.js';
 import type { Outgoing } from '../../src/outgoing/message.js';
 import { handOver } from '../../src/outgoing/permit.js';
+import { personOf } from '../../src/outgoing/person.js';
 import { addressIds, recordHeard } from '../../src/outgoing/record.js';
 import { readShown } from '../../src/replies/shown.js';
 import { claimHeldReplyForSend, holdReply } from '../../src/replies/store.js';
@@ -78,12 +80,17 @@ async function rig(parts: readonly DiaryPart[] | DiaryRead | undefined = [FREE])
     );
   const booking = async (start: string, end: string, email = MAIL) => {
     await store.run(
-      `insert into booking_requests (id, contact_id, attendee_name, attendee_email, slot_start, slot_end, state, created_at, updated_at)
-       values (?, null, 'Riley', ?, ?, ?, 'booked', ?, ?)`,
+      `insert into booking_requests (id, contact_id, event_type_id, attendee_name, attendee_time_zone, attendee_email, slot_start, slot_end, state, created_at, updated_at)
+       values (?, null, 't1', 'Riley', 'America/Chicago', ?, ?, ?, 'booked', ?, ?)`,
       [`req_${++n}`, email, start, end, tick(), tick()],
     );
   };
-  return { ...f, store, other, salt, time, reads, left, heard, send, why, booking, tick, id };
+  const look = async (text: string) => {
+    const files = [{ receptionistId: store.receptionistId, db: store }];
+    const person = await personOf(files, salt, [id], [MAIL]);
+    return createDateCheck(text, { home: f.home }).look(files, [person], [MAIL], time.now);
+  };
+  return { ...f, look, store, other, salt, time, reads, left, heard, send, why, booking, tick, id };
 }
 
 describe('an agreed date', () => {
@@ -231,11 +238,14 @@ describe('the calendars', () => {
     expect(r.reads).toHaveLength(1);
   });
 
-  it('none connected: nothing leaves by itself, and the draft says so', async () => {
+  it('none connected: the finding says so, and nothing leaves by itself', async () => {
     const r = await rig([]);
     await r.heard('When?');
-    expect(await r.why('How about Tuesday 10 March at 2 PM?', { automatic: true })).toMatch(/none is connected/);
-    expect(await r.why('How about Tuesday 10 March at 2 PM?')).toBe('it left');
+    const text = 'How about Tuesday 10 March at 2 PM?';
+    const found = await r.look(text);
+    expect(found).toMatchObject([{ kind: 'gap', text: expect.stringMatching(/none is connected/) }]);
+    expect(await r.why(text, { automatic: true, to: { contactIds: [r.id] } })).toMatch(/^Not sent by itself/);
+    expect(await r.why(text)).toBe('it left');
   });
 });
 
