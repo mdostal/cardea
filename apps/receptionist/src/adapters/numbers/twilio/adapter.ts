@@ -171,6 +171,7 @@ export function createTwilioNumbers(
       ? {}
       : {
           nameLookup: (numberId: string, on: boolean) => client.setCallerIdLookup?.(numberId, on) ?? Promise.resolve(),
+          nameLookupNow: (numberId: string) => client.callerIdLookup?.(numberId) ?? Promise.resolve(undefined),
         }),
   };
 }

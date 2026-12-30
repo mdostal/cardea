@@ -89,7 +89,7 @@ A browser signed in with a code from `cardea ui pair`, or opened on the computer
 
 | Screen | Operations |
 | --- | --- |
-| Shell, approvals, devices | `receptionist.list`, `receptionist.rename` ([receptionist-names.md](receptionist-names.md)), `approvals.list`, `approvals.ran_out`, `ui.sessions.list`, `ui.sessions.revoke` |
+| Shell, approvals, devices | `receptionist.list`, `receptionist.rename` and, as a request, `receptionist.answers_for` ([receptionist-names.md](receptionist-names.md)), `approvals.list`, `approvals.ran_out`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.judge`, `calls.score`, `calls.actions.send`, `calls.items`, `calls.items.tick`, `calls.improve`, `calls.improve.list`, `calls.improve.accept`, `calls.improve.undo`, `calls.improve.apply`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
 | Character | `character.gallery`, `character.voices`, `character.sample`, `character.flayr.status`, `character.list`, `voices.providers`, `assistants.starters`; `character.import` into the library, from a folder as a request; `character.place` and `character.flayr.unlink` as requests only |

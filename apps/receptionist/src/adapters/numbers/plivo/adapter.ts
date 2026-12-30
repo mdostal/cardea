@@ -11,6 +11,7 @@ import {
   type OwnedNumber,
 } from '../../../contracts/numbers.js';
 import { areaCodesOf, hasAreaCodes, regionOfNumber } from '../../../phone/area-codes.js';
+import { plivoNumberCheck } from '../../channel/number-check.js';
 import { checkedQuery } from '../search.js';
 
 const digits = /^[1-9]\d{1,14}$/;
@@ -388,6 +389,25 @@ export function plivoNumbers(
     async nameLookup(numberId, on) {
       if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
       await request(`Number/${numberId}/`, z.unknown(), { cnam_lookup: on ? 'enabled' : 'disabled' });
+    },
+    // A real account answers `enabled` or `disabled`; the docs show a boolean. Anything else says nothing.
+    async nameLookupNow(numberId) {
+      if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
+      const { cnam_lookup } = await request(`Number/${numberId}/`, z.object({ cnam_lookup: z.unknown() }));
+      if (cnam_lookup === true || cnam_lookup === 'enabled') return true;
+      if (cnam_lookup === false || cnam_lookup === 'disabled') return false;
+      return undefined;
+    },
+    // The record is written when the call ends; until then Plivo answers 404.
+    async numberCheckOf(carrierCallId) {
+      if (!/^[-a-f\d]{32,36}$/i.test(carrierCallId)) throw new NumbersError('invalid', 'Check the call id.');
+      const call = await request(`Call/${carrierCallId}/`, z.object({ stir_verification: z.string().nullish() })).catch(
+        (error: unknown) => {
+          if (error instanceof NumbersError && error.kind === 'not_found') return undefined;
+          throw error;
+        },
+      );
+      return call && plivoNumberCheck(call.stir_verification);
     },
   };
 }

@@ -1,0 +1,18 @@
+id: s38-tries
+epic: cardea-s38-ring-a-team
+title: "Who was rung, and why it did not work"
+status: pending
+ticket: PANT-4213
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "Each phone that is rung for a caller leaves a row with the call: label, start, length and result. A refusal for the whole account ends the try and tells the operator."
+acceptance_criteria:
+- "Given a try with several phones, then the call's page and `calls show` name each with its result and length, and no number."
+- "Given a cause no real call has shown yet, then the result is \"not reached\" with the cause number."
+- "Given a refusal that holds for the account, then no further phone is tried and the operator is told what to do."
+- "Given the transcript of a call is erased or runs out, then its tries go with it."
+- "Given a reader without the right to read calls in full, then the tries are not shown."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

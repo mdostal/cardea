@@ -1,0 +1,21 @@
+id: s35-turn-number
+epic: cardea-s35-own-machines
+title: "Only the machine with the highest turn answers a number"
+status: pending
+ticket: PANT-4196
+complexity: high
+methodology: bdd
+depends_on: []
+description: "A turn number is kept in the install and in the path of the address the phone company calls. Before and after pointing a number, and every few minutes, the machine reads that address. A higher turn there makes it stand back. The public router accepts the turn as a part of the path; the signature is checked on the path as it was asked for; the name of the Plivo application stays the same when the turn changes."
+acceptance_criteria:
+- "Given a number whose address carries a higher turn, when an older machine starts, then it changes nothing at the phone company and its page says why."
+- "Given two machines that point one number at the same moment, then after the second reading exactly one of them answers."
+- "Given an install restored from an old backup, then it stands back in the same way."
+- "Given a machine that never joined another, then nothing changes at its phone company until its first turn."
+- "Given a phone company that cannot say where a number points, then the machine says so and `where answer` asks for a person's word as today."
+- "Given a wrong signature on an address with a turn, then the request is refused."
+context:
+  notes: "adapters/numbers/plivo/adapter.ts (bind reads the application; list does not say boundTo), adapters/channel/phone-plivo/protocol.ts (refuses a query), public/route-grammar.ts, phone/start-hook.ts, phone/line-keeper.ts, settings/standing.ts"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

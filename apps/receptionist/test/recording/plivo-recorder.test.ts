@@ -40,6 +40,7 @@ beforeEach(() => {
 
 function recorder(keys = true) {
   const asked: string[] = [];
+  const earlier: number[] = [];
   const made = createPlivoRecorder({
     credentials: async (account) => {
       asked.push(account);
@@ -50,8 +51,9 @@ function recorder(keys = true) {
     fetch: fake.fetch,
     now: () => now,
     later: (fn, ms) => void waiting.push({ fn, ms }),
+    beganEarlier: async (_id, byMs) => void earlier.push(byMs),
   });
-  return { ...made, asked };
+  return { ...made, asked, earlier };
 }
 const files = () => (existsSync(join(dir, 'recordings')) ? readdirSync(join(dir, 'recordings')).sort() : []);
 const text = async (body: ReadableStream<Uint8Array>) => Buffer.from(await new Response(body).arrayBuffer());
@@ -80,6 +82,25 @@ describe('a recording on a Plivo line', () => {
     expect(statSync(path).mode & 0o777).toBe(0o600);
     // The address came as http; the keys never travel in the clear.
     expect(fake.log).toContain('FILE https://media.plivo.com');
+  });
+
+  it('says once how long before its answer Plivo had begun, and believes no other clock', async () => {
+    const r = recorder();
+    for (const [startMs, told] of [
+      [(began: number) => String(began - 2_400), [2_400]],
+      [(began: number) => began + 900, []],
+      [(began: number) => began - 60_000, []],
+      [() => 'soon', []],
+    ] as const) {
+      r.earlier.length = 0;
+      const { recordingId } = await r.start(CALL);
+      const began = new LocalRecordings(dir).pending(recordingId)?.beganAtMs ?? 0;
+      fake.state.startMs = startMs(Math.round(began));
+      await r.stop(CALL, recordingId);
+      expect(await r.collect(recordingId)).toBe('here');
+      expect(await r.collect(recordingId)).toBe('here');
+      expect(r.earlier.map((ms) => Math.round(ms / 10) * 10)).toEqual(told);
+    }
   });
 
   it('plays from this computer without the keys, whole or in part', async () => {

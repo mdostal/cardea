@@ -1,0 +1,17 @@
+id: s36-name-kept
+epic: cardea-s36-call-trust
+title: "The name the receptionist understood stays with every call"
+status: pending
+ticket: PANT-4178
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "Today a caller's name is kept only with a message or a booking, and the comparison with the listed name runs in the browser. Both move to the call record and the service."
+acceptance_criteria:
+- "Given a caller who gave a name and was put through, then the call holds the name the receptionist understood."
+- "Given a caller who gave none, then nothing is stored and nothing is made up."
+- "Given the transcript retention or an erasure, then the name goes with it."
+- "Given a listed name and an understood name, then the service says fits, differs or not known, as the card does today."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

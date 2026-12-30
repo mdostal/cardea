@@ -4,7 +4,12 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
-- When a caller is put through on a Plivo line, they stay with the receptionist and hear music while your phones ring. You hear who it is and press 1 at any moment to take the call. If nobody does, the same conversation goes on and a message is taken (**not proven live**).
+- Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
+- Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
+- When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
+- Clicking a recorded call in the list opens it again; Play is a round button at its side, also while it plays.
+- Open a phone call and see who called, side by side: the name they gave, the name the phone company lists, their number, and whether the phone network checked it, with a sentence where these do not fit. If the name lookup is switched on or off at the phone company, the Phone numbers page notices and says so. (**not proven live**)
+- When a caller is put through on a Plivo line, they stay with the receptionist and hear music while your phones ring. You hear who it is and press 1 at any moment to take the call. If nobody does, the same conversation goes on and a message is taken. A recorded call keeps that part too; what you and the caller say to each other is never recorded (**not proven live**).
 - A caller who says the number they are calling from is the best one is not asked for it again: it is in the message, and it is read back on request (**not proven live**).
 - A call survives a short internet dropout: when the connection that hears the caller fails, Cardea opens it again and catches up on what was said. If it cannot, the caller is told, and the call shows as missed because of us, for you to ring back (not proven live).
 - Choose who may reach you by phone, which phones ring and for how long, all on one page. When you decline or do not answer, the caller hears so, can pick a time as well as leave a message, and is not asked again who they are. If they give the details and hang up at once, you still get a message. (**not proven live**)

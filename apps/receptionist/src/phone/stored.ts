@@ -16,6 +16,7 @@ import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/ph
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
 import type { CallOwners } from '../adapters/channel/phone-twilio/owners.js';
+import { plivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { googleStt } from '../adapters/stt/google.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import {
@@ -54,6 +55,7 @@ import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
 import { byNumber, byRoute, lineIdOf, recordCall, withLineId } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
+import { fillNumberCheck } from './number-check-late.js';
 import { storedPlivoAccount, storedPlivoRecorder } from './recorders.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
@@ -238,6 +240,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     deps.log?.warn({ err: error, receptionist: slug }, message);
   };
 
+  /** What waits past the end of a call stops with the phone. */
+  const closing = new AbortController();
+
   // The carrier records the call under the operator's own account, with the account the number is on.
   const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
   const dialRecorder = account === undefined ? undefined : createTwilioRecorder(account);
@@ -377,11 +382,28 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         await file.close();
       }
     },
+    lateCheck: ({ callId, carrierCallId }) => {
+      void (async () => {
+        const keys = await storedPlivoAccount(deps, numberAccount);
+        if (keys === undefined) return;
+        await fillNumberCheck(
+          {
+            home,
+            slug,
+            numbers: plivoNumbers(keys.authId.reveal(), keys.authToken.reveal()),
+            signal: closing.signal,
+          },
+          callId,
+          carrierCallId,
+        );
+      })().catch((error) => warn(error, 'the phone company’s record of a call was not read'));
+    },
     opened: (opened) => {
       channel = opened;
       unhold = deps.live?.hold(slug, opened);
     },
     close: async () => {
+      closing.abort();
       unhold?.();
       await receptionist.close();
     },

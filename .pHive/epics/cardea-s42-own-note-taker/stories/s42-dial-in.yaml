@@ -1,0 +1,18 @@
+id: s42-dial-in
+epic: cardea-s42-own-note-taker
+title: "Into Zoom and Teams by phone"
+status: pending
+ticket: PANT-4256
+complexity: high
+methodology: bdd
+depends_on: ["s42-stay"]
+description: "Meeting dial-in with Plivo. Only after the operator said they need it."
+acceptance_criteria:
+- "Given an invitation with number and digits, then Cardea dials in with Plivo and enters them."
+- "Given it was not allowed, then nothing is dialled."
+- "Given the account has no free call, then the operator is told and no call of the business line is refused for it."
+- "Given the scheduled end and five silent minutes, then it hangs up; at four hours always."
+- "Given sound is on, then the call is recorded and kept here."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

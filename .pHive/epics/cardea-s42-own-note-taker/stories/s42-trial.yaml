@@ -1,0 +1,19 @@
+id: s42-trial
+epic: cardea-s42-own-note-taker
+title: "Side by side with the paid tool"
+status: pending
+ticket: PANT-4253
+complexity: medium
+methodology: bdd
+depends_on: ["s42-my-meetings", "s42-stay", "s42-notes-to-me"]
+description: "Ten real meetings compared, counted from the calendar, judged by the operator."
+acceptance_criteria:
+- "Given a meeting of the operator that Cardea did not join, then the trial lists it as missed."
+- "Given the trial is on, then the comparison adds no action item to Cardea's list."
+- "Given two long transcripts, then the comparison is made in parts and does not time out."
+- "Given an item one side lacks, then the operator marks whether it mattered, and only that counts."
+- "Given fewer than ten, no meeting over an hour, or a service missing, then the page does not say good enough."
+- "Given docs/live-checks.yaml, then Google Meet notes, sound, Zoom and Teams each have an entry."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

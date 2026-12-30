@@ -1,0 +1,20 @@
+id: s39-the-check
+epic: cardea-s39-respect-the-date
+title: "Nothing goes to a person who asked to wait"
+status: pending
+ticket: PANT-4218
+complexity: high
+methodology: bdd
+depends_on: []
+description: "Every sender names the kind of its message: answer, asked for, or reaching out. One check holds reaching out before the day and after a stop. Outreach lists get a waiting state. Waits and stops are set by hand here."
+acceptance_criteria:
+- "Given a wait, when a first message, a follow-up or an outgoing call is due before the day, then it is held with asked_to_wait and the day, and the person keeps their place."
+- "Given a wait, when the person writes or books, then the answer and the confirmation go out."
+- "Given the waits cannot be read, then nothing that reaches out is sent."
+- "Given a wait stored between the claim and the dial, then the phone is not dialled."
+- "Given a stop, then nothing reaches out for any receptionist, also after the person was erased."
+- "Given a new place that sends without a kind, then the build or a test fails."
+- "Given an API or MCP client, then sending in spite of a wait or dropping it is a request."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

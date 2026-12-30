@@ -1,0 +1,17 @@
+id: s41-phone-check
+epic: cardea-s41-test-first
+title: "One phone call to the test number"
+status: pending
+ticket: PANT-4244
+complexity: medium
+methodology: bdd
+depends_on: ["s41-try-release"]
+description: "The attended phone check. Needs the operator's yes to a test number."
+acceptance_criteria:
+- "Given a live call on any real install, then no test call is placed."
+- "Given a number other than the two of the operator, then the script refuses."
+- "Given the call is answered, then the transcript, the message and the end by itself are checked."
+- "Given no test number, then the pass says no phone call."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

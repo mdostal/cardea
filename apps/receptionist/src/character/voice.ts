@@ -22,7 +22,8 @@ import { type InstalledCharacter, readInstalledCharacter } from './store.js';
 export const VOICE_STYLE_BEGIN = '--- BEGIN VOICE STYLE ---';
 export const VOICE_STYLE_END = '--- END VOICE STYLE ---';
 
-const ENV_FILE_NAME = 'meeting-bot.env';
+/** Holds a key value, so no backup and no pack may carry it (PANT-4235). */
+export const ENV_FILE_NAME = 'meeting-bot.env';
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 

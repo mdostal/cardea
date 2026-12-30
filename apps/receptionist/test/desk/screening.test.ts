@@ -409,7 +409,9 @@ describe('S13.18 cautious screener', () => {
     expect(Object.keys(world.delivered[0]?.arrival ?? {}).sort()).toEqual(['name', 'profile', 'text']);
     // A callback number from the message is never a check and never a target.
     const notes = (await readDeskItem(h.home, item.id))?.events.map((e) => JSON.stringify(e.data)).join(' ') ?? '';
-    expect(notes).not.toContain('555');
-    for (const d of world.drafts.values()) expect(d.text).not.toContain('555');
+    // The number in any spelling (555 0100, 555-0100, 5550100). A bare '555' would also match a random item id.
+    const callback = /555\D{0,3}0100/;
+    expect(notes).not.toMatch(callback);
+    for (const d of world.drafts.values()) expect(d.text).not.toMatch(callback);
   });
 });

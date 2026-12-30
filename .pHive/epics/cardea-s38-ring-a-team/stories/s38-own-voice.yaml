@@ -1,0 +1,17 @@
+id: s38-own-voice
+epic: cardea-s38-ring-a-team
+title: "Hear the caller say their name"
+status: pending
+ticket: PANT-4217
+complexity: medium
+methodology: bdd
+depends_on: ["s38-in-turn"]
+description: "When the name stayed unclear, the person who is rung can press 4 and hear the caller's own answer. Waits for decision D166."
+acceptance_criteria:
+- "Given a call not announced as recorded, or a recording the caller stopped, then it is not offered."
+- "Given a voicemail, then the sound is never played."
+- "Given the end of the ringing, then the sound is gone from memory and its address answers nothing."
+- "The sound is never written to a file, a log or a database."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

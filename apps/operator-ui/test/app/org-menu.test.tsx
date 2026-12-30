@@ -42,7 +42,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     ]);
     // A plain link: the browser goes there itself, and that Cardea signs this computer in.
     expect(links[0]?.getAttribute('target')).toBeNull();
-    expect(within(apart).getByRole('button', { name: 'Add a company' })).toBeTruthy();
+    expect(within(apart).getByRole('button', { name: 'Add a company, or Personal' })).toBeTruthy();
   });
 
   it('shows nothing of the others where the server shows nothing, or cannot be asked', async () => {
@@ -57,7 +57,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
       const panel = await open(user);
       await waitFor(() => expect(within(panel).getAllByRole('button').length).toBeGreaterThan(0));
       expect(within(panel).queryByRole('region', { name: 'Kept apart' })).toBeNull();
-      expect(within(panel).queryByText('Add a company')).toBeNull();
+      expect(within(panel).queryByText('Add a company, or Personal')).toBeNull();
       app.unmount();
     }
   });
@@ -83,7 +83,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     const panel = await open(user);
     const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
     expect(within(apart).getByText('None yet. Each one shares nothing with this one.')).toBeTruthy();
-    await user.click(within(apart).getByRole('button', { name: 'Add a company' }));
+    await user.click(within(apart).getByRole('button', { name: 'Add a company, or Personal' }));
     const field = within(apart).getByRole('textbox', { name: 'Name of the company' });
     expect(document.activeElement).toBe(field);
     await user.type(field, '  Example Garden {Enter}');
@@ -92,6 +92,32 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     expect(within(apart).getByRole('link', { name: 'Open the setup of Example Garden' }).getAttribute('href')).toBe(
       'http://127.0.0.1:8762/ui/start',
     );
+  });
+
+  it('offers Personal beside a company, with a name or without one (PANT-4260)', async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    const person = {
+      installs: async (): Promise<Installs> => ({ ...SHOWN, others: [] }),
+      addOrganisation: async (name: string): Promise<NewOrganisation> => {
+        asked.push(name);
+        throw new OperationError('internal_error', 'Not now.', 500);
+      },
+    };
+    renderApp({ path: '/devices', width: 1200, services: services(person, []) });
+    const panel = await open(user);
+    const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
+    await user.click(within(apart).getByRole('button', { name: 'Add a company, or Personal' }));
+    await user.type(within(apart).getByRole('textbox', { name: 'Name of the company' }), 'Example Garden');
+    await user.click(within(apart).getByRole('radio', { name: /^Personal/ }));
+    await user.click(within(apart).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(asked).toEqual(['Personal']));
+    await user.type(await within(apart).findByRole('textbox', { name: 'Your name (optional)' }), 'Ann Example');
+    await user.click(within(apart).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(asked).toEqual(['Personal', 'Personal: Ann Example']));
+    // Looking at the other choice loses nothing.
+    await user.click(within(apart).getByRole('radio', { name: 'A company' }));
+    expect((within(apart).getByRole('textbox') as HTMLInputElement).value).toBe('Example Garden');
   });
 
   it('gives the command where this computer does not start it, and says why when it fails', async () => {
@@ -114,7 +140,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     renderApp({ path: '/devices', width: 1200, services: services(person, left) });
     const panel = await open(user);
     const apart = await within(panel).findByRole('region', { name: 'Kept apart' });
-    await user.click(within(apart).getByRole('button', { name: 'Add a company' }));
+    await user.click(within(apart).getByRole('button', { name: 'Add a company, or Personal' }));
     await user.type(within(apart).getByRole('textbox'), 'Example Studio{Enter}');
     expect(await within(apart).findByText('The organisation could not be added. Try again.')).toBeTruthy();
     expect((within(apart).getByRole('textbox') as HTMLInputElement).value).toBe('Example Studio');
@@ -132,7 +158,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     // A summary opens on Enter natively; jsdom does not, so it is clicked as in receptionist-names.
     const panel = await open(user);
     expect(document.querySelector('.shell')?.classList.contains('wide')).toBe(false);
-    const add = await within(panel).findByRole('button', { name: 'Add a company' });
+    const add = await within(panel).findByRole('button', { name: 'Add a company, or Personal' });
     // Tab reaches each link, then Add a company.
     const reached: string[] = [];
     while (document.activeElement !== add) {
@@ -147,7 +173,7 @@ describe('PANT-3663 the Cardeas of this computer in the menu', () => {
     expect(document.activeElement).toBe(within(panel).getByRole('textbox', { name: 'Name of the company' }));
     await user.keyboard('{Escape}');
     expect(within(panel).queryByRole('textbox')).toBeNull();
-    expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Add a company' }));
+    expect(document.activeElement).toBe(within(panel).getByRole('button', { name: 'Add a company, or Personal' }));
     // The browser closes a dialog on Escape; this DOM only gets the event.
     act(() => panel.dispatchEvent(new Event('cancel', { cancelable: true })));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

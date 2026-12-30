@@ -2,6 +2,7 @@
 // once and is sent in order behind the others (PANT-3515, plan-edits.ts); a field is sent when it is left.
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { SetupChatEdit, SetupRoleKind } from '../api/operations';
+import { isPersonal, PERSONAL } from '../app/whom';
 import { Button } from '../components/Button';
 import type { DrawnChat, Keyed, PlanChange } from './plan-edits';
 import type { PlanAssistant, PlanRole, PlanValue } from './view';
@@ -259,13 +260,18 @@ export function Plan({ chat, change }: { chat: DrawnChat; change: Change }) {
           : 'It fills in while you talk. Change anything here at any time.'}
       </p>
       <Field
-        label="Your company or name"
+        label="Your company, or Personal"
         value={chat.company}
         max={60}
         required
         disabled={frozen.size > 0}
         onSave={(name) => save({ what: 'company', name })}
       />
+      {frozen.size > 0 || isPersonal(chat.company?.text ?? '') ? null : (
+        <Button variant="quiet" onClick={() => save({ what: 'company', name: PERSONAL })}>
+          It is personal, not for a company
+        </Button>
+      )}
       <h3>Assistants</h3>
       {chat.assistants.length === 0 ? <p className="small muted">None yet.</p> : null}
       <ul className="plan-parts" aria-label="Assistants">

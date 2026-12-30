@@ -2,6 +2,7 @@
 // the server holds it, and a copy of it for another role or another assistant. Needs no model.
 import type { CallResult, OperationsClient } from '../../api/client';
 import type { SetupChat, SetupChatEdit, SetupRoleKind } from '../../api/operations';
+import { personOf } from '../../app/whom';
 import { type ChatView, viewOf } from '../view';
 
 export const FIRST_NAME = 'Ada';
@@ -16,7 +17,12 @@ export const ROLE_WORDS: Record<SetupRoleKind, string> = {
 };
 
 export function jobOf(kind: SetupRoleKind, company: string): string {
-  const who = company.trim().slice(0, 60) || 'us';
+  // A person is spoken of by name, or as "me" without one (PANT-4260).
+  const person = personOf(company);
+  const who = (person === undefined ? company.trim().slice(0, 60) : person || 'me') || 'us';
+  if (person !== undefined && kind === 'internal-assistant') return `Help ${who} with questions, and take notes.`;
+  if (person !== undefined && kind === 'sales')
+    return `Hear out people who want something from ${who}, and take a message.`;
   switch (kind) {
     case 'sales':
       return `Talk with people who want to buy from ${who}, answer what they ask and book them in.`;

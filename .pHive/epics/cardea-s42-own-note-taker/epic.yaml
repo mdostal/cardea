@@ -1,0 +1,71 @@
+name: cardea-s42-own-note-taker
+title: "Cardea takes the notes"
+status: planned
+ticket: PANT-4246
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D26", "D41", "D51", "D63", "D97", "D130"]
+proposed_decisions:
+- "D170: Cardea takes notes in the meetings the operator organised or accepted, announced; full notes go to the operator only; the paid tool goes after a trial"
+done_when: "Ten real meetings side by side with the paid tool: all joined to the end, and nothing missing that mattered to the operator."
+stories:
+- id: s42-nothing-lost
+  ticket: PANT-4247
+  title: "A meeting survives a crash"
+  complexity: high
+  depends_on: []
+- id: s42-my-meetings
+  ticket: PANT-4248
+  title: "Take notes in my meetings"
+  complexity: high
+  depends_on: []
+- id: s42-stay
+  ticket: PANT-4249
+  title: "Only notes, and to the end"
+  complexity: medium
+  depends_on: []
+- id: s42-sound
+  ticket: PANT-4250
+  title: "The sound of a meeting"
+  complexity: high
+  depends_on: ["s42-nothing-lost"]
+- id: s42-notes-to-me
+  ticket: PANT-4251
+  title: "The notes come to the operator"
+  complexity: medium
+  depends_on: ["s42-nothing-lost"]
+- id: s42-device
+  ticket: PANT-4252
+  title: "Google Meet on the small device"
+  complexity: medium
+  depends_on: []
+- id: s42-trial
+  ticket: PANT-4253
+  title: "Side by side with the paid tool"
+  complexity: medium
+  depends_on: ["s42-my-meetings", "s42-stay", "s42-notes-to-me"]
+- id: s42-old-notes
+  ticket: PANT-4254
+  title: "The old notes come along"
+  complexity: medium
+  depends_on: []
+- id: s42-find
+  ticket: PANT-4255
+  title: "Find what was said"
+  complexity: medium
+  depends_on: []
+- id: s42-dial-in
+  ticket: PANT-4256
+  title: "Into Zoom and Teams by phone"
+  complexity: high
+  depends_on: ["s42-stay"]
+- id: s42-this-computer
+  ticket: PANT-4257
+  title: "Ask on this computer when a meeting begins"
+  complexity: medium
+  depends_on: ["s42-nothing-lost"]

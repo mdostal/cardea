@@ -1,0 +1,20 @@
+id: s42-my-meetings
+epic: cardea-s42-own-note-taker
+title: "Take notes in my meetings"
+status: pending
+ticket: PANT-4248
+complexity: high
+methodology: bdd
+depends_on: []
+description: "A switch with calendars; only meetings the operator organised or accepted; overlaps told beforehand."
+acceptance_criteria:
+- "Given an accepted meeting with a Google Meet link on a chosen calendar, then it is joined with the stance notes without a press."
+- "Given an event that is unanswered, declined, private or whose answer the calendar does not give, then it is not joined."
+- "Given a stranger adds an event to the calendar, then nothing is joined and no daily join is used."
+- "Given two overlapping meetings, then the operator hears before the start which one is not covered and can choose."
+- "Given Not this one, then that meeting is not joined and the others of the series are."
+- "Given an API or MCP client turns it on, adds a calendar or raises the daily number, then a pending approval is made."
+- "Given the receptionist was invited to the same meeting, then it is joined once."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

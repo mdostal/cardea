@@ -273,7 +273,7 @@ async function exercise(): Promise<Exchange[]> {
   cleanup();
   mount('/calls/c-0001');
   await screen.findByRole('list', { name: 'Transcript' });
-  await screen.findByLabelText('Caller');
+  await screen.findByLabelText('Who called');
   // The call the operator vouched for at the terminal says so; a claimed or carrier-vouched one does not.
   expect(screen.getByText('the operator, at the terminal').getAttribute('data-vouched-by')).toBe('terminal');
   cleanup();

@@ -29,6 +29,7 @@ import { formatVoiceInstructions, ttsAdapterIdForProvider } from '../../characte
 import { makeVoiceSample, sampleText, VOICE_SAMPLE_MAX_CHARS } from '../../character/voice-sample.js';
 import { untrusted } from '../../control/untrusted.js';
 import { DEFAULT_MEETING_OPENING_LINE, renderOpeningLine } from '../../meetings/behaviour/lines.js';
+import { spokenName } from '../../store/answers-for.js';
 import type { Slug } from '../../store/slug.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -238,7 +239,7 @@ async function openingLine(
   character: Pick<InstalledCharacter, 'manifest'> | null,
 ): Promise<string> {
   const listed = await ctx.services.listReceptionists(ctx.home).catch(() => []);
-  const brand = listed.find((r) => r.slug === slug)?.brand ?? slug;
+  const brand = spokenName(listed.find((r) => r.slug === slug)?.brand ?? slug);
   const shown = await ctx.services.showSettings(ctx.home, slug).catch(() => undefined);
   const row = shown?.ok ? shown.settings.find((s) => s.setting === 'meetings.opening_line') : undefined;
   const template = typeof row?.value === 'string' && row.value !== 'default' ? row.value : DEFAULT_MEETING_OPENING_LINE;

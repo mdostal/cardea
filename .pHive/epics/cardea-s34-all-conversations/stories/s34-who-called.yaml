@@ -1,0 +1,28 @@
+id: s34-who-called
+epic: cardea-s34-all-conversations
+title: "Who called: the network check is read, the name lookup is followed, and both stand beside what the caller said"
+status: done
+ticket: PANT-4167
+tickets:
+- PANT-4168
+- PANT-4169
+- PANT-4170
+- PANT-4171
+proof:
+- apps/receptionist/test/adapters/phone-plivo/number-check.test.ts
+- apps/receptionist/test/phone/who-calls.test.ts
+- apps/operator-ui/test/words/who-called.test.ts
+- apps/operator-ui/test/screens/call-detail.test.tsx
+- apps/operator-ui/e2e/everyone.e2e.ts
+- apps/receptionist/test/screening/invented-ties.test.ts
+description: |
+  Every real Plivo call was stored as "could not be checked", because the callback names the field STIRVerification and
+  Cardea read another spelling. The name lookup can be switched on the phone company's page without Cardea knowing. And
+  what the caller said, the listing, the number and its check stood in different places of the call page.
+acceptance_criteria:
+- "The check is read from STIRVerification on a signed callback; the log names the fields that came, never a value."
+- "When the callback gives no answer, Plivo's record of the finished call fills in the record only, never the assurance."
+- "At start and once a day a name lookup changed at the phone company is taken over; the number's card says so and offers the switch. Cardea never switches it back by itself."
+- "The call card shows said name, listed name, number, number to call back and check together, and a sentence for each difference. A difference refuses nobody."
+- "A recorded row opens its call when clicked, and Play is a round button idle and playing, checked in a rendered page at both widths."
+- "A denial of a tie to a company the caller never named is not said; one they named may be."

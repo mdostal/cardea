@@ -1,0 +1,16 @@
+id: s37-line-voice
+epic: cardea-s37-several-carriers
+title: "The way of speaking follows the line"
+status: pending
+ticket: PANT-4185
+complexity: medium
+methodology: bdd
+depends_on: ["s37-line-company"]
+description: "Live voices work on Plivo lines only. On another company the standard way of speaking is used instead of refusing the line, and the number says so."
+acceptance_criteria:
+- "Given a receptionist with a live voice and a number at another company, then a call there is answered with the standard way of speaking."
+- "Given such a number, then its page says that the voice differs there."
+- "Given the same receptionist on Plivo at the same time, then the live voice is used there."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -38,6 +38,7 @@ import type { PhoneSetup } from '../phone/setup.js';
 import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
 import { createSettingsWizard } from '../settings/wizard.js';
+import { spokenName } from '../store/answers-for.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import type { WhereServices } from '../where/services.js';
 import { chooseNumberAtTerminal, numberLeftOpen } from './actions.js';
@@ -541,7 +542,7 @@ async function pickNumber(
   // The adapter reads the account from memory: the values typed a moment ago, stored nowhere yet.
   const scope: Scope = {
     id: String(answers[SLUG_KEY] ?? ''),
-    displayName: String(answers[BRAND_KEY] ?? ''),
+    displayName: spokenName(String(answers[BRAND_KEY] ?? '')),
     dir: '',
     secrets: {
       get: async (name) => secrets.get(`${prefix}${name}`),
