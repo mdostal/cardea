@@ -24,9 +24,9 @@ const SURELY_NOT: readonly RegExp[] = [
   /[$€£]\s?\d[\d,]{0,12}(?:\.\d{2})?(?!\d)/g,
   /(?<![\d./:-])\b\d[\d,]{0,12}(?:\.\d{2})?\s?(?:€|£|euros?\b|dollars?\b|pounds?\b|USD\b|EUR\b|GBP\b)/g,
   /\b24\s?\/\s?7\b/g,
-  // How long something takes, unless it says when: "in 20 minutes", "an hour later".
+  // How long something takes, unless it says when: "in 20 minutes", "an hour later". "1500 hours" is a clock.
   new RegExp(
-    `(?<!\\b${LED}\\s+(?:about\\s+|the\\s+|next\\s+)?)(?<![\\d./:-])\\b(?:\\d{1,4}|${HOUR})(?:\\s?(?:-|to|or)\\s?(?:\\d{1,4}|${HOUR}))?(?:\\s|-)?(?:${LENGTH})\\b(?!\\s+(?:earlier|later|sooner|before|after|from|ago|ahead)\\b)`,
+    `(?<!\\b${LED}\\s+(?:about\\s+|the\\s+|next\\s+)?)(?<![\\d./:-])\\b(?!\\d{4}\\s?h)(?:\\d{1,4}|${HOUR})(?:\\s?(?:-|to|or)\\s?(?:\\d{1,4}|${HOUR}))?(?:\\s|-)?(?:${LENGTH})\\b(?!\\s+(?:earlier|later|sooner|before|after|from|ago|ahead)\\b)`,
     'gi',
   ),
   // Counted things: "two examples", "4 people".
@@ -76,6 +76,9 @@ const MARKS: readonly RegExp[] = [
   /\b(?:at|by|around|until|till|before|after|from|between|say|to) one\b(?! of\b)|\bone (?:thirty|fifteen|forty|sharp|works|suits|pm|p\.m)\b/i,
   /\b(?:(?:four|fif|six|seven|eigh|nin)teenth|thirteenth|(?:four|fif|six|seven|eigh|nin|ten|eleven|twelf)th|(?:twen|thir)tieth|(?:twenty|thirty)[ -]\w+)\b/i,
   /\bon the (?:first|second|third)\b/i,
+  // Agreeing to a time that was named before.
+  /\b(?:see|meet|call|ring|speak (?:to|with)|talk (?:to|with)) you then\b|\b(?:until|till|by|before|after) then\b/i,
+  /\b(?:first|second|third|last|next|earlier|later|other|same|that|this|new) (?:slot|time|date|appointment)\b/i,
   /\b(?:christmas|xmas|easter|new year'?s?|thanksgiving|hall?oween|valentine'?s?|labou?r day|memorial day|boxing day|independence day|ramadan|eid|hanukkah|diwali|passover)\b/i,
 ];
 
