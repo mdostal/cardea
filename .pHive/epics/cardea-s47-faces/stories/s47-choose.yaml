@@ -5,7 +5,7 @@ status: pending
 ticket: PANT-4493
 complexity: high
 methodology: bdd
-depends_on: ["s47-builder", "s47-measure"]
+depends_on: ["s47-bring", "s47-measure"]
 description: "Three cards with live pictures in the shape of the meeting's tile. A press sets the drawing and the look, not the character. 'Hear and see it' runs the meeting's own drawing with the assistant's voice."
 acceptance_criteria:
 - "Given an assistant's Face page, then the three choices are the first thing on it, each with its live picture, and the one in use is marked."
@@ -17,6 +17,8 @@ acceptance_criteria:
 - "Given there is no 3D model yet, then the page says how to get one and nothing about a price."
 - "Given a planned meeting, then the Meetings page names the face that will go in."
 - "Given a keyboard, a screen reader, a phone's width, light and dark, then all of it works; a walk in a fresh browser proves it."
+- "Given a look that no person has approved with these files, then a press asks for approval; it is never a way around it."
+- "Given the background, then it is not one of the settings made here; it belongs to s49-bg-assistant."
 cross_cutting:
 - concern: generic-core
   action: Test figures only; no private character, name or account in the repository.

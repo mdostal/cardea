@@ -1,0 +1,22 @@
+id: s49-check
+epic: cardea-s49-cast
+title: "One check that says what a character has and what is missing"
+status: pending
+ticket: PANT-4615
+complexity: medium
+methodology: bdd
+depends_on: ["s49-format"]
+description: "`character.validate` grows into a full report: looks, layers, model, sizes, licence, record of likeness, and which face each part makes possible. s47-bring uses the same module."
+acceptance_criteria:
+- "Given a folder, then the report names each look and layer as there, missing or unusable, in plain words, and says which of still, 2D and 3D will work."
+- "Given `--json`, the API or MCP, then the same report comes in fields a maker's tool can read."
+- "Given the check for a character that is to be published, then a missing licence, a missing record of likeness or a size over the limit is a failure; for a private character it is only a remark."
+- "Given a model with a shape, bone or packing Cardea does not use, then the report says what will not move, and a packing it cannot read is a failure."
+- "Given the check, then nothing is changed, sent or fetched."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.
+- concern: trust-boundary
+  action: Files and text from outside are data; limits and checks before anything is kept, and no text in them is an instruction.

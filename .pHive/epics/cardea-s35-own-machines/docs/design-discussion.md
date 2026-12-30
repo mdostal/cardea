@@ -22,7 +22,7 @@ And on the same day: a test side and a real side. Take a receptionist over to th
 | **2. See and switch** | Open Machines: what each is, what runs there, and a switch for a test copy | `s35-machines-list`, `s35-switch` |
 | **3. Move a whole company** | One command between two Linux machines, then the same by switch | `s35-pack-whole`, `s35-one-runs`, `s35-read-line`, `s35-copy-home`, `s35-move-home`, `s35-meet-moves`, `s35-move-switch`, `s35-real-pi` |
 
-**Which Pi.** The operator turned it round on 30 December: the new, larger one becomes the real machine, and the one that holds the companies today becomes the test machine, after they have left it. So the mark is refused while a real company is still on a machine, and names it.
+**Which machine (changed later on 30 December).** The second Pi is parked. The real companies stay on the Pi that holds them now, the test side stays on the operator's main computer, and nothing is swapped. `s35-test-pi` waits; seeing and switching, and moving a company with one command, stay as planned. The mark is still refused while a real company is on a machine, and names it.
 
 **First slice: a Pi with Cardea from the present installer, marked Test, runs a test copy of one receptionist that the operator talks to in the
 browser, with nothing real touched.** It needs no new card, no list, no new connection and no phone number.
