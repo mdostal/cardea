@@ -1,0 +1,18 @@
+id: s48-all-heard
+epic: cardea-s48-meeting-manners
+title: "Both people are heard, or the operator is told"
+status: pending
+ticket: PANT-0
+complexity: high
+methodology: bdd
+depends_on: []
+description: "The sound of everybody in a meeting reaches the assistant. When one person is shown speaking and no word of theirs arrives, the captions fill in and the operator is told."
+acceptance_criteria:
+- "Given two people who talk in turn and at once, on any of the page's three sound outputs, then the words of both are in the record."
+- "Given a person shown speaking for 20 seconds in all without one word of theirs in the record, while another's words arrive, then the operator gets one message and the captions are used for that person."
+- "Given a person was not heard for a while, then the notes say from when to when."
+- "Given one person who only listens, then there is no message."
+- "Given the dial-in by phone or a hosted way in, where nobody can be shown speaking, then nothing is claimed about who was heard."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

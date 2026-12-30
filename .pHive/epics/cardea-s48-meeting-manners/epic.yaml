@@ -15,11 +15,21 @@ proposed_decisions:
 - "D199: in a meeting code alone says which languages the assistant speaks, once"
 done_when: "In a meeting of our own with two accounts, the assistant opens with one short line, says nothing more until its name is said, and its notes name both people and say where and why they begin, pause and end."
 stories:
+- id: s48-all-heard
+  ticket: PANT-0
+  title: "Both people are heard, or the operator is told"
+  complexity: high
+  depends_on: []
+- id: s48-be-quiet
+  ticket: PANT-0
+  title: "'Be quiet' works"
+  complexity: medium
+  depends_on: ["s48-all-heard"]
 - id: s48-with-me
   ticket: PANT-0
   title: "Quiet when the operator is in the meeting"
   complexity: high
-  depends_on: []
+  depends_on: ["s48-be-quiet"]
 - id: s48-opening
   ticket: PANT-0
   title: "One short line to begin with"

@@ -5,7 +5,7 @@ status: pending
 ticket: PANT-0
 complexity: high
 methodology: bdd
-depends_on: []
+depends_on: ["s48-be-quiet"]
 description: "One module answers whether the operator is in a meeting, from the invitation, the calendar it came from, the tiles and a press on 'I am here'. Expected or seen, it only listens and answers to its name."
 acceptance_criteria:
 - "Given a meeting read from, or sent for from, one of the operator's calendars, and no `operator_address` set, when it joins, then it only listens; the same with the address on the invitation, or a tile with one of the operator's names."

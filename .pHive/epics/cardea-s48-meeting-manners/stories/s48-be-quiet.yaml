@@ -1,0 +1,20 @@
+id: s48-be-quiet
+epic: cardea-s48-meeting-manners
+title: "'Be quiet' works"
+status: pending
+ticket: PANT-0
+complexity: medium
+methodology: bdd
+depends_on: ["s48-all-heard"]
+description: "Told in the room to be quiet, the assistant says 'Okay.' and nothing more in that meeting, and goes on taking notes."
+acceptance_criteria:
+- "Given 'Robin, be quiet for the rest of the call, please', in every stance and from anybody in the room, then it says 'Okay.' at most and not a word after it, also not when a question follows; the notes go on."
+- "Given it is speaking when it is told, then it stops at once."
+- "Given 'be quiet' said to somebody else, or in a story, then nothing changes."
+- "Given 'Robin, you can talk again', or the operator chooses it in the live view, then it is as before."
+- "Given it is quiet, then 'are you a person?' said to it and 'stop recording' still get their fixed answers, and it still leaves when asked to."
+- "Given it left and came back, or the service restarted in the meeting, then it is still quiet."
+- "Given each spoken runtime, then the rule holds in code, outside the model."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

@@ -18,6 +18,12 @@ If the operator leaves while guests stay, it goes on listening. If the operator 
 
 Listening, "addressed" means by name. The 20 seconds in which an answer without the name counts stay for taking part and hosting; listening, only an answer to a question it asked in its last reply counts, and it is told not to ask one unless it must.
 
+## 2a. Everybody is heard, or it says so to the operator (s48-all-heard)
+Being called by name helps only somebody who is heard. The mended sound gets a test with three outputs and two voices, and a watch: when the page shows a person speaking for 20 seconds in all, and not one word of theirs came while others' words did, the operator gets one message ("I hear one of the two people"), the captions are used for the missing person, and the notes say from when to when somebody was not heard.
+
+## 2b. Told to be quiet (s48-be-quiet)
+"Robin, be quiet", "please stop talking", "just listen from now on", said by anybody in the room with its name or right after it spoke: it says "Okay." and nothing more for the rest of the meeting, in every stance; it goes on taking notes. It speaks again only when somebody says so by its name ("Robin, you can talk again"), or the operator chooses it. Its line in progress stops at once. The questions "are you a person?" and "stop recording" still get their fixed answer. A model does not decide this; a fixed matcher does, in code.
+
 ## 3. The opening (s48-opening)
 Listening, it says one line: who it is and that it takes notes, under eight seconds: "Hello, I am Robin. I take notes for the studio; say 'stop recording' and I stop." The operator's own opening line is used only up to the sentence that says who speaks (`helloOf`), so no question and no joke in somebody else's meeting. In every stance the notice is not said twice: when the opening line already says that it takes notes and how to stop, only what is missing (sound) is added. Whether it does is judged by a fixed, tested matcher; in doubt the notice is said.
 
@@ -50,7 +56,7 @@ The notes begin with where they stop and why: "I was removed after 4 minutes; wh
 A meeting of our own with two of our accounts and played, invented voices, in both roles: operator there, operator away. The script says the shapes of sentences that went wrong. Everything is measured from the record: words spoken by the assistant without its name (0), length of the opening, names right, gaps explained. The same shapes stand in the adversarial suite for every runtime.
 
 ## 12. Order and what holds the next real call
-First with-me, opening, not-mine, language-once: with these the assistant may join a meeting with an outsider again, after the rehearsal has passed for them. Then let-them-finish, refusal, who-spoke, quiet-or-deaf, notes-cut, and the whole rehearsal again.
+First all-heard, be-quiet, with-me, opening, not-mine, language-once: with these the assistant may join a meeting with an outsider again, after the rehearsal has passed for them. Then let-them-finish, refusal, who-spoke, quiet-or-deaf, notes-cut, and the whole rehearsal again.
 
 ## 13. Risks
 - Too quiet: somebody says its name and it is misheard. The name matcher takes the known mishearings of the recognizer for its name, tested; the operator can always type from the live view.
@@ -64,4 +70,4 @@ First with-me, opening, not-mine, language-once: with these the assistant may jo
 4. The operator's own words about this meeting are still to come and win over all of this.
 
 ## 15. Scale
-Medium. Nine stories and a proof; no new service, one migration at most (receptionist 0099).
+Medium. Eleven stories and a proof; no new service, one migration at most (receptionist 0099).
