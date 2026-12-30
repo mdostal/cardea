@@ -123,18 +123,18 @@ export async function messagesOf(
 
 /**
  * Everybody something came in from or was queued for since `cutoff`, and everybody with something open however old it
- * is: a reply that waits, one whose end is unknown, a place on a list that is still to be written to. None of them is
+ * is: a reply that waits and has not run out, one whose end is unknown, a place on a list that is still to be written to. None of them is
  * idle, whatever the calls say.
  */
-export async function idsWithWork(db: Store, salt: string, cutoff: string): Promise<Set<string>> {
+export async function idsWithWork(db: Store, salt: string, cutoff: string, now: string): Promise<Set<string>> {
   const rows = await db.all<{ contact: string | null; address: string | null }>(
     `select null as contact, sender_address as address from inbound_threads where max(received_at, triaged_at) >= ?
      union select null, sender_address from quarantine where quarantined_at >= ?
      union select contact_id, address from dispatch_items where state in ('queued', 'drafted')
        or created_at >= ? or coalesce(sent_at, '') >= ?
-     union select contact_id, null from held_replies where state in ('held', 'sending') or send_unknown = 1
+     union select contact_id, null from held_replies where (state = 'held' and expires_at > ?) or state = 'sending' or send_unknown = 1
        or created_at >= ? or coalesce(sent_at, '') >= ?`,
-    Array.from({ length: 6 }, () => cutoff),
+    [cutoff, cutoff, cutoff, cutoff, now, cutoff, cutoff],
   );
   return new Set(
     rows.flatMap(({ contact, address }) => [...(contact ? [contact] : []), ...idsOfAddress(salt, address)]),

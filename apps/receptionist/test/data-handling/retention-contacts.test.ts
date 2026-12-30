@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { hasSomethingToExpire } from '../../src/core/data-handling.js';
 import { ERASE_PENDING_KEY } from '../../src/data-handling/pending.js';
 import { deskThreadKey } from '../../src/desk/thread-key.js';
 import { addressIds } from '../../src/outgoing/record.js';
@@ -275,9 +276,24 @@ describe('what an idle contact does not take with them (PANT-4339)', () => {
     expect((await sweep()).contacts.people).toBe(1);
   });
 
+  it('a reply that waited past its time keeps nobody: the sweep drops it and says so', async () => {
+    const { r, now, sweep } = await idle();
+    const waits = await holdReply(r.store, {
+      ...draft(r.contactId(PHONES[0])),
+      now: new Date(now.getTime() - 95 * DAY),
+    });
+    if (!waits.ok) throw new Error(waits.reason);
+    const report = await sweep();
+    expect(report.contacts.people).toBe(1);
+    expect(report.notes.join(' ')).toContain('1 reply(ies) that waited too long');
+    expect(await r.store.all("select 1 from held_replies where state = 'held'")).toEqual([]);
+  });
+
   it('an erase the operator asked for that stopped half way is finished as asked', async () => {
     const { r, hourAgo, sweep } = await idle();
-    await person(r, { id: 'other', phone: PHONES[1], relation: 'imported' });
+    // Nobody is idle, and in the end no period is set at all.
+    await r.store.run('delete from settings');
+    expect(await hasSomethingToExpire(r.home, r.slug)).toBe(false);
     await inTheInstall(r, hourAgo);
     await r.store.run('insert into meta (key, value) values (?, ?)', [
       ERASE_PENDING_KEY,
@@ -288,7 +304,9 @@ describe('what an idle contact does not take with them (PANT-4339)', () => {
         asked: [EMAIL],
       }),
     ]);
+    expect(await hasSomethingToExpire(r.home, r.slug)).toBe(true);
     await sweep();
+    expect(await r.store.all('select 1 from meta where key = ?', [ERASE_PENDING_KEY])).toEqual([]);
     expect(installHolds(r)).toEqual({ desk: 0, waiting: 0, sends: 0 });
   });
 });

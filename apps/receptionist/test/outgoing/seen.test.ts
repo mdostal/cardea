@@ -126,6 +126,31 @@ it('a mark counts only as it was given: for that reply, that person and those me
   expect(await r.approve(first, (await r.show(first))?.seen)).toMatchObject({ ok: true });
 });
 
+it('an account linked after the mark was given is not covered by it', async () => {
+  const r = await rig();
+  await r.wrote('m1');
+  const id = await r.held();
+  // Somebody else, as far as is known: what they wrote is not shown.
+  await recordHeard(r.store, r.store.contactSalt ?? '', {
+    contactId: 'ct_9',
+    channelId: 'channel.slack',
+    threadId: 'D9',
+    ref: 'x1',
+    at: new Date(r.time.clock.now()).toISOString(),
+  });
+  const shown = await r.show(id);
+  expect(shown?.newer).toEqual([]);
+  await r.store.run(
+    "insert into contact_links (alias_contact_id, contact_id, alias_kind, linked_by, created_at) values ('ct_9', 'ct_1', 'slack', 'operator', ?)",
+    [new Date(r.time.clock.now()).toISOString()],
+  );
+  expect(await r.approve(id, shown?.seen)).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining('a new message came in from this person on channel.slack'),
+  });
+  expect(await r.approve(id, (await r.show(id))?.seen)).toMatchObject({ ok: true });
+});
+
 it('a message that came in while the draft was written counts too, and one that answers nothing goes by its own time', async () => {
   const r = await rig();
   await r.wrote('m1');
@@ -312,4 +337,15 @@ it.each([
     for (const how of ['drafted', 'edited', 'sent']) expect(words).toContain(`${kept} ${how}`);
   expect(words).not.toMatch(/(after|never|meanwhile) (drafted|edited|sent)/);
   expect(await db.all("select message_ref from message_record where kind = 'message'")).toHaveLength(4);
+});
+
+it('a start looks up each conversation by itself, not all of the audit rows for every reply', async () => {
+  const r = await rig();
+  const asked: string[] = [];
+  const watched = { ...r.store, all: (sql: string, params?: unknown[]) => (asked.push(sql), r.store.all(sql, params)) };
+  await tidyFinished(watched as typeof r.store, 'salt');
+  expect(asked).toHaveLength(1);
+  const plan = await r.store.all<{ detail: string }>(`explain query plan ${asked[0]}`);
+  const audit = plan.map(({ detail }) => detail).filter((detail) => /\ba\b/.test(detail));
+  expect(audit).toEqual([expect.stringMatching(/^SEARCH a USING .*audit_log_session/)]);
 });

@@ -144,13 +144,16 @@ describe('channel.slack over Slack’s own clients', () => {
       { body: '<html>Please sign in</html>' },
       { body: '{"ok":tr' },
       { body: '' },
+      { body: 'busy' },
+      { body: '"busy"' },
+      { body: '{"error":"busy"}' },
     ] as const) {
       r.slack.answerPost(answer);
       const end = await sending();
       expect(end).toBeInstanceOf(Error);
       expect(end).not.toBeInstanceOf(NotSentError);
     }
-    expect(r.slack.posted()).toHaveLength(6);
+    expect(r.slack.posted()).toHaveLength(9);
   });
 
   it('a post refused for its rate goes again after the wait; any other refusal is surely not sent', async () => {

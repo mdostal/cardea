@@ -36,12 +36,31 @@ export interface SlackConnectionConfig {
   readonly apiUrl?: string;
 }
 
+/** Reads as no error code of Slack's, so `deliveryError` takes it for an end nobody knows. */
+const NOT_SLACK = 'The answer was not one of Slack.';
+/**
+ * Slack's client reports any body that is not JSON as a refusal with that body as the error, and nothing tells the two
+ * apart afterwards. So a post's answer is looked at before the client does.
+ */
+const onlySlacksAnswers: Pick<WebClientOptions, 'requestInterceptor'> = {
+  requestInterceptor(config) {
+    config.transformResponse = [
+      ...[config.transformResponse ?? []].flat(),
+      (body: unknown) =>
+        typeof body === 'object' && body !== null && 'ok' in body && typeof body.ok === 'boolean' ? body : NOT_SLACK,
+    ];
+    return config;
+  },
+};
+
 /** Slack reads `<...>` in a text as a link or a mention, so the three characters it names are escaped. */
 const asPlainText = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 export function createSlackConnection(config: SlackConnectionConfig): SlackTransport {
   const apiUrl = config.apiUrl ?? 'https://slack.com/api/';
-  const clientWith = (options: { retryConfig: object; rejectRateLimitedCalls?: boolean }) =>
+  const clientWith = (
+    options: Pick<WebClientOptions, 'retryConfig' | 'rejectRateLimitedCalls' | 'requestInterceptor'>,
+  ) =>
     createSlackAdapter({
       // Calls only: the events come over the socket below, or the route Cardea verifies itself.
       mode: 'webhook',
@@ -53,7 +72,7 @@ export function createSlackConnection(config: SlackConnectionConfig): SlackTrans
     }).webClient;
   /** Asks, and opens a conversation, which is the same one however often it is opened. */
   const asking = clientWith({ retryConfig: ASK_RETRIES });
-  const posting = clientWith({ retryConfig: NO_RETRIES, rejectRateLimitedCalls: true });
+  const posting = clientWith({ retryConfig: NO_RETRIES, rejectRateLimitedCalls: true, ...onlySlacksAnswers });
   let socket: SocketModeClient | undefined;
 
   const close = (client: SocketModeClient) => {
@@ -140,6 +159,8 @@ function rateWait(error: unknown): number | undefined {
   const { code, retryAfter } = (error ?? {}) as { code?: unknown; retryAfter?: unknown };
   return code === 'slack_webapi_rate_limited_error' && typeof retryAfter === 'number' ? retryAfter : undefined;
 }
+
+type WebClientOptions = NonNullable<NonNullable<Parameters<typeof createSlackAdapter>[0]>['webClientOptions']>;
 
 interface SlackEnvelope {
   ack: () => Promise<void>;

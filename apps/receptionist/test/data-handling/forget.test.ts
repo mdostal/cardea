@@ -224,4 +224,33 @@ describe('contacts.forget (M5.70)', () => {
     for (const file of bytesUnder(r.home).filter(({ path }) => path.includes('instance.db')))
       for (const theirs of [PHONE, contact]) expect(file.text.includes(theirs), file.path).toBe(false);
   });
+
+  it.each([
+    ['their number', { phone: PHONE }],
+    ['their mail address', { email: EMAIL }],
+  ])('named by %s, a waiting change that has any address of their card goes (PANT-4339)', async (_what, named) => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    const { createTerminalApprovals } = await import('../../src/control/approvals/terminal.js');
+    const { operations } = await import('../../src/operations/index.js');
+    const port = createTerminalApprovals({ home: r.home, ops: operations, services: r.services });
+    const ask = (operation: string, input: Record<string, unknown>) =>
+      port.request({ operation, receptionistSlug: 'studio', input, summary: 'Asked', surface: 'api' });
+    const spaced = `${PHONE.slice(0, 2)} ${PHONE.slice(2, 5)} ${PHONE.slice(5, 8)} ${PHONE.slice(8)}`;
+    const theirs = [
+      await ask('contacts.forget', { slug: 'studio', phone: PHONE }),
+      await ask('contacts.forget', { slug: 'studio', email: EMAIL }),
+      ...(await Promise.all(
+        [EMAIL, spaced].map((address) => ask('dispatch.submit', { slug: 'studio', people: [{ address, note: 'Hi' }] })),
+      )),
+    ];
+    const other = await ask('dispatch.submit', { slug: 'studio', people: [{ address: OTHER_PHONE }] });
+    const data = await r.open();
+    await data.forget(named, { actor: 'operator', via: 'cli' });
+    await data.close();
+    const status = async ({ id }: { id: string }) =>
+      (await withApprovalsStore(r.home, (store) => store.get(id)))?.status;
+    expect(await Promise.all(theirs.map(status))).toEqual(theirs.map(() => 'expired'));
+    expect(await status(other)).toBe('pending');
+  });
 });

@@ -23,6 +23,8 @@ export interface FoundPerson {
    * an address somebody else's number led to, or one the retention sweep found, erases no meeting.
    */
   organisers: string[];
+  /** The mail addresses and numbers on their cards, as they are written there. Never kept with an unfinished erase. */
+  addresses?: string[];
 }
 
 /** One person node as the sweep and the erase read it. */
@@ -30,6 +32,7 @@ export interface PersonNode {
   node: KnowledgeNode;
   contactIds: string[];
   emails: string[];
+  phones: string[];
 }
 
 const IN = (param = '?') => `(select value from json_each(${param}))`;
@@ -49,7 +52,12 @@ export async function readPeople(
     if (record.type !== 'node') continue;
     const { node } = record;
     if (node.kind === 'person') {
-      people.set(node.id, { node, contactIds: node.contactId === undefined ? [] : [node.contactId], emails: [] });
+      people.set(node.id, {
+        node,
+        contactIds: node.contactId === undefined ? [] : [node.contactId],
+        emails: [],
+        phones: [],
+      });
     } else if (node.kind === 'interaction' && node.contactId !== undefined) {
       const at = typeof node.props.endedAt === 'string' ? node.props.endedAt : node.updated_at;
       if (at > (lastInteraction.get(node.contactId) ?? '')) lastInteraction.set(node.contactId, at);
@@ -59,7 +67,9 @@ export async function readPeople(
     const person = people.get(key.nodeId);
     if (person === undefined) continue;
     if (key.kind === 'email') person.emails.push(key.value);
-    if (key.kind === 'phone') person.contactIds.push(contactIdFor(salt, 'phone', key.value));
+    if (key.kind !== 'phone') continue;
+    person.phones.push(key.value);
+    person.contactIds.push(contactIdFor(salt, 'phone', key.value));
   }
   return { people: [...people.values()], lastInteraction };
 }
@@ -142,6 +152,7 @@ export async function findPerson(
     contactIds: [...contactIds],
     nodeIds: [...nodeIds],
     organisers: [...new Set(organisers)],
+    addresses: [...new Set(matched.flatMap((person) => [...person.emails, ...person.phones]))],
     localNodeIds: await localNodes(db, contactIds, deps.ownGraph ? nodeIds : []),
   };
 }

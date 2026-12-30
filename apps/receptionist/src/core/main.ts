@@ -1609,7 +1609,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),
     expires: (slug) => hasSomethingToExpire(home, slug),
-    open: (slug) => openDataHandling(mechanism, home, slug),
+    async open(slug) {
+      // By the replies themselves, which tell the operator; the sweep would drop them without a word.
+      await runningReplies.expire(home, slug);
+      return openDataHandling(mechanism, home, slug);
+    },
     log: logger,
   });
   // What was said becomes findable a moment after a conversation ends, and once for all earlier ones (PANT-4255).

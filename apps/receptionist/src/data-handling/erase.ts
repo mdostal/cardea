@@ -67,7 +67,7 @@ export function assertCanErase(scope: Pick<DataScope, 'adapterId' | 'memory'>): 
 
 type PendingPerson = Omit<FoundPerson, 'organisers'> &
   Partial<Pick<FoundPerson, 'organisers'>> & {
-    /** Set when the operator asked for it, with the addresses they named: what the install's own file holds goes too. */
+    /** Set when the operator asked for it, with the person's addresses: what the install's own file holds goes too. */
     readonly asked?: readonly string[];
   };
 
@@ -182,7 +182,9 @@ export async function erasePerson(
 ): Promise<ForgetResult> {
   assertCanErase(scope);
   const found = await findPerson(scope.db, scope, person);
-  const addresses = [person.email, person.phone].filter((address) => address !== undefined);
+  // Whichever address the operator gave, the other ones on the card name the person as well.
+  const given = [person.email, person.phone].filter((address) => address !== undefined);
+  const addresses = union(given, found.addresses ?? []);
   // First, while this file still says which other addresses are theirs.
   const { contactIds } = await withPending(scope.db, found);
   const elsewhere = await forgetElsewhere(scope, contactIds, addresses, approvalId);

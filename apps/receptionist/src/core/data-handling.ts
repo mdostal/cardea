@@ -6,6 +6,7 @@ import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/ind
 import { createCardQueue } from '../calls/card-queue.js';
 import { countForErase, type DataScope, erasePerson } from '../data-handling/erase.js';
 import { exportKnowledge } from '../data-handling/export.js';
+import { eraseUnfinished } from '../data-handling/pending.js';
 import type { ErasersByChannel } from '../data-handling/recordings.js';
 import { sweep } from '../data-handling/retention.js';
 import { type DataHandlingAccess, DataHandlingRefusal } from '../data-handling/types.js';
@@ -107,13 +108,14 @@ export async function openDataHandling(
 }
 
 /**
- * True when a receptionist's stored settings set a retention period, or it has a meeting past
- * `meetings.keep_days`. Throws when its file cannot be read.
+ * True when a receptionist's stored settings set a retention period, it has a meeting past
+ * `meetings.keep_days`, or an erase that stopped half way is still to be finished. Throws when its file cannot be read.
  */
 export function hasSomethingToExpire(home: HomePath, slug: Slug, now: Date = new Date()): Promise<boolean> {
   return readReceptionistFile(home, slug, async (store) => {
     const { document } = await readSettings(store);
     if (Object.values(retentionOf(document)).some((days) => days !== null)) return true;
+    if (await eraseUnfinished(store)) return true;
     const { keep_days } = meetingsOf(document);
     if (keep_days === null) return false;
     const cutoff = new Date(now.getTime() - keep_days * DAY_MS);

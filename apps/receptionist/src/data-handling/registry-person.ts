@@ -18,6 +18,14 @@ export interface PersonInRegistry {
   readonly approvalId?: string | undefined;
 }
 
+/** Every text in a stored input. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? [value]
+    : typeof value === 'object' && value !== null
+      ? Object.values(value).flatMap(textsIn)
+      : [];
+
 /** Returns how many changes that waited for an approval went with the person. */
 export async function forgetInRegistry(store: Store, person: PersonInRegistry): Promise<number> {
   await outgoingSends(store).forget(person.contactIds);
@@ -67,6 +75,8 @@ export async function forgetInRegistry(store: Store, person: PersonInRegistry): 
     ).filter(
       ({ input }) =>
         names.some((name) => input.includes(name)) ||
+        // However it is spelled: a number with spaces is the same number.
+        textsIn(JSON.parse(input)).some(theirs) ||
         person.addresses.some((address) => holdsWholeAddress(input, address.toLowerCase())),
     );
     for (const { id } of waiting) {

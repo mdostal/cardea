@@ -11,6 +11,7 @@ import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
 import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
 import { addressIds } from '../outgoing/record.js';
 import { LocalRecordings } from '../recording/local-recordings.js';
+import { expireHeldReplies } from '../replies/store.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
 import { type DataScope, eraseFound, finishAsked, NOTES } from './erase.js';
 import { idsWithWork } from './messages.js';
@@ -57,7 +58,7 @@ async function idlePeople(
   for (const { node, ids } of people) {
     if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) for (const id of ids) privileged.add(id);
   }
-  const working = await idsWithWork(scope.db, scope.salt, cutoff);
+  const working = await idsWithWork(scope.db, scope.salt, cutoff, scope.now().toISOString());
   /** Nothing heard of these ids since `cutoff`, nothing open with them, and no address of somebody who stays. */
   const quiet = async (ids: readonly string[]): Promise<boolean> => {
     if (ids.some((id) => privileged.has(id) || working.has(id))) return false;
@@ -107,6 +108,18 @@ export async function sweep(
     meetings: { keep_days: meetingsKeepDays, deleted: 0 },
     notes,
   };
+  let unfinished = false;
+  if (!opts.dryRun) {
+    // Whatever the periods are: an erase that stopped half way still holds the person's addresses.
+    try {
+      await finishAsked(scope, by);
+    } catch {
+      unfinished = true;
+      notes.push('An erase that was asked for could not be finished, so no contact expires. The next run tries again.');
+    }
+    const ranOut = await expireHeldReplies(db, now);
+    if (ranOut.length > 0) notes.push(`${ranOut.length} reply(ies) that waited too long for a yes were dropped.`);
+  }
   const meetingsBefore = meetingsKeepDays === null ? null : before(now, meetingsKeepDays);
   if (meetingsBefore !== null) report.meetings.deleted = await countPastMeetings(db, meetingsBefore);
   if (Object.values(periods).every((days) => days === null)) {
@@ -121,7 +134,7 @@ export async function sweep(
   let people: FoundPerson[] = [];
   /** Contacts the operator gave a relation to: they never expire, and neither does which assistant they met. */
   let staying: Set<string> | undefined;
-  if (periods.contacts_days !== null) {
+  if (periods.contacts_days !== null && !unfinished) {
     const idle = await idlePeople(scope, before(now, periods.contacts_days));
     if (idle === undefined) notes.push(`${scope.adapterId} cannot list and erase contacts, so none expire.`);
     else {
@@ -180,7 +193,6 @@ export async function sweep(
   }
   if (opts.dryRun) return report;
 
-  if (people.length > 0) await finishAsked(scope, by);
   for (const person of people) await eraseFound(scope, person, by);
 
   for (const call of recorded) {

@@ -34,6 +34,9 @@ create table address_ties (
 ) strict;
 create index address_ties_other on address_ties (other_id);
 
+-- What was said last about recording in one conversation: asked below for every reply, and at every start.
+create index audit_log_session on audit_log (session_id, kind, at) where session_id is not null;
+
 -- What was on record before this version, without words where a transcript keeps them already. A text conversation
 -- ends long after its last word, so it is dated at its start: too early asks the operator once more, too late never would.
 -- What was sent while a conversation was off the record ("stop recording") comes without its words.
