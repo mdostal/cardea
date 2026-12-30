@@ -39,6 +39,8 @@ export interface CalendarHomeOptions {
   linkRecords?: boolean;
   /** The way in by link hands over the sound of the meeting (PANT-4250). */
   linkSound?: boolean;
+  /** The ways in of this build are there too, such as a Plivo line. */
+  realJoiners?: boolean;
 }
 
 export async function calendarHome(opts: CalendarHomeOptions = {}) {
@@ -50,6 +52,7 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
     adapters: [calendar.adapter, ...(opts.booking ? [opts.booking] : []), ...(opts.adapters ?? [])],
     linkRecords: opts.linkRecords === true,
     linkSound: opts.linkSound === true,
+    realJoiners: opts.realJoiners === true,
     ...(opts.calendarFetch === undefined ? {} : { calendarFetch: opts.calendarFetch }),
   });
   const set = (key: string, value: string, name = SLUG) => h.must(['settings', 'set', name, key, value], person);

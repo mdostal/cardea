@@ -8,11 +8,13 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { MeetingJoiner, MeetingPlatform } from '../contracts/meeting.js';
 import { type JoinKind, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { checkJoinerDeclaration, MEETING_JOINER_IDS } from './joiner-ids.js';
+import type { Ways } from './policy.js';
 import type { OrderedJoiner } from './runner.js';
 
 /** The way in of each joiner adapter. One that is not on MEETING_JOINER_IDS joins nothing in this build. */
 export const JOINER_KINDS: Readonly<Record<string, JoinKind>> = Object.freeze({
   'channel.phone-twilio': 'dial_in',
+  'channel.phone-plivo': 'dial_in',
   'channel.meet-browser': 'browser',
   'channel.meet-hosted': 'hosted',
 });
@@ -26,18 +28,23 @@ export const buildJoinerKinds: JoinerKinds = (id) =>
 /**
  * Who hears and who speaks for the receptionist in a meeting, for its usage record (PANT-2889). The
  * joiner hears: the hosted bot service and the meeting bot transcribe, Google Meet in Chrome reads the
- * captions, the dial-in call is the carrier's speech. The hosted bot and Google Meet in Chrome speak
- * with the receptionist's TTS voice, when it has one; the meeting bot and the dial-in call speak
- * themselves.
+ * captions, the dial-in call is the carrier's speech, or on a Plivo line the receptionist's own listener. The
+ * hosted bot, Google Meet in Chrome and a Plivo call speak with the receptionist's TTS voice, when it has one; the
+ * meeting bot and a Twilio call speak themselves.
  */
 export async function meetingSpeech(
   joinerId: string,
   kind: JoinKind | undefined,
   platform: MeetingPlatform,
   voice: () => Promise<string | undefined>,
+  listener: () => Promise<string | undefined> = async () => undefined,
 ): Promise<{ stt: string; tts: string }> {
-  const ownVoice = kind === 'hosted' || (kind === 'browser' && platform === 'google_meet');
-  return { stt: joinerId, tts: (ownVoice ? await voice() : undefined) ?? joinerId };
+  const byPlivo = joinerId === 'channel.phone-plivo';
+  const ownVoice = byPlivo || kind === 'hosted' || (kind === 'browser' && platform === 'google_meet');
+  return {
+    stt: (byPlivo ? await listener() : undefined) ?? joinerId,
+    tts: (ownVoice ? await voice() : undefined) ?? joinerId,
+  };
 }
 
 /**
@@ -58,23 +65,42 @@ export interface JoinerChoice {
   settings: Record<string, unknown>;
 }
 
+/**
+ * Whether the receptionist may call a meeting's phone number (PANT-4256): the operator's choice. Not chosen, a line
+ * that joined meetings before there was a choice goes on, and any other does not.
+ */
+export const dialInAllowed = (document: JoinerDocument): boolean =>
+  meetingsOf(document).dial_in.allowed ?? document.adapters.channel?.id === 'channel.phone-twilio';
+
+/** Whether its phone line could call a meeting if it were allowed: what is left to say is how to allow it. */
+export const dialInNotAllowed = (document: JoinerDocument, kinds: JoinerKinds): boolean => {
+  const phone = document.adapters.channel;
+  return (
+    !!phone &&
+    kinds(phone.id) === 'dial_in' &&
+    meetingsOf(document).order.includes('dial_in') &&
+    !dialInAllowed(document)
+  );
+};
+
 /** The receptionist's joiners in the order they are tried. */
 export function joinerChoices(document: JoinerDocument, kinds: JoinerKinds): JoinerChoice[] {
   const { joiners, order } = meetingsOf(document);
   const phone = document.adapters.channel;
   return order.flatMap((kind) =>
-    (kind === 'dial_in' ? (phone ? [phone] : []) : joiners)
+    (kind === 'dial_in' ? (phone && dialInAllowed(document) ? [phone] : []) : joiners)
       .filter((choice) => kinds(choice.id) === kind)
       .map((choice) => ({ id: choice.id, kind, settings: choice.settings })),
   );
 }
 
 /** The ways in the receptionist has a joiner for. */
-export function usableWays(document: JoinerDocument, kinds: JoinerKinds): { link: boolean; dialIn: boolean } {
+export function usableWays(document: JoinerDocument, kinds: JoinerKinds): Ways {
   const choices = joinerChoices(document, kinds);
   return {
     link: choices.some((choice) => choice.kind !== 'dial_in'),
     dialIn: choices.some((choice) => choice.kind === 'dial_in'),
+    ...(dialInNotAllowed(document, kinds) ? { dialInOff: true } : {}),
   };
 }
 
@@ -125,7 +151,19 @@ export async function openJoiners(
       if (choice.kind !== 'dial_in') own.push(instance);
       const [problem] = checkJoinerDeclaration(choice.id, instance, [choice.id]);
       if (problem !== undefined) throw new Error(problem);
-      joiners.push({ id: choice.id, joiner: instance });
+      joiners.push({
+        id: choice.id,
+        joiner: instance,
+        // The phone channel is built anew at a settings change; one that no longer joins meetings refuses by itself.
+        ...(choice.kind === 'dial_in'
+          ? {
+              async current() {
+                const now = (await deps.phone()) as Instance;
+                return checkJoinerDeclaration(choice.id, now, [choice.id]).length === 0 ? now : undefined;
+              },
+            }
+          : {}),
+      });
     } catch (error) {
       deps.warn(error, 'a meeting joiner could not be opened');
     }

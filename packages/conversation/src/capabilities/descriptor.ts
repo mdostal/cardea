@@ -37,7 +37,7 @@ export interface AdapterDescriptor<C extends string> {
   summary: string;
   firstParty: boolean;
   needsStorage?: boolean;
-  /** Static templates only, each following the route grammar; at most eight. */
+  /** Static templates only, each following the route grammar; at most twelve. */
   routes?: readonly RouteTemplate[];
   settingsVersion: number;
   /** A strict Zod object for the adapter's settings. */

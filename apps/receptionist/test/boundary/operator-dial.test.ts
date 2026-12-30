@@ -1,6 +1,9 @@
-// PANT-3665 (D141): Cardea asks Plivo to place a call in three places only. The approved dispatch is one. The second is
+// PANT-3665 (D141): Cardea asks Plivo to place a call in four places only. The approved dispatch is one. The second is
 // operator-call/dial.ts, which rings the operator's own confirmed number and has no way to be given another. The third
 // is phone/ring-target.ts (PANT-4151), which puts a caller through to a configured target and takes its id, no number.
+// The fourth is phone-plivo/meeting-dial.ts (PANT-4256), which dials the bridge of a meeting. It is the only one whose
+// number comes from an invitation, so it is guarded from both sides: nothing but the shared leg table's `join` reaches
+// it (meeting-dial-only-from-join.test.ts), and `join` checks the number against the number policy right before it.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -14,6 +17,7 @@ import { ringTarget } from '../../src/phone/ring-target.js';
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const DIALER = join('operator-call', 'dial.ts');
 const RINGER = join('phone', 'ring-target.ts');
+const BRIDGE = join('adapters', 'channel', 'phone-plivo', 'meeting-dial.ts');
 const MAIN = join('core', 'main.ts');
 
 /** Every `<something>.dial(from, to, answer)`: a call of the phone company's dial has three arguments or more. */
@@ -43,8 +47,9 @@ afterAll(() => {
 });
 
 describe('calls placed through Plivo', () => {
-  it('come from the approved dispatch, the call to the operator and the put-through only', () => {
+  it('come from the approved dispatch, the call to the operator, the put-through and a meeting only', () => {
     expect(dials(appSrc)).toEqual([
+      BRIDGE,
       MAIN,
       DIALER,
       RINGER,
@@ -99,6 +104,14 @@ describe('calls placed through Plivo', () => {
     for (const own of [ask.callerNumber, ask.line.number])
       expect(await ring('desk', own)).toEqual({ rang: false, why: 'callers_own_phone' });
     expect(rung).toEqual(['15550100142']);
+  });
+
+  it('a meeting is dialled in one place, after the number policy said yes to that very number', () => {
+    const legs = parseFile(join(appSrc, 'adapters', 'channel', 'phone-meeting', 'legs.ts')).text;
+    expect(legs.match(/\.place\(/g)).toHaveLength(1);
+    const joins = legs.slice(legs.indexOf('const join = async'), legs.indexOf('.place('));
+    expect(joins).toContain('const why = refusal(target);');
+    expect(legs.slice(legs.indexOf('.place('))).toMatch(/^\.place\(\{[^}]*\bto: target\.dialIn\?\.e164\b/);
   });
 
   it('no input of the operation holds a number', () => {

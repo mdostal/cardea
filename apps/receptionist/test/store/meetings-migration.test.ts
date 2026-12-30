@@ -70,6 +70,8 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_live_lines',
       'meeting_networking',
       'meeting_notes_for',
+      'meeting_phone',
+      'meeting_phone_calls',
       'meeting_research',
       'meeting_runs',
       'meeting_sent_for',

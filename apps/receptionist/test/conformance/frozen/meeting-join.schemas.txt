@@ -7,7 +7,8 @@
     "chrome_missing",
     "no_display",
     "profile_in_use",
-    "no_voice"
+    "no_voice",
+    "no_line_free"
   ],
   "JoinFailureSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19,7 +20,8 @@
       "chrome_missing",
       "no_display",
       "profile_in_use",
-      "no_voice"
+      "no_voice",
+      "no_line_free"
     ]
   },
   "JoinRefusalSchema": {
@@ -99,7 +101,8 @@
                   "welcomeMedia": {},
                   "attach": {},
                   "speak": {},
-                  "forward": {}
+                  "forward": {},
+                  "announced": {}
                 },
                 "required": [
                   "onState",
@@ -156,7 +159,8 @@
               "chrome_missing",
               "no_display",
               "profile_in_use",
-              "no_voice"
+              "no_voice",
+              "no_line_free"
             ]
           }
         },
@@ -321,7 +325,26 @@
       "join": {},
       "leave": {},
       "recorder": {},
-      "sound": {}
+      "sound": {},
+      "rejoins": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "waitSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "times",
+          "waitSeconds"
+        ]
+      },
+      "endCall": {}
     },
     "required": [
       "abilities",
@@ -388,7 +411,8 @@
           "welcomeMedia": {},
           "attach": {},
           "speak": {},
-          "forward": {}
+          "forward": {},
+          "announced": {}
         },
         "required": [
           "onState",
@@ -428,6 +452,8 @@
     "auto_join_off",
     "no_way_in",
     "number_not_allowed",
+    "dial_in_off",
+    "no_line_free",
     "daily_cap",
     "busy",
     "too_late",
@@ -453,7 +479,8 @@
       "welcomeMedia": {},
       "attach": {},
       "speak": {},
-      "forward": {}
+      "forward": {},
+      "announced": {}
     },
     "required": [
       "onState",

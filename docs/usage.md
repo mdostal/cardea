@@ -28,6 +28,7 @@ Speech is counted under the adapter that did the work, which is not always the v
 | Meeting, Google Meet in Chrome (`channel.meet-browser`) | `channel.meet-browser` (Meet's captions) | the receptionist's TTS adapter, otherwise `channel.meet-browser` |
 | Meeting, meeting bot on Zoom or Teams (`channel.meet-browser`) | `channel.meet-browser` | `channel.meet-browser` (the bot speaks itself) |
 | Meeting, dial-in (`channel.phone-twilio`) | `channel.phone-twilio` | `channel.phone-twilio` |
+| Meeting, dial-in (`channel.phone-plivo`) | the receptionist's own listener when one is chosen, otherwise `channel.phone-plivo` | the receptionist's TTS adapter, otherwise `channel.phone-plivo` |
 | Talking to it by voice on this machine (`channel.local`, the LiveKit runtime) | the voice runtime | the voice runtime |
 
 The speaking adapter is chosen as the conversation starts. If a Plivo call falls back to Deepgram's voice midway because the TTS adapter failed, the rest of its characters are still counted under the TTS adapter.

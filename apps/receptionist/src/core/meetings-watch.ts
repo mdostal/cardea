@@ -14,6 +14,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
 import { takeUntold, type Uncovered } from '../meetings/notes-marks.js';
 import { createNotesSync } from '../meetings/notes-sync.js';
+import { type Asked, takeAsked } from '../meetings/phone-line.js';
 import { joinRulesOf } from '../meetings/rules.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { createMeetingScheduler } from '../meetings/scheduler.js';
@@ -29,6 +30,7 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { applyBookingAssignment } from '../value/suggest.js';
 import type { HomeRuntime } from './adapters.js';
+import { callsAtOnceOf } from './calls-at-once.js';
 import type { ReadyGate } from './meeting-readiness.js';
 
 /** How often the loop looks at its meetings. Reading the calendar has its own interval. */
@@ -46,6 +48,8 @@ export interface MeetingWatchDeps {
   ready?: ReadyGate['before'];
   /** Tells the operator which of their meetings nobody takes notes in (PANT-4248). It never throws. */
   uncovered?(meetings: readonly Uncovered[], timeZone: string): Promise<void>;
+  /** Tells them which meetings wait for their yes to the phone account's last call (PANT-4256). It never throws. */
+  asksForLine?(meetings: readonly Asked[], timeZone: string): Promise<void>;
   /** Walks into a meeting the loop moved to `joining`. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
   /** A meeting is due, and the receptionist is still in another. */
@@ -65,7 +69,10 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
   const now = () => clock.now();
   const meetings = createMeetingStore(store, now);
   const publish = meetingPublisher(slug, deps.bus);
-  const rules = async () => joinRulesOf((await readSettings(store)).document, deps.kinds);
+  const rules = async () => {
+    const { document } = await readSettings(store);
+    return joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
+  };
   let stopping: Promise<void> | undefined;
 
   const bookings = await openBookingStore(store);
@@ -183,6 +190,12 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
       const untold = await takeUntold(store, now());
       if (untold.length > 0) {
         await deps.uncovered(untold, bookingOf((await readSettings(store)).document).time_zone);
+      }
+    }
+    if (deps.asksForLine !== undefined) {
+      const asked = await takeAsked(store, now());
+      if (asked.length > 0) {
+        await deps.asksForLine(asked, bookingOf((await readSettings(store)).document).time_zone);
       }
     }
   };
