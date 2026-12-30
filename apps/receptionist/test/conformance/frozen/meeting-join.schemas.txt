@@ -22,7 +22,9 @@
       "profile_in_use",
       "no_voice",
       "no_line_free",
-      "already_there"
+      "already_there",
+      "kept_out",
+      "not_checked"
     ]
   },
   "JoinRefusalSchema": {
@@ -165,7 +167,9 @@
               "profile_in_use",
               "no_voice",
               "no_line_free",
-              "already_there"
+              "already_there",
+              "kept_out",
+              "not_checked"
             ]
           }
         },
