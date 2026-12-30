@@ -476,6 +476,15 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
+/** The meeting services that have an order of their own (PANT-4311, D182); any other link goes by `meetings.order`. */
+export const MEETING_SERVICES = ['google_meet', 'zoom', 'teams', 'webex'] as const;
+export type MeetingService = (typeof MEETING_SERVICES)[number];
+/**
+ * Every way to a meeting's words. Live in it: `browser`, `dial_in`, `hosted`. Live beside it, hearing only: `feed`, and
+ * `this_computer`, which never starts by itself and only asks. `afterwards`: the service's own transcript.
+ */
+export const WAY_KINDS = ['browser', 'dial_in', 'hosted', 'feed', 'this_computer', 'afterwards'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
 export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
@@ -618,6 +627,33 @@ const companionLine = (key: string) =>
     .optional();
 
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
+export const WAY_ORDER_RULE = `one or more of ${WAY_KINDS.join(', ')}, each at most once; this_computer only asks, so nothing but afterwards comes after it, and afterwards is last`;
+/**
+ * The order each service gets by default (PANT-4311, D183): what a person in the meeting sees least of a stranger's
+ * browser for, and what costs least, first; a hosted bot last of the live ones. Written into a receptionist when it is
+ * made; one made before goes on as it did, and the operator is offered these.
+ */
+export const RECOMMENDED_ORDERS: Readonly<Record<MeetingService, readonly WayKind[]>> = Object.freeze({
+  google_meet: ['browser', 'dial_in', 'hosted', 'afterwards'],
+  zoom: ['dial_in', 'hosted', 'this_computer', 'afterwards'],
+  teams: ['dial_in', 'browser', 'hosted', 'this_computer', 'afterwards'],
+  webex: ['dial_in', 'hosted', 'this_computer'],
+});
+/** Whether every way in an order can have its turn. */
+export const isWayOrder = (order: readonly WayKind[]): boolean => {
+  const after = order.indexOf('afterwards');
+  const here = order.indexOf('this_computer');
+  return (
+    order.length > 0 &&
+    noRepeats(order) &&
+    (after < 0 || after === order.length - 1) &&
+    (here < 0 || order.slice(here + 1).every((kind) => kind === 'afterwards'))
+  );
+};
+const wayOrder = z
+  .array(z.enum(WAY_KINDS, { error: () => `meetings.orders must hold ${WAY_ORDER_RULE}` }))
+  .refine(isWayOrder, `meetings.orders must hold ${WAY_ORDER_RULE}`)
+  .optional();
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
 
 /**
@@ -656,6 +692,11 @@ const meetings = z.strictObject({
     .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
     .min(1, joinOrder)
     .refine(noRepeats, joinOrder)
+    .optional(),
+  orders: z.strictObject({ google_meet: wayOrder, zoom: wayOrder, teams: wayOrder, webex: wayOrder }).optional(),
+  notes_services: z
+    .array(z.enum(MEETING_SERVICES))
+    .refine(noRepeats, 'meetings.notes_services must name each service once')
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
   hearing: meetingChoice('hearing', MEETING_STT),
@@ -1129,6 +1170,13 @@ export interface MeetingSettings {
    */
   notes_calendars: readonly string[];
   order: readonly JoinKind[];
+  /** The services whose order the operator chose; one that is not in here goes by `order` (PANT-4311). */
+  orders: Readonly<Partial<Record<MeetingService, readonly WayKind[]>>>;
+  /**
+   * The services whose meetings "Take notes in my meetings" is for, each approved by itself. Undefined where nobody
+   * chose: Google Meet, and what `dial_in.notes` allows by phone.
+   */
+  notes_services?: readonly MeetingService[];
   record_audio: boolean;
   /** Whether anybody has answered that question; until then no sound is kept (PANT-4250). */
   record_audio_chosen: boolean;
@@ -1256,6 +1304,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     your_calendars: stored.your_calendars ?? [],
     notes_calendars: stored.notes_calendars ?? [],
     order: stored.order ?? JOIN_KINDS,
+    orders: Object.fromEntries(Object.entries(stored.orders ?? {}).filter(([, order]) => order !== undefined)),
+    ...(stored.notes_services === undefined ? {} : { notes_services: stored.notes_services }),
     record_audio: stored.record_audio ?? false,
     record_audio_chosen: stored.record_audio !== undefined,
     hearing: stored.hearing ?? 'captions',

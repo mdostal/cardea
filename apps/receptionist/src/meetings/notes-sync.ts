@@ -95,11 +95,10 @@ export function copiesOf(
   return read.flatMap(({ event, series }) => {
     if (event.status === 'cancelled') return [];
     const { platform, target } = occurrenceOf(event, rules).occurrence;
-    const link = target.link ?? (rules.notesByPhone ? phoneKeyOf(target.dialIn) : undefined);
-    if (link === undefined) return [];
-    const byPhone = rules.notesByPhone && target.dialIn !== undefined && platform !== 'google_meet';
+    const way = rules.forNotes({ platform, ...target });
+    if (way === undefined) return [];
     const key = keyOf(uidOf(event), event.originalStart);
-    return [{ key, calendar, event, link, platform, series, ...(byPhone ? { byPhone } : {}) }];
+    return [{ key, calendar, event, platform, series, ...way }];
   });
 }
 

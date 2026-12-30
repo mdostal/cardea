@@ -168,6 +168,9 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0092',
       '0093',
       '0094',
+      '0095',
+      '0096',
+      '0097',
       '0098',
     ]);
     expect(await tables(store)).toEqual([
@@ -255,14 +258,19 @@ describe('R0.4 forward migrations on an existing home', () => {
       'meeting_live_lines',
       'meeting_networking',
       'meeting_notes_for',
+      'meeting_objections',
       'meeting_phone',
       'meeting_phone_calls',
       'meeting_research',
+      'meeting_rooms',
       'meeting_runs',
       'meeting_sent_for',
       'meeting_stance',
       'meeting_states',
       'meeting_targets',
+      'meeting_transcript_found',
+      'meeting_transcripts',
+      'meeting_way_tries',
       'meetings',
       'memory_conversations',
       'memory_conversations_fts',
@@ -402,6 +410,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0038_meeting_note_claims.sql',
       '0039_notes_to.sql',
       '0043_outgoing.sql',
+      '0044_meeting_ways_live.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
@@ -439,6 +448,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_settings',
       'line_assistants',
       'meeting_note_claims',
+      'meeting_way_rooms',
+      'meeting_ways_live',
       'meta',
       'notes_to_config',
       'operator_calls',

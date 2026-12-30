@@ -179,6 +179,11 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
   recorder?: CallRecorder;
+  /**
+   * Whether the people there were told that the sound is recorded (a meeting's opening can go without, PANT-4311). No
+   * sound is recorded before. Left out, the announcement in front of the greeting has said so.
+   */
+  toldOfSound?(): boolean;
   /** Who said "stop recording" earlier in the same meeting (PANT-4247): the next session of it begins stopped. */
   silenced?(): 'caller' | 'operator' | undefined;
   /** Receives failures, never anything that was said. */
@@ -306,6 +311,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const owner = owners.get(channelSessionRef);
       const { recorder } = deps;
       if (owner === undefined || recorder === undefined || sessions.mode(owner) !== 'audio') return;
+      if (deps.toldOfSound?.() === false) return;
       void sessions.startAudio(
         owner,
         heard
@@ -364,7 +370,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       let answerStop = false;
 
       const startAudio = (): void => {
-        if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
+        if (recorder === undefined || sessions.mode(sessionId) !== 'audio' || deps.toldOfSound?.() === false) return;
         // Not awaited: a turn never waits for the carrier.
         void sessions.startAudio(sessionId, starter(channelSessionRef, recorder));
       };

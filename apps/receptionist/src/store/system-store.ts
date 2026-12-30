@@ -16,6 +16,7 @@ import {
   writeSystemAudit,
 } from '../log/audit.js';
 import { type NoteClaims, noteClaims } from '../meetings/notes-claims.js';
+import { type WaysLive, waysLive } from '../meetings/ways-live.js';
 import { type OutgoingSends, outgoingSends } from '../outgoing/sends.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
@@ -176,6 +177,8 @@ export interface SystemStore {
   readonly noteClaims: NoteClaims;
   /** Who is being written to right now, by any receptionist (s46-gate). */
   readonly outgoing: OutgoingSends;
+  /** Which receptionist is in which meeting now, and by which way (s45-order). */
+  readonly waysLive: WaysLive;
   /** Takes one person out of the install's own file; returns how many waiting changes went with them. */
   forgetPerson(person: PersonInRegistry): Promise<number>;
   close(): Promise<void>;
@@ -495,6 +498,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       ),
     noteClaims: noteClaims(store),
     outgoing: outgoingSends(store),
+    waysLive: waysLive(store),
     forgetPerson: (person) => forgetInRegistry(store, person),
     close: () => store.close(),
   };

@@ -70,14 +70,19 @@ describe('migration 0011 (J3.28)', () => {
       'meeting_live_lines',
       'meeting_networking',
       'meeting_notes_for',
+      'meeting_objections',
       'meeting_phone',
       'meeting_phone_calls',
       'meeting_research',
+      'meeting_rooms',
       'meeting_runs',
       'meeting_sent_for',
       'meeting_stance',
       'meeting_states',
       'meeting_targets',
+      'meeting_transcript_found',
+      'meeting_transcripts',
+      'meeting_way_tries',
       'meetings',
     ]);
     expect(await store.all('select * from calls')).toEqual(
@@ -143,4 +148,20 @@ describe('migrations 0089 and 0090, together (PANT-4256, PANT-4301)', () => {
     expect(await store.all('pragma foreign_key_check')).toEqual([]);
     expect(await migrate(store, RECEPTIONIST_MIGRATIONS)).toEqual({ applied: [] });
   });
+});
+
+it('an install that has 0098 already takes 0095 to 0097 after it, and has the same schema', async () => {
+  const late = mkdtempSync(join(tmpdir(), 'cardea-migrations-'));
+  onCleanup(() => rmSync(late, { recursive: true, force: true }));
+  for (const file of readdirSync(RECEPTIONIST_MIGRATIONS))
+    if (file.endsWith('.sql') && !/^009[567]_/.test(file))
+      copyFileSync(join(RECEPTIONIST_MIGRATIONS, file), join(late, file));
+  const schema = async (first?: string) => {
+    const store = await openStore(join(late, first === undefined ? 'a.db' : 'b.db'));
+    onCleanup(() => store.close());
+    if (first !== undefined) await migrate(store, first);
+    await migrate(store, RECEPTIONIST_MIGRATIONS);
+    return store.all('select type, name, sql from sqlite_master order by type, name');
+  };
+  expect(await schema(late)).toEqual(await schema());
 });

@@ -14,7 +14,7 @@ import type { MeetingDialConfig } from '../adapters/channel/phone-twilio/meeting
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES, twilioHttpClientOf } from '../adapters/numbers/twilio/descriptor.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
-import { dialInAllowed, dialInCountries } from '../meetings/joiners.js';
+import { dialInAllowed, dialInCountries, orderFor } from '../meetings/joiners.js';
 import { createRouteBindings } from '../public/binding.js';
 import { meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
@@ -117,7 +117,7 @@ export function meetingDialFinding(
 ): DoctorFinding | undefined {
   const channel = document.adapters.channel;
   if (channel?.id === PLIVO) return plivoDialFinding(slug, document);
-  if (channel?.id !== PHONE_TWILIO_ID || !meetingsOf(document).order.includes('dial_in')) return undefined;
+  if (channel?.id !== PHONE_TWILIO_ID || !orderFor(document).includes('dial_in')) return undefined;
   const missing = [
     ...(typeof channel.settings.numberE164 === 'string' ? [] : ['it has no phone number yet']),
     ...(document.adapters.numbers?.id !== NUMBERS_TWILIO_ID
@@ -137,7 +137,7 @@ export function meetingDialFinding(
 /** The same for a Plivo line: silent until the operator allowed it to call meetings, for it calls none before. */
 function plivoDialFinding(slug: string, document: SettingsDocument): DoctorFinding | undefined {
   const { channel, numbers } = document.adapters;
-  if (!dialInAllowed(document) || !meetingsOf(document).order.includes('dial_in')) return undefined;
+  if (!dialInAllowed(document) || !orderFor(document).includes('dial_in')) return undefined;
   const missing = [
     ...(typeof channel?.settings.numberE164 === 'string' ? [] : ['it has no phone number yet']),
     ...(numbers?.id === 'numbers.plivo' ? [] : ['its number is not on a carrier account Cardea holds']),

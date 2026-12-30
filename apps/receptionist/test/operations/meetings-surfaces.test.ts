@@ -34,6 +34,8 @@ const PLAN = [
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
   ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
+  // The ways into each service's meetings (PANT-4311): a new order is the protected setting.
+  ['meetings.ways', 'read', 'read', true, { slug: 'studio' }],
   // Test calls with a brief (PANT-3288): an AI client cannot go ahead, and what it books is held.
   ['meetings.test_call', 'plain', 'write', true, { slug: 'studio', start: '2026-01-05T10:00:00Z' }],
   ['meetings.test_calls', 'read', 'read', true, { slug: 'studio' }],
@@ -78,6 +80,9 @@ const PLAN = [
   ['meetings.fallback.report', 'plain', 'write', true, ONE],
   ['meetings.fallback.dismiss', 'plain', 'write', true, ONE],
   ['meetings.fallback.status', 'read', 'read', true, ONE],
+  // The meeting service's own transcript (PANT-4312).
+  ['meetings.transcript.status', 'read', 'read', true, ONE],
+  ['meetings.transcript.fetch', 'plain', 'write', true, ONE],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -145,6 +150,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.list',
         'meetings.show',
         'meetings.joiners.status',
+        'meetings.ways',
         'meetings.test_calls',
         'meetings.chat.list',
         'meetings.cover.status',
@@ -153,6 +159,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.companion.slack.status',
         'meetings.capture.status',
         'meetings.fallback.status',
+        'meetings.transcript.status',
       ]);
     } finally {
       await full.close();

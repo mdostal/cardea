@@ -234,9 +234,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meeting-outbox.ts'),
       // Whether a receptionist is ready for a meeting (PANT-3284): these two read everything but `recording`.
       join('core', 'meeting-readiness.ts'),
+      // The adapters that fetch a meeting service's own transcript (PANT-4312) are entries of `meetings.joiners`.
+      join('core', 'meeting-transcripts.ts'),
       join('core', 'meetings-access.ts'),
       join('core', 'meetings-capture.ts'),
       join('core', 'meetings-chat.ts'),
+      // Whether recording on this computer is in the order of a meeting's service (PANT-4311).
+      join('core', 'meetings-fallback.ts'),
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
@@ -283,11 +287,17 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // One meeting's research override (PANT-3342) is checked against the `research` block's values.
       join('meetings', 'research.ts'),
       join('meetings', 'rules.ts'),
+      // Which transcript adapter serves a meeting (PANT-4312).
+      join('meetings', 'transcripts', 'plan.ts'),
+      // What the operator reads of the ways into each service's meetings (PANT-4311).
+      join('meetings', 'ways-list.ts'),
       // A dispatch reads the stored connections and how long a held reply waits (PANT-2939), handed to the engine.
       join('operations', 'dispatch-settings.ts'),
       // `cardea setup model` stores the install's own model (PANT-3397); it reads no receptionist's settings.
       join('operations', 'interactive', 'setup-model.ts'),
       join('operations', 'ops', 'calls-improve.ts'),
+      // The names of the meeting services, for a line that one of them wrote down (PANT-4312).
+      join('operations', 'ops', 'calls.ts'),
       // The Inbox list reads the `channels` block and the response switches: where approving a draft sends it (PANT-2940).
       join('operations', 'ops', 'inbound.ts'),
       // Reads only the length caps of a persona, for the playbook an interview writes (PANT-3461).
@@ -301,6 +311,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('operations', 'ops', 'meetings-stance.ts'),
       // The form of a calendar id and the most that may be chosen (PANT-3758).
       join('operations', 'ops', 'meetings-yours.ts'),
+      // The names of the meeting services and of the ways into their meetings (PANT-4311).
+      join('operations', 'ops', 'meetings.ts'),
       // The phone agent page (PANT-3646) reads the chosen phone agent's settings and voice runtime, and keeps the voice
       // and number chosen there.
       join('operations', 'ops', 'phone-agent.ts'),

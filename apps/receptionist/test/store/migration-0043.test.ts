@@ -21,7 +21,7 @@ const add = (db: Store, table: string, row: Record<string, string | number | nul
 
 async function rowsOf(db: Store): Promise<Record<string, unknown[]>> {
   const tables = await db.all<{ name: string }>(
-    "select name from sqlite_master where type = 'table' and name not in ('schema_migrations', 'outgoing_sends', 'outgoing_send_people') order by name",
+    "select name from sqlite_master where type = 'table' and name not in ('schema_migrations', 'outgoing_sends', 'outgoing_send_people', 'meeting_ways_live', 'meeting_way_rooms') order by name",
   );
   const all: Record<string, unknown[]> = {};
   for (const { name } of tables) all[name] = await db.all(`select * from "${name}" order by rowid`);

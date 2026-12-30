@@ -39,6 +39,7 @@ import {
 import { isChannel } from '../channels/kind.js';
 import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { MEETING_TRANSCRIPT_CAPABILITY } from '../contracts/meeting-transcript.js';
 import { HANDOVER_RINGS, type HandoverRing, PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
@@ -253,6 +254,7 @@ import {
   INTRO_TEXT_MAX,
   type InvitationsChoice,
   isIntroLink,
+  isWayOrder,
   JOIN_KINDS,
   JOINERS_MAX,
   judgeModelOf,
@@ -263,9 +265,11 @@ import {
   MEETING_NUMBERS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_SERVICES,
   MEETING_STANCE,
   MEETING_STT,
   type MeetingNumberKey,
+  type MeetingService,
   type MeetingSettings,
   meetingNumberAllowed,
   meetingsOf,
@@ -280,6 +284,7 @@ import {
   pushKindOn,
   putThroughOf,
   RECALL_LIMITS,
+  RECOMMENDED_ORDERS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
   type RecallKey,
@@ -306,6 +311,9 @@ import {
   TYPE_IDS,
   type TypeId,
   textLimitsOf,
+  WAY_KINDS,
+  WAY_ORDER_RULE,
+  type WayKind,
   WHEN_NOT_READY,
 } from './schema.js';
 import { SCREEN_SPEND_CENTS, screenOf } from './screen.js';
@@ -464,6 +472,8 @@ export interface SeedChoices {
 
 export interface SeedInput {
   receptionistId: string;
+  /** Being made now, and not one from before there were settings: it gets the recommended orders (PANT-4311). */
+  isNew?: true;
   /** The receptionist's type; the default type when left out. */
   type?: TypeId;
   /** Test seam; production seeds the ten capability ids. */
@@ -471,6 +481,9 @@ export interface SeedInput {
   /** The setup wizard's choices (f6-apply-rollback); a plain create leaves them out. */
   choices?: SeedChoices;
 }
+
+const ownOrders = () =>
+  Object.fromEntries(Object.entries(RECOMMENDED_ORDERS).map(([service, order]) => [service, [...order]]));
 
 /** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
 export function withChoices(
@@ -644,7 +657,9 @@ export function withChoices(
 /** Seeds inside a transaction that is already open. Returns false when settings are already stored. */
 async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
   if ((await tx.get('select 1 as found from settings where singleton = 1')) !== undefined) return false;
-  const document = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
+  const preset = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
+  const document: SettingsDocument =
+    init.isNew === true ? { ...preset, meetings: { ...preset.meetings, orders: ownOrders() } } : preset;
   const chosen = withChoices(document, init.receptionistId, init.choices ?? {});
   // One write and one revision: the preset and setup's choices are stored together.
   await writeSettings(tx, chosen.document);
@@ -890,6 +905,24 @@ const withMeetings = (
   document: SettingsDocument,
   change: NonNullable<SettingsDocument['meetings']>,
 ): SettingsDocument => ({ ...document, meetings: { ...document.meetings, ...change } });
+
+/** The order of the ways into the meetings of one service (PANT-4311); `default` goes by `meetings.order` again. */
+const wayOrder = (service: MeetingService): Settable<readonly WayKind[] | undefined> => ({
+  allowed: `${WAY_ORDER_RULE}, separated by commas; or default`,
+  parse: (value) => {
+    if (value.trim() === 'default') return undefined;
+    const kinds = listed(value).map(oneOf(WAY_KINDS));
+    const known = kinds.filter((kind) => kind !== INVALID);
+    return known.length === kinds.length && isWayOrder(known) ? known : INVALID;
+  },
+  read: (document) => meetingsOf(document).orders[service],
+  write: (document, value) => {
+    const { orders, ...rest } = document.meetings ?? {};
+    const { [service]: _before, ...others } = orders ?? {};
+    const next = value === undefined ? others : { ...others, [service]: [...value] };
+    return { ...document, meetings: Object.keys(next).length === 0 ? rest : { ...rest, orders: next } };
+  },
+});
 
 /** A meeting key that holds one address, or none. Its change is audited by the key alone. */
 const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<string | null> => ({
@@ -1707,6 +1740,34 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).order,
     write: (document, value) => withMeetings(document, { order: [...value] }),
   } satisfies Settable<MeetingSettings['order']>,
+  'meetings.orders.google_meet': wayOrder('google_meet'),
+  'meetings.orders.zoom': wayOrder('zoom'),
+  'meetings.orders.teams': wayOrder('teams'),
+  'meetings.orders.webex': wayOrder('webex'),
+  'meetings.notes_services': {
+    allowed: `one or more of ${MEETING_SERVICES.join(', ')}, separated by commas; none; or default`,
+    parse: (value) => {
+      if (value.trim() === 'default') return undefined;
+      if (value.trim() === 'none') return [];
+      const services = listed(value).map(oneOf(MEETING_SERVICES));
+      const known = services.filter((service) => service !== INVALID);
+      return known.length === services.length && known.length > 0 && new Set(known).size === known.length
+        ? known
+        : INVALID;
+    },
+    read: (document) => meetingsOf(document).notes_services,
+    write: (document, value) => {
+      const { notes_services: _before, ...rest } = document.meetings ?? {};
+      return { ...document, meetings: value === undefined ? rest : { ...rest, notes_services: [...value] } };
+    },
+    audited: {
+      key: 'meetings.notes_services',
+      value: (document) => {
+        const services = meetingsOf(document).notes_services;
+        return services === undefined ? 'not_chosen' : services.join(',') || 'none';
+      },
+    },
+  } satisfies Settable<MeetingSettings['notes_services']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
@@ -2335,6 +2396,14 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.your_calendars', value: meetings.your_calendars.length || 'none' },
     { setting: 'meetings.notes_calendars', value: meetings.notes_calendars.length || 'none' },
     { setting: 'meetings.order', value: list(meetings.order) },
+    ...MEETING_SERVICES.map((service) => ({
+      setting: `meetings.orders.${service}`,
+      value: meetings.orders[service] === undefined ? 'as meetings.order' : list(meetings.orders[service]),
+    })),
+    {
+      setting: 'meetings.notes_services',
+      value: meetings.notes_services === undefined ? 'not chosen' : list(meetings.notes_services),
+    },
     { setting: 'meetings.record_audio', value: meetings.record_audio_chosen ? meetings.record_audio : 'not chosen' },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
@@ -3008,7 +3077,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           throw new SettingsError(`a receptionist has at most ${JOINERS_MAX} meeting joiners`);
         }
         const adapter = registry.get(adapterId);
-        if (adapter === undefined || !isChannel(adapter)) {
+        // One that joins, or one that fetches the meeting service's own transcript afterwards (PANT-4312).
+        if (adapter === undefined || !(isChannel(adapter) || adapter.capability === MEETING_TRANSCRIPT_CAPABILITY)) {
           throw new SettingsError(`${named} is not a channel adapter; run cardea adapters list`);
         }
         const parsed = adapter.settingsSchema.safeParse(change.settings);

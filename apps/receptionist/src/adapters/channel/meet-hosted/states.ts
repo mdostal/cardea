@@ -31,10 +31,10 @@ export function botState(bot: unknown): BotState | undefined {
 const NOT_ADMITTED = new Set([
   'bot_kicked_from_waiting_room',
   'bot_kicked_from_call',
-  'timeout_exceeded_waiting_room',
-  'call_ended_by_platform_waiting_room_timeout',
+  // The host was asked to let it record, and did not.
   'timeout_exceeded_recording_permission_denied',
 ]);
+const WAITED_OUT = new Set(['timeout_exceeded_waiting_room', 'call_ended_by_platform_waiting_room_timeout']);
 const BAD_TARGET = new Set([
   'meeting_not_found',
   'meeting_link_invalid',
@@ -46,6 +46,7 @@ const BAD_TARGET = new Set([
 /** What a join settles with when the bot never came to hear the meeting. */
 export function notJoined(sub: string): JoinResult {
   if (NOT_ADMITTED.has(sub)) return { state: 'refused', reason: 'not_admitted' };
+  if (WAITED_OUT.has(sub)) return { state: 'refused', reason: 'waited_out' };
   if (sub === 'meeting_locked') return { state: 'refused', reason: 'locked' };
   if (/sign_in|login_required|anonymous_join_not_allowed|requires_registration/.test(sub)) {
     return { state: 'refused', reason: 'sign_in_required' };

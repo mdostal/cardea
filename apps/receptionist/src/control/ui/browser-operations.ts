@@ -187,6 +187,12 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.fallback.dismiss': 'run',
   'meetings.fallback.report': 'run',
   'meetings.fallback.status': 'run',
+  // The ways into each service's meetings (PANT-4311): what is set up and what is missing. Reading only; a new order
+  // is `settings.set`, which waits for Approve.
+  'meetings.ways': 'run',
+  // The meeting service's own transcript (PANT-4312): a read, and asking for it once more.
+  'meetings.transcript.status': 'run',
+  'meetings.transcript.fetch': 'run',
   // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',

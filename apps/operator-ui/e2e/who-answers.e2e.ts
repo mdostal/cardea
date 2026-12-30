@@ -67,7 +67,7 @@ async function signIn(viewport: { width: number; height: number }): Promise<Page
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor({ state: 'detached' });
   return page;
 }
 

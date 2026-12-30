@@ -381,6 +381,10 @@ const about = (what: string, name: string): string =>
     ? what.replace(/\b(?:this|the) receptionist\b/i, () => name)
     : `For ${name}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
 
+/** An order of the ways into meetings that can call a meeting's phone number (PANT-4311). */
+const mayPhone = (key: string, value: string): boolean =>
+  /^meetings\.orders?(?:\.|$)/.test(key) && (value.trim() === 'default' || /\bdial_in\b/.test(value));
+
 const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
   autonomyAsksAPerson(key, value)
     ? `${slug}, on ${connectionName(autonomyConnectionOf(key) ?? '')}: ${AUTONOMY_WHAT[autonomyTo(key, value) as Autonomy]}.`
@@ -398,7 +402,10 @@ const setText = ({ slug, key, value }: z.infer<typeof setInput>): string =>
                 ? `When ${slug} sits in on a meeting, let it put lines to you for a yes: a line you approve within a minute is said or posted to the meeting, in a pause and within the limits.`
                 : roomVoiceUp(key, value) === 'auto'
                   ? `When ${slug} sits in on a meeting, let it speak to the meeting without asking you: within the limits, in a pause.`
-                  : about(protectedChange(key) ?? RAISES[key]?.what ?? 'Change a setting of this receptionist.', slug);
+                  : about(protectedChange(key) ?? RAISES[key]?.what ?? 'Change a setting of this receptionist.', slug) +
+                    (mayPhone(key, value)
+                      ? ' It may call the phone number of a meeting. Calling a number costs money.'
+                      : '');
 
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {

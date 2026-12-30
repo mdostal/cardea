@@ -351,6 +351,15 @@ export async function deletePerson(
     `delete from audit_log where subject_id in ${IN()} or session_id in ${IN()} or contact_id in ${IN()}`,
     [subjects, subjects, contacts],
   );
+  // The meeting service still has their words: nothing is fetched afterwards for a meeting they are taken out of (PANT-4312).
+  await tx.run(
+    `update meeting_transcripts set stopped = 1 where meeting_id in (
+       select meeting_id from calls where id in ${IN()}
+       union select calls.meeting_id from call_turns join calls on calls.id = call_id where call_id || ':' || idx in ${IN()}
+       union select meeting_id from meeting_chat where id in ${IN()}
+       union select meeting_id from meeting_contacts where id in ${IN()})`,
+    [callIds, list(lines.turns), list(lines.chat), list(lines.contacts)],
+  );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
   await forgetMessages(tx, salt, found.contactIds, JSON.parse(callIds) as string[], written);
   // The greeting they heard last and the assistant they met (PANT-3657).

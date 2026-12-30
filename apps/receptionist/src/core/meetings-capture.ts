@@ -48,6 +48,7 @@ import { meetingContact } from '../meetings/contact.js';
 import { createMeetingFallbackStore, type MeetingFallbackStore } from '../meetings/fallback/store.js';
 import { dropMeetingSound, stoppedMessage } from '../meetings/sound.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
+import { holdWays, objectionTo } from '../meetings/way-claims.js';
 import type { ChangeBy } from '../operations/types.js';
 import type { LocalRecordings } from '../recording/local-recordings.js';
 import { openSoundTrack, type SoundTrack } from '../recording/sound-file.js';
@@ -57,6 +58,7 @@ import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import { auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 import { localRecordingsOf } from './recordings.js';
 
@@ -66,7 +68,12 @@ const SERVICE_ANSWER_MS = 15_000;
 const PARTICIPANTS_READ = 500;
 
 /** Why the receptionist is out of a meeting in a way that counts as an objection (D97). */
-export const REMOVAL_REASONS: readonly string[] = Object.freeze(['asked_to_leave', 'not_admitted', 'removed']);
+export const REMOVAL_REASONS: readonly string[] = Object.freeze([
+  'asked_to_leave',
+  'not_admitted',
+  'waited_out',
+  'removed',
+]);
 
 export interface CaptureStartRequest {
   id: string;
@@ -298,6 +305,7 @@ const refusal = (error: unknown): { ok: false; reason: string } => {
 
 /** Whether room audio is off on this meeting for good, and why. */
 async function objectionOf(
+  db: Store,
   meeting: StoredMeeting,
   captures: ReturnType<typeof createMeetingCaptureStore>,
   fallbacks: MeetingFallbackStore,
@@ -306,7 +314,10 @@ async function objectionOf(
   // The notetaker removed or kept out, by its adapter or by the operator's word (PANT-2763).
   if (await fallbacks.objected(meeting.id)) return 'removed';
   const stopped = await captures.objected(meeting.id);
-  return stopped === 'objection' || stopped === 'removed' ? stopped : null;
+  if (stopped === 'objection' || stopped === 'removed') return stopped;
+  // Whatever else was a person's no to this meeting ends this way too (PANT-4311).
+  const why = await objectionTo(db, meeting.id);
+  return why === undefined ? null : why === 'stop_recording' || why === 'right_withdrawn' ? 'objection' : 'removed';
 }
 
 export function createMeetingCaptureServices(
@@ -388,6 +399,12 @@ export function createMeetingCaptureServices(
       }
 
       const key = keyOf(slug, request.id);
+      const hold = holdWays(request.id, (write) => withReceptionistFile(home, slug, write), {
+        ownVoice: request.tracks === 'mic',
+        byHand: true,
+        lost: () => sessions.get(key)?.session.stop('service_stopped'),
+      });
+      const letGo = () => hold.release().catch(() => undefined);
       let opened: { capture: StoredCapture; source: CaptureSource; participants: string[]; audioKept: boolean };
       try {
         opened = await withReceptionistFile(home, slug, (store) =>
@@ -405,7 +422,7 @@ export function createMeetingCaptureServices(
             const fallbacks = createMeetingFallbackStore(tx, now);
             const audioKept = request.sound !== false && meetingsOf((await readSettings(tx)).document).record_audio;
             if (request.tracks === 'room_and_mic') {
-              const objected = await objectionOf(meeting, captures, fallbacks);
+              const objected = await objectionOf(tx, meeting, captures, fallbacks);
               if (objected !== null) throw new MeetingRefusal(OBJECTED_TEXT[objected] + NOT_AROUND);
               if (request.notice === undefined) throw new MeetingRefusal(noticeFirst(audioKept));
             }
@@ -417,6 +434,16 @@ export function createMeetingCaptureServices(
                   : `This machine has no ${request.source === 'pipewire' ? 'PipeWire (pw-record)' : 'PulseAudio (parec)'}; try --source auto.`,
               );
             }
+            const may = await hold.enter('this_computer', { store, tx });
+            if (may === 'no' || may === 'kept_out') throw new MeetingRefusal(OBJECTED_TEXT.objection + NOT_AROUND);
+            if (may === 'unsure')
+              throw new MeetingRefusal(
+                'Something else of Cardea was in this meeting a moment ago and may still be. Try again in ten seconds.',
+              );
+            if (may === 'taken')
+              throw new MeetingRefusal(
+                'Something else of Cardea is in this meeting now; it does not also capture it from this machine.',
+              );
             await captures.endOrphans(meeting.id, 'service_stopped');
             const capture = await captures.begin({
               meetingId: meeting.id,
@@ -434,6 +461,7 @@ export function createMeetingCaptureServices(
           }),
         );
       } catch (error) {
+        await letGo();
         return refusal(error);
       }
 
@@ -508,11 +536,14 @@ export function createMeetingCaptureServices(
                 soundEndedAtMs,
               });
               await captures.end(capture.id, reason, stoppedAt);
-            });
+              // Before a stop answers: the next way may start right after it.
+              await letGo();
+            }).then(letGo);
           },
         });
       } catch {
         stopInside();
+        await letGo();
         return { ok: false, reason: 'The audio source could not be opened; nothing was captured.' };
       }
       if (session.state().stopped !== null) {
@@ -620,7 +651,7 @@ export function createMeetingCaptureServices(
             id,
             capturing,
             latest,
-            objected: await objectionOf(meeting, captures, createMeetingFallbackStore(store, now)),
+            objected: await objectionOf(store, meeting, captures, createMeetingFallbackStore(store, now)),
             live:
               state === undefined
                 ? null

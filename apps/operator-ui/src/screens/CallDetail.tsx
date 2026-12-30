@@ -294,7 +294,11 @@ export function CallDetail({ id }: { id: string }) {
           {/* An older service sends no gaps. */}
           {(record?.gaps ?? []).map((gap) => (
             <p className="small muted call-gap" key={gap.from_ms}>
-              {gapWords(gap, record?.started_at ?? '')}
+              {gapWords(
+                gap,
+                record?.started_at ?? '',
+                record?.transcript?.some(({ source }) => source !== undefined),
+              )}
             </p>
           ))}
           {record && !audible ? <p className="small muted transcript-only">Transcript only</p> : null}

@@ -34,7 +34,10 @@ import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
 import type { SyncFailure } from '../meetings/sync-state.js';
+import type { TranscriptStatus } from '../meetings/transcripts/status.js';
+import type { Objection, StoredTry } from '../meetings/way-claims.js';
 import type { HandWay } from '../meetings/ways.js';
+import type { ServiceWays } from '../meetings/ways-list.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { OperatorCalls } from '../operator-call/service.js';
 import type { AskedTarget } from '../phone/forward-plan.js';
@@ -1237,9 +1240,26 @@ export interface MeetingsServices {
         target: MeetingTarget | undefined;
         /** The operator let it take the last call of the phone account (PANT-4256). */
         lastCall: boolean;
+        /** What came of each way in, in order (PANT-4311); absent in a stub. */
+        tries?: readonly StoredTry[];
+        /** A person's no to this meeting, which ends every way for good. */
+        objection?: Objection;
       }
     | undefined
   >;
+  /** The order of the ways into the meetings of each service (PANT-4311); absent in a stub. */
+  ways?(home: HomePath, slug: Slug): Promise<ServiceWays[]>;
+  /** The transcript a meeting service made itself (PANT-4312); undefined for no such meeting. Absent in a stub. */
+  transcript?: {
+    status(home: HomePath, slug: Slug, id: string): Promise<TranscriptStatus | undefined>;
+    /** Has it looked for now. */
+    lookFor(
+      home: HomePath,
+      slug: Slug,
+      id: string,
+      by: ChangeBy,
+    ): Promise<{ ok: true; status: TranscriptStatus } | { ok: false; reason: string } | undefined>;
+  };
   /** Which of these meetings can still be given the last call of the phone account; absent in a stub. */
   canTakeLastCall?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlySet<string>>;
   /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */

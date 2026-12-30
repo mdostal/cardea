@@ -212,6 +212,14 @@ async function closeLeftBehind(dir: string, address: string, endpoint: Endpoint)
   return !(await answers(address, endpoint));
 }
 
+/** Closes the Chrome a killed service left on this profile, and so in its meeting; false when it stays (PANT-4311). */
+export async function closeOldChrome(dir: string): Promise<boolean> {
+  const endpoint = readEndpoint(dir);
+  if (endpoint === undefined || !leftBehind(dir, endpoint.path)) return true;
+  if (!(await answers(DEBUG_ADDRESS, endpoint))) return true;
+  return closeLeftBehind(dir, DEBUG_ADDRESS, endpoint);
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const gone = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 

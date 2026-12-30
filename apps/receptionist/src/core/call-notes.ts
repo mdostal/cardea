@@ -6,6 +6,7 @@ import { addItems } from '../calls/action-items.js';
 import { gapClock, gapsText, listGaps } from '../calls/gaps.js';
 import { writeCallNotes } from '../calls/long-notes.js';
 import type { CallNotes } from '../calls/notes.js';
+import { sourceOf } from '../calls/sourced.js';
 import { createCallRecordsAccess } from '../calls/sqlite-store.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 
@@ -37,7 +38,7 @@ export async function writeWaitingNotes(store: ReceptionistStore, deps: Dependen
     try {
       const written = await writeCallNotes(await deps.model(), found.turns, deps.signal, found.call.startedAt);
       // What Cardea missed is said in fixed words, whatever the model wrote (PANT-4247).
-      const missing = gapsText(await listGaps(store, id), gapClock(found.call.startedAt));
+      const missing = gapsText(await listGaps(store, id), gapClock(found.call.startedAt), await sourceOf(store, id));
       const notes = missing === '' ? written : { ...written, summary: `${written.summary} ${missing}`.trim() };
       // The action items get rows of their own in the same write (PANT-3658), where their ticks are kept.
       const stored = await store.transaction(async (tx) => {

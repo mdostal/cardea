@@ -15,6 +15,18 @@ describe('what the notes say of a stretch in which nothing was heard', () => {
     );
   });
 
+  it('says where the words come from when the meeting service had them', () => {
+    const gaps = [
+      { fromMs: 4 * MINUTE, toMs: 9 * MINUTE, why: 'not_heard' as const },
+      { fromMs: 12 * MINUTE, toMs: 14 * MINUTE, why: 'connection' as const },
+    ];
+    expect(gapsText(gaps, at)).toContain('What was said then is missing.');
+    const filled = gapsText(gaps, at, { service: 'Google Meet', whole: false });
+    expect(filled).toMatch(/^Nothing heard from 10:04 to 10:09\. Cardea was out of the meeting from minute 1\d to/);
+    expect(filled).toMatch(/minute 1\d\. What was said then is from Google Meet's own transcript\.$/);
+    expect(filled).not.toContain('missing');
+  });
+
   it('is still going on only while the last stretch has no end', () => {
     expect(stillUnheard([])).toBe(false);
     expect(stillUnheard([{ since: 1, until: 2 }])).toBe(false);

@@ -1,6 +1,6 @@
 // Which of the operator's own meetings "Take notes in my meetings" is for (PANT-4248), as pure functions: a Google
 // Meet meeting they organised or accepted, on a calendar they switched it on for; or one with a phone number, where the
-// operator also allowed notes by phone (PANT-4256). Whatever is unanswered, declined,
+// operator also allowed notes by phone (PANT-4256); or one of a service they approved for it (PANT-4311). Whatever is unanswered, declined,
 // private or not known is never joined, so a stranger who puts an event on their calendar sends nobody anywhere.
 import type { CalendarEvent } from '../contracts/calendar.js';
 import type { MeetingPlatform } from '../contracts/meeting.js';
@@ -16,6 +16,8 @@ export interface MeetingCopy {
   link: string;
   /** Notes are taken in it by calling its number. */
   byPhone?: boolean;
+  /** Whether the operator approved its service for notes; absent while they chose no services (PANT-4311). */
+  notes?: boolean;
   platform: MeetingPlatform;
   series: boolean;
 }
@@ -39,9 +41,10 @@ export function grouped<C extends Pick<MeetingCopy, 'key' | 'link' | 'event'>>(c
 /** `yes`, or why nobody takes notes in it. */
 export type NotesAnswer = 'yes' | 'declined' | 'private' | 'unanswered' | 'unknown' | 'no_meet_link';
 
-type Said = Pick<MeetingCopy, 'platform' | 'byPhone'> & { event: Pick<CalendarEvent, 'answer' | 'private'> };
+type Said = Pick<MeetingCopy, 'platform' | 'byPhone' | 'notes'> & { event: Pick<CalendarEvent, 'answer' | 'private'> };
 
-const reached = ({ platform, byPhone }: Said): boolean => platform === 'google_meet' || byPhone === true;
+const reached = ({ platform, byPhone, notes }: Said): boolean =>
+  notes ?? (platform === 'google_meet' || byPhone === true);
 
 const theirs = ({ event }: Said): boolean =>
   (event.answer === 'organised' || event.answer === 'accepted') && event.private === false;

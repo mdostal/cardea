@@ -1,6 +1,6 @@
 name: cardea-s45-ways-into-meetings
 title: "Several ways into a meeting, through each service's own app"
-status: planned
+status: in_progress
 ticket: PANT-4305
 target_codebase: .
 methodology: bdd

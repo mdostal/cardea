@@ -91,7 +91,7 @@ export interface TextSessionDeps {
   onUnlinked?(): void;
   /** Whether the answer to these words may still be said when it is time to say it; asked before the turn. */
   answerRight?(text: string): () => boolean;
-  /** Back in a meeting it left for a moment: its first line is no announcement, everybody was told before. */
+  /** Back in a meeting it left for a moment, and everybody was told before what is kept: its first line is no announcement. */
   returns?: boolean;
   onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;

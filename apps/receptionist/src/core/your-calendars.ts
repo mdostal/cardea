@@ -26,17 +26,16 @@ import {
   type NotesAnswer,
   type NotesState,
   notesAnswer,
-  phoneKeyOf,
   yesOf,
 } from '../meetings/notes-for.js';
 import { isForNotes, markNotes, markPassedOver, notesMarks } from '../meetings/notes-marks.js';
 import { CLAIMS_KEPT, claimsOf, dropNotes, notesLimit } from '../meetings/notes-sync.js';
+import { PLATFORM_NAMES } from '../meetings/platform-names.js';
 import type { WayIn } from '../meetings/policy.js';
 import { type JoinRules, joinRulesOf } from '../meetings/rules.js';
 import { clearWithdrawn, isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
 import { createMeetingStore, type MeetingStore, type StoredMeeting } from '../meetings/store.js';
 import { keyOf, occurrenceOf, SYNC_WINDOW_MS, uidOf } from '../meetings/sync.js';
-import { PLATFORM_NAMES } from '../meetings/ways.js';
 import type { ChangeBy, MeetingActionResult, YourCalendarSettings } from '../operations/types.js';
 import { CalendarPolicySchema } from '../policy/schema.js';
 import { readCalendarPolicy, writeCalendarPolicy } from '../policy/store.js';
@@ -193,7 +192,8 @@ const NOT_FOR_NOTES: Readonly<Record<Exclude<NotesAnswer, 'yes'> | 'off', string
   private: 'This meeting is marked private, so nobody takes notes in it.',
   unanswered: 'You have not accepted this meeting yet. Accept it in your calendar first.',
   unknown: 'Your calendar does not say that you accepted this meeting, so nobody takes notes in it.',
-  no_meet_link: 'Notes are only taken in Google Meet meetings.',
+  no_meet_link:
+    'Notes are not taken in meetings of this service: it is not switched on for notes, or nothing is set up to join it.',
 };
 
 /** What is stored for this meeting: under the name of one of its copies, or with the same link at the same time. */
@@ -260,17 +260,15 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       for (const { event, series } of answer.value.events) {
         if (event.status === 'cancelled' || Date.parse(event.end) <= from) continue;
         const { target, platform } = occurrenceOf(event, rules).occurrence;
-        const link = target.link ?? (rules.notesByPhone ? phoneKeyOf(target.dialIn) : undefined);
-        if (link === undefined) continue;
-        const byPhone = rules.notesByPhone && target.dialIn !== undefined && platform !== 'google_meet';
+        const way = rules.forNotes({ platform, ...target });
+        if (way === undefined) continue;
         const key = keyOf(uidOf(event), event.originalStart);
         copies.push({
           id: idOf(key),
           key,
           calendar: chosen[index] as string,
           event,
-          link,
-          ...(byPhone ? { byPhone } : {}),
+          ...way,
           platform,
           series,
           dialIn: target.dialIn !== undefined,
@@ -291,16 +289,23 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     document: Parameters<typeof joinRulesOf>[0],
     copies: readonly Copy[],
   ): Promise<Map<MeetingPlatform, string>> => {
-    const byLink = joinerChoices(document, deps.kinds).filter(({ kind }) => kind !== 'dial_in');
-    const { dialIn } = usableWays(document, deps.kinds);
-    const asked = new Set(copies.filter((copy) => !(copy.dialIn && dialIn)).map(({ platform }) => platform));
+    const asked = new Set(
+      copies
+        .filter(({ dialIn, platform }) => !(dialIn && usableWays(document, deps.kinds, platform).dialIn))
+        .map(({ platform }) => platform),
+    );
     asked.delete('google_meet');
     const blocked = new Map<MeetingPlatform, string>();
     if (asked.size === 0) return blocked;
     const reached = new Set<MeetingPlatform>();
-    for (const { id, settings } of byLink) {
+    // Nobody has to go in where the service's own transcript is fetched (PANT-4312).
+    for (const platform of asked)
+      if (usableWays(document, deps.kinds, platform).afterwards === true) reached.add(platform);
+    for (const { id, kind, settings } of joinerChoices(document, deps.kinds)) {
       const adapter = deps.registry.get(id);
-      if (adapter === undefined) continue;
+      if (kind === 'dial_in' || adapter === undefined) continue;
+      const inOrder = (platform: MeetingPlatform) =>
+        joinerChoices(document, deps.kinds, platform).some((choice) => choice.id === id);
       const reaches = async (platform: MeetingPlatform) => {
         const answer = await withJoinerCheck(runtime, { slug, adapter, settings }, async (joiner) =>
           joiner.reaches === undefined ? true : joiner.reaches(platform),
@@ -308,7 +313,8 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         return answer ?? true;
       };
       // One that cannot even be opened is for its own check to report, not a reason to refuse here.
-      for (const platform of asked) if (await reaches(platform).catch(() => true)) reached.add(platform);
+      for (const platform of asked)
+        if (inOrder(platform) && (await reaches(platform).catch(() => true))) reached.add(platform);
     }
     for (const platform of asked) if (!reached.has(platform)) blocked.set(platform, cannotEnter(platform));
     return blocked;
@@ -319,7 +325,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     document: Parameters<typeof joinRulesOf>[0],
     blocked: Map<MeetingPlatform, string>,
   ): string | null => {
-    const ways = usableWays(document, deps.kinds);
+    const ways = usableWays(document, deps.kinds, copy.platform);
     if (copy.dialIn && ways.dialIn) return null;
     const why = blocked.get(copy.platform);
     if (why === undefined) return null;
@@ -551,7 +557,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             }
             refuseOver(known);
             if (blocked !== null) throw new MeetingRefusal(blocked);
-            const ways = usableWays(document, deps.kinds);
+            const ways = usableWays(document, deps.kinds, group[0]?.platform);
             const own = known && group.find(({ key }) => key === keyOf(known.eventUid, known.originalStart));
             if (known?.state === 'held' && own === undefined) {
               // Invited under another name of the same meeting: letting that one in is sending for it.
@@ -620,7 +626,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             const put = await meetings.put(
               occurrence,
               () =>
-                rules.takesLastCall(occurrence.target)
+                rules.takesLastCall({ platform: occurrence.platform, ...occurrence.target })
                   ? { act: 'hold', reason: 'no_line_free' }
                   : { act: 'join', reason: 'operator' },
               (inner, added) => markNotes(inner, added, mark, now()),
@@ -653,11 +659,11 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       const { notes_calendars: before } = meetingsOf(document);
       const added = calendars.filter((id) => !before.includes(id));
       if (added.length > 0) {
-        if (!usableWays(document, deps.kinds).link && !joinRulesOf(document, deps.kinds).notesByPhone) {
+        if (!joinRulesOf(document, deps.kinds).notesPossible) {
           return {
             ok: false,
             reason:
-              'This receptionist has no way into a Google Meet meeting yet, so nothing changed. Set one up under Meetings first.',
+              'This receptionist has no way into a meeting it could take notes in yet, so nothing changed. Set one up under Meetings first.',
           };
         }
         const listed = await withCalendar(home, slug, async (_reader, others) =>
