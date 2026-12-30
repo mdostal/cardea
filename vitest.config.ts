@@ -37,6 +37,8 @@ const project = (name: string, root: string) => ({
     // Only catches hangs: a saturated build host (load 45+) slows real tests past 30 s.
     testTimeout: 120_000,
     hookTimeout: 120_000,
+    // The same for a wait inside a test: the default second is too short for a file to appear on a busy host.
+    expect: { poll: { timeout: 30_000 } },
   },
 });
 
@@ -61,6 +63,7 @@ export default defineConfig({
           // Rendering whole screens is slow on a saturated build host too: the same headroom as the rest.
           testTimeout: 120_000,
           hookTimeout: 120_000,
+          expect: { poll: { timeout: 30_000 } },
         },
       },
     ],

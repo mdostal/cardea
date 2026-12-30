@@ -69,6 +69,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'context_asks.now',
       'answers.enabled',
       'recording.audio_default',
+      'recording.wording',
     ]);
     expect(prompter.problems).toEqual([]);
     expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');

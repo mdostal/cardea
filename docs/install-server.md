@@ -65,6 +65,56 @@ Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64
 - **An SD card** wears out and is slow. Use a USB or NVMe disk for the Cardea home where you can, and set up [backups](restore-drill.md) first.
 - **At home there is no public address.** Use the [free fixed address](phone.md#a-free-address-that-stays-the-same) instead of a domain; nothing has to be opened in the router.
 
+#### How much a small device carries
+
+`scripts/load-test.mjs` finds out on the device itself: how many quiet installs fit, how many calls at once before the first reply gets clearly slower, what a meeting costs beside calls, and what gives way first. It has run on a desktop computer only. **On a Raspberry Pi it is not proven live.**
+
+Run it at night, from the program folder (it has to be built), as the account Cardea runs under:
+
+```sh
+node scripts/load-test.mjs --list                                      # the parts, in their order
+node scripts/load-test.mjs --live-home <the Cardea home> --only idle,calls-1
+node scripts/load-test.mjs --live-home <the Cardea home>               # everything, a quarter of an hour or more
+```
+
+`<the Cardea home>` is the home of the install that answers your real calls. On a machine without one, say `--no-live-home`. Closing the terminal ends the test, so start it inside `tmux` when you want to leave.
+
+**Your real calls come first.**
+
+- The live install is only read. Every 2 seconds the test asks it whether a call or a meeting is going on. If one is, or if there is no clear answer, everything the test started is ended at once.
+- It also stops with less than 700 MB of memory available, at 80 °C, and with less than 2 GB free on the disk.
+- For the first moment of such a call the machine can still be busy. That is why it belongs in the night.
+- The test's programs run at normal priority, or the figures would be too kind. When memory runs out, the system ends them first.
+- It makes its own throwaway installs in one folder and deletes them afterwards. After a crash or a power cut the next start clears what was left. A second run at the same time is refused.
+- Nobody is called and nothing is paid for: the phone company, the listening, the model and the voice are stand-ins on the same machine.
+
+**Reading the table**
+
+| Column | What it says |
+|---|---|
+| calls | calls at once; one install takes three, so four calls use two installs and eight use three |
+| reply, 95%, worst | from the caller's last word to the first sound of the answer: the middle one, one in twenty, the slowest. 500 ms of it are the stand-ins |
+| late | pieces of the caller's sound that came more than 60 ms after the one before |
+| silent | silences the caller hears inside an answer |
+| busy | the whole processor, all cores together |
+| Cardea | memory of the throwaway installs together |
+| free | the least memory that was available |
+| heat | the hottest moment; `-` when the machine does not say |
+| written | everything written to the disk or card that holds the test's folder |
+| verdict | `fine`, `slower` or `too much`, with the reasons below the table |
+
+Below it stand how many more idle installs fit, what one meeting takes (memory, and processor in percent of one core), and what gave way first. All limits are in `scripts/load/limits.mjs`. The figures go to a JSON file whose path is printed last; it also has the processor time and memory of each group of programs, swap, slowing down from heat, and how busy the disk was.
+
+**What it does not show**
+
+- Whose load it was. When other programs kept the processor more than 20% busy before the test, it says so; run it again when the machine is quiet.
+- Real providers answer slower or faster than 500 ms, and the internet connection is not tested.
+- A meeting is Chrome with the camera picture and a connection to itself. It is not joined to Google Meet, and Cardea is not talking in it.
+- `build-call` compiles a copy of the program over and over; the download of an update is not in it. Since 0.1.1 a release brings its compiled program and an update compiles nothing, so this part shows a program build beside a call, not an update. `backup-call` repeats the backup of a small throwaway install, so a large one writes more. Both parts are judged by the call, not by how busy the processor and disk were.
+- To test the disk your homes are on, name a folder there with `--work`.
+
+It ends with 0 when all parts ran, 1 when one went wrong, 2 when it refused to start, 3 when it stopped by itself, and 130 after Ctrl-C.
+
 ## Moving an install over
 
 This takes everything at once: receptionists, their names, knowledge, contacts and past conversations, phone numbers and settings.

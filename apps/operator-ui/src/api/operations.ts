@@ -264,6 +264,8 @@ export interface PendingApprovalEntry {
   asked_by?: string | null;
 }
 
+export type RoomSoundKind = 'fan' | 'home' | 'office' | 'coffee_shop' | 'own';
+
 export type FactGroup = 'company' | 'services' | 'prices' | 'questions' | 'contact' | 'people' | 'policies';
 export type FactUse = 'say' | 'never_say' | 'put_through';
 
@@ -588,7 +590,7 @@ export interface SettingsView {
     adapter_label?: string;
     main?: boolean;
   }[];
-  /** Whether the sound of phone calls can be recorded, where it is kept, and what callers hear first (PANT-3736). */
+  /** Whether the sound of phone calls can be recorded, where it is kept, and how callers are told (PANT-3736). */
   call_recording?: {
     possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';
     kept: 'phone_company' | 'this_computer' | null;
@@ -1781,6 +1783,64 @@ export interface Operations {
       next: string;
     };
   };
+  // The Background sound part of Customize (PANT-4293). The names are the operator's own, in plain characters.
+  'room_sound.show': {
+    input: { slug: string };
+    output: {
+      receptionist: string;
+      choice: string;
+      kinds: string;
+      level_dbfs: number;
+      /** The one own sound that is played, or `any`. */
+      own: string;
+      clips: { kind: string; name: string; source: 'shipped' | 'operator' }[];
+    };
+  };
+  'room_sound.set': {
+    input: { slug: string; choice?: RoomSoundKind | 'none' | 'random'; kinds?: string; level?: number; own?: string };
+    output: {
+      receptionist: string;
+      choice: string;
+      kinds: string;
+      level_dbfs: number;
+      own: string;
+      changed: string[];
+      note?: string;
+    };
+  };
+  'room_sound.preview': {
+    input: {
+      slug: string;
+      sound: RoomSoundKind;
+      name?: string;
+      level?: number;
+      voice?: { voice: string; provider?: string; model?: string; instructions?: string };
+      alone?: boolean;
+      /** Uses the operator's voice service once, when no sample of the voice is there. */
+      make_voice?: boolean;
+      audio?: boolean;
+    };
+    output: {
+      receptionist: string;
+      sound: string;
+      name: string;
+      level_dbfs: number;
+      voice: 'spoken' | 'needed' | 'none';
+      used_voice_service: boolean;
+      seconds: number;
+      /** A `data:audio/wav;base64,` URL when the call asked for `audio`. */
+      audio: string | null;
+      file: string | null;
+    };
+  };
+  'room_sound.upload': {
+    input: { name: string; audio: string };
+    output: { kind: string; name: string; seconds: number; next: string };
+  };
+  'room_sound.remove': {
+    input: { name: string; kind?: RoomSoundKind };
+    output: { kind: string; name: string; removed: true; left: number };
+  };
   // What the Customize page chooses from (PANT-3532).
   'character.list': {
     input: Record<string, never>;
@@ -2538,6 +2598,19 @@ export interface Operations {
   };
   'channels.list': { input: { slug: string }; output: { channels: { adapter: string; state: string }[] } };
   'settings.show': { input: { slug: string }; output: SettingsView };
+  /** What callers hear first on a recorded call, in the stored wording or one that is only tried (PANT-4294). */
+  'settings.recording': {
+    input: { slug: string; wording?: string };
+    output: {
+      receptionist: string;
+      wording: 'short' | 'long' | 'own';
+      first_words: string[];
+      greetings: number;
+      later: string;
+      long_added: boolean;
+      next: string;
+    };
+  };
   /** How it thinks (PANT-3537): the quick model, the deep thinker behind it, and what 100 calls cost. */
   'settings.thinking': {
     input: { slug: string };

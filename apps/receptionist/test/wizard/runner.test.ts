@@ -59,6 +59,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'adapters.numbers': 'none',
       'recording.audio_default': true,
       'recording.announce': true,
+      'recording.wording': 'short',
+      'recording.own_sentence': '',
       // No fit criteria and no forward target: every caller leaves a message. Terminal only.
       'screening.fit_criteria': '',
       'screening.greeting': '',
@@ -73,8 +75,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'reach.browser_voice': false,
       'reach.phone': false,
       'room_sound.choice': 'none',
-      'room_sound.kinds': 'home,coffee_shop,traffic,music,office,call_centre',
-      'room_sound.level_dbfs': '-30',
+      'room_sound.kinds': 'fan,home,office,coffee_shop',
+      'room_sound.level_dbfs': '-46',
       'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
@@ -335,6 +337,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'context_asks.now',
       'answers.enabled',
       'recording.audio_default',
+      'recording.wording',
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({
@@ -345,6 +348,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'numbers.alpha.ACCOUNT_KEY': '[provided]',
       'recording.audio_default': true,
       'recording.announce': true,
+      'recording.wording': 'short',
+      'recording.own_sentence': '',
     });
     expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
     // The review page lists what was answered and says only that the protected value is set.

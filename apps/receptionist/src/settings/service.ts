@@ -78,8 +78,13 @@ import type {
   YourCalendarSettings,
 } from '../operations/types.js';
 import { plannedTargets } from '../phone/forward-plan.js';
+import { LONG_WORDING, OWN_WORDING_MAX, parseWording, SHORT_WORDING, wordingKind } from '../recording/wording.js';
+import { clipFileName } from '../room-sound/clips.js';
 import {
+  ANY_OWN_SOUND,
+  parseRoomSoundChoice,
   parseRoomSoundKinds,
+  parseRoomSoundLevel,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
@@ -420,7 +425,7 @@ export interface SeedChoices {
   /** "Quick only" (PANT-3537): no deep thinker. Left out, there is one when the company has a stronger model. */
   quickOnly?: true;
   /** The answer to the recording question. */
-  recording?: { audio_default: boolean; announce: boolean };
+  recording?: { audio_default: boolean; announce: boolean; wording?: string };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
   /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
@@ -490,7 +495,10 @@ export function withChoices(
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.mode' });
   }
   if (choices.recording !== undefined) {
-    document = { ...document, recording: { ...document.recording, ...choices.recording } };
+    // A new receptionist tells callers in the short words unless setup chose others; one set up before keeps the long.
+    const wording = choices.recording.wording ?? SHORT_WORDING;
+    document = { ...document, recording: { ...document.recording, ...choices.recording, wording } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'recording.wording', to: wordingKind(wording) });
     for (const field of ['audio_default', 'announce'] as const) {
       const from = preset.recording[field];
       const to = choices.recording[field];
@@ -1246,6 +1254,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  // How callers are told that the call is recorded (PANT-4294). Audited by its kind, never the sentence.
+  'recording.wording': {
+    allowed: `short, long, or your own sentence: at least three words, at most ${OWN_WORDING_MAX} characters on one line, never one that says the call is not recorded`,
+    parse: (value) => parseWording(value) ?? INVALID,
+    read: (document) => document.recording.wording ?? LONG_WORDING,
+    write: (document, value) => ({ ...document, recording: { ...document.recording, wording: value } }),
+    audited: { key: 'recording.wording', value: (document) => wordingKind(document.recording.wording) },
+  } satisfies Settable<string>,
   'retention.transcripts_days': retentionDays('transcripts_days'),
   'retention.contacts_days': retentionDays('contacts_days'),
   'retention.recordings_days': retentionDays('recordings_days'),
@@ -2068,7 +2084,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PronunciationMap>,
   'room_sound.choice': {
     allowed: ROOM_SOUND_CHOICES.join(', '),
-    parse: oneOf(ROOM_SOUND_CHOICES),
+    parse: (value) => parseRoomSoundChoice(value) ?? INVALID,
     read: (document) => roomSoundOf(document).choice,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
   } satisfies Settable<RoomSoundChoice>,
@@ -2083,14 +2099,20 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'room_sound.level_dbfs': {
     allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
-    parse: (value) => {
-      if (!/^-\d+$/.test(value)) return INVALID;
-      const n = Number(value);
-      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
-    },
+    // A level that was allowed up to 0.1 is lowered to today's loudest, as a stored one is.
+    parse: (value) => parseRoomSoundLevel(value)?.level ?? INVALID,
     read: (document) => roomSoundOf(document).level_dbfs,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
   } satisfies Settable<number>,
+  'room_sound.own': {
+    allowed: `${ANY_OWN_SOUND}, or the name of one of your own sounds`,
+    parse: (value) => (value === ANY_OWN_SOUND ? value : /[a-z0-9_]/i.test(value) ? clipFileName(value) : INVALID),
+    read: (document) => roomSoundOf(document).own ?? ANY_OWN_SOUND,
+    write: (document, value) => {
+      const { own: _before, ...rest } = document.room_sound ?? {};
+      return { ...document, room_sound: value === ANY_OWN_SOUND ? rest : { ...rest, own: value } };
+    },
+  } satisfies Settable<string>,
   // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
@@ -2198,6 +2220,7 @@ function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'room_sound.choice', value: sound.choice },
     { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
     { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+    { setting: 'room_sound.own', value: sound.own ?? ANY_OWN_SOUND },
   ];
 }
 
@@ -2386,6 +2409,7 @@ function view(
     },
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
+    { setting: 'recording.wording', value: document.recording.wording ?? LONG_WORDING },
     ...Object.entries(retentionOf(document)).map(([field, days]) => ({
       setting: `retention.${field}`,
       value: days ?? 'keep',

@@ -1,0 +1,22 @@
+id: s45-after
+epic: cardea-s45-ways-into-meetings
+title: "The service's own transcript, after the meeting"
+status: pending
+ticket: PANT-4312
+complexity: medium
+methodology: bdd
+depends_on: ["s45-order"]
+description: "Shared ground for Meet, Zoom and Teams: when to look, how long, what to do with it, and how it is shown. The services are adapters of a new capability; the comparison with another note-taker keeps its own."
+acceptance_criteria:
+- "Given a live way has ended or none worked, then the transcript is looked for from the end of the meeting for up to 24 hours at growing pauses, also after a restart."
+- "Given Cardea has its own words of the whole meeting, then the notes stay as they are, and the other transcript is not fetched unless asked for."
+- "Given Cardea has none, then the notes are made from it and say so."
+- "Given a marked gap, then only lines from within the gap are put in, each with its source."
+- "Given it is not there, then the reason is told in plain words: transcription was off, no right, not ready in time, or the plan has none."
+- "Given an objection (a person's no, stop recording, a feed that was stopped or a right withdrawn), then it is kept with the meeting and nothing is fetched, also not hours later or after a restart."
+- "Given a meeting is deleted, then what was fetched is deleted, and the page says that the file at the service stays."
+- "Given text in it that reads like an instruction, then it is treated as data in every prompt and in the untrusted field of the API and MCP."
+- "Given the same transcript is found twice, then it is stored once."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

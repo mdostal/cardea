@@ -1,0 +1,21 @@
+id: s46-record
+epic: cardea-s46-read-first
+title: "What we heard and what really left, on record"
+status: pending
+ticket: PANT-4338
+complexity: high
+methodology: bdd
+depends_on: []
+description: "A durable row for each message heard and each message that left, written at that moment, and the ties that say which addresses may be one person."
+acceptance_criteria:
+- "Given a running text conversation, when Cardea is killed in the middle, then every message heard and every one that left is on record with its time."
+- "Given a reply that was held, edited and then dropped, then the record does not say that we said it; given it was edited and sent, then it holds the text sent."
+- "Given a caller who gave a mail address or was booked with one, when a mail to it is prepared, then the call counts as talk with the same person, and nothing of its words is shown to a receptionist that may not read it."
+- "Given two receptionists link one address to different people, then both links count for stopping a message and neither shares memory."
+- "Given the words were not kept (recording off, \"stop recording\", period over), then day, channel and direction stay and the words are not there."
+- "Given two receptionists of one install, then the shared registry holds no words, title or name."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.

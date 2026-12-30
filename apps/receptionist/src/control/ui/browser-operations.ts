@@ -29,6 +29,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The Customize page (PANT-3532): the speech providers and the starter personas to choose from, and the library
   // characters as pictures. Reading only; keeping a choice is `assistants.set`, which asks.
   'voices.providers': 'run',
+  // The Background sound part of Customize (PANT-4293). A preview uses the voice service only when the person
+  // pressed the button that says so. A sound that was sent is heard by nobody until a receptionist is set to it.
+  'room_sound.show': 'run',
+  'room_sound.set': 'run',
+  'room_sound.preview': 'run',
+  'room_sound.upload': 'run',
+  'room_sound.remove': 'run',
   'assistants.starters': 'run',
   'character.list': 'run',
   // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
@@ -290,6 +297,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.show': 'run',
   // How it thinks (PANT-3537): both models and what they cost, on the Settings and assistants' pages. Reading only.
   'settings.thinking': 'run',
+  // The first words of a recorded call in a wording, before it is asked for (PANT-4294). Reading only.
+  'settings.recording': 'run',
   'settings.set': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',

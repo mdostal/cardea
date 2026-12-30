@@ -105,7 +105,10 @@ describe.skipIf(!browserPath)('the sound of the room in the page', () => {
       await context.resume();
     })()`);
     // The level says when a sample was made: ten seconds are a tenth.
-    const madeAt = (one?: { samples: Int16Array }) => ((one?.samples[4_095] ?? 0) / 32_767 - 0.1) * 100;
+    // The middle one of the packet's levels: on a loaded machine the browser itself drops ten milliseconds here and
+    // there, which must not be read as a wrong time.
+    const madeAt = (one?: { samples: Int16Array }) =>
+      (([...(one?.samples ?? [])].sort((a, b) => a - b)[2_048] ?? 0) / 32_767 - 0.1) * 100;
     await expect.poll(() => madeAt(packets.at(-1)), { timeout: 15_000 }).toBeGreaterThan(1);
     const before = packets.length - 1;
     // As on a busy computer: nothing in the page runs for five seconds, and they go on speaking.

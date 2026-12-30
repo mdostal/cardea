@@ -564,9 +564,21 @@ tickets:
   PANT-4166:
     kind: fix
     why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
+  PANT-4303:
+    kind: fix
+    why: "A release brings its compiled program, so a small device that takes calls compiles nothing when it updates; and the timer tries a release it could not make ready three times; a version just started gets three minutes for its first answer instead of one. Proved by test/scripts/prebuilt.test.ts and apps/receptionist/test/update/approval.test.ts and health-wait.test.ts."
+  PANT-4305:
+    kind: decision
+    why: "The epic of s45 (several ways into a meeting): so far a plan only; each behaviour has a story and a ticket of its own."
   PANT-4304:
     kind: fix
     why: "An update of the shared program folder starts again only the homes that were running before it; proved by apps/receptionist/test/update/two-homes.test.ts."
   PANT-4273:
     kind: decision
     why: "The epic of s43 (the right path for each call): so far a plan only; each behaviour has a story and a ticket of its own. The plan of s44 came with it."
+  PANT-4297:
+    kind: test
+    why: "scripts/load-test.mjs measures how many installs, calls and meetings a small device carries, with stand-in callers beside an install that is only read; it changes nothing in the service. Its limits, the stop on a live call, the clearing after a kill -9 and the sums are proved by test/scripts/load-test.test.ts. Not run on a Raspberry Pi yet: not proven live."
+  PANT-4269:
+    kind: decision
+    why: "The epic of s46 (read the conversation before every message): so far a plan only; each behaviour has a story and a ticket of its own."

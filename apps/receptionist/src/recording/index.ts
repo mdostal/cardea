@@ -21,7 +21,7 @@ export {
   decideRecording,
   type HostRecording,
   type HostRecordingDeps,
-  RECORDING_ANNOUNCEMENT,
+  RECORDING_NOW,
   type RecordingAudio,
   RecordingNotChosenError,
   type SessionRecording,
@@ -57,3 +57,21 @@ export {
 export { CallRecorderError } from './recorder-error.js';
 export { detectStopRequest } from './stop-detector.js';
 export { createTwilioRecorder } from './twilio-recorder.js';
+export {
+  type AnnouncedOpening,
+  announceRecording,
+  deniesRecording,
+  LONG_WORDING,
+  longIsAdded,
+  OWN_WORDING_MAX,
+  ownWordingProblem,
+  parseWording,
+  RECORDING_ANNOUNCEMENT,
+  type RecordingWording,
+  SHORT_ANNOUNCEMENT,
+  SHORT_WORDING,
+  saysRecorded,
+  spokenOpening,
+  standaloneAnnouncement,
+  wordingKind,
+} from './wording.js';

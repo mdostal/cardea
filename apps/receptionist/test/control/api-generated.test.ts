@@ -113,6 +113,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   expect(invalid.statusCode).toBeGreaterThanOrEqual(400);
   expect(invalid.body).not.toContain('outside text');
   expect(EXCLUSIONS.map((e) => e.name)).toEqual([
+    'room_sound.upload',
     'dm.intake',
     'desk.intake',
     'desk.screen.resolve',

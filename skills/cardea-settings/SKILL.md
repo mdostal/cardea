@@ -37,7 +37,7 @@ That is how long a signed-in browser is asked for the operator before the phone 
 That is where a caller is put through: `phone` (the default), `app` or `app_then_phone`.
 
 ```json
-{ "tool": "room_sound.set", "arguments": { "slug": "studio", "choice": "office", "level": -36 } }
+{ "tool": "room_sound.set", "arguments": { "slug": "studio", "choice": "office", "level": -46 } }
 ```
 
 Knowledge that stays private to the receptionist's operator:

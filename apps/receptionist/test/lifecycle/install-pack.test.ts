@@ -58,6 +58,8 @@ async function furnished() {
   await system.close();
   mkdirSync(join(h.home, 'characters', 'chr_0123456789abcdef'), { recursive: true });
   writeFileSync(join(h.home, 'characters', 'chr_0123456789abcdef', 'note.txt'), 'library');
+  mkdirSync(join(h.home, 'room-sound', 'own'), { recursive: true });
+  writeFileSync(join(h.home, 'room-sound', 'own', 'kitchen.wav'), 'a sound of the operator');
   return { ...h, where };
 }
 
@@ -116,6 +118,7 @@ describe('PANT-2886 moving a whole install', () => {
       n: 'Front desk',
     });
     expect(existsSync(join(server.home, 'characters', 'chr_0123456789abcdef', 'note.txt'))).toBe(true);
+    expect(readFileSync(join(server.home, 'room-sound', 'own', 'kitchen.wav'), 'utf8')).toBe('a sound of the operator');
     expect((await server.whole.standing(server.home)).keys).toEqual(pack.keys);
 
     // And back: the old home takes the newer copy, keeps its own address, and answers again.

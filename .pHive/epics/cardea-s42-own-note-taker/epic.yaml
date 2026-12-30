@@ -59,11 +59,6 @@ stories:
   title: "Find what was said"
   complexity: medium
   depends_on: []
-- id: s42-dial-in
-  ticket: PANT-4256
-  title: "Into a meeting by phone, with Plivo"
-  complexity: high
-  depends_on: ["s42-stay"]
 - id: s42-this-computer
   ticket: PANT-4257
   title: "Ask on this computer when a meeting begins"
@@ -74,16 +69,6 @@ stories:
   title: "Into Zoom as a guest, in Cardea's own browser"
   complexity: high
   depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
-- id: s42-zoom-feed
-  ticket: PANT-4298
-  title: "Notes from Zoom's official feed"
-  complexity: high
-  depends_on: ["s42-nothing-lost", "s42-notes-to-me"]
-- id: s42-ways-in
-  ticket: PANT-4299
-  title: "Each meeting says which way in is used and what it can do"
-  complexity: medium
-  depends_on: ["s42-dial-in"]
 - id: s42-listen-or-run
   ticket: PANT-4301
   title: "Listen only, take part or run the meeting, and hearing nobody"

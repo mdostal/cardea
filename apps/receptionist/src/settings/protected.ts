@@ -32,6 +32,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'recording.audio_default': 'recording',
   'recording.per_call_override': 'recording',
   'recording.announce': 'recording',
+  'recording.wording': 'recording',
   'safety.rules_version': 'safety',
   'safety.operator_segments.add': 'safety',
   'safety.operator_segments.remove': 'safety',

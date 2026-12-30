@@ -338,6 +338,20 @@ checks:
     claims:
       - plivo
 
+  - id: recording-words
+    title: The three wordings on a real recorded call
+    criterion: >-
+      On a real Twilio and a real Plivo line with audio on, one call each in the short, the long and an own wording
+      hears the exact first words that `cardea settings recording` shows, whole and before any question; the call's
+      transcript opens with the same words, and "stop recording" ends the recording in the short wording too.
+    where: docs/recording.md (The announcement); apps/receptionist/test/recording/wording-calls.test.ts (fake carriers only)
+    tickets: [PANT-4294]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
   - id: pwa-on-a-phone
     title: The operator app installed on a phone
     criterion: >-
@@ -388,7 +402,7 @@ checks:
     title: Google Meet heard and spoken through LiveKit, with room sound
     criterion: >-
       With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
-      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      the agent with the home loop under it at -46 dBFS, the agent never answers its own voice, and taking over
       one of two meetings quiets only that one until release.
     where: A Google Meet with a second participant and the receptionist's local LiveKit pair
     tickets: [PANT-3074, PANT-3075]

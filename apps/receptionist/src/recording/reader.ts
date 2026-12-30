@@ -17,6 +17,7 @@ export async function readRecordingPolicy(scope: Store): Promise<RecordingPolicy
   return Object.freeze({
     audioDefault: recording.audio_default,
     announce: recording.announce,
+    ...(recording.wording === undefined ? {} : { wording: recording.wording }),
     perCallOverride: recording.per_call_override,
   });
 }
