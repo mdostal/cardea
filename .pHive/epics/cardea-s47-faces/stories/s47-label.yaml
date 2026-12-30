@@ -1,0 +1,19 @@
+id: s47-label
+epic: cardea-s47-faces
+title: "The operator's own label, exactly as written"
+status: in_review   # built: the label as written on the live face and the still picture
+waits_for: live-face-3d-meet
+# Still to build: a switch to hide the label
+ticket: PANT-4579
+complexity: low
+methodology: tdd
+depends_on: ["s47-frame"]
+description: "When the operator writes the whole meeting name, the camera's label shows those words on one line and no word for the state. Everybody else keeps the usual label."
+acceptance_criteria:
+- "Given meetings.display_name is set, then the camera shows exactly that text and the coloured dot, on the live face and on the still picture."
+- "Given it is not set, then the name with '(AI assistant)' and the state word are shown as before."
+- "Given a caller of the meeting runner says otherwise, then only the setting decides."
+- "Given the own label, then the opening line and the honest answer to a sincere question are unchanged."
+cross_cutting:
+- concern: generic-core
+  action: Invented names only in code, tests and docs.
