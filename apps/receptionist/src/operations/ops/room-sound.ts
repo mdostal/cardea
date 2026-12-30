@@ -3,8 +3,9 @@
 // same keys `settings.set` does (room_sound.choice, room_sound.kinds, room_sound.level_dbfs), so
 // the audit rows and the stored document are the same whichever is used. `add` copies an operator's
 // own WAV file into the install; it reads a path on this machine, so it is approval_required (D41).
-// `upload` does the same with a sound sent by the page: it reads no path and nobody hears it until a
-// receptionist is set to it, so it is not. `preview` changes no setting; like `character.sample` it may
+// `upload` does the same with a sound sent by the page, where a signed-in person chose it, and reads no path, so
+// it is not. The sounds are the whole install's: a receptionist set to one by name keeps that one, and one set to
+// any of them, or to random with `own` ticked, can play a new one from its next call. `preview` changes no setting; like `character.sample` it may
 // spend the operator's own speech credit, and only when the call says so.
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,8 +25,11 @@ import {
   storeRoomSoundClip,
 } from '../../room-sound/clips.js';
 import {
+  ANY_OWN_SOUND,
+  loweredNote,
   OLD_ROOM_SOUND_NAMES,
   parseRoomSoundKinds,
+  parseRoomSoundLevel,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
@@ -47,7 +51,12 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
 });
 
-const KEYS = { choice: 'room_sound.choice', kinds: 'room_sound.kinds', level: 'room_sound.level_dbfs' } as const;
+const KEYS = {
+  choice: 'room_sound.choice',
+  kinds: 'room_sound.kinds',
+  level: 'room_sound.level_dbfs',
+  own: 'room_sound.own',
+} as const;
 
 const clipRow = z.strictObject({ kind: z.string(), name: z.string(), source: z.enum(['shipped', 'operator']) });
 
@@ -56,6 +65,8 @@ const state = {
   choice: z.string(),
   kinds: z.string(),
   level_dbfs: z.number(),
+  /** The one own sound that the choice `own` plays, or `any`: a different one of them each call. */
+  own: z.string(),
 };
 
 /** The three room sound settings of a receptionist, read through the settings view. */
@@ -68,11 +79,15 @@ async function read(ctx: OperationContext, slug: string) {
     choice: String(value(KEYS.choice)),
     kinds: String(value(KEYS.kinds)),
     level_dbfs: Number(value(KEYS.level)),
+    own: String(value(KEYS.own)),
   };
 }
 
 const clips = (ctx: OperationContext) =>
   listRoomSoundClips(ctx.home).map(({ kind, name, source }) => ({ kind, name, source }));
+
+const ownSoundNames = (ctx: OperationContext): string[] => clipsOfKind(ctx.home, 'own').map((clip) => clip.name);
+const NO_SUCH_OWN = 'There is no sound of your own with that name. room_sound.show lists them.';
 
 const showInput = z.strictObject({ slug: slugField });
 const showOutput = z.strictObject({ ...state, clips: z.array(clipRow) });
@@ -81,7 +96,7 @@ const showOutput = z.strictObject({ ...state, clips: z.array(clipRow) });
 export const roomSoundShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'room_sound.show',
   description:
-    "Show a receptionist's room sound (the quiet background under its voice on calls and in meetings): the choice, the kinds random picks from, the level in dBFS, and the clips this install can play.",
+    "Show a receptionist's room sound (the quiet background under its voice on calls and in meetings): the choice, the kinds random picks from, the level in dBFS, which of the operator's own sounds the choice own plays (a name, or any), and the clips this install can play.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -98,43 +113,49 @@ const setInput = z.strictObject({
   choice: z.enum([...ROOM_SOUND_CHOICES, ...OLD_ROOM_SOUND_NAMES]).optional(),
   kinds: z.string().min(1).max(120).optional(),
   level: z.union([z.number(), z.string().max(8)]).optional(),
+  /** The name of one own sound, or `any`. */
+  own: z.string().min(1).max(80).optional(),
 });
-const setOutput = z.strictObject({ ...state, changed: z.array(z.string()), next: z.string() });
+const setOutput = z.strictObject({
+  ...state,
+  changed: z.array(z.string()),
+  /** Said when something was stored other than as given: a level that was too loud. */
+  note: z.string().optional(),
+  next: z.string(),
+});
 
 /** Sets the room sound of one receptionist. */
 export const roomSoundSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'room_sound.set',
   description:
-    "Set a receptionist's room sound. choice: none, fan, home, office, coffee_shop, own (one of the operator's own sounds per call), random (one of the ticked kinds per call). kinds: the kinds random picks from, comma-separated. level: -60 to -36 dBFS (default -46; -36 is for a busy sales floor). It applies from the next call or meeting.",
+    "Set a receptionist's room sound. choice: none, fan, home, office, coffee_shop, own (the operator's own sound named in own), random (one of the ticked kinds per call). own: the name of one of the operator's own sounds as room_sound.show lists it, or any for a different one of them each call, also of those added later (the default). kinds: the kinds random picks from, comma-separated. level: -60 to -36 dBFS (default -46; -36 is for a busy sales floor; an older louder one, up to -20, is lowered to -36 and the answer says so). It applies from the next call or meeting.",
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, choice, kinds, level }) {
-    if (choice === undefined && kinds === undefined && level === undefined) {
-      throw new OperationError('Give at least one of --choice, --kinds and --level.');
+  async handler(ctx, { slug, choice, kinds, level, own }) {
+    if (choice === undefined && kinds === undefined && level === undefined && own === undefined) {
+      throw new OperationError('Give at least one of --choice, --kinds, --level and --own.');
     }
     // Everything is checked before anything is stored, so a bad value changes nothing.
     if (kinds !== undefined && parseRoomSoundKinds(kinds) === undefined) {
       throw new OperationError(`kinds must be one or more of ${ROOM_SOUND_KINDS.join(', ')}, comma-separated.`);
     }
     const levelText = level === undefined ? undefined : String(level).trim();
-    if (
-      levelText !== undefined &&
-      !(
-        /^-\d+$/.test(levelText) &&
-        Number(levelText) >= ROOM_SOUND_LEVEL.min &&
-        Number(levelText) <= ROOM_SOUND_LEVEL.max
-      )
-    ) {
+    if (levelText !== undefined && parseRoomSoundLevel(levelText) === undefined) {
       throw new OperationError(`level must be a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}.`);
+    }
+    const ownFile = own === undefined || own === ANY_OWN_SOUND ? own : clipFileName(own);
+    if (ownFile !== undefined && ownFile !== ANY_OWN_SOUND && !ownSoundNames(ctx).includes(ownFile)) {
+      throw new RefusedOperationError(NO_SUCH_OWN);
     }
     const changed: string[] = [];
     for (const [key, value] of [
       [KEYS.kinds, kinds],
       [KEYS.level, levelText],
+      [KEYS.own, ownFile],
       [KEYS.choice, choice],
     ] as const) {
       if (value === undefined) continue;
@@ -142,7 +163,13 @@ export const roomSoundSetOperation: Operation<typeof setInput, typeof setOutput>
       if (!result.ok) throw new OperationError(result.reason);
       if (result.changed) changed.push(key);
     }
-    return { ...(await read(ctx, slug)), changed, next: `cardea room_sound show ${slug}` };
+    const note = levelText === undefined ? undefined : loweredNote(levelText);
+    return {
+      ...(await read(ctx, slug)),
+      changed,
+      ...(note === undefined ? {} : { note }),
+      next: `cardea room_sound show ${slug}`,
+    };
   },
 };
 
@@ -155,19 +182,17 @@ const addOutput = z.strictObject({
   kind: z.string(),
   name: z.string(),
   seconds: z.number(),
-  replaced: z.boolean(),
   next: z.string(),
 });
 
 function added(result: AddClipResult): z.infer<typeof addOutput> {
   if (!result.ok) throw new RefusedOperationError(result.reason);
-  const { clip, seconds, replaced } = result;
+  const { clip, seconds } = result;
   return {
     kind: clip.kind,
     name: clip.name,
     seconds,
-    replaced,
-    next: `cardea room_sound set <receptionist> --choice ${clip.kind}`,
+    next: `cardea room_sound set <receptionist> --choice ${clip.kind}${clip.kind === 'own' ? ` --own ${clip.name.replace(/\.wav$/, '')}` : ''}`,
   };
 }
 
@@ -175,7 +200,7 @@ function added(result: AddClipResult): z.infer<typeof addOutput> {
 export const roomSoundAddOperation: Operation<typeof addInput, typeof addOutput> = {
   name: 'room_sound.add',
   description:
-    'Add your own room sound: a 16-bit PCM WAV file on this machine, 10 to 120 seconds, with no voices of other people in it. It is copied into the install at the level of the others. Without a kind it is one of your own sounds (choice own); with a kind it plays instead of the shipped one of that kind. Requires terminal confirmation or approval.',
+    'Add your own room sound: a 16-bit PCM WAV file on this machine, 10 to 120 seconds, with no voices of other people in it. It is copied into the install at the level of the others. Without a kind it is one of your own sounds (choice own); a receptionist set to any of them can play it from its next call. With a kind it plays instead of the shipped one of that kind, for every receptionist. A name that is taken is refused. Requires terminal confirmation or approval.',
   input: addInput,
   output: addOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -188,7 +213,7 @@ export const roomSoundAddOperation: Operation<typeof addInput, typeof addOutput>
     scriptable: false,
   },
   async handler(ctx, { file, kind }) {
-    return added(addRoomSoundClip(ctx.home, roomSoundNameNow(kind ?? 'own'), resolve(file)));
+    return added(await addRoomSoundClip(ctx.home, roomSoundNameNow(kind ?? 'own'), resolve(file)));
   },
 };
 
@@ -209,7 +234,7 @@ const uploadInput = z.strictObject({
 export const roomSoundUploadOperation: Operation<typeof uploadInput, typeof addOutput> = {
   name: 'room_sound.upload',
   description:
-    "Add one of the operator's own room sounds from the bytes of a WAV file (base64, 16-bit PCM, 10 to 120 seconds, at most 16 kHz mono in size). It is checked, brought to the level of the others and kept in the install. Nobody hears it until a receptionist's choice is own.",
+    "Add one of the operator's own room sounds from the bytes of a WAV file (base64, 16-bit PCM, 10 to 120 seconds, at most 16 kHz mono in size). It is checked, brought to the level of the others and kept in the install. A name that is taken is refused, because a receptionist may be using that sound. A receptionist set to any of the operator's own sounds, or to random with own among its kinds, can play it from its next call; no other one does until it is set to it.",
   input: uploadInput,
   output: addOutput,
   surfaces: { cli: false, api: true, mcp: false },
@@ -218,7 +243,7 @@ export const roomSoundUploadOperation: Operation<typeof uploadInput, typeof addO
   mutates: true,
   inputByteCap: UPLOAD_MAX_CHARS + 1024,
   async handler(ctx, { name, audio }) {
-    return added(storeRoomSoundClip(ctx.home, 'own', name, Buffer.from(audio, 'base64')));
+    return added(await storeRoomSoundClip(ctx.home, 'own', name, Buffer.from(audio, 'base64')));
   },
 };
 
@@ -232,7 +257,7 @@ const removeOutput = z.strictObject({ kind: z.string(), name: z.string(), remove
 export const roomSoundRemoveOperation: Operation<typeof removeInput, typeof removeOutput> = {
   name: 'room_sound.remove',
   description:
-    "Delete one of the operator's own room sounds by its name in room_sound.show. The ones that ship with Cardea stay. A receptionist set to own with none left plays no room sound.",
+    "Delete one of the operator's own room sounds by its name in room_sound.show. The ones that ship with Cardea stay. A receptionist that was set to it plays the soft fan instead.",
   input: removeInput,
   output: removeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -247,7 +272,7 @@ export const roomSoundRemoveOperation: Operation<typeof removeInput, typeof remo
   async handler(ctx, { name, kind = 'own' }) {
     const file = clipFileName(name);
     if (!removeRoomSoundClip(ctx.home, kind, file)) {
-      throw new RefusedOperationError('There is no sound of your own with that name. room_sound.show lists them.');
+      throw new RefusedOperationError(NO_SUCH_OWN);
     }
     const left = listRoomSoundClips(ctx.home).filter((one) => one.kind === kind && one.source === 'operator').length;
     return { kind, name: file, removed: true as const, left };
@@ -290,14 +315,15 @@ const previewOutput = z.strictObject({
   file: z.string().nullable(),
 });
 
-/** The level a call takes, or a refusal. */
+/** The level a call takes, a louder one from before lowered to it, or a refusal. */
 function levelOf(text: string): number {
-  if (!/^-\d+$/.test(text) || Number(text) < ROOM_SOUND_LEVEL.min || Number(text) > ROOM_SOUND_LEVEL.max) {
+  const parsed = parseRoomSoundLevel(text);
+  if (parsed === undefined) {
     throw new RefusedOperationError(
       `level must be a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}.`,
     );
   }
-  return Number(text);
+  return parsed.level;
 }
 
 /** The voice a receptionist speaks with: the one of the assistant that answers for it, or of its character. */
@@ -329,7 +355,9 @@ export const roomSoundPreviewOperation: Operation<typeof previewInput, typeof pr
   async handler(ctx, { slug, sound, name, level, voice, alone, make_voice: make, audio }) {
     const stored = await read(ctx, slug);
     const levelDbfs = level === undefined ? stored.level_dbfs : levelOf(String(level).trim());
-    const wanted = name === undefined ? undefined : clipFileName(name);
+    // Without a name, `own` is the one the receptionist is set to.
+    const set = sound === 'own' && stored.own !== ANY_OWN_SOUND ? stored.own : undefined;
+    const wanted = name === undefined ? set : clipFileName(name);
     const clip = clipsOfKind(ctx.home, sound).find((one) => wanted === undefined || one.name === wanted);
     if (clip === undefined) throw new RefusedOperationError('There is no such sound. room_sound.show lists them.');
     const speaker = alone === true ? undefined : (voice ?? (await voiceOf(ctx, slug)));

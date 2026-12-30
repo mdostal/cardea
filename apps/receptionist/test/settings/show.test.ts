@@ -180,6 +180,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'room_sound.choice                         none',
         'room_sound.kinds                          fan,home,office,coffee_shop',
         'room_sound.level_dbfs                     -46',
+        'room_sound.own                            any',
         'chattiness                                normal',
         'persona.offers                            default (built from what is on)',
         'persona.fillers                           true',

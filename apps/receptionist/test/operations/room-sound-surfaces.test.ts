@@ -1,7 +1,7 @@
 // D79, D27, PANT-4293: the room sound operations are on every surface but `upload`, which the page alone has;
 // the CLI commands are thin wrappers over them, `room_sound.add` waits for a person, and `room_sound.set`
 // stores the same keys `settings.set` does. A preview never spends anything without being told to.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Command } from 'commander';
@@ -231,6 +231,27 @@ describe('sounds of one’s own and hearing them (PANT-4293)', () => {
     expect(existsSync(kept)).toBe(false);
   });
 
+  it('sets each receptionist to its own sound, and refuses a name that is taken', async () => {
+    const h = await settingsHome();
+    const call = calls(h);
+    for (const name of ['kitchen', 'yard']) await call('room_sound.upload', { name, audio: hum().toString('base64') });
+    const refused = call('room_sound.upload', { name: 'Kitchen', audio: hum().toString('base64') });
+    await expect(refused).rejects.toThrow(/already a sound with this name/);
+
+    // Set to own before one could be named: any of them.
+    await h.storeBlock('studio', 'room_sound', { choice: 'own' });
+    expect(await call('room_sound.show', { slug: 'studio' })).toMatchObject({ choice: 'own', own: 'any' });
+    expect(await call('room_sound.set', { slug: 'studio', own: 'yard' })).toMatchObject({ own: 'yard.wav' });
+    expect((await h.stored('studio')).document).toMatchObject({ room_sound: { choice: 'own', own: 'yard.wav' } });
+    expect(await call('room_sound.preview', { slug: 'studio', sound: 'own', alone: true, audio: true })).toMatchObject({
+      name: 'yard.wav',
+    });
+    await expect(call('room_sound.set', { slug: 'studio', own: 'attic' })).rejects.toThrow(/no sound of your own/);
+    expect((await h.run(['room_sound', 'set', 'studio', '--own', 'any'])).code).toBe(0);
+    expect((await h.stored('studio')).document).toMatchObject({ room_sound: { choice: 'own' } });
+    expect((await h.stored('studio')).document).not.toHaveProperty('room_sound.own');
+  });
+
   it('lets a preview use a sample that is here, and never makes one without being told', async () => {
     const h = await settingsHome();
     let spoken = 0;
@@ -265,7 +286,7 @@ describe('sounds of one’s own and hearing them (PANT-4293)', () => {
     expect(
       await call('room_sound.preview', { ...asked, voice: { provider: 'tts.google', voice: 'Kor' } }),
     ).toMatchObject({ voice: 'needed' });
-    await expect(call('room_sound.preview', { ...asked, level: -20 })).rejects.toThrow(/-60 to -36/);
+    await expect(call('room_sound.preview', { ...asked, level: -5 })).rejects.toThrow(/-60 to -36/);
     await expect(call('room_sound.preview', { ...asked, sound: 'own' })).rejects.toThrow(/no such sound/);
     // It changed nothing about the receptionist.
     expect(await call('room_sound.show', { slug: 'studio' })).toMatchObject({ choice: 'none', level_dbfs: -46 });
@@ -309,6 +330,48 @@ describe('sounds of one’s own and hearing them (PANT-4293)', () => {
     expect(restored.ok).toBe(true);
     expect(readFileSync(kept).equals(bytes)).toBe(true);
     expect(existsSync(join(h.home, 'receptionists', 'copy', 'room-sound'))).toBe(false);
+  });
+
+  it('takes only the chosen own sound into a backup, and both of two files with one name', async () => {
+    const h = await settingsHome();
+    const call = calls(h);
+    for (const name of ['kitchen', 'yard']) await call('room_sound.upload', { name, audio: hum().toString('base64') });
+    for (const old of ['traffic', 'music']) {
+      mkdirSync(join(h.home, 'room-sound', old), { recursive: true });
+      writeFileSync(join(h.home, 'room-sound', old, 'room.wav'), old);
+    }
+    const kept = async (hour: number) => {
+      const made = await backupReceptionist(h.home, {
+        slug: 'studio' as never,
+        to: join(h.home, 'backups'),
+        via: 'cli',
+        now: new Date(Date.UTC(2026, 11, 29, hour)),
+      });
+      if (!made.ok) throw new Error(made.reason);
+      return join(made.backupDir, 'room-sound');
+    };
+    await call('room_sound.set', { slug: 'studio', choice: 'own', own: 'yard' });
+    expect(readdirSync(join(await kept(1), 'own'))).toEqual(['yard.wav']);
+    await call('room_sound.set', { slug: 'studio', choice: 'fan' });
+    const fans = join(await kept(2), 'fan');
+    expect(readdirSync(fans).map((name) => [name, readFileSync(join(fans, name), 'utf8')])).toEqual([
+      ['room-music.wav', 'music'],
+      ['room.wav', 'traffic'],
+    ]);
+  });
+
+  it('lowers a level a script set before the update, and says so', async () => {
+    const h = await settingsHome();
+    const set = await h.run(['room_sound', 'set', 'studio', '--level', '-30', '--json']);
+    expect(set.code).toBe(0);
+    const note = 'The level -30 is louder than a room sound may be now. It was lowered to -36.';
+    expect(JSON.parse(set.out)).toMatchObject({ level_dbfs: -36, note });
+    const same = await h.run(['settings', 'set', 'studio', 'room_sound.level_dbfs', '-30']);
+    expect(same.code).toBe(0);
+    expect(same.out).toContain(note);
+    expect(
+      JSON.parse((await h.run(['room_sound', 'set', 'studio', '--level', '-40', '--json'])).out).note,
+    ).toBeUndefined();
   });
 
   it('an install from before the update keeps working: the nearest bed, no louder than allowed', async () => {

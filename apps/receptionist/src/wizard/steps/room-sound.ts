@@ -7,6 +7,7 @@ import {
   OLD_ROOM_SOUND_NAMES,
   parseRoomSoundChoice,
   parseRoomSoundKinds,
+  parseRoomSoundLevel,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
   ROOM_SOUND_KINDS,
@@ -32,13 +33,8 @@ export const ROOM_SOUND_HELP = [
 ].join(' ');
 
 function levelOf(value: unknown): number | undefined {
-  const text = String(value);
-  if (!/^-\d+$/.test(text)) return undefined;
-  const level = Number(text);
   // Answers kept from an earlier version may hold a level that was allowed then; it comes down to today's loudest.
-  return level >= ROOM_SOUND_LEVEL.min && level <= ROOM_SOUND_LEVEL.oldMax
-    ? Math.min(level, ROOM_SOUND_LEVEL.max)
-    : undefined;
+  return parseRoomSoundLevel(String(value))?.level;
 }
 
 export const ROOM_SOUND_STEP: CoreWizardStep = {

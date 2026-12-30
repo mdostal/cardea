@@ -31,7 +31,7 @@ import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
 import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
-import { clipFileName, listRoomSoundClips, operatorClipsDir } from '../room-sound/clips.js';
+import { clipFileName, clipsFor, listRoomSoundClips, operatorClipsDir } from '../room-sound/clips.js';
 import { ROOM_SOUND_KINDS } from '../room-sound/kinds.js';
 import { roomSoundOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
@@ -525,10 +525,12 @@ async function backupRoomSounds(
   store: Parameters<typeof readSettings>[0],
   backupDir: string,
 ): Promise<void> {
-  const { choice, kinds } = roomSoundOf((await readSettings(store)).document);
-  for (const clip of listRoomSoundClips(home)) {
-    if (clip.source !== 'operator' || !(choice === 'random' ? kinds.includes(clip.kind) : choice === clip.kind))
-      continue;
+  const settings = roomSoundOf((await readSettings(store)).document);
+  const { choice, kinds } = settings;
+  const heard = choice === 'none' ? [] : choice === 'random' ? kinds : [choice];
+  // Each clip has a name of its own within its kind, also where two folders of old names are one kind now.
+  for (const clip of heard.flatMap((kind) => clipsFor(home, settings, kind))) {
+    if (clip.source !== 'operator') continue;
     const dir = join(backupDir, ROOM_SOUND_DIR, clip.kind);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     copyFileSync(clip.path, join(dir, clip.name));
@@ -545,9 +547,11 @@ function restoreRoomSounds(home: HomePath, slug: Slug): void {
     if (!existsSync(from)) continue;
     const to = operatorClipsDir(home, kind);
     mkdirSync(to, { recursive: true, mode: 0o700 });
+    const here = listRoomSoundClips(home).filter((clip) => clip.kind === kind && clip.source === 'operator');
     for (const entry of readdirSync(from, { withFileTypes: true })) {
       const at = join(to, entry.name);
       if (!entry.isFile() || entry.name !== clipFileName(entry.name) || existsSync(at)) continue;
+      if (here.some((clip) => clip.name === entry.name)) continue;
       copyFileSync(join(from, entry.name), at);
       chmodSync(at, 0o600);
     }

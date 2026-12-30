@@ -25,6 +25,7 @@ export function registerCommands(program: Command): void {
       { flags: '--choice <choice>', field: 'choice', description: 'none, a kind, or random' },
       { flags: '--kinds <kinds>', field: 'kinds', description: 'the kinds random picks from, comma-separated' },
       { flags: '--level <dbfs>', field: 'level', description: 'the level in dBFS, -60 to -36' },
+      { flags: '--own <name>', field: 'own', description: 'which of your own sounds own plays, or any' },
     ],
   });
   registerOperationCommand(roomSound, roomSoundAddOperation, {

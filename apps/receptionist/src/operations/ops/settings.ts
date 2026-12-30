@@ -11,6 +11,7 @@ import { type Autonomy, autonomyConnectionOf, autonomyRank, parseAutonomy } from
 import { PHONE_AGENT_CAPABILITY } from '../../contracts/phone-agent.js';
 import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { callRecordingOf, RECORDING_ANNOUNCEMENT } from '../../recording/paths.js';
+import { loweredNote } from '../../room-sound/kinds.js';
 import {
   isCoverOn,
   isKeepPeriod,
@@ -178,6 +179,8 @@ const changeOutput = z.strictObject({
   changed: z.boolean(),
   revision: z.number(),
   next: z.string(),
+  /** Said when what is stored now is not what was given: a level of the room sound that was too loud (PANT-4293). */
+  note: z.string().optional(),
   /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
   left: z.array(z.string()).optional(),
   /**
@@ -398,7 +401,15 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       throw new OperationError(result.reason);
     }
     const { receptionist, setting, changed, revision } = result;
-    return { receptionist, setting, changed, revision, next: `cardea settings show ${receptionist}` };
+    const note = key === 'room_sound.level_dbfs' ? loweredNote(value) : undefined;
+    return {
+      receptionist,
+      setting,
+      changed,
+      revision,
+      ...(note === undefined ? {} : { note }),
+      next: `cardea settings show ${receptionist}`,
+    };
   },
 };
 

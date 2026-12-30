@@ -897,6 +897,11 @@ const roomSound = z.strictObject({
     .max(ROOM_SOUND_LEVEL.oldMax, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
     .transform((level) => Math.min(level, ROOM_SOUND_LEVEL.max))
     .optional(),
+  /** The one sound `own` plays; not stored for any of them, which is also what it meant before there was a name. */
+  own: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,48}\.wav$/, 'room_sound.own must be the name of a sound')
+    .optional(),
 });
 
 export const settingsDocument = z.strictObject({
@@ -1363,6 +1368,7 @@ export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }
     choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
     kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
     level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+    ...(stored.own === undefined ? {} : { own: stored.own }),
   };
 }
 

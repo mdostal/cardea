@@ -1862,7 +1862,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (settings.choice === 'none') return undefined;
       const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
       const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
-      return adapter.open({ home, settings, sampleRate });
+      const bed = adapter.open({ home, settings, sampleRate });
+      if (bed?.missing !== undefined) {
+        opts.logger?.warn(
+          { receptionist: slug, sound: bed.missing, instead: bed.clip.name },
+          'A background sound is gone or cannot be read; another one plays in its place.',
+        );
+      }
+      return bed;
     } catch {
       return undefined;
     }

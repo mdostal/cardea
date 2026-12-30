@@ -932,6 +932,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       choice: 'office',
       kinds: 'home',
       level_dbfs: -46,
+      own: 'any',
       changed: ['room_sound.choice'],
       next: 'cardea room_sound show studio',
     },
@@ -952,7 +953,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'room_sound.upload': {
     input: { name: 'My room', audio: 'UklGRg==' },
-    output: { kind: 'own', name: 'my-room.wav', seconds: 60, replaced: false, next: 'cardea room_sound show' },
+    output: { kind: 'own', name: 'my-room.wav', seconds: 60, next: 'cardea room_sound show' },
   },
   'room_sound.remove': {
     input: { name: 'my-room' },
@@ -960,7 +961,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'room_sound.add': {
     input: { file: 'room.wav', kind: 'home' },
-    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, next: 'cardea room_sound show' },
   },
   'retention.run': {
     input: { slug: 'studio' },

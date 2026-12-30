@@ -36,6 +36,25 @@ export const roomSoundNameNow = <T extends string>(name: T): Exclude<T, OldKind>
  */
 export const ROOM_SOUND_LEVEL = Object.freeze({ default: -46, min: -60, max: -36, oldMax: -20 });
 
+/**
+ * A level as it is set, or undefined when it is none. One that was allowed up to 0.1 and is too loud today is
+ * lowered to the loudest, like a stored one, so a script written then goes on.
+ */
+export function parseRoomSoundLevel(value: string): { level: number; lowered: boolean } | undefined {
+  const { min, max, oldMax } = ROOM_SOUND_LEVEL;
+  const given = Number(value);
+  if (!/^-\d+$/.test(value) || given < min || given > oldMax) return undefined;
+  return { level: Math.min(given, max), lowered: given > max };
+}
+
+/** What an answer says when a level was lowered; undefined when it was not. */
+export function loweredNote(value: string): string | undefined {
+  const parsed = parseRoomSoundLevel(value);
+  return parsed?.lowered
+    ? `The level ${value} is louder than a room sound may be now. It was lowered to ${parsed.level}.`
+    : undefined;
+}
+
 export const isRoomSoundKind = (value: string): value is RoomSoundKind =>
   (ROOM_SOUND_KINDS as readonly string[]).includes(value);
 
@@ -45,7 +64,12 @@ export interface RoomSoundSettings {
   /** The kinds `random` picks from. */
   kinds: readonly RoomSoundKind[];
   level_dbfs: number;
+  /** The file name of the one sound of the operator's own that `own` plays; without it, any of them, one per call. */
+  own?: string;
 }
+
+/** How "any of mine" is written where a name of an own sound can stand. No file name is this: each ends in `.wav`. */
+export const ANY_OWN_SOUND = 'any';
 
 export const ROOM_SOUND_DEFAULTS: RoomSoundSettings = Object.freeze({
   choice: 'none',
