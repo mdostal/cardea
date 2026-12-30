@@ -88,6 +88,10 @@ if (compiled) {
     for (const file of readdirSync(work, { recursive: true, encoding: 'utf8' }))
       if (/^(?:apps|packages)\/[^/]+\/dist\/.*(?:\.map|\.d\.ts|\.tsbuildinfo)$/.test(file)) rmSync(join(work, file));
     rmSync(join(work, 'apps/operator-ui/build'), { recursive: true, force: true });
+    if (existsSync(join(work, 'update.config.json'))) {
+      const { stageUpdater } = await import('./stage-updater.mjs');
+      stageUpdater(work, process.env.CARDEA_UPDATER_CORE);
+    }
     writePrebuilt(work, version);
     const day = git('log', '-1', '--format=%ct', tag).toString('utf8').trim();
     const plain = execFileSync(

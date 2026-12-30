@@ -67,6 +67,8 @@ export interface ApplyResult {
 }
 
 export interface ApplyDeps {
+  confirmation?: string;
+  automatic?: boolean;
   current: string;
   source: ReleaseSource;
   keys: readonly KeyObject[];
@@ -308,6 +310,15 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
       lines: [`Not trying ${to} again: ${reason}. Run cardea update apply to try it yourself.`],
     };
   }
+  const details = release.details;
+  if (details?.confirmation && (deps.automatic || deps.confirmation !== details.confirmation)) {
+    const reason = 'Run cardea update check and confirm this release before applying it.';
+    return { outcome: 'waiting', from, to, reason, lines: [details.summary, ...details.warnings, reason] };
+  }
+  if (details && deps.quiet) {
+    const quiet = await deps.quiet();
+    if (!quiet.quiet) return { outcome: 'waiting', from, to, reason: quiet.reason, lines: [quiet.reason] };
+  }
   const { archive, signature } = await release.download();
   const verdict = verifyRelease({ version: to, archive, signature }, deps.keys);
   if (!verdict.ok) {
@@ -339,6 +350,10 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
     if (quiet.warning !== undefined) lines.push(`Warning: ${quiet.warning}; going on, as you asked.`);
   }
 
+  if (release.enabled && !release.enabled()) {
+    await target.discardStaged();
+    return { outcome: 'waiting', from, to, lines: ['Updates were switched off.'] };
+  }
   const journal: Journal = { from, to, state: 'running' };
   let failed: string | undefined;
   try {
@@ -373,6 +388,7 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
     );
     lines.push(...(await stayedOff(target)));
     await target.finish();
+    if (details) lines.push(`Updated to ${to}: ${details.summary}`);
     return { outcome: 'updated', from, to, lines };
   } catch (error) {
     const reason = message(error);

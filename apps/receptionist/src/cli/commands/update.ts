@@ -25,7 +25,17 @@ export function registerCommands(program: Command): void {
     description: 'a server set up by cardea where move: a name from your SSH config or user@host',
   };
   registerOperationCommand(update, updateCheckOperation, { name: 'check', options: [host] });
-  registerOperationCommand(update, updateApplyOperation, { name: 'apply', options: [host] });
+  registerOperationCommand(update, updateApplyOperation, {
+    name: 'apply',
+    options: [
+      host,
+      {
+        flags: '--confirmation <digest>',
+        field: 'confirmation',
+        description: 'confirm the exact release explained by cardea update check',
+      },
+    ],
+  });
   registerOperationCommand(update, updateModeOperation, {
     name: 'mode',
     arguments: [{ name: 'mode', field: 'mode', description: 'off, notify or auto' }],

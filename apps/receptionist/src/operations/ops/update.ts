@@ -59,6 +59,14 @@ const host = z
 
 const checkInput = z.strictObject({ host });
 const checkOutput = z.strictObject({
+  details: z
+    .strictObject({
+      summary: z.string(),
+      kind: z.enum(['easy', 'breaking']),
+      warnings: z.array(z.string()),
+      confirmation: z.string().optional(),
+    })
+    .optional(),
   where: z.string(),
   running: z.string(),
   latest: z.string().nullable(),
@@ -82,12 +90,22 @@ export const updateCheckOperation: Operation<typeof checkInput, typeof checkOutp
     const result = await plainly(() => updateOf(ctx).check(ctx.home, input));
     return {
       ...result,
-      ...(result.newer ? { next: `cardea update apply${input.host ? ` --host ${input.host}` : ''}` } : {}),
+      ...(result.newer
+        ? {
+            next: `cardea update apply${input.host ? ` --host ${input.host}` : ''}${result.details?.confirmation ? ` --confirmation ${result.details.confirmation}` : ''}`,
+          }
+        : {}),
     };
   },
 };
 
-const applyInput = z.strictObject({ host });
+const applyInput = z.strictObject({
+  host,
+  confirmation: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+});
 const applyOutput = z.strictObject({
   outcome: z.enum(APPLY_OUTCOMES),
   from: z.string(),

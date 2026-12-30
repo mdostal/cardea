@@ -46,7 +46,16 @@ export function releaseFiles(version: string): { archive: string; signature: str
 }
 
 /** The newest release a source offers; the archive is downloaded only when asked for. */
+export interface ReleaseDetails {
+  summary: string;
+  kind: 'easy' | 'breaking';
+  warnings: string[];
+  confirmation?: string;
+}
+
 export interface Release {
+  details?: ReleaseDetails;
+  enabled?: () => boolean;
   version: string;
   /** The source archive and its signature (undefined when the release has none). */
   download(): Promise<{ archive: Uint8Array; signature: Uint8Array | undefined }>;
