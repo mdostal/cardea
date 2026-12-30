@@ -2,8 +2,8 @@
 // (`../tts/ai-sdk-speech.ts`), and no other file imports the SDK. The
 // engine and the rest of the application see only the engine's `LlmAdapter`.
 //
-// Structured output, never tools (D38, B5.13): the call is `generateText` with
-// `Output.object({ schema })`, no `tools` and no `toolChoice`. Each provider
+// Structured output, never tools (D38, B5.13): the call is `generateText` (`streamText` where the first sentence
+// is wanted early, PANT-4120) with `Output.object({ schema })`, no `tools` and no `toolChoice`. Each provider
 // sends that as a JSON-schema response format, checked at build time against
 // the pinned packages (ai 7.1.5):
 //   openai             Responses API `text.format: json_schema`; strict mode is off here and
@@ -32,8 +32,10 @@ import {
   NoOutputGeneratedError,
   Output,
   RetryError,
+  streamText,
   TypeValidationError,
 } from 'ai';
+import { keptFetch } from '../kept-fetch.js';
 import { type LlmFailure, toLlmError } from './errors.js';
 import { isLoopback } from './loopback.js';
 import type { LlmProviderId } from './models.js';
@@ -77,6 +79,12 @@ const REASONING: Record<LlmProviderId, 'none' | 'provider-default'> = {
   'openai-compatible': 'provider-default',
 };
 
+/**
+ * The providers whose answer is passed on while it is written (PANT-4120). Only Google has been measured, so the
+ * others answer in one piece as they always have.
+ */
+const STREAMS: ReadonlySet<LlmProviderId> = new Set<LlmProviderId>(['google']);
+
 function providerModel(opts: AiSdkLlmOptions): LanguageModel {
   const apiKey = opts.apiKey?.reveal();
   const fetch = opts.fetchImpl;
@@ -86,7 +94,7 @@ function providerModel(opts: AiSdkLlmOptions): LanguageModel {
     case 'anthropic':
       return createAnthropic({ apiKey, fetch })(opts.model);
     case 'google':
-      return createGoogleGenerativeAI({ apiKey, fetch })(opts.model);
+      return createGoogleGenerativeAI({ apiKey, fetch: fetch ?? keptFetch })(opts.model);
     case 'openai-compatible':
       if (opts.baseUrl === undefined) throw new TypeError('llm.openai-compatible needs a baseUrl');
       return createOpenAICompatible({
@@ -149,17 +157,20 @@ function warmOver(id: string, model: LanguageModel): (signal: AbortSignal) => Pr
 export function llmOverModel(providerId: LlmProviderId, modelId: string, model: LanguageModel): LlmAdapter {
   const id = `llm.${providerId}`;
   const providerOptions = PROVIDER_OPTIONS[providerId];
+  const streams = STREAMS.has(providerId);
   return Object.freeze({
     id,
     model: modelId,
+    ...(streams ? { streams } : {}),
     async generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
       // A cancelled call never starts, and its answer is never used, even from a model that ignores the signal.
       if (req.signal.aborted) throw toLlmError(id, { type: 'aborted' });
       const { system, messages } = renderModelInput(req);
       const deadline = AbortSignal.timeout(req.timeoutMs);
-      let result: Awaited<ReturnType<typeof generateText>>;
+      const onPartial = streams ? req.onPartial : undefined;
+      let result: Answered;
       try {
-        result = await generateText({
+        const call: Call = {
           model,
           instructions: system,
           messages,
@@ -170,7 +181,8 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
           // The engine decides about retries from `LlmError.retryable`.
           maxRetries: 0,
           providerOptions,
-        });
+        };
+        result = onPartial === undefined ? await generateText(call) : await streamed(call, onPartial);
       } catch (error) {
         throw toLlmError(id, classifySdkError(error, req.signal, deadline));
       }
@@ -192,6 +204,44 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
       };
     },
   });
+}
+
+type Call = Parameters<typeof generateText>[0] & Parameters<typeof streamText>[0];
+
+/** What the adapter reads of an answer, written in one piece or bit by bit. */
+type Answered = Pick<Awaited<ReturnType<typeof generateText>>, 'output' | 'usage' | 'finishReason'> & {
+  readonly response: { readonly modelId: string };
+};
+
+/** The same call, passing on the answer as far as it is written. A broken stream throws what broke it. */
+async function streamed(call: Call, onPartial: NonNullable<LlmRequest<unknown>['onPartial']>): Promise<Answered> {
+  let broke: { error: unknown } | undefined;
+  const stream = streamText({
+    ...call,
+    onError: ({ error }) => {
+      broke ??= { error };
+    },
+  });
+  try {
+    for await (const soFar of stream.partialOutputStream) {
+      if (broke === undefined && call.abortSignal?.aborted !== true)
+        onPartial(soFar as Readonly<Record<string, unknown>>);
+    }
+    const [output, usage, finishReason, response] = await Promise.all([
+      stream.output,
+      stream.usage,
+      stream.finishReason,
+      stream.response,
+    ]);
+    if (broke !== undefined) throw broke.error;
+    return { output, usage, finishReason, response };
+  } catch (error) {
+    // The SDK reports "no output" for a stream that broke; the reason is what it told `onError`.
+    const reason = broke === undefined ? error : broke.error;
+    // A stream that broke off under way still has the status it began with; what went wrong is the connection.
+    const underWay = APICallError.isInstance(reason) && reason.statusCode !== undefined && reason.statusCode < 400;
+    throw underWay ? new TypeError('the answer broke off') : reason;
+  }
 }
 
 function finishReasonOf(reason: FinishReason): LlmResponse<unknown>['finishReason'] {

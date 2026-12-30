@@ -19,7 +19,9 @@ import type {
   Registry,
   ThoughtEvent,
 } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { deepModelOf } from '../adapters/llm/deep.js';
+import { CARRIER_SPEECH_RUNTIME_ID } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { roleAudienceOf, walledOutside } from '../assistants/audience.js';
@@ -41,6 +43,8 @@ import {
   createConversationHost,
   fixedLinesOf,
   type HostedConversationHost,
+  leftBehindBy,
+  wayBackFrom,
 } from '../channels/host.js';
 import { LOCAL_CHANNEL_ID } from '../channels/local/adapter.js';
 import type { PhonePairing } from '../channels/pairing.js';
@@ -50,6 +54,7 @@ import { meetingSpeakingName } from '../character/meeting-name.js';
 import { readCharacter } from '../character/store.js';
 import type { BookingAdapter, BookingSlot } from '../contracts/booking.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
+import type { StoredEnds } from '../contracts/caller-number.js';
 import type { TriedAssistant } from '../contracts/channel.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type {
@@ -71,8 +76,11 @@ import { createIntakeStore } from '../intake/store.js';
 import { levelSearchFor, publicKnowledgeFor, readableLevelIds } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import { MEETING_FAREWELL_LINE, meetingClosingLine } from '../meetings/behaviour/lines.js';
+import type { LiveTranscript } from '../meetings/live-transcript.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
 import type { RecordingAccess } from '../operations/types.js';
+import { readOperatorPhone } from '../operator-call/store.js';
+import { withOwnPhone } from '../phone/forward-targets.js';
 import {
   type CalendarPolicy,
   createSessionPolicy,
@@ -91,11 +99,13 @@ import {
   type HostRecording,
   type RecordingChange,
   recordingPolicyOf,
+  standaloneAnnouncement,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { DEFAULT_CLOSING_LINES, personAnswerOf } from '../screening/config.js';
 import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { throughRulesOf } from '../screening/through.js';
+import { allowedThrough } from '../screening/through-choice.js';
 import { houseRulesOf } from '../settings/house-rules.js';
 import { improveOf, inQuestionOrder } from '../settings/improve.js';
 import { personaOf, referralOf } from '../settings/persona.js';
@@ -108,6 +118,7 @@ import {
   handoverRingOf,
   handoverWaitSecondsOf,
   mentionFirstOf,
+  putThroughOf,
   recallOf,
   sellersOf,
   type TypeId,
@@ -152,6 +163,8 @@ export interface MeetingPath {
   recordSummary?: ConversationHostDeps['recordSummary'];
   offers?: (tool: 'book' | 'forward', enabled: boolean) => void;
   allowed?: (tool: import('../meetings/call-tools.js').Tool) => boolean;
+  /** The meeting's words on disk while it runs (PANT-4247), and which call a conversation goes on with. */
+  live?: LiveTranscript;
   /** The meeting in the call record, read when the conversation ends. */
   facts(): NonNullable<CallFacts['meeting']>;
   /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
@@ -169,6 +182,14 @@ export interface MeetingPath {
    * a function where that changes while the meeting runs (`meetings.stance` `auto`, PANT-3281).
    */
   stance?: MeetingStance | (() => 'host' | 'meeting');
+  /** Not a word is said after the announcement (PANT-4301), not even that a recording was stopped. */
+  silent?(): boolean;
+  /** Whether the people there were told that the sound is recorded: none is before. */
+  toldOfSound?(): boolean;
+  /** Another Cardea is in this meeting in its place, and has stored what was heard here: no call is written. */
+  disowned?(): boolean;
+  /** What is said after it said goodbye is not written down. */
+  unkept?(text: string): boolean;
   /** What has to be said before a setup interview held in this meeting: what it is and what is kept (S16-09). */
   announcement?(): string;
   /** A host model's `end`, held back so that it first asks whether there is anything else (PANT-3307). */
@@ -327,6 +348,8 @@ export interface HostedCallFacts {
   turns: readonly StoredTurn[];
   /** No forward target: the agent can only take a message. */
   messageOnly?: boolean;
+  /** The caller's number as the provider says, and the line (PANT-3747): for the operator's record only. */
+  ends?: StoredEnds;
 }
 
 export interface ReceptionistRuntime {
@@ -346,6 +369,8 @@ export interface ReceptionistRuntime {
    * that follows takes the pick this kept; `screening` never names one.
    */
   answering(call: { contactId: string }): Promise<ScreeningSetup>;
+  /** Whether a caller can be offered a time: booking is on, with a calendar and a meeting type (PANT-3738). */
+  books(): Promise<boolean>;
   /**
    * The assistant that answers this caller's call (PANT-3386): the same open pick `screening(call)` and the
    * conversation read, so the speech voice follows it. Undefined when the role answers as its own receptionist.
@@ -481,7 +506,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       greeting?: 'pick' | 'kept',
     ): Promise<ScreeningSetup> => {
       try {
-        const loaded = await source.load();
+        const loaded = await withOwnPhone(await source.load(), async () => (await readOperatorPhone(home)).number);
         // An assistant tried before it is saved (PANT-3532) answers in place of the pairing, picks nothing and
         // is not counted for any assistant.
         const trying = call?.trying;
@@ -731,6 +756,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       clock,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
+      ...(meeting?.live === undefined ? {} : { sink: meeting.live }),
     });
     const audit = async (change: RecordingChange): Promise<void> => {
       await writeAudit(store, {
@@ -757,11 +783,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           : { ...chosen, audioDefault: meeting.recordAudio };
       },
       ...(meeting === undefined ? {} : { meeting: true, ownAnnouncement: true }),
+      ...(meeting?.silent === undefined ? {} : { silent: meeting.silent }),
+      ...(meeting?.unkept === undefined ? {} : { unkept: meeting.unkept }),
+      ...(meeting?.toldOfSound === undefined ? {} : { toldOfSound: meeting.toldOfSound }),
       channelId: deps.path.channelId,
       runtimeAudioRecording: deps.path.runtimeAudioRecording,
       sessions,
       callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit, ...reported }),
       ...(deps.recorder === undefined ? {} : { recorder: deps.recorder }),
+      ...(meeting?.live === undefined ? {} : { silenced: meeting.live.silenced }),
       warn,
     });
 
@@ -781,6 +811,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const facts = (sessionId: string): CallFacts => {
       const begun = started.get(sessionId);
       started.delete(sessionId);
+      meeting?.live?.closing(sessionId);
+      const continues = meeting?.live?.continues(sessionId);
       const kept = sessions.facts(sessionId);
       sessions.forget(sessionId);
       const startedAt = begun?.startedAt ?? new Date(clock.now()).toISOString();
@@ -793,19 +825,25 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         rulesHash: begun?.rulesHash ?? 'unknown',
         ...(begun?.assistant === undefined ? {} : { assistant: { ...begun.assistant, contactId: begun.contactId } }),
         ...(begun?.greeted === true ? { greetedContact: begun.contactId } : {}),
-        ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
+        ...(deps.path.meeting === undefined
+          ? {}
+          : {
+              meeting: { ...deps.path.meeting.facts(), ...(continues === undefined ? {} : { continues }) },
+            }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
           : {
               recordingState: kept.recordingState,
               recordingMode: kept.recordingMode,
               turns: kept.turns,
+              ...(kept.beganStopped === undefined ? {} : { beganStopped: kept.beganStopped }),
               ...(kept.transcriptStoppedAtTurn === undefined
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
               // How far into the call the audio begins, so a transcript line can be played (s7-recording-playback).
               ...(kept.audioLeadMs === undefined ? {} : { audioLeadMs: kept.audioLeadMs }),
+              ...(kept.audioEndMs === undefined ? {} : { audioEndMs: kept.audioEndMs }),
               ...(kept.moreAudioRecordingIds === undefined
                 ? {}
                 : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),
@@ -1070,20 +1108,29 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               const met = { ...config, closingLines: closing };
               // In a meeting nobody is declined as a seller: several may speak, and none is vouched for. One it
               // screens or hosts hears a seller or a would-be partner out (PANT-3540); as a guest it hears nobody out.
-              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...met, sellers } : met;
+              // Nobody in a meeting is on a list or counts as urgent, so a narrower choice than "those who fit" puts
+              // nobody through from one (PANT-3738).
+              const reached = putThroughOf(document).through === 'fit' ? met : { ...met, forwardTargets: [] };
+              return sellers.handling === 'hear_out' && meetingStance !== 'meeting' ? { ...reached, sellers } : reached;
             }
             // Who always or never gets through is read from the channel's contact id, never from what the caller says.
+            const callerRules = throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
+              contact: ctx?.contact,
+              salt,
+              atMs: clock.now(),
+              timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
+            });
+            const allowed = allowedThrough(putThroughOf(document).through, callerRules);
             const houseRules = {
               ...storedHouseRules(document),
-              ...throughRulesOf(houseRulesOf(document as Parameters<typeof houseRulesOf>[0]), {
-                contact: ctx?.contact,
-                salt,
-                atMs: clock.now(),
-                timeZone: bookingOf(document as Parameters<typeof bookingOf>[0]).time_zone,
-              }),
+              ...callerRules,
+              ...(allowed.onlyUrgent ? { onlyUrgent: true as const } : {}),
             };
+            const reached = allowed.targets ? config : { ...config, forwardTargets: [] };
             // "Send them to me" (PANT-3540): a seller or a would-be partner is screened like anyone else.
-            return sellers.handling === 'send_through' ? { ...config, houseRules } : { ...config, sellers, houseRules };
+            return sellers.handling === 'send_through'
+              ? { ...reached, houseRules }
+              : { ...reached, sellers, houseRules };
           },
           async llm() {
             const stored = await storedModel();
@@ -1150,11 +1197,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 }),
             });
           },
-          booking: async ({ contact, sessionId, mode, calendarPolicy }) => {
+          booking: async ({ contact, sessionId, calendarPolicy }) => {
             meeting?.offers?.('book', false);
             if (meeting?.allowed?.('book') === false) return undefined;
-            // A typed conversation books in either mode (S13.6); a call that only takes a message does not.
-            if (mode !== 'screen' && deps.path.channelKind !== 'message') return undefined;
             const doc = (await deps.settings.document(store)) as {
               booking?: Parameters<typeof bookingOf>[0]['booking'];
             };
@@ -1222,6 +1267,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
           mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
           earlyAnswer: async () => earlyAnswerOf(await deps.settings.document(store)),
+          // Only this line has a voice of ours that can start before the reply is whole (PANT-4120).
+          wordsAhead:
+            meeting === undefined && deps.path.channelId === PLIVO && deps.path.runtimeId === CARRIER_SPEECH_RUNTIME_ID,
           recall: {
             memory,
             vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },
@@ -1266,9 +1314,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
           outcomeSink,
           guardFactory(info) {
+            const rulesHash = createHash('sha256').update(info.rulesText, 'utf8').digest('hex');
+            meeting?.live?.described(info.sessionId, {
+              contactId: info.contact.contactId,
+              channelId: deps.path.channelId,
+              runtimeId: deps.path.runtimeId,
+              modelId,
+              rulesHash,
+            });
             started.set(info.sessionId, {
               startedAt: new Date(clock.now()).toISOString(),
-              rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
+              rulesHash,
               modelId,
               contactId: info.contact.contactId,
               ...(info.config.assistantPick === undefined ? {} : { assistant: info.config.assistantPick }),
@@ -1392,6 +1448,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           journal: live.journal,
           facts,
           now,
+          ...(deps.path.meeting?.disowned === undefined ? {} : { skip: deps.path.meeting.disowned }),
           async onStored(entry) {
             rememberAfter(entry);
             await alsoRecord?.record(entry);
@@ -1411,6 +1468,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...reported,
         audioStarter: (sessionId) => recording.audioStarter(sessionId),
         ...(takeover === undefined ? {} : { announce: takeover.announce }),
+        // A meeting has words of its own.
+        ...(meeting === undefined
+          ? { announcement: async () => standaloneAnnouncement((await callPolicy()).wording) }
+          : {}),
         warn,
       }),
     };
@@ -1469,7 +1530,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           recordingMode: 'transcript_only',
           turns: call.turns,
         };
-        const stored = createSqliteOutcomeSink(store, { facts: () => kept, now: () => call.endedAt });
+        const stored = createSqliteOutcomeSink(store, {
+          facts: () => kept,
+          now: () => call.endedAt,
+          ...(call.ends === undefined ? {} : { ends: call.ends }),
+        });
         const sink: OutcomeSink = {
           async record(entry) {
             await stored.record(entry);
@@ -1486,6 +1551,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             newMessageId: () => `m${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
             now: () => call.endedAt,
             ...(call.messageOnly === true ? { messageOnly: true } : {}),
+            leftBehind: ({ history }, ended, message) =>
+              leftBehindBy({
+                message,
+                said: history.flatMap((line) => (line.role === 'party' ? [line.text] : [])),
+                facts: {},
+                confirmed: message !== undefined,
+                how: ended,
+                from: call.ends?.from,
+              }),
+            withWayBack: wayBackFrom(call.ends?.from, () => []),
           },
           conversation,
           how,
@@ -1525,6 +1600,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     return {
       host,
       hosted,
+      books: async () => (await bookingSetup()) !== undefined,
       salt,
       async screening(call) {
         lastConfig = await screening(call);
@@ -1604,6 +1680,12 @@ function storedHouseRules(document: ScreeningSettingsDocument): import('../contr
     pricesFromKnowledge: stored.prices_from_knowledge,
     askOnePager: stored.ask_one_pager,
     partnerDirection: stored.partner_direction,
+    questionsFirst: {
+      project: stored.questions_first_project,
+      job: stored.questions_first_job,
+      partner: stored.questions_first_partner,
+      other: stored.questions_first_other,
+    },
   };
 }
 

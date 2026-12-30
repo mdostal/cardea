@@ -5,6 +5,7 @@
 import { act, cleanup } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Calls } from '../../src/screens/Calls';
+import { conversations } from '../support/conversations';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { callRow, ENDED, FORWARDED, NOW, taken } from '../support/records';
 import { fakeServices } from '../support/render';
@@ -20,8 +21,11 @@ const ROWS = Array.from({ length: COUNT }, (_, i) => callRow(i + 1, OUTCOMES[i %
 
 describe('call list metric', () => {
   it('ui.calls_list_render_ms median over ten renders of 200 calls', async () => {
-    const answer = { kind: 'done' as const, data: { calls: ROWS }, untrusted: {} };
-    const { client } = createFakeClient({ ...defaultHandlers(), 'calls.list': () => answer });
+    const list = conversations(ROWS);
+    const { client } = createFakeClient({
+      ...defaultHandlers(),
+      'conversations.list': (input, options) => list({ ...input, limit: COUNT }, options),
+    });
     const times: number[] = [];
     for (let run = 0; run < RUNS; run += 1) {
       const services = fakeServices({ client });

@@ -33,8 +33,14 @@ export interface CalendarHomeOptions {
   calendar?: CalendarDouble;
   /** How the feed adapter reaches its fake server; then no calendar is chosen here. */
   calendarFetch?: FetchLike;
+  /** More adapters in the registry, such as a text channel that hears the notices. */
+  adapters?: readonly AdapterDescriptor<string>[];
   /** The way in by link can record the audio of a meeting. */
   linkRecords?: boolean;
+  /** The way in by link hands over the sound of the meeting (PANT-4250). */
+  linkSound?: boolean;
+  /** The ways in of this build are there too, such as a Plivo line. */
+  realJoiners?: boolean;
 }
 
 export async function calendarHome(opts: CalendarHomeOptions = {}) {
@@ -43,8 +49,10 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
   const calendar = opts.calendar ?? calendarDouble();
   const h = await meetingsHome({
     meetingsClock: clock,
-    adapters: [calendar.adapter, ...(opts.booking ? [opts.booking] : [])],
+    adapters: [calendar.adapter, ...(opts.booking ? [opts.booking] : []), ...(opts.adapters ?? [])],
     linkRecords: opts.linkRecords === true,
+    linkSound: opts.linkSound === true,
+    realJoiners: opts.realJoiners === true,
     ...(opts.calendarFetch === undefined ? {} : { calendarFetch: opts.calendarFetch }),
   });
   const set = (key: string, value: string, name = SLUG) => h.must(['settings', 'set', name, key, value], person);

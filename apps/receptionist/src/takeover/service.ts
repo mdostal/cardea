@@ -28,7 +28,13 @@ import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import { forwardReports } from '../events/instrument.js';
 import { EVENT_ID_PATTERN, type EventData, type SESSION_CONTROLS, untrustedText } from '../events/types.js';
 import { checkOperatorLine, lineRate, OPERATOR_LINE_REFUSALS } from './operator-line.js';
-import { type TakeoverAccess, type TakeoverActor, TakeoverError, type TakeoverMode } from './types.js';
+import {
+  type ForwardTargetView,
+  type TakeoverAccess,
+  type TakeoverActor,
+  TakeoverError,
+  type TakeoverMode,
+} from './types.js';
 
 /** How long a takeover may go without an operator line before the model answers again. */
 export const TAKEOVER_IDLE_MS = 120_000;
@@ -212,6 +218,13 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
 
   // --- state -------------------------------------------------------------------
 
+  const targetsOf = async (sessionId: string): Promise<ForwardTargetView[]> => {
+    const state = sessions.get(sessionId);
+    if (!steerable(state) || state.conversation.mode !== 'screen' || output.meeting !== undefined) return [];
+    // Settings that cannot be read now name no target; the live list must still show the call.
+    const setup = await deps.screening().catch(() => undefined);
+    return (setup?.forwardTargets ?? []).map(({ id, label }) => ({ id, label }));
+  };
   const steerable = (state: SessionState | undefined): state is SessionState =>
     state !== undefined && !state.leaving && !state.conversation.over();
 
@@ -406,12 +419,9 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     ],
 
     async forwardTarget(sessionId) {
-      const state = sessions.get(sessionId);
-      if (!steerable(state) || state.conversation.mode !== 'screen' || output.meeting !== undefined) return null;
-      // Settings that cannot be read now name no target; the live list must still show the call.
-      const target = (await deps.screening().catch(() => undefined))?.forwardTargets[0];
-      return target === undefined ? null : { id: target.id, label: target.label };
+      return (await targetsOf(sessionId))[0] ?? null;
     },
+    forwardTargets: targetsOf,
 
     say: (sessionId, line, by) =>
       inOrder(sessionId, async (state) => {

@@ -17,9 +17,14 @@ import { randomUUID } from 'node:crypto';
 import { type Autonomy, effectiveAutonomy, sendsOnApproval } from '../channels/autonomy.js';
 import { connectionKey } from '../channels/connection.js';
 import { deriveContactId } from '../contracts/contact.js';
+import { type SendPermit, StoppedError } from '../contracts/outgoing.js';
+import { NotSentError } from '../contracts/send-approvals.js';
+import { createGate } from '../outgoing/gate.js';
+import type { OutgoingGate } from '../outgoing/message.js';
 import type { MailConnections } from '../replies/service.js';
 import { dropHeldReply, getHeldReply } from '../replies/store.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { setThreadOwner } from '../threads/owners.js';
@@ -90,10 +95,15 @@ export interface DispatchDriver {
 
 export type DispatchDrivers = Partial<Record<DispatchChannel, DispatchDriver>>;
 
-export type Dial = (slug: Slug, from: string, to: string) => Promise<string>;
+/** Places one call; spends the permit (`handOver` with `callText` and the number) before the carrier is asked. */
+export type Dial = (slug: Slug, from: string, to: string, permit: SendPermit) => Promise<string>;
+/** What a permit for a call is bound to, beside the number. */
+export const CALL_TEXT = 'call';
 export interface DispatchDeps {
   dial?: Dial | undefined;
   store: Store;
+  /** The check before a call is placed (s46-gate); by default the one over `store`. */
+  gate?: Pick<OutgoingGate, 'send'>;
   slug: Slug;
   drivers: DispatchDrivers;
   /** The receptionist's stored connections and whether it may respond at all. */
@@ -161,6 +171,14 @@ export async function noteInbound(store: Store, input: InboundNote, at: Date = n
 
 export function createDispatchEngine(deps: DispatchDeps) {
   const { store, slug } = deps;
+  const gate =
+    deps.gate ?? createGate(store as ReceptionistStore, { now: () => (deps.now?.() ?? new Date()).getTime() });
+  const waitFor = (item: ItemRow, reason: string | null) =>
+    store.run('UPDATE dispatch_items SET wait_reason = ? WHERE id = ? AND wait_reason IS NOT ?', [
+      reason,
+      item.id,
+      reason,
+    ]);
   const now = () => deps.now?.() ?? new Date();
 
   async function outcome(
@@ -295,6 +313,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
     const release = () =>
       store.run('UPDATE dispatch_items SET claimed_until = NULL WHERE id = ?', [item.id]).then(() => undefined);
     const wording = kind === 'first' ? dispatch.wording : (dispatch.followUpWording ?? dispatch.wording);
+    let stopped: string | null = null;
     const result = await driver
       .prepare({
         slug,
@@ -309,9 +328,18 @@ export function createDispatchEngine(deps: DispatchDeps) {
         thread: item.thread ?? undefined,
         expireDays: deps.expireDays,
       })
-      .catch((): DriverResult => ({ ok: false, reason: 'unavailable' }));
+      .catch((error): DriverResult => {
+        if (error instanceof StoppedError) stopped = error.message;
+        return { ok: false, reason: 'unavailable' };
+      });
+    await waitFor(item, stopped);
     if (!result.ok) {
       await release();
+      if (stopped !== null) {
+        // Not a failed attempt: what must be read first could not be read just now.
+        await store.run('UPDATE dispatch_items SET attempts = attempts - 1 WHERE id = ?', [item.id]);
+        return 'waiting';
+      }
       if (result.reason === 'refused') {
         await skip(item, 'driver_refused', ref);
         return 'skipped';
@@ -330,7 +358,8 @@ export function createDispatchEngine(deps: DispatchDeps) {
         ...(kind === 'first'
           ? { state: 'drafted' as const, draftedAt: at }
           : { followUpsMade: item.followUpsMade + 1 }),
-        thread: result.thread,
+        // A mail that Cardea keeps has no thread yet; it gets one when it is written or sent.
+        thread: result.thread === '' ? item.thread : result.thread,
         replyId: result.replyId,
         autonomy: allowed.mode,
         send: allowed.send,
@@ -340,12 +369,13 @@ export function createDispatchEngine(deps: DispatchDeps) {
     );
     await release();
     // The thread is Cardea's from the first message on: the replies are answered by this receptionist.
-    await setThreadOwner(store, {
-      connection: dispatch.connection,
-      thread: result.thread,
-      owner: 'cardea',
-      by: 'dispatch',
-    });
+    if (result.thread !== '')
+      await setThreadOwner(store, {
+        connection: dispatch.connection,
+        thread: result.thread,
+        owner: 'cardea',
+        by: 'dispatch',
+      });
     const prepared = await reload(item);
     await recordOutcomeRow(store, {
       item: prepared,
@@ -362,31 +392,72 @@ export function createDispatchEngine(deps: DispatchDeps) {
   async function dialOne(item: ItemRow): Promise<'waiting' | 'sent' | 'skipped'> {
     const { phone, responding } = await deps.connections();
     const at = now();
-    const claimed = await store.transaction(async (tx) => {
-      const current = await getItem(tx, item.id);
-      if (
-        current?.state !== 'queued' ||
-        current.attempts !== 0 ||
-        (await getDispatch(tx, item.dispatchId))?.cancelledAt !== null
-      )
+    /** Whether this call may be placed now; with `claim` it is marked as placed, once and for all. */
+    const ready = (claim: boolean) =>
+      store.transaction(async (tx) => {
+        const current = await getItem(tx, item.id);
+        if (
+          current?.state !== 'queued' ||
+          current.attempts !== 0 ||
+          (await getDispatch(tx, item.dispatchId))?.cancelledAt !== null
+        )
+          return 'waiting';
+        const why =
+          (await refusal(item, tx)) ?? (!responding ? 'not_responding' : !phone ? 'no_connection' : undefined);
+        if (why) {
+          await updateItem(tx, item.id, { state: 'skipped', skipReason: why }, at);
+          await recordOutcomeRow(tx, { item, kind: 'skipped', messageRef: 'first', detail: why, at });
+          return 'skipped';
+        }
+        if (!deps.dial) return 'waiting';
+        if (claim) await updateItem(tx, item.id, { state: 'sent', attempts: 1 }, at);
+        return 'claimed';
+      });
+    const may = await ready(false);
+    if (may !== 'claimed') return may;
+    const { dial } = deps;
+    if (!dial || !phone) throw new Error('Missing call driver or line');
+    const given = await getDispatch(store, item.dispatchId);
+    if (!given) return 'waiting';
+    let asked = false;
+    let taken = 'waiting' as Awaited<ReturnType<typeof ready>>;
+    let thread: string | undefined;
+    try {
+      thread = await gate.send(
+        {
+          purpose: 'call',
+          channelId: DEFAULT_CONNECTION.call,
+          thread: '',
+          text: CALL_TEXT,
+          to: { phones: [item.address] },
+          // Decided when the list was given: whoever wrote or called since is not called on top of it.
+          seenAt: given.createdAt,
+        },
+        async (permit) => {
+          asked = true;
+          taken = await ready(true);
+          if (taken !== 'claimed') throw new NotSentError('Not called: the list changed meanwhile.');
+          return dial(slug, phone, item.address, permit);
+        },
+      );
+    } catch (error) {
+      if (asked && taken !== 'claimed') return taken as 'waiting' | 'skipped';
+      if (!asked) {
+        // Nobody was called: the person stays in the list, with the reason.
+        await waitFor(item, error instanceof Error ? error.message : 'Not called.');
         return 'waiting';
-      const why = (await refusal(item, tx)) ?? (!responding ? 'not_responding' : !phone ? 'no_connection' : undefined);
-      if (why) {
-        await updateItem(tx, item.id, { state: 'skipped', skipReason: why }, at);
-        await recordOutcomeRow(tx, { item, kind: 'skipped', messageRef: 'first', detail: why, at });
-        return 'skipped';
       }
-      if (!deps.dial) return 'waiting';
-      await updateItem(tx, item.id, { state: 'sent', attempts: 1 }, at);
-      return 'claimed';
-    });
-    if (claimed !== 'claimed') return claimed;
-    if (!deps.dial || !phone) throw new Error('Missing call driver or line');
-    const thread = await deps.dial(slug, phone, item.address).catch(() => undefined);
+      if (error instanceof StoppedError) {
+        await updateItem(store, item.id, { state: 'queued', attempts: 0 }, now());
+        await waitFor(item, error.message);
+        return 'waiting';
+      }
+    }
     if (!thread) {
       await skip(item, 'driver_refused');
       return 'skipped';
     }
+    await waitFor(item, null);
     await updateItem(store, item.id, { thread, sentAt: at.toISOString() }, now());
     const sent = await reload(item);
     await outcome(sent, 'dispatched');

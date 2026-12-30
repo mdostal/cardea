@@ -282,6 +282,34 @@ describe('call notes (s7-call-notes)', () => {
     );
   });
 
+  it('PANT-4313 a line goes or comes while the model writes: those notes are not kept, and are made again', async () => {
+    const t = await rig();
+    await t.record('call-1');
+    const model = fakeLlm(ANSWER);
+    const told: string[] = [];
+    const signal = new AbortController().signal;
+    const round = (meanwhile: () => Promise<unknown>) =>
+      writeWaitingNotes(t.store, {
+        signal,
+        written: (id) => told.push(id),
+        model: async () => {
+          await meanwhile();
+          return model;
+        },
+      });
+    await round(() => t.store.run('delete from call_turns where idx = (select min(idx) from call_turns)'));
+    expect(await t.store.get('select state, result, failures from call_notes')).toEqual({
+      state: 'waiting',
+      result: null,
+      failures: 0,
+    });
+    expect(await t.store.all('select idx from call_action_items')).toEqual([]);
+    expect(told).toEqual([]);
+    await round(async () => {});
+    expect(await t.read('call-1')).toMatchObject({ state: 'written' });
+    expect(told).toEqual(['call-1']);
+  });
+
   it('S7.23 retention past the transcript period removes the notes and their items', async () => {
     const t = await rig();
     await t.record('call-1');

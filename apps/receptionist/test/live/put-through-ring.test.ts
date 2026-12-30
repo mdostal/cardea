@@ -31,7 +31,7 @@ async function asked(ring?: string) {
   p.h.script([
     {
       say: 'I will put you through.',
-      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
       action: { type: 'forward', targetId: 'operator' },
     },
   ]);
@@ -41,7 +41,7 @@ async function asked(ring?: string) {
   await until(async () => (await p.live()).length === 1);
   const id = (await p.live())[0]?.session_id ?? '';
   const at = Date.now();
-  relay.say('I am Riley Sample from Example Publishing, it is about a book design project. Please put me through.');
+  relay.say('I am Riley Sample from Example Publishing, it is about the book design proofs. Please put me through.');
   const handovers = () =>
     pushes.sent.map((push) => pushes.decrypt(push) as { kind: string }).filter((push) => push.kind === 'handover');
   const states = async () =>

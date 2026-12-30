@@ -1,0 +1,32 @@
+id: s46-gmail
+epic: cardea-s46-read-first
+title: "Gmail read by address, and the checked text is what leaves"
+status: done
+ticket: PANT-4341
+complexity: medium
+methodology: bdd
+depends_on: ["s46-gate"]
+description: "Read all mail with a person, also what the operator wrote by hand, and send the bytes that were checked."
+acceptance_criteria:
+- "Given the operator wrote to the person by hand in another thread and has no answer, then a new message is stopped and shows that mail."
+- "Given the draft is changed in the mailbox while it is being checked, then what was checked leaves or nothing does."
+- "Given a mail with several recipients, then each is checked and one stopped stops it."
+- "Given Gmail does not answer within 10 seconds, then nothing leaves on any channel for a person who has mail here, and Gmail is named."
+- "Given an address was not searched, then the draft does not claim that all mail was read."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/mailboxes.test.ts
+- apps/receptionist/test/adapters/channel/gmail/search.test.ts
+- apps/receptionist/test/adapters/channel/gmail/trust.test.ts
+- apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/outgoing/record.test.ts
+- apps/receptionist/test/contracts/mail-address.test.ts
+- apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts
+- apps/receptionist/test/adapters/channel/gmail/kept.test.ts
+- apps/receptionist/test/lifecycle/backup.test.ts
+- apps/receptionist/test/replies/human-review-elsewhere.test.ts
+- apps/receptionist/test/replies/naming-yes.test.ts

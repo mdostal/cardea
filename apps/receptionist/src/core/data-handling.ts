@@ -2,18 +2,18 @@
 // (m5-forget-export-retention), over the same adapters its conversations use, and runs the sweep while
 // the service runs: once at start and then every day.
 import type { AdapterDescriptor, MemoryCapability, Registry } from '@cardea/conversation';
-import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { countForErase, type DataScope, erasePerson } from '../data-handling/erase.js';
 import { exportKnowledge } from '../data-handling/export.js';
+import { eraseUnfinished } from '../data-handling/pending.js';
 import type { ErasersByChannel } from '../data-handling/recordings.js';
 import { sweep } from '../data-handling/retention.js';
 import { type DataHandlingAccess, DataHandlingRefusal } from '../data-handling/types.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import { countPastMeetings } from '../meetings/store.js';
-import { storedRecorder } from '../phone/stored.js';
+import { storedRecorders } from '../phone/recorders.js';
 import { meetingsOf, retentionOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -62,8 +62,7 @@ export async function openDataHandling(
       usesOwn && selected !== undefined
         ? (selected.instance as MemoryCapability)
         : ((await descriptor.create(own, descriptor.settingsSchema.parse({}))) as MemoryCapability);
-    const recorder =
-      deps.erasers === undefined ? await storedRecorder({ slug, runtime, registry: deps.registry }) : undefined;
+    const erasers = deps.erasers ?? (await storedRecorders({ home, slug, runtime, registry: deps.registry }));
     const scope: DataScope = {
       db,
       receptionistId: row.id,
@@ -72,7 +71,7 @@ export async function openDataHandling(
       memory: usesOwn ? builtin : (selected.instance as MemoryCapability),
       ownGraph: usesOwn,
       salt: await ensureContactSalt(db),
-      erasers: deps.erasers ?? ((channelId) => (channelId === PHONE_TWILIO_ID ? recorder : undefined)),
+      erasers,
       now: deps.now ?? (() => new Date()),
     };
     const stores = [
@@ -81,7 +80,7 @@ export async function openDataHandling(
     ];
     return {
       count: async (person) => ({ ...(await countForErase(scope, person)), adapter: scope.adapterId }),
-      forget: (person, by) => erasePerson(scope, person, by),
+      forget: (person, by, approvalId) => erasePerson(scope, person, by, approvalId),
       exportKnowledge: (input) => exportKnowledge(home, scope, stores, input),
       async retention(opts, by) {
         const { document } = await readSettings(db);
@@ -109,14 +108,17 @@ export async function openDataHandling(
 }
 
 /**
- * True when a receptionist's stored settings set a retention period, or it has a meeting past
- * `meetings.keep_days`. Throws when its file cannot be read.
+ * True when a receptionist's stored settings set a retention period, it has a meeting past
+ * `meetings.keep_days`, or an erase that stopped half way is still to be finished. Throws when its file cannot be read.
  */
 export function hasSomethingToExpire(home: HomePath, slug: Slug, now: Date = new Date()): Promise<boolean> {
   return readReceptionistFile(home, slug, async (store) => {
     const { document } = await readSettings(store);
     if (Object.values(retentionOf(document)).some((days) => days !== null)) return true;
-    const cutoff = new Date(now.getTime() - meetingsOf(document).keep_days * DAY_MS);
+    if (await eraseUnfinished(store)) return true;
+    const { keep_days } = meetingsOf(document);
+    if (keep_days === null) return false;
+    const cutoff = new Date(now.getTime() - keep_days * DAY_MS);
     return (await countPastMeetings(store, cutoff.toISOString())) > 0;
   });
 }

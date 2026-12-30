@@ -22,6 +22,7 @@ import type { MeetingChatServices } from '../core/meetings-chat.js';
 import type { MeetingFallbackServices } from '../core/meetings-fallback.js';
 import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { OwnModel } from '../core/own-model.js';
+import type { RecordingWords } from '../core/recording-words.js';
 import type { TrySessions } from '../core/stored-try.js';
 import type { Thinking } from '../core/thinking.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -33,14 +34,20 @@ import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
 import type { SyncFailure } from '../meetings/sync-state.js';
+import type { TranscriptStatus } from '../meetings/transcripts/status.js';
+import type { Objection, StoredTry } from '../meetings/way-claims.js';
+import type { WayIn } from '../meetings/way-in.js';
 import type { HandWay } from '../meetings/ways.js';
+import type { ServiceWays } from '../meetings/ways-list.js';
 import type { OperatorAddressService } from '../operator-address/service.js';
 import type { OperatorCalls } from '../operator-call/service.js';
+import type { AskedTarget } from '../phone/forward-plan.js';
 import type { NumberLook, NumberSearch } from '../phone/look.js';
 import type { PhoneSetup, PhoneSetupOutcome } from '../phone/setup.js';
 import type { PhoneAgentServices } from '../phone-agent/services.js';
 import type { PublicAddressService } from '../public-address/service.js';
 import type { PlayOptions, RecordingPlay } from '../recording/playback.js';
+import type { ForwardTarget } from '../screening/config.js';
 import type { ImproveBy, ImproveStore } from '../settings/improve-store.js';
 import type { SetupChats } from '../setup-chat/service.js';
 import type { RestateResult } from '../share/restate.js';
@@ -50,7 +57,6 @@ import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 import type { UpdateServices } from '../update/services.js';
 import type { WhereServices } from '../where/services.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
-
 import type { OperationScope } from './scopes.js';
 
 /** The running service's side of a removal; both refuse a receptionist the registry does not show as `removing`. */
@@ -445,6 +451,30 @@ export type AnswerRulesShowResult =
     }
   | { ok: false; reason: string };
 
+/** The settings half of the `settings.forward` operations (PANT-3738, D152). */
+export interface ForwardTargetSettings {
+  /** The phones callers are put through to, in the order they are tried, with their numbers. */
+  showForwardTargets(
+    home: HomePath,
+    slug: Slug,
+  ): Promise<{ ok: true; targets: readonly ForwardTarget[] } | { ok: false; reason: string }>;
+  /** Replaces the list; only a person does. The audit row holds no number. */
+  setForwardTargets(
+    home: HomePath,
+    input: { slug: Slug; targets: readonly AskedTarget[] },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
+/** The settings half of `receptionist.answers_for` (PANT-4260). */
+export interface AnswersForSettings {
+  /**
+   * Changes the company or person one receptionist answers for: its registry row, its own file and the name its
+   * lines are said with. Lines somebody wrote stay as they are. The audit row holds no name.
+   */
+  setAnswersFor(home: HomePath, input: { slug: Slug; brand: string }, by: ChangeBy): Promise<SettingsChangeResult>;
+}
+
 /** The settings half of the `settings.rules` operations (memory and rules plan 4.12). */
 export interface AnswerRuleSettings {
   showAnswerRules(home: HomePath, slug: Slug): Promise<AnswerRulesShowResult>;
@@ -495,7 +525,12 @@ export interface RecordingAccess extends RecordingStopAccess {
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices extends AdapterServices, SettingsServices, AnswerRuleSettings {
+export interface OperationServices
+  extends AdapterServices,
+    SettingsServices,
+    Partial<ForwardTargetSettings>,
+    Partial<AnswersForSettings>,
+    AnswerRuleSettings {
   /** The operator's own calendars and their coming meetings (PANT-3758); absent in a process built without them. */
   yourCalendars?: import('../core/your-calendars.js').YourCalendars;
   /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */
@@ -657,6 +692,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   ownModel?(home: HomePath, slug: Slug): Promise<OwnModel | undefined>;
   /** The quick model, the deep thinker behind it and what they cost (PANT-3537). Absent in a stub. */
   thinking?(home: HomePath, slug: Slug): Promise<Thinking>;
+  /** What callers hear first on a recorded call, in the stored wording or another one (PANT-4294). Absent in a stub. */
+  recordingWords?(home: HomePath, slug: Slug, wording?: string): Promise<RecordingWords>;
   /**
    * The lessons one receptionist could share for "improve for others" (s23-setting-and-approval), skipping the
    * versions and calls in `skip`. Absent in the running process, where `share.prepare` restates with `callJudge`;
@@ -785,6 +822,7 @@ export interface RepliesServices {
     slug: Slug,
     id: string,
     text?: string,
+    how?: import('../replies/store.js').SendHow,
   ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
   drop(
     home: HomePath,
@@ -1037,6 +1075,15 @@ export interface YourCalendarSettings {
     input: { slug: Slug; calendars: readonly string[] },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
+  /**
+   * In which of them notes are taken, and how many meetings a day it may join (PANT-4248). One more calendar, or a
+   * higher number, needs a person. The audit rows hold counts and no calendar.
+   */
+  setNotesCalendars(
+    home: HomePath,
+    input: { slug: Slug; calendars: readonly string[]; perDay?: number },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
 }
 
 /** What a meeting operation did, or why not in fixed text: no link, number, title or address. */
@@ -1060,6 +1107,19 @@ export type MeetingCompanionResult = ({ ok: true; changed: boolean } & MeetingCo
 
 /** The switch of one meeting (`meetings.companion.status`), or why there is none, in fixed text. */
 export type MeetingCompanionStatusResult = ({ ok: true } & MeetingCompanionView) | Refused;
+
+/** A choice of how it is in a meeting (PANT-4301): `unset` follows what comes after it again. */
+export interface MeetingStanceChange {
+  owner: import('../meetings/stance-choice.js').StanceOwner;
+  stance?: import('../meetings/behaviour/stance.js').StanceSetting | 'unset';
+  answersToName?: 'on' | 'off' | 'unset';
+}
+
+/** How it is in a meeting, and who chose it; `id` is the meeting asked for. */
+export type MeetingStanceView = import('../meetings/stance-choice.js').EffectiveStance & { id?: string };
+
+/** The choice that holds after `meetings.stance`, or why it was not made, in fixed text. */
+export type MeetingStanceResult = { ok: true; view: MeetingStanceView; changed: boolean } | Refused;
 
 /** One meeting's own cover setting as it is asked for (s19): `unset` follows the role again. */
 export interface MeetingCoverChange {
@@ -1151,6 +1211,8 @@ export interface HandJoin {
   intake?: string;
   /** Just take notes there, whatever the receptionist's own stance (s29-just-take-notes). */
   notes?: boolean;
+  /** It may take the last call the phone account holds (PANT-4256). */
+  lastCall?: boolean;
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;
@@ -1172,8 +1234,47 @@ export interface MeetingsServices {
     home: HomePath,
     slug: Slug,
     id: string,
-  ): Promise<{ meeting: StoredMeeting; history: MeetingStateEntry[]; target: MeetingTarget | undefined } | undefined>;
-  approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  ): Promise<
+    | {
+        meeting: StoredMeeting;
+        history: MeetingStateEntry[];
+        target: MeetingTarget | undefined;
+        /** The operator let it take the last call of the phone account (PANT-4256). */
+        lastCall: boolean;
+        /** What came of each way in, in order (PANT-4311); absent in a stub. */
+        tries?: readonly StoredTry[];
+        /** A person's no to this meeting, which ends every way for good. */
+        objection?: Objection;
+      }
+    | undefined
+  >;
+  /** The order of the ways into the meetings of each service (PANT-4311); absent in a stub. */
+  ways?(home: HomePath, slug: Slug): Promise<ServiceWays[]>;
+  /** The transcript a meeting service made itself (PANT-4312); undefined for no such meeting. Absent in a stub. */
+  transcript?: {
+    status(home: HomePath, slug: Slug, id: string): Promise<TranscriptStatus | undefined>;
+    /** Has it looked for now. */
+    lookFor(
+      home: HomePath,
+      slug: Slug,
+      id: string,
+      by: ChangeBy,
+    ): Promise<{ ok: true; status: TranscriptStatus } | { ok: false; reason: string } | undefined>;
+    /** Whether the service can be asked to write one of this meeting by itself (PANT-4313). */
+    canSwitch(home: HomePath, slug: Slug, id: string): Promise<boolean>;
+    switchOn(
+      home: HomePath,
+      slug: Slug,
+      change: { id: string; on: boolean },
+      by: ChangeBy,
+    ): Promise<{ ok: true; says: string } | { ok: false; reason: string } | undefined>;
+  };
+  /** The way into each of these meetings that is ahead or on (PANT-4299); absent in a stub. */
+  waysIn?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlyMap<string, WayIn>>;
+  /** Which of these meetings can still be given the last call of the phone account; absent in a stub. */
+  canTakeLastCall?(home: HomePath, slug: Slug, meetings: readonly StoredMeeting[]): Promise<ReadonlySet<string>>;
+  /** `lastCall`: also lets it take the last call of the phone account, a meeting that is already planned too. */
+  approve(home: HomePath, slug: Slug, id: string, by: ChangeBy, lastCall?: boolean): Promise<MeetingActionResult>;
   decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
   join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   tool?(
@@ -1214,6 +1315,14 @@ export interface MeetingsServices {
   ): Promise<MeetingCompanionResult>;
   /** Whether the internal assistant sits in on one meeting, and where that comes from (s18-sit-in). */
   companionStatus(home: HomePath, slug: Slug, meeting: { id: string }): Promise<MeetingCompanionStatusResult>;
+  /** Chooses how it is in one meeting, or in the meetings of one of the operator's calendars (PANT-4301). */
+  stance(home: HomePath, slug: Slug, change: MeetingStanceChange, by: ChangeBy): Promise<MeetingStanceResult>;
+  /** How it is in a meeting, a calendar's meetings or any other, and who chose that. */
+  stanceStatus(
+    home: HomePath,
+    slug: Slug,
+    owner?: import('../meetings/stance-choice.js').StanceOwner,
+  ): Promise<{ ok: true; view: MeetingStanceView } | Refused>;
   /** Gives one meeting its own cover mode or N, or puts it back on the role's (s19). */
   cover(home: HomePath, slug: Slug, change: MeetingCoverChange, by: ChangeBy): Promise<MeetingCoverResult>;
   /** The cover mode and N of a role, or of one of its meetings, and where each comes from (s19). */

@@ -17,6 +17,7 @@ const SETTINGS: Record<string, string | number | boolean> = {
   'house_rules.never_through': '+15550100111',
   'house_rules.urgent_signs': 'system down; outage',
   'house_rules.urgent_hours': '08:00-20:00',
+  'house_rules.questions_first_project': 2,
   'sellers.standing_offer': 'Send a one-pager to the address on the site.',
   'house_rules.ask_one_pager': true,
   'house_rules.one_pager_auto_send': false,

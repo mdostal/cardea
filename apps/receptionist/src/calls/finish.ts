@@ -14,9 +14,15 @@
 //   message-only receptionist takes every caller's message, fit or not, so the
 //   message says nothing about fit: PANT-2675);
 // - engine `end` is `ended`, why the guard reason when there is one;
+// - a call that ended because something of ours broke is `ended` why `our_failure`, whatever the engine had
+//   decided (PANT-4160);
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`;
 // - a conversation in which nobody said a word (a meeting with only the bridge's prompts in it) is
 //   `ended`, why the limit that ended it, and leaves no message;
+// - a phone caller who was not put through leaves one record, whoever ended the call and why (PANT-4295): `leftBehind`
+//   puts their own words beside the message, or writes one from them when none was taken. The call is then
+//   `message_taken`. One that broke on our side, that the operator ended, that booked a time or that was a seller's
+//   keeps its `ended` and has the message beside it, so there is one alert at most. A call without words has none;
 // - an operator's end (ui-takeover-ops) is `ended` why `operator_ended`, whatever the engine had
 //   decided; an operator's forward maps like the model's and says `by: operator`.
 import {
@@ -30,8 +36,8 @@ import type { CallMemoryNote, CallOutcome, EndHow, HeardKind, MessageRecord, Out
 import { type HeardOut, hearOutIntake } from './hear-out-intake.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { rememberCall } from './memory-writer.js';
-import { buildMessageRecord, type MessageFields } from './message.js';
-import { type SummaryDeps, summarise, withFollowUps } from './summary.js';
+import { buildMessageRecord, type MessageFields, withoutNoNumber } from './message.js';
+import { type SummaryDeps, summarise, templateSummary, withFollowUps, withNote } from './summary.js';
 
 export interface FinishDeps {
   summary: SummaryDeps;
@@ -47,6 +53,33 @@ export interface FinishDeps {
   now: () => string;
   /** No forward target is configured: a message is all the receptionist can take, so it is never `no_fit`. */
   messageOnly?: boolean;
+  /** The message with what code knows of it: the number the caller said they call from (PANT-4152). */
+  completeMessage?: (message: MessageFields) => MessageFields;
+  /**
+   * What a caller leaves the operator (PANT-4295): `message`, when one was taken, with their own words and the way back
+   * beside it. Undefined when they said nothing, or an operator had them.
+   */
+  leftBehind?: (
+    state: { readonly history: readonly HistoryMessage[]; readonly facts?: Readonly<Record<string, string>> },
+    how: EndHow,
+    message: MessageFields | undefined,
+  ) => MessageFields | undefined;
+  /**
+   * The message with a way back, asked after the summary is written: the number of the line goes to no model (D157).
+   * `lineNumber`: it is the one the call came from and not one they said, so it goes into no event either.
+   */
+  withWayBack?: (message: MessageFields) => { message: MessageFields; lineNumber: boolean };
+  /** After an untaken put-through they chose or moved a time instead: that settled the call. */
+  bookedAfter?: () => boolean;
+  /** The record is kept without an alert: a seller, who was turned down or is filed. */
+  noAlert?: () => boolean;
+  /** Told when an operator takes the conversation, and when they let go of it: what was said until then reached them. */
+  heldByOperator?: (held: boolean) => void;
+  /**
+   * What the record of a put-through nobody took starts with: who it was, what about, what they answered (PANT-4292).
+   * Their words, so untrusted like the summary it goes into.
+   */
+  notTaken?: (history: readonly HistoryMessage[]) => string;
   /** Why the engine's own end ended the call, when a limit outside the model decided it (a seller kept: `pitch_kept`). */
   endedWhy?: () => 'pitch_kept' | undefined;
   /**
@@ -64,7 +97,7 @@ export interface FinishingConversation {
   readonly sessionId: string;
   readonly contact: ContactRef;
   outcome(): ConversationOutcome | undefined;
-  state(): { readonly history: readonly HistoryMessage[] };
+  state(): { readonly history: readonly HistoryMessage[]; readonly facts?: Readonly<Record<string, string>> };
   /** A message the channel took after a forward failed; undefined when it took none. */
   messageAfterForward?(): MessageFields | undefined;
   /**
@@ -120,6 +153,8 @@ export function mapCallOutcome(
   messageOnly = false,
 ): { outcome: CallOutcome; message?: MessageFields } {
   if (how.by === 'operator_ended') return { outcome: { kind: 'ended', why: 'operator_ended' } };
+  // What the engine decided is not why the call ended; the caller got nobody, and is one to ring back.
+  if (how.by === 'our_failure') return { outcome: { kind: 'ended', why: 'our_failure' } };
   if (how.by === 'engine' && how.nobodySpoke === true) {
     return { outcome: { kind: 'ended', why: engine?.verdict?.reason ?? 'completed' } };
   }
@@ -152,6 +187,38 @@ export function mapCallOutcome(
   return { outcome: { kind: 'ended', why: endedWhy } };
 }
 
+/** Ends that settled what the caller came for: a time they chose or moved is the operator's to see as a booking. */
+export const BOOKED: ReadonlySet<string | undefined> = new Set(['select', 'booking_reschedule']);
+
+/** `mapped`, with what the caller left beside it or in place of nothing (PANT-4295). */
+function withLeftBehind(
+  deps: FinishDeps,
+  conversation: FinishingConversation,
+  how: EndHow,
+  mapped: ReturnType<typeof mapCallOutcome>,
+): ReturnType<typeof mapCallOutcome> {
+  const { outcome } = mapped;
+  if (deps.leftBehind === undefined || outcome.kind === 'forwarded') return mapped;
+  if (how.by === 'engine' && how.nobodySpoke === true) return mapped;
+  const engine = conversation.outcome();
+  const taken = Object.keys(mapped.message ?? {}).length > 0 ? mapped.message : undefined;
+  const message = deps.leftBehind(conversation.state(), how, taken) ?? taken;
+  if (outcome.kind === 'message_taken') {
+    if (message !== undefined) return { outcome, message };
+    const why = outcome.why === 'forward_failed' ? 'completed' : (engine?.verdict?.reason ?? 'completed');
+    return { outcome: { kind: 'ended', why } };
+  }
+  if (message === undefined) return mapped;
+  const booked = how.by === 'forward_result' ? deps.bookedAfter?.() : BOOKED.has(engine?.action.type);
+  if (booked || how.by === 'our_failure' || how.by === 'operator_ended' || deps.noAlert?.())
+    return { outcome, message };
+  const why =
+    how.by === 'forward_result' || engine?.action.type === 'forward'
+      ? 'forward_failed'
+      : takeMessageWhy(engine?.cause ?? 'caller_ended', deps.messageOnly === true);
+  return { outcome: { kind: 'message_taken', messageId: PENDING_ID, why }, message };
+}
+
 /**
  * Maps the end to one `CallOutcome`, then writes once: the summary, the
  * message record when one was taken, the contact's memory, and one
@@ -162,15 +229,15 @@ export async function finishCall(
   conversation: FinishingConversation,
   how: EndHow,
 ): Promise<CallOutcome> {
-  const mapped = mapCallOutcome(
-    conversation.outcome(),
+  const mapped = withLeftBehind(
+    deps,
+    conversation,
     how,
-    conversation.messageAfterForward?.(),
-    deps.messageOnly === true,
+    mapCallOutcome(conversation.outcome(), how, conversation.messageAfterForward?.(), deps.messageOnly === true),
   );
   const endedAt = deps.now();
   const followUps = conversation.thoughts ? await followUpsOf(conversation) : [];
-  const summary =
+  const written =
     (await deps.recordSummary?.(deps.summary, endedAt)) ??
     withFollowUps(
       await summarise(deps.summary, {
@@ -179,21 +246,34 @@ export async function finishCall(
       }),
       followUps,
     );
+  // Nobody took the call: what the operator needs to ring back comes first, whatever a model wrote.
+  const notTaken =
+    how.by === 'forward_result' && how.result.reached === 'no'
+      ? deps.notTaken?.(conversation.state().history)
+      : undefined;
+  let summary = notTaken === undefined ? written : withNote(notTaken, written);
 
   let outcome = mapped.outcome;
-  const endedWhy = how.by !== 'operator_ended' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;
+  const endedWhy =
+    how.by !== 'operator_ended' && how.by !== 'our_failure' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;
   if (endedWhy !== undefined && conversation.outcome()?.action?.type === 'end')
     outcome = { kind: 'ended', why: endedWhy };
   let message: MessageRecord | undefined;
-  if (outcome.kind === 'message_taken') {
+  let lineNumber = false;
+  if (outcome.kind === 'message_taken' || mapped.message !== undefined) {
+    let taken = mapped.message === undefined ? undefined : (deps.completeMessage?.(mapped.message) ?? mapped.message);
+    if (taken !== undefined && deps.withWayBack !== undefined)
+      ({ message: taken, lineNumber } = deps.withWayBack(taken));
+    if ((taken?.callbackNumber?.match(/\d/g)?.length ?? 0) >= 7)
+      summary = withoutNoNumber(summary) || templateSummary(undefined);
     message = buildMessageRecord({
       id: deps.newMessageId(),
       contactId: conversation.contact.contactId,
-      fields: mapped.message,
+      fields: taken,
       summary,
       createdAt: endedAt,
     });
-    outcome = { ...outcome, messageId: message.id };
+    if (outcome.kind === 'message_taken') outcome = { ...outcome, messageId: message.id };
   }
 
   const memory: CallMemoryNote | undefined = deps.memory
@@ -216,6 +296,7 @@ export async function finishCall(
     callerAssurance: conversation.contact.assurance,
     outcome,
     ...(message ? { message } : {}),
+    ...(lineNumber ? { lineNumber } : {}),
     summary,
     ...(memory ? { memory } : {}),
   });

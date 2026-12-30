@@ -26,7 +26,7 @@ describe('a model that has to be loaded', () => {
     const call = await phone.carrier.call();
     const relay = await call.connect();
     await sayAll(relay, ['Hello, this is Riley Sample.']);
-    expect(relay.texts().at(-1)?.token).toBe('Thank you, Riley.');
+    expect(relay.texts().at(-1)?.token).toBe('Thank you, Riley. What is the call about?');
     expect(signals).toHaveLength(2);
     await call.hangUp();
 
@@ -44,7 +44,7 @@ describe('a model that has to be loaded', () => {
     const call = await phone.carrier.call();
     const relay = await call.connect();
     await sayAll(relay, ['Hello, this is Riley Sample.']);
-    expect(relay.texts().at(-1)?.token).toBe('Thank you, Riley.');
+    expect(relay.texts().at(-1)?.token).toBe('Thank you, Riley. What is the call about?');
     expect(phone.h.printed()).toContain('the model could not be loaded ahead of the first call');
     expect(phone.h.printed()).toContain('the model could not be loaded ahead of a conversation');
     await call.hangUp();

@@ -3,6 +3,7 @@
 // It exposes `createChatSdkChannel` which builds `MessageChannelParts` (and optional webhook
 // `routeHandlers`) from a platform name, settings and secrets, and maps SDK/platform events to
 // Cardea's `InboundEvent`.
+
 import type { ChannelIdentity } from '../../../contracts/contact.js';
 import type {
   InboundEvent,
@@ -12,9 +13,10 @@ import type {
   PublicResponse,
   RouteHandlers,
 } from '../../../contracts/index.js';
+import { handOver } from '../../../outgoing/permit.js';
 import { verifySlackSignature } from '../slack/signature.js';
 import { createDiscordBoundaryChannel } from './discord.js';
-import { sanitizeError } from './redact.js';
+import { deliveryError, sanitizeError } from './redact.js';
 import { createSlackConnection } from './slack-connection.js';
 import { createTelegramBoundaryChannel } from './telegram.js';
 import type {
@@ -285,12 +287,13 @@ function createSlackBoundaryChannel(options: SlackChatSdkConfig): ChatSdkChannel
       }
     },
 
-    async deliver(to, text) {
+    async deliver(to, text, permit) {
+      await handOver(permit, { thread: to.id, text });
       try {
         const { ts } = await transport.postMessage(to.id, text);
         return { messageRef: ts };
       } catch (err) {
-        throw sanitizeError(err, secretList);
+        throw deliveryError(err, secretList);
       }
     },
 

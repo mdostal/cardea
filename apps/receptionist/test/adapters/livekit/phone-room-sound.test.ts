@@ -12,7 +12,7 @@ import { call } from './phone-fixture.js';
 
 async function connected(choice: 'office' | 'none') {
   const home = mkdtempSync(join(tmpdir(), 'phone-bed-')) as HomePath;
-  const open = () => openRoomSound(home, { ...ROOM_SOUND_DEFAULTS, choice, level_dbfs: -30 }, 8000, () => 0)?.mixer;
+  const open = () => openRoomSound(home, { ...ROOM_SOUND_DEFAULTS, choice, level_dbfs: -46 }, 8000, () => 0)?.mixer;
   const mixer = open();
   const reference = open();
   rmSync(home, { recursive: true, force: true });
@@ -33,7 +33,7 @@ async function connected(choice: 'office' | 'none') {
 const encode = (pcm: Int16Array) => Buffer.from(pcm.map(linearToMulaw));
 const peaks = Int16Array.from({ length: 160 }, (_, i) => (i % 2 ? -32768 : 32767));
 
-it('preserves both full-scale peaks and plays office at -30 dBFS in silence', async () => {
+it('preserves both full-scale peaks and plays office at -46 dBFS in silence', async () => {
   const c = await connected('office');
   c.agent(peaks);
   expect(c.audio()).toEqual(encode(peaks));
@@ -41,7 +41,7 @@ it('preserves both full-scale peaks and plays office at -30 dBFS in silence', as
   for (let i = 0; i < 275; i++) c.agent(quiet);
   const bed = Int16Array.from(c.audio().subarray(160), mulawToLinear);
   expect(bed.length).toBe(44000);
-  expect(rmsDbfs(bed)).toBeCloseTo(-30, 0);
+  expect(rmsDbfs(bed)).toBeCloseTo(-46, 0);
   c.relay.socket.close(1000);
   expect(c.mixer?.stopped).toBe(true);
   c.agent(peaks);

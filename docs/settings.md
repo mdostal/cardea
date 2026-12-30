@@ -6,6 +6,12 @@ A **protected** change widens what the receptionist does on its own, so only a p
 
 Most keys are described with the feature they belong to: the meeting keys in [meetings.md](meetings.md#settings), booking in [booking.md](booking.md), recording in [recording.md](recording.md). This page lists the keys of newer features as they land.
 
+## Human Review before sending
+
+`human_review.reply` and `human_review.new_message` (both `false` by default) send what Cardea would write in your name to [Human Review](https://github.com/mdostal/human-review) for your approval first (PANT-3807). `reply` covers answers to someone who wrote in; `new_message` covers messages Cardea starts itself (a dispatch). Choose the `send_approvals` adapter `send_approvals.human_review` with its address and token; turning a kind on with no adapter files nothing and sends nothing. With `reply` on, every channel Cardea sends itself holds its replies whatever `replies.hold` says, so none goes out before you approve it; channels where you send by hand (IMAP, LinkedIn paste, the DM bridge) are left as `replies.hold` says. An approval covers the text, the recipients and the subject; an edit to any of them, an attachment, or a new message in the conversation means it is asked again or not sent.
+
+With a kind on, a held reply is filed with its exact text, recipient and conversation (none for a new message). It goes out only after Human Review approves that exact text, and only once: an edit asks again, and a message that arrives in the conversation before it goes out voids the approval. Approving the held reply in Cardea itself does not send it. The reason in the request also says which messages of yours to this person have no answer yet, on any channel, and what could not be read; the approval counts for exactly those. If something else goes out or comes in before it is sent, the reply stays, the request is reported as failed, and a new one is filed. If Human Review cannot be reached nothing is sent and you get a notice; the reply is filed when it is back. What happened (sent, failed or unknown) goes back to Human Review and shows on the reply. Direct messages, LinkedIn and IMAP mailboxes are not gated. Turning a kind off is protected.
+
 ## Daily brief
 
 Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-brief.md](daily-brief.md)). Choosing the destination and `include_text` are protected; time, zone, `missed` and `empty` are not.
@@ -13,6 +19,10 @@ Install-wide, not per receptionist: set with `cardea brief daily set` ([daily-br
 ## Approval wait
 
 Install-wide, not per receptionist: `approvals.wait_minutes`, set with `cardea settings install set approvals.wait_minutes <minutes>` (PANT-3542). How long a change an API token, MCP or the setup chat asked for waits for a person before it runs out: 1440 (a day) by default, from 15 to 10080 (7 days). It is read when a request is made, so a change applies to new requests only. A sign-in code and a passphrase keep their own short life. Changing it is protected like every install setting; a helper cannot lengthen a request it already made. A request that ran out is listed for 30 days and can be asked again by a person ([browser-approvals.md](browser-approvals.md)).
+
+## Calls at once
+
+Install-wide, not per receptionist: `phone_calls_at_once`, set with `cardea settings install set phone_calls_at_once <n>` (PANT-4256). How many calls your phone account holds at the same time, 2 by default, from 1 to 500. Cardea dials into no meeting where that would leave no call for a caller ([meetings.md](meetings.md#your-phone-line-while-it-is-in-a-meeting)). It changes nothing at the phone company.
 
 ## Improve for others
 
@@ -43,6 +53,11 @@ Where a caller goes when the receptionist puts them through (PANT-3653, [phone.m
 | `handover.ring` | `phone` | `phone`, `app`, `app_then_phone` | no | Rings your phone, asks a signed-in browser with notifications on, or asks the browser and then rings the phone. |
 | `handover.wait_seconds` | 20 | a whole number from 5 to 120 | no | How long the browser is asked before the phone rings or a message is taken. |
 | `push.handover` | `true` | `true`, `false` | no | Whether a browser may be asked at all. Off, the phone rings. |
+| `handover.through` | `fit` | `always_list`, `urgent`, `fit`, `nobody` | yes | Who may be put through at all. |
+| `handover.ring_seconds` | 25 | a whole number from 10 to 60 | yes | How long each phone rings. |
+| `handover.unanswered` | `message` | `message`, `next` | yes | Goes back to the caller, or tries the next phone first. |
+
+The last three, and the phones themselves (`cardea settings forward list` and `set`), are on the page under Settings, **Put through** (PANT-3738).
 
 ## Cover for me
 

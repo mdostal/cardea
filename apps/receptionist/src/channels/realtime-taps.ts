@@ -1,7 +1,7 @@
 // Listening in on a realtime governor (PANT-2921): what the transcript and the live view keep of a
 // speech-to-speech conversation. A turn-loop conversation is followed through its handler; a
 // realtime one never calls its handler, so the same lines are taken from what the runtime reports to
-// the governor and what the governor answers. The wrapper changes no answer and holds no rule.
+// the governor and what the governor answers. The wrapper changes no answer and holds no rule; it can have one fixed line said (`due`).
 import type {
   RealtimeFunctionCall,
   RealtimeFunctionResult,
@@ -16,6 +16,8 @@ export interface RealtimeTap {
   heard?(turn: Turn): void;
   /** A line the caller heard: a finished reply, what was heard of an interrupted one, or a fixed line. */
   spoke?(text: string, by: 'model' | 'fixed'): void;
+  /** A fixed line to say now, in front of the governor's own quiet line; undefined when there is none. */
+  due?(): string | undefined;
 }
 
 const textOf = (turn: Turn): string =>
@@ -85,6 +87,16 @@ export function tapRealtime(governor: RealtimeGovernor, tap: RealtimeTap): Realt
     tick() {
       const verdict = governor.tick();
       return verdict === undefined ? undefined : answered(verdict);
+    },
+    quietLine() {
+      let line: string | undefined;
+      safely(() => {
+        line = tap.due?.();
+      });
+      line ??= governor.quietLine();
+      const said = line;
+      if (said !== undefined) safely(() => tap.spoke?.(said, 'fixed'));
+      return said;
     },
     hold: (held: boolean) => governor.hold(held),
     outcome: () => governor.outcome(),

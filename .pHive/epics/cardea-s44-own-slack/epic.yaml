@@ -1,0 +1,41 @@
+name: cardea-s44-own-slack
+title: "Drafts for the operator's own Slack"
+status: planned
+ticket: PANT-4283
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+proposed_decisions:
+- "D174: Cardea may read the operator's own Slack messages with a right to read only, and drafts replies; it cannot send there"
+- "D175: a connected workspace belongs to one assistant; no other assistant reads its messages or drafts"
+done_when: "In a test workspace of our own, new messages to the operator get a draft within a minute, nothing can be sent by Cardea, and a second assistant sees none of it."
+stories:
+- id: s44-connect
+  ticket: PANT-4284
+  title: "Connect the operator's own Slack, read only"
+  complexity: high
+  depends_on: []
+- id: s44-read
+  ticket: PANT-4285
+  title: "Read new messages of the chosen conversations"
+  complexity: high
+  depends_on: ["s44-walls"]
+- id: s44-draft
+  ticket: PANT-4286
+  title: "Draft a reply, to copy"
+  complexity: medium
+  depends_on: ["s44-read"]
+- id: s44-walls
+  ticket: PANT-4287
+  title: "One assistant per workspace"
+  complexity: medium
+  depends_on: ["s44-connect"]
+- id: s44-keep
+  ticket: PANT-4291
+  title: "How long the messages stay, forgetting, and who gets to see them"
+  complexity: medium
+  depends_on: ["s44-read"]

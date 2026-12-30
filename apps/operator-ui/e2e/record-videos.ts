@@ -17,11 +17,11 @@
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright-core';
+import { freePort } from '../../receptionist/test/support/free-port.js';
 import { EXAMPLE, giveKey, tryIt, walkSetup } from './setup-walk.ts';
 
 const UI_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -148,15 +148,6 @@ async function recordPage(
     if (made.status !== 0) throw new Error(`ffmpeg could not write ${mp4}: ${made.stderr}`);
   }
   return target;
-}
-
-/** A port nothing listens on, so that a Cardea already running on this machine is left alone. */
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((done) => server.close(done));
-  return port;
 }
 
 /** The browser set-up: `cardea setup browser`, the code typed into the sign-in, the wizard walked. */

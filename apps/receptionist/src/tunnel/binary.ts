@@ -5,19 +5,10 @@
 // zip reader. On Windows the executable is `<name>.exe`, as in the release assets.
 
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  chmodSync,
-  closeSync,
-  constants,
-  existsSync,
-  fsyncSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeSync,
-} from 'node:fs';
+import { chmodSync, closeSync, constants, existsSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, inflateRawSync } from 'node:zlib';
+import { syncToDisk } from '../home/durable.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { Fetcher } from './check.js';
 import { CLOUDFLARED_PINS, type CloudflaredAssetPin, type CloudflaredPins } from './pins.js';
@@ -121,7 +112,7 @@ export async function ensureBinary(options: EnsureBinaryOptions): Promise<Instal
     const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
     try {
       writeSync(fd, binary);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }

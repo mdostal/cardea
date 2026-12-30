@@ -63,9 +63,18 @@ self.addEventListener('notificationclick', (event) => {
         if (!open) return self.clients.openWindow(url);
         return open.focus().then((focused) => (focused ?? open).navigate(url));
       }
-      if (!open) return self.clients.openWindow(self.registration.scope);
-      const meetings = event.notification.data?.open === 'meetings';
-      open.postMessage({ type: meetings ? 'cardea:open-meetings' : 'cardea:open-live' });
+      // Which receptionist, and which of its conversations: ids the page put there itself.
+      const { open: what, receptionist, session } = event.notification.data ?? {};
+      if (!open) {
+        const one = typeof receptionist === 'string' && typeof session === 'string';
+        const path = one ? `live/${encodeURIComponent(session)}?of=${encodeURIComponent(receptionist)}` : '';
+        return self.clients.openWindow(new URL(path, self.registration.scope).href);
+      }
+      open.postMessage({
+        type: what === 'meetings' ? 'cardea:open-meetings' : 'cardea:open-live',
+        receptionist,
+        session,
+      });
       return open.focus();
     }),
   );

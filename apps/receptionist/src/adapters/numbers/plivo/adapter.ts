@@ -11,6 +11,7 @@ import {
   type OwnedNumber,
 } from '../../../contracts/numbers.js';
 import { areaCodesOf, hasAreaCodes, regionOfNumber } from '../../../phone/area-codes.js';
+import { plivoNumberCheck } from '../../channel/number-check.js';
 import { checkedQuery } from '../search.js';
 
 const digits = /^[1-9]\d{1,14}$/;
@@ -105,9 +106,24 @@ async function reasonOf(response: Response, hide: readonly string[]): Promise<st
   return plain.trim().slice(0, 200) || undefined;
 }
 
+export interface DialLimits {
+  ringSeconds: number;
+  cutSeconds: number;
+  /** False where a machine is what is rung, as a meeting's bridge is. */
+  detectMachine?: boolean;
+}
+
 export type PlivoNumbers = NumbersAdapter & {
   /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does (PANT-3665). */
-  dial(from: string, to: string, answer: string, limits?: { ringSeconds: number; cutSeconds: number }): Promise<string>;
+  dial(from: string, to: string, answer: string, limits?: DialLimits): Promise<string>;
+  /** How many calls the whole account has up now, whoever placed or took them. */
+  liveCalls(): Promise<number>;
+  /** Takes back a request to ring, by the id `dial` gave (PANT-4151). */
+  cancel(request: string): Promise<void>;
+  /** Ends one call. Plivo ends every call of the account when the id is missing, so only a whole id is sent. */
+  hangUp(call: string): Promise<void>;
+  /** Sends the caller's side of a call on to another address, which answers with what comes next. */
+  moveTo(call: string, address: string): Promise<void>;
 };
 
 /** Plivo looks the address up before it takes it, and a new quick tunnel takes some seconds to be found. */
@@ -121,25 +137,33 @@ export function plivoNumbers(
 ): PlivoNumbers {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
   const authorization = `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}`;
-  async function request<T>(path: string, schema: z.ZodType<T>, body?: Record<string, string>): Promise<T> {
+  async function request<T>(
+    path: string,
+    schema: z.ZodType<T>,
+    body?: Record<string, string>,
+    method: 'GET' | 'POST' | 'DELETE' = body ? 'POST' : 'GET',
+  ): Promise<T> {
     try {
       const response = await fetch(`https://api.plivo.com/v1/Account/${id}/${path}`, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: { authorization, 'content-type': 'application/json' },
         redirect: 'error',
         signal: AbortSignal.timeout(12000),
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!response.ok) {
-        const kind =
-          response.status === 401 || response.status === 403
-            ? 'auth'
-            : response.status === 404
-              ? 'not_found'
-              : response.status === 429
-                ? 'quota'
-                : 'unavailable';
         const why = await reasonOf(response, [id, token]);
+        const kind =
+          // An account that has as many calls up as it may answers 403 too, "Concurrency Limit Breached".
+          response.status === 403 && /concurren/i.test(why ?? '')
+            ? 'quota'
+            : response.status === 401 || response.status === 403
+              ? 'auth'
+              : response.status === 404
+                ? 'not_found'
+                : response.status === 429
+                  ? 'quota'
+                  : 'unavailable';
         throw new NumbersError(
           kind,
           `Plivo returned HTTP ${response.status}${why === undefined ? '. Check the account and number.' : `: ${why}`}`,
@@ -169,8 +193,28 @@ export function plivoNumbers(
       );
     });
   }
+  const wholeId = (value: string) => {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value))
+      throw new NumbersError('invalid', 'A call is ended by its whole id only.');
+    return value;
+  };
   return {
     channelId: 'channel.phone-plivo',
+    async cancel(asked) {
+      await request(`Request/${wholeId(asked)}/`, z.unknown(), undefined, 'DELETE');
+    },
+    async hangUp(call) {
+      await request(`Call/${wholeId(call)}/`, z.unknown(), undefined, 'DELETE');
+    },
+    async moveTo(call, address) {
+      if (!address.startsWith('https://')) throw failed();
+      await request(`Call/${wholeId(call)}/`, z.unknown(), { legs: 'aleg', aleg_url: address, aleg_method: 'POST' });
+    },
+    // Retrieve all live calls: GET Call/?status=live gives `{ calls: [uuid, …] }` (docs read on 29 December 2026).
+    async liveCalls() {
+      const { calls } = await request('Call/?status=live', z.object({ calls: z.array(z.string()) }));
+      return calls.length;
+    },
     async dial(from, to, answer, limits) {
       if (!digits.test(from) || !digits.test(to) || !answer.startsWith('https://')) throw failed();
       const result = await request('Call/', z.object({ request_uuid: z.string().uuid() }), {
@@ -178,9 +222,9 @@ export function plivoNumbers(
         to,
         answer_url: answer,
         answer_method: 'POST',
-        machine_detection: 'true',
-        machine_detection_url: answer,
-        machine_detection_method: 'POST',
+        ...(limits?.detectMachine === false
+          ? {}
+          : { machine_detection: 'true', machine_detection_url: answer, machine_detection_method: 'POST' }),
         hangup_url: answer,
         hangup_method: 'POST',
         ...(limits && { ring_timeout: String(limits.ringSeconds), time_limit: String(limits.cutSeconds) }),
@@ -359,6 +403,25 @@ export function plivoNumbers(
     async nameLookup(numberId, on) {
       if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
       await request(`Number/${numberId}/`, z.unknown(), { cnam_lookup: on ? 'enabled' : 'disabled' });
+    },
+    // A real account answers `enabled` or `disabled`; the docs show a boolean. Anything else says nothing.
+    async nameLookupNow(numberId) {
+      if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
+      const { cnam_lookup } = await request(`Number/${numberId}/`, z.object({ cnam_lookup: z.unknown() }));
+      if (cnam_lookup === true || cnam_lookup === 'enabled') return true;
+      if (cnam_lookup === false || cnam_lookup === 'disabled') return false;
+      return undefined;
+    },
+    // The record is written when the call ends; until then Plivo answers 404.
+    async numberCheckOf(carrierCallId) {
+      if (!/^[-a-f\d]{32,36}$/i.test(carrierCallId)) throw new NumbersError('invalid', 'Check the call id.');
+      const call = await request(`Call/${carrierCallId}/`, z.object({ stir_verification: z.string().nullish() })).catch(
+        (error: unknown) => {
+          if (error instanceof NumbersError && error.kind === 'not_found') return undefined;
+          throw error;
+        },
+      );
+      return call && plivoNumberCheck(call.stir_verification);
     },
   };
 }

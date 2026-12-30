@@ -17,7 +17,17 @@ import { confirmation } from '../../meetings/call-tools.js';
 import { joinFixOf } from '../../meetings/join-fixes.js';
 import { type MissingPiece, READY_PIECES } from '../../meetings/readiness.js';
 import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
-import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
+import type { WayIn } from '../../meetings/way-in.js';
+import {
+  HAND_JOIN_MAX,
+  type HandWay,
+  handJoinConfirmation,
+  LAST_CALL_WARNING,
+  maskedWay,
+  readHandJoin,
+} from '../../meetings/ways.js';
+import { cameText, OBJECTION_TEXT } from '../../meetings/ways-list.js';
+import { MEETING_SERVICES, WAY_KINDS } from '../../settings/schema.js';
 import { RefusedOperationError } from '../registry.js';
 import type {
   ChangeBy,
@@ -65,8 +75,28 @@ const meetingFields = {
   fix: z.string().nullable(),
   platform: MeetingPlatformSchema,
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
+  /** How it gets in and what it can do there (PANT-4299); null once it is over, or where nothing goes in any more. */
+  goes_in: z
+    .strictObject({
+      /** Null: this receptionist has no way into it. */
+      way: z.enum(WAY_KINDS).nullable(),
+      says: z.string(),
+      hears: z.boolean(),
+      speaks: z.boolean(),
+      /** It knows who said what. */
+      names: z.boolean(),
+      /** It waits to be let in now. */
+      at_door: z.boolean(),
+      /** The ways before it in the order, and why each is not used. */
+      passed: z.array(z.strictObject({ way: z.enum(WAY_KINDS), says: z.string() })),
+      /** What would give it a way in, or a better one. */
+      helps: z.array(z.string()),
+    })
+    .nullable(),
   /** The joiner that was tried last. */
   joiner: z.string().nullable(),
+  /** It is planned, may be called, and was not given the last call of the phone account yet. */
+  can_take_last_call: z.boolean(),
   /** What the receptionist still lacks for this meeting, before it is over; empty when it is ready. */
   missing: z.array(z.strictObject({ piece: z.enum(READY_PIECES), says: z.string(), fix: z.string() })),
   title: outside(),
@@ -100,21 +130,55 @@ export async function readyPreview(
   );
 }
 
-const row = (slug: string, missing: readonly MissingPiece[]) => (meeting: StoredMeeting) => ({
-  id: meeting.id,
-  origin: meeting.origin,
-  starts_at: meeting.startsAt,
-  ends_at: meeting.endsAt,
-  state: meeting.state,
-  reason: meeting.reason,
-  fix: joinFixOf(meeting.reason, slug),
-  platform: meeting.platform,
-  way_in: meeting.wayIn,
-  joiner: meeting.joinerId,
-  missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
-  title: meeting.title ?? null,
-  organiser: meeting.organiser ?? null,
+const lastCallsOf = async (
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+  meetings: readonly StoredMeeting[],
+): Promise<ReadonlySet<string>> =>
+  (await meetingsOf(ctx).canTakeLastCall?.(ctx.home, slug, meetings)) ?? new Set<string>();
+
+const goesIn = (found: WayIn | undefined) => {
+  if (found === undefined) return null;
+  const { atDoor, ...rest } = found;
+  return { ...rest, at_door: atDoor };
+};
+
+interface RowFacts {
+  missing: readonly MissingPiece[];
+  lastCalls: ReadonlySet<string>;
+  ways: ReadonlyMap<string, WayIn>;
+}
+
+/** What a row says beside what is stored of the meeting. */
+const factsOf = async (
+  ctx: OperationContext,
+  slug: Parameters<MeetingsServices['list']>[1],
+  meetings: readonly StoredMeeting[],
+): Promise<RowFacts> => ({
+  missing: await missingFor(ctx, slug, meetings),
+  lastCalls: await lastCallsOf(ctx, slug, meetings),
+  ways: (await meetingsOf(ctx).waysIn?.(ctx.home, slug, meetings)) ?? new Map(),
 });
+
+const row =
+  (slug: string, { missing, lastCalls, ways }: RowFacts) =>
+  (meeting: StoredMeeting) => ({
+    id: meeting.id,
+    origin: meeting.origin,
+    starts_at: meeting.startsAt,
+    ends_at: meeting.endsAt,
+    state: meeting.state,
+    reason: meeting.reason,
+    fix: joinFixOf(meeting.reason, slug),
+    platform: meeting.platform,
+    way_in: meeting.wayIn,
+    goes_in: goesIn(ways.get(meeting.id)),
+    joiner: meeting.joinerId,
+    can_take_last_call: lastCalls.has(meeting.id),
+    missing: AHEAD.includes(meeting.state) ? missing.map((piece) => ({ ...piece })) : [],
+    title: meeting.title ?? null,
+    organiser: meeting.organiser ?? null,
+  });
 
 const listInput = z.strictObject({ slug: slugField, limit: limitField });
 const listOutput = z.strictObject({ meetings: z.array(z.strictObject(meetingFields)) });
@@ -123,7 +187,7 @@ const listOutput = z.strictObject({ meetings: z.array(z.strictObject(meetingFiel
 export const meetingsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'meetings.list',
   description:
-    "List a receptionist's meetings, the latest start first: what is coming up, held for you, in progress, joined, missed or skipped, and why. Title and organiser come back under untrusted.",
+    "List a receptionist's meetings, the latest start first: what is coming up, held for you, in progress, joined, missed or skipped, and why, and for each one ahead the way it gets in and what it can do there. Title and organiser come back under untrusted.",
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -132,7 +196,7 @@ export const meetingsListOperation: Operation<typeof listInput, typeof listOutpu
   mutates: false,
   async handler(ctx, { slug, limit }) {
     const meetings = await meetingsOf(ctx).list(ctx.home, slug, limit);
-    return { meetings: meetings.map(row(slug, await missingFor(ctx, slug, meetings))) };
+    return { meetings: meetings.map(row(slug, await factsOf(ctx, slug, meetings))) };
   },
 };
 
@@ -146,11 +210,17 @@ const showOutput = z.strictObject({
     /** The way in, masked; null once it is deleted. */
     link: z.string().nullable(),
     number: z.string().nullable(),
+    /** You let it take the last call your phone account holds. */
+    last_call: z.boolean(),
     /** The recorded call it was held in, for `calls notes` and `calls items` (PANT-3658); null before it is held. */
     call_id: z.string().nullable(),
     history: z.array(
       z.strictObject({ state: z.enum(MEETING_STORE_STATES), reason: z.string().nullable(), at: z.string() }),
     ),
+    /** Each way in it was tried by or passed over, in order, and what came of it (PANT-4311). */
+    ways_tried: z.array(z.strictObject({ way: z.string(), came: z.string(), says: z.string(), at: z.string() })),
+    /** A person's no to this meeting: no way goes in and nothing is fetched any more. Null when nobody said one. */
+    nothing_more: z.string().nullable(),
   }),
 });
 
@@ -158,7 +228,7 @@ const showOutput = z.strictObject({
 export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput> = {
   name: 'meetings.show',
   description:
-    'Show one meeting with every state it was in and why, and the recorded call it was held in, for its notes and action items. Its link and number are shown only masked; title and organiser come back under untrusted.',
+    'Show one meeting with every state it was in and why, each way in that was tried and what came of it, and the recorded call it was held in, for its notes and action items. Its link and number are shown only masked; title and organiser come back under untrusted.',
   input: oneInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -168,11 +238,20 @@ export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput
   async handler(ctx, { slug, id }) {
     const found = await meetingsOf(ctx).show(ctx.home, slug, id);
     if (found === undefined) throw noSuchMeeting(slug);
-    const { meeting, history, target } = found;
-    const missing = await missingFor(ctx, slug, [meeting]);
+    const { meeting, history, target, lastCall, tries, objection } = found;
     const records = await ctx.services.callRecords?.(ctx.home, slug);
     const call_id = (await records?.callOfMeeting?.(id)) ?? null;
-    return { meeting: { ...row(slug, missing)(meeting), ...maskedWay(meeting.platform, target), call_id, history } };
+    return {
+      meeting: {
+        ...row(slug, await factsOf(ctx, slug, [meeting]))(meeting),
+        ...maskedWay(meeting.platform, target),
+        last_call: lastCall,
+        call_id,
+        history,
+        ways_tried: (tries ?? []).map(({ way, came, at }) => ({ way, came, says: cameText(came), at })),
+        nothing_more: objection === undefined ? null : OBJECTION_TEXT[objection],
+      },
+    };
   },
 };
 
@@ -225,12 +304,17 @@ export async function assertMcpMayJoin(
   }
 }
 
+const approveInput = oneInput.extend({
+  /** It may take the last call the phone account holds (PANT-4256); a meeting that is already planned can be given it. */
+  last_call: z.boolean().optional(),
+});
+
 /** Releases one held meeting, so it is joined at its start. */
-export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionOutput> = {
+export const meetingsApproveOperation: Operation<typeof approveInput, typeof actionOutput> = {
   name: 'meetings.approve',
   description:
-    'Approve one held meeting: the receptionist joins it at its start. It approves no other occurrence of a series, and the limits on joining still apply.',
-  input: oneInput,
+    'Approve one held meeting: the receptionist joins it at its start. It approves no other occurrence of a series, and the limits on joining still apply. With last_call, a call to its number may take the last call the phone account holds. A meeting held as no_line_free is approved only with it; it can be given to a meeting that is already planned too.',
+  input: approveInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
@@ -238,13 +322,14 @@ export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionO
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, id }) => `Have ${slug} join meeting ${id} at its start.`,
+    describe: ({ slug, id, last_call }) =>
+      `Have ${slug} join meeting ${id} at its start.${last_call === true ? LAST_CALL_WARNING : ''}`,
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, id }) {
+  async handler(ctx, { slug, id, last_call }) {
     await assertMcpMayJoin(ctx, slug);
-    return acted(await meetingsOf(ctx).approve(ctx.home, slug, id, changedBy(ctx)));
+    return acted(await meetingsOf(ctx).approve(ctx.home, slug, id, changedBy(ctx), last_call === true));
   },
 };
 
@@ -283,13 +368,15 @@ const joinInput = z.strictObject({
   intake: intakeNameField.optional(),
   /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
   notes: z.boolean().optional(),
+  /** By its number, it may take the last call the phone account holds (PANT-4256); a caller then gets no ring. */
+  last_call: z.boolean().optional(),
 });
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
   name: 'meetings.join',
   description:
-    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name.',
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name. With last_call, a call to its number may take the last call the phone account holds.',
   input: joinInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -298,11 +385,11 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
+    describe: ({ slug, way_in, last_call }) => handJoinConfirmation(slug, readHandJoin(way_in), last_call),
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in, intake, notes }) {
+  async handler(ctx, { slug, way_in, intake, notes, last_call }) {
     // Refused here, not in the schema, so an API or MCP caller is told why (a schema refusal reads "invalid input").
     if (notes === true && intake !== undefined) {
       throw new RefusedOperationError('A setup interview asks questions, so it cannot also just take notes.');
@@ -314,6 +401,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
       way: readHandJoin(way_in) as HandWay,
       ...(intake === undefined ? {} : { intake }),
       ...(notes === true ? { notes } : {}),
+      ...(last_call === true ? { lastCall: true } : {}),
     };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },
@@ -427,14 +515,26 @@ const joinerChanged = (adapter: string, result: SettingsChangeResult) => {
   return { receptionist, adapter, changed, revision, next: `cardea settings show ${receptionist}` };
 };
 
+/** An adapter that is a way to a meeting's words: a channel, or the transcripts of a meeting service. */
+const wayAdapterField = z
+  .string()
+  .max(64)
+  .regex(
+    /^(?:channel|meeting_transcript)\.[a-z0-9][a-z0-9_-]*$/,
+    'a way into meetings looks like channel.example or meeting_transcript.example; run cardea adapters list',
+  );
+const readsAfterwards = (adapter: string) => adapter.startsWith('meeting_transcript.');
+
 const addInput = z.strictObject({
   slug: slugField,
-  adapter: channelAdapterField,
+  adapter: wayAdapterField,
   settings: adapterSettingsField.optional(),
 });
 
 const joinerText = ({ slug, adapter, settings }: z.infer<typeof addInput>): string =>
-  `Let ${slug} join meetings${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which means what is said in them is heard here. How: ${adapterName(adapter)}. What it needs, you start or type next.`;
+  readsAfterwards(adapter)
+    ? `Let ${slug} fetch what a meeting service wrote down itself, for a meeting it could not hear: every line that was said in it is then stored here. How: ${adapterName(adapter)}. What it needs, you start or type next.`
+    : `Let ${slug} join meetings${z.email().safeParse(settings?.google_account).success ? ` as ${settings?.google_account}` : ''}, which means what is said in them is heard here. How: ${adapterName(adapter)}. What it needs, you start or type next.`;
 
 /** Adds one way to join meetings by their link. */
 export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof joinerOutput> = {
@@ -513,7 +613,7 @@ export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> 
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
-const removeInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
+const removeInput = z.strictObject({ slug: slugField, adapter: wayAdapterField });
 
 /** Removes one way to join meetings by their link, with its secrets. */
 export const meetingsJoinersRemoveOperation: Operation<typeof removeInput, typeof joinerOutput> = {
@@ -527,11 +627,74 @@ export const meetingsJoinersRemoveOperation: Operation<typeof removeInput, typeo
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, adapter }) => `Stop ${slug} joining meetings through ${adapter}, and delete its secrets.`,
+    describe: ({ slug, adapter }) =>
+      readsAfterwards(adapter)
+        ? `Stop ${slug} fetching transcripts through ${adapter}, and delete its secrets.`
+        : `Stop ${slug} joining meetings through ${adapter}, and delete its secrets.`,
     scriptable: true,
   },
   async handler(ctx, { slug, adapter }) {
     return joinerChanged(adapter, await meetingsOf(ctx).removeJoiner(ctx.home, { slug, adapter }, changedBy(ctx)));
+  },
+};
+
+const waysInput = z.strictObject({ slug: slugField });
+const waysOutput = z.strictObject({
+  receptionist: z.string(),
+  services: z.array(
+    z.strictObject({
+      service: z.enum(MEETING_SERVICES),
+      name: z.string(),
+      /** The setting that holds the order. */
+      setting: z.string(),
+      /** `own`: chosen for this service. `general`: it goes by meetings.order, as before. */
+      order: z.enum(['own', 'general']),
+      ways: z.array(
+        z.strictObject({
+          way: z.enum(WAY_KINDS),
+          adapter: z.string().nullable(),
+          set_up: z.boolean(),
+          needs: z.string().nullable(),
+          skipped_because: z.string().nullable(),
+        }),
+      ),
+      recommended: z.array(z.enum(WAY_KINDS)),
+      /** The recommended order is another one, and this service has none of its own yet. */
+      offered: z.boolean(),
+      /** Whether "Take notes in my meetings" is for its meetings. */
+      notes: z.boolean(),
+    }),
+  ),
+});
+
+/** The order of the ways into the meetings of each service, and what each still needs. */
+export const meetingsWaysOperation: Operation<typeof waysInput, typeof waysOutput> = {
+  name: 'meetings.ways',
+  description:
+    'For each meeting service, the ways into its meetings in the order they are tried, which of them are set up and what the others would need, the recommended order, and whether notes are taken in your meetings there. Change an order with settings.set: meetings.orders.google_meet, meetings.orders.zoom, meetings.orders.teams or meetings.orders.webex, with the ways separated by commas; and the services for notes with meetings.notes_services. Both wait for approval.',
+  input: waysInput,
+  output: waysOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    const services = await meetingsOf(ctx).ways?.(ctx.home, slug);
+    if (services === undefined) throw new RefusedOperationError('The ways into meetings are not in this build.');
+    return {
+      receptionist: slug,
+      services: services.map(({ ways, ...one }) => ({
+        ...one,
+        setting: `meetings.orders.${one.service}`,
+        ways: ways.map(({ way, adapter, setUp, needs, passedOver }) => ({
+          way,
+          adapter,
+          set_up: setUp,
+          needs,
+          skipped_because: passedOver,
+        })),
+      })),
+    };
   },
 };
 
@@ -550,4 +713,5 @@ export const MEETINGS_OPERATIONS = [
   meetingsJoinersRemoveOperation,
   joinerStatus,
   joinerSignIn,
+  meetingsWaysOperation,
 ] as const;

@@ -68,6 +68,6 @@ describe('message channel conformance (C4.13)', () => {
     for (const broken of BROKEN_ADAPTERS) {
       expect(await failedCases(broken.harness), broken.harness.id).toEqual([broken.fails]);
     }
-    expect(Object.values(MESSAGE_CASES)).toHaveLength(8);
+    expect(Object.values(MESSAGE_CASES)).toHaveLength(9);
   });
 });

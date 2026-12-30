@@ -80,7 +80,7 @@ describe('takeover of a call in the running service', () => {
     }
 
     expect((await p.api('calls.live.release', input)).body.data).toEqual({ session_id: id, mode: 'model' });
-    await sayAll(relay, ['Goodbye then.']);
+    await sayAll(relay, ['All right then.']);
 
     const began = performance.now();
     expect((await p.confirmed('calls.live.end', input)).body.data).toEqual({
@@ -99,10 +99,10 @@ describe('takeover of a call in the running service', () => {
     // After the opening line.
     expect(record.transcript.slice(1).map((t) => `${t.role}: ${t.text}`)).toEqual([
       'party: Hello, this is Riley Sample.',
-      'assistant: Thank you, Riley.',
+      'assistant: Thank you, Riley. What is the call about?',
       'party: Is anybody there?',
       'operator: Robin here, good morning.',
-      'party: Goodbye then.',
+      'party: All right then.',
       'assistant: I am back with you.',
       `assistant: ${relay.texts().at(-1)?.token}`,
     ]);

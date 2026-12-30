@@ -81,6 +81,8 @@ Cardea starts by observing. To prepare replies, allow responding on the receptio
 
 The first read covers seven days by default (`rescan_days`). Cardea then follows new UIDs, using IDLE when available and checking every 60–180 seconds otherwise. A UID validity change records a gap and resumes at the new high water mark. The listener skips messages over 2 MiB. Threads use the first References ID, falling back to In-Reply-To or Message-ID.
 
+Before a message goes out to somebody, Cardea reads your mail with them here too ([the check before sending](#the-check-before-sending)). It opens a second connection to the server for that and closes it a minute after the last search; allow at least two per mailbox. It works only from the folder you named as `label`, but looks for mail with a person in all your folders before it writes to them: first `sent` and `label`, then the folder with all mail where your server marks one, otherwise the inbox and every other folder except junk, trash and drafts. All are opened for reading only, and nothing is marked as read. No more than 40 folders are looked into, and no new one after about 6 seconds; when some were not reached, that is said beside the draft. When the mailbox cannot be read, the reason says why and what to do: a refused sign-in, too many connections, or a folder that is not there.
+
 ## Gmail
 
 Cardea uses your own Google Desktop client in Personal mode. The model provider you chose reads the mail Cardea handles. In [Google Cloud](https://console.cloud.google.com/apis/library), enable the Gmail API. Reuse your Calendar Desktop client or create one under Google Auth Platform → Clients. Save the non-secret settings as `gmail.json`, replacing the example values.
@@ -104,9 +106,9 @@ cardea channels connect studio channel.gmail --settings gmail.json
 cardea channels audience studio channel.gmail guests
 ```
 
-Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea sends approved drafts in `approve_before_send` or `auto_screen`. Only `auto_screen` can send promoted replies on its own (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening need a person's approval. At the terminal, enter the secret at the prompt and open the consent link on that computer. In the browser (PANT-3413), approve "Connect Gmail" under Approvals, type the client id and secret there, and the page sends you to Google's consent page; Google returns to the operator listener at `/api/v1/ui/google/return`. That works as is for `http://127.0.0.1:<port>`; from another address, add the return address the page shows to the OAuth client first, or use the terminal.
+Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`, and nothing more for searching your mail with a person before it sends to them ([The check before sending](#the-check-before-sending)). Google includes sending in compose. Cardea sends approved drafts in `approve_before_send` or `auto_screen`. Only `auto_screen` can send promoted replies on its own (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening need a person's approval. At the terminal, enter the secret at the prompt and open the consent link on that computer. In the browser (PANT-3413), approve "Connect Gmail" under Approvals, type the client id and secret there, and the page sends you to Google's consent page; Google returns to the operator listener at `/api/v1/ui/google/return`. That works as is for `http://127.0.0.1:<port>`; from another address, add the return address the page shows to the OAuth client first, or use the terminal.
 
-Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices, excluded senders and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
+Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices, excluded senders and messages without usable inline plain text. A mail whose sender it cannot read, or cannot write to, gets no draft, and you are told that it is there, once a day at most. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
 
 ### Observe, thread owners and Spam
 
@@ -156,7 +158,7 @@ cardea channels disconnect studio channel.gmail --account work
 
 It asks for its own client secret and its own Google consent, and stores them under their own names (`CLIENT_SECRET_WORK`, `GMAIL_GRANT_WORK`) in the receptionist's secrets; neither account's grant is ever used for the other. Its sessions, events, held replies and thread owners name the connection `channel.gmail:work`. Disconnecting it removes only its own secrets. The same `account` field is on `channels.connect`, `channels.audience` and `channels.disconnect` over the API and MCP, and `channels.list` returns it.
 
-The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Editing and dropping stay in Gmail on all three surfaces because Gmail owns the draft; approving sends it only in the modes below. Turning off the general hold setting never enables Gmail sending.
+The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail (one that the check stopped is kept in Cardea instead, see [Mail drafts the check stopped](#mail-drafts-the-check-stopped)). Cardea observes the result on a later poll. Editing and dropping stay in Gmail on all three surfaces because Gmail owns the draft; approving sends it only in the modes below. Turning off the general hold setting never enables Gmail sending.
 
 ### Autonomy modes
 
@@ -167,7 +169,7 @@ Each Gmail connection has one mode, `autonomy.<connection>`, which says what Car
 | `observe_only` | Every message joins its session; nothing is drafted or sent. |
 | `draft_only` | Cardea drafts replies and holds them in Gmail. It never sends one; you do, in Gmail. |
 | `approve_before_send` | Cardea drafts and holds. When you approve one held reply, Cardea sends that one draft with Gmail's `drafts.send`. |
-| `auto_screen` | Cardea routes, quarantines and files mail. It sends a new draft automatically only for a route and reply kind you promoted. Other drafts wait for approval. |
+| `auto_screen` | Cardea routes, quarantines and files mail. It sends a new draft by itself only for a route and reply kind you promoted, and only when all your mail with the person was read just before; else the draft waits for your approval and says what was not read ([The check before sending](#the-check-before-sending)). |
 
 A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes of D3 map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
 
@@ -180,6 +182,48 @@ cardea replies approve studio <reply-id>
 Moving a connection to a more autonomous mode needs a person to approve it at the terminal (D41): over the API and MCP, `settings.set` only creates a pending approval, and `--yes` does not stand in for the prompt. Moving it back asks only for a confirmation.
 
 Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Waiting replies screen) sends the draft as Gmail holds it, your edits included, exactly once; approving twice sends once. Before it goes, the whole draft passes the calendar policy's leak guard for every address it goes to: a recipient counts as verified only when they are the sender you are answering and that message passed DMARC, so an address you added in Gmail is an outsider. A draft with a booking page above its recipients' tier is not sent, stays held and is published as `policy.refused`; edit it in Gmail and approve it again. A sent reply is published as `reply.sent` on its session, with the held reply's id. Approving with text of its own is refused (edit the draft in Gmail instead), and so is approving in `draft_only`. The CLI hands the approval to the running service, which holds the connection. Over MCP, approving a Gmail draft is refused with the terminal command: mail leaves your own mailbox only when you let it.
+
+## The check before sending
+
+Every message to somebody outside passes one check, whoever asks for it: a command, the API, the page, a follow-up or a call from a list. It reads what was last said between you and that person on every channel, by all your receptionists.
+
+- **Our last message has no answer yet:** the new one is not sent. The answer names that message, its channel and its day, and the reply stays in Waiting replies with this reason. It can be sent when they have answered, or when you approve it with that message in front of you: the Waiting replies page shows what is out, on which channel and since when, and what Cardea could not read, and your yes there covers exactly that. In a terminal, `cardea replies show` prints the same and the mark for `--seen`. Something that goes out after you looked is not covered, and a setting that sends by itself never gives this yes. A mail with others in copy needs an answer from each of them who has one of your messages open: the yes counts for the person the reply is for.
+- **They wrote again** after the reply was written, on any channel, or while it was being sent: it is not sent. Read the new message, then approve it again. The Waiting replies page shows when they wrote and notes what you saw; in a terminal, `cardea replies show` prints a mark for `cardea replies approve studio <reply-id> --seen <mark>`.
+- **Something cannot be read:** nothing is sent, and the reason names what could not be read. Where no search can ever read it (the list is below), a yes counts only when that was shown with the draft: on the page it always is, in a terminal give the mark of `cardea replies show` with `--seen`. A newer mail that cannot be read needs another look.
+- **Mail you wrote by hand counts too.** Just before a message goes out, on any channel, Cardea searches every connected Gmail and IMAP mailbox of the install for the mail with that person, by address, in all threads. An unanswered mail of yours stops the new message and is shown, marked as written by hand. Of a mail with several recipients each one is searched. When a mailbox does not answer within 10 seconds, nothing goes out on any channel to somebody whose mail address is known, and the reason names the mailbox. While a draft waits in the mailbox the search is repeated about every 15 minutes. A search that failed is tried again after 30 seconds, then after longer pauses up to 5 minutes, once for all replies that wait for that person; your own yes always searches at once.
+- **Two messages to one person at the same moment:** one leaves. An answer in a running chat waits up to 20 seconds for the other, then it is held.
+
+Something that goes out by itself is searched for right before it goes: at most two seconds lie between the search and the send. On IMAP the sent folder and the folder Cardea works from are read first; when the other folders then take longer than two seconds, those two are read once more at the end. After your own yes a search may be up to 30 seconds old, so a mail you write by hand in that half minute can be missed. The yes counts for the text you saw: when the reply is changed afterwards, look and approve again. A draft in your mailbox is sent as Gmail holds it at that moment.
+
+The search reads who wrote, when, and the first words (Gmail's own short preview; on IMAP it reads the first 32 KB of the newest eight mails in each folder for them, and only the headers of the rest), and at most four addresses of one person. Only the first words are kept. Spam and automatic replies are not an answer. Cardea knows its own mails by the number Gmail gave them, on IMAP by their Message-ID. Only when that number is not known (nobody can say how a send ended, or an earlier version sent it) is the nearest mail of yours within five minutes of that send taken for it. What was found is kept in the receptionist's own file for a day at most; it is cleared when the mailbox is disconnected and at every start, and it is in no backup.
+
+At `gmail.com` and `googlemail.com`, dots and a plus tag in an address make no difference, and Cardea treats all of them as one person. Elsewhere an address with a plus tag (`name+tag@`) is searched with and without the tag; another tag counts as another person, because relays and ticket systems give everybody their own. Not covered, and not said each time: mail in the junk, trash and drafts folders of an IMAP mailbox (every folder that is one by its role or its usual name, with the folders inside it), folders on that server that belong to a colleague or are shared, other plus tags of the same person, dots at a company whose mail Google runs under its own domain, and other addresses of the person that nobody gave Cardea.
+
+What no search covers is said beside the draft: an address known only from a chat, a fifth address, an address no mailbox can be searched for, mail whose sender cannot be read or whose date does not fit the day it arrived, IMAP folders that were not reached (one that is refused, or does not answer within two seconds, is named), an address at Google that may be written with other dots in an IMAP mailbox with much mail from Google, LinkedIn and pasted messages. You can still approve it. Nothing goes out by itself then: that needs every one of these to be read, and nothing left open. So an IMAP mailbox with more than 40 folders, or on a very slow server, sends nothing by itself to somebody whose mail address is known; your own yes works. In a terminal, `cardea replies show` has no connection to the mailbox; it shows what the last search found and says so, and the running service searches again before it sends.
+
+A receptionist that is blocked, or whose file is damaged, counts as one that cannot be read. A live answer looks only at the receptionist's own file.
+
+What you type yourself is never stopped, nor are bookings, moves and cancellations. Messages to you alone (notices, the daily brief, your own phones) do not pass this check.
+
+If the service never says whether a message went out, or Cardea stops at that moment, the message counts as sent and is not sent again. You get a notice. Look in the service, then say what happened, on the Waiting replies page or in a terminal:
+
+```sh
+cardea outgoing list studio
+cardea outgoing settle studio <id> --left no    # it did not go out: a held reply waits for you again
+```
+
+Over the API, `--left no` only creates an approval for you, because it lets a second message go out.
+
+Commands that send go to the running service, which has the connections. When it is not running they say so and send nothing.
+
+### Mail drafts the check stopped
+
+A mail draft that may not go is not written into your mailbox, because it could be sent there by hand without the check. It waits in Waiting replies with its recipient and subject. Edit it or drop it there. Your yes, with what is out in front of you, does this:
+
+- in `approve_before_send` and `auto_screen`, Cardea sends the mail in its thread. With Human Review on for this kind, that yes is given there. Its request names every message the yes counts for; when there are too many to fit (about 28), no request is made and a notice says what you can do: wait for their answer, drop the reply, or turn Human Review off for this kind and approve it under Waiting replies.
+- in `draft_only` and on IMAP, Cardea writes the draft into your mailbox and says so: you send it there.
+
+When something goes out to a person while a draft for them lies in your mailbox, the next look at the mailbox takes that draft back into Waiting replies, if it is still as Cardea wrote it. A draft you changed stays, and so does one from before this version or on an IMAP server that gives new mail no number (UIDPLUS); you get a notice that says what is out. Cardea looks once more just before it deletes, yet a change you make in that same second can be lost. When a draft cannot be taken out, you are told once and Cardea goes on trying, also after the reply was sent or dropped: until it is gone, do not send that draft by hand. If Cardea stops just after Gmail made a draft, it finds that draft again and makes no second one. When you changed it before Cardea found it, a second one is written at your next yes and a notice tells you of the first.
 
 ## Disconnecting
 
@@ -195,7 +239,8 @@ An `operator_only` channel whose adapter can send notices gets one short message
 
 - a message was taken;
 - a [booking request](booking.md) was held for a decision, with its slot and a link to the request under Meetings;
-- a conversation ended because a forward failed, no operator was available, or a limit was reached.
+- nobody took a call that was put through, with or without a message left afterwards, and the notice says which;
+- a conversation ended because no operator was available, or a limit was reached.
 
 A notice holds what happened, the time, the channel or requested slot and a link to the matching page of the operator UI on the operator listener (`/ui/messages` for a taken message). It is sent once per outcome, never per turn, and only after the outcome is stored. A notice that cannot be sent is logged without any text and changes nothing about the conversation. Channels that answer guests never get notices.
 
@@ -203,7 +248,7 @@ Text you write back in reply to a notice is never a command: nothing reads it as
 
 ### The caller's words in a notice
 
-By default a notice carries no caller text. To add the message summary or a booking caller’s name and email, turn on `notices.include_summary`:
+By default a notice carries no caller text. To add the message summary, the summary of a call nobody took (it starts with who it was, what about and what they answered) or a booking caller’s name and email, turn on `notices.include_summary`:
 
 ```sh
 cardea settings set studio notices.include_summary true   # a person confirms at the prompt
@@ -283,7 +328,7 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 
 ## The message contract
 
-A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 1 (`MESSAGE_CHANNEL_CONTRACT`): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
+A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 2 (`MESSAGE_CHANNEL_CONTRACT`; since version 2 `deliver` takes a permit): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
 
 ### What an adapter writes
 
@@ -295,7 +340,7 @@ Platform code writes `MessageChannelParts` and nothing else. An adapter only tra
 | `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`; `normalise` turns what they typed into the platform's own spelling. |
 | `limits.maxTextLength` | The platform's own cap on one message. |
 | `listen(sink, signal)` | Reports `InboundEvent`s to `sink` until `signal` aborts or the adapter is disposed. |
-| `deliver(thread, text, inReplyTo?)` | Posts one message to a thread. The text has already passed the output guard. `inReplyTo` is the reference of the message it answers; it is absent for a line nobody asked for. |
+| `deliver(thread, text, permit, inReplyTo?)` | Posts one message to a thread. The text has already passed the output guard. Before it calls the platform it spends the permit: `await handOver(permit, { thread: thread.id, text })` (`apps/receptionist/src/outgoing/permit.ts`), which throws when the permit is missing, used or for another message. When the platform surely refused, throw `NotSentError`; any other error means nobody knows whether it went out. `inReplyTo` is the reference of the message it answers; it is absent for a line nobody asked for. |
 | `answered?(thread, messageRef, refused?)` | For a platform that owes an answer to each message: the runner is finished with this one. `refused` is the fixed line that says why it got no turn. |
 | `send?(sessionId, text)` | The operator's takeover line, shown now and outside a model turn. |
 | `progress?(thread, on)` | Shows or clears "is writing". It carries no text, and exists only with the `progress` feature. |
@@ -363,6 +408,7 @@ Every message adapter runs `test/conformance/message-channel.suite.ts` through a
 - the platform cap holds;
 - attachments are reported as a count;
 - delivery reaches the thread;
+- nothing is posted without the permit for exactly this message;
 - edits carry no text;
 - progress carries no text;
 - the adapter stops cleanly when disposed.

@@ -19,7 +19,20 @@ const LOOKED_BACK_MS = 12 * 60 * 60_000;
 export const START_NOTICE_LINE =
   'Heads up: I am taking notes of this meeting on my own computer with Cardea, an AI note-taker that transcribes what is said. Tell me if you would rather I did not, and I will stop.';
 
-export function StartMeeting({ slug, meetings }: { slug: string; meetings: readonly MeetingRow[] | null }) {
+/** The same line when the sound is kept (`CAPTURE_SOUND_NOTICE_LINE`), held together by the same test. */
+export const START_SOUND_NOTICE_LINE =
+  'Heads up: I am recording the sound of this meeting on my own computer and taking notes with Cardea, an AI note-taker that transcribes what is said. Tell me if you would rather I did not, and I will stop and delete the sound.';
+
+export function StartMeeting({
+  slug,
+  meetings,
+  sound = false,
+}: {
+  slug: string;
+  meetings: readonly MeetingRow[] | null;
+  /** The sound is kept too: the line to give says so, and a start says which line was shown. */
+  sound?: boolean;
+}) {
   const { client } = useServices();
   const [, go] = useLocation();
   const id = useId();
@@ -64,7 +77,7 @@ export function StartMeeting({ slug, meetings }: { slug: string; meetings: reado
       const meeting = made.current;
       await client.call(
         'meetings.capture.start',
-        { slug, id: meeting, tracks, ...(tracks === 'room_and_mic' && notice ? { notice } : {}) },
+        { slug, id: meeting, tracks, ...(tracks === 'room_and_mic' && notice ? { notice } : {}), sound },
         { confirm: async () => true },
       );
       go(meetingPagePath(meeting));
@@ -91,8 +104,8 @@ export function StartMeeting({ slug, meetings }: { slug: string; meetings: reado
     <form className="card start-meeting" aria-labelledby={`${id}-title`} autoComplete="off" onSubmit={start}>
       <h2 id={`${id}-title`}>Start a meeting</h2>
       <p className="muted">
-        Cardea listens on this computer and writes the notes when you stop. Nobody joins the call, and the sound is not
-        kept.
+        Cardea listens on this computer and writes the notes when you stop. Nobody joins the call.{' '}
+        {sound ? 'The sound is kept too.' : 'The sound is not kept.'}
       </p>
       <label className="lbl" htmlFor={`${id}-name`}>
         Name (optional)
@@ -123,7 +136,7 @@ export function StartMeeting({ slug, meetings }: { slug: string; meetings: reado
       {tracks === 'room_and_mic' ? (
         <fieldset>
           <legend className="lbl">Tell everyone first</legend>
-          <p className="start-line">{START_NOTICE_LINE}</p>
+          <p className="start-line">{sound ? START_SOUND_NOTICE_LINE : START_NOTICE_LINE}</p>
           {(Object.keys(NOTICES) as CaptureNotice[]).map((value) => (
             <label key={value} className="start-choice">
               <input type="radio" name={`${id}-notice`} checked={notice === value} onChange={() => setNotice(value)} />{' '}

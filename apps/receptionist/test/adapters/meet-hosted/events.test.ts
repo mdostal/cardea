@@ -84,7 +84,7 @@ describe('what the service tells (J3.105)', () => {
 
   it.each([
     ['call_ended', 'bot_kicked_from_waiting_room', { state: 'refused', reason: 'not_admitted' }],
-    ['call_ended', 'timeout_exceeded_waiting_room', { state: 'refused', reason: 'not_admitted' }],
+    ['call_ended', 'timeout_exceeded_waiting_room', { state: 'refused', reason: 'waited_out' }],
     ['fatal', 'meeting_locked', { state: 'refused', reason: 'locked' }],
     ['fatal', 'meeting_requires_sign_in', { state: 'refused', reason: 'sign_in_required' }],
     ['fatal', 'zoom_sso_login_required', { state: 'refused', reason: 'sign_in_required' }],

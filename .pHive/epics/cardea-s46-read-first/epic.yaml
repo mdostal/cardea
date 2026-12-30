@@ -1,0 +1,53 @@
+name: cardea-s46-read-first
+title: "Read the conversation before every message"
+status: in_progress
+ticket: PANT-4269
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D41", "D58", "D60", "D97"]
+proposed_decisions:
+- "D179: every message to an outside person passes one gate; adapters send only with its permit"
+- "D180: nothing goes on top of an unanswered message of ours without a yes that names it; automatic sending never gives that yes"
+- "D181: what cannot be read stops the message; a send whose end is unknown counts as sent"
+done_when: "No way out can send without the check, and a scripted walk shows a second message, a wrong date, an unreadable channel and a late answer each stopped with its reason."
+stories:
+- id: s46-record
+  ticket: PANT-4338
+  title: "What we heard and what really left, on record"
+  complexity: high
+  depends_on: []
+- id: s46-gate
+  ticket: PANT-4339
+  title: "No message leaves without the check"
+  complexity: high
+  depends_on: ["s46-record"]
+- id: s46-approve
+  ticket: PANT-4340
+  title: "A yes that names what is already out"
+  complexity: high
+  depends_on: ["s46-gate"]
+- id: s46-gmail
+  ticket: PANT-4341
+  title: "Gmail read by address, and the checked text is what leaves"
+  complexity: medium
+  depends_on: ["s46-gate"]
+- id: s46-imap
+  ticket: PANT-4342
+  title: "Other mailboxes read by address"
+  complexity: medium
+  depends_on: ["s46-gate"]
+- id: s46-dates
+  ticket: PANT-4343
+  title: "No date that does not fit"
+  complexity: high
+  depends_on: ["s46-record"]
+- id: s46-free-day
+  ticket: PANT-4344
+  title: "\"Does 2 PM work?\" gets a day"
+  complexity: medium
+  depends_on: ["s46-dates"]

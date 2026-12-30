@@ -6,7 +6,7 @@ PANT-3530. The operator's own rules for calls live in one place: who always gets
 
 Settings → Your rules (`/settings/rules` in the operator UI) shows every rule on one screen, in the order above, and ends with "Try your rules". The end of setup (the setup chat and the step-by-step wizard) links to it. In the setup chat and the spoken setup talk, the operator's own words "tell me how you want calls to come through", "my rules" or "who gets through" bring up a link to it. That match runs in the browser on what the operator typed or said; nothing is sent for it.
 
-"Where a caller is put through" chooses between your phone, this app, and this app first and then your phone (`handover.ring`, [phone.md](phone.md#where-a-caller-is-put-through)).
+"Where a caller is put through" chooses between your phone, this app, and this app first and then your phone (`handover.ring`, [phone.md](phone.md#where-a-caller-is-put-through)). A link beside it opens **Put through** (`/settings/put-through`): who gets through, which phones ring, for how long, and what happens when nobody answers.
 
 Each change is the same operation as at the terminal: `settings.set` for the `house_rules`, `sellers` and `persona.referral` keys, and `settings.rules.set` for the never-say list. A change to a protected key (adding to the always-through list, for one) answers with a pending approval. The signed-in person approves it on the screen, and nothing changes until then. The never-say list needs a session that may read the answer rules. Without one, the screen shows the terminal command instead. "Never agree to anything on a call" has no control: it is code.
 
@@ -18,15 +18,19 @@ These rules are on from the start, with nothing stored:
 - **Prices come only from the knowledge** (`house_rules.prices_from_knowledge`, default on). A figure said as a price, a fee, a rate or a percentage must appear in the receptionist's rules, the operator text it may repeat (such as `sellers.standing_offer`) or the public knowledge of that turn. Any other price is refused in code (catalogue case 117). A figure the caller said themselves may be said back as theirs ("your 10%", "you said $900 a month"), in digits or words; a sentence that makes it a price of ours is refused like any other, and repeating is never agreeing. What still gets through: a price spelled out in words, and a bare figure with no currency.
 - **A seller is asked for a one-page summary** (`house_rules.ask_one_pager`, default on). With `sellers.handling: hear_out` (the default, [screening.md](screening.md#hearing-sellers-and-would-be-partners-out-pant-3540)) a seller or would-be partner is asked for it at the end of hearing them out; with the rule off they are filed and nobody mentions a page. With `decline` the rules ask for their name and email address and put the address in the taken message's note as `Email: <address>`; `PITCH_ONE_PAGER_LINE` is said only in place of a first reply that breaks a rule. With `send_through` nothing is asked.
 - **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on): do they bring work to us, or want work from us. Code around the turn model enforces this (`screening/partner-turn.ts`) on every channel the channel host runs. The model names the direction in the same turn, and the first direction it names holds for the rest of the conversation. While nobody knows the direction, a reply that names a referral percentage is replaced with the question, once a call: after that, terms are left to the team. A call with this rule on never also gets the hearing-out question ("would this bring us work, or …"). Once the direction is known, a figure from the other direction is replaced with this direction's terms. The two are never mixed.
-- **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off).
+- **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off). With the setting on it goes out by itself only when all your mail with the person could be read just before and nothing is open between you; else it waits and says why ([The check before sending](channels.md#the-check-before-sending)).
 
 ## Who gets through, and what is urgent
 
 These are read in code as each call starts (`screening/through.ts`). A call carries only the channel's opaque contact id, so each listed number or address is turned into the id the channel derives for it with the install's salt. Nothing the caller says decides a match.
 
 - **Never through** (`house_rules.never_through`): a listed caller only leaves a message. That is decided before anything else: the call is message-only, with no forward and no booking, whatever the model proposes, and a listed seller or partner is neither heard out nor asked for a page. A match counts whatever the line says about the number. A faked number can only make its own call message-only.
-- **Always through** (`house_rules.always_through`): a listed caller is put through to the first target without the screening questions, but only when the line vouches for the number (`carrier_attested` or `verified`), because a caller id can be faked. A number the line only claims gets the usual screening. Never wins when a caller is on both lists. The rules tell the model to forward; the forward itself goes the usual way (your phone, or a signed-in browser first when `handover.ring` says so).
-- **Urgent** (`house_rules.urgent_signs`, `house_rules.urgent_hours`): the signs go into the rules. Code works out from the booking time zone whether the call is inside the urgent hours. Inside them, a caller who shows a sign is put through at once. Outside them, or with nobody to put through, the receptionist takes a message whose note starts with `URGENT:`. An unknown time zone counts as outside. Whether a caller shows a sign is the model's call; the hours are not.
+- **Always through** (`house_rules.always_through`): a listed caller is put through to the first target without the screening questions, but only when the line vouches for the number (`carrier_attested` or `verified`), because a caller id can be faked. A number the line only claims gets the usual screening. Never wins when a caller is on both lists. This holds for every choice of `handover.through` except `nobody`. The rules tell the model to forward; the forward itself goes the usual way (your phone, or a signed-in browser first when `handover.ring` says so).
+- **Urgent** (`house_rules.urgent_signs`, `house_rules.urgent_hours`): the signs go into the rules. Code works out from the booking time zone whether the call is inside the urgent hours. Inside them, a caller who shows a sign is put through at once, unless `handover.through` is `always_list` or `nobody`. Outside them, or with nobody to put through, the receptionist takes a message whose note starts with `URGENT:`. An unknown time zone counts as outside. Whether a caller shows a sign is the model's call; the hours are not.
+
+## Questions before a put-through
+
+`house_rules.questions_first_project`, `_job`, `_partner` and `_other` say how many real questions somebody with that kind of enquiry answers before they are put through or booked. The default is 2 for a new project and 0, which means no waiting, for the rest. It applies to receptionists that existed before as well. What counts and who is not held up is in [screening.md](screening.md#a-real-talk-before-the-put-through).
 
 ## After a seller or partner call
 
@@ -72,6 +76,8 @@ Nothing applies without a yes. Each suggestion is a `settings.set` key and value
 | `house_rules.never_through.add` / `.remove` | empty | no |
 | `house_rules.urgent_signs.add` / `.remove` | three general signs | no |
 | `house_rules.urgent_hours` | `08:00-20:00` | no |
+| `house_rules.questions_first_project` | `2` | no |
+| `house_rules.questions_first_job` / `_partner` / `_other` | `0` | no |
 | `house_rules.delivery` | `now` | no |
 | `house_rules.delivery_score` | `70` | no |
 

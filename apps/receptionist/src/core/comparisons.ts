@@ -3,7 +3,7 @@ import type { CallNotes } from '../calls/notes.js';
 import type { NotesSource } from '../contracts/notes-source.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
-import { writeWaitingNotes } from './call-notes.js';
+import { NOT_RUNNING, writeWaitingNotes } from './call-notes.js';
 import { compareWaiting } from './compare-notes.js';
 import type { AdapterMechanism } from './main.js';
 
@@ -20,8 +20,14 @@ async function poll(
   hooks: ComparisonHooks,
 ) {
   const pending = await readReceptionistFile(home, slug, async (db) => ({
-    comparisons: (await db.get("select 1 from call_comparisons where state='waiting' limit 1")) !== undefined,
-    notes: (await db.get("select 1 from call_notes where state='waiting' limit 1")) !== undefined,
+    comparisons:
+      (await db.get(
+        `select 1 from call_comparisons j join calls c on c.id = j.call_id where j.state='waiting' and ${NOT_RUNNING} limit 1`,
+      )) !== undefined,
+    notes:
+      (await db.get(
+        `select 1 from call_notes n join calls c on c.id = n.call_id where n.state='waiting' and ${NOT_RUNNING} limit 1`,
+      )) !== undefined,
   }));
   if ((!pending.comparisons && !pending.notes) || signal.aborted) return;
   const file = await openReceptionistFile(home, slug);

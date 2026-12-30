@@ -2,6 +2,7 @@
 // voice runtime and carrier stories can test their code before the real host
 // exists (s1-console-channel). Test-only: `src/` never imports it.
 import type { ContactRef, ConversationOutcome, GuardVerdict, ReplyEvent } from '@cardea/conversation';
+import type { PhoneEnds } from '../../src/contracts/caller-number.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -30,6 +31,7 @@ export interface StubSession {
     mode?: 'screen' | 'message_only';
     numberCheck?: NumberCheck;
     listedName?: string;
+    ends?: PhoneEnds;
   };
   turns: string[];
   finished: EndHow[];

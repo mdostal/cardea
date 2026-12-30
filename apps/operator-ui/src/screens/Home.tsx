@@ -13,6 +13,7 @@ import { NoReceptionist, useChosen } from '../app/chosen';
 import { useConnections } from '../app/connections';
 import { useNameOf } from '../app/receptionists';
 import { rowProps } from '../app/rows';
+import { useScope } from '../app/scope';
 import { useServices } from '../app/services';
 import { useUnread } from '../app/unread';
 import { useWaiting } from '../app/waiting';
@@ -22,11 +23,11 @@ import { UntrustedCard } from '../components/UntrustedText';
 import { HeldBookings } from '../inbox/HeldBookings';
 import { useHeldRequests } from '../meetings/held';
 import { TodayMeetings } from '../meetings/TodayMeetings';
+import { CALLS_MARK, CallRow, type ListedCall, withWords } from '../records/CallRow';
 import { isToday } from '../records/text';
 import { SetupFollowUp } from '../setup/SetupFollowUp';
 import { useAssistantName } from '../talk/assistant-name';
 import { ApprovalRow } from './Approvals';
-import { CALLS_MARK, CallRow, type ListedCall, withWords } from './Calls';
 import { NextStepsList, useNextSteps } from './NextSteps';
 import { LinesDown, PhoneCard } from './PhoneNumbers';
 import { SETTINGS_PATH } from './Settings';
@@ -238,6 +239,8 @@ function Headline({
 
 /** What the week brought and what is booked, at a glance. Only what could be read. */
 function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
+  // These are the numbers of one receptionist, so the list they open is that one's too.
+  const who = useScope().several ? `&who=${encodeURIComponent(slug)}` : '';
   const today = recent?.today ?? null;
   const { ahead, loaded } = useHeldRequests(slug);
   if (!loaded && today === null) return null;
@@ -245,13 +248,13 @@ function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
     <ul className="state-strip" aria-label="Right now">
       {today === null ? null : (
         <li>
-          <Link href="/calls?when=today">
+          <Link href={`/calls?when=today${who}`}>
             <strong>{today >= COUNTED ? `${COUNTED}+` : today}</strong> {today === 1 ? 'conversation' : 'conversations'}{' '}
             today
           </Link>
         </li>
       )}
-      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} /> : null}
+      {recent && recent.week.some(({ count }) => count > 0) ? <Week week={recent.week} who={who} /> : null}
       {loaded ? (
         <li>
           <Link href="/calendar">
@@ -264,12 +267,12 @@ function StateStrip({ slug, recent }: { slug: string; recent: Recent }) {
 }
 
 /** The week as seven small bars; the words say the same for whoever does not see them. */
-function Week({ week }: { week: readonly Day[] }) {
+function Week({ week, who }: { week: readonly Day[]; who: string }) {
   const total = week.reduce((sum, { count }) => sum + count, 0);
   const most = Math.max(...week.map(({ count }) => count));
   return (
     <li className="week">
-      <Link href="/calls?when=week">
+      <Link href={`/calls?when=week${who}`}>
         <span>
           <strong>{total >= COUNTED ? `${COUNTED}+` : total}</strong> in the last 7 days
         </span>

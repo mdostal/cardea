@@ -2,6 +2,7 @@
 //
 //   public_address.show   the address calls use, the DNS record to make and whether it answers (read)
 //   public_address.set    names the address (D41: a person approves it; the signed-in browser may ask and approve)
+//   public_address.fixed  a free address that stays the same, through Tailscale (D41, as set)
 //   public_address.check  looks again and, once the approved address answers, takes it into use (write)
 import { z } from 'zod';
 import { originOf, PublicAddressError, type PublicAddressService } from '../../public-address/service.js';
@@ -19,10 +20,21 @@ const none = z.strictObject({});
 const output = z.strictObject({
   url: z.string().nullable(),
   wanted: z.string().nullable(),
-  state: z.enum(['none', 'quick_tunnel', 'dns_missing', 'dns_wrong', 'no_answer', 'wrong_service', 'answers']),
+  state: z.enum([
+    'none',
+    'quick_tunnel',
+    'open_link',
+    'not_ready',
+    'dns_missing',
+    'dns_wrong',
+    'no_answer',
+    'wrong_service',
+    'answers',
+  ]),
   records: z.array(z.strictObject({ type: z.enum(['A', 'AAAA']), name: z.string(), value: z.string() })),
   found: z.array(z.string()),
   certificates: z.boolean(),
+  link: z.string().optional(),
   lines: z.array(z.string()),
 });
 
@@ -79,6 +91,25 @@ export const publicAddressSetOperation: Operation<typeof setInput, typeof output
   },
 };
 
+export const publicAddressFixedOperation: Operation<typeof none, typeof output> = {
+  name: 'public_address.fixed',
+  description:
+    'Use a free public https address that stays the same, with no domain of your own: Tailscale Funnel leads it to the calls and nothing else. May answer with a link to open once.',
+  input: none,
+  output,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: () =>
+      'Publish the part of Cardea that takes calls on the internet, at a free Tailscale address of this computer, and have the phone company send calls there once it answers. Your own page is not on it.',
+    scriptable: false,
+  },
+  handler: (ctx) => publicAddress(ctx).fixed(ctx.home, surfaceOf(ctx)),
+};
+
 export const publicAddressCheckOperation: Operation<typeof none, typeof output> = {
   name: 'public_address.check',
   description:
@@ -94,5 +125,6 @@ export const publicAddressCheckOperation: Operation<typeof none, typeof output> 
 export const PUBLIC_ADDRESS_OPERATIONS = [
   publicAddressShowOperation,
   publicAddressSetOperation,
+  publicAddressFixedOperation,
   publicAddressCheckOperation,
 ] as const;

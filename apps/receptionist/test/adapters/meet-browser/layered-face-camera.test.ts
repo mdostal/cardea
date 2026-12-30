@@ -201,7 +201,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     expect(mouths).toEqual({ aa: 'D', ih: 'C', ou: 'F', ee: 'B', oh: 'E' });
   }, 30_000);
 
-  it('shuts the mouth within 150 ms of an interruption', async () => {
+  it('shuts the mouth on an interruption, inside the latency budgets', async () => {
     const page = await meeting();
     await page.evaluate(() => window.cardeaCamera?.setState('speaking'));
     const playing = page.evaluate((wav) => window.cardeaVoice.play(wav), vowelWav(VOWELS.aa, 3));
@@ -217,9 +217,13 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     const after = await samples(page, cut);
     const shut = after.find((s) => nearest(s.mouth, MOUTH_COLOURS) === 'X');
     expect(shut).toBeDefined();
-    expect((shut?.t ?? Number.POSITIVE_INFINITY) - cut).toBeLessThanOrEqual(150);
+    const took = (shut?.t ?? Number.POSITIVE_INFINITY) - cut;
+    // Within 150 ms. Like the call latency checks, held to that with one worker in the dedicated gate step.
+    if (process.env.CARDEA_LATENCY_BUDGETS === '1') expect(took).toBeLessThanOrEqual(150);
     // And it stays shut.
-    expect(after.filter((s) => s.t > cut + 150).every((s) => nearest(s.mouth, MOUTH_COLOURS) === 'X')).toBe(true);
+    expect(
+      after.filter((s) => s.t > cut + Math.max(150, took)).every((s) => nearest(s.mouth, MOUTH_COLOURS) === 'X'),
+    ).toBe(true);
   }, 30_000);
 
   it('gives each conversation state its own look', async () => {

@@ -6,7 +6,6 @@ import {
   closeSync,
   constants,
   existsSync,
-  fsyncSync,
   lstatSync,
   readFileSync,
   renameSync,
@@ -19,6 +18,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
 import { type AccessHost, checkAccess, defaultAccessHost, makePrivate, openNoFollow } from './access.js';
+import { syncToDisk } from './durable.js';
 import { gitWorkTreeOf, openPrivate } from './guards.js';
 import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
@@ -80,7 +80,7 @@ function storeToken(home: HomePath, key: string, mode: 'create' | 'replace'): st
   try {
     try {
       writeSync(fd, `${text}\n`);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -135,7 +135,7 @@ export function writeHeaderFile(path: string, token: Secret, access: AccessHost 
         // On Windows the new file has its folder's access list; it is made private before the token is in it.
         makePrivate(target, 'file', access);
         writeSync(fd, line);
-        fsyncSync(fd);
+        syncToDisk(fd);
       } finally {
         closeSync(fd);
       }
@@ -151,7 +151,7 @@ export function writeHeaderFile(path: string, token: Secret, access: AccessHost 
     try {
       makePrivate(temp, 'file', access);
       writeSync(fd, line);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -566,7 +566,7 @@ function writeSecretValue(home: HomePath, key: string, token: string): void {
   try {
     try {
       writeSync(fd, `${text}\n`);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -591,7 +591,7 @@ function removeSecretValue(home: HomePath, key: string): boolean {
   try {
     try {
       if (text !== '') writeSync(fd, text);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }

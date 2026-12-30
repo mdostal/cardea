@@ -1,0 +1,18 @@
+id: s35-real-pi
+epic: cardea-s35-own-machines
+title: "A real Pi stands by, answers for a day and gives back"
+status: pending
+ticket: PANT-4202
+complexity: medium
+methodology: bdd
+depends_on: ["s35-answer-here"]
+description: "The same steps on a real Raspberry Pi with a real number that nobody else uses, with a person's yes: time of the change, sound, memory, and a power cut."
+acceptance_criteria:
+- "The time without an answer during a change is measured on three changes each way."
+- "A call on the Pi is as quick as on the computer, within the figures of the latency check."
+- "What was not tried is listed as not proven."
+context:
+  notes: "needs the operator's Pi and a yes for the calls"
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

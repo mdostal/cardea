@@ -3,7 +3,8 @@
 //
 // - Cardea's own joiner: kept at the door (`not_admitted`), removed (`removed`, `asked_to_leave`), or
 //   the meeting `ended` while it is still on the calendar (`ended_early`), or its connection dropped and
-//   the one rejoin did not get back in (`dropped`, PANT-2764).
+//   the one rejoin did not get back in (`dropped`, PANT-2764), or no way in worked and recording on this
+//   computer is next in the order for its service (`no_way_in`, PANT-4311).
 // - The notetaker adapter, where its provider says whether its bot is in the meeting (`notetaker_*`).
 // - The operator, with one tap from the operator UI or a command from the phone (`reported_*`).
 //
@@ -20,6 +21,7 @@ export const FALLBACK_SIGNALS = [
   'removed',
   'ended_early',
   'dropped',
+  'no_way_in',
   'notetaker_removed',
   'notetaker_not_admitted',
   'notetaker_not_invited',
@@ -63,22 +65,31 @@ export function presenceSignal(presence: NotetakerPresence): FallbackSignal | un
 export function joinerSignal(
   meeting: { state: string; reason: string | null; endsAt: string },
   nowMs: number,
+  /** `this_computer` is in the order of this service (PANT-4311): it is asked about once nothing else got in. */
+  nextIsHere = false,
 ): FallbackSignal | undefined {
-  if (meeting.reason === 'not_admitted') return 'not_admitted';
+  // Nobody answered at the door is no person's no for the other ways in, and still is one for the sound of the room.
+  if (meeting.reason === 'not_admitted' || meeting.reason === 'waited_out') return 'not_admitted';
   if (meeting.reason === 'removed' || meeting.reason === 'asked_to_leave') return 'removed';
   if (meeting.state === 'ended' && meeting.reason === 'ended' && nowMs < Date.parse(meeting.endsAt)) {
     return 'ended_early';
   }
   // The runner already rejoined once after a drop; a run that still ended `lost` did not get back in.
   if (meeting.state === 'ended' && meeting.reason === 'lost') return 'dropped';
+  // Something of yours is in there already, or somebody said no: nothing is asked for this one.
+  if (meeting.reason === 'already_there' || meeting.reason === 'kept_out') return undefined;
+  if (nextIsHere && meeting.state === 'failed' && meeting.reason !== 'locked' && meeting.reason !== 'cancelled')
+    return 'no_way_in';
   return undefined;
 }
 
 const SIGNAL_TEXT: Readonly<Record<FallbackSignal, (slug: string, id: string) => string>> = Object.freeze({
-  not_admitted: (slug, id) => `${slug} was not let into meeting ${id}.`,
+  not_admitted: (slug, id) =>
+    `${slug} was not let into meeting ${id}. Only the organiser can let it in, and it does not try again.`,
   removed: (slug, id) => `${slug} was removed from meeting ${id}.`,
   ended_early: (slug, id) => `Meeting ${id} ended for ${slug} before its calendar end.`,
   dropped: (slug, id) => `${slug} lost its connection to meeting ${id} and could not get back in.`,
+  no_way_in: (slug, id) => `${slug} found no way into meeting ${id}.`,
   notetaker_removed: (_, id) => `The notetaker was removed from meeting ${id}.`,
   notetaker_not_admitted: (_, id) => `The notetaker was not let into meeting ${id}.`,
   notetaker_not_invited: (_, id) => `The notetaker was not invited to meeting ${id}.`,

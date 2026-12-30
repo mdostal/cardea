@@ -12,8 +12,10 @@ import {
   BookingBusyError,
   type BookingError,
   type BookingLink,
+  type BookingRequest,
 } from '../contracts/booking.js';
 import { intakeInvitation } from '../intake/channels.js';
+import type { OutgoingTo } from '../outgoing/message.js';
 import type { BookingStore, StoredBooking, StoredGuest } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
@@ -105,6 +107,12 @@ export interface BookingService {
 
 const DEFAULT_SETTINGS: BookingServiceSettings = { time_zone: 'UTC', meet_link: true };
 
+/** Everybody the calendar service writes to about a booking. */
+const toOf = (booking: StoredBooking): OutgoingTo => ({
+  ...(booking.contactId ? { contactIds: [booking.contactId] } : {}),
+  emails: [booking.attendeeEmail, ...booking.guests.map((guest) => guest.email)].filter((email) => email != null),
+});
+
 export function createBookingService(
   store: BookingStore,
   adapter: BookingAdapter | undefined,
@@ -112,6 +120,9 @@ export function createBookingService(
 ): BookingService {
   /** An unanswered request whose time has come is marked expired before anyone reads or approves it (PANT-3416). */
   const expire = () => store.expirePast(new Date(settings.now?.() ?? Date.now()).toISOString());
+
+  const cancelAt = (at: BookingAdapter, booking: StoredBooking, id: string, signal: AbortSignal) =>
+    store.outgoing('cancel', id, toOf(booking), (permit) => at.cancel(id, signal, permit));
 
   const service: BookingService = {
     async list(limit = 50): Promise<StoredBooking[]> {
@@ -183,27 +194,27 @@ export function createBookingService(
       if (!existing) return { ok: false, reason: 'Booking request not found.' };
 
       try {
-        const booked = await adapter.book(
-          {
-            slot: {
-              eventTypeId: existing.eventTypeId,
-              start: existing.slotStart,
-              ...(existing.slotEnd ? { end: existing.slotEnd } : {}),
-            },
-            attendee: {
-              name: existing.attendeeName,
-              ...(existing.attendeeEmail ? { email: existing.attendeeEmail } : {}),
-              ...(existing.attendeePhone ? { phone: existing.attendeePhone } : {}),
-              timeZone: existing.attendeeTimeZone,
-            },
-            ...(existing.note ? { note: existing.note } : {}),
-            ...(existing.title ? { title: existing.title } : {}),
-            ...(existing.guests.length > 0 ? { guests: existing.guests } : {}),
-            meetingLink: existing.meetingLink ?? settings.meet_link,
-            reference: existing.id,
-            ...(onBusy === 'refuse' ? {} : { onBusy }),
+        const request: BookingRequest = {
+          slot: {
+            eventTypeId: existing.eventTypeId,
+            start: existing.slotStart,
+            ...(existing.slotEnd ? { end: existing.slotEnd } : {}),
           },
-          signal,
+          attendee: {
+            name: existing.attendeeName,
+            ...(existing.attendeeEmail ? { email: existing.attendeeEmail } : {}),
+            ...(existing.attendeePhone ? { phone: existing.attendeePhone } : {}),
+            timeZone: existing.attendeeTimeZone,
+          },
+          ...(existing.note ? { note: existing.note } : {}),
+          ...(existing.title ? { title: existing.title } : {}),
+          ...(existing.guests.length > 0 ? { guests: existing.guests } : {}),
+          meetingLink: existing.meetingLink ?? settings.meet_link,
+          reference: existing.id,
+          ...(onBusy === 'refuse' ? {} : { onBusy }),
+        };
+        const booked = await store.outgoing('book', request, toOf(existing), (permit) =>
+          adapter.book(request, signal, permit),
         );
         const updated = await store.finishBooking(id, booked.bookingId, undefined, booked.meetingUrl);
         if (!updated) return { ok: false, reason: 'Booking request was already processed.' };
@@ -245,7 +256,7 @@ export function createBookingService(
       }
       if (!adapter) return { ok: false, reason: 'No booking adapter is configured.' };
 
-      await adapter.cancel(existing.providerBookingId, signal);
+      await cancelAt(adapter, existing, existing.providerBookingId, signal);
       const updated = await store.markCancelled(id);
       if (!updated) return { ok: false, reason: 'Booking was already cancelled.' };
       return { ok: true, booking: updated };
@@ -317,21 +328,20 @@ export function createBookingService(
         } catch (error) {
           return { ok: false, reason: (error as BookingError).message };
         }
-        await adapter.cancel(existing.providerBookingId, signal);
+        await cancelAt(adapter, existing, existing.providerBookingId, signal);
         const cancelled = await store.markCancelled(id);
         if (!cancelled) return { ok: false, reason: 'Booking was already cancelled.' };
         return { ok: true, booking: cancelled, link, notice: RESCHEDULE_BY_LINK };
       }
 
       try {
-        const moved = await adapter.reschedule(
-          {
-            bookingId: existing.providerBookingId,
-            slot: { eventTypeId: existing.eventTypeId, start: to.start, ...(to.end ? { end: to.end } : {}) },
-            timeZone: existing.attendeeTimeZone,
-          },
-          signal,
-        );
+        const request = {
+          bookingId: existing.providerBookingId,
+          slot: { eventTypeId: existing.eventTypeId, start: to.start, ...(to.end ? { end: to.end } : {}) },
+          timeZone: existing.attendeeTimeZone,
+        };
+        const move = adapter.reschedule.bind(adapter);
+        const moved = await store.outgoing('move', request, toOf(existing), (permit) => move(request, signal, permit));
         const updated = await store.markRescheduled(id, {
           slotStart: moved.start,
           ...(moved.end ? { slotEnd: moved.end } : to.end ? { slotEnd: to.end } : {}),

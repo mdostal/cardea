@@ -4,6 +4,7 @@
 // config file and the environment; the wizard story implements it over the settings documents.
 import type { Clock, ContactRef } from '@cardea/conversation';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
+import type { PutThrough } from '../adapters/channel/phone-twilio/handlers.js';
 import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayLog, RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
 import type { HostRecording } from '../recording/host.js';
@@ -27,6 +28,10 @@ export interface PhoneSettingsPort {
    * the desk that answers it; absent, `screening` gives the greeting.
    */
   answering?(contact: ContactRef): Promise<ScreeningSetup>;
+  /** How long one phone rings and whether the next is tried when nobody answers (PANT-3738). */
+  putThrough?(): Promise<PutThrough>;
+  /** Whether a caller nobody could be reached for can be offered a time as well as a message (PANT-3738). */
+  books?(): Promise<boolean>;
 }
 
 export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
@@ -40,13 +45,24 @@ export interface PhoneWiringDeps<R = CarrierSpeechRuntime> {
   clock: Clock;
   timers: RelayTimers;
   log?: RelayLog;
-  /** The receptionist's recording (s1-recording-minimum): supplies the announcement spoken before the greeting. */
-  recording?: Pick<HostRecording, 'announcement'>;
+  /** The receptionist's recording (s1-recording-minimum): puts the announcement into the greeting. */
+  recording?: Pick<HostRecording, 'announcement' | 'announced' | 'leaving'>;
 }
 
 /** What the caller hears when the operator could not be reached and the call returns to take a message. */
-export function forwardFailedLine(setup: ScreeningSetup): string {
-  return `Sorry, ${setup.receptionistName} could not take your call just now. I can take a message instead. What would you like me to pass on?`;
+export function forwardFailedLine(setup: ScreeningSetup, books = false): string {
+  const sorry = `Sorry, ${setup.receptionistName} could not take your call just now.`;
+  return books
+    ? `${sorry} I can find a time for you to talk, or take a message. Which would you like?`
+    : `${sorry} I can take a message instead. What would you like me to pass on?`;
+}
+
+/** The same when no phone was rung at all: the account had no call left to ring one with (PANT-4256). */
+export function noLineLine(books = false): string {
+  const sorry = 'Sorry, I cannot put you through right now, because our phone line is full.';
+  return books
+    ? `${sorry} I can find a time for you to talk, or take a message. Which would you like?`
+    : `${sorry} I can take a message instead. What would you like me to pass on?`;
 }
 
 /** Builds the channel's wiring from the settings port: forward targets and spoken lines are read per call. */
@@ -54,12 +70,17 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
   deps: PhoneWiringDeps<R>,
 ): Omit<PhoneTwilioWiring, 'runtime'> & { runtime: R } {
   const { settings, recording: recordingHooks } = deps;
+  const { putThrough } = settings;
   return {
     publicBaseUrl: () => settings.publicBaseUrl(),
     contactSalt: () => settings.contactSalt(),
     forwardTargets: forwardTargetsFrom(() => settings.screening()),
-    async openingLine(mode, contact) {
-      if (mode === 'message_only') return forwardFailedLine(await settings.screening(contact));
+    ...(putThrough === undefined ? {} : { putThrough }),
+    async openingLine(mode, contact, why) {
+      if (mode === 'message_only') {
+        const books = await settings.books?.().catch(() => false);
+        return why === 'no_line' ? noLineLine(books) : forwardFailedLine(await settings.screening(contact), books);
+      }
       // Picked also when the runtime says it later: the conversation then finds this call's pick.
       const setup =
         contact === undefined || settings.answering === undefined
@@ -67,7 +88,22 @@ export function phoneWiring<R = CarrierSpeechRuntime>(
           : await settings.answering(contact);
       return deps.greet === false ? undefined : renderGreeting(setup.greeting, setup.receptionistName);
     },
-    ...(recordingHooks === undefined ? {} : { recordingAnnouncement: () => recordingHooks.announcement() }),
+    ...(recordingHooks === undefined
+      ? {}
+      : {
+          recordingAnnouncement: (channelSessionRef: string, greeting: string | undefined, contact?: ContactRef) =>
+            recordingHooks.announcement({
+              channelSessionRef,
+              greeting,
+              names: async () => {
+                const { receptionistName, assistantName } = await settings.screening(contact);
+                return [receptionistName, assistantName];
+              },
+            }),
+          recordingAnnounced: (channelSessionRef: string, heard?: boolean) =>
+            recordingHooks.announced(channelSessionRef, heard),
+          recordingLeaves: (channelSessionRef: string) => recordingHooks.leaving(channelSessionRef),
+        }),
     runtime: deps.runtime,
     clock: deps.clock,
     timers: deps.timers,

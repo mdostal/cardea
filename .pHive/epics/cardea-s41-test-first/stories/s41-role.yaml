@@ -1,0 +1,19 @@
+id: s41-role
+epic: cardea-s41-test-first
+title: "A test install that reaches nobody"
+status: pending
+ticket: PANT-4240
+complexity: high
+methodology: bdd
+depends_on: ["s41-pass"]
+description: "install.role, the short list of adapters a test install loads, the list of numbers it may call, and TEST on every page."
+acceptance_criteria:
+- "Given role test, then an adapter that is not on the list is not loaded, and a test fails for a new adapter that says neither."
+- "Given a number that is not on the list, then no call is placed and no transfer is written into the answer to the phone company."
+- "Given role test, then the operator is never rung."
+- "Given role test, then every page and the name of the app say TEST, at desktop and phone width."
+- "Given a pack is unpacked, then the role of this machine stays."
+- "Given a change from test to real, then it needs a yes at the terminal."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

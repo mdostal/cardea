@@ -1,40 +1,36 @@
-// The call list: what the receptionist did while the operator was away (D35). Newest first, from
-// `calls.list`; each row has the time, the outcome in its semantic colour and the duration, and opens
-// the call detail. A row leads with who called and what about (PANT-3425), both the caller's own words, so the list
-// carries the one mark. A call still in progress comes from the event stream and is pinned on top with the
-// accent dot; it opens the live panel. Filters narrow by outcome and to today; "Load more" asks for
-// a longer page (`calls.list` takes a limit, up to 500).
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'wouter';
-import { createEventStore, useEvents } from '../api/events';
-import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
-import { rowProps } from '../app/rows';
-import { useSelection, useServices } from '../app/services';
+// Conversations (s34, PANT-3817): what every receptionist in the scope talked about, newest first, from
+// `conversations.list`, a page at a time. The buttons on top say what it was (a missed call and one that left a message
+// are both calls) with the counts of everything stored, not only of what is loaded; the operator's own tests are left
+// out until asked for. It can be narrowed to one phone line, a time and words. "People" shows each caller once
+// (`People.tsx`). Names, numbers and what it was about are the callers' own words, so the list carries the one mark.
+// A conversation still going on with any of them stands on top (`LiveRow.tsx`) and becomes its row when it ends.
+import { type ReactNode, useEffect, useRef } from 'react';
+import { Link, useParams } from 'wouter';
+import { type ConversationSummary, untrustedAt } from '../api/operations';
+import { type LiveConversation, useLiveNow } from '../app/live-now';
+import { useScope } from '../app/scope';
+import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
-import { CheckIcon, InfoIcon, PauseIcon } from '../components/icons';
 import { Failed, Loading } from '../components/Loading';
-import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
-import { channelText, clock } from '../live/text';
-import { channelName, missedWords, outcomeWords } from '../records/plain';
-import { duration, isToday, MAX_PAGE, OUTCOME_FILTERS, outcomeTone, PAGE, when, whenInList } from '../records/text';
+import { StatusLine } from '../components/StatusLine';
+import { UntrustedCard } from '../components/UntrustedText';
+import { CALLS_MARK } from '../records/CallRow';
+import { ConversationRow, type ListedConversation } from '../records/ConversationRow';
+import { type Filters, TYPES, useFilters } from '../records/filters';
+import { DURING, LineAndWhen } from '../records/LineAndWhen';
+import { LoadMore, Partly, useNotRead } from '../records/ListParts';
+import { LiveRow } from '../records/LiveRow';
+import { SaidLines, useSaid } from '../records/SaidLines';
+import { PAGE } from '../records/text';
+import { type Line, useLines } from '../records/useLines';
+import { usePages } from '../records/usePages';
+import { useRowSound } from '../records/useRowSound';
 import { CallDetail } from './CallDetail';
+import { People } from './People';
+import { readable } from './PhoneLine';
 
 const systemNow = () => new Date();
-
-const WHEN = [
-  { value: 'any', label: 'Any time', days: 0 },
-  { value: 'today', label: 'Today', days: 0 },
-  { value: 'week', label: 'Last 7 days', days: 7 },
-  { value: 'month', label: 'Last 30 days', days: 30 },
-] as const;
-
-const ORDER = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'longest', label: 'Longest first' },
-] as const;
 
 export interface CallsProps {
   /** The clock for "today" and the live call's elapsed time; tests pass a fixed one. */
@@ -47,268 +43,302 @@ export function CallsScreen(props: CallsProps) {
   return id ? <CallDetail id={id} /> : <Calls {...props} />;
 }
 
-function useLive(slug: string | null): SessionView[] {
-  const { openStream } = useServices();
-  const [store] = useState(createEventStore);
+/** When the list is read again after a conversation ended: the service writes it a little later. */
+const READ_AGAIN_MS = [300, 1500, 4000, 10_000];
+
+/** What goes on now with those listed, newest first, and those just over until `listed` has their finished row. */
+function useGoingOn(whose: string, listed: ReadonlySet<string>, refresh: () => void): LiveConversation[] {
+  const { conversations, rejoined } = useLiveNow();
+  const mine = conversations.filter((one) => whose.split(' ').includes(one.receptionist)).reverse();
+  const read = useRef(refresh);
+  read.current = refresh;
+  const wait = mine.filter((one) => one.endedAt !== undefined && !listed.has(`${one.receptionist} ${one.id}`));
+  const waiting = wait.map((one) => one.id).join(' ');
   useEffect(() => {
-    store.clear();
-    if (!slug) return;
-    const handle = openStream({ slug, onEvent: (event) => store.add(event) });
-    return () => handle.close();
-  }, [store, slug, openStream]);
-  const events = useEvents(store);
-  return useMemo(() => liveSessions(reduceEvents(events)), [events]);
-}
-
-function LiveRow({ view, now }: { view: SessionView; now: Date }) {
-  const start = view.session.startedAt;
-  const { caller, channel } = view.session;
-  return (
-    <li className="call-row live-row" data-live={view.session.id} {...rowProps()}>
-      <Link href={`/live/${encodeURIComponent(view.session.id)}`} aria-label="Live call, open the live panel">
-        <span className="dot" aria-hidden="true" />
-        <time>{start === null ? '' : when(new Date(start).toISOString(), now)}</time>
-        <span className="who">
-          {caller ? (
-            <UntrustedText inline text={caller.text} source={caller.source} truncated={caller.truncated} />
-          ) : null}
-          {channel?.kind === 'message' ? <span className="small muted"> {channelText(channel)}</span> : null}
-        </span>
-        <span className="badge info">live</span>
-        <span className="duration">{start === null ? '' : clock(now.getTime() - start)}</span>
-      </Link>
-    </li>
-  );
-}
-
-export interface ListedCall {
-  call: CallSummary;
-  name?: Untrusted[string];
-  about?: Untrusted[string];
-}
-
-/** Each call with who called and what about, from the list's `untrusted` part. */
-export function withWords(calls: readonly CallSummary[], untrusted: Untrusted): ListedCall[] {
-  return calls.map((call, i) => ({
-    call,
-    name: untrustedAt(untrusted, `calls[${i}].caller_name`),
-    about: untrustedAt(untrusted, `calls[${i}].about`),
-  }));
-}
-
-const OUTCOME_ICONS = { ok: CheckIcon, info: InfoIcon, warn: PauseIcon };
-
-/** One call as Home and the call list show it: who, what about, then when, where and how it ended. */
-export function CallRow({ row, now }: { row: ListedCall; now: Date }) {
-  const { call, name, about } = row;
-  const missed = missedWords(call.missed);
-  const tone = missed ? 'warn' : outcomeTone(call.outcome);
-  const Icon = OUTCOME_ICONS[tone];
-  return (
-    <li
-      className="call-row"
-      data-call={call.id}
-      data-outcome={call.outcome.kind}
-      {...(call.missed ? { 'data-missed': call.missed } : {})}
-      {...rowProps()}
-    >
-      <Link href={`/calls/${encodeURIComponent(call.id)}`}>
-        <strong className="call-who">
-          {name?.text ? (
-            <UntrustedText {...name} label="Caller" inline bare />
-          ) : call.path === 'meeting' ? (
-            'Meeting'
-          ) : (
-            'Unknown caller'
-          )}
-        </strong>
-        <time dateTime={call.started_at}>{whenInList(call.started_at, now)}</time>
-        {about?.text ? (
-          <span className="call-about">
-            <UntrustedText text={about.text} source="summary" label="About" inline bare />
-          </span>
-        ) : null}
-        <span className="call-meta small muted">
-          <span>{channelName(call)}</span>
-          <span className={`badge ${tone}`}>
-            <Icon />
-            {missed || outcomeWords(call.outcome)}
-          </span>
-          <span className="duration">{duration(call.started_at, call.ended_at)}</span>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-const ended =
-  (kind: string) =>
-  ({ call }: ListedCall): boolean =>
-    kind === 'missed' ? Boolean(call.missed) : call.outcome.kind === kind;
-
-export const CALLS_MARK = 'In the caller’s own words';
-
-export function Calls({ now = systemNow }: CallsProps) {
-  const { client } = useServices();
-  const { slug } = useSelection();
-  const [limit, setLimit] = useState(PAGE);
-  const [calls, setCalls] = useState<readonly ListedCall[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [params, setParams] = useSearchParams();
-  const outcome = OUTCOME_FILTERS.find((f) => f.value === params.get('outcome'))?.value ?? 'all';
-  const within = WHEN.find((w) => w.value === params.get('when'))?.value ?? 'any';
-  const order = ORDER.find((o) => o.value === params.get('sort'))?.value ?? 'newest';
-  const search = params.get('q') ?? '';
-  /** The filters live in the address, so a view can be kept, shared and gone back to. */
-  const setFilter = (key: string, value: string, none: string) =>
-    setParams(
-      (old) => {
-        const next = new URLSearchParams(old);
-        if (value === none) next.delete(key);
-        else next.set(key, value);
-        return next;
-      },
-      { replace: true },
-    );
-  const [round, setRound] = useState(0);
-  const live = useLive(slug);
-  // Another receptionist: start again from the first page.
-  const [listed, setListed] = useState(slug);
-  if (listed !== slug) {
-    setListed(slug);
-    setCalls(null);
-    setLimit(PAGE);
-  }
-  const time = now();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `round` changes only to read the list again.
-  useEffect(() => {
-    if (!slug) return;
-    let current = true;
-    setFailed(false);
-    client.call('calls.list', { slug, limit }).then(
-      (result) => {
-        if (current && result.kind === 'done') setCalls(withWords(result.data.calls, result.untrusted));
-      },
-      () => current && setFailed(true),
-    );
+    if (waiting === '') return;
+    const timers = READ_AGAIN_MS.map((ms) => setTimeout(() => read.current(), ms));
     return () => {
-      current = false;
+      for (const timer of timers) clearTimeout(timer);
     };
-  }, [client, slug, limit, round]);
+  }, [waiting]);
+  // The connection was away: whatever ended meanwhile is in the store.
+  const readAt = useRef(rejoined);
+  useEffect(() => {
+    if (readAt.current === rejoined) return;
+    readAt.current = rejoined;
+    read.current();
+  }, [rejoined]);
+  return mine.filter((one) => one.endedAt === undefined || wait.includes(one));
+}
 
-  /** What the search and the time leave; the buttons above the list count these by how they ended. */
-  const found = useMemo(() => {
-    const day = now();
-    const words = search.trim().toLowerCase();
-    const start = ({ call }: ListedCall) => Date.parse(call.started_at);
-    const length = (row: ListedCall) => Date.parse(row.call.ended_at) - start(row);
-    const from = WHEN.find((w) => w.value === within)?.days ?? 0;
-    const sorted = [...(calls ?? [])].sort((a, b) =>
-      order === 'longest' ? length(b) - length(a) : order === 'oldest' ? start(a) - start(b) : start(b) - start(a),
-    );
-    return sorted.filter(
-      ({ call, name, about }) =>
-        (within !== 'today' || isToday(call.started_at, day)) &&
-        (from === 0 || day.getTime() - Date.parse(call.started_at) < from * 86_400_000) &&
-        (words === '' || `${name?.text ?? ''} ${about?.text ?? ''}`.toLowerCase().includes(words)),
-    );
-  }, [calls, within, order, search, now]);
-  const shown = outcome === 'all' ? found : found.filter(ended(outcome));
+/** What was looked for and not found, as one sentence. */
+export function noneWords(filters: Filters, line: string | null): string {
+  const what = filters.people ? 'callers' : filters.type.many;
+  const on = line ? ` on ${line}` : '';
+  return `No ${what}${on}${DURING[filters.period] ?? ''}${filters.also ? ` under “${filters.also.words}”` : ''}${filters.query ? ' with these words' : ''}.`;
+}
 
-  const more = calls !== null && calls.length >= limit && limit < MAX_PAGE;
-
+function FilterBar({ filters, lines, search }: { filters: Filters; lines: readonly Line[]; search: boolean }) {
   return (
-    <section aria-labelledby="screen-title" className="calls-screen">
-      <h1 id="screen-title">Conversations</h1>
-      <div className="filters">
+    <div className="filters">
+      {search ? (
         <label className="filter-search">
           <span className="small muted">Search </span>
           <input
             className="field"
             type="search"
-            placeholder="A name or a word"
-            value={search}
-            onChange={(e) => setFilter('q', e.target.value, '')}
+            placeholder="A name, a number or what was said"
+            maxLength={200}
+            value={filters.typed}
+            onChange={(event) => filters.search(event.target.value)}
           />
         </label>
-        <label>
-          <span className="small muted">When </span>
-          <select className="field" value={within} onChange={(e) => setFilter('when', e.target.value, 'any')}>
-            {WHEN.map((w) => (
-              <option key={w.value} value={w.value}>
-                {w.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="small muted">Order </span>
-          <select className="field" value={order} onChange={(e) => setFilter('sort', e.target.value, 'newest')}>
-            {ORDER.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {calls !== null && calls.length > 0 ? (
+      ) : null}
+      <LineAndWhen {...filters} lines={lines} />
+      {filters.also ? (
+        <button type="button" className="only" onClick={() => filters.set({ only: null, hours: null })}>
+          <span className="sr-only">Show all again, not only: </span>
+          {filters.also.words}
+          <span aria-hidden="true"> ×</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The buttons for what it was. Those of a kind that is not there are not drawn; Missed and Messages always are. */
+function Types({ filters, counts }: { filters: Filters; counts: Record<string, number> | null }) {
+  const pill = (value: string): ReactNode => {
+    const one = TYPES.find((type) => type.value === value);
+    if (!one) return null;
+    const count = counts?.[one.kind ?? 'all'];
+    const pressed = filters.type.value === value;
+    if (!pressed && !count && ['meetings', 'typed', 'tests'].includes(value)) return null;
+    return (
+      <button
+        key={value}
+        type="button"
+        className="type"
+        aria-pressed={pressed}
+        onClick={() => filters.set({ type: value })}
+      >
+        {one.label} {count === undefined ? null : <strong>{count}</strong>}
+      </button>
+    );
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset
+    <div className="types" role="group" aria-label="What it was">
+      {pill('all')}
+      <span className="joined">
+        {pill('calls')}
+        {pill('missed')}
+        {pill('messages')}
+      </span>
+      {pill('meetings')}
+      {pill('typed')}
+      {pill('tests')}
+    </div>
+  );
+}
+
+interface ListPage {
+  rows: ListedConversation[];
+  counts: Record<string, number>;
+  next: string | null;
+  not_read: string[];
+  sensitive_withheld: boolean;
+}
+
+function NobodyYet({ lines }: { lines: readonly Line[] }) {
+  const [line] = lines;
+  return (
+    <EmptyState title="Nobody has called yet" level={2}>
+      {line ? (
         <>
-          {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset */}
-          <div className="on-page how-ended" role="group" aria-label="How it ended">
-            {OUTCOME_FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                aria-pressed={outcome === f.value}
-                onClick={() => setFilter('outcome', f.value, 'all')}
-              >
-                {f.label} <strong>{f.value === 'all' ? found.length : found.filter(ended(f.value)).length}</strong>
-              </button>
-            ))}
-          </div>
-          <p className="small muted" role="status">
-            {shown.length === calls.length
-              ? `${shown.length} ${shown.length === 1 ? 'conversation' : 'conversations'}`
-              : `${shown.length} of ${calls.length} conversations`}
-          </p>
+          Ring <strong>{readable(line.number)}</strong> to hear how it answers, or{' '}
         </>
+      ) : (
+        <>
+          <Link href="/numbers">Get a phone number</Link>, or{' '}
+        </>
+      )}
+      <Link href="/talk">talk to it yourself</Link>.
+    </EmptyState>
+  );
+}
+
+export function Calls({ now = systemNow }: CallsProps) {
+  const { client } = useServices();
+  const scope = useScope();
+  const filters = useFilters(now);
+  const lines = useLines();
+  const sound = useRowSound();
+  const time = now();
+  const slugs = scope.chosen.map((one) => one.slug);
+  const whose = slugs.join(' ');
+  const asked = {
+    ...(filters.line ? { line: filters.line } : {}),
+    ...filters.bounds,
+    ...filters.also?.asked,
+    ...(filters.query ? { search: filters.query } : {}),
+    limit: PAGE,
+  };
+  const { kind } = filters.type;
+  const key = JSON.stringify([asked, filters.people ? null : kind]);
+
+  const list = usePages<ListPage>(whose, filters.people ? '' : key, async (cursor) => {
+    if (slugs.length === 0 || filters.people) return new Promise<never>(() => {});
+    const result = await client.call('conversations.list', {
+      slugs,
+      ...asked,
+      ...(kind ? { types: [kind] } : {}),
+      ...(cursor ? { cursor } : {}),
+    });
+    if (result.kind !== 'done') throw new Error('not read');
+    const { data, untrusted } = result;
+    return {
+      ...data,
+      rows: data.conversations.map((row: ConversationSummary, i) => {
+        const at = (field: string) => untrustedAt(untrusted, `conversations[${i}].${field}`);
+        return {
+          row,
+          name: at('caller_name'),
+          about: at('about'),
+          listed: at('listed_as'),
+          number: at('caller_number'),
+        };
+      }),
+    };
+  });
+
+  const said = useSaid(slugs, filters.people ? '' : filters.query, asked, kind);
+  const saidThere = (said.pages?.[0]?.found ?? 0) > 0;
+
+  const { pages, retry } = list;
+  const first = pages?.[0];
+  // A page read again for something new on top repeats rows of the one below it.
+  const byId = new Map<string, ListedConversation>();
+  for (const item of pages?.flatMap((page) => page.rows) ?? []) {
+    const id = `${item.row.receptionist} ${item.row.id}`;
+    if (!byId.has(id)) byId.set(id, item);
+  }
+  const rows = [...byId.values()];
+  const live = useGoingOn(whose, new Set(byId.keys()), list.refresh);
+  const notRead = useNotRead(pages);
+  const none = first !== undefined && slugs.every((one) => first.not_read.includes(one));
+  const total = first?.counts[kind ?? 'all'] ?? 0;
+  const many = slugs.length > 1;
+  const lineName = (id: string | null) =>
+    id === null ? undefined : (lines.find((one) => one.id === id)?.name ?? undefined);
+  const nothing = first !== undefined && !filters.narrowed && first.counts.all === 0 && !first.counts.test;
+
+  const count = (
+    <>
+      {total} {total === 1 ? filters.type.one : filters.type.many}
+      {notRead ? `, without ${notRead}` : ''}
+    </>
+  );
+  /** How many there are, and the switch between what was said and who said it. */
+  const head = (said: ReactNode) => (
+    <div className="list-head">
+      {/* biome-ignore lint/a11y/useSemanticElements: two buttons, not a form's fieldset */}
+      <div className="switch" role="group" aria-label="Show">
+        <button
+          type="button"
+          className="side"
+          aria-pressed={!filters.people}
+          onClick={() => filters.set({ view: null })}
+        >
+          Conversations
+        </button>
+        <button
+          type="button"
+          className="side"
+          aria-pressed={filters.people}
+          onClick={() => filters.set({ view: 'people' })}
+        >
+          People
+        </button>
+      </div>
+      {said === null ? null : (
+        <p className="small muted" role="status">
+          {scope.several ? <span className="sr-only">{scope.name}, </span> : null}
+          {said}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <section aria-labelledby="screen-title" className="calls-screen">
+      <h1 id="screen-title">
+        Conversations{scope.several ? <span className="title-scope"> {scope.name}</span> : null}
+      </h1>
+      {scope.gone ? (
+        <StatusLine tone="info">{`That receptionist is not here. This is ${scope.name}.`}</StatusLine>
       ) : null}
-      {failed ? <Failed retry={() => setRound((n) => n + 1)}>The calls could not be read.</Failed> : null}
-      {calls === null && !failed ? <Loading what="calls" lines={5} shape="rows" /> : null}
-      {live.length > 0 ? (
-        <ul className="calls" aria-label="Live now">
-          {live.map((view) => (
-            <LiveRow key={view.session.id} view={view} now={time} />
-          ))}
-        </ul>
-      ) : null}
-      {shown.length > 0 ? (
-        <UntrustedCard mark={CALLS_MARK}>
-          <ul className="calls" aria-label="Calls">
-            {shown.map((row) => (
-              <CallRow key={row.call.id} row={row} now={time} />
-            ))}
-          </ul>
-        </UntrustedCard>
-      ) : null}
-      {calls !== null && shown.length === 0 && live.length === 0 ? (
-        <EmptyState title="No calls">
-          {calls.length === 0 ? (
-            <>
-              No call has come in yet. <Link href="/talk">Talk to it yourself</Link> to see how one looks.
-            </>
-          ) : (
-            'No call matches.'
-          )}
-        </EmptyState>
-      ) : null}
-      {more ? (
-        <Button variant="secondary" onClick={() => setLimit((n) => Math.min(MAX_PAGE, n + PAGE))}>
-          Load more
-        </Button>
-      ) : null}
+      <FilterBar filters={filters} lines={lines} search={first?.sensitive_withheld !== true} />
+      {filters.people ? null : <Types filters={filters} counts={none ? null : (first?.counts ?? null)} />}
+      {filters.people ? null : head(first && !none ? count : null)}
+      {filters.people ? (
+        <People
+          filters={filters}
+          head={head}
+          slugs={slugs}
+          asked={asked}
+          now={time}
+          none={noneWords(filters, lineName(filters.line) ?? null)}
+        />
+      ) : (
+        <>
+          {list.failed || none ? (
+            <Failed retry={retry}>Your conversations could not be read. Nothing is lost.</Failed>
+          ) : notRead ? (
+            <Partly who={notRead} retry={retry} />
+          ) : null}
+          {filters.query.length > 1 ? <SaidLines said={said} now={time} by={many} /> : null}
+          {live.length > 0 || rows.length > 0 ? (
+            <UntrustedCard mark={CALLS_MARK}>
+              {live.length > 0 ? (
+                <ul className="convos live-now" aria-label="Live now" data-several={many || undefined}>
+                  {live.map((one) => (
+                    <LiveRow key={`${one.receptionist} ${one.id}`} one={one} now={now} by={many} />
+                  ))}
+                </ul>
+              ) : null}
+              <ul className="convos" aria-label="Conversations" aria-busy={list.busy} data-several={many || undefined}>
+                {rows.map((item) => (
+                  <ConversationRow
+                    key={`${item.row.receptionist} ${item.row.id}`}
+                    item={item}
+                    now={time}
+                    by={many}
+                    line={lines.length > 1 && filters.line === null ? lineName(item.row.line_id ?? null) : undefined}
+                    hidden={first?.sensitive_withheld === true}
+                    sound={sound}
+                  />
+                ))}
+              </ul>
+            </UntrustedCard>
+          ) : null}
+          {pages === null && !list.failed ? <Loading what="conversations" lines={5} shape="rows" /> : null}
+          {first && !none && rows.length === 0 && live.length === 0 ? (
+            nothing ? (
+              <NobodyYet lines={lines} />
+            ) : saidThere ? (
+              <p className="small muted">No name, number or subject has these words. The lines above do.</p>
+            ) : (
+              <EmptyState title={noneWords(filters, lineName(filters.line) ?? null)} level={2}>
+                <Button variant="secondary" onClick={filters.clear}>
+                  Clear the filters
+                </Button>
+              </EmptyState>
+            )
+          ) : null}
+          <LoadMore list={list} />
+        </>
+      )}
     </section>
   );
 }

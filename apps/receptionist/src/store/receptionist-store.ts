@@ -28,7 +28,15 @@ import { projectionReader } from '../knowledge/projection.js';
 export interface ReceptionistStore extends Store {
   readonly install?: Pick<
     SystemStore,
-    'home' | 'instanceId' | 'listReceptionists' | 'installSettings' | 'publicEntries' | 'syncPublic'
+    | 'home'
+    | 'instanceId'
+    | 'listReceptionists'
+    | 'installSettings'
+    | 'publicEntries'
+    | 'syncPublic'
+    | 'outgoing'
+    | 'waysLive'
+    | 'forgetPerson'
   >;
   readonly receptionistId: string;
   readonly slug: Slug;
@@ -95,6 +103,13 @@ async function readMeta(store: Store, key: string): Promise<string | undefined> 
   return (await store.get<{ value: string }>('select value from meta where key = ?', [key]))?.value;
 }
 
+/** The store with the install's salt on it, and on the handle of every transaction in it. */
+const salted = (store: Store, contactSalt: string): Store & { readonly contactSalt: string } => ({
+  ...store,
+  contactSalt,
+  transaction: (fn) => store.transaction((tx) => fn(salted(tx, contactSalt))),
+});
+
 /** Opens a registered receptionist's own file, checks that it is that receptionist's, and migrates it. */
 export async function openReceptionistStore(
   home: HomePath,
@@ -149,11 +164,10 @@ export async function openReceptionistStore(
     if (ownedInstallMemory !== undefined) await ownedInstallMemory.close();
   };
   return {
-    ...store,
+    ...salted(store, registry.contactSalt),
     close,
     receptionistId: row.id,
     slug: parsed.slug,
-    contactSalt: registry.contactSalt,
     install: registry,
     sharedMemory: async () => (await registry.installSettings())['callers.shared_memory'] !== 'false',
     ...(installMemory !== undefined ? { installMemory } : {}),

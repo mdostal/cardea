@@ -8,6 +8,7 @@ import { type ConversationLimits, firstNumberLimits } from '@cardea/conversation
 import { type CallFacts, UNKNOWN_CALL_FACTS } from '../../../src/calls/sqlite-store.js';
 import { createConversationHost } from '../../../src/channels/host.js';
 import {
+  type HeldReplyDraft,
   runTextChannel,
   type TextAudience,
   type TextChannelLimits,
@@ -23,6 +24,9 @@ import type { ConversationEvent } from '../../../src/events/types.js';
 import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
+import { channelRecord } from '../../../src/outgoing/channel.js';
+import { createGate, gateOf } from '../../../src/outgoing/gate.js';
+import type { ChannelOutgoing } from '../../../src/outgoing/message.js';
 import {
   type CallRecorder,
   createHostRecording,
@@ -32,12 +36,14 @@ import {
 } from '../../../src/recording/index.js';
 import { createSafetyFactories } from '../../../src/safety/factories.js';
 import type { ScreeningSetup } from '../../../src/screening/index.js';
+import { ensureContactSalt } from '../../../src/store/contact-salt.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { withTakeover } from '../../../src/takeover/host-wrapper.js';
 import { createTakeoverService, messageOutput } from '../../../src/takeover/service.js';
 import { context, homeWith } from '../../calls-store/fixtures.js';
 import { builtinMemoryOf } from '../../knowledge/support.js';
 import { baseConfig } from '../../screening/fixtures.js';
+import { addReceptionist } from '../../store/fixtures.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 
 export const TEXT_CHANNEL_ID = 'channel.text-scripted';
@@ -59,8 +65,14 @@ export interface TextRigOptions {
   parts?: (at: { time: ReturnType<typeof fakeTime>; home: HomePath; slug: Slug }) => MessageChannelParts;
   /** The built-in memory over the receptionist's own file; none by default. */
   memory?: boolean;
+  /** Ids are made with the install's own salt, as the running service does; a fixed one by default. */
+  ownSalt?: boolean;
   /** The channel id the sessions are on; the scripted channel's by default. */
   channelId?: string;
+  /** Where a reply goes that the check stopped; nowhere by default. */
+  onHoldReply?: (draft: HeldReplyDraft) => Promise<void>;
+  /** Seen before the check of every message that leaves. */
+  beforeGate?: (message: ChannelOutgoing) => Promise<void>;
 }
 
 export async function textRig(opts: TextRigOptions = {}) {
@@ -68,10 +80,11 @@ export async function textRig(opts: TextRigOptions = {}) {
   const slug = f.slugs.studio as Slug;
   const store = await f.stores.get(slug);
   const time = fakeTime();
+  const salt = opts.ownSalt === true ? await ensureContactSalt(store) : TEXT_SALT;
   const channelId = opts.channelId ?? TEXT_CHANNEL_ID;
   const memory = opts.memory === true ? await builtinMemoryOf(store, slug) : undefined;
   const config = opts.config ?? baseConfig();
-  const limits = opts.conversationLimits ?? firstNumberLimits;
+  const limits = opts.conversationLimits ?? { ...firstNumberLimits, maxSilenceMs: 3_600_000 }; // as on a text channel
   const model = watchedModel(opts.answer ?? (() => ({ say: 'Thank you, noted.', action: null })));
   const bus = createEventBus({ clock: time.clock });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock: time.clock });
@@ -189,9 +202,9 @@ export async function textRig(opts: TextRigOptions = {}) {
 
   const watched: MessageChannelParts = {
     ...parts,
-    async deliver(to, text, inReplyTo) {
+    async deliver(to, text, permit, inReplyTo) {
       timeline.push('deliver');
-      return parts.deliver(to, text, inReplyTo);
+      return parts.deliver(to, text, permit, inReplyTo);
     },
     ...(parts.progress === undefined
       ? {}
@@ -202,13 +215,23 @@ export async function textRig(opts: TextRigOptions = {}) {
           },
         }),
   };
+  const gate = gateOf(createGate(store, { salt, now: () => time.clock.now(), wait: async () => {} }), channelId);
   channel = runTextChannel(watched, {
-    salt: TEXT_SALT,
+    salt,
     audience: () => audience.now,
     clock: time.clock,
     timers: time.timers,
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     events: { bus, scopeId: slug, channelId },
+    record: channelRecord(store, salt, channelId),
+    gate: {
+      ...gate,
+      async send(message, deliver) {
+        await opts.beforeGate?.(message);
+        return gate.send(message, deliver);
+      },
+    },
+    ...(opts.onHoldReply === undefined ? {} : { onHoldReply: opts.onHoldReply }),
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });
@@ -226,6 +249,8 @@ export async function textRig(opts: TextRigOptions = {}) {
   return {
     home: f.home,
     host,
+    /** Another receptionist of the same install. */
+    addReceptionist: (name: string) => addReceptionist(f.home, f.registry, name),
     bus,
     slug,
     store,

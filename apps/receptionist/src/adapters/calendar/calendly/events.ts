@@ -110,7 +110,12 @@ function deduplicateAddresses(emails: readonly string[]): CalendarAddress[] {
   return out;
 }
 
-/** Maps a parsed Calendly scheduled event + its invitee emails to the read-only `CalendarEvent` contract. */
+/**
+ * Calendly says neither whether the host agreed to a booking nor whether it is private, so `answer` and `private`
+ * stay unset (PANT-4248).
+ *
+ * Maps a parsed Calendly scheduled event + its invitee emails to the read-only `CalendarEvent` contract.
+ */
 export function eventOf(raw: CalendlyEvent, inviteeEmails: readonly string[]): CalendarEvent | 'skipped' {
   const uid = uuidOf(raw.uri);
   if (uid === undefined) return 'skipped';

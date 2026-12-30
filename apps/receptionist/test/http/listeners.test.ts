@@ -13,6 +13,7 @@ import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
 import { CHANNEL, fakeInstance, routedDescriptor } from '../public/support.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
+import { freePort } from '../support/free-port.js';
 import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from './support.js';
 
 const LOOPBACK = '127.0.0.1';
@@ -37,13 +38,9 @@ function portOf(server: FastifyInstance | undefined): number {
   return (server.server.address() as AddressInfo).port;
 }
 
-/** Two ports that were free a moment ago, on loopback. */
+/** Two ports nothing listens on, on loopback. */
 async function freePorts(): Promise<[number, number]> {
-  const probe = await start({ audit: async () => {} });
-  const ports: [number, number] = [portOf(probe.operator), portOf(probe.public)];
-  await probe.operator.close();
-  await probe.public?.close();
-  return ports;
+  return [await freePort(), await freePort()];
 }
 
 /** True when something accepts a connection on the loopback port. */

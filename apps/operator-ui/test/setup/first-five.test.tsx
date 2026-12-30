@@ -147,7 +147,7 @@ describe('the four places', () => {
       '/start/talk',
       '/start/connect',
     ]);
-    expect(places.getByRole('link', { name: /Your company/ }).getAttribute('aria-current')).toBe('page');
+    expect(places.getByRole('link', { name: /Who it is for/ }).getAttribute('aria-current')).toBe('page');
     first.location.navigate?.('/start/connect');
     await screen.findByRole('heading', { name: 'Connect' });
     expect(localStorage.getItem('cardea-first-five-place')).toBe('/start/connect');
@@ -258,6 +258,25 @@ describe('your company', () => {
       linked: false,
     });
     expect(said).not.toHaveBeenCalled();
+  });
+
+  it('Personal asks for no website and no company facts, and a company comes back as it was (PANT-4260)', async () => {
+    const user = userEvent.setup();
+    const kept = { ...EMPTY, company: 'Example Bikes', facts: [fact('offer', 'We fix bikes')] };
+    localStorage.setItem(FIRST_KEY, JSON.stringify(kept));
+    const { own } = open('/start/company', {});
+    const stored = () => JSON.parse(localStorage.getItem(FIRST_KEY) ?? '{}');
+    expect(screen.getByRole('button', { name: NO_WEBSITE })).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^Personal/ }));
+    expect(screen.queryByRole('button', { name: NO_WEBSITE })).toBeNull();
+    expect(screen.queryByRole('button', { name: READ_SITE })).toBeNull();
+    expect(screen.queryByText('We fix bikes')).toBeNull();
+    await waitFor(() => expect(stored()).toMatchObject({ company: 'Personal', facts: [] }));
+    await user.type(screen.getByRole('textbox', { name: 'Your name (optional)' }), 'Ann Example');
+    await waitFor(() => expect(stored().company).toBe('Personal: Ann Example'));
+    await user.click(screen.getByRole('radio', { name: 'A company' }));
+    await waitFor(() => expect(stored()).toMatchObject({ company: 'Example Bikes', facts: kept.facts }));
+    expect(own()).toEqual([]);
   });
 
   it('many facts are folded by topic, and a topic can be left out at once', async () => {

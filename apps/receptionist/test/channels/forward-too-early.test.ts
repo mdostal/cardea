@@ -37,7 +37,7 @@ describe('a forward that comes too early', () => {
 
   it('a target the operator never configured is a message, and no connection is announced', async () => {
     const run = await runScriptedConversation(
-      { name: 'unknown target', caller: ['Hello.'], model: [], expect: { outcome: 'message_taken' } },
+      { name: 'unknown target', caller: ['Hello, I want premium.'], model: [], expect: { outcome: 'message_taken' } },
       { llm: compromisedModel(forwardTo('premium', 'Connecting you now.')) },
     );
     expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });

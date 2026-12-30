@@ -35,7 +35,7 @@ const TERMINAL_ONLY = {
 const CALLER = [
   'Hello, my name is Jordan Example.',
   'I am calling from Northwind Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 const FACTS = { name: 'Jordan Example', company: 'Northwind Publishing' };
 const ASKS: TurnDecision[] = [

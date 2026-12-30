@@ -39,6 +39,7 @@ import {
 import { isChannel } from '../channels/kind.js';
 import { tellsTheTruth } from '../character/automated-line.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { MEETING_TRANSCRIPT_CAPABILITY } from '../contracts/meeting-transcript.js';
 import { HANDOVER_RINGS, type HandoverRing, PUSH_KINDS } from '../contracts/push.js';
 import { OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
@@ -67,16 +68,24 @@ import { validRules } from '../meetings/call-tools.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import type {
   AnswerRuleSettings,
+  AnswersForSettings,
   ChangeBy,
   ChannelSettings,
+  ForwardTargetSettings,
   JoinerSettings,
   SettingsChangeResult,
   SettingsServices,
   SettingsView,
   YourCalendarSettings,
 } from '../operations/types.js';
+import { plannedTargets } from '../phone/forward-plan.js';
+import { LONG_WORDING, OWN_WORDING_MAX, parseWording, SHORT_WORDING, wordingKind } from '../recording/wording.js';
+import { clipFileName } from '../room-sound/clips.js';
 import {
+  ANY_OWN_SOUND,
+  parseRoomSoundChoice,
   parseRoomSoundKinds,
+  parseRoomSoundLevel,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
@@ -87,10 +96,20 @@ import {
 import {
   DEFAULT_PERSON_ANSWER,
   defaultGreeting,
+  type ForwardTarget,
+  parseScreeningConfig,
   SCREENING_CAPS,
   teamGreeting,
   writtenGreeting,
 } from '../screening/config.js';
+import {
+  RING_SECONDS,
+  THROUGH_CHOICES,
+  type ThroughChoice,
+  UNANSWERED_CHOICES,
+  type UnansweredChoice,
+} from '../screening/through-choice.js';
+import { isPersonal, spokenName } from '../store/answers-for.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -118,6 +137,7 @@ import {
   type DeliveryMode,
   HOUSE_RULES_LIST_MAX,
   houseRulesOf,
+  QUESTIONS_FIRST,
   type StoredHouseRules,
   URGENT_HOURS,
   URGENT_HOURS_DEFAULT,
@@ -149,7 +169,17 @@ import {
   taggedText,
 } from './persona.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { isCoverOn, isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
+import {
+  type HumanReviewKind,
+  isCoverOn,
+  isHumanReviewOff,
+  isKeepPeriod,
+  isQuieter,
+  isRepliesHoldKey,
+  isRepliesHoldOff,
+  protectedBlockOf,
+  widensNotes,
+} from './protected.js';
 import {
   DEFAULT_RESEARCH,
   RESEARCH_DEPTHS,
@@ -224,6 +254,7 @@ import {
   INTRO_TEXT_MAX,
   type InvitationsChoice,
   isIntroLink,
+  isWayOrder,
   JOIN_KINDS,
   JOINERS_MAX,
   judgeModelOf,
@@ -234,13 +265,16 @@ import {
   MEETING_NUMBERS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_SERVICES,
   MEETING_STANCE,
   MEETING_STT,
   type MeetingNumberKey,
+  type MeetingService,
   type MeetingSettings,
   meetingNumberAllowed,
   meetingsOf,
   mentionFirstOf,
+  NEW_RECORDINGS_DAYS,
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -248,7 +282,9 @@ import {
   parseSettingsDocument,
   pronunciationsOf,
   pushKindOn,
+  putThroughOf,
   RECALL_LIMITS,
+  RECOMMENDED_ORDERS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
   type RecallKey,
@@ -275,6 +311,9 @@ import {
   TYPE_IDS,
   type TypeId,
   textLimitsOf,
+  WAY_KINDS,
+  WAY_ORDER_RULE,
+  type WayKind,
   WHEN_NOT_READY,
 } from './schema.js';
 import { SCREEN_SPEND_CENTS, screenOf } from './screen.js';
@@ -362,7 +401,8 @@ function withInvitations(
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
   const newHearing = choice?.hearing !== undefined && choice.hearing !== now.hearing;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
-  const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
+  const newRecordAudio =
+    choice?.record_audio !== undefined && (choice.record_audio !== now.record_audio || !now.record_audio_chosen);
   if (!newHearing && !newAutoJoin && !newSelect && !newAddress && !newOpening && !newRecordAudio)
     return { document, changed: [] };
   return {
@@ -394,7 +434,7 @@ export interface SeedChoices {
   /** "Quick only" (PANT-3537): no deep thinker. Left out, there is one when the company has a stronger model. */
   quickOnly?: true;
   /** The answer to the recording question. */
-  recording?: { audio_default: boolean; announce: boolean };
+  recording?: { audio_default: boolean; announce: boolean; wording?: string };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
   /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
@@ -432,6 +472,8 @@ export interface SeedChoices {
 
 export interface SeedInput {
   receptionistId: string;
+  /** Being made now, and not one from before there were settings: it gets the recommended orders (PANT-4311). */
+  isNew?: true;
   /** The receptionist's type; the default type when left out. */
   type?: TypeId;
   /** Test seam; production seeds the ten capability ids. */
@@ -439,6 +481,9 @@ export interface SeedInput {
   /** The setup wizard's choices (f6-apply-rollback); a plain create leaves them out. */
   choices?: SeedChoices;
 }
+
+const ownOrders = () =>
+  Object.fromEntries(Object.entries(RECOMMENDED_ORDERS).map(([service, order]) => [service, [...order]]));
 
 /** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
 export function withChoices(
@@ -464,7 +509,10 @@ export function withChoices(
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'brain.mode' });
   }
   if (choices.recording !== undefined) {
-    document = { ...document, recording: { ...document.recording, ...choices.recording } };
+    // A new receptionist tells callers in the short words unless setup chose others; one set up before keeps the long.
+    const wording = choices.recording.wording ?? SHORT_WORDING;
+    document = { ...document, recording: { ...document.recording, ...choices.recording, wording } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'recording.wording', to: wordingKind(wording) });
     for (const field of ['audio_default', 'announce'] as const) {
       const from = preset.recording[field];
       const to = choices.recording[field];
@@ -476,6 +524,11 @@ export function withChoices(
         from: auditValue(from),
         to: auditValue(to),
       });
+    }
+    // Asked about sound at all, it keeps the sound for a month; one set up before keeps what it had.
+    if (retentionOf(document).recordings_days === null) {
+      document = { ...document, retention: { ...retentionOf(document), recordings_days: NEW_RECORDINGS_DAYS } };
+      rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'retention.recordings_days', to: String(NEW_RECORDINGS_DAYS) });
     }
   }
   for (const [capability, choice] of Object.entries(choices.adapters ?? {})) {
@@ -604,7 +657,9 @@ export function withChoices(
 /** Seeds inside a transaction that is already open. Returns false when settings are already stored. */
 async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
   if ((await tx.get('select 1 as found from settings where singleton = 1')) !== undefined) return false;
-  const document = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
+  const preset = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
+  const document: SettingsDocument =
+    init.isNew === true ? { ...preset, meetings: { ...preset.meetings, orders: ownOrders() } } : preset;
   const chosen = withChoices(document, init.receptionistId, init.choices ?? {});
   // One write and one revision: the preset and setup's choices are stored together.
   await writeSettings(tx, chosen.document);
@@ -679,6 +734,21 @@ const houseRulesFlag = (name: HouseRulesFlag): Record<string, Settable<boolean>>
   [`house_rules.${name}`]: {
     allowed: 'true or false',
     parse: bool,
+    read: (document) => houseRulesOf(document)[name],
+    write: (document, value) => withHouseRules(document, { [name]: value }),
+  },
+});
+
+/** `house_rules.questions_first_<kind>` (PANT-4292): real questions before a put-through or a booking. */
+const houseRulesQuestions = (
+  name: 'questions_first_project' | 'questions_first_job' | 'questions_first_partner' | 'questions_first_other',
+): Record<string, Settable<number>> => ({
+  [`house_rules.${name}`]: {
+    allowed: `a whole number from ${QUESTIONS_FIRST.min} (do not wait) to ${QUESTIONS_FIRST.max}`,
+    parse: (value) => {
+      const n = /^\d$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+      return n >= QUESTIONS_FIRST.min && n <= QUESTIONS_FIRST.max ? n : INVALID;
+    },
     read: (document) => houseRulesOf(document)[name],
     write: (document, value) => withHouseRules(document, { [name]: value }),
   },
@@ -836,6 +906,24 @@ const withMeetings = (
   change: NonNullable<SettingsDocument['meetings']>,
 ): SettingsDocument => ({ ...document, meetings: { ...document.meetings, ...change } });
 
+/** The order of the ways into the meetings of one service (PANT-4311); `default` goes by `meetings.order` again. */
+const wayOrder = (service: MeetingService): Settable<readonly WayKind[] | undefined> => ({
+  allowed: `${WAY_ORDER_RULE}, separated by commas; or default`,
+  parse: (value) => {
+    if (value.trim() === 'default') return undefined;
+    const kinds = listed(value).map(oneOf(WAY_KINDS));
+    const known = kinds.filter((kind) => kind !== INVALID);
+    return known.length === kinds.length && isWayOrder(known) ? known : INVALID;
+  },
+  read: (document) => meetingsOf(document).orders[service],
+  write: (document, value) => {
+    const { orders, ...rest } = document.meetings ?? {};
+    const { [service]: _before, ...others } = orders ?? {};
+    const next = value === undefined ? others : { ...others, [service]: [...value] };
+    return { ...document, meetings: Object.keys(next).length === 0 ? rest : { ...rest, orders: next } };
+  },
+});
+
 /** A meeting key that holds one address, or none. Its change is audited by the key alone. */
 const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<string | null> => ({
   allowed: 'an email address, or none',
@@ -845,6 +933,14 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
     const { [key]: _before, ...rest } = document.meetings ?? {};
     return { ...document, meetings: value === null ? rest : { ...rest, [key]: value } };
   },
+});
+
+/** Calling a meeting's phone number (PANT-4256): whether it may at all, and whether for notes alone. */
+const dialInFlag = (key: 'allowed' | 'notes'): Settable<boolean | undefined> => ({
+  allowed: 'true or false',
+  parse: bool,
+  read: (document) => meetingsOf(document).dial_in[key],
+  write: (document, value) => withMeetings(document, { dial_in: { ...document.meetings?.dial_in, [key]: value } }),
 });
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
@@ -860,6 +956,7 @@ const meetingWord = <
     | 'say_title'
     | 'when_not_ready'
     | 'few_entries_ok'
+    | 'answer_to_name'
     | 'greet_arrivals'
     | 'wait_for_people'
     | 'room_picture',
@@ -929,6 +1026,21 @@ const greetingFor = (document: SettingsDocument, line: string | null): { greetin
 };
 
 type StoredScreening = Readonly<Record<string, unknown>>;
+/** The key the list of phones is audited and refused by (PANT-3738). */
+const FORWARD_TARGETS_SETTING = 'handover.targets';
+
+/** The phones callers are put through to, as stored; a list that does not read is no list. */
+function storedTargets(document: SettingsDocument): readonly ForwardTarget[] {
+  try {
+    return parseScreeningConfig({
+      receptionistName: 'stored',
+      forwardTargets: (screeningOf(document) as { forwardTargets?: unknown }).forwardTargets ?? [],
+    }).forwardTargets;
+  } catch {
+    return [];
+  }
+}
+
 const screeningOf = (document: SettingsDocument): StoredScreening =>
   ((document.response_rules as Record<string, unknown>).screening as StoredScreening | undefined) ?? {};
 
@@ -1011,7 +1123,7 @@ const companionRoleNumber = (
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
-const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
+const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days'>): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
   parse: (value) => {
     const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
@@ -1025,8 +1137,23 @@ const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
     key === 'dial_in.settle_seconds'
       ? withMeetings(document, { dial_in: { ...document.meetings?.dial_in, settle_seconds: value } })
       : withMeetings(document, { [key]: value }),
-  ...(key === 'keep_days' ? { raises: (from: number, to: number) => to < from } : {}),
 });
+
+/** How long a past meeting is kept: `keep` until the operator sets a period, and a shorter one deletes sooner. */
+const meetingKeepDays: Settable<number | null> = {
+  allowed: `${meetingNumberAllowed('keep_days')}, or keep`,
+  parse: (value) => {
+    if (value === 'keep') return null;
+    const days = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : -1;
+    return days >= MEETING_NUMBERS.keep_days.min && days <= MEETING_NUMBERS.keep_days.max ? days : INVALID;
+  },
+  read: (document) => meetingsOf(document).keep_days,
+  write: (document, value) => {
+    const { keep_days: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, keep_days: value } };
+  },
+  raises: (from, to) => to !== null && (from === null || to < from),
+};
 
 /** An email address as it is stored, or INVALID. */
 const address = (value: string): string | typeof INVALID => {
@@ -1136,6 +1263,24 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
   ];
 }
 
+/** `human_review.<kind>` (PANT-3807): on or off; off is the default and widens what goes out unasked. */
+function humanReviewSettable(kind: HumanReviewKind): Record<string, Settable<boolean>> {
+  return {
+    [`human_review.${kind}`]: {
+      allowed: 'on or off (or true or false)',
+      parse: (value) => {
+        const v = value.trim().toLowerCase();
+        if (v === 'on' || v === 'true') return true;
+        if (v === 'off' || v === 'false') return false;
+        return INVALID;
+      },
+      read: (document) => document.human_review?.[kind] ?? false,
+      write: (document, value) => ({ ...document, human_review: { ...document.human_review, [kind]: value } }),
+      raises: (from, to) => from && !to,
+    },
+  };
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
 const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   type: {
@@ -1166,6 +1311,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  // How callers are told that the call is recorded (PANT-4294). Audited by its kind, never the sentence.
+  'recording.wording': {
+    allowed: `short, long, or your own sentence: at least three words, at most ${OWN_WORDING_MAX} characters on one line, never one that says the call is not recorded`,
+    parse: (value) => parseWording(value) ?? INVALID,
+    read: (document) => document.recording.wording ?? LONG_WORDING,
+    write: (document, value) => ({ ...document, recording: { ...document.recording, wording: value } }),
+    audited: { key: 'recording.wording', value: (document) => wordingKind(document.recording.wording) },
+  } satisfies Settable<string>,
   'retention.transcripts_days': retentionDays('transcripts_days'),
   'retention.contacts_days': retentionDays('contacts_days'),
   'retention.recordings_days': retentionDays('recordings_days'),
@@ -1246,6 +1399,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, replies: { ...document.replies, hold: value } }),
     raises: (from, to) => from && !to,
   } satisfies Settable<boolean>,
+  // PANT-3807: with one on, that kind of message waits for an approval of its exact text in Human Review.
+  // Turning one off is protected like `replies.hold` (isHumanReviewOff).
+  ...humanReviewSettable('reply'),
+  ...humanReviewSettable('new_message'),
   'replies.expire_days': {
     allowed: `a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
     parse: (value) => {
@@ -1296,6 +1453,28 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: handoverWaitSecondsOf,
     write: (document, value) => ({ ...document, handover: { ...document.handover, wait_seconds: value } }),
   } satisfies Settable<number>,
+  // Who reaches the operator, how long the phone rings and who is rung next (PANT-3738, D152).
+  'handover.through': {
+    allowed: THROUGH_CHOICES.join(', '),
+    parse: oneOf(THROUGH_CHOICES),
+    read: (document) => putThroughOf(document).through,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, through: value } }),
+  } satisfies Settable<ThroughChoice>,
+  'handover.ring_seconds': {
+    allowed: `a whole number from ${RING_SECONDS.min} to ${RING_SECONDS.max}`,
+    parse: (value) => {
+      const n = /^[1-9][0-9]$/.test(value) ? Number(value) : 0;
+      return n >= RING_SECONDS.min && n <= RING_SECONDS.max ? n : INVALID;
+    },
+    read: (document) => putThroughOf(document).ring_seconds,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, ring_seconds: value } }),
+  } satisfies Settable<number>,
+  'handover.unanswered': {
+    allowed: UNANSWERED_CHOICES.join(', '),
+    parse: oneOf(UNANSWERED_CHOICES),
+    read: (document) => putThroughOf(document).unanswered,
+    write: (document, value) => ({ ...document, handover: { ...document.handover, unanswered: value } }),
+  } satisfies Settable<UnansweredChoice>,
   // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
@@ -1561,6 +1740,34 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).order,
     write: (document, value) => withMeetings(document, { order: [...value] }),
   } satisfies Settable<MeetingSettings['order']>,
+  'meetings.orders.google_meet': wayOrder('google_meet'),
+  'meetings.orders.zoom': wayOrder('zoom'),
+  'meetings.orders.teams': wayOrder('teams'),
+  'meetings.orders.webex': wayOrder('webex'),
+  'meetings.notes_services': {
+    allowed: `one or more of ${MEETING_SERVICES.join(', ')}, separated by commas; none; or default`,
+    parse: (value) => {
+      if (value.trim() === 'default') return undefined;
+      if (value.trim() === 'none') return [];
+      const services = listed(value).map(oneOf(MEETING_SERVICES));
+      const known = services.filter((service) => service !== INVALID);
+      return known.length === services.length && known.length > 0 && new Set(known).size === known.length
+        ? known
+        : INVALID;
+    },
+    read: (document) => meetingsOf(document).notes_services,
+    write: (document, value) => {
+      const { notes_services: _before, ...rest } = document.meetings ?? {};
+      return { ...document, meetings: value === undefined ? rest : { ...rest, notes_services: [...value] } };
+    },
+    audited: {
+      key: 'meetings.notes_services',
+      value: (document) => {
+        const services = meetingsOf(document).notes_services;
+        return services === undefined ? 'not_chosen' : services.join(',') || 'none';
+      },
+    },
+  } satisfies Settable<MeetingSettings['notes_services']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.hearing': meetingWord('hearing', MEETING_STT.join(' or '), oneOf(MEETING_STT)),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
@@ -1571,6 +1778,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => withMeetings(document, { tools: value }),
   } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
+  'meetings.answer_to_name': meetingWord('answer_to_name', 'true or false', bool),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -1705,6 +1913,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.companion.role_max_notes': companionRoleNumber('role_max_notes', COMPANION_NOTES_PER_CALL),
   'meetings.companion.role_gap_seconds': companionRoleNumber('role_gap_seconds', COMPANION_NOTE_GAP_SECONDS),
   'meetings.companion.role_spend_cents': companionRoleNumber('role_spend_cents', COMPANION_SPEND_CENTS),
+  'meetings.dial_in.allowed': dialInFlag('allowed'),
+  'meetings.dial_in.notes': dialInFlag('notes'),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -1719,7 +1929,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     audited: { key: 'meetings.dial_in.allowed_countries', value: countriesText },
   } satisfies Settable<readonly string[]>,
   ...Object.fromEntries(
-    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [`meetings.${key}`, meetingNumber(key)]),
+    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [
+      `meetings.${key}`,
+      key === 'keep_days' ? meetingKeepDays : meetingNumber(key),
+    ]),
   ),
   'booking.mode': {
     allowed: BOOKING_MODES.join(', '),
@@ -1893,6 +2106,10 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => houseRulesOf(document).urgent_hours,
     write: (document, value) => withHouseRules(document, { urgent_hours: value }),
   } satisfies Settable<string>,
+  ...houseRulesQuestions('questions_first_project'),
+  ...houseRulesQuestions('questions_first_job'),
+  ...houseRulesQuestions('questions_first_partner'),
+  ...houseRulesQuestions('questions_first_other'),
   'house_rules.delivery': {
     allowed: DELIVERY_MODES.join(', '),
     parse: oneOf(DELIVERY_MODES),
@@ -1958,7 +2175,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PronunciationMap>,
   'room_sound.choice': {
     allowed: ROOM_SOUND_CHOICES.join(', '),
-    parse: oneOf(ROOM_SOUND_CHOICES),
+    parse: (value) => parseRoomSoundChoice(value) ?? INVALID,
     read: (document) => roomSoundOf(document).choice,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
   } satisfies Settable<RoomSoundChoice>,
@@ -1973,14 +2190,20 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'room_sound.level_dbfs': {
     allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
-    parse: (value) => {
-      if (!/^-\d+$/.test(value)) return INVALID;
-      const n = Number(value);
-      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
-    },
+    // A level that was allowed up to 0.1 is lowered to today's loudest, as a stored one is.
+    parse: (value) => parseRoomSoundLevel(value)?.level ?? INVALID,
     read: (document) => roomSoundOf(document).level_dbfs,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
   } satisfies Settable<number>,
+  'room_sound.own': {
+    allowed: `${ANY_OWN_SOUND}, or the name of one of your own sounds`,
+    parse: (value) => (value === ANY_OWN_SOUND ? value : /[a-z0-9_]/i.test(value) ? clipFileName(value) : INVALID),
+    read: (document) => roomSoundOf(document).own ?? ANY_OWN_SOUND,
+    write: (document, value) => {
+      const { own: _before, ...rest } = document.room_sound ?? {};
+      return { ...document, room_sound: value === ANY_OWN_SOUND ? rest : { ...rest, own: value } };
+    },
+  } satisfies Settable<string>,
   // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
@@ -2088,6 +2311,7 @@ function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'room_sound.choice', value: sound.choice },
     { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
     { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+    { setting: 'room_sound.own', value: sound.own ?? ANY_OWN_SOUND },
   ];
 }
 
@@ -2132,6 +2356,10 @@ function houseRulesRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'house_rules.never_through', value: list(h.never_through) },
     { setting: 'house_rules.urgent_signs', value: list(h.urgent_signs) },
     { setting: 'house_rules.urgent_hours', value: h.urgent_hours },
+    { setting: 'house_rules.questions_first_project', value: h.questions_first_project },
+    { setting: 'house_rules.questions_first_job', value: h.questions_first_job },
+    { setting: 'house_rules.questions_first_partner', value: h.questions_first_partner },
+    { setting: 'house_rules.questions_first_other', value: h.questions_first_other },
     { setting: 'house_rules.delivery', value: h.delivery },
     { setting: 'house_rules.delivery_score', value: h.delivery_score },
   ];
@@ -2166,19 +2394,31 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
     // A number: an id is often the operator's own address, and `settings.show` needs only `read`.
     { setting: 'meetings.your_calendars', value: meetings.your_calendars.length || 'none' },
+    { setting: 'meetings.notes_calendars', value: meetings.notes_calendars.length || 'none' },
     { setting: 'meetings.order', value: list(meetings.order) },
-    { setting: 'meetings.record_audio', value: meetings.record_audio },
+    ...MEETING_SERVICES.map((service) => ({
+      setting: `meetings.orders.${service}`,
+      value: meetings.orders[service] === undefined ? 'as meetings.order' : list(meetings.orders[service]),
+    })),
+    {
+      setting: 'meetings.notes_services',
+      value: meetings.notes_services === undefined ? 'not chosen' : list(meetings.notes_services),
+    },
+    { setting: 'meetings.record_audio', value: meetings.record_audio_chosen ? meetings.record_audio : 'not chosen' },
     { setting: 'meetings.hearing', value: meetings.hearing },
     { setting: 'meetings.listen', value: meetings.listen },
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
+    { setting: 'meetings.answer_to_name', value: meetings.answer_to_name },
+    { setting: 'meetings.dial_in.allowed', value: dial_in.allowed ?? 'not chosen' },
+    { setting: 'meetings.dial_in.notes', value: dial_in.notes },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),
     },
     ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
       setting: `meetings.${key}`,
-      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : meetings[key],
+      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : (meetings[key] ?? 'keep'),
     })),
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
@@ -2221,7 +2461,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
 }
 
 /** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
-const auditValue = (value: unknown): string => (value === null ? 'not_chosen' : String(value));
+const auditValue = (value: unknown): string => (value === null || value === undefined ? 'not_chosen' : String(value));
 
 /** Why the adapters of `document` cannot be used with this build's registry, or undefined. Never holds a value. */
 export function settingsProblem(document: SettingsDocument, registry: Registry): string | undefined {
@@ -2274,6 +2514,7 @@ function view(
     },
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
+    { setting: 'recording.wording', value: document.recording.wording ?? LONG_WORDING },
     ...Object.entries(retentionOf(document)).map(([field, days]) => ({
       setting: `retention.${field}`,
       value: days ?? 'keep',
@@ -2300,6 +2541,9 @@ function view(
     ...PUSH_KINDS.map((kind) => ({ setting: `push.${kind}`, value: pushKindOn(document, kind) })),
     { setting: 'handover.ring', value: handoverRingOf(document) },
     { setting: 'handover.wait_seconds', value: handoverWaitSecondsOf(document) },
+    { setting: 'handover.through', value: putThroughOf(document).through },
+    { setting: 'handover.ring_seconds', value: putThroughOf(document).ring_seconds },
+    { setting: 'handover.unanswered', value: putThroughOf(document).unanswered },
     {
       setting: 'knowledge.levels',
       value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
@@ -2454,6 +2698,8 @@ interface Change {
   setting: string;
   next: SettingsDocument;
   audit: (by: { receptionistId: string }) => AuditRow | AuditRow[];
+  /** Written in the same transaction, for what the receptionist's file holds beside its settings. */
+  also?: (tx: Store) => Promise<unknown>;
 }
 
 export interface SettingsService
@@ -2461,7 +2707,9 @@ export interface SettingsService
     ChannelSettings,
     JoinerSettings,
     YourCalendarSettings,
-    AnswerRuleSettings {}
+    AnswerRuleSettings,
+    ForwardTargetSettings,
+    AnswersForSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -2520,6 +2768,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             }
           }
           const revision = await writeSettings(tx, change.next);
+          await change.also?.(tx);
           for (const row of [change.audit({ receptionistId: store.receptionistId })].flat()) await writeAudit(tx, row);
           return { ok: true, receptionist: slug, setting: change.setting, changed: true, revision };
         }),
@@ -2581,6 +2830,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             'meetings.your_calendars is not a setting to type: choose the calendars on the Meetings page, or with the operation meetings.yours.choose',
           );
         }
+        if (key === 'meetings.notes_calendars') {
+          throw new SettingsError(
+            'meetings.notes_calendars is not a setting to type: switch "Take notes in my meetings" on the Meetings page, or with the operation meetings.yours.notes',
+          );
+        }
         if (settable === undefined) {
           // The key is echoed only when it has the shape of a key; anything else may be a value typed by mistake.
           const named = SETTING_KEY.test(key) ? key : 'that';
@@ -2590,7 +2844,10 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
         const isProtected =
-          protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value) || isCoverOn(key, value);
+          (protectedBlockOf(key) !== undefined && !isQuieter(key, value)) ||
+          isRepliesHoldOff(key, value) ||
+          isHumanReviewOff(key, value) ||
+          isCoverOn(key, value);
         if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {
@@ -2820,7 +3077,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           throw new SettingsError(`a receptionist has at most ${JOINERS_MAX} meeting joiners`);
         }
         const adapter = registry.get(adapterId);
-        if (adapter === undefined || !isChannel(adapter)) {
+        // One that joins, or one that fetches the meeting service's own transcript afterwards (PANT-4312).
+        if (adapter === undefined || !(isChannel(adapter) || adapter.capability === MEETING_TRANSCRIPT_CAPABILITY)) {
           throw new SettingsError(`${named} is not a channel adapter; run cardea adapters list`);
         }
         const parsed = adapter.settingsSchema.safeParse(change.settings);
@@ -2846,6 +3104,136 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             key: setting,
             from: String(before.length),
             to: String(calendars.length),
+          }),
+        };
+      }),
+
+    setNotesCalendars: (home, { slug, calendars, perDay }, by) =>
+      apply(home, slug, (current) => {
+        const setting = 'meetings.notes_calendars';
+        const { notes_calendars: before, max_joins_per_day: perDayBefore } = meetingsOf(current);
+        const numberKey = 'max_joins_per_day';
+        const number = perDay ?? perDayBefore;
+        const { min, max } = MEETING_NUMBERS[numberKey];
+        if (!Number.isInteger(number) || number < min || number > max) {
+          throw new SettingsError(`meetings.${numberKey} must be a whole number from ${min} to ${max}`);
+        }
+        const sameCalendars = before.length === calendars.length && calendars.every((id) => before.includes(id));
+        if (sameCalendars && number === perDayBefore) return { setting, next: null };
+        if (widensNotes({ calendars: before, perDay: perDayBefore }, { calendars, perDay: number }) && !isPerson(by)) {
+          throw needsAPerson(setting);
+        }
+        if (!confirmedOn(by)) throw needsConfirmation('changing in which of your meetings notes are taken');
+        return {
+          setting,
+          next: withMeetings(current, {
+            notes_calendars: [...calendars],
+            ...(number === perDayBefore ? {} : { [numberKey]: number }),
+          }),
+          audit: ({ receptionistId }) => {
+            const row = (key: string, from: string, to: string): AuditRow => ({
+              kind: SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key,
+              from,
+              to,
+            });
+            return [
+              ...(sameCalendars ? [] : [row(setting, String(before.length), String(calendars.length))]),
+              ...(number === perDayBefore ? [] : [row(`meetings.${numberKey}`, String(perDayBefore), String(number))]),
+            ];
+          },
+        };
+      }),
+
+    showForwardTargets: (home, slug) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => ({
+          ok: true as const,
+          targets: storedTargets((await readSettings(store)).document),
+        })),
+      ),
+
+    async setAnswersFor(home, { slug, brand }, by) {
+      const setting = 'answers_for';
+      if (!isPerson(by)) return { ok: false, reason: needsAPerson(setting).message };
+      const registryRow = await openInstalledRegistry(home);
+      try {
+        const row = await registryRow.getReceptionist(slug);
+        if (row === undefined) return { ok: false, reason: `There is no receptionist ${slug}.` };
+        const name = spokenName(brand).slice(0, SCREENING_CAPS.receptionistName).trim();
+        const result = await apply(home, slug, (current) => {
+          if (row.brand === brand) return { setting, next: null };
+          const { receptionistName: held, personal: _before, greeting, ...screening } = screeningOf(current);
+          const before = typeof held === 'string' ? held : '';
+          // The usual first line is kept as the usual one, under the new name; a written one stays as written.
+          const usual =
+            greeting === teamGreeting(before)
+              ? { greeting: teamGreeting(name) }
+              : typeof greeting !== 'string' || greeting === defaultGreeting(before)
+                ? {}
+                : { greeting };
+          return {
+            setting,
+            next:
+              held === undefined
+                ? current
+                : ({
+                    ...current,
+                    response_rules: {
+                      ...current.response_rules,
+                      screening: {
+                        ...screening,
+                        receptionistName: name,
+                        ...(isPersonal(brand) ? { personal: true } : {}),
+                        ...usual,
+                      },
+                    },
+                  } as SettingsDocument),
+            also: (tx) => tx.run('update profile set brand = ? where singleton = 1', [brand]),
+            audit: ({ receptionistId }) => ({
+              kind: SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key: setting,
+            }),
+          };
+        });
+        // Last: a crash before this leaves the old name here, and the same change then finishes the rest.
+        if (result.ok && result.changed) await registryRow.setBrand(row.id, brand);
+        return result;
+      } finally {
+        await registryRow.close();
+      }
+    },
+
+    setForwardTargets: (home, { slug, targets }, by) =>
+      apply(home, slug, (current) => {
+        const before = storedTargets(current);
+        const plan = plannedTargets(targets, before);
+        if (!plan.ok) throw new SettingsError(plan.reason);
+        if (JSON.stringify(before) === JSON.stringify(plan.targets))
+          return { setting: FORWARD_TARGETS_SETTING, next: null };
+        if (!isPerson(by)) throw needsAPerson(FORWARD_TARGETS_SETTING);
+        const { forwardTargets: _before, ...screening } = screeningOf(current) as Record<string, unknown>;
+        // Every check of the screening settings applies here too: labels without a number, valid numbers.
+        const { forwardTargets } = parseScreeningConfig({
+          receptionistName: screeningOf(current).receptionistName ?? slug,
+          forwardTargets: plan.targets,
+        });
+        return {
+          setting: FORWARD_TARGETS_SETTING,
+          next: {
+            ...current,
+            response_rules: { ...current.response_rules, screening: { ...screening, forwardTargets } },
+          } as SettingsDocument,
+          // The row says that the list changed and never which numbers.
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            key: FORWARD_TARGETS_SETTING,
           }),
         };
       }),

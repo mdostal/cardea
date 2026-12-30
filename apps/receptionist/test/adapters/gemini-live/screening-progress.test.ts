@@ -185,6 +185,23 @@ describe('PANT-3009 screening progress on Gemini Live', () => {
     expect(call.bytesOf(next)).toBe(call.book.mulawBytes(next));
   });
 
+  it('a reply that is only a tie to a company nobody named gets a fixed line that answers (PANT-4274)', async () => {
+    const call = await liveScreeningCall({ contact: CLAIMED });
+    const only = 'We are not affiliated with Dorset Security.';
+    await call.turn('Hi, this is Riley Sample.', only);
+    expect(call.bytesOf(only)).toBe(0);
+    expect(call.ttsLines.at(-1)).toContain('I can only speak for us here');
+    expect(call.conversation.realtime?.state().history.at(-1)).toEqual({
+      role: 'assistant',
+      text: call.ttsLines.at(-1),
+    });
+    await call.advance(10_000); // The line plays out.
+    // A true sentence about who we work with is heard whole.
+    const honest = 'We work with American companies.';
+    await call.turn('For whom?', honest);
+    expect(call.bytesOf(honest)).toBe(call.book.mulawBytes(honest));
+  });
+
   it('text_out: the TTS voice speaks the answer and never the third ask', async () => {
     const call = await liveScreeningCall({ contact: CLAIMED, gate: 'text_out' });
     await call.turn('Hi, this is Riley Sample.', 'Thanks, Riley. Which company are you with?', {

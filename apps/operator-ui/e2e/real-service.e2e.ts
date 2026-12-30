@@ -62,7 +62,7 @@ async function signIn(options: BrowserContextOptions): Promise<Page> {
   await page.goto(`${origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.locator('.who > summary').click();
+  await page.locator('.who-open').first().click();
   await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
   return page;
 }
@@ -93,7 +93,7 @@ async function openScreen(page: Page, name: string): Promise<void> {
   }
   if (entry !== name)
     await page
-      .getByRole('navigation', { name: name === 'Messages' ? 'Conversation kinds' : `${entry} screens` })
+      .getByRole('navigation', { name: `${entry} screens` })
       .getByRole('link', { name: new RegExp(`^${name}\\b`) })
       .click();
 }
@@ -213,7 +213,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   const again = await call.connect();
   await until(async () => (await p.live()).length === 2);
   await controls(page)
-    .getByText(/Put through: a put-through already failed on this call/)
+    .getByText(/Put through: nobody took this call before/)
     .waitFor();
   expect(await press(page, 'Put through').isDisabled()).toBe(true);
   expect(await press(page, 'Take over').isEnabled()).toBe(true);
@@ -240,7 +240,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
 
   // The other screens load their data from the real service too.
   for (const [name, request] of [
-    ['Conversations', 'calls.list'],
+    ['Conversations', 'conversations.list'],
     ['Messages', 'messages.list'],
     ['Settings', 'settings.show'],
     ['Approvals', 'approvals.list'],
@@ -266,7 +266,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   p.h.script([
     { say: 'Thank you, Riley. What is the call about?', action: null },
     {
-      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'the book design proofs' },
       say: 'That sounds like a good fit.',
       action: { type: 'forward', targetId: 'operator' },
     },
@@ -278,7 +278,7 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   // The opening line arrives over the event stream after the text box shows, so wait for it.
   await expect.poll(() => page.getByRole('log').innerText(), { timeout: 8_000 }).toMatch(/\w{3}/);
   step('started a test conversation; the opening line is in the transcript');
-  for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about a book design project.']) {
+  for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about the book design proofs.']) {
     await said.fill(text);
     await page.getByRole('button', { name: 'Say', exact: true }).tap();
     await line(page, text).waitFor();
@@ -299,7 +299,7 @@ it('a channel that cannot speak a typed line explains the controls that are off'
     await page.goto(`${server.url}/`);
     await page.getByLabel('Pairing code').fill(FAKE_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.locator('.who > summary').click();
+    await page.locator('.who-open').first().click();
     await page.locator(`.who-pick[data-receptionist="${SLUG}"]`).click();
     await openScreen(page, 'Live');
     await controls(page).getByText('Take over: not available on this channel.').waitFor();
@@ -472,7 +472,7 @@ it('checks axe color-contrast across operator routes', { timeout: 300_000 }, asy
       for (const sub of await links('main a')) paths.add(sub);
     }
     if (path === '/ui/calls') {
-      const detail = page.locator('.call-row a').first();
+      const detail = page.locator('.convo a').first();
       await detail.waitFor();
       paths.add(new URL((await detail.getAttribute('href')) ?? '', origin).pathname);
     }

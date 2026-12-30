@@ -17,6 +17,7 @@ import { PUBLIC_PING_BODY } from '../../src/http/public.js';
 import { buildJoinerKinds } from '../../src/meetings/joiners.js';
 import { createMeetingStore } from '../../src/meetings/store.js';
 import type { JoinKind } from '../../src/settings/schema.js';
+import { readSettings, writeSettings } from '../../src/settings/service.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { fakeVoice } from '../adapters/meet-hosted/rig.js';
@@ -198,6 +199,14 @@ export async function acceptanceHome(opts: AcceptanceOptions = {}) {
     await must(['settings', 'install', 'set', 'public_base_url', TEST_PUBLIC_URL]);
     const second = ['--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio'];
     await must(['receptionist', 'add', OTHER_SLUG, ...second]);
+    // Receptionists from before each meeting service had an order of its own (PANT-4311): `meetings.order` counts.
+    for (const name of [SLUG, OTHER_SLUG]) {
+      await withMeetings(async ({ store }) => {
+        const { document } = await readSettings(store);
+        const { orders: _new, ...meetings } = document.meetings ?? {};
+        await writeSettings(store, { ...document, meetings });
+      }, name);
+    }
     const voiced = await h.services.setAdapter(
       h.home,
       { slug: toSlug(SLUG), capability: 'tts', adapter: VOICE },

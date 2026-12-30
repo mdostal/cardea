@@ -68,8 +68,9 @@ describe('selectInvitations keeps what was booked here (PANT-3220)', () => {
     ).toEqual([]);
   });
 
-  it('every_event is as it was', () => {
-    expect(selectInvitations(events, { select: 'every_event' })).toHaveLength(events.length);
+  it('every_event keeps the booked event too', () => {
+    const kept = selectInvitations(events, { select: 'every_event', receptionist: SLUG, booked: store });
+    expect(kept.map(({ uid }) => uid)).toContain('booked1@calendar.example.com');
   });
 });
 

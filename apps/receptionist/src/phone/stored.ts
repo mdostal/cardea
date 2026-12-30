@@ -16,6 +16,7 @@ import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/ph
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
 import type { CallOwners } from '../adapters/channel/phone-twilio/owners.js';
+import { plivoNumbers } from '../adapters/numbers/plivo/adapter.js';
 import { googleStt } from '../adapters/stt/google.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import {
@@ -44,6 +45,7 @@ import type { Logger } from '../log/logger.js';
 import type { CallRecorder } from '../recording/host.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import type { SettingsDocument } from '../settings/schema.js';
+import { putThroughOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -51,8 +53,10 @@ import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
 import { deskCallAnswer } from './desk-calls.js';
 import { recordForwardArrival } from './existing-numbers.js';
-import { byNumber, byRoute, recordCall } from './lines.js';
+import { byNumber, byRoute, lineIdOf, recordCall, withLineId } from './lines.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
+import { fillNumberCheck } from './number-check-late.js';
+import { storedPlivoAccount, storedPlivoRecorder } from './recorders.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -107,14 +111,6 @@ async function storedDocument(home: HomePath, slug: Slug): Promise<SettingsDocum
   } finally {
     await close();
   }
-}
-
-/** The carrier's recorder over a receptionist's stored account; undefined when its numbers are on no carrier that records. */
-export async function storedRecorder(
-  deps: Pick<StoredPhoneDeps, 'slug' | 'runtime' | 'registry'>,
-): Promise<CallRecorder | undefined> {
-  const account = await storedTwilioAccount(deps.slug, deps.runtime, deps.registry);
-  return account === undefined ? undefined : createTwilioRecorder(account);
 }
 
 /** A phone channel's wiring: carrier speech, or on a Plivo line a runtime that takes the raw stream. */
@@ -244,16 +240,26 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     deps.log?.warn({ err: error, receptionist: slug }, message);
   };
 
+  /** What waits past the end of a call stops with the phone. */
+  const closing = new AbortController();
+
   // The carrier records the call under the operator's own account, with the account the number is on.
   const account = await storedTwilioAccount(deps.line?.account ?? slug, runtime, registry);
-  const recorder = account === undefined ? undefined : createTwilioRecorder(account);
+  const dialRecorder = account === undefined ? undefined : createTwilioRecorder(account);
+  const numberAccount = deps.line?.account ?? slug;
+  const recorder: CallRecorder | undefined =
+    channelId !== PLIVO
+      ? dialRecorder
+      : (await storedPlivoAccount(deps, numberAccount)) === undefined
+        ? undefined
+        : storedPlivoRecorder({ ...deps, warn }, numberAccount);
   // The same account places the call of a dial-in join.
   const meetings = await storedMeetingDial({
     home,
     slug,
     runtime,
     account,
-    ...(recorder === undefined ? {} : { recorder }),
+    ...(dialRecorder === undefined ? {} : { recorder: dialRecorder }),
     document: await storedDocument(home, slug),
   });
 
@@ -272,12 +278,18 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     path: {
       channelId,
       runtimeId: speechRuntime.runtimeId,
-      runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
+      // A runtime that takes the raw stream does not hear a request to stop, so those calls keep a transcript only.
+      runtimeAudioRecording:
+        (channelId === PHONE_TWILIO_ID || channelId === PLIVO) && speechRuntime.capabilities.audioRecording,
       // The carrier's first question picks the greeting (`answering` below), before the conversation begins.
       answeredBefore: true,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode, contact) => {
-        if (mode === 'message_only') return forwardFailedLine(await receptionist.screening(callOf(contact)));
+        if (mode === 'message_only')
+          return forwardFailedLine(
+            await receptionist.screening(callOf(contact)),
+            await receptionist.books().catch(() => false),
+          );
         return raw || speech.greetingMode === 'welcome' ? line : undefined;
       },
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
@@ -301,6 +313,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     ...(deps.live === undefined ? {} : { live: deps.live, operator: callOutput(speechRuntime, () => channel) }),
   });
 
+  const answers = withLineId(home, receptionist.host);
   return {
     ...phoneWiring({
       settings: {
@@ -308,6 +321,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         contactSalt: async () => receptionist.salt,
         screening: (contact) => receptionist.screening(callOf(contact)),
         answering: (contact) => receptionist.answering({ contactId: contact.contactId }),
+        books: () => receptionist.books(),
+        putThrough: async () => {
+          const { ring_seconds, unanswered } = putThroughOf(await storedDocument(home, slug));
+          return { ringSeconds: ring_seconds, next: unanswered === 'next' };
+        },
       },
       runtime: speechRuntime,
       recording: receptionist.recording,
@@ -327,7 +345,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
     host: {
       ...receptionist.host,
       async begin(init) {
-        const call = await receptionist.host.begin(init);
+        const call = await answers.begin(init);
         const line = await lineNow().catch(() => undefined);
         if (line) await recordCall(home, line.route).catch((error) => warn(error, 'the last call was not noted'));
         return call;
@@ -346,12 +364,14 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       }
     },
     // A new call answered busy is a missed call in Calls, and the operator is told (PANT-3654).
-    missed: async (call) => {
+    missed: async ({ ends, ...call }) => {
+      const line = ends && (await lineIdOf(home, ends));
       const at = new Date(clock.now()).toISOString();
       const file = await openReceptionistFile(home, slug);
       try {
         const kept = await recordMissedCall(file.store, {
           ...call,
+          ...(ends && { ends: { from: ends.from, ...(line === undefined ? {} : { line }) } }),
           kind: 'busy',
           startedAt: at,
           endedAt: at,
@@ -362,11 +382,28 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         await file.close();
       }
     },
+    lateCheck: ({ callId, carrierCallId }) => {
+      void (async () => {
+        const keys = await storedPlivoAccount(deps, numberAccount);
+        if (keys === undefined) return;
+        await fillNumberCheck(
+          {
+            home,
+            slug,
+            numbers: plivoNumbers(keys.authId.reveal(), keys.authToken.reveal()),
+            signal: closing.signal,
+          },
+          callId,
+          carrierCallId,
+        );
+      })().catch((error) => warn(error, 'the phone company’s record of a call was not read'));
+    },
     opened: (opened) => {
       channel = opened;
       unhold = deps.live?.hold(slug, opened);
     },
     close: async () => {
+      closing.abort();
       unhold?.();
       await receptionist.close();
     },

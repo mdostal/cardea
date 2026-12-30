@@ -27,7 +27,7 @@ it('the wizard alone is enough to find an invitation', async () => {
     // The wizard takes no empty address, asks again for an unusable one, and stores a usable one.
     const empty = await rig.atTerminal(CALENDAR_WIZARD, { ...feedReplies(server.url), 'meetings.invite_address': '' });
     expect(empty.code).toBe(1);
-    expect(await setup.settings(SLUG)).not.toHaveProperty('meetings');
+    expect((await setup.settings(SLUG)).meetings).not.toHaveProperty('invite_address');
     const replies = { ...feedReplies(server.url), 'meetings.invite_address': ['not an address', DESK] };
     const run = await rig.atTerminal(CALENDAR_WIZARD, replies);
     expect(run.err).toBe('');

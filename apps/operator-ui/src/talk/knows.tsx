@@ -8,6 +8,7 @@ import { OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
 import { useReceptionists } from '../app/receptionists';
 import { useServices } from '../app/services';
+import { isPersonal } from '../app/whom';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
 import { StatusLine } from '../components/StatusLine';
@@ -154,7 +155,14 @@ export function TheirFacts({ slug, knower, onStored }: { slug: string; knower: K
   );
 }
 
-export function KnowsNothing({ slug, name, company }: { slug: string; name: string; company?: string | undefined }) {
+export function KnowsNothing(props: { slug: string; name: string; company?: string | undefined }) {
+  const { list } = useReceptionists();
+  const company = props.company || list?.find((one) => one.slug === props.slug)?.organisation;
+  // A person is not asked what their company does (PANT-4260).
+  return isPersonal(company ?? '') ? null : <AsksWhatWeDo {...props} />;
+}
+
+function AsksWhatWeDo({ slug, name, company }: { slug: string; name: string; company?: string | undefined }) {
   const { client } = useServices();
   const [knows, again] = useKnows(slug);
   const [round, setRound] = useState(0);

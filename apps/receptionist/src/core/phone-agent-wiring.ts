@@ -4,6 +4,7 @@
 import { firstNumberLimits, type Registry } from '@cardea/conversation';
 import type { CallOutcome } from '../contracts/outcome.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
+import { lineIdOf } from '../phone/lines.js';
 import type { AnnouncedCall, PhoneAgentReceptionist } from '../phone-agent/service.js';
 import { readPublished } from '../phone-agent/store.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
@@ -95,6 +96,7 @@ export function phoneAgentReceptionist(deps: PhoneAgentWiringDeps): WiredPhoneAg
     adapterId,
     salt: async () => (await open()).salt,
     hosted: async () => (await open()).hosted,
+    lineId: (number) => lineIdOf(home, { to: number }),
     published: () => readReceptionistFile(home, slug, readPublished),
     hasCall: (callId) =>
       readReceptionistFile(

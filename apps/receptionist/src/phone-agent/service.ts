@@ -9,6 +9,7 @@
 //
 // No provider is named here: the adapter verifies, reads and answers.
 import type { ContactRef } from '@cardea/conversation';
+import { callerNumberOf } from '../contracts/caller-number.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import {
   PHONE_AGENT_ANSWER_TIMEOUT_MS,
@@ -53,6 +54,8 @@ export interface PhoneAgentReceptionist {
   published(): Promise<PublishedRecord | undefined>;
   /** Whether a call with this id is stored already. */
   hasCall(callId: string): Promise<boolean>;
+  /** The id of the line with this number (PANT-3747); never rejects. */
+  lineId?(number: string): Promise<string | undefined>;
   /** Says on the live stream that the call was kept, after it is stored; never throws. */
   announce?(call: AnnouncedCall): void;
   /** Reports a fault without any request content. */
@@ -172,7 +175,9 @@ export function createPhoneAgentCalls(opts: PhoneAgentCallsOptions = {}): PhoneA
     const callId = hostedCallId(receptionist.adapterId, state.providerCallId);
     state.finishing = (async () => {
       if (await receptionist.hasCall(callId)) return;
-      const contact = hostedContact(await receptionist.salt(), call?.from ?? state.from, callId);
+      const from = call?.from ?? state.from;
+      const contact = hostedContact(await receptionist.salt(), from, callId);
+      const line = published.number === undefined ? undefined : await receptionist.lineId?.(published.number);
       const ended = endedCall({
         callId,
         contact,
@@ -184,6 +189,7 @@ export function createPhoneAgentCalls(opts: PhoneAgentCallsOptions = {}): PhoneA
       const outcome = await finishEnded(await receptionist.hosted(), ended, {
         rulesHash: published.specHash,
         modelId: `${receptionist.adapterId}:hosted`,
+        ends: { from: callerNumberOf(from), ...(line === undefined ? {} : { line }) },
       });
       receptionist.announce?.({
         callId,

@@ -13,6 +13,7 @@ import {
   SupervisorError,
   startVoicePair,
 } from '../../../src/adapters/voice-runtime/livekit/supervisor.js';
+import { freePort } from '../../support/free-port.js';
 
 const FAKE = fileURLToPath(new URL('../../support/fake-livekit-child.mjs', import.meta.url));
 
@@ -32,13 +33,6 @@ function listenOn(port: number): Promise<Server> {
     const server = createServer();
     server.listen({ host: '127.0.0.1', port }, () => resolve(server));
   });
-}
-
-async function freePort(): Promise<number> {
-  const server = await listenOn(0);
-  const { port } = server.address() as { port: number };
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
 }
 
 function child(

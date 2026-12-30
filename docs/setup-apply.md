@@ -17,7 +17,7 @@ Use one YAML mapping without aliases, tags or duplicate keys.
 | --- | --- |
 | `slug` | Required receptionist short name |
 | `answers` | Required mapping of dotted wizard keys to strings or booleans. Include brand, type, the model choice and its fields, screening, forwarding and the recording choice as in the example. Choose adapters with `adapters.llm`, `adapters.calendar`, `adapters.booking` and `adapters.voice_runtime`. Use `character.mode` for the picture (`default`, `none`, or `folder` with `character.folder`). |
-| `meetings` | Meeting settings including `select` (attendee or every_event), `invite_address`, `auto_join` (off, trusted_organisers or anyone), `trusted_organisers` (list), `order` (list), recording and limits. Use `joiner` separately. |
+| `meetings` | Meeting settings including `select` (attendee or every_event; every_event adds events the calendar's account made or accepted, and those of trusted organisers), `invite_address`, `auto_join` (off, trusted_organisers or anyone), `trusted_organisers` (list), `order` (list), recording and limits. Use `joiner` separately. |
 | `joiner` | Set `adapter` to `channel.meet-browser`. Optional `settings` accepts `loopback_url`, `google_meet_chrome` and `meet_camera`. |
 | `booking` | Booking settings including `mode` (off, hold or book), `create_mode` (hold or book), `days_ahead`, `daily_limit`, `notice_hours` and `hold_in_meetings`. Event type and time zone belong in wizard answers. |
 | `level`, `may_respond` | Optional basic or responding level and a separate boolean permission to respond. |

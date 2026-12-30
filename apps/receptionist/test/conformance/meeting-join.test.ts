@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { scriptedTextChannel } from '../../src/channels/text/scripted.js';
 import { checkJoinerDeclaration, MEETING_JOINER_IDS } from '../../src/meetings/joiner-ids.js';
+import { WAY_ABILITIES } from '../../src/meetings/way-in.js';
 import { scriptedJoiner } from '../support/scripted-joiner.js';
 import { MEETING_JOIN_CASES, type MeetingJoinSubjectFile, meetingJoinConformance } from './meeting-join.suite.js';
 
@@ -155,6 +156,7 @@ describe('meeting join conformance (J3)', () => {
   it('phone adapter passes the suite', async () => {
     const phone = SUBJECTS.find((subject) => subject.id === 'channel.phone-twilio') as MeetingJoinSubjectFile;
     expect(phone.abilities).toEqual({ can_wait: true, labels_speakers: false, reports_participants: false });
+    expect(WAY_ABILITIES.dial_in.names).toBe(phone.abilities.labels_speakers);
     expect(phone.outcomes).toEqual(['joined', 'locked', 'unreachable', 'bad_target', 'provider_error']);
     const { names, failed } = await runSuite(phone);
     expect(failed).toEqual([]);
@@ -166,6 +168,7 @@ describe('meeting join conformance (J3)', () => {
   it('browser joiner passes the suite', async () => {
     const browser = SUBJECTS.find((subject) => subject.id === 'channel.meet-browser') as MeetingJoinSubjectFile;
     expect(browser.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
+    expect(WAY_ABILITIES.browser.names).toBe(browser.abilities.labels_speakers);
     const { names, failed } = await runSuite(browser);
     expect(failed).toEqual([]);
     expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
@@ -174,6 +177,7 @@ describe('meeting join conformance (J3)', () => {
   it('hosted joiner passes the suite', async () => {
     const hosted = SUBJECTS.find((subject) => subject.id === 'channel.meet-hosted') as MeetingJoinSubjectFile;
     expect(hosted.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
+    expect(WAY_ABILITIES.hosted.names).toBe(hosted.abilities.labels_speakers);
     const { names, failed } = await runSuite(hosted);
     expect(failed).toEqual([]);
     expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));

@@ -32,8 +32,12 @@ export default defineConfig({
       'e2e/talk-voice.e2e.ts',
       'e2e/spoken-setup.e2e.ts',
       'e2e/customize.e2e.ts',
+      'e2e/room-sound.e2e.ts',
       'e2e/keyboard-walk.e2e.ts',
       'e2e/home-layout.e2e.ts',
+      'e2e/everyone.e2e.ts',
+      'e2e/insights.e2e.ts',
+      'e2e/live-for-all.e2e.ts',
       'e2e/live-face.e2e.ts',
       'e2e/live-face-interrupt.e2e.ts',
       'e2e/own-phone.e2e.ts',
@@ -44,5 +48,7 @@ export default defineConfig({
     setupFiles: [here('../../../test/setup.ts')],
     testTimeout: 180_000,
     hookTimeout: 60_000,
+    // Vitest's own second is less than a page takes to load on a busy machine; the pages wait 20 s too.
+    expect: { poll: { timeout: 20_000 } },
   },
 });

@@ -24,7 +24,8 @@ export function downsample() {
 }
 
 export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): MeetingDuplex {
-  return async ({ pcm, media, conversation, contact, signal, mayInterrupt, report, onEvent, heard, failed, held }) => {
+  return async (input) => {
+    const { pcm, media, conversation, contact, signal, mayInterrupt, report, heard, failed, held } = input;
     const { sessionId, realtime } = conversation;
     if (!realtime) throw new Error('Meeting needs a realtime governor');
     let open = true;
@@ -34,12 +35,30 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
     let address = (_text: string) => {};
     let active: { final(text: string): void; name?: string; last: number } | undefined;
     let convert = downsample();
+    let unlinked = false;
+    let forget: () => void = () => {};
     const close = () => {
       if (!open) return;
       open = false;
+      forget();
       pcm.stop();
-      media.interrupt();
+      // Told to only listen, the runner cuts what may not be heard any more; a notice being said is let finish.
+      if (!unlinked) media.interrupt();
       for (const cb of closing) cb();
+    };
+    // Only listening, there is nothing for the model to hear or say (PANT-4301): the link is closed, so that losing it
+    // cannot end the meeting, and the conversation goes on with the captions.
+    const listensNow = (): boolean => {
+      if (open && input.onlyListens?.() === true) {
+        unlinked = true;
+        close();
+        input.unlinked?.();
+      }
+      return !open;
+    };
+    const onEvent: typeof input.onEvent = (event) => {
+      // The model's side is over, not the conversation.
+      if (!unlinked) input.onEvent(event);
     };
     const socket: PcmMedia = {
       onInput(audio, stop, text) {
@@ -57,7 +76,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
       },
       clear: () => media.interrupt(),
       play(bytes) {
-        if (open && !held()) void pcm.play(bytes).catch(failed);
+        if (!listensNow() && !held()) void pcm.play(bytes).catch(failed);
       },
       async synthesize(text, signal) {
         const wav = wavPcm(await pcm.synthesize(text, signal));
@@ -73,7 +92,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
       const track = { final, last: -Infinity, name: undefined as string | undefined };
       return {
         push(samples, frame) {
-          if (!open || held() || !mayInterrupt() || !frame) return;
+          if (listensNow() || held() || !mayInterrupt() || !frame) return;
           if (frame.voiced) {
             track.name = frame.name;
             track.last = now();
@@ -98,6 +117,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
     });
     signal.addEventListener('abort', close, { once: true });
     if (signal.aborted) return;
+    forget = input.onListens?.(() => void listensNow()) ?? forget;
     try {
       runtime.bindMedia(sessionId, { socket, streamId: sessionId });
       await runtime.attach({ sessionId, contact, conversation: { ...conversation, realtime: governor }, onEvent });

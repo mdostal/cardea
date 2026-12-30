@@ -10,6 +10,7 @@ The talk on the page, by voice or by typing, uses what is on the page, saved or 
 | Persona | Start from one of ten and change any word, or write your own. The format is in [persona-format.md](persona-format.md). |
 | First words | What it says first on a call and in a meeting, and its answer to "are you a real person?" ([settings.md](settings.md#first-words)). |
 | Greetings | Lines it varies between, so it does not open every call the same way (PANT-3657). Switch each line or each kind on or off, press **Suggest some** for ideas in its manner, add the ones you like and save the list with one yes. See [assistants-and-roles.md](assistants-and-roles.md#greetings). The talk on this page still opens with its first words. |
+| Background sound | A quiet room behind the voice (PANT-4293). Play each one under the voice in phone quality, set how loud it is, or add one of your own. See [room-sound.md](room-sound.md). |
 | Character | None, one of this install's, the one that comes with Cardea, one from Flayr or one from a folder on Cardea's computer. |
 | Who answers | One line says who answers for the role and leads to the Assistants page, where it is changed; nothing about who answers is set here (PANT-3614). **Make a copy with another voice** makes a second assistant with the same persona; put it on the role on the Assistants page. |
 
@@ -17,7 +18,7 @@ The page keeps no list of providers or voices. Both come from the speech adapter
 
 A new sample costs what the provider charges for one line, and the page says about how much. The same line in the same voice is kept, so hearing it again is free. The figures and their source are in `apps/receptionist/src/adapters/prices.ts`.
 
-**Save** asks once for the voice, the persona and the character. First words, greetings and how it thinks each have a button of their own; the save box names every part that holds something not saved. A signed-in person says yes on the page (D110); an AI client only creates the pending approval (D41). Changing something after asking withdraws the question from the page, so what you approve is what you see.
+**Save** asks once for the voice, the persona and the character. First words, greetings, background sound and how it thinks each have a button of their own; the save box names every part that holds something not saved. A signed-in person says yes on the page (D110); an AI client only creates the pending approval (D41). Changing something after asking withdraws the question from the page, so what you approve is what you see.
 
 ## Which voice speaks in a browser talk
 

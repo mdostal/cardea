@@ -1,0 +1,19 @@
+id: s37-test-call
+epic: cardea-s37-several-carriers
+title: "The same short test call between two own numbers"
+status: pending
+ticket: PANT-4187
+complexity: high
+methodology: bdd
+depends_on: ["s37-line-company"]
+description: "Started and approved by a person, from an own number at a company that can place calls to the number under test."
+acceptance_criteria:
+- "Given a number that is not in the list of numbers, then no call is placed."
+- "Given a call is up, then the test refuses to start."
+- "Given a run, then it is written down before the phone rings, and its call is in no list, figure, people, memory, score or missed call."
+- "Given no own number that can place a call, then the page says that no test is possible, not that it passed."
+- "Failures and measurements are kept apart, with the calling company in the result."
+- "Given twenty runs in a day, then the next is refused."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

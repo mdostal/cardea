@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react';
 import { heard, readyLines } from '../../customize/FirstWordsPart';
 
 export const PLACES = [
-  { path: '/start/company', label: 'Your company' },
+  { path: '/start/company', label: 'Who it is for' },
   { path: '/start/receptionist', label: 'Your receptionist' },
   { path: '/start/talk', label: 'Talk' },
   { path: '/start/connect', label: 'Connect' },

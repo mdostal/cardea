@@ -31,6 +31,10 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     name: 'Meeting notes service',
     purpose: 'Compares recordings with the notes of a service you already use.',
   },
+  meeting_transcript: {
+    name: 'Transcripts of meeting services',
+    purpose: 'Fetches what a meeting service wrote down itself, for a meeting your receptionist could not hear.',
+  },
   character: {
     name: 'Face',
     purpose: 'A picture and a voice, made in another tool and brought in here.',
@@ -39,6 +43,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     name: 'Sales outreach tool',
     purpose:
       'For people who run cold outreach campaigns. It checks whether someone is already in one before a reply is drafted.',
+  },
+  send_approvals: {
+    name: 'Approvals',
+    purpose:
+      'Human Review shows you what Cardea wants to send in your name, word for word, and it goes out only after you approve it there. Skip it to approve replies in Cardea as today.',
   },
   contacts_sink: {
     name: 'Contact book',

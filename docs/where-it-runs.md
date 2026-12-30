@@ -31,9 +31,9 @@ CARDEA_HOME="$HOME/cardea-annex" cardea where service install   # writes cardea-
 CARDEA_HOME="$HOME/cardea-annex" cardea where service remove    # removes that home's service only
 ```
 
-Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program: an update of one replaces the program the other runs at its next restart.
+Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program, so an update takes both along: it waits until neither has a call or a meeting, stops both, copies the databases of each aside, migrates them, and starts and checks both; if one does not answer, both go back to the old version with the databases they had. A home that was switched off is copied and migrated too, and stays off.
 
-On the computer Cardea runs on, **Add an organisation** in the menu at the top makes such a second home with its service in one step, and the menu links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
+On the computer Cardea runs on, **Add a company, or Personal**, where you choose a company, makes such a second home with its service in one step, and the list of companies links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
 
 ### macOS: keeps running after the window closes
 
@@ -113,7 +113,7 @@ cardea where unpack --from <folder>             # on the other machine; what it 
 cardea where answer                             # this copy answers the phone again
 ```
 
-All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. `--keep` packs a copy and leaves this one answering; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
+All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. The service stops for as long as the copy takes, and starts again also when the command is killed or its terminal closes; a move cut short that way leaves this copy answering. `--keep` packs a copy without stopping anything and leaves this one answering, also during a call; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
 
 How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
 

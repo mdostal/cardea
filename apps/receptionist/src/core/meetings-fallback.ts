@@ -21,9 +21,12 @@ import {
   offerLine,
   presenceSignal,
 } from '../meetings/fallback/types.js';
+import { orderFor } from '../meetings/joiners.js';
 import { createMeetingStore, type StoredMeeting } from '../meetings/store.js';
 import type { ChangeBy } from '../operations/types.js';
+import { readSettings } from '../settings/service.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import { auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
 export interface FallbackOffer {
@@ -89,14 +92,14 @@ export function createMeetingFallbackServices(deps: MeetingFallbackDeps = {}): M
     home: HomePath,
     slug: Slug,
     id: string,
-    signalOf: (meeting: StoredMeeting) => FallbackSignal | undefined,
+    signalOf: (meeting: StoredMeeting, tx: Store) => FallbackSignal | undefined | Promise<FallbackSignal | undefined>,
     by?: ChangeBy,
   ): Promise<FallbackOffer | undefined> => {
     const written = await withReceptionistFile(home, slug, (store) =>
       store.transaction(async (tx) => {
         const meeting = await createMeetingStore(tx, now).get(id);
         if (meeting === undefined) throw noSuchMeeting(slug);
-        const signal = signalOf(meeting);
+        const signal = await signalOf(meeting, tx);
         if (signal === undefined) return undefined;
         const { offer, fallback } = await createMeetingFallbackStore(tx, now).signal(meeting.id, signal);
         if (by !== undefined) await auditMeeting(tx, store.receptionistId, 'fallback_report', meeting.id, by);
@@ -112,7 +115,10 @@ export function createMeetingFallbackServices(deps: MeetingFallbackDeps = {}): M
 
   return {
     async observe(home, slug, id) {
-      return record(home, slug, id, (meeting) => joinerSignal(meeting, now()));
+      return record(home, slug, id, async (meeting, tx) => {
+        const order = orderFor((await readSettings(tx)).document, meeting.platform);
+        return joinerSignal(meeting, now(), order.includes('this_computer'));
+      });
     },
 
     async notetaker(home, slug, id, presence) {

@@ -55,7 +55,20 @@ export interface ConversationOutcome {
  * conversation then goes on, and the model's line, written for the action, is
  * replaced by `ScriptedLines.withheld`, or not said at all when there is none.
  */
-export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction | null;
+export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction | GateHold | null;
+
+/**
+ * What a gate answers when the action is right but too early (PANT-4292): the conversation goes on. In the turn
+ * loop `ask` is said in place of the model's line. On live speech the model is told `notice`, which says what is still
+ * missing and holds no text the other party stated.
+ */
+export interface GateHold {
+  readonly type: 'hold';
+  readonly notice: string;
+  readonly ask: string;
+}
+
+export const isHold = (gated: DecisionAction | GateHold | null): gated is GateHold => gated?.type === 'hold';
 
 /** A forward target the operator configured, as the engine sees it: an id and a label, never a number. */
 export interface TargetRef {

@@ -22,6 +22,7 @@ import {
   type EarlyCall,
   type LlmAdapter,
   type LlmRequest,
+  saysGoodbye,
   startsEarly,
 } from '@cardea/conversation';
 import { z } from 'zod';
@@ -83,10 +84,19 @@ const DROPPED_ON_PITCH = new Set(['select', 'forward', 'booking_reschedule', 'se
 
 const EMAIL = /[^\s@<>]+@[^\s@<>]+\.[^\s@<>,;]*[^\s@<>,;.]/;
 
-/** They gave a number or an email address, or were asked for one. */
+/** They say goodbye on this turn: nothing is asked of them any more (PANT-4295). */
+const isLeaving = (request: LlmRequest<unknown>): boolean =>
+  saysGoodbye(
+    (request.input.context ?? [])
+      .map((part) => (part.origin === 'party' && part.type === 'text' ? part.text : ''))
+      .join(' '),
+  );
+
+/** They gave a number or an email address, or were asked for one; or they are leaving, and nobody asks. */
 const waysToReach = (request: LlmRequest<unknown>): boolean => {
   const said = saidIn(request);
   return (
+    isLeaving(request) ||
     EMAIL.test(said) ||
     /(?:\d[\s().-]*){7,}/.test(said) ||
     request.history.some(
@@ -168,7 +178,7 @@ export function sellerTurn(
     if (typeof answer.say !== 'string') return;
     const said = saidIn(request);
     if (!state.pitch) {
-      if (brings === 'unclear') askWhich(answer, answer.say, said, turn);
+      if (brings === 'unclear' && !isLeaving(request)) askWhich(answer, answer.say, said, turn);
       return;
     }
     const full = state.kept >= Math.max(config.keepLimit, HEAR_OUT_KEEP_MIN);
@@ -205,6 +215,7 @@ export function sellerTurn(
   };
   return {
     id: model.id,
+    ...(model.streams === undefined ? {} : { streams: model.streams }),
     ...early,
     async generate<T>(request: LlmRequest<T>) {
       const pitched = withPitch(request);
@@ -243,7 +254,13 @@ export function sellerTurn(
           const action = ActionSchema.safeParse(answer.action);
           if (action.success && DROPPED_ON_PITCH.has(action.data.type)) answer.action = null;
           // They were just asked what to pass on: the conversation is not closed over their answer.
-          if (first && config.standingOffer === undefined && action.success && action.data.type === 'take_message') {
+          if (
+            first &&
+            !isLeaving(request) &&
+            config.standingOffer === undefined &&
+            action.success &&
+            action.data.type === 'take_message'
+          ) {
             answer.action = null;
           }
           // Turning them down, or having their message, is no reason to hang up before anybody knows how to reach

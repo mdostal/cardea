@@ -116,6 +116,8 @@ const MESSAGES: Record<string, string> = {
   no_model: 'This face has no 3D model.',
   model_refused: 'The 3D model was refused: it names a file or address outside itself, or it is not glTF 2.0.',
   no_audio: 'This call has no recording: only its transcript was kept.',
+  recording_not_ready: 'The phone company has not sent the recording yet. Try again in a minute.',
+  recording_missing: 'The phone company has no recording of this call.',
   carrier_not_configured: 'The carrier is not set up, so the recording cannot be fetched.',
   carrier_refused: 'The carrier refused to send the recording.',
   carrier_unavailable: 'The carrier did not send the recording.',

@@ -5,7 +5,7 @@
 // no start for the rest of the call.
 import type { AuditSurface } from '../log/audit.js';
 import { type AudioHandle, followUnconfirmedStop, type RecordingControlDeps, type ResumeResult } from './control.js';
-import { RECORDING_ANNOUNCEMENT } from './host.js';
+import { RECORDING_ANNOUNCEMENT } from './wording.js';
 
 export type RecordingStartRefusal =
   'not_live' | 'already_recording' | 'stopped_by_caller' | 'unsupported_by_runtime' | 'stopped' | 'carrier_failed';
@@ -41,6 +41,8 @@ export interface OperatorRecordingStartDeps
    * Absent on a path where nothing can be spoken outside a model turn. Rejects when the call is over.
    */
   announce?<T>(sessionId: string, line: string, after: () => Promise<T>): Promise<T>;
+  /** The announcement in the receptionist's wording, as a sentence of its own; absent, the long one. */
+  announcement?(): Promise<string>;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -74,7 +76,8 @@ export function createOperatorRecordingStart(deps: OperatorRecordingStartDeps): 
         return outcome;
       };
 
-      const outcome = await deps.announce(sessionId, RECORDING_ANNOUNCEMENT, began);
+      const line = (await deps.announcement?.()) ?? RECORDING_ANNOUNCEMENT;
+      const outcome = await deps.announce(sessionId, line, began);
       if (outcome.result === 'started') return;
       if (outcome.result === 'failed') {
         deps.warn?.(outcome.audioError, 'the carrier recording could not be started for the operator');

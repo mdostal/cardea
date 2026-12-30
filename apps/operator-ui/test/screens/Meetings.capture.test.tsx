@@ -35,7 +35,14 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
       expect(actions(server)).toEqual([
         {
           name: 'meetings.capture.start',
-          input: { slug: SLUG, id: 'm-1', tracks: 'room_and_mic', notice: 'chat', confirm: expect.any(String) },
+          input: {
+            slug: SLUG,
+            id: 'm-1',
+            tracks: 'room_and_mic',
+            notice: 'chat',
+            sound: false,
+            confirm: expect.any(String),
+          },
         },
       ]),
     );
@@ -63,7 +70,7 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
       expect(actions(server)).toEqual([
         {
           name: 'meetings.capture.start',
-          input: { slug: SLUG, id: 'm-1', tracks: 'mic', confirm: expect.any(String) },
+          input: { slug: SLUG, id: 'm-1', tracks: 'mic', sound: false, confirm: expect.any(String) },
         },
       ]),
     );

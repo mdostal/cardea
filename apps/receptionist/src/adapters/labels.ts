@@ -187,6 +187,11 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Instantly and HeyReach',
     about: 'Checks both before a reply is drafted.',
   },
+  'send_approvals.human_review': {
+    label: 'Human Review',
+    about:
+      'Shows you what it would send in your name, word for word, and sends it only once you approve that exact text.',
+  },
   'contacts_sink.none': {
     label: 'Keep contacts in Cardea only',
     about:
@@ -261,6 +266,10 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'Meetings by link, through a paid service',
     about: 'Joins Zoom, Google Meet, Teams or Webex meetings by their link, through a paid service.',
   },
+  'meeting_transcript.google-meet': {
+    label: "Google Meet's own transcript",
+    about: 'Reads what Google Meet wrote down, after a meeting your receptionist could not hear.',
+  },
   'channel.slack': { label: 'Slack', about: 'Answers Slack direct messages.' },
   'channel.imap': { label: 'IMAP', about: 'Reads mail and leaves replies in Drafts for you to send.' },
   'channel.gmail': { label: 'Gmail', about: 'Reads mail and prepares replies for you to check.' },
@@ -291,7 +300,8 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   },
   'storage.restic': {
     label: 'Encrypted off-site backups',
-    about: 'Backups and recordings are encrypted and sent every night to a bucket or server you name, with restic.',
+    about:
+      'Backups and recordings are encrypted and sent every night with restic: to Google Cloud Storage, another bucket, Google Drive or a server.',
   },
   'character.local': { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   'character.flayr': { label: 'Flayr', about: 'A face you made in Flayr, copied from your Flayr account.' },
@@ -327,6 +337,10 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   email: { label: 'Sending email', about: 'Sends confirmations and booking links.', main: true },
   contacts_sink: { label: 'Contact book', about: 'Where the people it met go, once you approve them.', main: true },
   notes_source: { label: 'Meeting notes', about: 'Brings in notes another note-taker wrote.', main: true },
+  meeting_transcript: {
+    label: 'Transcripts of meeting services',
+    about: 'Fetches what a meeting service wrote down itself, after the meeting.',
+  },
   numbers: { label: 'Phone number provider', about: 'Where new numbers are bought and looked after.' },
   stt: { label: 'Listening', about: 'Turns what people say into text.' },
   voice_runtime: { label: 'Voice line', about: 'Carries a spoken conversation both ways.' },
@@ -341,6 +355,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
   },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
+  send_approvals: { label: 'Send approvals', about: 'Where you approve what it sends in your name.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },
   host: { label: 'Where it runs', about: 'The machine or server Cardea runs on.', main: true },
   secrets: { label: 'Key store', about: 'Where your keys are kept.' },
@@ -432,6 +447,10 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       label: 'A free temporary link (recommended)',
       about: 'Through Cloudflare. No account and nothing to set up; the link changes each time Cardea starts.',
     },
+    tailscale: {
+      label: 'A free fixed address',
+      about: 'Through Tailscale. Needs a free account once; the address stays the same at every start.',
+    },
     own_url: {
       label: 'Your own web address',
       about: 'An address of yours that already leads to this machine. Whoever runs your network can tell you.',
@@ -492,8 +511,9 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
       about: 'You name its address next. Every other event is dropped unread.',
     },
     every_event: {
-      label: 'Every event on the calendar',
-      about: 'Only for a calendar that belongs to the receptionist alone.',
+      label: 'Every event you made or accepted',
+      about:
+        'Every event its account made or accepted, or that somebody on your list of trusted organisers made. An event a stranger puts there is left alone. For notes in your own meetings, use "Take notes in my meetings" on the Meetings page.',
     },
   },
   'accounts.min_assurance': {
@@ -510,12 +530,11 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
   },
   'room_sound.choice': {
     none: { label: 'No sound', about: 'The background stays silent.' },
-    home: { label: 'At home', about: 'A fan and a computer hum in the background.' },
-    coffee_shop: { label: 'Quiet coffee shop', about: 'People talk softly and cups clink now and then.' },
-    traffic: { label: 'Light traffic', about: 'Cars pass outside a closed window.' },
-    music: { label: 'Soft music', about: 'Slow chords and a few bell notes play very quietly.' },
-    office: { label: 'Quiet office', about: 'A few people chat and type nearby.' },
-    call_centre: { label: 'Busy call centre', about: 'Many voices overlap in the background.' },
+    fan: { label: 'Soft fan', about: 'The air of a room and a fan turning in it.' },
+    home: { label: 'Soft home', about: 'A quiet house, and now and then a dull sound in another room.' },
+    office: { label: 'Soft office', about: 'A few people far off, and hands on keyboards.' },
+    coffee_shop: { label: 'Soft coffee shop', about: 'The murmur of many people, and a cup now and then.' },
+    own: { label: 'Your own sound', about: 'One you added or recorded yourself.' },
     random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {

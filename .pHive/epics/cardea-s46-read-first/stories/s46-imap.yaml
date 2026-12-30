@@ -1,0 +1,22 @@
+id: s46-imap
+epic: cardea-s46-read-first
+title: "Other mailboxes read by address"
+status: done
+ticket: PANT-4342
+complexity: medium
+methodology: bdd
+depends_on: ["s46-gate"]
+description: "The same for IMAP, on a second connection."
+acceptance_criteria:
+- "Given a long wait for new mail on the first connection, then reading by address works beside it."
+- "Given mail sent by hand, then its words and day are read from the sent folder."
+- "Given the second connection is refused, then nothing leaves for a person who has mail there, and the mailbox is named."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/adapters/channel/imap/search.test.ts
+- apps/receptionist/test/adapters/channel/imap/listener.test.ts
+- apps/receptionist/test/outgoing/mailboxes.test.ts

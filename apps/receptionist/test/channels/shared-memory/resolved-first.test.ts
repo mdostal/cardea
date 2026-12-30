@@ -10,6 +10,7 @@ import { phoneWiring } from '../../../src/phone/wiring.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { eventually, FakeCarrier, TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
 import { FAKE_CALLER } from '../../support/fake-relay.js';
+import { openGate } from '../../support/permits.js';
 import { fakeClock } from '../../support/scripted-conversation.js';
 import { createStubHost } from '../../support/stub-host.js';
 import { fakeTime, settled } from '../../support/takeover-rig.js';
@@ -38,6 +39,7 @@ describe('every channel resolves the contact before begin (C4.79)', () => {
       audience: () => 'guests',
       clock: time.clock,
       timers: time.timers,
+      gate: openGate,
       async resolveContact(aliasId) {
         textEvents.push(`resolve:${aliasId}`);
         textResolvedInputs.push(aliasId);

@@ -55,7 +55,11 @@ describe('PANT-2939 Gmail compose', () => {
     onTestFinished,
   }) => {
     const g = guard();
-    const r = await mailRig(quiet, {}, undefined, { autonomy: () => 'approve_before_send', outbound: g.outbound });
+    const r = await mailRig(quiet, {}, undefined, {
+      connected: true,
+      autonomy: () => 'approve_before_send',
+      outbound: g.outbound,
+    });
     onTestFinished(() => r.close());
     const made = await r.channel.compose(begin);
     await r.channel.sendHeld(made.held);

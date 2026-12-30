@@ -6,6 +6,7 @@ import { createBookingSession } from '../../../src/booking/session.js';
 import { BookingError } from '../../../src/contracts/booking.js';
 import { bookingDb } from '../../support/booking-store.js';
 import { calendlyBookingAdapter, fakeCalendlyBooking } from '../../support/fake-calendly-booking.js';
+import { bookIt } from '../../support/permits.js';
 
 const CONTACT: ContactRef = {
   contactId: 'ct_example_0001',
@@ -94,7 +95,8 @@ describe('booking.calendly email confirmation and daily limit (D4.20)', () => {
       });
       let caught: unknown;
       try {
-        await adapter.book(
+        await bookIt(
+          adapter,
           {
             slot: {
               eventTypeId: `${server.url}/event_types/et_intro_30m`,

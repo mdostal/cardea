@@ -1,0 +1,20 @@
+id: s36-backed
+epic: cardea-s36-call-trust
+title: "Backed, partly backed, nothing behind it, not known"
+status: pending
+ticket: PANT-4181
+complexity: high
+methodology: bdd
+depends_on: ["s36-name-kept", "s36-line-type"]
+description: "The result from a table in code, made once after the second reading of the network check, with its reasons in words."
+acceptance_criteria:
+- "Every row of the table and every reachable sum in the design has a test."
+- "Given the second reading is still open, then the card says still checking."
+- "Given a later change of a mark, a list or an older call, then a kept result does not change."
+- "Given earlier calls that were not verified, then they give no points."
+- "Given a client without read_sensitive, then the result is not in the answer."
+- "Given a planted result, then no request to a model holds it through a conversation, a note, a briefing and a follow-up."
+- "Given any result, then forwarding, booking, memory and the length of the call are the same."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

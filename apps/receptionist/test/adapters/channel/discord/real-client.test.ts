@@ -4,8 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChatSdkChannel } from '../../../../src/adapters/channel/chat-sdk/index.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
+import { NotSentError } from '../../../../src/contracts/send-approvals.js';
 import { fakeDiscordBotToken } from '../../../support/fake-discord.js';
 import { BOT_ID, fakeDiscordServer } from '../../../support/fake-discord-server.js';
+import { post } from '../../../support/permits.js';
 
 const TOKEN = fakeDiscordBotToken('real-client');
 const WAIT = { timeout: 20_000 };
@@ -102,7 +104,7 @@ describe('channel.discord over a real connection', () => {
 
     // Refused once for its rate, then sent. Nobody is called by a name in it, and no link is previewed.
     r.discord.answerOnce(429, { message: 'rate limited', retry_after: 0.01 });
-    const sentMessage = await r.parts.deliver({ id: DM }, 'Thanks, @everyone.');
+    const sentMessage = await post(r.parts, { id: DM }, 'Thanks, @everyone.');
     expect(sentMessage.messageRef).toMatch(/^9000/);
     expect(r.discord.posted()).toHaveLength(2);
     expect(r.discord.posted()[1]).toMatchObject({
@@ -111,14 +113,14 @@ describe('channel.discord over a real connection', () => {
       body: { content: 'Thanks, @everyone.', allowed_mentions: { parse: [] }, flags: 4 },
     });
     r.discord.answerOnce(403, { message: 'Cannot send messages to this user', code: 50007 });
-    await expect(r.parts.deliver({ id: DM }, 'Anyone?')).rejects.toThrow(/403/);
+    await expect(post(r.parts, { id: DM }, 'Anyone?')).rejects.toThrow(/403/);
     expect(r.errors).toEqual([]);
 
     // A notice goes to an account number: Discord opens the conversation with it, once.
     r.discord.answerOnce(404, { message: 'Unknown Channel', code: 10003 });
     r.discord.answerOnce(200, { id: '200000000000000002' });
-    await r.parts.deliver({ id: PERSON.id }, 'One new message.');
-    await r.parts.deliver({ id: PERSON.id }, 'Another.');
+    await post(r.parts, { id: PERSON.id }, 'One new message.');
+    await post(r.parts, { id: PERSON.id }, 'Another.');
     expect(r.discord.calls.slice(-4).map(({ path }) => path)).toEqual([
       `/channels/${PERSON.id}/messages`,
       '/users/@me/channels',
@@ -186,5 +188,28 @@ describe('channel.discord over a real connection', () => {
     await r.waiting(1);
     expect(r.discord.heartbeats().length).toBeGreaterThan(0);
     expect(r.status()).toBe('reconnecting');
+  });
+
+  it('a refusal by its status is surely not sent; a failure of Discord’s own is not known', async () => {
+    const r = await listening();
+    await r.running();
+    const sending = () => post(r.parts, { id: DM }, 'Anyone?').catch((error: Error) => error);
+    for (const [status, body] of [
+      [403, { message: 'Cannot send messages to this user', code: 50007 }],
+      [400, { message: 'Invalid Form Body', code: 50035 }],
+      [429, { message: 'rate limited', retry_after: 900 }],
+    ] as const) {
+      r.discord.answerOnce(status, body);
+      expect(await sending(), String(status)).toBeInstanceOf(NotSentError);
+    }
+    for (const status of [500, 502, 408]) {
+      r.discord.answerOnce(status, { message: 'Internal' });
+      expect(await sending(), String(status)).not.toBeInstanceOf(NotSentError);
+    }
+    // The conversation could not be opened: nothing was posted, whatever the reason.
+    r.discord.answerOnce(404, { message: 'Unknown Channel', code: 10003 });
+    r.discord.answerOnce(500, { message: 'Internal' });
+    expect(await sending()).toBeInstanceOf(NotSentError);
+    expect(r.discord.posted()).toHaveLength(7);
   });
 });

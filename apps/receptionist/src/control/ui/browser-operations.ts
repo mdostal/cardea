@@ -29,6 +29,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The Customize page (PANT-3532): the speech providers and the starter personas to choose from, and the library
   // characters as pictures. Reading only; keeping a choice is `assistants.set`, which asks.
   'voices.providers': 'run',
+  // The Background sound part of Customize (PANT-4293). A preview uses the voice service only when the person
+  // pressed the button that says so. A sound that was sent is heard by nobody until a receptionist is set to it.
+  'room_sound.show': 'run',
+  'room_sound.set': 'run',
+  'room_sound.preview': 'run',
+  'room_sound.upload': 'run',
+  'room_sound.remove': 'run',
   'assistants.starters': 'run',
   'character.list': 'run',
   // The Characters screen (PANT-3379): each assistant with the character it wears, and the library with
@@ -62,6 +69,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'receptionist.list': 'run',
   // The operator's own name for a receptionist (PANT-3519): shown in the app, never heard by a caller.
   'receptionist.rename': 'run',
+  // Whom it answers for, a company or a person (PANT-4260): callers hear it, so a signed-in person approves it.
+  'receptionist.answers_for': 'request',
   'approvals.list': 'run',
   // PANT-3542: what ran out, on the Approvals page; asking again is the person route, never an operation.
   'approvals.ran_out': 'run',
@@ -118,6 +127,13 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Conversations only offers mail when this receptionist has a mailbox.
   'channels.list': 'run',
   'calls.list': 'run',
+  // Conversations of everyone (PANT-3817). They read the receptionists the session reaches and no other.
+  'conversations.list': 'run',
+  'conversations.people': 'run',
+  'conversations.find': 'run',
+  'conversations.search': 'run',
+  // What each of them did, in counts (PANT-3892); the same reach.
+  'insights.show': 'run',
   'calls.show': 'run',
   'calls.compare': 'run',
   'calls.notes': 'run',
@@ -152,6 +168,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.yours.calendars': 'run',
   'meetings.yours.choose': 'run',
   'meetings.yours.list': 'run',
+  // "Take notes in my meetings" (PANT-4248): one more calendar, or a higher number a day, waits for Approve.
+  'meetings.yours.notes': 'run',
   'meetings.yours.send': 'run',
   'meetings.yours.unsend': 'run',
   // A saved meeting chat, imported as data and read back as text (PANT-2758).
@@ -169,10 +187,20 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.fallback.dismiss': 'run',
   'meetings.fallback.report': 'run',
   'meetings.fallback.status': 'run',
+  // The ways into each service's meetings (PANT-4311): what is set up and what is missing. Reading only; a new order
+  // is `settings.set`, which waits for Approve.
+  'meetings.ways': 'run',
+  // The meeting service's own transcript (PANT-4312): a read, and asking for it once more.
+  'meetings.transcript.status': 'run',
+  'meetings.transcript.fetch': 'run',
+  // Having Google write one by itself (PANT-4313) changes a meeting there: it waits for Approve.
+  'meetings.transcript.auto': 'request',
   // Cover for me on a meeting card (s19): a meeting's own notes or cover. Cover for the role is the
   // protected setting and stays at the terminal; a meeting cannot ask for cover its role does not allow.
   'meetings.cover': 'run',
   'meetings.cover.status': 'run',
+  'meetings.stance': 'run',
+  'meetings.stance.status': 'run',
   // Cover for me, ask first (s19-ask-first): the ask's buttons in the live view, and late or wait on the card.
   'meetings.cover.reply': 'run',
   'meetings.cover.say': 'run',
@@ -184,6 +212,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.companion.slack.set': 'request',
   'meetings.companion.slack.verify': 'request',
   'meetings.companion.slack.status': 'run',
+  // Where the full notes of meetings go, on the Settings screen (PANT-4251): choosing only asks; off runs.
+  'meetings.notes_to.show': 'run',
+  'meetings.notes_to.set': 'request',
   // The call screen (s24-screen-shell): one read of a meeting's overview and private notes.
   'screen.show': 'run',
   // Hiding or pinning one of Cardea's quick points there (s24-points); the text never changes.
@@ -255,6 +286,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'replies.approve': 'run',
   'replies.edit': 'run',
   'replies.drop': 'run',
+  // Messages whose end nobody knows (s46-gate): settling one sends nothing.
+  'outgoing.list': 'run',
+  'outgoing.settle': 'run',
   // The Inbox page (PANT-2943): triage cards. Quarantining by hand only narrows what Cardea does;
   // releasing a quarantine and handing a thread to another owner wait for the terminal (D41).
   'inbound.list': 'run',
@@ -274,6 +308,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'settings.show': 'run',
   // How it thinks (PANT-3537): both models and what they cost, on the Settings and assistants' pages. Reading only.
   'settings.thinking': 'run',
+  // The first words of a recorded call in a wording, before it is asked for (PANT-4294). Reading only.
+  'settings.recording': 'run',
   'settings.set': 'run',
   'settings.install.show': 'run',
   'settings.install.set': 'request',
@@ -303,6 +339,9 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // suggests; each yes is a settings change with its own confirmation or approval.
   'settings.rules.show': 'run',
   'settings.rules.set': 'run',
+  // Where callers are put through (PANT-3738, D152): changing it only asks, and a signed-in person approves it.
+  'settings.forward.list': 'run',
+  'settings.forward.set': 'request',
   'rules.try': 'run',
   'rules.learn': 'run',
   // The contacts page: the people a receptionist has talked to, and one person's card.
@@ -331,6 +370,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'public_address.show': 'run',
   'public_address.check': 'run',
   'public_address.set': 'request',
+  'public_address.fixed': 'request',
   // The private address of the person's own devices (D92, PANT-3606), under Add a device and "Where it runs": asked for and
   // approved in place, and kept only once it answers.
   'operator_address.get': 'run',
@@ -384,6 +424,12 @@ function asksForApproval(op: AnyOperation): boolean {
 export function browserAsksOnly(op: AnyOperation): boolean {
   return BROWSER_OPERATIONS[op.name] === 'request' && asksForApproval(op);
 }
+
+/**
+ * Asked of the person themselves: they looked in the service and say what they saw, so a signed-in browser does not
+ * ask for the approval a client with a token needs (s46-gate).
+ */
+export const browserDecides = (op: AnyOperation): boolean => op.name === 'outgoing.settle';
 
 /**
  * A fixed refusal of what a browser may not send to an operation it may call: `character.import` through another

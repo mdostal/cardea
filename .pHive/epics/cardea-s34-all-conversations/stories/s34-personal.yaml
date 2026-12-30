@@ -1,0 +1,38 @@
+id: s34-personal
+epic: cardea-s34-all-conversations
+title: "Personal is a choice of its own wherever a company is asked for"
+status: done
+ticket: PANT-4260
+complexity: medium
+methodology: bdd
+depends_on: [s34-scope]
+description: |
+  A receptionist that works for a person had to be given an invented company. Personal becomes a choice beside a
+  company, with an optional name, in setup, when adding a company, in the company menu, in Settings, on the command
+  line and over the API and MCP. The receptionist's brand holds it in one written form ("Personal" or
+  "Personal: <name>"), so every list, backup and move carries it with no change of the database.
+acceptance_criteria:
+- "Given setup or Add a company, or Personal, when Personal is chosen, then a name is optional and no company fact is asked for: not the website, not what the company does, not its people."
+- "Given a person without a name, when the receptionist greets, then no sentence says Personal and none has a gap where a name would be."
+- "Given a person with a name, then callers hear that name, and the rules say it answers for a person and not a company."
+- "Given a receptionist in use, when it is changed to Personal or back, then its knowledge, contacts, calls and the lines somebody wrote stay, and only its usual greeting changes."
+- "Given an API or MCP client, when it asks for the change, then only a pending approval is made."
+- "Given several receptionists for the same one, when they are changed together, then they stay under one heading."
+test_plan:
+- "apps/receptionist/test/settings/answers-for.test.ts"
+- "apps/operator-ui/test/contract/whom.test.ts, test/app/org-menu.test.tsx and test/setup/first-five.test.tsx"
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/store/answers-for.ts
+    purpose: "The one written form, and what callers hear instead"
+  - path: apps/receptionist/src/operations/ops/answers-for.ts
+    purpose: "The change, approved by a person"
+  - path: apps/operator-ui/src/app/whom.tsx
+    purpose: "The choice in the browser"
+files_to_modify:
+- file: docs/receptionist-names.md
+  change: "A company, or a person"
+proof:
+- "apps/receptionist/test/settings/answers-for.test.ts"
+- "apps/operator-ui/test/contract/whom.test.ts"

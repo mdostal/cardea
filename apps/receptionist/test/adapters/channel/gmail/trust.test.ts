@@ -28,7 +28,7 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   await dropHeldReply(db, held.id);
   await dropHeldReply(db, held.id);
   const send = async (text: string, sent = text) => {
-    const h = await holdReply(db, { ...held, draftText: text, expireDays: 1 });
+    const h = await holdReply(db, { ...held, stopReason: undefined, draftText: text, expireDays: 1 });
     if (!h.ok) throw new Error(h.reason);
     await claimHeldReplyForSend(db, h.reply.id);
     await markHeldReplySent(db, h.reply.id, sent);
@@ -52,7 +52,7 @@ it('counts one outcome per original route, restarts the streak and never self-pr
   expect(await claimReport(db, day())).toBeUndefined();
 });
 
-it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
+it.for(['send', 'not connected', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send', 'unearned'])(
   'auto-screen routing with %s',
   async (mode, { onTestFinished }) => {
     let demote: () => Promise<boolean>;
@@ -65,6 +65,8 @@ it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send',
       undefined,
       {
         triage,
+        ownSalt: true,
+        connected: mode !== 'not connected',
         autonomy: () => (mode === 'approve_before_send' ? mode : 'auto_screen'),
         before: async ({ store }) => {
           await store.run('INSERT INTO reply_trust(route,kind,approved,clean,promoted) VALUES(?,?,5,5,?)', [
@@ -82,12 +84,14 @@ it.for(['send', 'guard', 'edited', 'recipient', 'demote', 'approve_before_send',
     );
     onTestFinished(() => r.close());
     expect(r.errors).toEqual([]);
-    const send = mode === 'send';
-    expect(r.fake.sent).toEqual(send ? ['d1'] : []);
-    expect((await r.replies())[0]?.state).toBe(send ? 'sent' : 'held');
+    // An earned kind goes out by itself where all mail with the person was read, and nowhere else (s46-gmail, D180).
+    const sends = mode === 'send';
+    expect(r.fake.sent).toEqual(sends ? ['d1'] : []);
+    const [held] = await r.replies();
+    expect(held?.state).toBe(sends ? 'sent' : 'held');
+    if (mode === 'not connected') expect(held?.stopReason).toMatch(/^Not sent by itself\. Other mail with this person/);
     expect((await trustList(r.store))[0]?.approved).toBe(5);
-    expect((await dailyReport(r.store, day())).automatic).toBe(Number(send));
-    if (send) expect(r.ofType('reply.sent')[0]?.data).toMatchObject({ approval: 'earned' });
+    expect((await dailyReport(r.store, day())).automatic).toBe(sends ? 1 : 0);
   },
 );
 

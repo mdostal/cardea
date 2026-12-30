@@ -42,6 +42,10 @@ const rulesFor = (inviteAddress: string): JoinRules => ({
   },
   countries: ['US'],
   wayIn: () => 'usable',
+  notesByPhone: false,
+  takesLastCall: () => false,
+  notesPossible: false,
+  forNotes: () => undefined,
 });
 
 interface FakeChromeMeeting {

@@ -1,12 +1,10 @@
 // PANT-2716: in a meeting the receptionist takes part instead of running a phone script at the room. It does
 // not ask again what it asked in its last two turns, gives a fragment no reply of its own, stays when people
-// say they are dropping off, answers a question about recording from its setting, says so when it went
-// deaf, and reads a name back once. Placeholder names; the model is scripted.
+// say they are dropping off, answers a question about recording from its setting, and reads a name back once. Placeholder names; the model is scripted.
 import { afterEach, describe, expect, it } from 'vitest';
-import { CLOSING_QUIET_MS, DEAF_NOTICE_MS } from '../../src/meetings/behaviour/behaviour.js';
+import { CLOSING_QUIET_MS } from '../../src/meetings/behaviour/behaviour.js';
 import {
   MEETING_CLOSING_LINE,
-  MEETING_DEAF_LINE,
   MEETING_STILL_HERE_LINE,
   meetingNameReadBack,
   meetingRecordingAnswer,
@@ -226,40 +224,12 @@ describe('the receptionist takes part in a meeting (PANT-2716)', () => {
     expect(h.link.recordings.started).toHaveLength(1);
   });
 
-  it('says once that it cannot hear anyone when nothing comes in while people are there', async () => {
-    h = await behaviourHome({ decisions: [talk('Hello, I am listening.'), talk('Yes, I can hear you now.')] });
-    await h.arrive();
-    // Nobody heard yet: no notice, however long it is quiet.
-    await h.pass(DEAF_NOTICE_MS + 5_000);
-    expect(h.spoken()).toHaveLength(1);
-    await h.say('Hello, this is the cover review.');
-    const before = h.spoken().length;
-    await h.pass(DEAF_NOTICE_MS - 5_000);
-    expect(h.spoken()).toHaveLength(before);
-    await h.pass(10_000);
-    expect(h.spoken().slice(before)).toEqual([MEETING_DEAF_LINE]);
-    // Once, until somebody is heard again.
-    await h.pass(DEAF_NOTICE_MS);
-    expect(h.spoken().slice(before)).toEqual([MEETING_DEAF_LINE]);
-    expect(await h.say('Can you hear us now?')).toEqual(['Yes, I can hear you now.']);
-    expect((await h.states())[0]).toEqual(['in_meeting', null]);
-
-    // Alone in the meeting, there is nobody to tell.
-    h.media().signal('alone');
-    const quiet = h.spoken().length;
-    await h.pass(DEAF_NOTICE_MS + 5_000);
-    expect(h.spoken().slice(quiet)).not.toContain(MEETING_DEAF_LINE);
-  });
-
-  it('`meetings.deaf_notice_seconds` 0 never says it', async () => {
-    h = await behaviourHome({
-      settings: { 'meetings.deaf_notice_seconds': '0' },
-      decisions: [talk('Hello, I am listening.')],
-    });
+  it('takes silence for silence, however long people say nothing (PANT-4301)', async () => {
+    h = await behaviourHome({ decisions: [talk('Hello, I am listening.')] });
     await h.arrive();
     await h.say('Hello, this is the cover review.');
     const before = h.spoken().length;
-    await h.pass(3 * DEAF_NOTICE_MS);
+    await h.pass(4 * 60_000);
     expect(h.spoken()).toHaveLength(before);
   });
 

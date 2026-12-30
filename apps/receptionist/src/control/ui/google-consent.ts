@@ -23,9 +23,9 @@ const MOST_AT_ONCE = 16;
 
 /**
  * What the grant is for: a Gmail connection, the read calendar, the booking calendar, or the install's one Google
- * sign-in that reads and books for every receptionist chosen (google-route.ts).
+ * sign-in that reads and books for every receptionist chosen (google-route.ts), or one right more on its meetings.
  */
-export type ConsentKind = 'gmail' | 'calendar' | 'booking' | 'google';
+export type ConsentKind = 'gmail' | 'calendar' | 'booking' | 'google' | 'meet';
 
 export interface StartedConsent {
   kind: ConsentKind;

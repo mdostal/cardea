@@ -42,3 +42,4 @@ export {
   toyAdapter,
 } from './test-adapters.js';
 export { ttsConformance } from './tts-conformance.js';
+export { writingLlm } from './writing-llm.js';

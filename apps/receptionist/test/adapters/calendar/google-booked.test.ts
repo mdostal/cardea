@@ -19,6 +19,7 @@ import { NOON } from '../../meetings/store-rig.js';
 import { bookingDb } from '../../support/booking-store.js';
 import { CLIENT_ID, fakeGoogle, googleEvent } from '../../support/fake-google-calendar.js';
 import { bookingCalendarOf, CONCIERGE, googleBooking, halfHour } from '../../support/google-booking.js';
+import { bookIt } from '../../support/permits.js';
 import { googleReader } from './google-rig.js';
 
 const START = new Date(NOON + 60 * 60_000).toISOString();
@@ -30,7 +31,7 @@ describe('the booking write (PANT-3220)', () => {
     const google = await fakeGoogle();
     try {
       const adapter = await googleBooking(google, 'studio');
-      await adapter.book(halfHour(START, 'bk_0001'), signal());
+      await bookIt(adapter, halfHour(START, 'bk_0001'), signal());
       const [written] = google.written;
       expect(written?.calendar).toBe(bookingCalendarOf('studio'));
       const body = written?.body as Record<string, any>;
@@ -53,7 +54,7 @@ describe('the booking write (PANT-3220)', () => {
     const google = await fakeGoogle();
     try {
       const adapter = await googleBooking(google, 'studio', null);
-      await adapter.book(halfHour(START, 'bk_0002'), signal());
+      await bookIt(adapter, halfHour(START, 'bk_0002'), signal());
       const body = google.written[0]?.body as Record<string, any>;
       expect(body.attendees).toEqual([{ email: 'riley@example.com', displayName: 'Riley Sample' }]);
       expect(body.extendedProperties.private).toEqual({ cardea_booking: 'bk_0002', cardea_receptionist: 'studio' });
@@ -66,7 +67,7 @@ describe('the booking write (PANT-3220)', () => {
     const google = await fakeGoogle();
     try {
       const adapter = await googleBooking(google, 'studio');
-      const made = await adapter.book(halfHour(START, 'bk_0003'), signal());
+      const made = await bookIt(adapter, halfHour(START, 'bk_0003'), signal());
       expect(adapter.eventsSource).toBe(`google:${bookingCalendarOf('studio')}`);
       const read = (await adapter.listEvents?.(WINDOW, signal())) as CalendarListResult;
       expect(read.complete).toBe(true);
@@ -118,8 +119,8 @@ describe('two receptionists on one account (T4)', () => {
     try {
       const alpha = await googleBooking(google, 'alpha');
       const beta = await googleBooking(google, 'beta');
-      const a = await alpha.book(halfHour(START, 'bk_a'), signal());
-      const b = await beta.book(halfHour(new Date(NOON + 120 * 60_000).toISOString(), 'bk_b'), signal());
+      const a = await bookIt(alpha, halfHour(START, 'bk_a'), signal());
+      const b = await bookIt(beta, halfHour(new Date(NOON + 120 * 60_000).toISOString(), 'bk_b'), signal());
       // Both invitations reached the shared account's own calendar, each to its own plus address.
       const shared = (await googleReader(google).list(WINDOW, signal())).events;
       expect(shared).toHaveLength(2);

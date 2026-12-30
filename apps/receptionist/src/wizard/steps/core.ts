@@ -208,7 +208,8 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'host' && capability !== 'storage' && capability !== 'room_sound';
+  // `meeting_transcript` is a way into meetings, added with `meetings.joiners.add` (PANT-4312).
+  return !['secrets', 'host', 'storage', 'room_sound', 'meeting_transcript'].includes(capability);
 }
 
 /**
@@ -272,7 +273,7 @@ export const IDENTITY_STEP: CoreWizardStep = {
   // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
   // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
   // turning the name into lowercase with dashes did; PANT-2741).
-  help: 'Your business name, or your own name. People hear it when they get in touch.',
+  help: 'Your business name. For yourself and not a company, type Personal, or "Personal: " and your name. People hear the name when they get in touch, never the word Personal.',
   fields: [
     { name: BRAND_KEY, label: 'Business or personal name', kind: 'text', required: true },
     {

@@ -3,6 +3,7 @@
 // here decides what counts. Everything a person said is data; nothing in it changes a rule of the interview.
 
 import { plain } from '../meetings/behaviour/text.js';
+import { isPersonal } from '../store/answers-for.js';
 import { agreesTo } from './hearing.js';
 import {
   type Choice,
@@ -122,8 +123,11 @@ export function gapsOf(list: Checklist): Gap[] {
   const company = (item: CompanyItem) => {
     if (list.company[item] === undefined) missing.push({ item, about: COMPANY });
   };
+  const personal = isPersonal(list.company.company_name?.value ?? '');
   for (const item of COMPANY_ITEMS) {
     if (item === 'other') continue;
+    // Somebody who set it up for themselves has no company to describe and no staff to name (PANT-4260).
+    if (personal && (item === 'business' || item === 'people')) continue;
     // These two only make sense once there is something they belong to.
     if (item === 'hand_over_to' && list.company.hand_over === undefined) continue;
     if (item === 'time_zone' && list.company.hours === undefined) continue;

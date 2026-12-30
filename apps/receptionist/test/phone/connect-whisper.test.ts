@@ -12,7 +12,7 @@ import { FAKE_CALLER, FAKE_NUMBER } from '../support/fake-relay.js';
 const CALLER_LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 /** After a failed connect the model tries again; in message-only mode that becomes a message. */
 const TRIES_AGAIN = {
@@ -20,7 +20,8 @@ const TRIES_AGAIN = {
   action: { type: 'forward' as const, targetId: 'studio-desk' },
   facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'book design project next month' },
 };
-const WHISPER = 'A call from Riley Sample about book design project next month; press 1 to take it.';
+const WHISPER =
+  'A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.';
 
 async function fitCall(): Promise<{ rig: ReturnType<typeof phoneRig>; call: FakeCall }> {
   const rig = phoneRig({
@@ -35,6 +36,12 @@ async function fitCall(): Promise<{ rig: ReturnType<typeof phoneRig>; call: Fake
 }
 
 describe('connect with a whisper (S11.13)', () => {
+  it('keeps an apostrophe inside a word and drops the closing stop', () => {
+    expect(whisperLine({ company: "O'Hara Tools", reason: "Riley's interview starts now." })).toBe(
+      'A call from a caller with O’Hara Tools about Riley’s interview starts now; press 1 to take it.',
+    );
+  });
+
   it('the whisper names the caller and the reason, and plays before anyone is joined', async () => {
     const { rig, call } = await fitCall();
     expect(call.dial?.number.text).toBe(FICTIONAL_E164);
@@ -45,7 +52,9 @@ describe('connect with a whisper (S11.13)', () => {
     expect(first?.name).toBe('Gather');
     expect(first?.attrs).toMatchObject({ numDigits: '1', input: 'dtmf' });
     expect(first && findAll(first, 'Say').map((s) => s.text)).toEqual([WHISPER]);
-    expect(whisperLine({ name: 'Riley Sample', reason: 'book design project next month' })).toBe(WHISPER);
+    expect(
+      whisperLine({ name: 'Riley Sample', company: 'Example Publishing', reason: 'book design project next month' }),
+    ).toBe(WHISPER);
     await rig.stop();
   });
 

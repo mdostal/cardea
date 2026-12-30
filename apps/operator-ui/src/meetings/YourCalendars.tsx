@@ -1,11 +1,10 @@
 // "On your calendars" on the Meetings page (PANT-3758): the coming video meetings of the operator's own calendars,
-// each with one button that sends the assistant to it. Nobody goes to one unless that is pressed. They are read live
+// each with one button that sends the assistant to it. Nobody goes to one unless that is pressed, or "Take notes in my
+// meetings" is on for it (./NotesSwitch.tsx). They are read live
 // from the calendars and not kept; titles, organisers and calendar names are outside text and are only drawn as text.
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'wouter';
-import { OperationError, type PendingApproval } from '../api/client';
+import type { PendingApproval } from '../api/client';
 import {
-  type CalendarsProblem,
   type MeetingRow,
   type OperationOutput,
   type Untrusted,
@@ -19,38 +18,19 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { useAssistantName } from '../talk/assistant-name';
+import { CalendarsTrouble, declined, type Said } from './calendars-trouble';
+import { MeetingStance } from './MeetingStance';
+import { NotesSwitch } from './NotesSwitch';
 import { platformText, refusal } from './text';
 import { useAsk } from './useAsk';
 
 /** Each read asks Google for every chosen calendar, so it is not done as often as the list of meetings. */
 export const YOURS_REFRESH_MS = 5 * 60_000;
 
-/** Where Google is connected: the same page the Calendar screen links to. */
-const CONNECT_PATH = '/settings/reconfigure/booking';
-
 interface Read<T> {
   data: T;
   untrusted: Untrusted;
 }
-type Said = { tone: Tone; text: string } | null;
-
-const declined = (error: unknown) => error instanceof OperationError && error.code === 'confirm_declined';
-
-function Problem({ problem }: { problem: CalendarsProblem }) {
-  return (
-    <div data-problem={problem.code}>
-      <StatusLine tone="warn">
-        {problem.says} {problem.fix}
-      </StatusLine>
-      {problem.code === 'not_read' ? null : (
-        <p className="small">
-          <Link href={CONNECT_PATH}>Connect Google</Link>
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** Which calendars are shown here, and which count as busy when the assistant offers times. */
 function Picker({ slug, who, onDone }: { slug: string; who: string; onDone(said: Said): void }) {
   const { client } = useServices();
@@ -105,7 +85,8 @@ function Picker({ slug, who, onDone }: { slug: string; who: string; onDone(said:
         {
           confirm: ask({
             title: 'Use these calendars?',
-            detail: 'Cardea only reads them. Nobody joins a meeting on them unless you press Send.',
+            detail:
+              'Cardea only reads them. Nobody joins a meeting on them unless you press Send or turn on notes for them.',
             action: 'Use them',
           }),
         },
@@ -125,7 +106,7 @@ function Picker({ slug, who, onDone }: { slug: string; who: string; onDone(said:
         Your calendars
       </h3>
       {read === null && problem === null ? <p className="muted">Asking Google for your calendars…</p> : null}
-      {read?.data.problem ? <Problem problem={read.data.problem} /> : null}
+      {read?.data.problem ? <CalendarsTrouble problem={read.data.problem} /> : null}
       {read && !read.data.problem && calendars.length === 0 ? <p>Google lists no calendars for this account.</p> : null}
       {approval ? (
         <div className="pending-approval" data-approval={approval.id}>
@@ -196,6 +177,29 @@ function Picker({ slug, who, onDone }: { slug: string; who: string; onDone(said:
           </div>
         </form>
       )}
+      {approval === null && calendars.some((one) => one.shown || one.notes) ? (
+        <section aria-labelledby={`${id}-stance`}>
+          <h4 id={`${id}-stance`}>How {who} is in the meetings of each calendar</h4>
+          <UntrustedCard mark="Names from your Google account">
+            <ul className="your-calendars-list">
+              {calendars.map((calendar, i) =>
+                calendar.shown || calendar.notes ? (
+                  <li key={calendar.id}>
+                    <UntrustedText
+                      text={untrustedAt(read?.untrusted ?? {}, `calendars[${i}].name`)?.text ?? calendar.id}
+                      source="operator"
+                      label="Calendar"
+                      said=""
+                      bare
+                    />
+                    <MeetingStance slug={slug} of={{ calendar: calendar.id }} label="In its meetings" />
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          </UntrustedCard>
+        </section>
+      ) : null}
       {sheet}
     </div>
   );
@@ -220,6 +224,38 @@ function planText(state: MeetingRow['state'] | undefined, who: string): { tone: 
       return null;
   }
 }
+
+/** What "Take notes in my meetings" makes of a meeting, or null where it has nothing to do with it. */
+function notesText(notes: YourMeetingRow['notes'], who: string): { tone: Tone; text: string } | null {
+  switch (notes) {
+    case 'goes':
+      return { tone: 'ok', text: `${who} takes notes in it` };
+    case 'soon':
+      return { tone: 'info', text: `${who} takes notes in it, once Cardea has read your calendar again` };
+    case 'busy':
+      return { tone: 'warn', text: `Nobody takes notes in it: ${who} is in another meeting then` };
+    case 'daily_cap':
+      return { tone: 'warn', text: `Nobody takes notes in it: ${who} joins no more meetings that day` };
+    case 'left_out':
+      return { tone: 'info', text: 'No notes, as you chose' };
+    case 'other_receptionist':
+      return { tone: 'ok', text: 'Another of your receptionists takes notes in it' };
+    case 'declined':
+      return { tone: 'info', text: 'No notes: you declined it' };
+    case 'private':
+      return { tone: 'info', text: 'No notes: it is marked private' };
+    case 'unanswered':
+      return { tone: 'info', text: 'No notes until you accept it' };
+    case 'unknown':
+      return { tone: 'info', text: 'No notes: your calendar does not say that you accepted it' };
+    case 'no_meet_link':
+      return { tone: 'info', text: 'No notes: notes are not switched on for the service it is on' };
+    default:
+      return null;
+  }
+}
+/** Somebody takes notes, or cannot at that time: then there is nobody to send. */
+const NO_SEND: readonly YourMeetingRow['notes'][] = ['goes', 'soon', 'busy', 'daily_cap', 'other_receptionist'];
 
 export function YourCalendars({
   slug,
@@ -324,6 +360,25 @@ export function YourCalendars({
       return { tone: 'ok', text: `${who} is coming to that meeting.` };
     });
 
+  const instead = (row: YourMeetingRow) =>
+    run(row, async () => {
+      await client.call(
+        'meetings.yours.send',
+        { slug, id: row.id, instead: true },
+        {
+          confirm: ask({
+            title: 'Take notes in this meeting?',
+            detail:
+              row.notes === 'busy'
+                ? `${who} takes notes here, and leaves out your other meeting at that time.`
+                : `${who} goes in at the start, only to take notes.`,
+            action: 'Take notes here',
+          }),
+        },
+      );
+      return { tone: 'ok', text: `${who} takes notes in that meeting.` };
+    });
+
   const undo = (row: YourMeetingRow, planned: string) =>
     run(row, async () => {
       await client.call('meetings.yours.unsend', { slug, id: planned });
@@ -340,11 +395,23 @@ export function YourCalendars({
         {failed ? <StatusLine tone="warn">{failed}</StatusLine> : null}
       </div>
       {!data && !failed ? <p className="muted">Looking at your calendars…</p> : null}
-      {data?.problem ? <Problem problem={data.problem} /> : null}
+      {data && !data.problem ? (
+        <NotesSwitch
+          slug={slug}
+          who={whom}
+          on={data.notes_calendars ?? 0}
+          onDone={(outcome) => {
+            setSaid(outcome);
+            status.current?.focus();
+            void Promise.all([reload(), onChanged()]);
+          }}
+        />
+      ) : null}
+      {data?.problem ? <CalendarsTrouble problem={data.problem} /> : null}
       {data?.chosen === 0 ? (
         <p>
-          See the video meetings on your own calendars here, and send {whom} to the ones you choose. Nobody joins
-          anything until you press Send.
+          See the video meetings on your own calendars here, and send {whom} to the ones you choose. Nobody joins one of
+          them until you press Send, or turn on notes for them.
         </p>
       ) : null}
       {data && data.chosen > 0 && !data.problem && data.meetings.length === 0 ? (
@@ -364,7 +431,11 @@ export function YourCalendars({
               const calendar = untrustedAt(read.untrusted, `meetings[${i}].calendar`);
               const known = row.planned && meetings?.find((one) => one.id === row.planned?.id);
               const state = known?.state ?? row.planned?.state;
-              const plan = planText(state, who);
+              const noted = notesText(row.notes, who);
+              const coming = row.notes === 'goes' && state === 'scheduled';
+              const plan = coming ? noted : planText(state, who);
+              const sendable = plan === null && !NO_SEND.includes(row.notes);
+              const planned = row.planned?.id;
               const about = `${id}-${row.id}`;
               return (
                 <li key={row.id} className="meeting" data-yours={row.id} aria-labelledby={about}>
@@ -390,21 +461,47 @@ export function YourCalendars({
                       {plan.text}
                     </StatusLine>
                   ) : null}
-                  {plan === null ? (
+                  {plan === null && noted ? (
+                    <StatusLine still tone={noted.tone}>
+                      {noted.text}
+                    </StatusLine>
+                  ) : null}
+                  {plan === null && (row.notes === 'busy' || row.notes === 'left_out') ? (
+                    <div className="meeting-actions">
+                      <Button aria-disabled={working} aria-describedby={about} onClick={() => void instead(row)}>
+                        {row.notes === 'busy' ? 'Take notes here instead' : 'Take notes after all'}
+                      </Button>
+                      {row.notes === 'busy' && planned ? (
+                        <Button
+                          variant="secondary"
+                          aria-disabled={working}
+                          aria-describedby={about}
+                          onClick={() => void undo(row, planned)}
+                        >
+                          Not this one
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : sendable && row.blocked ? (
+                    <StatusLine still tone="warn">
+                      {who} cannot go into {platformText(row.platform)} yet. Have {whom} dial in by phone, or ask for a
+                      Google Meet link.
+                    </StatusLine>
+                  ) : sendable ? (
                     <div className="meeting-actions">
                       <Button aria-disabled={working} aria-describedby={about} onClick={() => void send(row)}>
                         Send {whom}
                       </Button>
                     </div>
-                  ) : state === 'scheduled' && row.planned ? (
+                  ) : state === 'scheduled' && planned ? (
                     <div className="meeting-actions">
                       <Button
                         variant="secondary"
                         aria-disabled={working}
                         aria-describedby={about}
-                        onClick={() => void undo(row, row.planned?.id ?? '')}
+                        onClick={() => void undo(row, planned)}
                       >
-                        Undo
+                        {coming ? 'Not this one' : 'Undo'}
                       </Button>
                     </div>
                   ) : null}

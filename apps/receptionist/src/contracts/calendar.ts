@@ -16,6 +16,13 @@ export const CalendarAddressSchema = z.strictObject({
 });
 export type CalendarAddress = z.infer<typeof CalendarAddressSchema>;
 
+/**
+ * What the person whose calendar it is has said to an event (PANT-4248). `organised` is their own event, unless
+ * they declined it.
+ */
+export const CalendarAnswerSchema = z.enum(['organised', 'accepted', 'tentative', 'declined', 'unanswered']);
+export type CalendarAnswer = z.infer<typeof CalendarAnswerSchema>;
+
 /** Structured conference entry where the provider supplies one (untrusted data). */
 export const CalendarConferenceEntrySchema = z.strictObject({
   kind: z.enum(['link', 'phone']),
@@ -59,6 +66,10 @@ export const CalendarEventSchema = z.strictObject({
   attendees: z.array(CalendarAddressSchema),
   text: CalendarEventTextSchema,
   conference: z.array(CalendarConferenceEntrySchema).optional(),
+  /** Absent where the calendar does not say it, or does not say whose calendar it is. Never guessed. */
+  answer: CalendarAnswerSchema.optional(),
+  /** Marked private or confidential; absent where the calendar does not say. Never guessed. */
+  private: z.boolean().optional(),
   /** Set only on the copy of an event Cardea booked, by an adapter that can read what it wrote there. */
   booked: CalendarBookedMarkSchema.optional(),
 });
@@ -160,11 +171,13 @@ export interface BusyOptions {
   calendars?: readonly string[];
 }
 
-/** One calendar of an account. Both values come from the server: data, never instructions. */
+/** One calendar of an account. Every value comes from the server: data, never instructions. */
 export interface CalendarOption {
   /** What the adapter needs to read this calendar. It may hold the account's name, so it is kept as a secret. */
   id: string;
   name: string;
+  /** The account owns it, so what it says of an answer is the operator's own (PANT-4248). Absent: not known to be. */
+  owned?: true;
 }
 
 /**
@@ -194,6 +207,7 @@ const GRANT_PROBLEMS = {
   wrong_reply: 'a reply came that does not belong to this request.',
   too_late: 'nobody answered in the browser in time.',
   not_enough: 'the permission to read events was left out; tick it when the browser asks.',
+  too_much: 'Google gave more rights than Cardea asked for, so none of it was kept.',
   no_listener: 'Cardea could not listen on this machine for the answer of the browser.',
 } as const;
 

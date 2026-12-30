@@ -3,7 +3,7 @@
 // speaker stays unknown, and a stop or an objection releases both streams. Invented names only.
 import { describe, expect, it } from 'vitest';
 import type { StreamingStt } from '../../../src/contracts/meeting.js';
-import { type CaptureLive, createMeetingCaptureServices, NOTICE_FIRST } from '../../../src/core/meetings-capture.js';
+import { type CaptureLive, createMeetingCaptureServices, noticeFirst } from '../../../src/core/meetings-capture.js';
 import { openCaptureSession } from '../../../src/meetings/capture/session.js';
 import { createFakeCaptureSource, pickCaptureSource } from '../../../src/meetings/capture/sources.js';
 import { NAMING_CONFIDENCE, noDiarizer, speakerOf } from '../../../src/meetings/capture/speakers.js';
@@ -213,7 +213,7 @@ describe('local capture through the running service (PANT-2762, D97)', () => {
   it('room audio is refused without a notice, and nothing is opened', async () => {
     const r = await rig();
     const refused = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'room_and_mic', source: 'auto' }, BY);
-    expect(refused).toEqual({ ok: false, reason: NOTICE_FIRST });
+    expect(refused).toEqual({ ok: false, reason: noticeFirst(false) });
     expect(r.source.opens).toEqual([]);
     expect((await r.status()).latest).toBeNull();
   });
@@ -376,7 +376,7 @@ describe('local capture feeds the inside step, opt-in (s18-notice)', () => {
     const spy = insideSpy(true);
     const r = await rig(spy.inside);
     const refused = await r.services.start(r.home, r.slug, { id: r.id, tracks: 'room_and_mic', source: 'auto' }, BY);
-    expect(refused).toEqual({ ok: false, reason: NOTICE_FIRST });
+    expect(refused).toEqual({ ok: false, reason: noticeFirst(false) });
     expect(spy.asked).toEqual([]);
 
     const started = await r.services.start(

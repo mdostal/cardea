@@ -474,6 +474,7 @@ async function createIn(
     try {
       await seedSettings(built, {
         receptionistId: id,
+        isNew: true,
         ...(input.type ? { type: input.type } : {}),
         ...(input.choices ? { choices: input.choices } : {}),
       });

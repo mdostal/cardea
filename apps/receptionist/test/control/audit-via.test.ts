@@ -56,6 +56,14 @@ const LINKEDIN_DRAFT = {
   sent_at: null,
   dropped_at: null,
   drop_reason: null,
+  review_state: null,
+  review_request_id: null,
+  review_outcome: null,
+  review_note: null,
+  review_at: null,
+  stop_reason: null,
+  send_unknown: false,
+  kept_here: false,
 };
 
 const EXISTING_LINE = {
@@ -164,6 +172,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       changed: true,
       revision: 2,
       next: 'cardea settings show studio',
+    },
+  },
+  'settings.forward.set': {
+    input: { slug: 'studio', targets: [{ label: 'Alex', number: '+14155550123' }] },
+    output: {
+      receptionist: 'studio',
+      setting: 'handover.targets',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings forward list studio',
     },
   },
   'settings.rules.set': {
@@ -921,14 +939,37 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       receptionist: 'studio',
       choice: 'office',
       kinds: 'home',
-      level_dbfs: -30,
+      level_dbfs: -46,
+      own: 'any',
       changed: ['room_sound.choice'],
       next: 'cardea room_sound show studio',
     },
   },
+  'room_sound.preview': {
+    input: { slug: 'studio', sound: 'fan' },
+    output: {
+      receptionist: 'studio',
+      sound: 'fan',
+      name: 'fan.wav',
+      level_dbfs: -46,
+      voice: 'none',
+      used_voice_service: false,
+      seconds: 10,
+      audio: null,
+      file: '/tmp/preview.wav',
+    },
+  },
+  'room_sound.upload': {
+    input: { name: 'My room', audio: 'UklGRg==' },
+    output: { kind: 'own', name: 'my-room.wav', seconds: 60, next: 'cardea room_sound show' },
+  },
+  'room_sound.remove': {
+    input: { name: 'my-room' },
+    output: { kind: 'own', name: 'my-room.wav', removed: true, left: 0 },
+  },
   'room_sound.add': {
     input: { file: 'room.wav', kind: 'home' },
-    output: { kind: 'home', name: 'room.wav', seconds: 3, replaced: false, next: 'cardea room_sound show' },
+    output: { kind: 'home', name: 'room.wav', seconds: 3, next: 'cardea room_sound show' },
   },
   'retention.run': {
     input: { slug: 'studio' },
@@ -1127,6 +1168,27 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       offered: false,
     },
   },
+  'meetings.transcript.fetch': {
+    input: { slug: 'studio', id: 'meeting-1' },
+    output: {
+      receptionist: 'studio',
+      meeting: 'meeting-1',
+      state: 'waiting',
+      says: 'Looking for it.',
+      stays: null,
+      tries: 0,
+      next_at: null,
+      until: null,
+      lines: null,
+      call_id: null,
+      can_ask: true,
+      can_switch: false,
+    },
+  },
+  'meetings.transcript.auto': {
+    input: { slug: 'studio', id: 'meeting-1', state: 'on' },
+    output: { receptionist: 'studio', meeting: 'meeting-1', state: 'on', says: 'Google writes one.' },
+  },
   'meetings.chat.live': {
     input: {
       slug: 'studio',
@@ -1196,6 +1258,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', show: ['team@example.com'] },
     output: { receptionist: 'studio', changed: true, shown: 1 },
   },
+  'meetings.yours.notes': {
+    input: { slug: 'studio', calendars: ['work@example.com'] },
+    output: { receptionist: 'studio', changed: true, calendars: 1 },
+  },
+  'meetings.stance': {
+    input: { slug: 'studio', id: 'meeting-1', stance: 'notes', answer_to_name: 'off' },
+    output: {
+      meeting: {
+        id: 'meeting-1',
+        stance: 'notes',
+        stance_from: 'meeting',
+        answer_to_name: false,
+        answer_to_name_from: 'meeting',
+      },
+      changed: true,
+    },
+  },
   'meetings.test_call': {
     input: { slug: 'studio', start: '2026-12-29T10:00:00Z', tester: { name: 'Ada Example', email: 'ada@example.com' } },
     output: {
@@ -1213,6 +1292,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
+  'meetings.notes_to.set': { input: { to: 'off' }, output: { on: false, destination: null } },
   'brief.daily.send': { input: {}, output: { result: 'queued', day: '2027-01-10' } },
   'brief.daily.set': {
     input: { time: '07:30' },
@@ -1298,6 +1378,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: '2026-12-14T10:05:00.000Z',
         dropped_at: null,
         drop_reason: null,
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
+        stop_reason: null,
+        send_unknown: false,
+        kept_here: false,
       },
     },
   },
@@ -1320,7 +1408,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: null,
         dropped_at: null,
         drop_reason: null,
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
+        stop_reason: null,
+        send_unknown: false,
+        kept_here: false,
       },
+    },
+  },
+  'outgoing.settle': {
+    input: { slug: 'studio', id: 'snd_000000000001', left: 'yes' },
+    output: {
+      send: {
+        id: 'snd_000000000001',
+        channel_id: 'channel.slack',
+        purpose: 'reply',
+        message: 'rpl_000000000001',
+        at: '2026-12-14T10:00:00.000Z',
+      },
+      left: 'yes',
     },
   },
   'replies.drop': {
@@ -1342,6 +1451,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         sent_at: null,
         dropped_at: '2026-12-14T10:05:00.000Z',
         drop_reason: 'operator_dropped',
+        review_state: null,
+        review_request_id: null,
+        review_outcome: null,
+        review_note: null,
+        review_at: null,
+        stop_reason: null,
+        send_unknown: false,
+        kept_here: false,
       },
     },
   },
@@ -1856,6 +1973,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'assistants.set': { input: { assistant: 'front', name: 'Ada' }, output: { slug: 'front', status: 'stored' } },
+  'receptionist.answers_for': {
+    input: { slug: 'studio', personal: true, name: 'Alex Example' },
+    output: { receptionist: 'studio', answers_for: 'Personal: Alex Example', personal: true, changed: ['studio'] },
+  },
   'receptionist.rename': {
     input: { slug: 'studio', name: 'Desk' },
     output: { slug: 'studio', name: 'Desk', named: true },
@@ -2080,6 +2201,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'where.answer': { input: {}, output: { changed: true, lines: [] } },
   'public_address.set': { input: { address: 'calls.example.org' }, output: PUBLIC_ADDRESS },
+  'public_address.fixed': { input: {}, output: PUBLIC_ADDRESS },
   'public_address.check': { input: {}, output: PUBLIC_ADDRESS },
   'update.apply': { input: {}, output: { outcome: 'current', from: '1.0.0', lines: [] } },
   'update.mode': {

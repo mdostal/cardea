@@ -1,13 +1,9 @@
-// Deleting the audio of a call. Today the carrier holds every recording under the operator's own
-// account and Cardea holds its id; a file under the receptionist's `recordings/` directory named by
-// that id is the copy on this machine, when there is one.
-import { lstatSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+// Deleting the audio of a call. A Twilio recording is held by the carrier under the operator's own account and Cardea
+// holds its id; a Plivo one is a file under the receptionist's `recordings/` directory, named by that id, and for a few
+// minutes also at the carrier (recording/local-recordings.ts).
 import type { CallRecorder } from '../recording/host.js';
+import { LOCAL_RECORDING_ID, LocalRecordings } from '../recording/local-recordings.js';
 import { DataHandlingRefusal } from './types.js';
-
-/** Local recordings live in `<receptionist dir>/recordings/<recording id>[.<extension>]`. */
-export const LOCAL_RECORDINGS_DIR = 'recordings';
 
 /** A provider's recorder, as far as deleting goes. One without `delete` offers no deletion. */
 export type RecordingEraser = Pick<CallRecorder, 'delete'>;
@@ -15,26 +11,8 @@ export type RecordingEraser = Pick<CallRecorder, 'delete'>;
 /** The recorder of the channel a call came in on; undefined when that channel records nothing it can delete. */
 export type ErasersByChannel = (channelId: string) => RecordingEraser | undefined;
 
-/** Deletes the local files of one recording; true when there was one. Never follows a symlink. */
-function deleteLocal(receptionistDir: string, recordingId: string): boolean {
-  const dir = join(receptionistDir, LOCAL_RECORDINGS_DIR);
-  let names: string[];
-  try {
-    if (!lstatSync(dir).isDirectory()) return false;
-    names = readdirSync(dir);
-  } catch {
-    return false;
-  }
-  let deleted = false;
-  for (const name of names) {
-    if (name !== recordingId && !name.startsWith(`${recordingId}.`)) continue;
-    const path = join(dir, name);
-    if (!lstatSync(path).isFile()) continue;
-    rmSync(path);
-    deleted = true;
-  }
-  return deleted;
-}
+/** A meeting's sound is only ever a file here (PANT-4250): when that is gone, nothing is left. */
+const ONLY_HERE: readonly string[] = ['channel.meet-browser', 'channel.capture'];
 
 const unreachable = (error: unknown): boolean => {
   const kind = (error as { kind?: unknown } | null)?.kind;
@@ -50,11 +28,15 @@ export async function eraseRecording(
   call: { channelId: string },
   recordingId: string,
 ): Promise<'deleted' | 'held'> {
-  if (deleteLocal(deps.dir, recordingId)) return 'deleted';
+  const local = LOCAL_RECORDING_ID.test(recordingId) ? new LocalRecordings(deps.dir) : undefined;
+  // While the carrier may still have a copy, that one goes first: without the note beside it nobody would look for it.
+  if (local?.pending(recordingId) === undefined && local?.delete(recordingId)) return 'deleted';
+  if (ONLY_HERE.includes(call.channelId)) return 'deleted';
   const eraser = deps.erasers(call.channelId);
   if (eraser?.delete === undefined) return 'held';
   try {
     await eraser.delete(recordingId);
+    local?.delete(recordingId);
     return 'deleted';
   } catch (error) {
     if (!unreachable(error)) return 'held';

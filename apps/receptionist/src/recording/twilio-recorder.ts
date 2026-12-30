@@ -26,19 +26,8 @@ import type { Secret } from '@cardea/conversation';
 import twilio from 'twilio';
 import type { TwilioHttpClient } from '../adapters/numbers/twilio/client.js';
 import type { CallRecorder, RecordingAudio } from './host.js';
-
-export type CallRecorderErrorKind = 'not_configured' | 'invalid' | 'refused' | 'unavailable';
-
-/** A carrier recording failure. The message names no credential and quotes nothing the carrier sent. */
-export class CallRecorderError extends Error {
-  override readonly name = 'CallRecorderError';
-  constructor(
-    readonly kind: CallRecorderErrorKind,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { BYTE_RANGE } from './range.js';
+import { CallRecorderError } from './recorder-error.js';
 
 export interface TwilioRecorderDeps {
   /** The carrier account, read at the moment of each request; undefined when it is not set up. */
@@ -53,8 +42,6 @@ export interface TwilioRecorderDeps {
 const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
 const RECORDING_SID = /^[A-Za-z0-9]{1,64}$/;
 const ACCOUNT_SID = /^[A-Za-z0-9]{1,64}$/;
-/** One byte range, the only kind passed on. */
-export const BYTE_RANGE = /^bytes=(\d{0,15})-(\d{0,15})$/;
 
 function failure(operation: 'start' | 'stop' | 'delete' | 'fetch', error: unknown): CallRecorderError {
   if (error instanceof CallRecorderError) return error;

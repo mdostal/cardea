@@ -1,0 +1,18 @@
+id: s34-one-menu
+epic: cardea-s34-all-conversations
+title: "The company page: one drop-down on the left"
+status: pending
+ticket: PANT-4288
+complexity: medium
+methodology: bdd
+depends_on: ["s34-other-pages", "s34-groups"]
+description: "Today the choice is split: a company button that opens a large dialog, and a row of faces above the page. It becomes one drop-down at the top of the left side, then the sections, then the receptionists. Last of all work."
+acceptance_criteria:
+- "Given the left side, then one drop-down switches between the whole company, front desk, screeners, sales, your team and one receptionist, in two presses or by typing."
+- "Given several companies, then they are in the same drop-down."
+- "Given a page that cannot show the choice, then it says so and what it shows instead."
+- "Given a phone, a keyboard only, or a screen reader, then it works the same."
+- "Given everything else is finished, then Ariadne has looked at it at least twice, in light and dark and with motion, and her findings are fixed."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

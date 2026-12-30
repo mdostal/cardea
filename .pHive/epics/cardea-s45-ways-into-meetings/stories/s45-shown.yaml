@@ -1,0 +1,21 @@
+id: s45-shown
+epic: cardea-s45-ways-into-meetings
+title: "Each meeting says which way in is used and what it can do"
+status: done
+ticket: PANT-4299
+proof:
+- apps/receptionist/test/meetings/way-in.test.ts
+- apps/receptionist/test/operations/meetings-ways.test.ts
+- apps/operator-ui/test/meeting-ways-page.test.tsx
+complexity: medium
+methodology: bdd
+depends_on: ["s45-dial-in"]
+description: "On the Meetings page and in the notices: browser, phone, feed or this computer, and whether it hears, speaks and knows names."
+acceptance_criteria:
+- "Given a planned meeting, then its way in is shown with hear, speak and names, and why none earlier in the order is used."
+- "Given no way in, then the page says what would give one: a number in the invitation, or Start a meeting on this computer."
+- "Given it is held in a lobby or refused, then the operator is told at once that the organiser has to let it in, and Cardea neither disguises itself nor tries again and again."
+- "Given an API or MCP client, then it reads the same."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

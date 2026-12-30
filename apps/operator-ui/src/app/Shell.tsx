@@ -1,11 +1,12 @@
 // The frame around every screen. The menu entries (PANT-3419, PANT-3521, PANT-3659) are in `routes.tsx`: Home, Talk,
-// Conversations, Meetings, Calendar, Contacts, Knowledge, Assistants, Phone numbers and Settings; an entry with several screens shows them as tabs above the screen.
+// Conversations, Meetings, Calendar, Contacts, Insights, Knowledge, Assistants, Phone numbers and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
 // More for the rest (PANT-2739). From 700 px the menu sits beside the screen: from 700 to 1023 px as a narrow rail of
 // icons with their names under them, from 1024 px as the full side menu (PANT-3645).
-// The top bar holds the mark, the receptionist on screen (`Switcher`; on a phone one line, its name only, PANT-3645),
-// and the menu with the install and devices links, "Pop out" and "Sign out"; the call alert banner sits above every
-// screen.
+// The top bar holds the mark and the menu with the install and devices links, "Pop out" and "Sign out". With one
+// receptionist its name stands there too (on a phone one line, PANT-3645). With several (s34) the company is at the
+// head of the menu and the row of faces to its right, above the screen; on a phone both are one bar under the header.
+// The call alert banner sits above every screen.
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
 import { signOut } from '../api/sign-out';
@@ -17,7 +18,9 @@ import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
+import { Chooser, CompanyChoice, PhoneBar, TopChoice, useFirstChoice } from './Chooser';
 import { ConversationTabs } from './ConversationTabs';
+import { ForHolder } from './ForHolder';
 import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
@@ -28,8 +31,9 @@ import { PendingNotice } from './PendingNotice';
 import { RestartNotice } from './RestartNotice';
 import { useReceptionists } from './receptionists';
 import { HOME, LIVE_PATH, OLD_CHARACTER_PATH, routes, type Section, sectionMatches, sections } from './routes';
+import { ScopeRow } from './ScopeRow';
 import { SHOW_SHORTCUTS, Shortcuts } from './Shortcuts';
-import { Switcher } from './Switcher';
+import { useScope } from './scope';
 import { useServices } from './services';
 import { chooseTheme, savedTheme, type Theme } from './theme';
 import { useUnread } from './unread';
@@ -208,13 +212,20 @@ export function Shell() {
   const rail = useMediaQuery(FULL_MENU) === false && wide;
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
   const open = useActiveSection();
-  useDocumentTitle(useScreenLabel(open));
+  useFirstChoice();
+  const scope = useScope();
+  const label = useScreenLabel(open);
+  const whose = !scope.several || scope.page === 'whole' ? '' : scope.page === 'one' ? scope.worked?.name : scope.name;
+  useDocumentTitle(label && whose ? `${label} · ${whose}` : label);
   useArrival();
   useKeptFocus();
   // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
   const [location] = useLocation();
   const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
   const someone = (useReceptionists().list?.length ?? 0) > 0;
+  const [choosing, setChoosing] = useState(false);
+  const choose = () => setChoosing(true);
+  const several = scope.several && !settingUp;
 
   const nav = (
     <nav aria-label="Main">
@@ -237,28 +248,30 @@ export function Shell() {
       </div>
       <SectionTabs section={open} />
       <PageIcon.Provider value={open?.icon}>
-        <Switch>
-          {routes.map(({ path, pattern, screen }) => (
-            <Route key={path} path={pattern ?? path}>
-              {screen}
+        <ForHolder>
+          <Switch>
+            {routes.map(({ path, pattern, screen }) => (
+              <Route key={path} path={pattern ?? path}>
+                {screen}
+              </Route>
+            ))}
+            <Route path={`${START_PATH}/:page?`}>
+              <Start />
             </Route>
-          ))}
-          <Route path={`${START_PATH}/:page?`}>
-            <Start />
-          </Route>
-          <Route path={INSTALL_PATH}>
-            <InstallHint />
-          </Route>
-          <Route path={DEVICES_PATH}>
-            <Devices />
-          </Route>
-          <Route path={OLD_CHARACTER_PATH}>
-            <Redirect to="/characters" replace />
-          </Route>
-          <Route>
-            <Redirect to={HOME} replace />
-          </Route>
-        </Switch>
+            <Route path={INSTALL_PATH}>
+              <InstallHint />
+            </Route>
+            <Route path={DEVICES_PATH}>
+              <Devices />
+            </Route>
+            <Route path={OLD_CHARACTER_PATH}>
+              <Redirect to="/characters" replace />
+            </Route>
+            <Route>
+              <Redirect to={HOME} replace />
+            </Route>
+          </Switch>
+        </ForHolder>
       </PageIcon.Provider>
       {/* Install guidance under Home, until Cardea is installed or put away. */}
       <Route path={HOME}>
@@ -269,7 +282,13 @@ export function Shell() {
 
   return (
     <div
-      className={['shell', wide ? 'wide' : null, rail ? 'rail' : null, settingUp ? 'setting-up' : null]
+      className={[
+        'shell',
+        wide ? 'wide' : null,
+        rail ? 'rail' : null,
+        settingUp ? 'setting-up' : null,
+        several ? 'several' : null,
+      ]
         .filter(Boolean)
         .join(' ')}
       data-layout={rail ? 'rail' : wide ? 'two-pane' : 'one-column'}
@@ -282,12 +301,11 @@ export function Shell() {
           <Mark />
           <span className="brand-word">Cardea</span>
         </span>
-        <Switcher />
+        {several ? null : <TopChoice onOpen={choose} />}
         {settingUp || !wide || rail ? null : (
           <button
             type="button"
             className="go-to-open"
-            aria-label="Find a page"
             aria-haspopup="dialog"
             onClick={() => window.dispatchEvent(new Event(SHOW_GO_TO))}
           >
@@ -309,6 +327,7 @@ export function Shell() {
       {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
       {wide && !settingUp ? (
         <aside aria-label="Navigation pane">
+          {several ? <CompanyChoice onOpen={choose} /> : null}
           {nav}
           {rail ? null : (
             <button
@@ -330,10 +349,12 @@ export function Shell() {
           )}
         </aside>
       ) : null}
+      {several ? wide ? <ScopeRow onFind={choose} /> : <PhoneBar onOpen={choose} /> : null}
       {main}
       {wide || settingUp ? null : nav}
       <Shortcuts />
       <GoTo />
+      {choosing ? <Chooser onClose={() => setChoosing(false)} /> : null}
     </div>
   );
 }

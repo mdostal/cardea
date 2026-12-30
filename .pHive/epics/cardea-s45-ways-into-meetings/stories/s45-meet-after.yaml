@@ -1,0 +1,29 @@
+id: s45-meet-after
+epic: cardea-s45-ways-into-meetings
+title: "Google Meet's transcript, after the meeting"
+status: done
+ticket: PANT-4313
+proof:
+- apps/receptionist/test/adapters/meeting-transcript/google-meet.test.ts
+- apps/receptionist/test/conformance/meeting-transcript.test.ts
+- apps/receptionist/test/control/ui/google-install.test.ts
+- apps/receptionist/test/operations/meetings-transcript.test.ts
+- apps/operator-ui/test/screens/google-connect.test.tsx
+- docs/live-checks.yaml
+complexity: medium
+methodology: bdd
+depends_on: ["s45-after"]
+description: "The Meet REST API with the operator's own Google sign-in: transcript with speaker names for a participant or owner. No public address, by asking."
+acceptance_criteria:
+- "Given the operator signed in to Google for the calendar, then the wizard adds the one right to read meetings, says what it is for, and the calendar goes on working when it is refused."
+- "Given a meeting with several conferences in the same room, then the one at the meeting's time is taken."
+- "Given the entries, then speaker, time and text are taken over, page by page, before the service deletes them after 30 days."
+- "Given somebody who joined by phone or without an account, then they get the label the service gives and no made-up name."
+- "Given the operator hosts, then automatic transcription can be switched on for the meeting beforehand, off by default and as an approval of its own, with a line on whether their Google plan has it."
+- "Given refused, expired or missing rights, a busy service or a changed answer, then the operator reads what to do, and nothing is retried without end."
+- "Given a fake of the API in the tests, then no test talks to Google; given a meeting of our own, then one run is written into the live checks or it says 'not proven live'."
+- "Given a Google plan whose edition is not known, then Cardea finds out from what Google answers whether automatic transcription is included, and says plainly when it is not and what still works."
+- "Given a meeting of our own in a Workspace account, then one real run is recorded in the live checks."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

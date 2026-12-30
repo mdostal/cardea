@@ -3,13 +3,14 @@
 // channel that owns the outgoing audio feeds its voice through `mix` and fills the gaps with `bed`.
 //
 // What it guarantees, each with a test:
-//   - level: the bed sits at the set RMS level (about -30 dBFS by default), whatever the clip's own;
+//   - level: the bed sits at the set RMS level (-46 dBFS by default), whatever the clip's own;
 //   - loop seam: the clip's tail is cross-faded into its head, so the loop has no click, and each
 //     call starts somewhere else in it;
 //   - the voice wins: the bed only ever takes the headroom the voice leaves, so the voice samples
 //     are never scaled or covered and the sum never clips;
 //   - stop on handover: `stop` fades the bed out in a few milliseconds and it stays silent.
 import { ROOM_SOUND_LEVEL } from './kinds.js';
+import { muLawDecode, muLawEncode } from './pcm.js';
 
 export interface RoomSoundMixerOptions {
   /** The clip, mono 16-bit, already at the rate of the stream it is mixed into. */
@@ -17,6 +18,8 @@ export interface RoomSoundMixerOptions {
   sampleRate: number;
   /** The bed's RMS level in dBFS; clamped to the allowed range. */
   levelDbfs?: number;
+  /** The loudest level taken; only the hold music, which plays with no voice over it, is allowed more. */
+  maxDbfs?: number;
   /** Chooses the start point in the loop. */
   random?: () => number;
   /** How much of the tail is cross-faded into the head, in milliseconds. */
@@ -39,10 +42,10 @@ export interface RoomSoundMixer {
 
 const PEAK = 32767;
 
-export const clampRoomSoundLevel = (level: number | undefined): number =>
+export const clampRoomSoundLevel = (level: number | undefined, max: number = ROOM_SOUND_LEVEL.max): number =>
   level === undefined || !Number.isFinite(level)
     ? ROOM_SOUND_LEVEL.default
-    : Math.max(ROOM_SOUND_LEVEL.min, Math.min(ROOM_SOUND_LEVEL.max, level));
+    : Math.max(ROOM_SOUND_LEVEL.min, Math.min(max, level));
 
 /**
  * The clip as a seamless loop at the level: its mean removed, its last `crossfade` samples folded
@@ -73,7 +76,7 @@ export function prepareRoomSoundLoop(clip: Int16Array, levelDbfs: number, crossf
 }
 
 export function createRoomSoundMixer(opts: RoomSoundMixerOptions): RoomSoundMixer {
-  const level = clampRoomSoundLevel(opts.levelDbfs);
+  const level = clampRoomSoundLevel(opts.levelDbfs, opts.maxDbfs);
   const loop = prepareRoomSoundLoop(opts.clip, level, ((opts.crossfadeMs ?? 250) * opts.sampleRate) / 1000);
   const start = Math.min(loop.length - 1, Math.floor((opts.random ?? Math.random)() * loop.length));
   const fadeOut = Math.max(1, Math.round(((opts.fadeOutMs ?? 40) * opts.sampleRate) / 1000));
@@ -128,3 +131,13 @@ export function createRoomSoundMixer(opts: RoomSoundMixerOptions): RoomSoundMixe
     },
   };
 }
+
+/** The bed alone as a phone line carries it, for the gaps between speech. */
+export const bedOnLine = (bed: RoomSoundMixer, length: number): Buffer => muLawEncode(bed.bed(length));
+
+/**
+ * What a phone line carries while the receptionist speaks: its line of G.711 mu-law with the bed under it.
+ * A call and the preview on the page both go through here, so one sounds like the other.
+ */
+export const spokenOnLine = (bed: RoomSoundMixer | undefined, spoken: Buffer): Buffer =>
+  bed === undefined || bed.stopped ? spoken : muLawEncode(bed.mix(muLawDecode(spoken)));

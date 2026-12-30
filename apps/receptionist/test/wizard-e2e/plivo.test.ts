@@ -1,10 +1,15 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { plivoChannel, settingsSchema } from '../../src/adapters/channel/phone-plivo/adapter.js';
 import * as speech from '../../src/adapters/channel/phone-plivo/media.js';
+import { escapeXml } from '../../src/adapters/channel/phone-plivo/protocol.js';
 import { plivoNumbers } from '../../src/adapters/numbers/plivo/adapter.js';
 import { createCarrierSpeechRuntime } from '../../src/adapters/voice-runtime/carrier-speech/runtime.js';
+import { readOperatorToken } from '../../src/home/token.js';
+import { SHORT_ANNOUNCEMENT } from '../../src/recording/wording.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
@@ -48,7 +53,7 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
   const lines = [
     'Hello, my name is Riley Sample.',
     'I am calling from Example Publishing.',
-    'We have a book design project starting next month.',
+    'We have another phase of our current book design project, starting next month.',
   ];
   // The receptionist hears callers through `stt.deepgram`, set up by the wizard (PANT-2932).
   const ears = fakeDeepgramStt(() => lines.shift());
@@ -63,7 +68,7 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     },
   }));
   try {
-    const answers = plivoAnswers(h);
+    const answers = plivoAnswers(h, { 'recording.audio_default': true });
     const init = await h.run(['init', '--answers', answers]);
     expect(init.err).toBe('');
     expect(init.out).toContain('phone: ready');
@@ -98,7 +103,9 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     };
     expect((await post('voice', false)).status).toBe(403);
     const answer = await post('voice');
-    expect(answer.body).toContain('<Speak>Welcome to our studio.</Speak>');
+    // Audio is recorded (PANT-3736): the carrier says so with the greeting, in the short words of a new receptionist (PANT-4294), and nothing is recorded yet.
+    expect(answer.body).toContain(`<Speak>Welcome to our studio. ${SHORT_ANNOUNCEMENT}</Speak>`);
+    expect(fake.recordings.log).toEqual([]);
     const ticket = answer.body.match(/extraHeaders="([^"]+)"/)?.[1];
     const path = new URL(answer.body.match(/>(wss:[^<]+)/)?.[1] ?? '').pathname;
     h.script(
@@ -125,27 +132,56 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
       socket.send(JSON.stringify({ event: 'media', streamId, media: { track: 'inbound', payload: 'AQID' } }));
       await waitFor(() => heard > before);
     }
-    await waitFor(() => socket.readyState === WebSocket.CLOSED);
     expect(ears.heard.map((line) => line.adapterId)).toEqual(['stt.deepgram', 'stt.deepgram', 'stt.deepgram']);
     expect(ears.keys).toEqual([SPEECH_KEY]);
-    const dial = await post('action', true, { To: '14155550199' });
-    expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
-    expect(dial.body).toContain('confirmKey="1"');
-    expect(dial.body).toContain('confirmSound="https://cardea.example.com/hooks/');
-    // S11.13 on Plivo: the operator's leg hears the caller's name and reason, found by the A leg's id,
-    // by the operator number the leg rang, or as the only call dialling.
-    const whisper = '<Speak>A call from Riley Sample about book design project next month; press 1 to take it.</Speak>';
-    const operatorLeg = { CallUUID: randomUUID(), From: number };
-    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198', DialALegUUID: id })).body).toContain(
-      whisper,
+    expect(fake.recordings.log[0]).toBe('POST Call/{id}/Record/');
+    const recorded = [...fake.recordings.made.keys()];
+    // Only the stored operator is rung, on a call of its own from the line's number (PANT-4151).
+    await waitFor(() => fake.dials.length === 1);
+    expect(fake.dials[0]).toMatchObject({ from: number, to: FORWARD_NUMBER.slice(1) });
+    expect(fake.dials[0]?.answer_url).toMatch(/^https:\/\/cardea\.example\.com\/hooks\/.+\/ring$/);
+    const operatorLeg = {
+      CallUUID: randomUUID(),
+      RequestUUID: fake.dials[0]?.request_uuid ?? '',
+      From: number,
+      To: FORWARD_NUMBER.slice(1),
+    };
+    // S11.13 on Plivo: the operator's leg hears the caller's name and reason.
+    expect((await post('ring', true, operatorLeg)).body).toContain(
+      '<Speak>Call from Riley Sample with Example Publishing about book design project next month. Press 1 to take it, or 2 to pass.</Speak>',
     );
-    expect((await post('confirm', true, { ...operatorLeg, To: FORWARD_NUMBER.slice(1) })).body).toContain(whisper);
-    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198' })).body).toContain(whisper);
-    expect((await post('confirm', false, operatorLeg)).status).toBe(403);
+    expect((await post('ring', false, operatorLeg)).status).toBe(403);
     // Cardea places no forwarding test call (J3.50), so there is no answered leg to serve.
     expect((await post('test', true, { CallUUID: randomUUID(), From: number, To: '12025550142' })).status).toBe(404);
-    expect((await post('result', true, { DialStatus: 'completed' })).status).toBe(200);
+    expect((await post('ring', true, { ...operatorLeg, Digits: '1' })).body).toContain('<Conference');
+    await waitFor(() => socket.readyState === WebSocket.CLOSED);
+    // The recording ended before the caller left the stream: what they say to each other is not recorded.
+    expect(fake.recordings.log.slice(1, 2)).toEqual(['DELETE Call/{id}/Record/']);
+    expect((await post('action')).body).toContain('<Conference');
+    expect((await post('result', true, { CallStatus: 'completed' })).status).toBe(200);
     transport.close();
+    // The sound is on this computer, no longer at Plivo, and plays from the call's page.
+    expect(recorded).toHaveLength(1);
+    const file = join(h.home, 'receptionists', SLUG, 'recordings', `${recorded[0]}.mp3`);
+    await waitFor(() => existsSync(file) && fake.recordings.made.size === 0, 10_000);
+    const headers = {
+      authorization: `Bearer ${readOperatorToken(h.home).reveal()}`,
+      'content-type': 'application/json',
+    };
+    const operator = h.started[0]?.operatorUrl;
+    let kept: { id: string; has_audio: boolean } | undefined;
+    await vi.waitFor(async () => {
+      const list = await fetch(`${operator}/api/v1/operations/calls.list`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ slug: SLUG }),
+      });
+      kept = ((await list.json()) as { data: { calls: (typeof kept)[] } }).data.calls[0];
+      expect(kept?.has_audio).toBe(true);
+    }, 10_000);
+    const sound = await fetch(`${operator}/api/v1/calls/${SLUG}/${kept?.id}/recording`, { headers });
+    expect([sound.status, sound.headers.get('content-type')]).toEqual([200, 'audio/mpeg']);
+    expect(Buffer.from(await sound.arrayBuffer())).toEqual(fake.recordings.state.file);
   } finally {
     ws?.terminate();
     await h.close();

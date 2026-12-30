@@ -4,12 +4,12 @@
 // finds the service through the run file and asks it, over the operator API, to refuse new calls,
 // let the call finish and end it, before it deletes anything.
 import { existsSync } from 'node:fs';
-import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RUN_FILE, runningService, writeRunFile } from '../../src/home/run-file.js';
 import { waitFor } from '../support/fake-carrier-net.js';
 import { fakeInstall, SLUG } from '../support/fake-providers.js';
+import { freePort } from '../support/free-port.js';
 import { type LivePhone, livePhone, OTHER_SLUG, sayAll, until } from '../support/live-phone.js';
 
 /** The default `closingLines.limit` of the screening settings, which this install does not change. */
@@ -236,13 +236,8 @@ describe('removing a receptionist that is on a call in the running service', () 
   });
 });
 
-/** A loopback address that was just listened on and closed: nothing answers there. */
 async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return `http://127.0.0.1:${port}`;
+  return `http://127.0.0.1:${await freePort()}`;
 }
 
 describe('removing a receptionist with no service running', () => {

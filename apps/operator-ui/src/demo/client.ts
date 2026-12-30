@@ -21,7 +21,10 @@ import type {
 } from '../api/operations';
 import type { PersonClient, PhoneLine } from '../api/person';
 import { ANSWERING } from '../app/connections';
+import { personalBrand } from '../app/whom';
+import { demoConversations, demoPeople, demoSearch } from './conversations';
 import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleAnswer, exampleCalls, NEEDS_INSTALL } from './examples';
+import { demoInsights } from './insights';
 import recorded from './wizard-script.json';
 
 interface RecordedTurn {
@@ -271,6 +274,14 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
             ]),
           ),
         };
+      case 'receptionist.answers_for': {
+        const brand = input.personal ? personalBrand(input.name) : String(input.name);
+        brands.set(input.slug, brand);
+        return {
+          data: { receptionist: input.slug, personal: input.personal === true, changed: [input.slug] },
+          untrusted: { answers_for: untrusted(brand, 'operator') },
+        };
+      }
       case 'receptionist.rename':
         if (input.name) names.set(input.slug, String(input.name));
         else names.delete(input.slug);
@@ -281,6 +292,26 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
           const { calls, untrusted: words } = exampleCalls(now);
           return { data: { calls }, untrusted: words };
         }
+      case 'conversations.list':
+        return demoConversations(now, input);
+      case 'conversations.search':
+        return demoSearch(now, input);
+      case 'conversations.people':
+        return demoPeople(now, input);
+      case 'insights.show':
+        return {
+          data: demoInsights(
+            now,
+            input,
+            receptionists.map(({ slug }) => slug),
+          ),
+        };
+      case 'conversations.find': {
+        const held = exampleCalls(now).calls.some((call) => call.id === input.id);
+        return {
+          data: { held_by: held ? [{ receptionist: EXAMPLE_SLUG, kind: 'conversation' }] : [], not_read: [] },
+        };
+      }
       case 'messages.list': {
         if (receptionists.length === 0) return { data: { messages: [] } };
         const all = exampleMessages(now, readMessages);
@@ -451,6 +482,8 @@ export function createDemoPerson(): PersonClient {
     giveGoogleClient: refuse,
     connectGoogle: refuse,
     removeGoogle: refuse,
+    askMeetRight: refuse,
+    removeMeetTranscripts: refuse,
     adapterKeys: refuse,
     giveKeys: refuse,
     removeSetupHelper: refuse,

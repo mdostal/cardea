@@ -6,6 +6,9 @@
 // Sender, subject and the short preview came from outside: they are stored clipped and shown only as
 // untrusted text. Signals and notes are fixed words from code. Only a short preview of the body is kept;
 // the full text stays where the conversation keeps it (its session record).
+import { threadKey } from '../outgoing/record.js';
+import { dropForQuarantine } from '../replies/tidy.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
 import { getThreadOwner, type ThreadOwner, type ThreadOwnerSource } from '../threads/owners.js';
 import { quarantineMessage } from './quarantine.js';
@@ -178,8 +181,9 @@ async function latestQuarantine(store: Store, channelId: string, threadId: strin
 async function latestReply(store: Store, channelId: string, threadId: string): Promise<InboxReply | null> {
   const row = await store.get<ReplyRow>(
     `SELECT id, state, draft_text, edited_text, sent_text, created_at, sent_at FROM held_replies
-     WHERE channel_id=? AND thread_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-    [channelId, threadId],
+     WHERE channel_id=? AND thread_id IN (?, ?) ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    // Once it is sent or dropped, a chat thread is kept as a digest (replies/tidy.ts).
+    [channelId, threadId, threadKey(await ensureContactSalt(store), channelId, threadId)],
   );
   if (!row) return null;
   return {
@@ -363,15 +367,13 @@ async function requarantine(
 ): Promise<QuarantineThreadResult> {
   const at = now.toISOString();
   const withNote = notes.includes(OPERATOR_QUARANTINE_NOTE) ? notes : [...notes, OPERATOR_QUARANTINE_NOTE];
+  const salt = await ensureContactSalt(store);
   await store.transaction(async (tx) => {
     await tx.run(
       "UPDATE quarantine SET state='quarantined', quarantined_at=?, released_at=NULL, released_by=NULL, notes_json=? WHERE id=?",
       [at, JSON.stringify(withNote), id],
     );
-    await tx.run(
-      "UPDATE held_replies SET state='dropped', dropped_at=?, drop_reason='quarantined', updated_at=? WHERE channel_id=? AND thread_id=? AND state='held'",
-      [at, at, channelId, threadId],
-    );
+    await dropForQuarantine(tx, salt, channelId, threadId, at);
   });
   return { ok: true, id, created: false };
 }

@@ -14,10 +14,10 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(unknown.code).toBe(1);
     expect(unknown.err).toBe(
       'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
-        'recording.audio_default, recording.per_call_override, recording.announce, ' +
+        'recording.audio_default, recording.per_call_override, recording.announce, recording.wording, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed, handover.ring, handover.wait_seconds, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, notices.include_brief, contacts_sink.auto_send, replies.hold, human_review.reply, human_review.new_message, replies.expire_days, identity.self_pairing, push.approval, push.handover, push.booking, push.message, push.notes, push.cover, push.request, push.companion, push.missed, handover.ring, handover.wait_seconds, handover.through, handover.ring_seconds, handover.unanswered, knowledge.levels, knowledge.elevation.passphrase, knowledge.elevation.internal_call, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
         'talk.model, brain.mode, brain.model, brain.timeout_ms, brain.max_thoughts, research.in_calls, research.depth, research.drive, screen.spend_cents, screen.ask_after_stop, screen.lookup.auto, improve.auto.examples, improve.auto.offer_wording, ' +
         'improve.auto.question_order, improve.auto.knowledge_drafts, improve.auto.style_notes, improve.bar, ' +
@@ -25,7 +25,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'text.idle_minutes, ' +
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, calls.opening_line, calls.person_answer, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
-        'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, ' +
+        'meetings.invite_address, meetings.operator_address, meetings.order, meetings.orders.google_meet, meetings.orders.zoom, meetings.orders.teams, meetings.orders.webex, meetings.notes_services, meetings.record_audio, meetings.hearing, meetings.listen, meetings.tools, meetings.stance, meetings.answer_to_name, ' +
         'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, meetings.say_title, ' +
         'meetings.when_not_ready, meetings.few_entries_ok, meetings.greet_arrivals, meetings.wait_for_people, meetings.room_picture, ' +
         'meetings.networking.intro_text, meetings.networking.intro_links.add, meetings.networking.intro_links.remove, ' +
@@ -37,7 +37,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.companion.room_lines_per_call, meetings.companion.room_line_gap_minutes, ' +
         'meetings.companion.room_pause_seconds, meetings.companion.capture_feed, meetings.companion.phone_calls, ' +
         'meetings.companion.role_max_notes, meetings.companion.role_gap_seconds, meetings.companion.role_spend_cents, ' +
-        'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
+        'meetings.dial_in.allowed, meetings.dial_in.notes, meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, booking.reschedule_mode, ' +
@@ -45,8 +45,8 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'house_rules.prices_from_knowledge, house_rules.ask_one_pager, house_rules.one_pager_auto_send, ' +
         'house_rules.partner_direction, house_rules.always_through.add, house_rules.always_through.remove, ' +
         'house_rules.never_through.add, house_rules.never_through.remove, house_rules.urgent_signs.add, ' +
-        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.delivery, house_rules.delivery_score, ' +
-        'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, chattiness, ' +
+        'house_rules.urgent_signs.remove, house_rules.urgent_hours, house_rules.questions_first_project, house_rules.questions_first_job, house_rules.questions_first_partner, house_rules.questions_first_other, house_rules.delivery, house_rules.delivery_score, ' +
+        'speech.early_answer, speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs, room_sound.own, chattiness, ' +
         'persona.offers.add, persona.offers.remove, persona.fillers, persona.examples.add, persona.examples.remove, ' +
         'persona.department, persona.purpose, persona.referral.we_pay, persona.referral.they_pay, persona.playbook, persona.audience, ' +
         'context_asks.opening, context_asks.compensation, context_asks.scope, context_asks.role, context_asks.general, ' +

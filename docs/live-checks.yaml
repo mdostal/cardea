@@ -302,6 +302,56 @@ checks:
     claims:
       - plivo
 
+  - id: plivo-put-through
+    title: A caller is put through on a Plivo line while they stay with the receptionist
+    criterion: >-
+      On a real Plivo line, one call at a time: (1) taken with 1 in the middle of the sentence, and both hear each
+      other; (2) passed with 2; (3) no key pressed; (4) not answered; (5) taken by voicemail; (6) the caller hangs up
+      while it rings. Only case 1 is recorded as put through. In 2 to 5 the caller hears sound without a gap, then the
+      same receptionist goes on and takes a message. In 6 the ringing stops. The time from the decision to the ring,
+      and from the 1 to hearing each other, is written here with no number. Probed on 2026-12-29 between two of our
+      own numbers: a key counts at once, in mid-sentence, in the pause and in the second reading; a caller alone in a
+      room stays in it; a ringing call can be taken back. Two calls meeting in one room was not probed.
+    where: docs/phone.md (On a Plivo line, the caller stays with the receptionist); apps/receptionist/test/adapters/phone-plivo/ring.test.ts (fake Plivo only)
+    tickets: [PANT-4151, PANT-4152]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
+  - id: plivo-recording
+    title: A recorded call on a Plivo line
+    criterion: >-
+      On a real Plivo line with audio on, a call hears the announcement whole before the greeting, and
+      Plivo records only after it. Recording can be started while the call is inside a stream; the file
+      has the caller and the receptionist on separate sides, and which is left is written here. "Stop
+      recording" ends it at once. On a call that is put through, the recording ends before the operator's
+      phone rings. Within a few minutes of the end the file is on this machine, plays from the call's
+      page, and is gone from the Plivo account. How soon the file was there, the host its address names
+      and the status of a stop after the caller hung up are written here, with no number.
+    where: docs/recording.md (A Plivo line); apps/receptionist/test/recording/plivo-recorder.test.ts (fake Plivo only)
+    tickets: [PANT-3736]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
+  - id: recording-words
+    title: The three wordings on a real recorded call
+    criterion: >-
+      On a real Twilio and a real Plivo line with audio on, one call each in the short, the long and an own wording
+      hears the exact first words that `cardea settings recording` shows, whole and before any question; the call's
+      transcript opens with the same words, and "stop recording" ends the recording in the short wording too.
+    where: docs/recording.md (The announcement); apps/receptionist/test/recording/wording-calls.test.ts (fake carriers only)
+    tickets: [PANT-4294]
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - plivo
+
   - id: pwa-on-a-phone
     title: The operator app installed on a phone
     criterion: >-
@@ -352,7 +402,7 @@ checks:
     title: Google Meet heard and spoken through LiveKit, with room sound
     criterion: >-
       With speech voice_runtime and LiveKit running, the bot joins a Google Meet, the other participant hears
-      the agent with the home loop under it at -30 dBFS, the agent never answers its own voice, and taking over
+      the agent with the home loop under it at -46 dBFS, the agent never answers its own voice, and taking over
       one of two meetings quiets only that one until release.
     where: A Google Meet with a second participant and the receptionist's local LiveKit pair
     tickets: [PANT-3074, PANT-3075]
@@ -762,6 +812,24 @@ checks:
       - speaks up
       - room voice
       - room line
+  - id: meeting-survives-kill
+    tickets: [PANT-4247]
+    where: docs/meetings.md (When Cardea is cut off), apps/receptionist/test/meetings/nothing-lost.test.ts (scripted joiner only)
+    title: A Google Meet meeting is one call after the service was killed in it
+    criterion: >-
+      In a consenting test meeting on Google Meet, say a few numbered sentences, kill the service
+      with SIGKILL and start it again within the planned time. It gets back in, the Chrome left
+      behind is gone from the meeting, and after the meeting there is one call with every sentence,
+      one set of notes and the gap marked. Then say "stop recording", kill it again, and check that
+      nothing said after it is stored and that it does not come back.
+    status: passed
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): two runs in Google Meet meetings of our own with invented people, the
+      service killed with SIGKILL in each.
+    claims: [survives a crash]
+    commit: 0948c09db
+    measurements: null
   - id: companion-call-record
     tickets: [PANT-3354]
     where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)
@@ -1051,3 +1119,163 @@ checks:
     evidence: null
     claims:
       - helper programs on Windows
+  - id: real-talk-on-a-call
+    tickets: [PANT-4292, PANT-4295, PANT-4274]
+    where: docs/screening.md; apps/receptionist/test/channels/real-talk.test.ts (scripted model only)
+    title: A project caller on a real phone line is asked about their work first
+    criterion: >-
+      On a real call, once with a turn-by-turn model and once with a live voice, a caller who wants help with their
+      processes is asked two fitting questions, hears one short idea and is put through; when nobody takes it the push
+      and the notice arrive and the summary starts with who, what about and the answers. A second caller says goodbye
+      and hangs up: they are asked nothing more, and the message has the number they called from. A third says "one
+      moment, bye" to somebody in the room and then goes on: the line stays silent, and the call goes on with them.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - real talk before you do
+  - id: meeting-notes-to-operator
+    tickets: [PANT-4251]
+    where: docs/meetings.md (The notes come to you); apps/receptionist/test/meetings/notes-to.test.ts, test/calls/long-notes.test.ts (stand-ins only)
+    title: The full notes of a real meeting arrive in the operator's own mailbox, once
+    criterion: >-
+      With a real Gmail connection chosen in Settings: after a Google Meet of at least 20 minutes with two or more
+      voices, one mail arrives in that connection's own mailbox with the summary, what was decided and every action
+      item with owner and day, among them one named in the last two minutes; nobody else in the meeting gets
+      anything. After a second meeting nobody let the receptionist into, one mail says so. A restart of Cardea sends
+      neither again.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - full notes of a meeting come to you
+  - id: meeting-sound
+    tickets: [PANT-4250]
+    where: docs/meetings.md (The sound of a meeting); apps/receptionist/test/meetings/sound.test.ts and test/adapters/meet-browser/page-sound.test.ts (scripted joiner, a page of our own)
+    title: The sound of a real Google Meet, kept and played from its transcript
+    criterion: >-
+      In a Google Meet of our own of 20 minutes or more with two or more people, `meetings.record_audio` on and the
+      meeting heard by captions: the opening says that the audio is recorded; afterwards the meeting's page plays the
+      others and Cardea's own voice, once each and without gaps; a line pressed near the beginning and one near the
+      end each play what they say, within two seconds; and the file is about 0.36 MB a minute. In a second meeting,
+      "stop recording" said by a guest deletes the file and the operator is told.
+    status: failed
+    commit: 4af9dbf0a
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): 21 minutes, two voices, 57 lines, 56 of them in the sound
+      and 48 within two seconds of their row. One line is missing from the sound, not from the transcript: the
+      computer was overloaded and Meet itself did not hear it. "Stop recording" deleted the sound in a second meeting.
+    claims:
+      - the sound of your meetings
+  - id: meeting-listen-or-run
+    tickets: [PANT-4301]
+    where: docs/meetings.md (Listen only, take part, or run the meeting; When it cannot hear); apps/receptionist/test/meetings/listen-or-run.test.ts and deaf.test.ts (scripted joiner)
+    title: Listening only, and hearing nobody, in a real Google Meet
+    criterion: >-
+      In a Google Meet of our own with two or more people: listening only with "Answers when spoken to by name" off, it
+      says its first line and not one word more, also when it is called by name. Changed to "Take part" on the page
+      while the meeting runs, it answers within ten seconds. Changed back to "Listen only" in the middle of an answer,
+      it stops, also with a speech-to-speech voice, and the notes go on. With the captions kept off by hand while people talk, it
+      says nothing in the room and the operator has one notice within a minute; running the meeting, it says that its
+      audio is not working, joins again and goes on with what was said before. Five silent minutes bring no notice and
+      no line. The notes name the time in which nothing was heard. While somebody talks, look at the real page for how it
+      marks a speaker: `data-speaking="true"` on the tile is known only from a page of our own, and without it a talker
+      whose words are lost is only noticed as ten minutes without a word.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - hears nobody in a meeting
+      - listen only, take part
+  - id: meeting-dial-in-plivo
+    tickets: [PANT-4256]
+    where: docs/testing/dial-in-plivo.md (the run sheet); apps/receptionist/test/phone/plivo-meeting.join.test.ts, plivo-meeting.stay.test.ts and test/meetings/by-phone.test.ts (a scripted bridge)
+    title: Joining a meeting by its phone number on a Plivo line
+    criterion: >-
+      On a conference bridge of our own (scripts/live/dial-in-bridge.mjs: a prompt for the id and one for the passcode,
+      a wait for the host, then two voices for ten minutes): the receptionist enters the digits, says nothing before it
+      is let in, then says who it is and what it keeps without being cut off, answers its name, stays the ten minutes,
+      and afterwards the transcript holds every remark, the notes and the sound are there, and Plivo holds no recording.
+      A call ended in Plivo's console is dialled again; after a killed Cardea the old call ends before the new one; a
+      caller who rings while every call is taken hears what docs/meetings.md says they hear.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - on a Plivo line too
+  - id: meeting-ways-in-order
+    tickets: [PANT-4311, PANT-4312]
+    where: docs/meetings.md (The ways into a meeting); apps/receptionist/test/operations/meetings-ways.test.ts (scripted joiners only)
+    title: The next way into a real meeting when one breaks
+    criterion: >-
+      In a meeting of our own, the first way in is made to fail, then to drop in the middle: the next way goes in, the
+      two are never in the meeting together, and there is one transcript with the gap marked. In a second one the host
+      turns it away: nothing else goes in.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - its own order of ways in
+  - id: google-meet-own-transcript
+    tickets: [PANT-4313]
+    where: docs/meetings.md (Google Meet's own transcript); apps/receptionist/test/adapters/meeting-transcript/google-meet.test.ts (a fake Google only)
+    title: Google Meet's own transcript of a real meeting
+    criterion: >-
+      In a meeting of our own in a paid Workspace account: the right to read meetings is given on the Google card and the
+      calendar goes on reading and booking; a no at Google first changes nothing. Google is asked to write a transcript by
+      itself, and its answer is written down word for word: whether the plan has it, and with which status and reason
+      Google says no. Two people talk, one of them by phone. Afterwards the lines are in the call with the names Google
+      gives and the right times. The same room is used twice that day, and only the right meeting is taken.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Google Meet's own transcript, for a meeting
+  - id: mail-read-before-sending
+    tickets: [PANT-4341]
+    where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)
+    title: Searching the mail with a person before anything is sent to them
+    criterion: >-
+      Between two accounts of our own, on a real Gmail mailbox and one chat channel: a mail written by hand in Gmail, in
+      a thread of its own, stops the next chat message and the next mail to that person and stands beside the draft; after
+      an answer to it both go out. The real search finds mails to, from and in copy, and names spam and an automatic
+      reply rightly. A mail whose sender's name holds a comma is drafted for and counts as an answer; one of ours is
+      known by the id Gmail gave it, and one written by hand a minute later stands beside it. How long the search takes is written down, and no live answer waits for it. A promoted reply kind
+      goes out by itself with everything read.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Cardea searches your connected Gmail for your mail with them
+  - id: imap-read-before-sending
+    tickets: [PANT-4342]
+    where: apps/receptionist/test/adapters/channel/imap/search.test.ts and test/outgoing/mailboxes.test.ts (a small server of our own)
+    title: Searching an IMAP mailbox before anything is sent
+    criterion: >-
+      On a real IMAP mailbox of our own, while the first connection waits for new mail: a mail sent by hand from a mail
+      program stops the next message to that person on another channel and stands beside the draft with its day and first
+      words; after an answer to it the message goes out. An unread mail stays unread. The same mail filed in another folder is still found. A Cardea draft sent from the mail
+      program is not listed a second time as written by hand. With the password changed, nothing goes out to them and the
+      connection is named. How long the search takes is written down.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - The check before sending now reads IMAP mailboxes too
+  - id: held-reply-naming-yes
+    tickets: [PANT-4340]
+    where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)
+    title: Approving a reply on top of a message without an answer
+    criterion: >-
+      Between two accounts of our own, on a real Gmail mailbox and one chat channel: a message goes out on the chat
+      channel and stays without an answer; the next mail draft for that person is not in the mailbox, waits in Cardea
+      with that message, its channel and its day, and goes out in its thread after a yes there. A draft that already
+      lies in the mailbox is gone from it within one look after the chat message, and one changed by hand stays with a
+      notice. The same once on an IMAP mailbox, where the yes writes the draft, and once with Human Review on, where the
+      request says what is out.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - A held mail draft is no longer put into your mailbox

@@ -155,17 +155,36 @@ export function runMailbox(
       ...ctx,
       repliesHold: () => true,
       onHoldReply: mail.hold,
+      // Mail is dated when it reached the mailbox, not when the next look found it.
+      ...(ctx.record === undefined
+        ? {}
+        : {
+            record: {
+              ...ctx.record,
+              heard: async (line) => ctx.record?.heard({ ...line, at: mail.receivedAt(line.ref) ?? line.at }),
+            },
+          }),
       observe: (event) => mail.observing(event.messageRef),
       beginWith: (event) => mail.beginning(event.messageRef),
-      taken: mail.taken,
+      taken: (event, sessionId, contactId) => {
+        mail.taken(event, sessionId, contactId);
+        ctx?.taken?.(event, sessionId, contactId);
+      },
     },
   );
   return {
     ...runner,
     /** Sends one held draft the operator approved, when the connection's mode sends on approval (PANT-2940). */
     sendHeld: mail.sendHeld,
+    /** Writes a draft Cardea kept into the mailbox, after a yes on a connection that only drafts (s46-approve). */
+    writeHeld: mail.writeHeld,
+    /** The held draft as Gmail holds it, and its send once Human Review approved exactly that (PANT-3807). */
+    heldDraft: mail.heldDraft,
+    sendApproved: mail.sendApproved,
     /** Prepares a new mail as a held draft for a dispatch (PANT-2939); never sends it. */
     compose: mail.compose,
+    /** The mail with one address, for the check before sending (s46-gmail). */
+    ...(api.search === undefined ? {} : { searchMail: api.search }),
     /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */
     toSelf: mail.toSelf,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {

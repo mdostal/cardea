@@ -54,7 +54,7 @@ export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
   | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
   | { readonly verdict: 'drop' }
-  | { readonly verdict: 'cut' };
+  | { readonly verdict: 'cut'; readonly instead?: string };
 
 export interface RealtimeFunctionCall {
   name: string;
@@ -75,6 +75,7 @@ export interface RealtimeFunctionResult {
   readonly code: RealtimeResultCode;
   readonly data?: readonly ContentPart[];
   readonly line?: string;
+  readonly note?: string;
   readonly ended?: true;
   readonly verdict?: RealtimeVerdict;
 }
@@ -86,6 +87,7 @@ export interface RealtimeGovernor {
   observe(input: RealtimeInput): RealtimeVerdict;
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   tick(): RealtimeVerdict | undefined;
+  quietLine(): string | undefined;
   hold(held: boolean): void;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;

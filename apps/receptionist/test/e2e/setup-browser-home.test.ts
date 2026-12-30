@@ -18,7 +18,8 @@ it('built setup browser --home prepares only the requested install', async () =>
   const tty = 'data:text/javascript,process.stdin.isTTY=true;process.stdout.isTTY=true';
   const child = spawn(process.execPath, ['--import', tty, entry, 'setup', 'browser', '--home', given], {
     env: { HOME: root, XDG_DATA_HOME: data, CARDEA_PORT: String(await freePort()) },
-    timeout: 60_000,
+    // Only catches a hang: as a real install it waits for the disk, which a busy one makes slow.
+    timeout: 110_000,
     killSignal: 'SIGKILL',
   });
   let output = '';

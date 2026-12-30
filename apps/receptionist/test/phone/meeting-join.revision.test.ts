@@ -7,7 +7,7 @@ import { dialRig, settle } from './meeting-rig.js';
 const LINES = [
   'Hello, my name is Riley Sample.',
   'I am calling from Example Publishing.',
-  'We have a book design project starting next month.',
+  'We have another phase of our current book design project, starting next month.',
 ];
 
 describe('a settings change during a meeting (J3.136)', () => {

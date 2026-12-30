@@ -55,14 +55,17 @@ export interface CompanionLines {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-export function companionLines(sit: CompanionSit): CompanionLines {
+/** `sound`: the audio of the meeting is recorded, which whoever comes in later is told too. */
+export function companionLines(sit: CompanionSit, sound = false): CompanionLines {
   const name = oneLine(sit.name).slice(0, 100) || 'Assistant';
   const announcement =
     (sit.announcement && oneLine(sit.announcement)) ||
     `${name} here, an automated note-taker, staying on to listen and take notes. I will not speak again. Say "stop recording" and I stop listening.`;
   return {
     announcement,
-    lateArrival: `${name}, an automated note-taker, is listening and taking notes. Say "stop recording" and I stop listening.`,
+    lateArrival: sound
+      ? `${name}, an automated note-taker, is listening and taking notes, and the audio of this meeting is being recorded. Say "stop recording" and both stop.`
+      : `${name}, an automated note-taker, is listening and taking notes. Say "stop recording" and I stop listening.`,
     notPerson:
       (sit.notPersonLine && oneLine(sit.notPersonLine)) || `No, I am not a person. I am ${name}, only listening.`,
   };

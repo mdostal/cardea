@@ -1,11 +1,11 @@
 // PANT-3519: the menu at the top names the business once and each receptionist by its own name; a receptionist is
 // renamed there and in Settings; another one is added for the same business without asking for it again.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { WizardNext } from '../../src/api/operations';
+import { APART_NOTE } from '../../src/app/Chooser';
 import { byOrganisation } from '../../src/app/receptionists';
-import { APART_NOTE } from '../../src/app/Switcher';
 import { createFakeClient, defaultHandlers, type Handlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
@@ -50,8 +50,8 @@ function install(rows: Known[], more: Handlers = {}) {
   return { services: fakeServices({ client }), calls };
 }
 
-const summary = () => document.querySelector('.who > summary') as HTMLElement;
-const menu = () => screen.findByRole('region', { name: 'Receptionists' });
+const summary = () => document.querySelector('.who-open') as HTMLElement;
+const menu = () => screen.findByRole('dialog');
 const copies = () => FOUR.map((one) => ({ ...one }));
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(summary()).toBeTruthy());
@@ -59,22 +59,25 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
   return menu();
 }
 const picks = (within_: HTMLElement) =>
-  [...within_.querySelectorAll('.who-pick')].map((one) => one.lastElementChild?.textContent);
+  [...within_.querySelectorAll('.who-pick[data-receptionist]')].map(
+    (one) => one.querySelector('.sr-only')?.textContent,
+  );
 
 describe('PANT-3519 the menu at the top', () => {
   it('four receptionists of one business: it is written once, and each has its own name', async () => {
     const user = userEvent.setup();
     renderApp({ path: '/devices', width: 1200, services: install(copies()).services });
     const panel = await open(user);
-    expect(summary().textContent).toBe('Example Dental Receptionist: Ada, front desk');
+    expect(summary().textContent).toBe('EExample Dental4 receptionists. Change company or receptionist');
     expect(picks(panel)).toEqual(FOUR.map((one) => one.usual));
-    expect(document.querySelector('.shell-top')?.textContent?.match(/Example Dental/g)).toHaveLength(1);
+    expect(document.querySelector('.shell > aside')?.textContent?.match(/Example Dental/g)).toHaveLength(1);
     expect(within(panel).getByText(APART_NOTE)).toBeTruthy();
 
     await user.click(within(panel).getByRole('button', { name: 'Grace, sales' }));
-    expect(summary().textContent).toContain('Grace, sales');
-    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
-    expect(document.activeElement).toBe(summary());
+    expect(summary().dataset.receptionist).toBe('example-sales');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Devices is about the whole Cardea, so the choice opens where it shows: the conversations.
+    expect(screen.getByRole('heading', { level: 1, name: 'Conversations Grace, sales' })).toBeTruthy();
   });
 
   it('a rename shows at once, and the usual name comes back', async () => {
@@ -92,7 +95,6 @@ describe('PANT-3519 the menu at the top', () => {
       name: 'receptionist.rename',
       input: { slug: 'example', name: 'Reception downstairs' },
     });
-    expect(summary().textContent).toContain('Reception downstairs');
     expect(document.activeElement).toBe(again);
 
     await user.click(again);
@@ -128,20 +130,28 @@ describe('PANT-3519 the menu at the top', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it('two businesses are grouped by name, each with its own way to add one', async () => {
+  it('two companies are chosen on the left, each with its own receptionists and its own way to add one', async () => {
     const user = userEvent.setup();
-    renderApp({ path: '/devices', services: install([...copies(), OTHER]).services });
+    renderApp({ path: '/devices', services: install([...copies(), OTHER, { ...OTHER, slug: 'garden-2' }]).services });
     const panel = await open(user);
-    const dental = within(panel).getByRole('region', { name: 'Example Dental' });
-    const garden = within(panel).getByRole('region', { name: 'Example Garden' });
-    expect(picks(dental)).toHaveLength(4);
-    expect(picks(garden)).toEqual(['Front desk']);
-    const add = within(garden).getByRole('link', { name: 'Add another receptionist for Example Garden' });
+    const companies = within(within(panel).getByRole('region', { name: 'Companies' }));
+    expect(picks(panel)).toHaveLength(4);
+    await user.click(companies.getByRole('button', { name: /^Example Garden/ }));
+    expect(picks(panel)).toEqual(['Front desk', 'Front desk']);
+    const add = within(panel).getByRole('link', { name: 'Add another receptionist for Example Garden' });
     expect(add.getAttribute('href')).toBe('/settings/setup/garden');
   });
 
   it('capitals and spacing do not make another business', () => {
-    const row = (slug: string, organisation: string) => ({ slug, name: slug, named: false, organisation });
+    const row = (slug: string, organisation: string) => ({
+      slug,
+      name: slug,
+      named: false,
+      organisation,
+      job: null,
+      inside: false,
+      assistant: null,
+    });
     const groups = byOrganisation([row('a', 'Example  Dental'), row('b', 'example dental '), row('c', 'Other')]);
     expect(groups.map((group) => [group.name, group.receptionists.length])).toEqual([
       ['Example Dental', 2],
@@ -149,29 +159,21 @@ describe('PANT-3519 the menu at the top', () => {
     ]);
   });
 
-  it('works by keyboard: open, choose, and Escape leaves the form first, then the menu', async () => {
+  it('works by keyboard: Escape leaves the rename form first, then the chooser', async () => {
     const user = userEvent.setup();
-    renderApp({ path: '/devices', services: install(copies()).services });
+    renderApp({ path: '/devices', width: 1200, services: install(copies()).services });
     const panel = await open(user);
-    await user.tab();
-    expect(document.activeElement?.textContent).toContain('Ada, front desk');
-    await user.tab();
+    expect(document.activeElement).toBe(within(panel).getByRole('searchbox'));
+    within(panel).getByRole('button', { name: 'Rename Ada, front desk' }).focus();
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(await within(panel).findByRole('textbox'));
     await user.keyboard('{Escape}');
     expect(within(panel).queryByRole('textbox')).toBeNull();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Rename Ada, front desk');
-    await user.keyboard('{Escape}');
-    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
+    // The browser closes a dialog on Escape; this DOM only gets the event.
+    act(() => panel.dispatchEvent(new Event('cancel', { cancelable: true })));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(summary());
-  });
-
-  it('tabbing out of the menu closes it', async () => {
-    const user = userEvent.setup();
-    renderApp({ path: '/devices', width: 1200, services: install(copies()).services });
-    await open(user);
-    screen.getAllByRole('link', { name: 'Home' })[0]?.focus();
-    expect(document.querySelector('.who')?.hasAttribute('open')).toBe(false);
   });
 
   it('an empty install opened at its bare address still ends on the start page', async () => {
@@ -219,7 +221,7 @@ describe('PANT-3519 the same name elsewhere', () => {
     await user.type(field, 'Reception');
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(await within(card).findByText('Reception')).toBeTruthy();
-    expect(summary().textContent).toContain('Reception');
+    expect(document.querySelector('.phone-bar, .who-bar')?.textContent).toContain('Reception');
     app.unmount();
 
     renderApp({ path: '/devices', services });

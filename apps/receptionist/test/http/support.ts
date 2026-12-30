@@ -3,7 +3,7 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { pino } from 'pino';
-import { afterEach } from 'vitest';
+import { fixtureCleanup } from '../../../../test/support/fixture-cleanup.js';
 import { createEventStream, type EventStreams } from '../../src/control/events-stream/index.js';
 import { createEventBus, createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../src/events/index.js';
 import { createOperatorServer } from '../../src/http/operator.js';
@@ -19,7 +19,7 @@ export const RECEPTIONISTS: StatusEntry[] = [
 ];
 
 const open: FastifyInstance[] = [];
-afterEach(async () => {
+fixtureCleanup(async () => {
   for (const server of open.splice(0)) await server.close();
 });
 

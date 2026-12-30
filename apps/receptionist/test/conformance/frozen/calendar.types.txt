@@ -11,6 +11,7 @@ export interface BusyOptions {
 export interface CalendarOption {
   id: string;
   name: string;
+  owned?: true;
 }
 
 export interface CalendarDirectory {

@@ -39,6 +39,7 @@ import type { CliRuntime, ServiceStartOptions } from '../operations/commander.js
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
 import { createSettingsChooser, readSettings } from '../settings/service.js';
+import type { Fetcher } from '../tunnel/check.js';
 import { homeProgress } from '../wizard/progress.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
@@ -85,6 +86,8 @@ export interface CliSeams {
   keyCheckFetch?: typeof fetch;
   /** How a phone agent adapter reaches its provider, in place of the global fetch (PANT-3646). */
   phoneAgentFetch?: typeof fetch;
+  /** How the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  addressFetch?: Fetcher;
   /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
   lookupGet?: StartServiceOptions['lookupGet'];
   /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
@@ -100,6 +103,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(seams.phoneAgentFetch ? { phoneAgentFetch: seams.phoneAgentFetch } : {}),
+    ...(seams.addressFetch ? { addressFetch: seams.addressFetch } : {}),
     ...(logger ? { logger } : {}),
   });
 

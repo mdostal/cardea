@@ -1,13 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { ImapFlow, SearchObject } from 'imapflow';
 import PostalMime from 'postal-mime';
+import { handOver } from '../../../outgoing/permit.js';
 import type { MailApi } from '../gmail/channel.js';
-import { draft, header, type Message } from '../gmail/mail.js';
+import { draft, firstMessageId, header, type Message } from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
+import { hash, mailSearch, rootOf, sentId } from './search.js';
 
-const hash = (id: string) => createHash('sha256').update(id).digest('hex');
 const maxBytes = 2 * 1024 * 1024;
-const messageId = /<[^<>\s]+@[^<>\s]+>/;
 const uid = { uid: true } as const;
 
 // The runner serializes mailbox operations. Never select another folder during a FETCH.
@@ -18,6 +18,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
   const latest = new Map<string, number>();
   const namespace = JSON.stringify(['imap', s.host, s.port, s.label]);
   const close = () => client?.close();
+  const beside = mailSearch(s, connect);
   async function select(folder: string) {
     return client.mailboxOpen(folder, { readOnly: true });
   }
@@ -44,9 +45,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       mimeType: 'text/plain',
       body: { data: Buffer.from(parsed.text ?? '').toString('base64url') },
     };
-    const root = [header(payload, 'references'), header(payload, 'in-reply-to'), header(payload, 'message-id')]
-      .join(' ')
-      .match(messageId)?.[0];
+    const root = rootOf(payload);
     if (!root) return;
     const labels = [s.label];
     if (row.flags?.has('\\Draft')) labels.push('DRAFT');
@@ -60,28 +59,38 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     };
   }
   async function related(folder: string, root: string, parent: string) {
-    await select(folder);
+    const box = await select(folder);
     const ids = await search({
       deleted: false,
       or: [{ header: { references: root } }, { header: { 'in-reply-to': parent } }, { header: { 'message-id': root } }],
     });
     if (!ids.length) return [];
-    const rows = await client.fetchAll(ids, { headers: ['In-Reply-To', 'Message-ID', 'References'] }, uid);
+    const rows = await client.fetchAll(
+      ids,
+      { headers: ['In-Reply-To', 'Message-ID', 'References'], internalDate: true },
+      uid,
+    );
     return Promise.all(
       rows.map(async (row) => {
         const mail = await PostalMime.parse(row.headers ?? Buffer.alloc(0));
+        const headers = mail.headers.map(({ key, value }) => ({ name: key, value }));
         return {
-          id: String(row.uid),
+          id: folder === s.sent ? sentId(s, String(box.uidValidity), row.uid, headers) : String(row.uid),
           threadId: hash(root),
           labelIds: [folder === s.sent ? 'SENT' : 'DRAFT'],
-          payload: { mimeType: 'text/plain', headers: mail.headers.map(({ key, value }) => ({ name: key, value })) },
+          ...(row.internalDate ? { internalDate: String(new Date(row.internalDate).getTime()) } : {}),
+          payload: { mimeType: 'text/plain', headers },
         };
       }),
     );
   }
   return {
     namespace,
-    close,
+    search: beside.search,
+    close() {
+      beside.close();
+      close();
+    },
     async profile() {
       if (!client?.usable) {
         close();
@@ -126,23 +135,47 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       if (!m || m.threadId !== thread) return [];
       const id = header(m.payload, 'message-id');
       const root =
-        header(m.payload, 'references').match(messageId)?.[0] ??
-        header(m.payload, 'in-reply-to').match(messageId)?.[0] ??
-        id;
-      if (!messageId.test(id)) return [];
+        firstMessageId(header(m.payload, 'references')) ?? firstMessageId(header(m.payload, 'in-reply-to')) ?? id;
+      if (firstMessageId(id) === undefined) return [];
       const sent = await related(s.sent, root, id);
       const drafts = await related(s.drafts, root, id);
       if (sent.some((row) => header(row.payload, 'in-reply-to') === id)) return [...sent, ...drafts];
       return [...sent, ...drafts, m];
     },
+    async drafts(_to, parent) {
+      await select(s.drafts);
+      const found = await search({ deleted: false, header: { 'in-reply-to': parent } });
+      const box = await select(s.drafts);
+      const all = [];
+      for (const n of found) {
+        const message = await read(n);
+        if (message) all.push({ draft: randomUUID(), stamp: `${box.uidValidity}:${n}`, message });
+      }
+      return all;
+    },
     async exists(_ref, parent) {
       await select(s.drafts);
       return (await search({ deleted: false, header: { 'in-reply-to': parent } })).length > 0;
     },
-    async create(mail, address, text) {
+    async create(mail, address, text, permit) {
+      await handOver(permit, { thread: mail.thread, text });
       const raw = Buffer.from(draft(mail, address, text).message.raw, 'base64url');
-      if (!(await client.append(s.drafts, raw, ['\\Draft']))) throw new Error('Draft append failed');
-      return randomUUID();
+      const made = await client.append(s.drafts, raw, ['\\Draft']);
+      if (!made) throw new Error('Draft append failed');
+      // A mail in a folder never changes: an edited draft is another one, with another number.
+      const stamp = made.uid && made.uidValidity ? `${made.uidValidity}:${made.uid}` : undefined;
+      return { draft: randomUUID(), stamp };
+    },
+    async unchanged(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await select(s.drafts);
+      return String(box.uidValidity) === epoch ? read(Number(n)) : undefined;
+    },
+    async remove(_draft, _parent, stamp) {
+      const [epoch, n] = stamp.split(':');
+      const box = await client.mailboxOpen(s.drafts, { readOnly: false });
+      if (String(box.uidValidity) !== epoch || !(await read(Number(n)))) return false;
+      return client.messageDelete(String(n), uid);
     },
     async wait(signal) {
       const box = await select(s.label);

@@ -131,7 +131,10 @@ describe('the ledger a live run writes', () => {
       date: '2026-12-19',
       evidence: 'run x',
     });
-    expect(checks.filter((c) => c.status !== 'not_run').map((c) => c.id)).toEqual(['s11-16-one-phone']);
+    const before = (parse(text) as { checks: { id: string }[] }).checks;
+    expect(checks.filter((c) => c.id !== 's11-16-one-phone')).toEqual(
+      before.filter((c) => c.id !== 's11-16-one-phone'),
+    );
     expect(out.split('\n').length).toBe(text.split('\n').length);
     expect(out.startsWith(text.slice(0, text.indexOf('checks:')))).toBe(true);
     expect(() => recordCheck(text, 'no-such-check', { status: 'passed', date: '2026-12-19', evidence: '' })).toThrow();
@@ -176,7 +179,7 @@ describe('the carrier fixtures a live run keeps', () => {
       headers: ['x-plivo-signature-v3', 'x-plivo-signature-v3-nonce'],
     });
     expect(fixture.callbacks[1]?.kind).toBe('hangup');
-    expect(kindOf({ to: 'install', path: '/hooks/r1a2b3/dial', socket: false })).toBe('dial-event');
+    expect(kindOf({ to: 'install', path: '/hooks/r1a2b3/ring', socket: false })).toBe('ring');
   });
 });
 
@@ -184,15 +187,7 @@ describe('the fake Plivo network against what a live run recorded', () => {
   const dir = join(repoRoot, 'apps/receptionist/test/fixtures/plivo-live');
   const fixtures = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
   const leg = { id: 'a', requestUuid: 'b', aLeg: 'a', from: '1', to: '2', direction: 'inbound' as const };
-  const FAKE_KINDS: CallbackKind[] = [
-    'answer',
-    'redirect',
-    'getinput',
-    'confirm',
-    'dial-event',
-    'dial-action',
-    'hangup',
-  ];
+  const FAKE_KINDS: CallbackKind[] = ['answer', 'redirect', 'getinput', 'conference', 'hangup'];
 
   it('has no live recordings until the ledger says the callbacks were checked live', () => {
     const checks = (parse(readFileSync(LEDGER, 'utf8')) as { checks: { id: string; status: string }[] }).checks;

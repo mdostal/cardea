@@ -16,10 +16,10 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from '../apps/receptionist/test/support/free-port.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const cli = join(root, 'apps/receptionist/dist/cli/main.js');
@@ -31,18 +31,6 @@ class SmokeError extends Error {}
 
 function check(condition, message) {
   if (!condition) throw new SmokeError(message);
-}
-
-/** A loopback port that was free a moment ago. */
-function freePort() {
-  return new Promise((done, fail) => {
-    const probe = createServer();
-    probe.once('error', fail);
-    probe.listen(0, HOST, () => {
-      const { port } = probe.address();
-      probe.close(() => done(port));
-    });
-  });
 }
 
 /** The account's config folder of this run, beside its home: never the person's own (PANT-3701). */

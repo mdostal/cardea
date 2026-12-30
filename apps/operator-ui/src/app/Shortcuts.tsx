@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'wouter';
 import { Button } from '../components/Button';
 import { ROW_KEYS } from './rows';
+import { EVERYONE, useScope } from './scope';
 
 export const SHORTCUTS_KEY = 'cardea.ui.shortcuts';
 /** Sent by the menu's entry to show the list. */
@@ -19,11 +20,12 @@ export const SHOW_SHORTCUTS = 'cardea:show-shortcuts';
 const GO: readonly { key: string; path: string; label: string }[] = [
   { key: 'h', path: '/home', label: 'Home' },
   { key: 't', path: '/talk', label: 'Talk' },
-  { key: 'c', path: '/calls', label: 'Calls' },
+  { key: 'c', path: '/calls', label: 'Conversations' },
   { key: 'm', path: '/messages', label: 'Messages' },
   { key: 'a', path: '/approvals', label: 'Approvals' },
   { key: 'd', path: '/calendar', label: 'Calendar' },
   { key: 'p', path: '/contacts', label: 'Contacts' },
+  { key: 'i', path: '/insights', label: 'Insights' },
   { key: 's', path: '/settings', label: 'Settings' },
 ];
 
@@ -54,9 +56,9 @@ function rowHere(): HTMLElement | null {
   return here instanceof HTMLElement ? here.closest<HTMLElement>(ROWS) : null;
 }
 
-/** What takes the focus for a row: the link that is the whole row, or else the row itself. */
+/** What takes the focus for a row: the link or button that is the whole row, or else the row itself. */
 function focusOf(row: HTMLElement): HTMLElement {
-  return row.querySelector<HTMLElement>(':scope > a[href]') ?? row;
+  return row.querySelector<HTMLElement>(':scope > a[href], :scope > button') ?? row;
 }
 
 function step(by: 1 | -1): void {
@@ -79,7 +81,7 @@ function rowButton(row: HTMLElement, key: string): HTMLElement | null {
 const pressable = (one: HTMLElement) =>
   !(one as HTMLButtonElement).disabled && one.getAttribute('aria-disabled') !== 'true' && !one.closest('[inert]');
 
-function List({ onClose }: { onClose(): void }) {
+function List({ several, onClose }: { several: boolean; onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [off, setOff] = useState(switchedOff);
   useLayoutEffect(() => {
@@ -153,6 +155,22 @@ function List({ onClose }: { onClose(): void }) {
           </dt>
           <dd>Search</dd>
         </div>
+        {several ? (
+          <>
+            <div>
+              <dt>
+                <kbd>w</kbd>
+              </dt>
+              <dd>The row of faces, then left and right</dd>
+            </div>
+            <div>
+              <dt>
+                <kbd>e</kbd>
+              </dt>
+              <dd>Everyone's conversations</dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt>
             <kbd>?</kbd>
@@ -173,6 +191,7 @@ function List({ onClose }: { onClose(): void }) {
 
 export function Shortcuts() {
   const [, navigate] = useLocation();
+  const { several, choose } = useScope();
   const [open, setOpen] = useState(false);
   const going = useRef(0);
 
@@ -209,6 +228,14 @@ export function Shortcuts() {
         if (!box) return;
         event.preventDefault();
         box.focus();
+      } else if (key === 'w') {
+        const row = document.querySelector<HTMLElement>('.who-bar .who-face[tabindex="0"]');
+        if (!row) return;
+        event.preventDefault();
+        row.focus();
+      } else if (key === 'e' && several) {
+        event.preventDefault();
+        choose(EVERYONE);
       } else if (key === 'j' || key === 'k') {
         event.preventDefault();
         step(key === 'j' ? 1 : -1);
@@ -220,7 +247,7 @@ export function Shortcuts() {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener(SHOW_SHORTCUTS, show);
     };
-  }, [navigate]);
+  }, [navigate, several, choose]);
 
-  return open ? createPortal(<List onClose={() => setOpen(false)} />, document.body) : null;
+  return open ? createPortal(<List several={several} onClose={() => setOpen(false)} />, document.body) : null;
 }

@@ -12,6 +12,10 @@
 // old version may have). An update whose new version started and answers is finished forward; old
 // databases are put back at most once; whatever a restore replaces is set aside, never deleted; and
 // nothing is stopped to end it while a call is live or a meeting is held.
+//
+// Several homes can run one program folder (PANT-3854): the target then holds them all (group.ts), every
+// home is stopped, copied, migrated, started and checked, a rollback brings every one back, and the
+// result names the home that did not answer.
 import type { KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
@@ -57,6 +61,8 @@ export interface ApplyResult {
   from: string;
   to?: string;
   reason?: string;
+  /** The home whose service did not answer its health check, when the update held several (PANT-3854). */
+  failed?: string;
   lines: string[];
 }
 
@@ -277,6 +283,12 @@ async function recover(deps: ApplyDeps, journal: Journal): Promise<ApplyResult> 
   return rollBack(target, { ...journal, reason: journal.reason ?? `the update to ${to} did not end` }, lines);
 }
 
+/** One line for each home that was off before the update and stays off. */
+async function stayedOff(target: UpdateTarget): Promise<string[]> {
+  const homes = (await target.leftOff?.().catch(() => [])) ?? [];
+  return homes.map((home) => `${home} was switched off before the update: its databases follow, and it stays off.`);
+}
+
 async function update(deps: ApplyDeps): Promise<ApplyResult> {
   const { target } = deps;
   const from = deps.current;
@@ -302,6 +314,7 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
     return { outcome: 'refused', from, to, reason: verdict.reason, lines: [`Refused ${to}: ${verdict.reason}.`] };
   }
   lines.push(`Release ${to} from ${deps.source.label} is signed by a trusted key.`);
+  lines.push(...(target.notes ?? []));
 
   try {
     await target.stage(archive, to);
@@ -327,6 +340,7 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
   }
 
   const journal: Journal = { from, to, state: 'running' };
+  let failed: string | undefined;
   try {
     await target.writeJournal(JSON.stringify(journal));
   } catch (error) {
@@ -336,22 +350,35 @@ async function update(deps: ApplyDeps): Promise<ApplyResult> {
   try {
     await target.stop();
     await target.backupData();
-    lines.push('Stopped the service and copied every database aside.');
+    lines.push(
+      target.homes === undefined
+        ? 'Stopped the service and copied every database aside.'
+        : `Stopped the services of the ${target.homes.length} homes that run this program folder (${target.homes.join(', ')}) and copied every database aside.`,
+    );
     await target.swap(to);
     await target.migrate(to);
-    lines.push(`Migrated the databases for ${to}.`);
+    lines.push(`Migrated the databases ${target.homes === undefined ? '' : 'of every home '}for ${to}.`);
     // From here the new version may take calls: an interrupted update is finished forward, not undone.
     journal.started = true;
     await target.writeJournal(JSON.stringify(journal));
     await target.start();
-    if (!(await target.healthy())) throw new Error(`${to} did not answer its health check`);
-    lines.push(`Cardea ${to} runs and answers its health check on ${target.where}.`);
+    if (!(await target.healthy())) {
+      failed = target.unhealthy?.();
+      throw new Error(`${to} did not answer its health check${failed === undefined ? '' : ` at ${failed}`}`);
+    }
+    lines.push(
+      target.homes === undefined
+        ? `Cardea ${to} runs and answers its health check on ${target.where}.`
+        : `Cardea ${to} runs and answers its health check for every home on ${target.where}.`,
+    );
+    lines.push(...(await stayedOff(target)));
     await target.finish();
     return { outcome: 'updated', from, to, lines };
   } catch (error) {
     const reason = message(error);
-    lines.push(`${reason}; putting ${from} back.`);
-    return rollBack(target, { ...journal, reason }, lines);
+    lines.push(`${reason}; putting ${from} back${target.homes === undefined ? '' : ' for every home'}.`);
+    const result = await rollBack(target, { ...journal, reason }, lines);
+    return failed === undefined ? result : { ...result, failed };
   }
 }
 
@@ -380,7 +407,13 @@ async function rollBack(target: UpdateTarget, journal: Journal, lines: string[])
       await target.writeJournal(JSON.stringify(state)).catch(() => undefined);
     }
     await target.start();
-    if (!(await target.healthy())) throw new Error(`${from} did not answer its health check after the rollback`);
+    if (!(await target.healthy())) {
+      const at = target.unhealthy?.();
+      throw new Error(
+        `${from} did not answer its health check${at === undefined ? '' : ` at ${at}`} after the rollback`,
+      );
+    }
+    lines.push(...(await stayedOff(target)));
     await target.finish();
   } catch (rollback) {
     lines.push(`${message(rollback)}.`);
@@ -393,6 +426,8 @@ async function rollBack(target: UpdateTarget, journal: Journal, lines: string[])
     );
     return { outcome: 'rollback_failed', from, to, reason: failed.reason, lines };
   }
-  lines.push(`Cardea ${from} runs again with its own databases${restored ? ', as they were before the update' : ''}.`);
+  lines.push(
+    `Cardea ${from} runs again ${target.homes === undefined ? 'with its own databases' : `for every home (${target.homes.join(', ')}), each with its own databases`}${restored ? ', as they were before the update' : ''}.`,
+  );
   return { outcome: 'rolled_back', from, to, reason, lines };
 }

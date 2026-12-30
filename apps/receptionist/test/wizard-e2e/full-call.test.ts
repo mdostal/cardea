@@ -70,7 +70,7 @@ describe('a call after the wizard (S1.121)', () => {
     for (const line of [
       'Hello, my name is Riley Sample.',
       'I am calling from Example Publishing.',
-      'We have a book design project starting next month.',
+      'We have another phase of our current book design project, starting next month.',
     ]) {
       const before = fitRelay.texts().length;
       fitRelay.say(line);

@@ -4,6 +4,7 @@
 // what code answers itself (a question about recording), and what is not said again (a question it
 // asked in its last two turns, a request for a name it already has, a goodbye when it is not leaving).
 // English, like the other fixed phrases. What is said is outside text: it is only ever compared here.
+import { detectStopRequest } from '../../recording/stop-detector.js';
 import { isDirectQuestion, namesReceptionist } from './addressed.js';
 import { clauses, plain } from './text.js';
 
@@ -142,7 +143,7 @@ const RECORD_QUESTION =
  */
 export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
-  if (!RECORD.test(said) || STOP_OR_NOT.test(said)) return false;
+  if (!RECORD.test(said) || STOP_OR_NOT.test(said) || detectStopRequest(text)) return false;
   const parts = clauses(text).filter((part) => RECORD.test(part));
   if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
