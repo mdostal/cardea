@@ -2,7 +2,7 @@ id: s48-quiet-or-deaf
 epic: cardea-s48-meeting-manners
 title: "Silent minutes are explained"
 status: pending
-ticket: PANT-0
+ticket: PANT-4539
 complexity: medium
 methodology: bdd
 depends_on: ["s48-who-spoke"]

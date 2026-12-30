@@ -2,7 +2,7 @@ id: s48-opening
 epic: cardea-s48-meeting-manners
 title: "One short line to begin with"
 status: pending
-ticket: PANT-0
+ticket: PANT-4526
 complexity: medium
 methodology: bdd
 depends_on: ["s48-with-me"]

@@ -2,7 +2,7 @@ id: s48-operator-proof
 epic: cardea-s48-meeting-manners
 title: "Google confirms that the operator is in the room"
 status: pending
-ticket: PANT-0
+ticket: PANT-4534
 complexity: medium
 methodology: bdd
 depends_on: ["s48-first-rehearsal"]

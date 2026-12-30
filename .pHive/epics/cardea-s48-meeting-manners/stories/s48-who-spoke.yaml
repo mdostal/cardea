@@ -2,7 +2,7 @@ id: s48-who-spoke
 epic: cardea-s48-meeting-manners
 title: "Who said it"
 status: pending
-ticket: PANT-0
+ticket: PANT-4538
 complexity: high
 methodology: bdd
 depends_on: ["s48-first-rehearsal"]

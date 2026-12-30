@@ -2,14 +2,14 @@ id: s48-with-me
 epic: cardea-s48-meeting-manners
 title: "Quiet when the operator is in the meeting"
 status: pending
-ticket: PANT-0
+ticket: PANT-4525
 complexity: high
 methodology: bdd
 depends_on: ["s48-be-quiet"]
 description: "One module answers whether the operator is seen, expected or away. Seen or expected, the assistant only listens and answers to its name alone."
 acceptance_criteria:
-- "Given a meeting sent for from one of the operator's calendars, new, already planned or held before, and no `meetings.operator_address`, then it only listens; the same with an address of a connected account on the invitation, or one tile with the operator's name, also one that comes late."
-- "Given it only listens, when guests talk, ask each other questions and pause for a minute, then it says not one word after its opening."
+- "Given a meeting sent for from one of the operator's calendars, new, already planned or held before, and no `meetings.operator_address`, then with `listen` it only listens; the same with an address of a connected account on the invitation, or one tile with the operator's name, also one that comes late."
+- "Given with `listen` it only listens, when guests talk, ask each other questions and pause for a minute, then it says not one word after its opening."
 - "Given its name is said, then it answers that turn; its answer holds no question and no read-back of a name, and the next turn without its name gets nothing."
 - "Given 'Will you be there yourself?' was answered with no, or the operator declined, then it is not taken as expected; the question stands where a meeting is sent for and joined by hand, with yes chosen."
 - "Given a call the assistant booked or organises, then it runs it, also when it stands in the operator's calendar, until the operator is seen."

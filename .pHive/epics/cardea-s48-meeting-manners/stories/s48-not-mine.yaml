@@ -2,7 +2,7 @@ id: s48-not-mine
 epic: cardea-s48-meeting-manners
 title: "A question for somebody else is not answered"
 status: pending
-ticket: PANT-0
+ticket: PANT-4527
 complexity: high
 methodology: bdd
 depends_on: ["s48-with-me"]

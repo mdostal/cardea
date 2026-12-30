@@ -2,7 +2,7 @@ id: s48-anything-to-add
 epic: cardea-s48-meeting-manners
 title: "'Is there anything I should add?' gets a real answer"
 status: pending
-ticket: PANT-0
+ticket: PANT-4530
 complexity: high
 methodology: bdd
 depends_on: ["s48-with-me"]

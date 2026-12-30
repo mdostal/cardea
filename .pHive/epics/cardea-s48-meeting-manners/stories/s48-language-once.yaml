@@ -2,7 +2,7 @@ id: s48-language-once
 epic: cardea-s48-meeting-manners
 title: "The language line once, and never to somebody who speaks the language"
 status: pending
-ticket: PANT-0
+ticket: PANT-4529
 complexity: medium
 methodology: bdd
 depends_on: ["s48-with-me"]

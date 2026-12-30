@@ -2,7 +2,7 @@ id: s48-rehearsal
 epic: cardea-s48-meeting-manners
 title: "A second meeting of our own, for the whole epic"
 status: pending
-ticket: PANT-0
+ticket: PANT-4541
 complexity: medium
 methodology: bdd
 depends_on: ["s48-let-them-finish", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]

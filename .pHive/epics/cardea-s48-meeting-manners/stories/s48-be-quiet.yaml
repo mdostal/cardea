@@ -2,7 +2,7 @@ id: s48-be-quiet
 epic: cardea-s48-meeting-manners
 title: "'Be quiet' works, for who may say it"
 status: pending
-ticket: PANT-0
+ticket: PANT-4524
 complexity: high
 methodology: bdd
 depends_on: []

@@ -2,7 +2,7 @@ id: s48-chat-commands
 epic: cardea-s48-meeting-manners
 title: "The operator tells it in the meeting's chat"
 status: pending
-ticket: PANT-0
+ticket: PANT-4532
 complexity: medium
 methodology: bdd
 depends_on: ["s48-first-rehearsal"]

@@ -2,7 +2,7 @@ id: s48-all-heard
 epic: cardea-s48-meeting-manners
 title: "Both people are heard"
 status: pending
-ticket: PANT-0
+ticket: PANT-4523
 complexity: medium
 methodology: bdd
 depends_on: []

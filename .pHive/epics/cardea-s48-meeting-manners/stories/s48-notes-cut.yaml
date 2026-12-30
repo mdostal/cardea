@@ -2,7 +2,7 @@ id: s48-notes-cut
 epic: cardea-s48-meeting-manners
 title: "Notes that say where they stop, and tasks that are tasks"
 status: pending
-ticket: PANT-0
+ticket: PANT-4540
 complexity: medium
 methodology: bdd
 depends_on: ["s48-who-spoke"]

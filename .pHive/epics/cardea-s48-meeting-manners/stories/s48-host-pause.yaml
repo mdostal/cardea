@@ -2,7 +2,7 @@ id: s48-host-pause
 epic: cardea-s48-meeting-manners
 title: "A host may ask for a few minutes"
 status: pending
-ticket: PANT-0
+ticket: PANT-4533
 complexity: low
 methodology: bdd
 depends_on: ["s48-chat-commands"]
