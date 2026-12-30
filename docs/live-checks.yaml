@@ -808,11 +808,13 @@ checks:
       behind is gone from the meeting, and after the meeting there is one call with every sentence,
       one set of notes and the gap marked. Then say "stop recording", kill it again, and check that
       nothing said after it is stored and that it does not come back.
-    status: not_run
-    date: null
-    evidence: null
+    status: passed
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): two runs in Google Meet meetings of our own with invented people, the
+      service killed with SIGKILL in each.
     claims: [survives a crash]
-    commit: null
+    commit: 0948c09db
     measurements: null
   - id: companion-call-record
     tickets: [PANT-3354]
@@ -1128,9 +1130,13 @@ checks:
       others and Cardea's own voice, once each and without gaps; a line pressed near the beginning and one near the
       end each play what they say, within two seconds; and the file is about 0.36 MB a minute. In a second meeting,
       "stop recording" said by a guest deletes the file and the operator is told.
-    status: not_run
-    date: null
-    evidence: null
+    status: failed
+    commit: 4af9dbf0a
+    date: 2026-12-29
+    evidence: >-
+      The pull request of epic s42 (PANT-4246): 21 minutes, two voices, 57 lines, 56 of them in the sound
+      and 48 within two seconds of their row. One line is missing from the sound, not from the transcript: the
+      computer was overloaded and Meet itself did not hear it. "Stop recording" deleted the sound in a second meeting.
     claims:
       - the sound of your meetings
   - id: meeting-dial-in-plivo

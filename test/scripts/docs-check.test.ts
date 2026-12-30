@@ -89,7 +89,8 @@ function copyDocs(): string {
   // Make the negative cases repeatable when live evidence lands.
   const ledger = loadLedger(dir);
   if (!ledger) throw new Error('Missing live checks');
-  for (const check of ledger.checks) Object.assign(check, { status: 'not_run', date: null, evidence: null });
+  const notRun = { status: 'not_run', date: null, evidence: null, commit: undefined, measurements: undefined };
+  for (const check of ledger.checks) Object.assign(check, notRun);
   writeFileSync(join(dir, 'docs/live-checks.yaml'), stringify(ledger));
   return dir;
 }

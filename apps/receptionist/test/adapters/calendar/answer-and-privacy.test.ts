@@ -14,7 +14,9 @@ import { googleReader, signal, WINDOW } from './google-rig.js';
 
 const START = new Date(Date.parse(WINDOW.from) + 3_600_000).toISOString();
 const ME = 'me@example.com';
-const SHARED = 'c_0123456789@group.calendar.google.com';
+const SHARED_ID = 'c_0123456789';
+/** Google's own ending for a calendar that is no person's own. */
+const SHARED = `${SHARED_ID}@group.calendar.google.com`;
 const said = (events: readonly CalendarEvent[]) =>
   Object.fromEntries(events.map(({ uid, answer, private: hidden }) => [uid.replace(/@.*/, ''), [answer, hidden]]));
 
