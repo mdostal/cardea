@@ -14,6 +14,7 @@ import {
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/index.js';
+import { fillAnswersFor, NAMELESS_ASSISTANT, SOMEBODY } from '../store/answers-for.js';
 
 /** Default tone for a receptionist's persona (D62, s6-pitch-or-chance): a setting default, not code in rules. */
 export const DEFAULT_PERSONA_TONE = "warm, direct and firm about the operator's time";
@@ -155,6 +156,10 @@ const OFFERS_HELP = 'What can I do for you?';
  * still answer the question truthfully whenever somebody asks (D52).
  */
 export function defaultGreeting(receptionistName: string, assistantName?: string): string {
+  if (receptionistName === SOMEBODY)
+    return assistantName === undefined
+      ? 'Hello. Who am I speaking with?'
+      : `Hello, this is ${assistantName}. Who am I speaking with?`;
   return assistantName === undefined
     ? `Hello, you have reached ${receptionistName}. Who am I speaking with?`
     : `Hello, this is ${assistantName} with ${receptionistName}. Who am I speaking with?`;
@@ -176,12 +181,17 @@ export function writtenGreeting(greeting: string | undefined, receptionistName: 
  * as in a meeting's opening line. Without a name of its own the assistant goes by whom it answers for.
  */
 export const renderGreeting = (greeting: string, receptionistName: string, assistantName?: string): string =>
-  greeting.replaceAll('{name}', assistantName ?? receptionistName).replaceAll('{answers_for}', receptionistName);
+  fillAnswersFor(greeting, receptionistName).replaceAll(
+    '{name}',
+    assistantName ?? (receptionistName === SOMEBODY ? NAMELESS_ASSISTANT : receptionistName),
+  );
 
 /** What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own (PANT-3621). */
 export const DEFAULT_PERSON_ANSWER =
   "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?";
 const NAMELESS_PERSON_ANSWER = "No, I'm not a person. I answer for {answers_for}. How can I help?";
+/** The same for a person who gave no name (PANT-4260). */
+const SOMEBODYS_PERSON_ANSWER = "No, I'm not a person. I'm {name}, and I take calls for somebody. How can I help?";
 
 /** That answer as it is said: the operator's own line, then the character's, then the default. */
 export function personAnswerOf(
@@ -192,7 +202,11 @@ export function personAnswerOf(
   const line =
     config.personAnswer ??
     (character !== undefined && tellsTheTruth(character) ? character : undefined) ??
-    (assistantName === undefined ? NAMELESS_PERSON_ANSWER : DEFAULT_PERSON_ANSWER);
+    (receptionistName === SOMEBODY
+      ? SOMEBODYS_PERSON_ANSWER
+      : assistantName === undefined
+        ? NAMELESS_PERSON_ANSWER
+        : DEFAULT_PERSON_ANSWER);
   return renderGreeting(line, receptionistName, assistantName);
 }
 
@@ -205,6 +219,8 @@ export function teamGreeting(receptionistName: string, assistantName?: string): 
 export const ScreeningConfigSchema = z
   .strictObject({
     receptionistName: operatorText(SCREENING_CAPS.receptionistName),
+    /** It answers for a person, not for a company (PANT-4260). */
+    personal: z.boolean().optional(),
     persona: PersonaSchema.optional(),
     operatorSegments: lineList.default([]),
     fitCriteria: lineList.default([]),

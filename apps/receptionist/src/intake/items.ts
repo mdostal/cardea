@@ -66,14 +66,15 @@ export interface ItemText {
 export const ITEMS: Readonly<Record<ItemId, ItemText>> = Object.freeze({
   business: {
     about: 'what the company or person does',
-    ask: 'To start with, what does your company do?',
+    ask: 'To start with, is this for a company, or just for you? If it is for a company, what does your company do?',
     again: 'In a sentence or two, how would you describe your work to somebody new?',
     fallback: 'Not described yet',
     needed: true,
     blank: true,
   },
   company_name: {
-    about: 'what the company is called (never the name of the receptionist)',
+    about:
+      'what the company is called (never the name of the receptionist); "Personal", or "Personal: " and their name, when it is for one person and no company',
     ask: 'What is your company called?',
     again: 'And the name of the company, the way callers know it?',
     fallback: 'Not given yet',

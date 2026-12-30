@@ -67,6 +67,7 @@ import { validRules } from '../meetings/call-tools.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import type {
   AnswerRuleSettings,
+  AnswersForSettings,
   ChangeBy,
   ChannelSettings,
   ForwardTargetSettings,
@@ -102,6 +103,7 @@ import {
   UNANSWERED_CHOICES,
   type UnansweredChoice,
 } from '../screening/through-choice.js';
+import { isPersonal, spokenName } from '../store/answers-for.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -2512,6 +2514,8 @@ interface Change {
   setting: string;
   next: SettingsDocument;
   audit: (by: { receptionistId: string }) => AuditRow | AuditRow[];
+  /** Written in the same transaction, for what the receptionist's file holds beside its settings. */
+  also?: (tx: Store) => Promise<unknown>;
 }
 
 export interface SettingsService
@@ -2520,7 +2524,8 @@ export interface SettingsService
     JoinerSettings,
     YourCalendarSettings,
     AnswerRuleSettings,
-    ForwardTargetSettings {}
+    ForwardTargetSettings,
+    AnswersForSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -2579,6 +2584,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             }
           }
           const revision = await writeSettings(tx, change.next);
+          await change.also?.(tx);
           for (const row of [change.audit({ receptionistId: store.receptionistId })].flat()) await writeAudit(tx, row);
           return { ok: true, receptionist: slug, setting: change.setting, changed: true, revision };
         }),
@@ -2916,6 +2922,59 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           targets: storedTargets((await readSettings(store)).document),
         })),
       ),
+
+    async setAnswersFor(home, { slug, brand }, by) {
+      const setting = 'answers_for';
+      if (!isPerson(by)) return { ok: false, reason: needsAPerson(setting).message };
+      const registryRow = await openInstalledRegistry(home);
+      try {
+        const row = await registryRow.getReceptionist(slug);
+        if (row === undefined) return { ok: false, reason: `There is no receptionist ${slug}.` };
+        const name = spokenName(brand).slice(0, SCREENING_CAPS.receptionistName).trim();
+        const result = await apply(home, slug, (current) => {
+          if (row.brand === brand) return { setting, next: null };
+          const { receptionistName: held, personal: _before, greeting, ...screening } = screeningOf(current);
+          const before = typeof held === 'string' ? held : '';
+          // The usual first line is kept as the usual one, under the new name; a written one stays as written.
+          const usual =
+            greeting === teamGreeting(before)
+              ? { greeting: teamGreeting(name) }
+              : typeof greeting !== 'string' || greeting === defaultGreeting(before)
+                ? {}
+                : { greeting };
+          return {
+            setting,
+            next:
+              held === undefined
+                ? current
+                : ({
+                    ...current,
+                    response_rules: {
+                      ...current.response_rules,
+                      screening: {
+                        ...screening,
+                        receptionistName: name,
+                        ...(isPersonal(brand) ? { personal: true } : {}),
+                        ...usual,
+                      },
+                    },
+                  } as SettingsDocument),
+            also: (tx) => tx.run('update profile set brand = ? where singleton = 1', [brand]),
+            audit: ({ receptionistId }) => ({
+              kind: SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key: setting,
+            }),
+          };
+        });
+        // Last: a crash before this leaves the old name here, and the same change then finishes the rest.
+        if (result.ok && result.changed) await registryRow.setBrand(row.id, brand);
+        return result;
+      } finally {
+        await registryRow.close();
+      }
+    },
 
     setForwardTargets: (home, { slug, targets }, by) =>
       apply(home, slug, (current) => {

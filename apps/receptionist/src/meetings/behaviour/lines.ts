@@ -4,6 +4,7 @@
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
 import { sameName } from '../../character/meeting-name.js';
+import { fillAnswersFor } from '../../store/answers-for.js';
 import type { MeetingAbout } from './about.js';
 import type { Stance } from './stance.js';
 
@@ -43,11 +44,10 @@ const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean => sa
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
 export function renderOpeningLine(template: string, names: MeetingNames): string {
   const { receptionistName, answersFor } = names;
-  return (template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template)
+  const line = template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template;
+  return fillAnswersFor(line, answersFor)
     .replaceAll('{name}', receptionistName)
-    .replaceAll('{receptionistName}', receptionistName)
-    .replaceAll('{answers_for}', answersFor)
-    .replaceAll('{answersFor}', answersFor);
+    .replaceAll('{receptionistName}', receptionistName);
 }
 
 /** What is said when audio is recorded; the wizard quotes it (`wizard/steps/recording.ts`). */

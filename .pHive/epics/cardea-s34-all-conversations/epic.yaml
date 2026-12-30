@@ -113,3 +113,8 @@ stories:
   depends_on:
   - s34-people-page
   - s34-insights-page
+- id: s34-personal
+  title: 'Personal is a choice of its own wherever a company is asked for'
+  complexity: medium
+  depends_on:
+  - s34-scope

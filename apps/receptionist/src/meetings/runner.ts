@@ -48,6 +48,7 @@ import type { CallOutcome } from '../contracts/outcome.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { ForwardReports } from '../events/instrument.js';
 import { MEETING_PEOPLE_MAX, type MeetingState, untrustedText } from '../events/types.js';
+import { NAMELESS_ASSISTANT } from '../store/answers-for.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
 import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
@@ -249,6 +250,7 @@ export function meetingDisplayName(receptionistName: string, customDisplayName?:
   const custom = customDisplayName?.replace(/\s+/g, ' ').trim().slice(0, 120);
   if (custom) return custom;
   const name = receptionistName.replace(/\s+/g, ' ').trim().slice(0, 100) || 'Receptionist';
+  if (name === NAMELESS_ASSISTANT) return 'AI assistant';
   return `${name} ${AI_ASSISTANT_SUFFIX}`;
 }
 
