@@ -78,10 +78,10 @@ describe('nobody is recorded without having been told (PANT-4311)', () => {
   });
 
   it('on every line, a phone line too: neither an announcement nor the first words start it before that', async () => {
-    for (const fromAnnouncement of [true, undefined]) {
+    for (const fromAnnouncement of [true, undefined] as const) {
       let told = false;
       const started: string[] = [];
-      const sessions = createRecordingSessions({ now: () => 0 });
+      const sessions = createRecordingSessions();
       const recording = createHostRecording({
         receptionist: 'studio',
         policy: async () => ({ audioDefault: true }) as never,

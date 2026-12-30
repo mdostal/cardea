@@ -61,7 +61,7 @@ describe('only one of yours in a meeting (PANT-4311)', () => {
     await home.pass(3.5 * MINUTE);
     await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
     await kill(home);
-    const [{ id }] = (await home.withStore((meetings) => meetings.list(5))) as [{ id: string }];
+    const id = (await home.withStore((meetings) => meetings.list(5)))[0]?.id;
     const receptionist = await home.withStore(async (_meetings, store) => store.receptionistId);
     const registry = await openStore(join(home.home, INSTANCE_DB));
     const seen = (ago: number) => new Date(Date.now() - ago).toISOString();

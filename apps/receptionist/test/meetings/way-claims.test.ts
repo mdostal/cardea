@@ -79,7 +79,7 @@ describe('one way into a meeting at a time (PANT-4311)', () => {
 
   it('one that was taken over for being silent too long hears it, and goes', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    onCleanup(() => vi.useRealTimers());
+    onCleanup(() => void vi.useRealTimers());
     const r = await rig();
     let lost = 0;
     expect(await r.holder(r.db, r.id, { lost: () => (lost += 1) }).enter('browser')).toBe('yes');

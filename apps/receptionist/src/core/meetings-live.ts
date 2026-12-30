@@ -2124,9 +2124,6 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           const still = await heldElsewhere(store);
           const free = new Set([...before].filter((id) => !still.has(id)));
           if (free.size === 0) return;
-          const kept = [...before].filter((id) => still.has(id));
-          if (kept.length === 0) heldBefore.delete(slug);
-          else heldBefore.set(slug, new Set(kept));
           // Everything else is this run's own by now, or somebody else's.
           const open = await store.all<{ id: string }>(
             `select id from meetings where state in ('joining', 'in_meeting') union select meeting_id from meeting_live
@@ -2134,6 +2131,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           );
           const others = open.map(({ id }) => id).filter((id) => !free.has(id) || runs.has(id));
           await pickUp(slug, store, new Set(others));
+          // Only now: what could not be picked up is tried again.
+          const kept = [...before].filter((id) => still.has(id));
+          if (kept.length === 0) heldBefore.delete(slug);
+          else heldBefore.set(slug, new Set(kept));
         }).catch((error: unknown) => deps.warn(slug, error, 'a meeting another run was in could not be picked up'));
         goBackIn(slug);
       }
