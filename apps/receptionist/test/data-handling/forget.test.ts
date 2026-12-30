@@ -126,6 +126,13 @@ describe('contacts.forget (M5.70)', () => {
         at: '2026-01-01T00:00:00Z',
       });
     await recordTie(r.store, r.salt, r.contactId(PHONE), { email: EMAIL }, '2026-01-01T00:00:00Z');
+    // What a search of the mailbox found of them before a message was sent (s46-gmail).
+    const [mail] = addressIds(r.salt, { email: EMAIL });
+    await r.store.run(
+      "insert into mail_seen values ('channel.gmail', ?, 'g1', 't1', 'left', '2026-01-01T00:00:00Z', 'Hello')",
+      [mail],
+    );
+    await r.store.run("insert into mail_looks values ('channel.gmail', ?, '2026-01-01T00:00:00Z')", [mail]);
     const data = await r.open();
     const result = await data.forget({ email: 'Jordan@Example.com' }, { actor: 'operator', via: 'cli' });
     await data.close();
@@ -133,6 +140,8 @@ describe('contacts.forget (M5.70)', () => {
     expect(await rows(r, 'calls')).toBe(0);
     expect(await rows(r, 'message_record')).toBe(0);
     expect(await rows(r, 'address_ties')).toBe(0);
+    expect(await rows(r, 'mail_seen')).toBe(0);
+    expect(await rows(r, 'mail_looks')).toBe(0);
   });
 
   it('nothing changes when the person at the terminal does not confirm', async () => {

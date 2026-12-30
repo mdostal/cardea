@@ -1204,6 +1204,17 @@ checks:
     evidence: null
     claims:
       - on a Plivo line too
+  - id: mail-read-before-sending
+    tickets: [PANT-4341]
+    where: apps/receptionist/test/adapters/channel/gmail/search.test.ts and test/outgoing/mailboxes.test.ts (a scripted mailbox)
+    title: Searching the mail with a person before anything is sent to them
+    criterion: >-
+      Between two accounts of our own, on a real Gmail mailbox and one chat channel: a mail written by hand in Gmail, in
+      a thread of its own, stops the next chat message and the next mail to that person and stands beside the draft; after
+      an answer to it both go out. The real search finds mails to, from and in copy, and names spam and an automatic
+      reply rightly. How long the search takes is written down, and no live answer waits for it. A promoted reply kind
+      goes out by itself with everything read, and waits once an IMAP mailbox is connected beside it.
+    status: not_run
   - id: held-reply-naming-yes
     tickets: [PANT-4340]
     where: apps/receptionist/test/adapters/channel/gmail/kept.test.ts, test/replies/naming-yes.test.ts and test/replies/human-review-elsewhere.test.ts (a scripted mailbox and service)

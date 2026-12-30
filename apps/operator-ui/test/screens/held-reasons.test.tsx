@@ -107,7 +107,7 @@ it('shows what is already out and what was not read, and approving names it (s46
           conversation: [],
           newer: [],
           out: [
-            { channel: 'channel.gmail', at: '2026-03-02T09:00:00.000Z', other_receptionist: false },
+            { channel: 'channel.gmail', at: '2026-03-02T09:00:00.000Z', other_receptionist: false, by_hand: true },
             { channel: 'channel.telegram', at: '2026-03-02T08:00:00.000Z', other_receptionist: true },
           ],
           unread: ['Other mail with this person was not read.'],
@@ -126,6 +126,7 @@ it('shows what is already out and what was not read, and approving names it (s46
   // Their words and ours are text, never markup.
   expect(out.textContent).toContain('<b>Did you get my mail?</b>');
   expect(out.querySelector('b')).toBeNull();
+  expect(out.innerHTML).toContain('written by hand in your mailbox');
   expect(out.textContent).toMatch(/Telegram.*another of your assistants/);
   expect(screen.getByText('Other mail with this person was not read.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
