@@ -7,11 +7,13 @@ import { openBookingStore } from '../booking/index.js';
 import { bookedEventsOf, withBookedEvents } from '../calendar/with-booked.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
-import { CalendarReadError, type CalendarReader } from '../contracts/calendar.js';
+import { CalendarReadError, type CalendarReader, type CalendarWindow } from '../contracts/calendar.js';
 import { otherCalendarsOf } from '../contracts/other-calendars.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { HomePath } from '../home/resolve.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
+import { takeUntold, type Uncovered } from '../meetings/notes-marks.js';
+import { createNotesSync } from '../meetings/notes-sync.js';
 import { joinRulesOf } from '../meetings/rules.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { createMeetingScheduler } from '../meetings/scheduler.js';
@@ -20,6 +22,8 @@ import { meetingPublisher } from '../meetings/state-events.js';
 import { createMeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import { createCalendarSync, type SyncOutcome } from '../meetings/sync.js';
 import { readSyncState, writeSyncState } from '../meetings/sync-state.js';
+import { openInstalledRegistry } from '../settings/install.js';
+import { bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -40,6 +44,8 @@ export interface MeetingWatchDeps {
   warn(error: unknown, message: string): void;
   /** Looks at whether the receptionist is ready before it is sent in (PANT-3284). */
   ready?: ReadyGate['before'];
+  /** Tells the operator which of their meetings nobody takes notes in (PANT-4248). It never throws. */
+  uncovered?(meetings: readonly Uncovered[], timeZone: string): Promise<void>;
   /** Walks into a meeting the loop moved to `joining`. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
 }
@@ -79,6 +85,23 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     return bookedEventsOf(booking.instance as BookingAdapter);
   };
 
+  /** Reads one of the operator's own calendars. */
+  const readOther = async (calendar: string, window: CalendarWindow, signal: AbortSignal) => {
+    const adapter = await deps.runtime().resolver.get(slug, 'calendar');
+    const others = adapter.ok ? otherCalendarsOf(adapter.instance) : undefined;
+    if (others === undefined) throw new CalendarReadError('missing_secret');
+    return others.read(calendar, window, signal);
+  };
+
+  // A role with several assistants picks the meeting's one as it is booked (PANT-3387); the person who booked
+  // it meets the assistant they met before.
+  const added = async (meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void> => {
+    const contactId = bookedEvent === undefined ? undefined : await bookings.contactOfBookedEvent(bookedEvent);
+    await pickMeetingAssistant(home, slug, store, meeting.id, contactId === undefined ? {} : { contactId });
+    // An assignment the operator confirmed for the booking (s21-suggest-confirm) names the meeting's assistant.
+    if (bookedEvent !== undefined) await applyBookingAssignment(home, slug, store, bookedEvent);
+  };
+
   const earlier = await readSyncState(store);
   const sync = createCalendarSync({
     async reader() {
@@ -97,23 +120,30 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
       list: (from) => sentFor(store, from),
       has: (id) => isSent(store, id),
       follow: (one, originalStart) => follow(store, one, originalStart, now()),
-      async read(calendar, window, signal) {
-        const adapter = await deps.runtime().resolver.get(slug, 'calendar');
-        const others = adapter.ok ? otherCalendarsOf(adapter.instance) : undefined;
-        if (others === undefined) throw new CalendarReadError('missing_secret');
-        return others.read(calendar, window, signal);
-      },
+      read: readOther,
     },
+    // The operator's own meetings it takes notes in (PANT-4248), and who of the install goes to which.
+    notes: createNotesSync({
+      store,
+      receptionistId: store.receptionistId,
+      read: readOther,
+      async claims(run) {
+        const registry = await openInstalledRegistry(home);
+        try {
+          return await run(registry.noteClaims);
+        } finally {
+          await registry.close();
+        }
+      },
+      added: (meeting) =>
+        added(meeting, undefined).catch((error: unknown) =>
+          warn(error, 'the assistant of a new meeting was not picked'),
+        ),
+      now,
+    }),
     receptionist: slug,
     booked: () => bookings.bookedEventIds(),
-    // A role with several assistants picks the meeting's one as it is booked (PANT-3387); the person who booked
-    // it meets the assistant they met before.
-    async added(meeting, bookedEvent) {
-      const contactId = bookedEvent === undefined ? undefined : await bookings.contactOfBookedEvent(bookedEvent);
-      await pickMeetingAssistant(home, slug, store, meeting.id, contactId === undefined ? {} : { contactId });
-      // An assignment the operator confirmed for the booking (s21-suggest-confirm) names the meeting's assistant.
-      if (bookedEvent !== undefined) await applyBookingAssignment(home, slug, store, bookedEvent);
-    },
+    added,
     warn,
     store: meetings,
     rules,
@@ -146,6 +176,12 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     // Not waited for: a slow calendar delays no join.
     if (sync.due(settings.sync_minutes * 60_000, await scheduler.freshSince())) void reading();
     await scheduler.look();
+    if (deps.uncovered !== undefined) {
+      const untold = await takeUntold(store, now());
+      if (untold.length > 0) {
+        await deps.uncovered(untold, bookingOf((await readSettings(store)).document).time_zone);
+      }
+    }
   };
   let beating: Promise<void> | undefined;
   const tick = (): void => {

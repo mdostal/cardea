@@ -49,6 +49,10 @@ export const moved = (event: CalendarEvent, start: number): CalendarEvent => ({
 export interface OwnCalendar {
   name: string;
   events: CalendarEvent[];
+  /** The account owns it, so it says what the operator answered (PANT-4248). */
+  owned?: true;
+  /** The uids of events that are one of a series. */
+  series?: string[];
   /** Set: it cannot be read. */
   failure?: CalendarErrorReason;
 }
@@ -74,12 +78,15 @@ export function calendarDouble(events: CalendarEvent[] = [], own?: Map<string, O
     structuredClone(all.filter((event) => event.end > window.from && event.start < window.to));
   const further = own && {
     others: {
-      list: async () => [...own].map(([id, { name }]) => ({ id, name })),
+      list: async () => [...own].map(([id, { name, owned }]) => ({ id, name, ...(owned ? { owned } : {}) })),
       async read(id: string, window: CalendarWindow) {
         const calendar = own.get(id);
         if (calendar === undefined) throw new CalendarReadError('provider_error');
         if (calendar.failure !== undefined) throw new CalendarReadError(calendar.failure);
-        const events = inWindow(calendar.events, window).map((event) => ({ event, series: false }));
+        const events = inWindow(calendar.events, window).map((event) => ({
+          event,
+          series: calendar.series?.includes(event.uid) === true,
+        }));
         return { events, complete: true };
       },
     },

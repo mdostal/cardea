@@ -160,6 +160,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.yours.calendars': 'run',
   'meetings.yours.choose': 'run',
   'meetings.yours.list': 'run',
+  // "Take notes in my meetings" (PANT-4248): one more calendar, or a higher number a day, waits for Approve.
+  'meetings.yours.notes': 'run',
   'meetings.yours.send': 'run',
   'meetings.yours.unsend': 'run',
   // A saved meeting chat, imported as data and read back as text (PANT-2758).

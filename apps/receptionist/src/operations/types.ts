@@ -1067,6 +1067,15 @@ export interface YourCalendarSettings {
     input: { slug: Slug; calendars: readonly string[] },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
+  /**
+   * In which of them notes are taken, and how many meetings a day it may join (PANT-4248). One more calendar, or a
+   * higher number, needs a person. The audit rows hold counts and no calendar.
+   */
+  setNotesCalendars(
+    home: HomePath,
+    input: { slug: Slug; calendars: readonly string[]; perDay?: number },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
 }
 
 /** What a meeting operation did, or why not in fixed text: no link, number, title or address. */

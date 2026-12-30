@@ -89,13 +89,28 @@ Every change is a `meeting.state` event with the meeting's id, its state and a f
 A receptionist reads one calendar for its invitations. Your own meetings may be on others, so the Meetings page also has **On your calendars**: the meetings with a video link in the next seven days on the calendars you choose, with the time, the title and the calendar's name.
 
 - **Choose calendars** lists what the connected Google account can see. Each calendar has two boxes: show its meetings here, and count as busy when the receptionist offers times. The second writes `busy_calendars` of the [booking rules](booking.md); where there are none yet, it starts with Monday to Friday, 09:00 to 17:00. No longer counting a calendar as busy offers more of your time, so it waits for a person's approval.
-- **Nobody goes unless you press Send.** Then the meeting is planned as an invitation is: the same parser, limits, number policy and joiners, and the assistant this receptionist goes by. Pressing it twice, or sending to a meeting the receptionist was invited to as well, still plans one join. **Undo** takes it back until it goes in; it can be sent again.
+- **Nobody goes unless you press Send**, or turn on [Take notes in my meetings](#take-notes-in-my-meetings). Then the meeting is planned as an invitation is: the same parser, limits, number policy and joiners, and the assistant this receptionist goes by. Pressing it twice, or sending to a meeting the receptionist was invited to as well, still plans one join. **Undo** takes it back until it goes in; it can be sent again.
 - **A meeting nobody can go into says so before you press.** A Zoom, Teams or Webex meeting has no Send button when the receptionist has no way into it: it reads "cannot go into Zoom yet" and what to do, dial in by phone or ask for a Google Meet link. Sending it with the command or the API is refused with the same words. The button is there when the invitation has a number and the receptionist has a phone channel, when a [hosted bot](#joining-by-link-with-a-hosted-bot) is set up, or, for Zoom and Teams, while the [joinly bot](#zoom-and-teams-with-joinly) answers on this machine.
 - **It follows the meeting.** The next read of the calendar looks at each meeting that was sent for: moved, it is joined at the new time; cancelled or gone, it is not joined. A calendar that cannot be read changes nothing.
 - **The same meeting is listed once**, however many of the calendars it is on: the same event at the same start, or the same link at the same time.
-- **Nothing of it is stored until you press Send.** The list is read from Google each time. A sent meeting is kept as an invitation is, with the calendar it came from.
+- **Nothing of it is stored until you press Send**, or the switch below plans it. The list is read from Google each time. A sent meeting is kept as an invitation is, with the calendar it came from.
 - **Titles, organisers and calendar names are private.** They need the `read_sensitive` scope and come back under `untrusted`; they are in no prompt, log line or event. Someone who asks the receptionist about your calendar can learn which times are free, and nothing else.
 - **Google has to allow listing calendars.** The one sign-in in the browser ([calendar.md](calendar.md#in-the-browser-one-sign-in-for-the-whole-install)) does; the older read-only permission does not, and the page then says so with a link to connect Google. That sign-in also makes the receptionist book on Google Calendar. Other calendar services have no list here yet.
+
+### Take notes in my meetings
+
+A switch at the top of **On your calendars**. Turn it on, choose the calendars it is for, and the receptionist goes by itself into every Google Meet meeting that **you organised or accepted**, only to take notes: it says who it is and that it takes notes, and answers only its name. The notes go to you and to nobody else. It is off until you turn it on.
+
+- **What nobody answered is never joined.** An event you did not answer, answered with maybe, declined or marked private is left alone, and so is one where the calendar does not say what you answered. A stranger who puts an event on your calendar sends nobody anywhere and uses up none of the day's meetings. Accept it, and it is planned at the next read of the calendar.
+- **Only for your own calendars.** On a calendar that somebody else owns Cardea cannot see what you answered, so the switch is not offered there. Cal.com, Calendly and calendar feeds do not say it either ([calendar.md](calendar.md#what-you-answered-and-what-is-private)); the switch is for Google calendars.
+- **Two at the same time.** With one browser the receptionist can be in one meeting at a time. One that is planned keeps its place, otherwise the earlier start does. You get a message beforehand with the times of the meeting nobody takes notes in, and the page says it too. **Take notes here instead** swaps them. The message comes ten minutes after Cardea noticed, at once when the meeting begins within half an hour, and not earlier than a day before; it has no title in it. A meeting over the number a day is told in the same way.
+- **Not this one** leaves out one meeting. Of a series only that date is left out. It holds when the meeting is moved, for every receptionist, until you press **Take notes after all**.
+- **Two receptionists** may have the switch on for the same calendar. The first one to plan a meeting takes it and the other stays out, or takes the one that overlaps.
+- **When the receptionist is invited too**, it is one join. Where it would join that invitation by itself, it goes as somebody invited, with its own way of taking part (`meetings.stance`); where the invitation would wait for you, it goes to take notes.
+- **More of it waits for a person.** Turning it on, one more calendar and a higher number of meetings a day (`meetings.max_joins_per_day`, 20 is proposed) are approved by a person, whoever asks. Fewer calendars, a lower number and turning it off need no approval, and what was planned for them is taken back at once.
+- **Do not use `meetings.select` `every_event` for this.** That setting joins every event of the receptionist's own calendar, also one a stranger put there.
+
+On the command line: `cardea meetings yours notes <slug> --calendars <ids> [--per-day <n>]`, with the ids from `cardea meetings yours calendars <slug>`; `--calendars none` turns it off.
 
 ### Which invitations are joined
 
@@ -113,6 +128,8 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 | join | `trusted_organiser` | The organiser's address is on `meetings.trusted_organisers` |
 | join | `unknown_organiser` | It is not, and `meetings.auto_join` is `anyone` (the default for new receptionists) |
 | hold | `unknown_organiser` | It is not, and `meetings.auto_join` is `trusted_organisers` |
+
+One of your own meetings that is joined to take notes has the reason `your_meeting` ([Take notes in my meetings](#take-notes-in-my-meetings)); the limits above apply to it too.
 
 **The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
 
@@ -935,10 +952,11 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 |---|---|---|---|---|
 | `meetings.auto_join` | `anyone` (existing receptionists keep `trusted_organisers`) | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
 | `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. |
-| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). A meeting the receptionist booked itself is always one (see below). Other events are never stored. |
+| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (only for a calendar that is the receptionist's own: it then also joins events that strangers put there; for your own meetings use [Take notes in my meetings](#take-notes-in-my-meetings)). A meeting the receptionist booked itself is always one (see below). Other events are never stored. |
 | `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation except the meetings the receptionist booked. On a shared account use the receptionist's own plus address (`account+<slug>@domain`, D69); the calendar wizard proposes it at the prompt. |
 | `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. |
 | `meetings.your_calendars` | none | not typed: chosen on the Meetings page or with `meetings.yours.choose`; shown as how many | – | [Your own calendars](#your-own-calendars) whose meetings are listed; at most 20. |
+| `meetings.notes_calendars` | none | not typed: switched on the Meetings page or with `meetings.yours.notes`; shown as how many | yes, for one more | The calendars [Take notes in my meetings](#take-notes-in-my-meetings) is on for; at most 20. |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |

@@ -85,6 +85,7 @@ import {
   meetingsYoursCalendarsOperation,
   meetingsYoursChooseOperation,
   meetingsYoursListOperation,
+  meetingsYoursNotesOperation,
   meetingsYoursSendOperation,
   meetingsYoursUnsendOperation,
 } from '../../operations/ops/meetings-yours.js';
@@ -502,6 +503,31 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(yours, meetingsYoursSendOperation, {
     name: 'send',
     arguments: [slug, { name: 'id', field: 'id', description: 'the id from cardea meetings yours list' }],
+    options: [
+      {
+        flags: '--instead',
+        field: 'instead',
+        description: 'take notes there, and not in another of your meetings at the same time',
+      },
+    ],
+  });
+  registerOperationCommand(yours, meetingsYoursNotesOperation, {
+    name: 'notes',
+    arguments: [slug],
+    options: [
+      {
+        flags: '--calendars <ids>',
+        field: 'calendars',
+        description: 'the calendars whose meetings it takes notes in, by id with commas between them, or none',
+        parse: calendarIds,
+      },
+      {
+        flags: '--per-day <n>',
+        field: 'per_day',
+        description: 'the most meetings it joins a day; left out, it stays',
+        parse: Number,
+      },
+    ],
   });
   registerOperationCommand(yours, meetingsYoursUnsendOperation, { name: 'unsend', arguments: [slug, id] });
   const followup = meetings

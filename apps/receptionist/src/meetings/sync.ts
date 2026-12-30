@@ -22,6 +22,7 @@ import {
 import type { OtherCalendarRead } from '../contracts/other-calendars.js';
 import { invitationAgenda } from './cover/agenda.js';
 import { parseInvite } from './invite/parse.js';
+import type { NotesSync } from './notes-sync.js';
 import { expectedPeople } from './people.js';
 import { decide, limitOf, type PolicyDay, type PolicyInvitation } from './policy.js';
 import type { JoinRules } from './rules.js';
@@ -105,6 +106,8 @@ export interface CalendarSyncDeps {
   added?(meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void>;
   /** The meetings the operator sent an assistant to from their own calendars (PANT-3758). */
   sent?: SentMeetings;
+  /** The operator's own meetings it takes notes in (PANT-4248). */
+  notes?: NotesSync;
   /** Says what went wrong in `added`. */
   warn?(error: unknown, message: string): void;
 }
@@ -300,6 +303,22 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const until = startedAt + SYNC_WINDOW_MS;
     const sent = await followSent(readAt, { from: readAt, to: new Date(until).toISOString() });
     if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
+    // Which of the operator's own meetings it takes notes in (PANT-4248); they are planned after the invitations.
+    const byName = new Set(
+      selectInvitations(invitations, {
+        select: 'attendee',
+        ...(invite_address === undefined ? {} : { inviteAddress: invite_address }),
+        ...(receptionist === undefined ? {} : { receptionist }),
+        ...(booked === undefined ? {} : { booked }),
+      }),
+    );
+    const notes = await deps.notes?.begin({
+      window: { from: readAt, to: new Date(until).toISOString() },
+      rules,
+      invitations: invitations.slice(0, SYNC_MAX_INVITATIONS),
+      invited: (event) => byName.has(event),
+      signal: AbortSignal.any([stopping.signal, AbortSignal.timeout(SYNC_READ_LIMIT_MS)]),
+    });
     const known = new Map(
       (await store.invitations(readAt)).map((meeting) => [keyOf(meeting.eventUid, meeting.originalStart), meeting]),
     );
@@ -314,6 +333,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
       if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
       const key = keyOf(uidOf(event), event.originalStart);
       seen.add(key);
+      if (notes?.taken.has(key) && !sent.events.has(key)) continue;
       const taken = await take(event, known.get(key), rules, booked, sent.events.has(key));
       if (taken === undefined) continue;
       known.set(key, taken.meeting);
@@ -328,6 +348,8 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
         if (seen.has(key) || Date.parse(meeting.startsAt) >= until || sent.unread.has(meeting.id)) continue;
         // Sent for after this read of the calendars began: the next one looks for it.
         if (!sent.wanted.has(meeting.id) && (await deps.sent?.has(meeting.id)) === true) continue;
+        // Only the calendars it was read from say whether one it takes notes in is gone.
+        if ((await deps.notes?.has(meeting.id)) === true) continue;
         const gone = await store.settle(meeting.id, ({ meeting: { state } }) =>
           state === 'held' || state === 'scheduled' || state === 'skipped'
             ? { to: 'cancelled', reason: 'cancelled' }
@@ -338,6 +360,11 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
         changes += 1;
         deps.publish(gone);
       }
+    }
+    for (const meeting of (await notes?.finish()) ?? []) {
+      states.set(keyOf(meeting.eventUid, meeting.originalStart), meeting.state);
+      changes += 1;
+      deps.publish(meeting);
     }
     for (const state of states.values()) counts[state] = (counts[state] ?? 0) + 1;
 

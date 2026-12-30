@@ -314,6 +314,7 @@ export const EXAMPLES: Examples = {
   'meetings.yours.list': (_input, context) => ({
     data: {
       chosen: 2,
+      notes_calendars: 1,
       unread: 0,
       problem: null,
       meetings: [26, 50].map((hours, i) => ({
@@ -322,6 +323,7 @@ export const EXAMPLES: Examples = {
         ends_at: onTheHour(context, hours + 1),
         platform: 'google_meet',
         planned: null,
+        notes: i === 0 ? 'soon' : null,
       })),
     },
     untrusted: {
@@ -335,9 +337,10 @@ export const EXAMPLES: Examples = {
     data: {
       problem: null,
       calendars: [
-        { id: 'work', shown: true, busy: true },
-        { id: 'studio', shown: true, busy: false },
+        { id: 'work', shown: true, busy: true, notes: true, can_note: true },
+        { id: 'studio', shown: true, busy: false, notes: false, can_note: true },
       ],
+      joins_per_day: 20,
     },
     untrusted: { 'calendars[0].name': text('Work', 'party'), 'calendars[1].name': text('Studio', 'party') },
   }),

@@ -231,6 +231,7 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.yours.calendars" },
   { "method": "POST", "url": "/api/v1/operations/meetings.yours.choose" },
   { "method": "POST", "url": "/api/v1/operations/meetings.yours.list" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.yours.notes" },
   { "method": "POST", "url": "/api/v1/operations/meetings.yours.send" },
   { "method": "POST", "url": "/api/v1/operations/meetings.yours.unsend" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.import" },

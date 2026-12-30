@@ -96,6 +96,8 @@ const PLAN = [
   ['meetings.yours.send', 'confirmed', 'write', true, { slug: 'studio', id: 'a'.repeat(32) }],
   ['meetings.yours.unsend', 'plain', 'write', false, ONE],
   ['meetings.yours.choose', 'conditional', 'write', true, { slug: 'studio', show: [], busy: [] }],
+  // "Take notes in my meetings" (PANT-4248): one more calendar, or more meetings a day, waits for a person.
+  ['meetings.yours.notes', 'conditional', 'write', true, { slug: 'studio', calendars: ['work@example.com'] }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
   // One meeting's research override (PANT-3342): raising it waits for a person.

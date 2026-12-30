@@ -19,6 +19,7 @@ const DEFAULTS = {
   select: 'attendee',
   joiners: [],
   your_calendars: [],
+  notes_calendars: [],
   order: ['dial_in', 'browser', 'hosted'],
   record_audio: false,
   say_title: true,

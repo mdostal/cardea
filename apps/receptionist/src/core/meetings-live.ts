@@ -55,6 +55,8 @@ import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, meetingSpeech, openJoiners } from '../meetings/joiners.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { isForNotes } from '../meetings/notes-marks.js';
+import { uncoveredText } from '../meetings/notes-told.js';
 import { organisedByAccount } from '../meetings/people.js';
 import { missingText } from '../meetings/readiness.js';
 import { readMeetingResearch } from '../meetings/research.js';
@@ -1557,8 +1559,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       await assertInstallCapacity();
       from = await openFor(slug, id);
       giveBack = await claimSeat(from.joiners);
+      // One of the operator's own meetings (PANT-4248): it only takes notes there, whatever its own stance is.
+      const notes = await isForNotes(from.store, id);
       await enter(slug, from, {
         id,
+        ...(notes ? { notes } : {}),
         source: { eventUid },
         target: { platform, ...target },
         expected: {
@@ -1689,6 +1694,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             clock,
             warn,
             ...(gate === undefined ? {} : { ready: gate.before }),
+            uncovered: async (meetings, timeZone) => {
+              await deps
+                .notify?.(slug, uncoveredText(meetings, timeZone))
+                .catch((error: unknown) => warn(error, 'the operator could not be told that nobody takes notes'));
+            },
             join(meeting, target) {
               void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
                 warn(error, 'a meeting that was not joined could not be recorded'),
