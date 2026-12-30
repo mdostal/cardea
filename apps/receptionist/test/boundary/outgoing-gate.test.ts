@@ -74,7 +74,8 @@ const ALLOWED: Record<string, string> = {
   'adapters/channel/phone-plivo/adapter.ts dial': 'the words of a call document',
   'adapters/channel/phone-twilio/twiml.ts dial': 'the words of a call document',
   'adapters/channel/phone-sip/calls.ts dial': 'puts a running call through',
-  'adapters/channel/phone-twilio/meeting.ts deliver': 'speech in a running meeting',
+  'adapters/channel/phone-meeting/legs.ts deliver': 'speech in a running meeting',
+  'adapters/channel/phone-plivo/meeting-dial.ts dial': 'the phone line of a meeting it was invited to, not a person',
   'core/desk.ts deliver': "a pasted message handed to a receptionist's own drafts",
   'desk/intake.ts deliver': "a pasted message handed to a receptionist's own drafts",
 };

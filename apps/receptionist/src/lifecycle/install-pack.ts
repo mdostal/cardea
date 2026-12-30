@@ -96,7 +96,7 @@ export const STAYS: Readonly<Record<string, string>> = {
 
 /** Install settings that describe the machine and not the install. */
 export const LOCAL_SETTING =
-  /^(?:public_base_url|public_address\..*|tunnel\..*|operator_address\..*|update\..*|storage_.*|where\..*|numbers\.held|meeting_seat_mb|max_concurrent_meetings)$/;
+  /^(?:public_base_url|public_address\..*|tunnel\..*|operator_address\..*|update\..*|storage_.*|where\..*|numbers\.held|meeting_seat_mb|phone_calls_at_once|max_concurrent_meetings)$/;
 
 const stampOf = (now: Date) => now.toISOString().replace(/[:.]/g, '-');
 

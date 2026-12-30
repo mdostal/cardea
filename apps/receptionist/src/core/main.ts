@@ -135,8 +135,9 @@ import { createOperatorAddressService, tailscaleHere } from '../operator-address
 import { settleOperatorCalls } from '../operator-call/store.js';
 import { handOver } from '../outgoing/permit.js';
 import { recoverSends } from '../outgoing/settle.js';
+import { type AccountCalls, createAccountCalls } from '../phone/account-calls.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
-import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
+import { meetingDialDoctorFindings, plivoMeetingDial } from '../phone/meeting-dial.js';
 import { storedRecorders } from '../phone/recorders.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
@@ -209,6 +210,7 @@ import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
 import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
+import { phoneCallsAtOnce } from './calls-at-once.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
@@ -854,6 +856,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
     handover: (slug) => pushing?.handover(slug),
     missed: (slug, callId) => void pushing?.notifier.notify('missed', callId, slug),
+    // The caller hears the truth and leaves a message; the operator hears why nobody's phone rang (PANT-4256).
+    noLine: (slug) =>
+      void notices
+        ?.tell(
+          slug,
+          'A caller could not be put through to you: your phone account had no call left to ring you with. A meeting joined by phone takes one too. They are asked for a message.',
+        )
+        .catch((error: unknown) => logger.warn({ err: error, receptionist: slug }, 'a full phone line was not told')),
     media,
     operatorCall: () => operatorCalls,
   });
@@ -1982,12 +1992,45 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
+  /** Per open home: the calls of all its Plivo lines, for the limit of the phone account (PANT-4256). */
+  const accountCalls = new WeakMap<HomeRuntime, AccountCalls>();
+  const callsOf = (home: HomePath, runtime: HomeRuntime): AccountCalls => {
+    const calls =
+      accountCalls.get(runtime) ?? createAccountCalls({ limit: () => phoneCallsAtOnce(home), now: Date.now });
+    accountCalls.set(runtime, calls);
+    return calls;
+  };
   const wiredPlivo = plivoDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');
     const wiring = await wirePhone(scope);
+    // The account the line's number belongs to: people are rung from the same number (PANT-4151).
+    const numbers = async () => {
+      const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
+      return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
+    };
+    const calls = callsOf(origin.home, origin.runtime);
+    const { document } = await readReceptionistFile(origin.home, scope.id as Slug, readSettings);
+    // A meeting is called from the receptionist's own number, never from one it only answers.
+    const dialsMeetings =
+      origin.line === undefined
+        ? plivoMeetingDial({
+            home: origin.home,
+            slug: scope.id as Slug,
+            runtime: origin.runtime,
+            document,
+            numbers,
+            async lineFree(lastCall) {
+              const account = await numbers();
+              return calls.lineFree(lastCall, account && (() => account.liveCalls()));
+            },
+          })
+        : undefined;
     return {
       ...wiring,
+      ...(dialsMeetings === undefined ? {} : { dialsMeetings }),
+      countCalls: calls.count,
+      noLine: () => origin.live?.noLine?.(scope.id as Slug),
       ...(origin.live?.operatorCall === undefined ? {} : { operatorCall: origin.live.operatorCall() }),
       outbound: (event) =>
         withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
@@ -1995,11 +2038,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         ),
       roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
       holdSound: async () => openHoldMusic(8000),
-      // The account the line's number belongs to: people are rung from the same number (PANT-4151).
-      async numbers() {
-        const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
-        return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
-      },
+      numbers,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;

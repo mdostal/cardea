@@ -47,6 +47,8 @@ export interface Resumed {
   /** The call its words so far are in; undefined when it was still at the door. */
   continues?: string;
   silenced?: Silenced;
+  /** A call into it was up, or had been: dialled again it takes nothing that a caller had (PANT-4256). */
+  heldCall?: boolean;
 }
 
 /**

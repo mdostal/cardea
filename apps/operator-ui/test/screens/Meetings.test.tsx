@@ -10,7 +10,7 @@ describe('J3.111 the Meetings screen', () => {
       [
         meeting('m-later', 600, { state: 'scheduled', reason: 'trusted_organiser', platform: 'teams' }),
         meeting('m-held-2', 300, { reason: 'daily_cap', platform: 'webex', way_in: 'both' }),
-        meeting('m-soon', 120, { state: 'scheduled', reason: 'operator', way_in: 'dial_in' }),
+        meeting('m-soon', 120, { state: 'scheduled', reason: 'operator', way_in: 'dial_in', can_take_last_call: true }),
         meeting('m-held-1', 25, { reason: 'unknown_organiser', platform: 'google_meet' }),
         meeting('m-in', -5, { state: 'in_meeting', joiner: 'channel.meet-browser' }),
         meeting('m-join', -1, { state: 'joining', joiner: 'channel.phone-twilio', way_in: 'dial_in' }),
@@ -84,7 +84,9 @@ describe('J3.111 the Meetings screen', () => {
         .map((button) => button.textContent);
     // A meeting coming up or under way offers the call screen too (s24-screen-shell).
     expect(buttons('m-held-1')).toEqual(['Approve', 'Decline', 'Open the meeting', 'Call screen', 'Details']);
-    expect(buttons('m-soon')).toEqual(['Decline', 'Open the meeting', 'Call screen', 'Details']);
+    // It is called by its number, so it can be given the last phone call (PANT-4256).
+    const planned = ['Decline', 'Open the meeting', 'Let it take my last phone call', 'Call screen', 'Details'];
+    expect(buttons('m-soon')).toEqual(planned);
     expect(buttons('m-in')).toEqual(['Open the meeting', 'I am in it, leave', 'Leave', 'Call screen', 'Details']);
     expect(buttons('m-missed-on')).toEqual(['Join now', 'Details']);
     expect(buttons('m-missed')).toEqual(['Details']);

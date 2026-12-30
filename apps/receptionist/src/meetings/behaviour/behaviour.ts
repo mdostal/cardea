@@ -84,6 +84,12 @@ export const ASKED_TO_END = 'asked_to_end';
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
 export const REPEAT_EVERY_MS = 15 * 60_000;
+/**
+ * By phone nobody can be seen coming in (PANT-4256): taking notes only, it says once more what it keeps, this long
+ * after it came in, when nobody was heard for the pause.
+ */
+export const LATE_NOTICE_MS = 5 * 60_000;
+export const LATE_NOTICE_PAUSE_MS = 2_500;
 /** Whoever came in so soon after the announcement began has heard most of it, or hears the next one. */
 export const REPEAT_GAP_MS = 10_000;
 /** How long nothing may be heard, while people are there, before it says it cannot hear anyone (`meetings.deaf_notice_seconds`). */
@@ -311,6 +317,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let heard = false;
   let spokenTo = false;
   let announcedAt = Number.NEGATIVE_INFINITY;
+  let cameInAt = Number.POSITIVE_INFINITY;
+  /** What it keeps was said again after somebody may have come in late. */
+  let saidLate = false;
   let somebodyCame = false;
   /** The opening was said to nobody: the first to come has not missed a word of it. */
   let openedToNobody = false;
@@ -339,6 +348,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
   const again = (): string => {
     announcedAt = clock.now();
+    saidLate ||= announcedAt >= cameInAt + LATE_NOTICE_MS;
     somebodyCame = false;
     const whole = openedToNobody && !heard && !interview;
     openedToNobody = false;
@@ -881,6 +891,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       available = way.available ?? (async () => ['leave']);
       canEndForAll = way.canEndForAll ?? (async () => false);
       announcedAt = clock.now();
+      cameInAt = clock.now();
       heardAt = clock.now();
     },
     participantJoined() {
@@ -931,7 +942,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     },
     dueAnnouncement() {
       const since = clock.now() - announcedAt;
-      const due = reportsParticipants ? somebodyCame && since >= REPEAT_GAP_MS : since >= REPEAT_EVERY_MS;
+      const due = reportsParticipants
+        ? somebodyCame && since >= REPEAT_GAP_MS
+        : stance() === 'notes'
+          ? !saidLate && since >= LATE_NOTICE_MS && clock.now() - heardAt >= LATE_NOTICE_PAUSE_MS
+          : since >= REPEAT_EVERY_MS;
       if (!due) return undefined;
       // The first to come hears the opening itself, not a welcome to a group before it.
       const first = openedToNobody && !heard;

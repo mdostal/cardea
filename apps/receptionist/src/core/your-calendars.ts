@@ -26,10 +26,12 @@ import {
   type NotesAnswer,
   type NotesState,
   notesAnswer,
+  phoneKeyOf,
   yesOf,
 } from '../meetings/notes-for.js';
 import { isForNotes, markNotes, markPassedOver, notesMarks } from '../meetings/notes-marks.js';
 import { CLAIMS_KEPT, claimsOf, dropNotes, notesLimit } from '../meetings/notes-sync.js';
+import type { WayIn } from '../meetings/policy.js';
 import { type JoinRules, joinRulesOf } from '../meetings/rules.js';
 import { clearWithdrawn, isWithdrawn, markSent, markWithdrawn } from '../meetings/sent-for.js';
 import { createMeetingStore, type MeetingStore, type StoredMeeting } from '../meetings/store.js';
@@ -47,6 +49,7 @@ import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
 import type { HomeRuntime } from './adapters.js';
+import { callsAtOnceOf } from './calls-at-once.js';
 import { withJoinerCheck } from './meetings.js';
 import { assertJoinable, auditMeeting, LIMIT_TEXT, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
 
@@ -257,14 +260,17 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       for (const { event, series } of answer.value.events) {
         if (event.status === 'cancelled' || Date.parse(event.end) <= from) continue;
         const { target, platform } = occurrenceOf(event, rules).occurrence;
-        if (target.link === undefined) continue;
+        const link = target.link ?? (rules.notesByPhone ? phoneKeyOf(target.dialIn) : undefined);
+        if (link === undefined) continue;
+        const byPhone = rules.notesByPhone && target.dialIn !== undefined && platform !== 'google_meet';
         const key = keyOf(uidOf(event), event.originalStart);
         copies.push({
           id: idOf(key),
           key,
           calendar: chosen[index] as string,
           event,
-          link: target.link,
+          link,
+          ...(byPhone ? { byPhone } : {}),
           platform,
           series,
           dialIn: target.dialIn !== undefined,
@@ -308,8 +314,18 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     return blocked;
   };
 
-  const blockedBy = (copy: Copy, document: Parameters<typeof joinRulesOf>[0], blocked: Map<MeetingPlatform, string>) =>
-    copy.dialIn && usableWays(document, deps.kinds).dialIn ? null : (blocked.get(copy.platform) ?? null);
+  const blockedBy = (
+    copy: Copy,
+    document: Parameters<typeof joinRulesOf>[0],
+    blocked: Map<MeetingPlatform, string>,
+  ): string | null => {
+    const ways = usableWays(document, deps.kinds);
+    if (copy.dialIn && ways.dialIn) return null;
+    const why = blocked.get(copy.platform);
+    if (why === undefined) return null;
+    // Its number is a way in that is only waiting for the operator's yes (PANT-4256).
+    return copy.dialIn && ways.dialInOff === true ? `The assistant cannot be sent: ${LIMIT_TEXT.dial_in_off}` : why;
+  };
 
   /** What may already be planned: invitations of the window, and the last meetings joined by hand. */
   const planned = async (meetings: MeetingStore, from: string): Promise<StoredMeeting[]> => {
@@ -405,7 +421,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
   const makeRoom = async (
     tx: Store,
     meetings: MeetingStore,
-    wanted: { id?: string; startsAt: string; endsAt: string; wayIn: 'usable' | 'no_way_in' | 'number_not_allowed' },
+    wanted: { id?: string; startsAt: string; endsAt: string; wayIn: WayIn },
     rules: JoinRules,
   ): Promise<void> => {
     const [startsAt, endsAt] = [Date.parse(wanted.startsAt), Date.parse(wanted.endsAt)];
@@ -526,7 +542,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
         const { your_calendars: shown, notes_calendars: noted } = meetingsOf(document);
         const { group, blocked } = await find(home, slug, id, document, [...new Set([...shown, ...noted])]);
         return withReceptionistFile(home, slug, async (store) => {
-          const rules = joinRulesOf(document, deps.kinds);
+          const rules = joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
           const sent = await store.transaction(async (tx) => {
             const meetings = createMeetingStore(tx, now);
             const known = await storedFor(meetings, group, await planned(meetings, new Date(now()).toISOString()));
@@ -554,9 +570,11 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               const way = { platform: occurrence.platform, ...occurrence.target };
               const times = { startsAt: Date.parse(occurrence.startsAt), endsAt: Date.parse(occurrence.endsAt) };
               assertJoinable({ ...times, way }, document, ways, day, now());
+              // It waits until the operator lets it take the last call of the phone account (PANT-4256).
+              if (rules.takesLastCall(way)) return { act: 'hold', reason: 'no_line_free' };
               return { act: 'join', reason: 'operator' };
             });
-            if (put.state !== 'scheduled') {
+            if (put.state !== 'scheduled' && put.state !== 'held') {
               throw new MeetingRefusal('The meeting cannot be joined: it is over, or it started too long ago.');
             }
             await markSent(tx, put.id, copy.calendar, now());
@@ -581,7 +599,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
           throw new MeetingRefusal(NOT_FOR_NOTES[answer === 'yes' ? 'unknown' : answer]);
         }
         if (blocked !== null) throw new MeetingRefusal(blocked);
-        const rules = joinRulesOf(document, deps.kinds);
+        const rules = joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
         return withFileAndClaims(home, slug, async (store, claims) => {
           const taken = await store.transaction(async (tx) => {
             const meetings = createMeetingStore(tx, now);
@@ -601,10 +619,13 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
             if (mine.id !== undefined) await markNotes(tx, mine.id, mark, now());
             const put = await meetings.put(
               occurrence,
-              () => ({ act: 'join', reason: 'operator' }),
+              () =>
+                rules.takesLastCall(occurrence.target)
+                  ? { act: 'hold', reason: 'no_line_free' }
+                  : { act: 'join', reason: 'operator' },
               (inner, added) => markNotes(inner, added, mark, now()),
             );
-            if (put.state !== 'scheduled') {
+            if (put.state !== 'scheduled' && put.state !== 'held') {
               throw new MeetingRefusal('The meeting cannot be joined: it is over, or it started too long ago.');
             }
             await auditMeeting(tx, store.receptionistId, 'send', put.id, by);
@@ -632,7 +653,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
       const { notes_calendars: before } = meetingsOf(document);
       const added = calendars.filter((id) => !before.includes(id));
       if (added.length > 0) {
-        if (!usableWays(document, deps.kinds).link) {
+        if (!usableWays(document, deps.kinds).link && !joinRulesOf(document, deps.kinds).notesByPhone) {
           return {
             ok: false,
             reason:

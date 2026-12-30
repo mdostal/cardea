@@ -54,6 +54,8 @@ export interface LiveSide {
   handover?(slug: Slug): HandoverPush | undefined;
   /** A phone call stored as missed outside a conversation (PANT-3654): sends its `missed` push, `{kind, id}`. */
   missed?(slug: Slug, callId: string): void;
+  /** A caller could not be put through: the phone account had no call left. */
+  noLine?(slug: Slug): void;
   /** The calls Cardea places to the operator (PANT-3665); their answers arrive on the phone channel's routes. */
   operatorCall?(): OperatorCallPort;
   /** The live pictures of this process's conversations, in memory (s20-camera-mirror). */
@@ -65,7 +67,7 @@ export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recor
 export function createLiveSide(
   deps: Pick<
     LiveSide,
-    'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'missed' | 'media' | 'operatorCall'
+    'bus' | 'journal' | 'pairing' | 'bookingRequested' | 'handover' | 'missed' | 'noLine' | 'media' | 'operatorCall'
   >,
 ): LiveSide & {
   readonly services: LiveServices;
