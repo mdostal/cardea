@@ -23,7 +23,7 @@ async function meeting({
   const joiner: ScriptedJoiner = scriptedJoiner();
   const rig = meetingRig(
     [{ id: joiner.id, joiner }],
-    rejoinSeconds === undefined ? { maxMinutes } : { maxMinutes, rejoinSeconds },
+    rejoinSeconds === undefined ? { maxMinutes: () => maxMinutes } : { maxMinutes: () => maxMinutes, rejoinSeconds },
   );
   const run = rig.runner.start({
     meetingId: MEETING_ID,

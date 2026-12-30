@@ -133,8 +133,8 @@ describe('PANT-2804 a meeting the receptionist cannot hear', () => {
 
     push(services, [meetingState('m-1', 'hearing_lost', { reason: 'speech_not_captioned' })]);
     const banner = within(bar()).getByRole('alert');
-    expect(banner.textContent).toBe(
-      'Cannot hear the meeting: somebody is speaking but none of their words reach it. Open the meeting to check its captions and sound.',
+    expect(banner.textContent).toMatch(
+      /^Cannot hear the meeting since .*\d\d.*: somebody is speaking but none of their words reach it\. Nothing is being written down\. Take notes yourself, or open the meeting to check its captions and sound\.$/,
     );
     // The state stays what it was: the banner is told on top of it.
     expect(bar().dataset.state).toBe('in_meeting');

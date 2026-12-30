@@ -188,8 +188,16 @@ export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
   'Shall I ask the team to get back to you?',
 ];
 
-/** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
-export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
+/** Said once each time by whoever runs a meeting and hears nobody, before it leaves and comes back (PANT-4301). */
+export const MEETING_AUDIO_REJOIN_LINE = "My audio isn't working. Let me rejoin.";
+
+/** Its first words back in a meeting it runs. Everybody there was told before that it takes notes. */
+export const meetingBackLine = (): string => 'I am back. Please go on from where we were.';
+
+export const MEETING_AUDIO_GAVE_UP_START = 'I still cannot hear anyone, so I cannot go on.';
+/** It ran the meeting and hears nobody after coming back twice: its last words. */
+export const meetingGaveUpLine = (answersFor: string): string =>
+  `${MEETING_AUDIO_GAVE_UP_START} ${answersFor} will follow up with you. Goodbye.`;
 
 /**
  * The answer to a goodbye (PANT-3314): a short thanks and goodbye, by name where one was given. It promises
@@ -271,14 +279,6 @@ export function roomPictureAllowedLine(name: string, answersFor: string): string
 /** Said when the operator could not be reached: the meeting can still leave a message. */
 export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
-}
-
-/**
- * Said once a meeting, when nothing anybody says reaches the receptionist (PANT-2804): the room knows it
- * cannot hear them, and that the operator is told.
- */
-export function meetingCannotHearLine(answersFor: string): string {
-  return `Sorry, I cannot hear anyone in this meeting right now. I am letting ${answersFor} know.`;
 }
 
 /** Said before leaving, where the receptionist can still speak. */

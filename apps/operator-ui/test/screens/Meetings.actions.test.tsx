@@ -73,6 +73,24 @@ describe('J3.113 deciding about a held meeting', () => {
     expect(server.lastCall).toEqual(['m-1']);
   });
 
+  it('has the choice how it is in the meeting beside the button for the last call, and each does its own (PANT-4301)', async () => {
+    const server = meetingsServer([
+      meeting('m-1', 30, { state: 'scheduled', reason: null, way_in: 'dial_in', can_take_last_call: true }),
+    ]);
+    await renderMeetings(server);
+    const pick = await within(card('m-1')).findByRole('combobox', { name: 'In this meeting' });
+    await userEvent.selectOptions(pick, 'Listen only');
+    await within(card('m-1')).findByRole('checkbox', { name: 'Answers when spoken to by name' });
+    expect(server.lastCall).toEqual([]);
+    await userEvent.click(pressed('m-1', 'Let it take my last phone call'));
+    await answer('Let this meeting take your last phone call?', 'Allow it');
+    await waitFor(() => expect(server.lastCall).toEqual(['m-1']));
+    expect(server.stances['m-1']).toMatchObject({ stance: 'notes' });
+    expect((within(card('m-1')).getByRole('combobox', { name: 'In this meeting' }) as HTMLSelectElement).value).toBe(
+      'notes',
+    );
+  });
+
   it('approving one that waits for the last call says what callers get, and allows exactly that', async () => {
     const server = meetingsServer([meeting('m-1', 30, { reason: 'no_line_free', way_in: 'dial_in' })]);
     await renderMeetings(server);

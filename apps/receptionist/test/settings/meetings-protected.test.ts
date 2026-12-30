@@ -32,6 +32,7 @@ const DEFAULTS = {
   hearing: 'captions',
   listen: 'conversation',
   stance: 'auto',
+  answer_to_name: true,
   dial_in: { notes: false, allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,

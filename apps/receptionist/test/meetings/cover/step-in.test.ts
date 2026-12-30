@@ -188,6 +188,21 @@ describe('s19-step-in: it hosts as the role', () => {
     expect(room.behaviour.stepIn()).toEqual([]);
   });
 
+  it('told to only listen it does not step in, and does not carry on after a hand-back (PANT-4301)', async () => {
+    const room = await covering();
+    room.behaviour.choose({ stance: 'notes', answersToName: true });
+    expect(room.behaviour.stepIn()).toEqual([]);
+    expect(room.behaviour.stance()).toBe('notes');
+
+    const back = await covering();
+    await back.stepIn();
+    back.behaviour.handBack();
+    back.behaviour.handedBackSaid();
+    back.behaviour.choose({ stance: 'notes', answersToName: true });
+    expect(back.behaviour.carryOn()).toBe(false);
+    expect(back.behaviour.covering()).toBe(false);
+  });
+
   it('S19.33: a third guest in a meeting somebody else organises keeps it host while it covers', async () => {
     for (const stance of ['meeting', 'auto'] as const) {
       const room = await covering({ stance, organises: false });

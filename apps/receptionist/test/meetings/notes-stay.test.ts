@@ -12,7 +12,10 @@ import { MINUTE } from './store-rig.js';
 /** A meeting planned for half an hour, that the receptionist has just come into. */
 async function meeting(onlyNotes: boolean, maxMinutes = 240) {
   const joiner = scriptedJoiner();
-  const rig = meetingRig([{ id: joiner.id, joiner }], { maxMinutes, ...(onlyNotes ? { onlyNotes } : {}) });
+  const rig = meetingRig([{ id: joiner.id, joiner }], {
+    maxMinutes: () => maxMinutes,
+    ...(onlyNotes ? { onlyNotes: () => true } : {}),
+  });
   const run = rig.runner.start({
     meetingId: MEETING_ID,
     source: { eventUid: 'event-0001' },

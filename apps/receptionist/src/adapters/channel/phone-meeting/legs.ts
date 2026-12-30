@@ -90,7 +90,9 @@ export interface Door {
   /** Says a name to a bridge that asks for one. */
   say(line: string): void;
   /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
-  whole(say: () => void): Promise<boolean>;
+  whole(say: () => void, stands?: () => boolean): Promise<boolean>;
+  /** Stops the reply being said and those that wait. A line said whole is still heard. */
+  cut(): void;
 }
 
 export interface LegTableDeps {
@@ -183,6 +185,8 @@ export interface Leg {
   broke: boolean;
   /** The opening line was heard to its end. */
   announced: Promise<boolean>;
+  /** A line the meeting gave it is being handed to the session. */
+  given: boolean;
   heard(whole: boolean): void;
   onCall?: (callId: string) => void;
   /** The answer that put the leg in its phase, for a repeated delivery of the same step. */
@@ -423,7 +427,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
   };
 
   /** The relay as the speech runtime gets it: what the bridge itself says never reaches it. */
-  const guestSocket = (leg: Leg, relay: Relay): RelaySocket => ({
+  const guestSocket = (leg: Leg, relay: Relay, mayBeHeard: () => boolean): RelaySocket => ({
     onMessage(cb) {
       relay.deliver = (text) => {
         const decoded = decodeInbound(text);
@@ -442,7 +446,10 @@ export function createLegTable(deps: LegTableDeps): LegTable {
       cb(relay.setupText);
     },
     onClose: (cb) => relay.socket.onClose(cb),
-    send: (text) => relay.socket.send(text),
+    // The session says its replies, its wait lines and its goodbye by itself: only listening, none of them is heard.
+    send(text) {
+      if (leg.given || JSON.parse(text).type !== 'text' || mayBeHeard()) relay.socket.send(text);
+    },
     close: (code) => relay.socket.close(code),
     isOpen: () => relay.socket.isOpen(),
   });
@@ -471,18 +478,29 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     }
   };
 
+  /** Runs `say`, whose line was given to this way in by the meeting, which knows whether it may be heard. */
+  const giving = <T>(leg: Leg, say: () => T): T => {
+    leg.given = true;
+    try {
+      return say();
+    } finally {
+      leg.given = false;
+    }
+  };
+
   /** Says a line now; the last one ends the session, and the carrier then says it and asks what is next. */
-  const sayLine = async (leg: Leg, text: string, last: boolean): Promise<void> => {
+  const sayLine = async (leg: Leg, text: string, last: boolean, stands?: () => boolean): Promise<void> => {
     const { sessionId } = leg;
     if (leg.phase !== 'talking' || sessionId === undefined) throw new Error('nobody in the meeting can hear this now');
     if (!last) {
       const session = runtime.session(sessionId);
       if (session === undefined) throw new Error('the call to the meeting is over');
-      if (leg.door === undefined) session.speak(text);
-      else void leg.door.whole(() => session.speak(text));
+      const say = () => giving(leg, () => session.speak(text));
+      if (leg.door === undefined) say();
+      else void leg.door.whole(say, stands);
       return;
     }
-    await runtime.terminate(sessionId, 'meeting_left', { speak: text });
+    await giving(leg, () => runtime.terminate(sessionId, 'meeting_left', { speak: text }));
   };
 
   const attach = async (leg: Leg, conversation: LiveConversation, contact: ContactRef): Promise<void> => {
@@ -491,7 +509,10 @@ export function createLegTable(deps: LegTableDeps): LegTable {
       throw new Error('the call to the meeting is over');
     }
     const { sessionId, openingLine } = conversation;
-    runtime.bindSocket(sessionId, guestSocket(leg, relay));
+    runtime.bindSocket(
+      sessionId,
+      guestSocket(leg, relay, () => conversation.mayBeHeard?.() ?? true),
+    );
     await runtime.attach({
       sessionId,
       contact,
@@ -508,8 +529,9 @@ export function createLegTable(deps: LegTableDeps): LegTable {
     void session.done.then((end) => sessionEnded(leg, end));
     if (openingLine === undefined || openingLine === '') return leg.heard(true);
     // Nobody talks over the line that says who this is and what it keeps, where the line can be held.
-    if (leg.door === undefined) session.speak(openingLine);
-    else void leg.door.whole(() => session.speak(openingLine)).then(leg.heard);
+    const open = () => giving(leg, () => session.speak(openingLine));
+    if (leg.door === undefined) open();
+    else void leg.door.whole(open).then(leg.heard);
   };
 
   const bringIn = (leg: Leg, targetId: string): Promise<MeetingForward> => {
@@ -540,9 +562,9 @@ export function createLegTable(deps: LegTableDeps): LegTable {
         if (leg.signal !== undefined) cb(leg.signal);
       },
       attach: (conversation, contact) => attach(leg, conversation, contact),
-      speak: (text, opts) => sayLine(leg, text, opts?.last === true),
+      speak: (text, opts) => sayLine(leg, text, opts?.last === true, opts?.stands),
       ...(deps.forwards ? { forward: (targetId: string) => bringIn(leg, targetId) } : {}),
-      ...(leg.door === undefined ? {} : { announced: () => leg.announced }),
+      ...(leg.door === undefined ? {} : { announced: () => leg.announced, interrupt: () => leg.door?.cut() }),
       close: () => finish(leg, { hangUp: true }),
     };
   }
@@ -602,6 +624,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
         unmuted: false,
         toldOver: false,
         broke: false,
+        given: false,
         announced,
         heard,
         ...(req.onCall === undefined ? {} : { onCall: req.onCall }),

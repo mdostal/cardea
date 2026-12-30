@@ -36,7 +36,7 @@ import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import { type Continued, continueCall } from './continue-call.js';
 import { callerDetails, conversationPage, countConversations, findRecord, listCallers } from './conversations.js';
 import { findSaid } from './find.js';
-import { type GapWhy, listGaps, openGap } from './gaps.js';
+import { type GapWhy, listGaps, openGap, stillUnheard, type Unheard, writeUnheard } from './gaps.js';
 import { readCallTimes, readFigures, readFirstAt } from './insights.js';
 import type { CallScore } from './judge.js';
 import type { MissedKind } from './missed.js';
@@ -91,6 +91,8 @@ export interface CallFacts {
     continues?: string;
     /** Why Cardea was out of the meeting from here on, when it left as `lost`; a dropped connection by default. */
     gap?: GapWhy;
+    /** The stretches in which it was there and heard nobody (PANT-4301); one still open covers the time after it left. */
+    unheard?: readonly Unheard[];
   };
   /**
    * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
@@ -300,8 +302,11 @@ export async function recordCall(
           use.saidAt ?? null,
         ]);
       }
-      if (facts.meeting.leaveReason === 'lost') {
-        const outAfter = Date.parse(call.endedAt) - Date.parse(facts.startedAt || call.endedAt);
+      const unheard = facts.meeting.unheard ?? [];
+      const began = Date.parse(facts.startedAt || call.endedAt);
+      await writeUnheard(tx, call.callId, began, unheard);
+      if (facts.meeting.leaveReason === 'lost' && !stillUnheard(unheard)) {
+        const outAfter = Date.parse(call.endedAt) - began;
         await openGap(tx, call.callId, outAfter, facts.meeting.gap ?? 'connection');
       }
     }

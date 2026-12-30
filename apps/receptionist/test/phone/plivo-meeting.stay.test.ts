@@ -21,7 +21,12 @@ async function inMeeting(opts: PlivoRigOptions & { minutes?: number; audio?: boo
   const announced: string[] = [];
   const rig = plivoRig({
     ...opts,
-    runner: { onlyNotes: true, maxMinutes: MAX_MINUTES, onAnnounced: (id) => void announced.push(id), ...opts.runner },
+    runner: {
+      onlyNotes: () => true,
+      maxMinutes: () => MAX_MINUTES,
+      onAnnounced: (id) => void announced.push(id),
+      ...opts.runner,
+    },
     behaviour: (clock) =>
       createMeetingBehaviour({
         names: NAMES,

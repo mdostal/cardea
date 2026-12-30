@@ -264,7 +264,7 @@ export function createPlivoMeetings(deps: PlivoMeetingsDeps): PlivoMeetings {
         relay,
         JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }),
         (cb) => relay.onMessage(cb),
-        { press: bridge.press, say: bridge.say, whole: bridge.sayWhole },
+        { press: bridge.press, say: bridge.say, whole: bridge.sayWhole, cut: bridge.cut },
       );
       socket.onMessage(bridge.frame);
       return true;

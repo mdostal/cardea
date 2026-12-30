@@ -52,6 +52,9 @@ const PLAN = [
   // Cover for me, ask first (s19-ask-first): the operator's answer, and late or wait ahead of time.
   ['meetings.cover.reply', 'plain', 'write', true, { ...ONE, answer: 'start_now' }],
   ['meetings.cover.say', 'plain', 'write', true, { ...ONE, say: 'late' }],
+  // Listen only, take part or run the meeting (PANT-4301): what lets it speak more waits for a person.
+  ['meetings.stance', 'conditional', 'write', true, { ...ONE, stance: 'host' }],
+  ['meetings.stance.status', 'read', 'read', true, ONE],
   // The internal assistant sitting in (s18-sit-in): switching it on is confirmed, off is not.
   ['meetings.companion', 'confirmed', 'write', true, { ...ONE, companion: 'on' }],
   ['meetings.companion.status', 'read', 'read', true, ONE],
@@ -145,6 +148,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.test_calls',
         'meetings.chat.list',
         'meetings.cover.status',
+        'meetings.stance.status',
         'meetings.companion.status',
         'meetings.companion.slack.status',
         'meetings.capture.status',

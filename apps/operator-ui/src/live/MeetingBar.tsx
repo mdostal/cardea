@@ -73,9 +73,11 @@ function useMaxMinutes(slug: string, wanted: boolean): number | null {
 }
 
 /** The banner while it cannot hear the meeting: what is wrong, and what the operator can do. */
-function deafText(cause: string): string {
+function deafText(cause: string, at: string | undefined): string {
   const why = reasonText('hearing_lost', cause);
-  return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
+  const since =
+    at === undefined ? '' : ` since ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `${stateText('hearing_lost')}${since}${why ? `: ${why}` : ''}. Nothing is being written down. Take notes yourself, or open the meeting to check its captions and sound.`;
 }
 
 /** The banner once the assistant sitting in stopped listening: why, and that it stays stopped. */
@@ -265,7 +267,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>
-            {deafText(meeting.deaf)}
+            {deafText(meeting.deaf, meeting.deafAt)}
           </StatusLine>
         </div>
       ) : null}

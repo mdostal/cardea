@@ -42,6 +42,7 @@ import type { BookingSession } from '../booking/session.js';
 import { BOOKED } from '../calls/finish.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
+import { withoutNoNumber } from '../calls/message.js';
 import { lastConversationText, type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import type { MessageAfterForward, TriedAssistant } from '../contracts/channel.js';
 import {
@@ -81,6 +82,7 @@ import {
   tieHold,
   withoutInventedTies,
 } from '../screening/invented-ties.js';
+import { isOwnName, ownNames } from '../screening/own-names.js';
 import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
@@ -96,6 +98,7 @@ import {
   talkState,
   withoutOffers,
 } from '../screening/talk-first.js';
+import { SOMEBODY } from '../store/answers-for.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -339,6 +342,9 @@ const partyText = (turn: Turn): string =>
 
 /** The one more ask for a way back, when a message holds none (PANT-3423). */
 const ASK_FOR_CONTACT = 'Before I pass this on, what is the best number or email to reach you on?';
+/** The same when the call came with a number: it is offered, not read out (D157), and stands when they name no other. */
+const OFFER_THEIR_NUMBER =
+  'Before I pass this on, is the number you are calling from the best one to reach you on, or is there a better one?';
 
 /** Whether the receptionist's last line asked how the caller can be reached ("how can they reach you?"). */
 function askedHowToReach(history: readonly { role: string; text: string }[]): boolean {
@@ -403,6 +409,8 @@ export function leftBehindBy(input: {
   confirmed?: boolean;
   /** Absent: not over yet. */
   how?: EndHow;
+  /** The number the call came from, which will stand in the message when they gave none. */
+  from?: string | null | undefined;
 }): MessageAfterForward | undefined {
   const { said, facts, how, kept = said } = input;
   const stopped = kept.length < said.length;
@@ -411,7 +419,9 @@ export function leftBehindBy(input: {
   if (!saidSomething(said)) return message;
   const { name, company, reason } = callerStated(facts);
   const words = wordsOf(kept);
-  const noted = message?.note ?? '';
+  const phone = contactGiven(kept).phone ?? facts.phone;
+  const numbered = phone !== undefined || typeof input.from === 'string';
+  const noted = numbered ? withoutNoNumber(message?.note ?? '') : (message?.note ?? '');
   const parts = [
     noted,
     input.confirmed || noted.includes(UNCONFIRMED_NOTE) ? '' : UNCONFIRMED_NOTE,
@@ -419,7 +429,6 @@ export function leftBehindBy(input: {
     words === '' ? '' : `${howItEnded(how)}: ${words.length > WORDS_MAX ? `…${words.slice(1 - WORDS_MAX)}` : words}`,
     stopped ? NOT_KEPT_NOTE : '',
   ];
-  const phone = contactGiven(kept).phone ?? facts.phone;
   return {
     ...(name === undefined ? {} : { callerName: short(name) }),
     ...(reason === undefined ? {} : { reason: short(reason) }),
@@ -1077,7 +1086,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ],
             // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
             acceptFact: (key, value, said) =>
-              isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
+              isStated(value, said) &&
+              answersQuestion(kinds.get(key) ?? 'other', value) &&
+              !(kinds.get(key) === 'company' && isOwnName(value, ownNames(effective.assistantName))),
             // A turn the model did not answer still keeps the contact detail the caller gave in it (PANT-3706).
             // The answer to the name question is the name, whatever the model made of it (PANT-4142).
             heardFacts: (party, state) => {
@@ -1114,7 +1125,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 ...state.history.filter((line) => line.role === 'party').map((line) => line.text),
               ])
                 ? undefined
-                : ASK_FOR_CONTACT),
+                : typeof callingFrom === 'string'
+                  ? OFFER_THEIR_NUMBER
+                  : ASK_FOR_CONTACT),
             // Somebody who says goodbye, or hangs up, is asked nothing more, and what they left is a message (PANT-4295).
             ...(endsOnGoodbye
               ? {
@@ -1182,7 +1195,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
           ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
           finish: {
-            summary: { llm: summaryLlm },
+            summary: {
+              llm: summaryLlm,
+              ourNames: [
+                ...ownNames(effective.assistantName),
+                ...(effective.receptionistName === SOMEBODY ? [] : [effective.receptionistName]),
+              ],
+            },
             completeMessage: (message) => (own === undefined ? message : own.complete(message)),
             heldByOperator: (held) => {
               saidToOperator = held ? undefined : partySaid.length;
@@ -1199,6 +1218,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                           facts: factsKept({ ...contactBefore, ...stated, ...facts }),
                           confirmed: message !== undefined && !leftWithoutAsk,
                           how,
+                          from: callingFrom,
                         }),
                   withWayBack: wayBackFrom(callingFrom, () => keptFrom(0)),
                   noAlert: () => sellers?.pitch === true,

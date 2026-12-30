@@ -46,6 +46,10 @@ import {
   meetingsFallbackReportOperation,
   meetingsFallbackStatusOperation,
 } from '../../../receptionist/src/operations/ops/meetings-fallback.ts';
+import {
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-stance.ts';
 import { meetingsSyncOperation } from '../../../receptionist/src/operations/ops/meetings-sync.ts';
 import {
   meetingsYoursCalendarsOperation,
@@ -57,7 +61,7 @@ import {
 } from '../../../receptionist/src/operations/ops/meetings-yours.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
-import type { CalendarsProblem, MeetingRow, Untrusted, YourMeetingRow } from '../../src/api/operations';
+import type { CalendarsProblem, MeetingRow, StanceView, Untrusted, YourMeetingRow } from '../../src/api/operations';
 import { createMemorySession } from '../../src/api/session';
 import type { Ran } from './takeover';
 
@@ -91,6 +95,8 @@ export const MEETING_OPERATIONS = {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
   meetingsCompanionOperation,
   meetingsCompanionStatusOperation,
   meetingsCompanionReplyOperation,
@@ -214,6 +220,8 @@ export interface MeetingsServer {
   fallbacks: Record<string, FakeFallback>;
   /** The role's `meetings.cover` settings (s19). */
   cover: { mode: 'notes' | 'cover'; after_minutes: number; operator_names: string[] };
+  /** How it is in each meeting or calendar that has a choice of its own (PANT-4301); the receptionist decides. */
+  stances: Record<string, StanceView>;
   /** Each meeting's own cover, by meeting id. */
   covers: Record<string, MeetingCoverOverride>;
   /** Each meeting's own companion switch (s18-sit-in), by meeting id; off by default. */
@@ -483,6 +491,25 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         server.covers[at] = next;
         return { data: { cover: { id: at, ...effectiveCover(server.cover, next) }, changed: true }, untrusted: {} };
       }
+      case 'meetings.stance':
+      case 'meetings.stance.status': {
+        const at = String(input.id ?? input.calendar ?? '');
+        const usual: StanceView = {
+          stance: 'auto',
+          stance_from: 'receptionist',
+          answer_to_name: true,
+          answer_to_name_from: 'receptionist',
+        };
+        const now = { ...(server.stances[at] ?? usual) };
+        const from = input.id === undefined ? 'calendar' : 'meeting';
+        if (input.stance === 'unset') Object.assign(now, usual);
+        else if (input.stance !== undefined) Object.assign(now, { stance: input.stance, stance_from: from });
+        if (input.answer_to_name !== undefined)
+          Object.assign(now, { answer_to_name: input.answer_to_name === 'on', answer_to_name_from: from });
+        const changed = name === 'meetings.stance';
+        if (changed) server.stances[at] = now;
+        return { data: { meeting: now, ...(changed ? { changed } : {}) }, untrusted: {} };
+      }
       case 'meetings.cover.status': {
         const at = String(input.id);
         return { data: { cover: { id: at, ...effectiveCover(server.cover, server.covers[at] ?? {}) } }, untrusted: {} };
@@ -613,6 +640,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     captures: {},
     fallbacks: {},
     cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
+    stances: {},
     covers: {},
     companions: {},
     assistant: null,
@@ -692,6 +720,7 @@ export const actions = (server: MeetingsServer): Ran[] =>
         'meetings.capture.status',
         'meetings.fallback.status',
         'meetings.cover.status',
+        'meetings.stance.status',
         'meetings.companion.status',
         'meetings.yours.list',
         'meetings.yours.calendars',

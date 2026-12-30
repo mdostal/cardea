@@ -17,6 +17,7 @@ import {
   isCoverOn,
   isHumanReviewOff,
   isKeepPeriod,
+  isQuieter,
   isRepliesHoldOff,
   type ProtectedBlock,
   protectedBlockOf,
@@ -326,6 +327,10 @@ const protectedChange = (key: string): string | undefined => {
   return block === undefined ? undefined : PROTECTED[block];
 };
 
+/** Whether a person has to say yes to this value of a protected key. */
+const asksAPerson = (key: string, value: string): boolean =>
+  protectedChange(key) !== undefined && !isQuieter(key, value);
+
 /** What a connection does in each mode, for the person asked to approve a move to it (PANT-2940). */
 const AUTONOMY_WHAT: Readonly<Record<Autonomy, string>> = {
   observe_only: 'only observe its mail: no drafts and no sends',
@@ -409,14 +414,14 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   // Synchronous for every key but `autonomy.<connection>`, which reads the stored mode.
   approvalRequiredWhen: ({ slug, key, value }, check) =>
     RAISES[key]?.value === value ||
-    protectedChange(key) !== undefined ||
+    asksAPerson(key, value) ||
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value) ||
     isHumanReviewOff(key, value) ||
     isCoverOn(key, value) ||
     (autonomyConnectionOf(key) === undefined ? false : autonomyRaised(slug, key, value, check)),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.{allowed,notes,allowed_countries},order,max_minutes,max_joins_per_day,stance,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
+    'response_rules.may_respond=true | level=responding | contacts_sink.auto_send=true | recording.* | safety.* | notices.* | replies.hold=off | human_review.{reply,new_message}=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.{allowed,notes,allowed_countries},order,max_minutes,max_joins_per_day,say_title,when_not_ready,few_entries_ok,room_picture} | meetings.stance=<all but notes> | meetings.answer_to_name=true | meetings.cover.mode=cover | handover.{through,ring_seconds,unanswered} | sellers.* | speech.pronunciations.* | chattiness | persona.* | improve.{auto.*,bar,budget_cents} | research.* | autonomy.<connection>=<a more autonomous mode>',
   approvalSummary: byName(setText),
   // The new value in the person's own view only: an API or MCP answer never repeats it.
   approvalDetails: ({ value }) => [
@@ -429,14 +434,14 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
-      protectedChange(key) !== undefined ||
+      asksAPerson(key, value) ||
       mayShorten(key, value) ||
       isRepliesHoldOff(key, value) ||
       isCoverOn(key, value) ||
       autonomyAsksAPerson(key, value),
     describe: setText,
     scriptable: ({ key, value }) =>
-      protectedChange(key) === undefined &&
+      !asksAPerson(key, value) &&
       !isRepliesHoldOff(key, value) &&
       !isCoverOn(key, value) &&
       !autonomyAsksAPerson(key, value) &&
