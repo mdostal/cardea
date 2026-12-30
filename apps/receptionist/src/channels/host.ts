@@ -30,6 +30,7 @@ import {
   type QuietLines,
   type RealtimeCostMapping,
   type ScriptedLines,
+  saysGoodbye,
   type ThoughtEvent,
   type Turn,
 } from '@cardea/conversation';
@@ -73,7 +74,7 @@ import { withoutInventedTies } from '../screening/invented-ties.js';
 import { ownNumber, pointsAtOwnNumber } from '../screening/own-number.js';
 import { type PartnerTurnState, partnerTurn } from '../screening/partner-turn.js';
 import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
-import { leftSomething } from '../screening/something-left.js';
+import { leftMessage, leftSomething } from '../screening/something-left.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
@@ -354,8 +355,19 @@ function messageLeftBy(
       : { ...action.message, callbackNumber: stated.phone };
   }
   if (action !== undefined || mode !== 'message_only') return undefined;
-  const words = said.join(' ').replace(/\s+/g, ' ').trim();
+  const words = wordsOf(said);
   if (!reachable([words]) && words.split(' ').length < WORDS_IN_A_MESSAGE) return undefined;
+  return messageFrom(stated, said, 'They hung up after saying');
+}
+
+const wordsOf = (said: readonly string[]): string => said.join(' ').replace(/\s+/g, ' ').trim();
+
+/** The message a caller left without one being taken: what they stated, and their own words. */
+function messageFrom(
+  stated: Readonly<Record<string, string>>,
+  said: readonly string[],
+  how: 'They hung up after saying' | 'They said goodbye after saying',
+): MessageAfterForward {
   const { name, company, reason } = callerStated(stated);
   const number = contactGiven(said).phone ?? stated.phone;
   const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -363,11 +375,31 @@ function messageLeftBy(
     ...(name === undefined ? {} : { callerName: short(name, DECISION_CAPS.messageField) }),
     ...(number === undefined ? {} : { callbackNumber: short(number, DECISION_CAPS.messageField) }),
     ...(reason === undefined ? {} : { reason: short(reason, DECISION_CAPS.messageField) }),
-    note: short(
-      `${company === undefined ? '' : `${company}. `}They hung up after saying: ${words}`,
-      DECISION_CAPS.messageNote,
-    ),
+    note: short(`${company === undefined ? '' : `${company}. `}${how}: ${wordsOf(said)}`, DECISION_CAPS.messageNote),
   };
+}
+
+/** In the note of a message nobody can answer: the call came without a number, and they gave none (PANT-4295). */
+export const NO_NUMBER_NOTE = 'No number: it was withheld, and they gave none.';
+
+/**
+ * The message of a caller who said goodbye or hung up, before anybody could ask how to reach them (PANT-4295): with
+ * the number they gave, else the one the call came from, else a word that there is none. `from` is null when it was
+ * withheld, and undefined on a channel that has no numbers.
+ */
+export function withWayBack<M extends MessageAfterForward>(
+  message: M,
+  said: readonly string[],
+  from: string | null | undefined,
+): M {
+  const gave = contactGiven(said);
+  if ((message.callbackNumber?.match(/\d/g)?.length ?? 0) >= 7) return message;
+  const number = gave.phone ?? from;
+  if (typeof number === 'string') return { ...message, callbackNumber: number.slice(0, DECISION_CAPS.messageField) };
+  if (from === undefined || gave.email !== undefined || reachable(Object.values(message))) return message;
+  const note = message.note === undefined ? '' : `${message.note} `;
+  const room = DECISION_CAPS.messageNote - NO_NUMBER_NOTE.length - 1;
+  return { ...message, note: `${note.slice(0, room)}${NO_NUMBER_NOTE}` };
 }
 
 const EMAIL_IN = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[^\s@<>(),;:"'.!?]+/;
@@ -414,6 +446,12 @@ export function failedTurnOf(
   const message = last !== undefined && MESSAGE_QUESTION.test(last.text) && party.trim().split(/\s+/).length >= 3;
   return { facts, noted: Object.keys(facts).length > 0 || message };
 }
+
+const partyLines = (line: { role: string; text: string }): string[] => (line.role === 'party' ? [line.text] : []);
+
+/** Told to the model on the turn the caller says goodbye. */
+const GOODBYE_NOTICE =
+  'The caller is saying goodbye. Say goodbye in one short sentence and ask nothing, not even how to reach them. If they left something to pass on, take the message now with what you know.';
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
 const BOOKING_FACTS = ['name', 'email'] as const;
@@ -581,6 +619,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const protect = (text: string) => judgement.add(text);
       let publicTexts: readonly string[] = [];
       const partySaid: string[] = [];
+      /** They left without being asked how to reach them, so code completes their message (PANT-4295). */
+      let leftWithoutAsk = false;
       const own = callingFrom === undefined ? undefined : ownNumber(callingFrom, partySaid);
       /** What they brought is being thought about, and no considered reply was given yet. */
       let weighing = false;
@@ -622,6 +662,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // How often each question was asked: at most twice, never again while the caller is asking (PANT-3001).
       const asked = createAskedTracker(effective, known);
       const spoken = deps.limits.maxSilenceMs <= SPOKEN_SILENCE_MS;
+      // A meeting ends when it ends, and a thread is never closed over a goodbye.
+      const endsOnGoodbye = spoken && deps.farewell === undefined;
       /** How the name question was answered in this turn. */
       let nameAnswer: NameAnswer | undefined;
       /** Whether code kept the name, because the model did not. */
@@ -745,7 +787,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               origin: 'memory',
             };
       const combinedContextHook = async (turn: Turn, early?: EarlyAsk): Promise<readonly ContentPart[]> => {
-        if (early === undefined) partySaid.push(partyText(turn));
+        // A Live session asks for this only when its model looks something up; there the tap below hears every turn.
+        if (early === undefined && deps.realtime === undefined) partySaid.push(partyText(turn));
         const parts: ContentPart[] = [];
         if (nextNotice !== undefined) parts.push({ type: 'text', text: nextNotice, origin: 'system_notice' });
         if (nextData !== undefined) parts.push({ type: 'text', text: nextData, origin: 'memory' });
@@ -930,12 +973,39 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               ])
                 ? undefined
                 : ASK_FOR_CONTACT),
+            // Somebody who says goodbye, or hangs up, is asked nothing more, and what they left is a message (PANT-4295).
+            ...(endsOnGoodbye
+              ? {
+                  onLeaving: (state, how, proposed) => {
+                    const heard = partySaid.length > 0 ? partySaid : state.history.flatMap(partyLines);
+                    if (proposed !== null && proposed.type !== 'take_message') return proposed;
+                    if (how === 'hung_up' && proposed === null && !saysGoodbye(heard.at(-1) ?? '')) return undefined;
+                    const taken = proposed === null || Object.keys(proposed.message).length === 0 ? null : proposed;
+                    // A seller who was turned down left nothing to pass on, and one who was heard out is filed.
+                    if (taken === null && (sellers?.pitch === true || !leftMessage(heard)))
+                      return { type: 'end', reason: 'caller_request' };
+                    leftWithoutAsk = true;
+                    const facts = { ...contactBefore, ...state.facts };
+                    return (
+                      taken ?? {
+                        type: 'take_message',
+                        message: messageFrom(
+                          facts,
+                          heard,
+                          how === 'hung_up' ? 'They hung up after saying' : 'They said goodbye after saying',
+                        ),
+                      }
+                    );
+                  },
+                }
+              : {}),
             progressNotice: (state, party, early) => {
               if (early === undefined) progressFacts = state.facts;
               else earlyFacts = state.facts;
               const turn = policy.takingPart ? undefined : asked.turnNotice(state.facts, party);
               const progress = policy.progressNotice(state.facts, known, weighing);
-              return turn === undefined ? progress : `${progress} ${turn}`;
+              const goodbye = endsOnGoodbye && saysGoodbye(party) ? GOODBYE_NOTICE : undefined;
+              return [progress, ...(goodbye === undefined ? [turn] : [goodbye])].filter(Boolean).join(' ');
             },
             shapeReply: (text, state, party) => {
               if (policy.takingPart) return text;
@@ -963,7 +1033,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
           finish: {
             summary: { llm: summaryLlm },
-            ...(own === undefined ? {} : { completeMessage: own.complete }),
+            completeMessage: (message) => {
+              const complete = own === undefined ? message : own.complete(message);
+              return leftWithoutAsk ? withWayBack(complete, partySaid, callingFrom) : complete;
+            },
             ...(deps.recordSummary && { recordSummary: deps.recordSummary }),
             sink: deps.outcomeSink,
             newMessageId: deps.newId,
@@ -995,12 +1068,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                   noteSaid: (text) => asked.noteSaid(text),
                   // The transcript keeps what the caller said and heard, as the handler does on the turn path.
                   wrap: (governor) =>
-                    recording === undefined
-                      ? governor
-                      : tapRealtime(governor, {
-                          heard: (turn) => recording.noteLine('party', realtimeTurnText(turn)),
-                          spoke: (text) => recording.noteLine('assistant', text),
-                        }),
+                    tapRealtime(governor, {
+                      heard: (turn) => {
+                        partySaid.push(realtimeTurnText(turn));
+                        recording?.noteLine('party', realtimeTurnText(turn));
+                      },
+                      spoke: (text) => recording?.noteLine('assistant', text),
+                    }),
                 },
               }),
         });
@@ -1092,7 +1166,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         },
         messageLeft() {
           const left = messageLeftBy(live.outcome()?.action, mode, { ...contactBefore, ...stated }, partySaid);
-          return left && own ? own.complete(left) : left;
+          return left && withWayBack(own ? own.complete(left) : left, partySaid, callingFrom);
         },
         discard: (how?: EndHow) => {
           live.discard?.(how);

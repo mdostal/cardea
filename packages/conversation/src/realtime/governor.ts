@@ -20,6 +20,7 @@
 import type { HistoryMessage } from '../llm.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction } from '../loop/actions.js';
 import { CONTEXT_HOOK_MAX_CHARS } from '../loop/conversation.js';
+import { onlyGoodbye, saysGoodbye } from '../loop/goodbye.js';
 import { createLimitCounter } from '../loop/limit-counter.js';
 import { createQuietWatch } from '../loop/quiet.js';
 import type { ConversationCounters, ConversationOutcome, ConversationState } from '../loop/types.js';
@@ -140,6 +141,10 @@ export function createRealtimeGovernor(
   let turns = 0;
   let guardRefusals = 0;
   let latestWords = '';
+  /** The party said goodbye last: nothing is asked of them any more (PANT-4295). */
+  let leaving = false;
+  /** A message the model took that still waited for one more answer. */
+  let waiting: DecisionAction | null = null;
   let callsThisTurn = 0;
   const callsSeen = new Set<string>();
   let current: ConversationOutcome | undefined;
@@ -181,6 +186,16 @@ export function createRealtimeGovernor(
     });
     session.abort();
     return current;
+  };
+
+  /** What a party who is leaving leaves behind, as in the turn loop. */
+  const leavingWith = (how: 'goodbye' | 'hung_up', proposed: DecisionAction | null): DecisionAction | undefined => {
+    try {
+      const action = cfg.onLeaving?.(state(), how, proposed);
+      return action === undefined || !ActionSchema.safeParse(action).success ? undefined : action;
+    } catch {
+      return undefined;
+    }
   };
 
   /** Ends the conversation with a scripted line, which the runtime speaks and history keeps. */
@@ -266,6 +281,7 @@ export function createRealtimeGovernor(
     const read = held || line.length === 0 ? {} : (cfg.heardFacts?.(line, state()) ?? {});
     if (line.length > 0) history.push({ role: 'party', text: line });
     quiet.heard(line);
+    leaving = cfg.onLeaving !== undefined && !held && saysGoodbye(line);
     for (const [key, value] of Object.entries(read)) {
       const said = history.filter((one) => one.role === 'party').map((one) => one.text);
       if (key in facts || (cfg.acceptFact && !cfg.acceptFact(key, value, said))) continue;
@@ -502,7 +518,7 @@ export function createRealtimeGovernor(
   /** A forward or select the gate turned down: ask first when the application has a question, else say so. */
   let askedBeforeMessage = false;
   const turnedDown = (): RealtimeFunctionResult => {
-    const ask = cfg.askBeforeForward?.(state());
+    const ask = leaving ? undefined : cfg.askBeforeForward?.(state());
     if (ask !== undefined) {
       cfg.onSignal?.('ask_again');
       noteSaid(ask);
@@ -585,6 +601,7 @@ export function createRealtimeGovernor(
         if (!parsed.success) return result('invalid_arguments');
         const message = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
         const passed = gated({ type: 'take_message', message });
+        if (leaving && passed?.type === 'take_message') return decided(leavingWith('goodbye', passed) ?? passed);
         if (passed?.type === 'take_message' && !askedBeforeMessage && cfg.askBeforeMessage) {
           // As in the turn loop: the application may ask one thing before a message ends the call, once.
           askedBeforeMessage = true;
@@ -597,6 +614,7 @@ export function createRealtimeGovernor(
           if (ask !== undefined) {
             cfg.onSignal?.('ask_again');
             noteSaid(ask);
+            waiting = passed;
             return result('ask_first', { line: ask });
           }
         }
@@ -605,7 +623,8 @@ export function createRealtimeGovernor(
       case 'end': {
         const parsed = REALTIME_ARGUMENTS.end.safeParse(args);
         if (!parsed.success) return result('invalid_arguments');
-        return decided(gated({ type: 'end', reason: parsed.data.reason }));
+        const passed = gated({ type: 'end', reason: parsed.data.reason });
+        return decided(leaving && passed ? (leavingWith('goodbye', waiting ?? passed) ?? passed) : passed);
       }
       case 'note_answer': {
         const parsed = REALTIME_ARGUMENTS.note_answer.safeParse(args);
@@ -699,6 +718,16 @@ export function createRealtimeGovernor(
     if (current) return undefined;
     const now = cfg.clock.now();
     const silentMs = quiet.counted(now - lastActivity);
+    // They said goodbye and the model let it stand: the call ends, and nobody asks whether they are still there.
+    if (leaving && !held && cfg.quiet && now - lastActivity >= cfg.quiet.afterMs) {
+      const action = leavingWith('goodbye', waiting);
+      if (action) {
+        const line = lines.emptyClose?.[action.type] ?? onlyGoodbye('');
+        finish(action, 'caller_ended', undefined, line);
+        history.push({ role: 'assistant', text: line });
+        return Object.freeze({ verdict: 'end', reason: 'limit_silence', line });
+      }
+    }
     // Silence is not counted while a person holds the conversation.
     const breach =
       counter.note({ type: 'elapsed', ms: now - startedAt }) ??
@@ -714,7 +743,7 @@ export function createRealtimeGovernor(
   };
 
   const quietLine = (): string | undefined => {
-    if (current || held || !cfg.quiet || !quiet.due(cfg.clock.now() - lastActivity)) return undefined;
+    if (current || held || leaving || !cfg.quiet || !quiet.due(cfg.clock.now() - lastActivity)) return undefined;
     const line = cfg.quiet.line(state());
     quiet.said();
     lastActivity = cfg.clock.now();
@@ -728,7 +757,12 @@ export function createRealtimeGovernor(
   };
 
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome =>
-    finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
+    finish(
+      cause === 'caller_ended'
+        ? (leavingWith('hung_up', waiting) ?? { type: 'end', reason: 'caller_request' })
+        : TAKE_MESSAGE,
+      cause,
+    );
 
   /** The application's notice: its own words about where the conversation stands, never the caller's. */
   const notice = (): string | undefined => {

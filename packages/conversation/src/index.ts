@@ -80,6 +80,7 @@ export {
   REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
+export { onlyGoodbye, saysGoodbye } from './loop/goodbye.js';
 export { beforeParting } from './loop/holding.js';
 export type { BrainAnswer, JobKind, PreparedNotes } from './loop/jobs.js';
 export {

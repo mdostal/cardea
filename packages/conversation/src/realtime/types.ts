@@ -132,6 +132,7 @@ export interface RealtimeGovernorConfig
     | 'heardFacts'
     | 'askBeforeForward'
     | 'askBeforeMessage'
+    | 'onLeaving'
     | 'progressNotice'
     | 'context'
     | 'scriptedLines'

@@ -193,6 +193,16 @@ On a phone call and a talk in the page, code holds this as well (`screening/spok
 - An answer in which nothing could be heard ("um", or no words) gets "Could you repeat your name?" once. When that brings nothing either and the reason for the call is known, a put-through is tried without the name.
 - A question that was cut off before it was heard does not count as asked (PANT-4144).
 
+## When the caller says goodbye
+
+A caller who says goodbye gets a goodbye and nothing else (PANT-4295). Code reads the end of what they said (`packages/conversation/src/loop/goodbye.ts`): "thanks, bye" and "I have to go" count, "before I say goodbye, one question" and "I have to go to the bank first" do not. English wordings only.
+
+- No fixed question follows: not the ask for a number or an email, not the next screening question, not the last ask of a seller, not "Is there anything else?", not "are you still there?". A question the model wrote itself is taken out of its reply on the turn-by-turn path. On live speech the model speaks for itself: it is told on that turn to ask nothing, and only the fixed questions are held in code.
+- The call ends. On live speech, when the model says goodbye and leaves the line open, code ends the call after the quiet time (6 seconds).
+- What they left becomes a message, also when they hang up during or right after the goodbye, and when they hang up over the question how to reach them. It has the number they gave, else the number the call came from. When that number was withheld and they gave none, the note says so. The model is never told the number.
+- Nothing is stored for a wrong number, for a caller who left nothing to pass on, or for a seller who was turned down.
+- A put-through or a time they chose in the same breath goes on. Meetings and written threads are not ended by a goodbye.
+
 ## Thinking in the background
 
 Two models work on one conversation (D134): a quick one that does all the talking, and a stronger one behind it, the deep thinker. A quick model answers in time but says little of substance to an offer or a hard question; a strong one does, but takes several seconds. So the quick model speaks every turn, and the deep thinker works out better questions and answers meanwhile. The caller hears one voice and never waits for it. The comparison with real models is in [research/layered-talk.md](research/layered-talk.md).

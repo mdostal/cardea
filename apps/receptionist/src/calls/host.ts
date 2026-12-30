@@ -195,6 +195,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         ...(engine.heardFacts ? { heardFacts: engine.heardFacts } : {}),
         ...(engine.askBeforeForward ? { askBeforeForward: engine.askBeforeForward } : {}),
         ...(engine.askBeforeMessage ? { askBeforeMessage: engine.askBeforeMessage } : {}),
+        ...(engine.onLeaving ? { onLeaving: engine.onLeaving } : {}),
         ...(engine.progressNotice ? { progressNotice: engine.progressNotice } : {}),
         ...(realtime.checkReply ? { checkReply: realtime.checkReply } : {}),
         ...(realtime.noteSaid ? { noteSaid: realtime.noteSaid } : {}),
