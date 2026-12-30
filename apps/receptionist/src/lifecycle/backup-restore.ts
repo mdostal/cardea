@@ -244,6 +244,8 @@ export async function backupReceptionist(
       let providerRecordingsCount = 0;
       try {
         // Nothing here is encrypted at rest, so no meeting link or dial-in code goes into the copy.
+        // What is taken out is overwritten, or its words would stay in the free pages of the file.
+        await copyStore.exec('pragma secure_delete = on');
         await deleteAllTargets(copyStore);
         await clearMail(copyStore);
         rowCounts = await collectRowCounts(copyStore);

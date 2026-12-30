@@ -23,3 +23,9 @@ proof:
 - apps/receptionist/test/adapters/channel/gmail/search.test.ts
 - apps/receptionist/test/adapters/channel/gmail/trust.test.ts
 - apps/receptionist/test/data-handling/forget.test.ts
+- apps/receptionist/test/contracts/mail-address.test.ts
+- apps/receptionist/test/adapters/channel/gmail/read-draft.test.ts
+- apps/receptionist/test/adapters/channel/gmail/kept.test.ts
+- apps/receptionist/test/lifecycle/backup.test.ts
+- apps/receptionist/test/replies/human-review-elsewhere.test.ts
+- apps/receptionist/test/replies/naming-yes.test.ts

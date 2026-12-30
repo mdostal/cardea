@@ -449,6 +449,36 @@ it('what a setting sends is searched for right before each send, a yes for the m
   expect(r.asked).toHaveLength(2);
 });
 
+it.each([
+  { automatic: true, after: 5_000, asks: 2 },
+  { automatic: false, after: 5_000, asks: 1 },
+  { automatic: false, after: 40_000, asks: 2 },
+])(
+  'when the way to the service took $after ms, automatic $automatic, the mailbox is asked $asks times',
+  async (one) => {
+    const r = await rig();
+    r.mailbox[MAIL] = [answered];
+    const of = {
+      purpose: 'reply',
+      channelId: 'channel.slack',
+      thread: 'D1',
+      text: 'Tuesday works.',
+      to: { emails: [MAIL] },
+      seenAt: new Date(START).toISOString(),
+      automatic: one.automatic,
+    } as Outgoing;
+    const sent = r.gate().send(of, async (permit) => {
+      r.time.now += one.after;
+      r.mailbox[MAIL] = [{ ...HAND, at: new Date(START + 1_000).toISOString() }];
+      await handOver(permit, { thread: of.thread, text: of.text, recipients: [MAIL] });
+      return 'gone';
+    });
+    if (one.asks === 1) expect(await sent).toBe('gone');
+    else await expect(sent).rejects.toThrow(/from your own mailbox/);
+    expect(r.asked).toHaveLength(one.asks);
+  },
+);
+
 it('a search still running when the connection closes writes nothing', async () => {
   const r = await rig();
   let late: (found: MailFound) => void = () => {};
