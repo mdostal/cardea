@@ -332,6 +332,12 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'meetings.companion.slack.clear') return { cleared: true };
       if (op.name === 'meetings.companion')
         return { id: 'meeting-1', companion: 'on', source: 'meeting', room: 'voice', changed: true };
+      if (op.name === 'meetings.notes_to.set') {
+        return {
+          on: true,
+          destination: { kind: 'channel', receptionist: 'studio', connection: 'channel.slack' },
+        };
+      }
       if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'intake.remove') return { name: 'first-interview', removed: true };
@@ -424,12 +430,6 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'quarantine.add') return { id: 'qrn_0000000000000001', state: 'quarantined', created: true };
       if (op.name === 'where.service.remove') {
         return { removed: true, lines: ['Stopped and removed the systemd user service on this machine.'] };
-      }
-      if (op.name === 'meetings.notes_to.set') {
-        return {
-          on: true,
-          destination: { kind: 'channel', receptionist: 'studio', connection: 'channel.slack' },
-        };
       }
       if (op.name === 'brief.daily.set') {
         return {

@@ -218,6 +218,8 @@
   { "method": "POST", "url": "/api/v1/operations/meetings.leave" },
   { "method": "POST", "url": "/api/v1/operations/meetings.list" },
   { "method": "POST", "url": "/api/v1/operations/meetings.mode" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.notes_to.set" },
+  { "method": "POST", "url": "/api/v1/operations/meetings.notes_to.show" },
   { "method": "POST", "url": "/api/v1/operations/meetings.open" },
   { "method": "POST", "url": "/api/v1/operations/meetings.research" },
   { "method": "POST", "url": "/api/v1/operations/meetings.show" },
