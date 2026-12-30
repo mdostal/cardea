@@ -2,7 +2,12 @@
 // owner once; running the meeting it says one line, leaves, comes back and goes on, twice at most. Silence is never
 // taken for it. Scripted joiner, a fake clock, invented names.
 import { describe, expect, it } from 'vitest';
-import type { MeetingAudioMetric, MeetingHearingSample, MeetingRoomAllowChange } from '../../src/contracts/meeting.js';
+import type {
+  MeetingAudioMetric,
+  MeetingHearingSample,
+  MeetingRoomAllowChange,
+  MeetingRoomSignal,
+} from '../../src/contracts/meeting.js';
 import { type BehaviourSettings, createMeetingBehaviour } from '../../src/meetings/behaviour/behaviour.js';
 import {
   MEETING_AUDIO_GAVE_UP_START,
@@ -11,6 +16,7 @@ import {
 } from '../../src/meetings/behaviour/lines.js';
 import { HEARING_LOST_MS } from '../../src/meetings/hearing.js';
 import type { DeafNews, MeetingRunnerDeps } from '../../src/meetings/runner.js';
+import { createScriptedConversation } from '../support/scripted-conversation.js';
 import { type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
 import { ANSWERS_FOR, LINK_TARGET, MEETING_ID, meetingClock, meetingRig, NAME, settle } from './rig.js';
 
@@ -30,8 +36,10 @@ async function meeting(
   let names: readonly string[] | undefined = ['Riley', 'Sam'];
   let report: (metric: MeetingAudioMetric) => void = () => {};
   const posted: string[] = [];
+  const rooms: ((signal: MeetingRoomSignal) => void)[] = [];
   joiner.textExtras = () => ({
     onHearing: (cb) => void looks.push(cb),
+    onRoom: (cb) => void rooms.push(cb),
     onRoster: (cb) => {
       rosters.push(cb);
       cb(names ?? [], names !== undefined);
@@ -78,6 +86,12 @@ async function meeting(
     states,
     clock,
     posted,
+    /** It is moved to a breakout room. */
+    async moves() {
+      rooms.at(-1)?.({ kind: 'moving' });
+      rooms.at(-1)?.({ kind: 'moved', room: 1 });
+      await settle();
+    },
     /** Who the page names from now on; undefined where a name is missing. */
     names(next: readonly string[] | undefined) {
       names = next;
@@ -358,6 +372,19 @@ describe('back in the meeting without a word (PANT-4301)', () => {
   }, 30_000);
 });
 
+it('back without a word, the next breakout room still hears the whole opening (PANT-4301)', async () => {
+  const m = await meeting({ stance: 'meeting' });
+  m.media().people(2);
+  m.shows(POPUP);
+  await m.pass(CERTAIN + 62);
+  expect(m.media().spoken).toEqual([]);
+  m.shows(OK);
+  await m.pass(2);
+  await m.moves();
+  expect(m.media().spoken[0]).toContain('I take notes.');
+  await m.end();
+}, 30_000);
+
 describe('sound without a word, and long quiet (PANT-4301)', () => {
   it('sound in which no word was found is a banner, however often it comes, and marks no gap', async () => {
     const gaps: unknown[] = [];
@@ -414,6 +441,47 @@ it('a way in that cannot tell warns nobody, however long nothing is heard (PANT-
 });
 
 describe('only listening, with its name answered: what it says unasked (PANT-4301)', () => {
+  it('neither whether the operator is there, nor a word into the quiet, nor closing words at a limit', async () => {
+    let asked = 0;
+    const presence = {
+      tick() {},
+      roster() {},
+      answer() {},
+      current: () => undefined,
+      here() {},
+      question: () => {
+        asked += 1;
+        return undefined;
+      },
+    };
+    const m = await meeting({ stance: 'notes', answersToName: true }, { presence });
+    await m.pass(5);
+    expect(asked).toBe(0);
+    await m.end();
+
+    const behaviour = createMeetingBehaviour({
+      names: { receptionistName: NAME, answersFor: ANSWERS_FOR },
+      clock: meetingClock(),
+      listen: 'conversation',
+      stance: 'notes',
+    });
+    const inner = createScriptedConversation(() => ({ say: 'Noted.' }), 'quiet');
+    const held = await behaviour
+      .wrap({
+        begin: async () => ({
+          ...inner,
+          quietLine: () => 'Are you still there?',
+          outcome: () => ({ action: { type: 'end' }, finalLine: 'We are out of time.' }) as never,
+        }),
+      })
+      .begin({ channelSessionRef: 'fixture', contact: { contactId: 'meeting:test-contact', assurance: 'claimed' } });
+    expect(held.quietLine?.()).toBeUndefined();
+    expect(held.outcome()?.finalLine).toBeUndefined();
+    behaviour.choose({ stance: 'meeting' });
+    expect(held.quietLine?.()).toBe('Are you still there?');
+    expect(held.outcome()?.finalLine).toBe('We are out of time.');
+  });
+
   it('no goodbye when it is taken out, and nothing about the picture of the room', async () => {
     const m = await meeting({ stance: 'notes', answersToName: true }, {}, true);
     const before = m.spoken().length;
