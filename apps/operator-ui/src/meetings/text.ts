@@ -177,9 +177,15 @@ export const hasBrowserJoiner = (value: string) => value.split(', ').includes(BR
 /** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
 const JOINERS: Record<string, string> = {
   'channel.phone-twilio': 'dial-in',
+  'channel.phone-plivo': 'dial-in',
   [BROWSER_JOINER]: 'browser',
   'channel.meet-hosted': 'hosted bot',
 };
+
+/** Why the transcript of a meeting joined by phone names nobody (PANT-4256). */
+export const NOBODY_NAMED =
+  'Joined by phone: everybody is heard over one line, so nobody can be told apart and no names are shown.';
+export const byPhone = (joiner: string | null): boolean => joiner !== null && JOINERS[joiner] === 'dial-in';
 
 export const joinerText = (id: string): string => JOINERS[id] ?? id;
 
