@@ -21,6 +21,7 @@ acceptance_criteria:
 - "Given a right is withdrawn (revoked), then what was received of that meeting is deleted at once and the page says so."
 - "Given a sentence is corrected, or the stream is paused and goes on, then the transcript follows and marks the pause."
 - "Given no run against the real service, then the page and the docs say 'not proven live'."
+- "Given nobody has tried it on a real account, then page and docs say 'not proven on real Zoom', and it stands behind dial-in in the order unless the operator moves it."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

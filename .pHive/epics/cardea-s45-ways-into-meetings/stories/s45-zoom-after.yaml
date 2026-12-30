@@ -14,6 +14,7 @@ acceptance_criteria:
 - "Given a file at an address outside Zoom, too large or not a transcript, then it is refused."
 - "Given only notes are wanted, then picture and sound of the recording are never fetched."
 - "Given no run against the real service, then the page and the docs say 'not proven live'."
+- "Given nobody has tried it on a real account, then page and docs say 'not proven on real Zoom'."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

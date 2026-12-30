@@ -17,6 +17,7 @@ acceptance_criteria:
 - "Given the wizard, then it files the add-on's manifest with the operator's own address, names the steps in Google's console one by one, and says that a Workspace account is needed."
 - "Given Cardea has no https address that the operator's browser reaches, then the wizard says so before anything else."
 - "Given the public listener, then the panel is not on it."
+- "Given a Workspace account of our own, then the private add-on was opened in a real meeting and that run is recorded in the live checks."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

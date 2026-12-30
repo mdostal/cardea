@@ -15,6 +15,8 @@ acceptance_criteria:
 - "Given the operator hosts, then automatic transcription can be switched on for the meeting beforehand, off by default and as an approval of its own, with a line on whether their Google plan has it."
 - "Given refused, expired or missing rights, a busy service or a changed answer, then the operator reads what to do, and nothing is retried without end."
 - "Given a fake of the API in the tests, then no test talks to Google; given a meeting of our own, then one run is written into the live checks or it says 'not proven live'."
+- "Given a Google plan whose edition is not known, then Cardea finds out from what Google answers whether automatic transcription is included, and says plainly when it is not and what still works."
+- "Given a meeting of our own in a Workspace account, then one real run is recorded in the live checks."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

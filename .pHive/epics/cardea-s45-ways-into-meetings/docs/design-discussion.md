@@ -39,7 +39,7 @@ The control panel inside Meet is not a way in: it hears nothing.
 | Service | Default order |
 |---|---|
 | Google Meet | signed-in browser, dial-in when there is a number, afterwards |
-| Zoom | feed, dial-in, this computer, afterwards |
+| Zoom | dial-in, this computer, afterwards; the feed first only when the operator chooses it, until it was proven on real Zoom |
 | Teams | dial-in, guest in the browser, this computer, afterwards |
 | Webex | dial-in, this computer |
 
@@ -126,9 +126,15 @@ page lists each right with its reason.
 1. Dial-in with Plivo, with the page saying which way is used (before 4 January).
 2. Order per service.
 3. The transcript afterwards, with Google Meet as the first service.
-4. The Zoom app: feed, then its recording.
-5. The Meet panel.
-6. Teams afterwards, then the guest.
+4. The Meet panel.
+5. Teams afterwards, then the guest.
+6. Zoom's recording, and the feed last of all, both against a fake and marked "not proven on real Zoom". Dial-in is the way into Zoom until people who
+   use Cardea ask for the feed.
+
+Decided by the operator on 29 December, after the plan: Google's part can be tried for real in a Workspace account, whose edition is not known. The
+Teams part can be tried with one spare user in an organisation with an administrator of its own: meeting-only rights, nothing for the whole
+organisation (no right ending in `.All`), and the exact steps for that administrator are written before anything is asked. There is no Zoom account
+and none is bought now.
 
 ## 11. Risks
 
@@ -144,7 +150,7 @@ page lists each right with its reason.
 ## 12. Open questions, with the default taken
 
 1. After a refusal by a person, is the afterwards transcript used? Default: no.
-2. Does Zoom's feed come before dial-in though it cannot speak? Default: yes for notes only.
+2. Does Zoom's feed come before dial-in though it cannot speak? Decided: no, dial-in first; the feed was not proven on real Zoom.
 3. Automatic transcription in hosted Meet meetings? Default: off, an approval.
 
 ## 13. Scale

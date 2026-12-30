@@ -14,6 +14,8 @@ acceptance_criteria:
 - "Given the organiser's company switched off access to transcripts, or the names, then the page says that, and without names no name is made up."
 - "Given a call or a meeting the rights do not cover, then the page says so before the meeting."
 - "Given a fake in the tests, then no test talks to Microsoft; without a run against the real service page and docs say 'not proven live'."
+- "Given the app package, then a test fails when it asks for any right that is not meeting-only, or any right ending in .All."
+- "Given an organisation whose administrator is somebody else, then the exact steps for that administrator, each right with its reason and how to take it back, are a page of their own that can be sent to them."
 cross_cutting:
 - concern: generic-core
   action: No real name, number, address or company.

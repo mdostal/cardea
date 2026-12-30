@@ -41,16 +41,6 @@ stories:
   title: "Google Meet's transcript, after the meeting"
   complexity: medium
   depends_on: ["s45-after"]
-- id: s45-zoom-feed
-  ticket: PANT-4298
-  title: "Notes from Zoom's official feed"
-  complexity: high
-  depends_on: ["s45-order"]
-- id: s45-zoom-after
-  ticket: PANT-4314
-  title: "Zoom's cloud transcript, after the meeting"
-  complexity: medium
-  depends_on: ["s45-after"]
 - id: s45-meet-panel
   ticket: PANT-4315
   title: "Cardea in Google Meet's side panel"
@@ -64,5 +54,15 @@ stories:
 - id: s45-teams-guest
   ticket: PANT-4317
   title: "Into Teams as an honest guest in the browser"
+  complexity: high
+  depends_on: ["s45-order"]
+- id: s45-zoom-after
+  ticket: PANT-4314
+  title: "Zoom's cloud transcript, after the meeting"
+  complexity: medium
+  depends_on: ["s45-after"]
+- id: s45-zoom-feed
+  ticket: PANT-4298
+  title: "Notes from Zoom's official feed"
   complexity: high
   depends_on: ["s45-order"]
