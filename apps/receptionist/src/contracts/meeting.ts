@@ -236,8 +236,9 @@ export const RuntimeMeetingMediaSchema = z.object({
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
    * the conversation is over and the way in closes once the line was said. Rejects when it cannot be said.
+   * A way in with `interrupt` asks `stands` right before the line is heard: told no, it is not said.
    */
-  speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+  speak: fn<(text: string, opts?: { last?: boolean; stands?: () => boolean }) => Promise<void>>().optional(),
   /**
    * Brings the operator into the meeting on this way in, by a configured target's id (never a number).
    * Called once the conversation's outcome is that forward. Absent where the way in cannot.

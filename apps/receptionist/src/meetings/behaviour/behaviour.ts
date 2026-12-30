@@ -144,6 +144,8 @@ export interface MeetingBehaviourDeps {
   otherAttendees?: number;
   /** The invitation names the operator. */
   operatorAttends?: boolean;
+  /** It said that it leaves (true), or somebody's "wait" kept it after all (false). */
+  goodbye?(leaves: boolean): void;
   /** What is being kept of the meeting now. */
   kept?(): Kept | undefined;
   /**
@@ -186,6 +188,13 @@ export interface MeetingBehaviour {
   answerRight(text: string): () => boolean;
   /** Whether the answer last given, where the way in speaks by itself, may still be heard to its end. */
   answerStands(): boolean;
+  /**
+   * It was asked to leave and said goodbye: it goes, whatever is chosen or happens meanwhile, and says nothing more.
+   * Only somebody's "wait" keeps it, once.
+   */
+  goesAway(): boolean;
+  /** Said after its goodbye: not written down. The "wait" that keeps it is. */
+  unkept(text: string): boolean;
   /** It runs the meeting and may say that it hears nobody (PANT-4301). */
   runs(): boolean;
   /** How long it hears nobody, at the least, before it says so, in ms. */
@@ -391,6 +400,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let askedAfter: string | undefined;
   /** Whether it can end the call for everybody, as asked at the start of the turn being heard. */
   let mayEndForAll = false;
+  /** The quiet after its goodbye is over: nothing keeps it any more. */
+  let gone = false;
+  const goesAway = (): boolean => gone || (closing !== undefined && closingFor === ASKED_TO_LEAVE);
+  /** Drops the end of the call it was about to bring; never a leave that it announced (PANT-4301). */
+  const staysOn = (): void => {
+    if (!goesAway()) closing = undefined;
+  };
   /** Its leaving line is being said: it does not go before it was. */
   let sayingLeave = false;
   /** A model turn is being heard in words: only then can a host's end be held back for a question first. */
@@ -604,7 +620,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       if (recap === '') inner.noteExchange?.({ said: words });
       else inner.noteInterrupted?.(words);
       yield* answer(words);
-      if (!right()) return;
+      if (!right() || goesAway()) return;
       closing = clock.now();
       closingFor = ASKED_TO_END;
       closingWordsMs = speechMs(words);
@@ -628,7 +644,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     async function* answerTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const text = textOf(turn.parts);
-      if (leaving) return;
+      if (leaving || gone) return;
       const from = speaker !== undefined && speaker !== UNNAMED_SPEAKER ? speaker : undefined;
       if (from !== undefined) voices.add(from);
       speaker = undefined;
@@ -661,6 +677,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (leaveHeldBack || !holdsBack(text)) return;
         leaveHeldBack = true;
         closing = undefined;
+        deps.goodbye?.(false);
         inner.noteExchange?.({ party: turn });
         inner.noteExchange?.({ said: MEETING_STILL_HERE_LINE });
         yield* answer(MEETING_STILL_HERE_LINE);
@@ -676,6 +693,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         askingAll = false;
         leavingFrom = closing;
         sayingLeave = true;
+        deps.goodbye?.(true);
         try {
           yield line(goodbye);
         } finally {
@@ -887,7 +905,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (reply === undefined) inner.noteExchange?.({ said: words });
         else inner.noteInterrupted?.(words);
         yield* answer(words);
-        if (!right()) return;
+        if (!right() || goesAway()) return;
         closing = clock.now();
         closingFor = ASKED_TO_END;
         closingWordsMs = speechMs(words);
@@ -976,10 +994,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     choose(settings) {
       const before = { listens: listens(), silent: silent() };
       chosen = { answersToName: true, ...settings };
-      // Told to only listen, it hosts for nobody any more; what it was about to end or leave is off too.
+      // Told to only listen, it hosts for nobody any more, and does not end the call for everybody.
       if (settings.stance === 'notes') {
         covering = false;
-        closing = undefined;
+        staysOn();
         askingAll = false;
       }
       if ((listens() && !before.listens) || (silent() && !before.silent)) {
@@ -1005,9 +1023,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // Still not told since the last return, or somebody who came just before it left: then nobody is known to be.
       returned = { told: returned?.told ?? (returned === undefined && !somebodyCame ? there : undefined) };
       there = undefined;
-      closing = undefined;
+      staysOn();
       askingAll = false;
     },
+    goesAway,
+    unkept: (text) => goesAway() && (gone || leaveHeldBack || !holdsBack(text)),
     opensAnew() {
       back = undefined;
       returned = undefined;
@@ -1109,6 +1129,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         const held = leaves && clock.now() < leavingFrom + LEAVING_HOLD_MS;
         if (clock.now() < closing + CLOSING_QUIET_MS && (held || !leaves)) return undefined;
       }
+      gone = leaves;
       closing = undefined;
       // It asked the others whether to end the call for everybody, and nobody said yes: it goes on, unless nobody
       // is left.
@@ -1119,6 +1140,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return closingFor;
     },
     dueAnnouncement() {
+      // Said now, it would come after the goodbye and hold the leaving back.
+      if (goesAway()) return undefined;
       const since = clock.now() - announcedAt;
       if (returned !== undefined) {
         if (since < REPEAT_GAP_MS) return undefined;
@@ -1140,7 +1163,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return `Welcome to everyone who just joined. ${notice}`;
     },
     stepIn() {
-      if (deps.cover === undefined || interview || coverStopped || covering || listens()) return [];
+      if (deps.cover === undefined || interview || coverStopped || covering || listens() || goesAway()) return [];
       covering = true;
       const opening = coverOpeningLine(names.receptionistName, deps.cover.spokenName);
       const notice = meetingRecordingNotice(keptNow());

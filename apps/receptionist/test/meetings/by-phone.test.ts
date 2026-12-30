@@ -273,6 +273,34 @@ describe('a meeting that has only a phone number (PANT-4256)', () => {
     await expect.poll(async () => (await marks()).calls).toEqual([]);
   });
 
+  for (const then of ['listen only', 'drop'] as const)
+    it(`asked to leave, then ${then === 'drop' ? 'the line drops' : 'told to only listen'}: it leaves, keeps nothing said after its goodbye and does not dial again (PANT-4301)`, async () => {
+      const one = await home();
+      await one.addPhone();
+      Object.assign(one.dial.abilities, { reports_participants: false, labels_speakers: false });
+      await one.set('meetings.stance', 'meeting');
+      const service = await one.open();
+      one.calendar.events = [numberOnly(one.in(10), { end: new Date(one.in(130)).toISOString() })];
+      await one.pass(9.5 * MINUTE);
+      await expect.poll(async () => (await one.states())[0]?.[0]).toBe('in_meeting');
+      await phoneOf(one).hear('Example Studio, please leave the meeting.');
+      expect(phoneOf(one).spoken.at(-1)).toContain('Goodbye');
+      if (then === 'listen only') {
+        const id = await one.withStore(async (meetings) => (await meetings.list(1))[0]?.id);
+        await service.call('meetings.stance', { slug: SLUG, id, stance: 'notes', answer_to_name: 'off' });
+        await one.pass(3_000);
+      }
+      await phoneOf(one).hear('This is private now.');
+      if (then === 'drop') phoneOf(one).signal('lost');
+      await one.pass(MINUTE);
+      await expect.poll(async () => (await one.states())[0]).toEqual(['ended', 'asked_to_leave']);
+      expect(one.dial.joinCalls).toBe(1);
+      const said = await one.withStore((_meetings, store) =>
+        store.all<{ text: string }>("select text from call_turns where role = 'party'"),
+      );
+      expect(said).toEqual([{ text: 'Example Studio, please leave the meeting.' }]);
+    });
+
   it('killed while it waited for a free line, it has held no call and takes the last one no more than before', async () => {
     const one = await home();
     await one.addPhone();

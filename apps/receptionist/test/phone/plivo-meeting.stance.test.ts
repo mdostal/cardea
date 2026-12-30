@@ -164,6 +164,43 @@ describe('another choice in the middle, by phone (PANT-4301)', () => {
     await rig.stop();
   });
 
+  it('asked to leave, then told to only listen: it hangs up all the same', async () => {
+    const { rig, behaviour, over, says } = await inMeeting({ stance: 'meeting', answersToName: true });
+    expect((await says('Example Desk, please leave the meeting.')).join(' ')).toContain('Goodbye');
+    behaviour.choose({ stance: 'notes', answersToName: false });
+    await rig.pass(MINUTE);
+    expect([over.reason, rig.last().ended, rig.calls.length]).toEqual(['asked_to_leave', true, 1]);
+    await rig.stop();
+  });
+
+  for (const behind of ['opening', 'answer'] as const)
+    it(`the owner's own line, waiting behind ${behind === 'opening' ? 'the opening' : 'an answer'}, is still heard; the answer is not`, async () => {
+      const { rig, run, behaviour, cuts } = await inMeeting({ stance: 'meeting', answersToName: true });
+      if (behind === 'opening') {
+        await rig.last().over();
+        await rig.elapse(1_000);
+      }
+      const call = rig.last();
+      call.holdsPlayback = true;
+      if (behind === 'opening') await rig.letIn();
+      await call.says('Where is the plan for the week?');
+      const own = run.output.speak('front-desk', 'This is the owner speaking.');
+      await settle();
+      const audio = () => call.sent.filter(({ event }) => event === 'playAudio').length;
+      const before = audio();
+      behaviour.choose({ stance: 'notes', answersToName: false });
+      await settle();
+      // The answer is cut at once; an opening goes on.
+      expect(cuts()).toBe(behind === 'answer' ? 1 : 0);
+      await call.heardAll();
+      await rig.elapse(1_000);
+      await own;
+      // One line more was heard, and it was not the answer.
+      expect(audio()).toBe(before + 1);
+      expect(rig.spoken).toContain('This is the owner speaking.');
+      await rig.stop();
+    });
+
   it('the line drops after it: it opens as one that only listens, reminds once and stays silent', async () => {
     const { rig, behaviour, over, says } = await inMeeting({ stance: 'host', answersToName: true });
     behaviour.choose({ stance: 'notes', answersToName: false });

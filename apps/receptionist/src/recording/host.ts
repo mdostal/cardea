@@ -173,6 +173,8 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
    * words that say so. Whoever wires this tells the operator.
    */
   silent?(): boolean;
+  /** What is said now is not to be written down: the meeting was told goodbye (PANT-4301). */
+  unkept?(text: string): boolean;
   sessions: RecordingSessions;
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
@@ -377,7 +379,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
-        sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
+        if (deps.unkept?.(said) !== true)
+          sessions.noteTurn(sessionId, 'party', (cover?.(turn) ?? said).trim(), speaker, saidAt);
         speaker = undefined;
         saidAt = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could

@@ -957,6 +957,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       organises,
       deafNoticeMs: settings.deaf_notice_seconds * 1000,
       kept: () => held?.recording.kept(id),
+      // Written at once: killed before it has left, it does not come back after its goodbye.
+      goodbye: (leaves) => noteLeaving(leaves ? 'asked_to_leave' : null),
       ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
       operatorAttends: expected?.operatorAttends === true,
       languages: meetingLanguages(translationOf(document)),
@@ -1049,6 +1051,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                     ? stance
                     : () => (behaviour.stance() === 'host' ? 'host' : 'meeting'),
               silent: behaviour.silent,
+              unkept: behaviour.unkept,
               announcement: () =>
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
               // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).

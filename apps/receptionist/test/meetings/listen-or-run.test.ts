@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MeetingHearingSample } from '../../src/contracts/meeting.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
-import { MEETING_AUDIO_REJOIN_LINE, meetingBackLine } from '../../src/meetings/behaviour/lines.js';
+import { MEETING_AUDIO_REJOIN_LINE, meetingBackLine, meetingLeavingLine } from '../../src/meetings/behaviour/lines.js';
 import { createMeetingNetworkingStore } from '../../src/meetings/networking/store.js';
 import { fakeLlm, notesAnswer } from '../calls/support.js';
 import { CHAT } from '../channels/harness.js';
@@ -89,6 +89,83 @@ describe('listen only, with "answers when spoken to by name" off (PANT-4301)', (
     const home = await inMeeting({ settings: { 'meetings.stance': 'notes' } });
     expect(await home.say('The proofs come back on Friday.', 'Avery Example')).toEqual([]);
     expect(await home.say('Example Studio, can you hear us?', 'Avery Example')).not.toEqual([]);
+  });
+});
+
+describe('asked to leave, it leaves (PANT-4301)', () => {
+  const GOODBYE = meetingLeavingLine('Example Studio');
+  /** It is asked to leave and says goodbye. */
+  async function goodbye() {
+    const home = await inMeeting({ settings: { 'meetings.stance': 'meeting' } });
+    await home.say('What can you help us with?', 'Avery Example');
+    expect(await home.say('Example Studio, please leave the meeting.', 'Avery Example')).toEqual([GOODBYE]);
+    return home;
+  }
+  const kept = async (home: BehaviourHome) => (await home.record()).lines.map(({ text }) => text);
+
+  for (const answer_to_name of ['on', 'off', undefined] as const)
+    it(`${answer_to_name === undefined ? 'with no other choice' : `also when it is told to only listen (by name: ${answer_to_name})`}, and what is said after its goodbye is not kept`, async () => {
+      const home = await goodbye();
+      if (answer_to_name !== undefined) {
+        const id = await home.meetingId();
+        const told = await home.service.call('meetings.stance', {
+          slug: SLUG,
+          id,
+          stance: 'notes',
+          // On is what it is already.
+          ...(answer_to_name === 'off' ? { answer_to_name } : {}),
+        });
+        expect(told.body.data.changed).toBe(true);
+      }
+      // They go on talking: that holds it back for a few seconds at most.
+      for (let i = 0; i < 30 && (await home.states())[0]?.[0] === 'in_meeting'; i += 1) {
+        home.media().hear('This is private now.', 'Avery Example');
+        await home.pass(1_000);
+      }
+      expect(await home.over()).toEqual(['ended', 'asked_to_leave']);
+      expect(home.spoken().at(-1)).toBe(GOODBYE);
+      expect(await kept(home)).toContain('Example Studio, please leave the meeting.');
+      expect(JSON.stringify(await kept(home))).not.toContain('private');
+      expect(home.link.joinCalls).toBe(1);
+    });
+
+  it('unless somebody says "wait": then it stays, and what is said is kept again', async () => {
+    const home = await goodbye();
+    home.media().hear('Wait, hold on.', 'Avery Example');
+    await home.quiet();
+    await home.pass(30_000);
+    expect((await home.states())[0]?.[0]).toBe('in_meeting');
+    await home.say('One more thing about the plan.', 'Avery Example');
+    await home.leave();
+    expect(await kept(home)).toEqual(expect.arrayContaining(['Wait, hold on.', 'One more thing about the plan.']));
+  });
+
+  it('when the line drops right after its goodbye, it does not come back', async () => {
+    const home = await goodbye();
+    home.media().signal('lost');
+    expect(await home.over()).toEqual(['ended', 'asked_to_leave']);
+    await home.pass(MINUTE);
+    expect(home.link.joinCalls).toBe(1);
+  });
+
+  it('killed right after its goodbye, it does not come back', async () => {
+    const home = await goodbye();
+    await home.pass(1_000);
+    await kill(home);
+    await home.open();
+    await home.pass(MINUTE);
+    expect(home.link.joinCalls).toBe(1);
+    expect((await home.states())[0]?.[0]).toBe('failed');
+  });
+
+  it('somebody who comes in after its goodbye hears no notice, which would hold it back', async () => {
+    const home = await goodbye();
+    for (let i = 0; i < 30 && (await home.states())[0]?.[0] === 'in_meeting'; i += 1) {
+      home.media().signal('participant_joined');
+      await home.pass(1_000);
+    }
+    expect(await home.over()).toEqual(['ended', 'asked_to_leave']);
+    expect(home.spoken().at(-1)).toBe(GOODBYE);
   });
 });
 

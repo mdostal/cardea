@@ -220,7 +220,6 @@ export async function joinerDoctorFindings(
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
-/** The states in which a meeting's mode can be set: before it, and while it runs. */
 /** How it is for whom the choice was asked, and where each part comes from (PANT-4301). */
 async function stanceView(
   db: Store,
@@ -241,6 +240,7 @@ async function stanceView(
   };
 }
 
+/** The states in which a meeting's mode can be set: before it, and while it runs. */
 const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
 export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {

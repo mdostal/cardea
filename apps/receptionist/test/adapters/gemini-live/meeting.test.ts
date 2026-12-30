@@ -2,6 +2,7 @@ import { type ConversationLimits, defaultLimits } from '@cardea/conversation';
 import { describe, expect, it, vi } from 'vitest';
 import { downsample, meetingDuplex } from '../../../src/adapters/voice-runtime/gemini-live/meeting.js';
 import { LOST_AGAIN_MS } from '../../../src/adapters/voice-runtime/gemini-live/session.js';
+import { NEVER_SILENT_LINES } from '../../../src/contracts/index.js';
 import type { MeetingPcm, MeetingUtterance, StreamingStt } from '../../../src/contracts/meeting.js';
 import { type ConversationEvent, createEventBus, withEvents } from '../../../src/events/index.js';
 import { createMeetingBehaviour } from '../../../src/meetings/behaviour/behaviour.js';
@@ -235,3 +236,25 @@ it('a second loss of the link long after the first is mended like the first (PAN
   expect(rig.fake.sessions).toHaveLength(3);
   await session.done;
 });
+
+for (const long of [false, true])
+  it(`on an ordinary call, a second loss ${long ? 'ten minutes after the first is mended too' : 'soon after the first ends it'} (PANT-4301)`, async () => {
+    const rig = await liveRig({
+      limits: {
+        ...defaultLimits,
+        maxCostUnits: 1_000_000,
+        maxSilenceMs: 10 * LOST_AGAIN_MS,
+        maxDurationMs: 10 * LOST_AGAIN_MS,
+      },
+    });
+    await rig.advance(200);
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    expect(rig.fake.sessions).toHaveLength(2);
+    rig.wait(long ? LOST_AGAIN_MS : 1_000);
+    await rig.advance(200);
+    rig.fake.latest().close(1011);
+    await rig.advance(200);
+    expect(rig.fake.sessions).toHaveLength(long ? 3 : 2);
+    expect(rig.ttsLines.filter((line) => line === NEVER_SILENT_LINES.failure)).toHaveLength(long ? 0 : 1);
+  });

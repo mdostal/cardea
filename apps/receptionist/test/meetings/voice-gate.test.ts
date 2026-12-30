@@ -137,7 +137,7 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
     await m.run.leave('operator');
   });
 
-  it('asked to leave and told to only listen while it says goodbye, it stays', async () => {
+  it('asked to leave and told to only listen while it says goodbye, it leaves', async () => {
     const m = await meeting({ stance: 'host' });
     m.media.holdSpeech = true;
     await m.ask(`${NAME}, please leave the meeting.`);
@@ -147,8 +147,8 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
       m.clock.elapse(1000);
       await settle(3);
     }
-    expect(m.states().at(-1)).toBe('in_meeting');
-    await m.run.leave('operator');
+    expect(m.states().at(-1)).toBe('left');
+    expect(await m.run.done).toMatchObject({ state: 'ended', reason: 'asked_to_leave' });
   });
 
   it('waiting for more people, it waits no longer: what is said then is written down', async () => {
@@ -243,7 +243,7 @@ describe('the gate (PANT-4301)', () => {
     expect(page.spoken).toEqual([]);
   });
 
-  it('cuts the reply of a way in that speaks by itself, unless that may be heard or a needed line is being said', async () => {
+  it('cuts the reply of a way in that speaks by itself, unless that may be heard, and leaves a line that was given to it', async () => {
     let listens = false;
     let answering = false;
     const gate = createVoiceGate(
@@ -252,7 +252,11 @@ describe('the gate (PANT-4301)', () => {
     );
     const interrupt = vi.fn();
     let said = () => {};
-    const speak = () => new Promise<void>((resolve) => (said = resolve));
+    const stands: ((() => boolean) | undefined)[] = [];
+    const speak = (_line: string, opts?: { stands?: () => boolean }) => {
+      stands.push(opts?.stands);
+      return new Promise<void>((resolve) => (said = resolve));
+    };
     const media = gate.around({ ...scriptedRuntimeMedia(), interrupt, speak });
     gate.changed();
     expect(interrupt).not.toHaveBeenCalled();
@@ -263,11 +267,18 @@ describe('the gate (PANT-4301)', () => {
     answering = false;
     const needed = media.kind === 'runtime' ? media.speak?.('what it keeps', { right: 'required' }) : undefined;
     gate.changed();
-    expect(interrupt).not.toHaveBeenCalled();
+    expect(interrupt).toHaveBeenCalledTimes(1);
     said();
     await needed;
-    gate.changed();
-    expect(interrupt).toHaveBeenCalledTimes(1);
+    // The way in asks right before the line: that one still stands, one of its own said before would not.
+    expect(stands.map((ask) => ask?.())).toEqual([true]);
+    listens = false;
+    const mine = media.kind === 'runtime' ? media.speak?.('a question') : undefined;
+    expect(stands[1]?.()).toBe(true);
+    listens = true;
+    expect(stands[1]?.()).toBe(false);
+    said();
+    await mine;
     // On its next way in, which cannot take back a line, nothing of the old one is touched.
     gate.around(scriptedRuntimeMedia());
     gate.changed();

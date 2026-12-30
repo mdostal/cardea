@@ -90,8 +90,8 @@ export interface Door {
   /** Says a name to a bridge that asks for one. */
   say(line: string): void;
   /** Runs `say` and waits until what it said has been heard whole; false when the call ended first. */
-  whole(say: () => void): Promise<boolean>;
-  /** Stops the reply being said; one that waits behind a line said whole goes once that line was heard. */
+  whole(say: () => void, stands?: () => boolean): Promise<boolean>;
+  /** Stops the reply being said and those that wait. A line said whole is still heard. */
   cut(): void;
 }
 
@@ -489,7 +489,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
   };
 
   /** Says a line now; the last one ends the session, and the carrier then says it and asks what is next. */
-  const sayLine = async (leg: Leg, text: string, last: boolean): Promise<void> => {
+  const sayLine = async (leg: Leg, text: string, last: boolean, stands?: () => boolean): Promise<void> => {
     const { sessionId } = leg;
     if (leg.phase !== 'talking' || sessionId === undefined) throw new Error('nobody in the meeting can hear this now');
     if (!last) {
@@ -497,7 +497,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
       if (session === undefined) throw new Error('the call to the meeting is over');
       const say = () => giving(leg, () => session.speak(text));
       if (leg.door === undefined) say();
-      else void leg.door.whole(say);
+      else void leg.door.whole(say, stands);
       return;
     }
     await giving(leg, () => runtime.terminate(sessionId, 'meeting_left', { speak: text }));
@@ -562,7 +562,7 @@ export function createLegTable(deps: LegTableDeps): LegTable {
         if (leg.signal !== undefined) cb(leg.signal);
       },
       attach: (conversation, contact) => attach(leg, conversation, contact),
-      speak: (text, opts) => sayLine(leg, text, opts?.last === true),
+      speak: (text, opts) => sayLine(leg, text, opts?.last === true, opts?.stands),
       ...(deps.forwards ? { forward: (targetId: string) => bringIn(leg, targetId) } : {}),
       ...(leg.door === undefined ? {} : { announced: () => leg.announced, interrupt: () => leg.door?.cut() }),
       close: () => finish(leg, { hangUp: true }),

@@ -96,7 +96,12 @@ export function createVoiceGate(listens: () => boolean, answering: () => boolean
             pass(
               right,
               () => {},
-              () => (opts.last === undefined ? speak(text) : speak(text, opts)),
+              () =>
+                interrupt !== undefined
+                  ? speak(text, { ...opts, stands: () => may(right) })
+                  : opts.last === undefined
+                    ? speak(text)
+                    : speak(text, opts),
             )),
         welcomeMedia: welcomeMedia && (() => aroundText(welcomeMedia())),
       };
@@ -107,7 +112,8 @@ export function createVoiceGate(listens: () => boolean, answering: () => boolean
       // A line everybody has to hear is not cut for the sound of a model behind it.
       if ([...saying].every(({ right }) => !may(right))) for (const stop of streams) stops.add(stop);
       for (const stop of stops) stop();
-      if (!answering() && [...saying].every(({ right }) => !may(right))) cutReply?.();
+      // It cuts the reply alone: a line that was given to the way in, the operator's too, is still heard.
+      if (!answering()) cutReply?.();
     },
   };
 }

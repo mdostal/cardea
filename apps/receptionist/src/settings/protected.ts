@@ -188,7 +188,6 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'research.drive': 'research',
 });
 
-/** The protected block `key` changes, or undefined for any other key, settable or not. */
 /**
  * The one value of a protected meeting key that only makes it quieter in every meeting (PANT-4301): it goes straight
  * through, as the same choice for one meeting or calendar does (`meetings.stance`). Everything else waits.
@@ -196,6 +195,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
 export const isQuieter = (key: string, value: string): boolean =>
   (key === 'meetings.stance' && value === 'notes') || (key === 'meetings.answer_to_name' && value === 'false');
 
+/** The protected block `key` changes, or undefined for any other key, settable or not. */
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
   Object.hasOwn(PROTECTED_SETTINGS, key) ? PROTECTED_SETTINGS[key] : undefined;
 

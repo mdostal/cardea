@@ -722,8 +722,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               leavingFor = signal;
               deps.onLeaving?.(meetingId, signal);
             }
-            if (live !== undefined) noteLeaving(signal);
-            leaveWith(signal);
+            // The line went after its goodbye: it has left, as it said, and does not go back in.
+            const why = signal === 'lost' && behaviour.goesAway() ? ASKED_TO_LEAVE : signal;
+            if (why === ASKED_TO_LEAVE) endedWith = why;
+            if (live !== undefined) noteLeaving(why);
+            leaveWith(why);
           } else if (signal === 'participant_left') {
             // The new roster follows. A departure must never trigger arrival behaviour.
             return;
@@ -1113,7 +1116,15 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             }
             // Taken out, or the meeting over, while it said that it comes back: it does not.
             droppingFor = undefined;
-            const taken = drop && over !== undefined && over !== 'lost' ? over : undefined;
+            // So is the goodbye it was asked for while it was leaving to come back.
+            const taken: LeaveReason | undefined = !drop
+              ? undefined
+              : over !== undefined && over !== 'lost'
+                ? over
+                : behaviour.goesAway()
+                  ? ASKED_TO_LEAVE
+                  : undefined;
+            if (taken === ASKED_TO_LEAVE) deps.onLeaving?.(meetingId, taken);
             await entry.joiner.leave(meetingId, taken ?? reason).catch(() => {});
             await media.close().catch(() => {});
             if (taken !== undefined) {
@@ -1178,8 +1189,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         leaveWith = (reason) => void leave(reason);
 
         sitInNow = async (sit) => {
+          // After its goodbye it does not sit down again as somebody else.
           if (media.kind !== 'text' || !session || result !== undefined || leavingFor !== undefined || changing)
             return false;
+          if (behaviour.goesAway()) return false;
           const lines = companionLines(sit, deps.soundKept?.(meetingId) ?? false);
           // Its three fixed lines are what everybody there has to know: that it listens, and that it is no person.
           const quiet = quietMedia({ ...media, speak: (line, at) => media.speak(line, at, 'required') }, lines);
@@ -1376,6 +1389,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             leaveWith(ending);
             return;
           }
+          // It said goodbye: no question, no notice and no way back in any more.
+          if (behaviour.goesAway()) return;
           presence?.tick();
           if (lookDeaf()) return;
           // Between rooms nobody is listening to what it is.
