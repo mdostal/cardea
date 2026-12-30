@@ -671,6 +671,8 @@ They show only what the operations return.
   come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
   result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
   error, the list is hidden. A forward names its target by id, never by number.
+- **How callers are told** (`src/settings/RecordingWords.tsx`, on a receptionist's settings): short, long or own
+  words, each with the exact first words from `settings.recording`. A change is an approval ([recording.md](recording.md#the-announcement)).
 - **Recording on the call page** (`src/records/Playback.tsx`): a call recorded with audio has a
   "Play recording" button and a play button beside each line's time. The first play fetches the audio
   from the operator listener's playback route with the token in the header, keeps it in a `blob:` URL

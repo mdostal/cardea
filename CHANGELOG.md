@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Choose how callers are told that a call is recorded: short, as part of the greeting ("..., on a recorded line"), the full sentence as before, or your own words. Setup and Settings show exactly what callers will hear. Callers are always told before they are asked anything, and "stop recording" always works. Your receptionists keep the full sentence until you change it; new ones start with the short one. What the law asks where you and your callers are is up to you (**not proven live**).
 - Cardea can answer for a person instead of a company: choose Personal, with or without your name, when you set up, when you add a company, or later in Settings. It then asks for no company facts and speaks for you. Change it back at any time; nothing is lost.
 - Copying a whole install with `cardea where pack --keep` no longer stops it, and packing it to move always starts it again, also when the command is cut off (tried with a stand-in service: not proven live).
 - When your receptionist mishears a name, it no longer tells the caller you are not connected with a company nobody mentioned (**not proven live**).
