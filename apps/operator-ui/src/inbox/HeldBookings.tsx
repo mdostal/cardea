@@ -12,7 +12,7 @@ import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
 import { bookingsChanged, useHeldRequests } from '../meetings/held';
 import { refusal } from '../meetings/text';
-import { when, zoneWords } from '../records/text';
+import { guestTime, when } from '../records/text';
 
 /** `nested`: inside Home's "Waiting for you", which has the heading already. */
 export function HeldBookings({ slug, nested = false }: { slug: string; nested?: boolean }) {
@@ -161,7 +161,7 @@ export function HeldBookings({ slug, nested = false }: { slug: string; nested?: 
                   <time id={`${fieldId}-${booking.id}-at`} dateTime={booking.slot_start}>
                     {when(booking.slot_start)}
                   </time>
-                  <span className="small muted">{zoneWords(booking.attendee_time_zone)}</span>
+                  <span className="small muted">{guestTime(booking.slot_start, booking.attendee_time_zone)}</span>
                 </p>
                 <UntrustedCard mark={mine ? 'Meeting details' : 'From the guest'}>
                   {nested ? <p className="waiting-what">{words}</p> : words}
