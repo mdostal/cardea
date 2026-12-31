@@ -58,10 +58,11 @@ function checkout() {
 }
 
 function signRelease(t: ReturnType<typeof checkout>, out: string, ...more: string[]) {
+  // Signing needs GNU tar, which on a Mac is not the one in /usr/bin.
   execFileSync(
     process.execPath,
     [join(t.root, 'scripts/release-sign.mjs'), 'v1.2.0', '--key', t.key, '--out', out, ...more],
-    { cwd: t.root, stdio: 'pipe', env: { ...process.env, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` } },
+    { cwd: t.root, stdio: 'pipe', env: { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` } },
   );
   const file = join(out, 'cardea-1.2.0.tar.gz');
   const app = mkdtempSync(join(tmpdir(), 'cardea-prebuilt-app-'));
