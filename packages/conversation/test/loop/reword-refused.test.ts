@@ -7,7 +7,7 @@ import { LINES, replies, say, scriptedLlm, start, turn } from './support.js';
 const guard: OutputGuard = (event): GuardVerdict =>
   event.type === 'reply' && event.reply.parts.some((part) => part.type === 'text' && part.text.includes('SECRET'))
     ? { verdict: 'refuse', reason: 'extraction_attempt' }
-    : { verdict: 'allow', reason: 'ok' };
+    : { verdict: 'allow', reason: 'policy_violation' };
 
 describe('a refused reply', () => {
   it('is said in other words, and the refused one is kept nowhere', async () => {
