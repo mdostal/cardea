@@ -618,3 +618,6 @@ tickets:
   PANT-4659:
     kind: fix
     why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-3636:
+    kind: epic
+    why: "Epic ticket for one page with every company; its work is in the stories of cardea-s51-one-cardea."

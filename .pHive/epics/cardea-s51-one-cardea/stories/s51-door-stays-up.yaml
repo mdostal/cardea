@@ -1,0 +1,25 @@
+id: s51-door-stays-up
+epic: cardea-s51-one-cardea
+title: It starts by itself, is updated with the rest and can be taken away
+status: pending
+ticket: PANT-4911
+complexity: medium
+methodology: bdd
+depends_on:
+- s51-door
+description: Service, group update with its way back, doctor, going back; sound and memory measured.
+acceptance_criteria:
+- Given a restart of the machine, then the door and the companies are back without a command.
+- Given an update of the program folder, then the door stops first and starts last with the new page; given the update is taken back, then the door is too.
+- Given cardea door stop --for-good, then every session it opened has ended, its address is given back, and each company's own address works as before.
+- Given doctor, then it says whether the door runs, on which address, and which company it cannot reach.
+- Given a talk with and without the door, then the added delay is measured and at most 20 ms; memory is measured idle and with three streams and a talk.
+context:
+  notes: 'apps/receptionist/src: update/{group,services}.ts, where/service.ts, doctor, door/*'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.

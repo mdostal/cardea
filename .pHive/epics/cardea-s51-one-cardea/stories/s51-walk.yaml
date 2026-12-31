@@ -1,0 +1,24 @@
+id: s51-walk
+epic: cardea-s51-one-cardea
+title: Walked from a computer without Cardea and from a phone
+status: pending
+ticket: PANT-4912
+complexity: low
+methodology: bdd
+depends_on:
+- s51-swap
+- s51-door-stays-up
+description: Three companies, one code, back and forth, each restart, a device removed.
+acceptance_criteria:
+- Given a fresh browser on another computer and a phone-sized one, then one code opens all companies; after closing the app, a restart of one company, of the door and of the machine it is still signed in.
+- Given a device removed on the page, then its next press is refused in every company.
+- Given the walk, then its steps, pictures and times are in the epic's docs, with what was not tried.
+context:
+  notes: scripts, docs/one-page-for-all-companies.md, docs/live-checks.yaml
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.

@@ -1,0 +1,25 @@
+id: s51-install-knows-the-door
+epic: cardea-s51-one-cardea
+title: A company lets the shared page open a session for a device
+status: pending
+ticket: PANT-4908
+complexity: medium
+methodology: bdd
+depends_on: []
+description: A key opens, renews and ends a browser session for one device. The install always knows that such a session came through the door.
+acceptance_criteria:
+- Given a joined key, then POST /api/v1/door/session opens a whole-install session under the device's number; asked again it gives a new token under the same number and the old token stops; given a wrong key, then 401, with a limit of its own.
+- Given such a session, then it is never admin, never this computer, cannot add a device, cannot see the list of installs and cannot open the Meet panel, with or without a forwarding header.
+- Given the session is removed on the company's own Devices page, then opening one for that number answers device_removed until the device signs in anew at the door.
+- Given an approval that would start Google's consent, then the page is told before the button where to do it, and the approval call refuses.
+- Given joining, a session opened, one removed and the key taken away, then the record holds each with the device's number and label, and never a key or token; given the key is taken away, then every session of the door ends at once.
+- Given an install that never joined, then the routes answer 404 and nothing else changed.
+context:
+  notes: 'apps/receptionist/src: home/token.ts, control/ui/{mount,this-computer,device-route,installs-route,person-route}.ts, control/guards.ts, operations/ops/ui.ts, http/auth.ts'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.

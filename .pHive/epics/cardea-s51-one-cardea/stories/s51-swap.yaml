@@ -1,0 +1,28 @@
+id: s51-swap
+epic: cardea-s51-one-cardea
+title: Change the company inside the page
+status: pending
+ticket: PANT-4910
+complexity: medium
+methodology: bdd
+depends_on:
+- s51-page-knows-its-company
+- s51-door
+description: The name at the top opens the list of companies. One press changes, in the same window.
+acceptance_criteria:
+- Given three companies, then the menu shows their names and which one is open; a press opens the same part of the app in the other, with a new page load and no code.
+- Given a talk or a half-written answer, then it asks first; given Back, then the company before is there.
+- Given a company that is down or starting, then its row and its page say so, the others work, and it goes on by itself.
+- Given Devices at the door, then it is the door's list, and one Remove ends the device in every company within a second; one that was down is told as soon as it is back.
+- Given a door with one company, or no door, then there is no menu of companies.
+- Given a link in a message, or notifications, then the page says that they still open the company's own page.
+- Given the menu by keyboard, screen reader, phone width, light and dark, then it works and is readable.
+context:
+  notes: 'apps/operator-ui/src: app/{Shell,Installs*}.tsx, screens/{Devices,SignIn}.tsx, api/door.ts (new)'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.
