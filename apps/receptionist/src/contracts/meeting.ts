@@ -203,6 +203,11 @@ const mediaBase = {
    * in cannot count them.
    */
   onPeople: fn<(cb: (others: number) => void) => void>().optional(),
+  /**
+   * Whether the others can see its picture, told at each change (PANT-4774). Absent where the way in shows none
+   * or cannot tell.
+   */
+  onCamera: fn<(cb: (sending: boolean) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
   /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),

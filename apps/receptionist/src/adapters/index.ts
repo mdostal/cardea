@@ -112,6 +112,7 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
 export {
+  defaultMeetCamera,
   loadMeetCamera,
   loadMeetCameraConfig,
   type MeetCameraConfig,

@@ -594,7 +594,8 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
  * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
  * the order it was entered (never the platform's name of it). `hearing_lost` (with the reason
  * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too (PANT-2804): it is
- * in the meeting, and cannot hear it, or can again.
+ * in the meeting, and cannot hear it, or can again. `camera_lost` and `camera_restored` are the same for its
+ * picture: the others see none, or see it again (PANT-4774).
  */
 export const MEETING_STATES = [
   'held',
@@ -609,6 +610,8 @@ export const MEETING_STATES = [
   'in_room',
   'hearing_lost',
   'hearing_restored',
+  'camera_lost',
+  'camera_restored',
   /**
    * It stays as the operator's internal assistant, listening and silent (s18-sit-in). `listening_stopped` is an
    * event only, with why: `stop_recording` or `asked_to_leave` from somebody in the meeting, or, when it did not

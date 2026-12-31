@@ -1,6 +1,6 @@
 name: cardea-s47-faces
 title: "Faces end to end: a 2D face from the start, an own 2D one, and a 3D one that is alive"
-status: planned
+status: in_progress
 ticket: PANT-4434
 target_codebase: .
 methodology: bdd
@@ -94,3 +94,8 @@ stories:
   title: "Ten minutes in a real meeting, in 3D and in 2D"
   complexity: medium
   depends_on: ["s47-packages", "s47-choose"]
+- id: s47-never-faceless
+  ticket: PANT-4774
+  title: "Never an empty tile, never a silent one"
+  complexity: medium
+  depends_on: []

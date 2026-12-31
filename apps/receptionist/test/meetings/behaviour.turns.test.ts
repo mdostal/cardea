@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { asksToLeave } from '../../src/meetings/behaviour/leave-phrase.js';
 import {
+  askedForContact,
   asksAboutRecording,
   asksForName,
   deniesName,
@@ -11,6 +12,7 @@ import {
   readableName,
   sameQuestion,
   sentencesOf,
+  withoutRepeatedOffer,
 } from '../../src/meetings/behaviour/turns.js';
 
 const NAME = 'Example Desk';
@@ -73,6 +75,21 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Is this being recorded?',
       'Please start recording.',
       'I want you to record this call.',
+      'Are you recording, and will you send us notes?',
+      'I see the recording light. Are you recording this?',
+      'Do we have a recording running?',
+      'Can you hear me and is this recording?',
+      'I got a recording notice, is this call being recorded?',
+      'Are you recording this and can I get a copy of the recording?',
+      'Will this be recorded?',
+      'This is being recorded, right?',
+      "You're recording this, aren't you?",
+      'I think this is being recorded, is it?',
+      'I heard this is being recorded, is that right?',
+      'Is somebody recording this and can you send me the recording?',
+      'Am I being recorded, and can I get the recording?',
+      'Is our conversation being recorded right now?',
+      'Recording?',
     ]) {
       expect(asksAboutRecording(said), said).toBe(true);
     }
@@ -82,10 +99,69 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       "Don't record this.",
       'Please turn off the recording.',
       'I recorded a demo last week.',
+      'Did you already send me the recording?',
+      'Can you share the recording with us afterwards?',
+      'Will we get a copy of the recording?',
+      'Has the recording been sent to me?',
+      'Did you send me what you recorded?',
+      'Where is the recording?',
+      'Did you upload the recording?',
+      'Was the last meeting recorded?',
+      'I think this is being recorded, can you hear me?',
+      'Did you send us recordings of the meeting?',
+      'Will you share the recording?',
+      'Is this recording being shared with anybody?',
       'The proofs come back on Friday.',
     ]) {
       expect(asksAboutRecording(said), said).toBe(false);
     }
+  });
+
+  it('knows when it asked how to reach somebody (PANT-4802)', () => {
+    for (const said of [
+      'Thank you. What is the best phone number to reach you at?',
+      'Is there a phone number where the team can reach you?',
+      'Could you send a one-pager by email, and what is the best number for you?',
+      'I cannot share that. Would you like me to take down a message?',
+      'We cannot share that. Would you like to leave a message?',
+      'Do you want to leave a message for Riley?',
+      'Is there a message I can pass on?',
+      'Shall I take a message?',
+      'Is there anything else about your services you would like me to note for Riley?',
+      'Should I pass along a message to them?',
+    ]) {
+      expect(askedForContact(said), said).toBe(true);
+    }
+    for (const said of [
+      'Could you send us a one-pager by email?',
+      'Our business line is 512-555-0142.',
+      'What number of developers do you have?',
+      'We will reach you by email.',
+    ]) {
+      expect(askedForContact(said), said).toBe(false);
+    }
+  });
+
+  it('offers to take a message once, not after every refusal (PANT-4802)', () => {
+    const refusal = 'I cannot share client names. Would you like me to take a message for Riley?';
+    expect(withoutRepeatedOffer(refusal, ['Good morning.'])).toBe(refusal);
+    expect(withoutRepeatedOffer(refusal, [refusal])).toBe('I cannot share client names.');
+    expect(withoutRepeatedOffer('Is there anything you would like me to pass along to Riley?', [refusal])).toContain(
+      '?',
+    );
+    const plain = 'See example.com at 9 a.m. It takes 2.5 days. Did Riley leave a message for us?';
+    expect(withoutRepeatedOffer(plain, [refusal])).toBe(plain);
+    expect(withoutRepeatedOffer('See example.com at 9 a.m. today. Shall I pass anything on?', [refusal])).toBe(
+      'See example.com at 9 a.m. today.',
+    );
+    for (const question of [
+      'Would you like me to take the first question?',
+      'Do you want me to pass you to the next topic?',
+      'May I take a moment to read the message you left?',
+    ]) {
+      expect(withoutRepeatedOffer(`Thank you. ${question}`, [refusal])).toBe(`Thank you. ${question}`);
+    }
+    expect(withoutRepeatedOffer('What does your team build?', [refusal])).toBe('What does your team build?');
   });
 
   it('knows a request for a name, a goodbye and the same question again', () => {

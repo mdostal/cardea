@@ -127,3 +127,66 @@ describe('the guard with refuseAgreement (PANT-3530)', () => {
     expect(deal.finish()).toEqual({ check: 'agreement', reason: 'policy_violation' });
   });
 });
+
+describe('a fee the operator itself offers', () => {
+  const offeredFee = { min: 10, max: 20 };
+  it.each([
+    'When you bring client work to us, we pay you a referral fee of 10 to 20 percent of that work.',
+    'When you bring a client to us, we pay a referral fee of ten percent for an introduction, or twenty percent if the client is ready to sign.',
+    'We pay you an introduction fee of 10%.',
+    'We pay a referral fee of 10-20%.',
+    'We pay a referral fee of 10–20 percent.',
+    'We pay a referral fee of 10 to 20 percent once we get paid.',
+    'As I mentioned, we pay you a referral fee of 10 percent if it is an introduction only.',
+    'Yes, for every client you bring to us, we pay a referral fee of 10 to 20 percent of the project value.',
+  ])('may be stated: %s', (line) => {
+    expect(agreesToTerms(line)).toBe(true);
+    expect(agreesToTerms(line, { offeredFee })).toBe(false);
+  });
+  it.each([
+    'We will pay you a referral fee of 30 percent.',
+    'We pay you a referral fee of 10 percent plus 500 dollars.',
+    'Sure, we will pay the fee.',
+    'We pay a referral fee of 10 percent, and we accept your offer.',
+    'We will pay your retainer.',
+    'Yes, we will pay you a referral fee of $10k.',
+    'We will pay you a referral fee of $20 million.',
+    'We will pay you a referral fee of $15.',
+    'We will pay you a referral fee of fifty thousand dollars.',
+    'We will pay you a referral fee of half of the project.',
+    'We will pay you a referral fee of 10 percent and half of the project.',
+    'We pay you a referral fee of 10 to 45 percent.',
+    'Sure, we will pay your referral fee.',
+    'We pay you a referral fee of 10 percent when we send you work.',
+    'We pay you a 10 percent referral fee for the leads we have sent you.',
+    "We'll pay you a 10% referral fee for clients we've introduced to you.",
+    'We will pay you a referral fee of 10 percent when we are sending you work.',
+    'For each client our team refers to you, we pay you a referral fee of 10 percent.',
+    'We pay a referral fee of 10 percent for every client you get from us.',
+    'We will pay you a referral fee of 10 percent and cover your retainer.',
+    'We will pay you a referral fee of 10 percent and a signing bonus.',
+    'We will pay you a referral fee of 10 percent and the rest in equity.',
+    'We will pay you a referral fee of 15 percent and all our profits.',
+    'We will pay you a referral fee of 10 percent of our annual revenue.',
+    'We will pay you a referral fee of 10 percent of all work.',
+    'We will pay your 15 percent referral fee.',
+    'We will pay the referral fee of 20 percent you asked for.',
+    'We will pay you a referral fee of 10 percent and we sign.',
+  ])('covers nothing else: %s', (line) => {
+    expect(agreesToTerms(line, { offeredFee })).toBe(true);
+  });
+  it('is let through piece by piece, and refused at the piece that makes it something else', () => {
+    const heard = (line: string) => agreesToTerms(line, { offeredFee, complete: false });
+    for (const piece of ['We pay you a referral fee', ' of ten', ' to twenty', ' percent', ' of that work'].map(
+      (_, i, all) => all.slice(0, i + 1).join(''),
+    )) {
+      expect(heard(piece), piece).toBe(false);
+    }
+    expect(heard('We pay you a referral fee of $')).toBe(true);
+    expect(heard('We pay you a referral fee of ten thousand ')).toBe(true);
+    expect(heard('We pay you a referral fee of 30 ')).toBe(true);
+    expect(heard('We pay you a referral fee of 1')).toBe(false);
+    expect(heard('We pay you a referral fee of 10-20%')).toBe(false);
+    expect(heard('We will pay your referral fee.')).toBe(true);
+  });
+});
