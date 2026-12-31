@@ -388,56 +388,64 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.arc(x, y, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
             ctx.fill();
           };
+          /** Sets the largest font that keeps `text` within `room`; one still too long gets a wider sign, up to `most`. */
+          const fit = (text: string, weight: string, from: number, to: number, room: number, most: number) => {
+            let size = from + 1;
+            do {
+              size -= 1;
+              ctx.font = `${weight}${size}px sans-serif`;
+            } while (size > to && width(text, size * 0.55) > room);
+            return { size, wide: text ? Math.min(Math.ceil(width(text, size * 0.55)), most) : 0 };
+          };
           if (camera.asWritten) {
             // The operator's own words, on one line and nothing beside them but the dot.
             const own = (camera.displayName ?? '').trim();
-            let size = 30;
-            do {
-              size -= 1;
-              ctx.font = `bold ${size}px sans-serif`;
-            } while (size > 20 && width(own, size * 0.55) > 410);
-            const wide = Math.min(width(own, size * 0.55), 520);
+            const { size, wide } = fit(own, 'bold ', 29, 20, 410, canvas.width - 92);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
             pill(18, canvas.height - 62, wide + 56, 46, 18);
             dot(38, canvas.height - 39);
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(own, 56, canvas.height - 39 + Math.round(size * 0.35), 520);
+            ctx.fillText(own, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
             return;
           }
-          // Two short lines: name and state, then the title. Kept narrow, so it stands beside the chin (PANT-4485).
-          const nameFont = 'bold 34px sans-serif';
+          // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin (PANT-4485).
+          // The usual name ends in "(AI assistant)", which goes to the second line and leaves the first to the name.
+          const usual = /^(.*\S)\s*\((AI assistant)\)$/.exec(persona ?? '');
+          const who = usual?.[1] ?? persona ?? '';
+          const what = [usual?.[2], title].filter(Boolean).join(' · ');
           const smallFont = '25px sans-serif';
-          const LIMIT = 330;
           const label = cue?.label ?? '';
-          ctx.font = nameFont;
-          const nameWide = persona ? Math.min(width(persona, 19), 200) : 0;
           ctx.font = smallFont;
-          const titleWide = title ? Math.min(width(title, 13), LIMIT) : 0;
           // Room for the longest word at all times, so the sign does not jump with the state.
-          const labelWide = Math.max(0, ...Object.values(camera.cues ?? {}).map((c) => (c ? width(c.label, 13) : 0)));
-          const first = nameWide + (labelWide > 0 ? 34 + (nameWide > 0 ? 14 : 0) + labelWide : 0);
-          if (first <= 0 && titleWide <= 0) return;
-          const high = titleWide > 0 && first > 0 ? 88 : 54;
+          const words = Object.values(camera.cues ?? {}).map((c) => (c ? Math.ceil(width(c.label, 13)) : 0));
+          const labelWide = Math.max(0, ...words);
+          const beside = labelWide > 0 ? 34 + (who ? 14 : 0) + labelWide : 0;
+          const LIMIT = 400;
+          const most = canvas.width - 84;
+          const name = fit(who, 'bold ', 34, 22, LIMIT - beside, most - beside);
+          const second = fit(what, '', 25, 20, LIMIT, most);
+          const first = name.wide + beside;
+          if (first <= 0 && second.wide <= 0) return;
+          const high = second.wide > 0 && first > 0 ? 88 : 54;
           const top = canvas.height - high - 22;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-          pill(22, top, Math.min(Math.max(first, titleWide), LIMIT) + 40, high, 20);
-          let x = 42;
-          if (first > 0) {
+          pill(22, top, Math.max(first, second.wide) + 40, high, 20);
+          if (who) {
             ctx.fillStyle = '#ffffff';
-            ctx.font = nameFont;
-            if (persona) ctx.fillText(persona, x, top + 39, 200);
-            x += nameWide + (nameWide > 0 ? 14 : 0);
-            if (labelWide > 0) {
-              dot(x + 11, top + 29);
-              ctx.fillStyle = '#e2e8f0';
-              ctx.font = smallFont;
-              if (label) ctx.fillText(label, x + 34, top + 38, 200);
-            }
+            ctx.font = `bold ${name.size}px sans-serif`;
+            ctx.fillText(who, 42, top + 29 + Math.round(name.size * 0.3), name.wide);
           }
-          if (title) {
-            ctx.fillStyle = '#cbd5e1';
+          if (labelWide > 0) {
+            const x = 42 + name.wide + (who ? 14 : 0);
+            dot(x + 11, top + 29);
+            ctx.fillStyle = '#e2e8f0';
             ctx.font = smallFont;
-            ctx.fillText(title, 42, top + (first > 0 ? 73 : 36), LIMIT);
+            if (label) ctx.fillText(label, x + 34, top + 38, labelWide);
+          }
+          if (what) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `${second.size}px sans-serif`;
+            ctx.fillText(what, 42, top + (first > 0 ? 73 : 36), second.wide);
           }
         };
 
@@ -475,17 +483,20 @@ export function installVoice(camera?: MeetCameraBoot) {
 
           let drewFace = false;
           if (face?.budget.live(now)) {
-            const start = performance.now();
-            face.driver.setState(currentState);
-            face.driver.setLoudness(level);
-            if (face.renderer.draw(face.driver.update(now))) {
-              ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
-              drewFace = true;
-              face.budget.record(now, performance.now() - start);
-            } else {
-              // The GL context is gone: stills for the rest of the meeting.
-              face = undefined;
+            try {
+              const start = performance.now();
+              face.driver.setState(currentState);
+              face.driver.setLoudness(level);
+              if (face.renderer.draw(face.driver.update(now))) {
+                ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
+                face.budget.record(now, performance.now() - start);
+                drewFace = true;
+              }
+            } catch {
+              // Handled below, as a face that could not be drawn.
             }
+            // The GL context is gone or drawing failed: stills for the rest of the meeting.
+            if (!drewFace) face = undefined;
           }
 
           const bounce = drewFace ? 0 : Math.round(level * 12);
