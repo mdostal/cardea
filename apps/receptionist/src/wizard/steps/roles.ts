@@ -303,7 +303,7 @@ function assistantStep(n: number, answers: Answers, onFile?: RolesOnFile): CoreW
               choices: ['none', ...looks.map((look) => look.slug)],
               default: 'none',
               options: [
-                { value: 'none', label: 'The standard voice', about: 'No picture in meetings.' },
+                { value: 'none', label: 'The standard voice', about: 'Meetings show a plain default picture.' },
                 ...looks.map((look) => ({
                   value: look.slug,
                   label: `The same as ${look.name}`,

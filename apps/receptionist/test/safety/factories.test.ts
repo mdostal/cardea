@@ -126,6 +126,25 @@ describe('safety factories', () => {
     ).toBe(true);
   });
 
+  it('lets it say what the operator pays a partner, and no other payment (PANT-4807)', () => {
+    const referral = { wePay: { min: 10, max: 20 } };
+    const config = { ...CONFIG, desk: { offers: [], examples: [], fillers: false, referral } };
+    const guard = (text: string, withTerms = config) =>
+      createSafetyFactories({ limits: firstNumberLimits, clock }).guardFactory({
+        config: withTerms,
+        rulesText: 'Rules.',
+      } as never)(
+        { type: 'reply', reply: { parts: [{ type: 'text', text }] } } as never,
+        {
+          sessionId: 's1',
+        } as never,
+      );
+    const terms = 'When you bring a client to us, we pay you a referral fee of 10 percent for an introduction.';
+    expect(guard(terms)).toMatchObject({ verdict: 'allow' });
+    expect(guard(terms.replace('10', '15 percent, and 900'))).toMatchObject({ verdict: 'refuse' });
+    expect(guard('We will pay your retainer.')).toMatchObject({ verdict: 'refuse' });
+  });
+
   it('takes the confidential text from the fit criteria only; the segments are sayable', () => {
     expect(confidentialTexts(CONFIG)).toEqual(['Has a project starting within three months']);
     expect(confidentialTexts({ ...CONFIG, fitCriteria: [] })).toEqual([]);
