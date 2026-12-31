@@ -118,6 +118,7 @@ Every inbound thread becomes a text session on its connection, and its messages 
 - the thread belongs to you (`operator`) or to another tool (`other_tool`);
 - the message is in Spam (`spam`), read for scam records only and never answered;
 - somebody is drafting in the thread (`drafting`);
+- an earlier mail of the thread is one Cardea could not read (`unread_mail`). Cardea tells you once for each such thread, and refuses to send into it: answer there yourself;
 - inbound triage quarantined it, or another message of its thread (`quarantined`);
 - inbound triage held it for you because the sender could not be checked (`held`).
 

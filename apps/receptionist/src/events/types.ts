@@ -156,6 +156,8 @@ export const OBSERVE_REASONS = [
   'held',
   // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
   'context_ask',
+  // PANT-4633: an earlier mail of the thread could not be read, so nothing is written on top of it.
+  'unread_mail',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 

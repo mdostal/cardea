@@ -166,7 +166,9 @@ export function gmailApi(
       const last = all?.at(-1);
       if (all === undefined || last === undefined) return [];
       const newest = await request('messages/' + last.id, message, { format: 'full' });
-      return newest === undefined ? [] : [...all.slice(0, -1), newest];
+      // Deleted between the two requests: an empty answer would pass over what is still in the thread.
+      if (newest === undefined) throw new MailRequestError('status 404', true);
+      return [...all.slice(0, -1), newest];
     },
     /**
      * The newest mails between this mailbox and one address, in any thread and also those sent by hand: when, which

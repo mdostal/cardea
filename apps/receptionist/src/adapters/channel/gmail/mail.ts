@@ -57,6 +57,9 @@ export type Message = z.infer<typeof message>;
 /** A message asked for without its text: the headers and labels, which say whose thread it is. */
 export const outline = message.extend({ payload: z.object({ mimeType: z.string().default(''), headers }) });
 
+/** Only the headers of this mail are known: the thread was too long for one answer. */
+export const headersOnly = (m: Message): boolean => m.payload.body === undefined && m.payload.parts === undefined;
+
 /**
  * The first message id (`<something@somewhere>`) in a header. Whoever writes a mail writes this too, so it is read in one
  * pass, whatever stands there, and an id longer than a header line may be is none.
