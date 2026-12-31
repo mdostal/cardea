@@ -291,6 +291,8 @@ function apply(view: SessionView, event: StreamEvent) {
       return;
     }
     case 'turn.heard': {
+      // Observed again as soon as the note says so, which comes after it.
+      view.observed = false;
       const text = textOf(event, 'text');
       if (text) view.lines.push({ ...base, kind: 'party', text, stored: stored(event) });
       return;
@@ -298,7 +300,6 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'reply.spoken': {
       const text = textOf(event, 'text');
       if (!text) return;
-      view.observed = false;
       const operator = data.by === 'operator' || text.source === 'operator';
       view.lines.push({ ...base, kind: operator ? 'operator' : 'receptionist', text, stored: stored(event) });
       return;

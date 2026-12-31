@@ -63,7 +63,7 @@ interface SessionState {
   controls: (typeof SESSION_CONTROLS)[number][];
   caller: UntrustedText | null;
   elevated: boolean;
-  /** Its messages are only read (`channel.note` `observed`), until something is answered in it. */
+  /** Its messages are only read (`channel.note` `observed`), until something is heard that is not, or answered. */
   observed: boolean;
   ended: boolean;
 }
@@ -113,6 +113,8 @@ export function createLiveCalls(deps: {
         case 'channel.note':
           if (event.data.note === 'observed') state.observed = true;
           break;
+        // The note comes after what was heard. Until then, or without one, it is being answered: no restart cuts it.
+        case 'turn.heard':
         case 'reply.spoken':
           state.observed = false;
           break;

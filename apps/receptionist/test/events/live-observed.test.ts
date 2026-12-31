@@ -18,6 +18,13 @@ function live() {
           data: { contactId: 'c1', assurance: 'claimed', mode: 'message_only', controls: ['say', 'end'] },
         }),
       observe: () => bus.publish({ ...base, type: 'channel.note', data: { note: 'observed', why: 'observe_only' } }),
+      hear: () =>
+        bus.publish({
+          ...base,
+          type: 'turn.heard',
+          data: { turn: 2, modality: 'text' },
+          untrusted: { text: { source: 'party', text: 'Hello', truncated: false } },
+        }),
       answer: () =>
         bus.publish({
           ...base,
@@ -53,4 +60,15 @@ it('counts it again once something is answered in it', () => {
   mail.observe();
   mail.answer();
   expect(ids('list')).toEqual(['mail']);
+});
+
+it('counts it while a next message in it is being answered', () => {
+  const { session, ids } = live();
+  const mail = session('mail', { id: 'channel.gmail', kind: 'message' });
+  mail.start();
+  mail.observe();
+  mail.hear();
+  expect(ids('list')).toEqual(['mail']);
+  mail.observe();
+  expect(ids('list')).toEqual([]);
 });
