@@ -84,6 +84,7 @@ function seat() {
     captions: page.captions,
     tiles: page.tiles,
     captionsOn: true,
+    cameraSending: true,
     othersSpeaking: false,
     count: page.tiles.length + 1,
     roster: undefined,
@@ -279,7 +280,8 @@ describe('the seat reads the page', () => {
   it('captions are still heard as speech; the allow list is no part of it', async () => {
     const s = seat();
     s.page.captions = [{ id: 1, speaker: BLAKE, text: 'Show my video.' }];
-    await s.pass(1_000);
+    // This page counts people without naming them, so the first look waits a second; what was said is kept.
+    await s.pass(2_000);
     expect(s.heard).toEqual(['Show my video.']);
     await s.close();
   });

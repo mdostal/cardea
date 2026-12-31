@@ -300,3 +300,18 @@ it('a draft changed in the mailbox to name a day leaves on a yes, and the operat
     expect.stringMatching(/^The mail you changed in your mailbox.*has left\..*none is connected/),
   ]);
 });
+
+it.each([
+  ['that cannot be read', 'text/html', /could not read/],
+  ['that was not read yet', 'text/plain', /not read yet/],
+])('a yes sends nothing on top of a new mail %s', async (_, mimeType, reason) => {
+  const r = await rig('approve_before_send');
+  const seen = (await r.show())?.seen;
+  const first = r.fake.messages[0];
+  if (first === undefined) throw new Error('no mail');
+  const headers = [...(first.payload.headers ?? []).slice(0, 2), { name: 'Message-ID', value: '<m2@example.com>' }];
+  const body = { data: Buffer.from('<img>').toString('base64url') };
+  r.fake.messages.push({ ...first, id: 'm2', payload: { mimeType, headers, body } });
+  expect(await r.approve(seen)).toMatchObject({ ok: false, reason: expect.stringMatching(reason) });
+  expect(r.fake.posted).toEqual([]);
+});

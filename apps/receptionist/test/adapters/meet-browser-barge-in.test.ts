@@ -23,6 +23,7 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
       enter: vi.fn(),
       rooms: vi.fn(),
       ensureCaptions: vi.fn(),
+      ensureCamera: vi.fn(),
       roomSound: vi.fn(),
       stopRoomSound: vi.fn(),
       sound: vi.fn(),
