@@ -158,6 +158,10 @@ export const OBSERVE_REASONS = [
   'context_ask',
   // PANT-4633: an earlier mail of the thread could not be read, so nothing is written on top of it.
   'unread_mail',
+  // PANT-4633: several people wrote in the thread since the last look; each is heard, and no one is answered.
+  'several_wrote',
+  // PANT-4633: an earlier mail of a thread with a newer one: heard, and answered together with the newest.
+  'with_newest',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 

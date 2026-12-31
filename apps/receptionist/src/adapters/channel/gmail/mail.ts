@@ -7,6 +7,7 @@ import {
   type RecipientIdentity,
 } from '../../../contracts/index.js';
 import { mailAddress, mailboxOf, readAddresses, writableAddress } from '../../../contracts/mail-address.js';
+import { htmlToText } from '../../../meetings/invite/parse.js';
 import type { FoundMail } from '../../../outgoing/found-mail.js';
 import type { MailSettings } from './settings.js';
 
@@ -78,27 +79,43 @@ export function header(p: Part, name: string) {
   return p.headers?.find((h) => h.name.toLowerCase() === name)?.value.trim() ?? '';
 }
 
-// Only descend into MIME containers, never attached messages, HTML or attachment references.
-export function plain(p: Part): string {
+/** What a person wrote, without what they quote or sign with. */
+const QUOTED = /^(?:\s*>|On .+ wrote:\s*$|-{2,}\s*(?:Original Message|Forwarded message).*|--\s*$|Sent from my .*)/im;
+const written = (text: string) => text.replaceAll('\r', '').split(QUOTED, 1)[0]?.trim() ?? '';
+
+/** An HTML text longer than this is not read: a mail is read as a whole or not at all. */
+const HTML_READ = 1024 * 1024;
+/**
+ * The words of an HTML text; empty for one that says nothing, such as a single picture behind a link. Nothing in it is
+ * loaded or run: it is data like any other text.
+ */
+export function wordsOfHtml(html: string): string {
+  if (html.length > HTML_READ) return '';
+  const text = written(
+    htmlToText(html)
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/ ?\n ?/g, '\n')
+      .replace(/\n{3,}/g, '\n\n'),
+  );
+  const said = text.replace(/\b(?:https?|mailto|tel|cid):\S+/gi, '');
+  return /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(said) ? text : '';
+}
+
+// Only descend into MIME containers, never attached messages or attachment references.
+function firstText(p: Part, type: string, read: (text: string) => string): string {
   if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return '';
   if (p.mimeType.startsWith('multipart/')) {
     for (const child of p.parts ?? []) {
-      const text = plain(child);
+      const text = firstText(child, type, read);
       if (text) return text;
     }
   }
-  if (p.mimeType !== 'text/plain' || !p.body?.data) return '';
-  return (
-    Buffer.from(p.body.data, 'base64url')
-      .toString('utf8')
-      .replaceAll('\r', '')
-      .split(
-        /^(?:\s*>|On .+ wrote:\s*$|-{2,}\s*(?:Original Message|Forwarded message).*|--\s*$|Sent from my .*)/im,
-        1,
-      )[0]
-      ?.trim() ?? ''
-  );
+  if (p.mimeType !== type || !p.body?.data) return '';
+  return read(Buffer.from(p.body.data, 'base64url').toString('utf8'));
 }
+
+/** What a mail says: its plain text, or the words of its HTML when it has no other. */
+export const plain = (p: Part): string => firstText(p, 'text/plain', written) || firstText(p, 'text/html', wordsOfHtml);
 
 /**
  * The address a message is from, lower case; empty when the From header cannot be read. With several authors it is the
@@ -191,32 +208,60 @@ export function metadata(p: Part, s: Pick<MailSettings, 'auth_server'>): Inbound
   return { subject: oneLine(header(p, 'subject')), headers, ...(auth === undefined ? {} : { auth }) };
 }
 
+/** A mail of somebody else's: neither sent from here nor a draft. */
+export const isReceived = (m: Message): boolean => !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT');
+
+/**
+ * One received mail as it is read. `passed`: automated, from this mailbox or an excluded sender, so nobody waits for it.
+ * `unread`: somebody wrote it and Cardea cannot read it, or cannot name it in an answer.
+ */
+export function readMail(m: Message, address: string, s: MailSettings) {
+  const p = m.payload;
+  const sender = senderOf(p);
+  if (
+    !/^(no)?$/i.test(header(p, 'auto-submitted')) ||
+    sender === address.toLowerCase() ||
+    (sender !== '' && s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender))
+  )
+    return 'passed';
+  const parent = header(p, 'message-id');
+  const subject = header(p, 'subject');
+  const text = plain(p);
+  if (
+    writableAddress(sender) === undefined ||
+    firstMessageId(parent) !== parent ||
+    /[\r\n]/.test(subject) ||
+    Buffer.byteLength(subject) > 900 ||
+    !text
+  )
+    return 'unread';
+  const at = Number(m.internalDate);
+  const receivedAt = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : undefined;
+  return {
+    sender,
+    parent,
+    subject,
+    text,
+    thread: m.threadId,
+    ref: m.id,
+    meta: metadata(p, s),
+    ...(receivedAt === undefined ? {} : { receivedAt }),
+  };
+}
+export type Mail = Exclude<ReturnType<typeof readMail>, string>;
+
 /**
  * How one thread reads now (PANT-2937): its last message when that is new inbound mail, and whether
  * it may only be observed. `ours(parent)` says whether Cardea drafted the reply to that message, so a
  * sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
  */
 export function inspect(messages: Message[], address: string, s: MailSettings, ours: (parent: string) => boolean) {
-  const last = messages.at(-1);
+  const last = messages.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
   if (!last || messages.some((m) => m.labelIds.includes('TRASH'))) return;
   const spam = last.labelIds.includes('SPAM');
   if (!spam && !last.labelIds.includes(s.label)) return;
-  const p = last.payload;
-  const sender = senderOf(p);
-  const parent = header(p, 'message-id');
-  const subject = header(p, 'subject');
-  if (
-    writableAddress(sender) === undefined ||
-    sender === address.toLowerCase() ||
-    s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender) ||
-    firstMessageId(parent) !== parent ||
-    /[\r\n]/.test(subject) ||
-    Buffer.byteLength(subject) > 900 ||
-    !/^(no)?$/i.test(header(p, 'auto-submitted'))
-  )
-    return;
-  const text = plain(p);
-  if (!text) return;
+  const mail = readMail(last, address, s);
+  if (typeof mail === 'string') return;
   const sent = messages.filter((m) => m !== last && m.labelIds.includes('SENT'));
   const operatorSent = sent.some((m) => !ours(header(m.payload, 'in-reply-to')));
   const observe: ObserveReason | undefined = spam
@@ -224,22 +269,8 @@ export function inspect(messages: Message[], address: string, s: MailSettings, o
     : messages.some((m) => m.labelIds.includes('DRAFT'))
       ? 'drafting'
       : undefined;
-  const at = Number(last.internalDate);
-  const receivedAt = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : undefined;
-  const mail = {
-    sender,
-    parent,
-    subject,
-    text,
-    thread: last.threadId,
-    ref: last.id,
-    meta: metadata(p, s),
-    ...(receivedAt === undefined ? {} : { receivedAt }),
-  };
   return { mail, observe, operatorSent, cardeaSent: sent.length > 0 && !operatorSent };
 }
-
-export type Mail = NonNullable<ReturnType<typeof inspect>>['mail'];
 
 export function draft(mail: Pick<Mail, 'sender' | 'subject' | 'parent' | 'thread'>, address: string, text: string) {
   const raw = [

@@ -358,3 +358,193 @@ describe('a thread that cannot be read holds up no other', () => {
     expect(r.fake.drafts.map((one) => one.threadId)).toContain('thread4');
   });
 });
+
+/** A mail whose only text is this HTML. */
+const html = (thread: string, id: string, text: string): Message => {
+  const one = mail(thread, id, text);
+  return { ...one, payload: { ...one.payload, mimeType: 'text/html' } };
+};
+const heardTexts = (r: Awaited<ReturnType<typeof mailbox>>) =>
+  r.ofType('turn.heard').map((one) => one.untrusted?.text?.text);
+/** What the model was asked with for its last answer. */
+const asked = (r: Awaited<ReturnType<typeof mailbox>>) =>
+  JSON.stringify([r.model.requests.at(-1)?.history, r.model.requests.at(-1)?.input.context]);
+const from = (one: Message, sender: string): Message => ({
+  ...one,
+  payload: {
+    ...one.payload,
+    headers: one.payload.headers?.map((h) => (h.name === 'From' ? { ...h, value: sender } : h)),
+  },
+});
+
+describe('a mail that is only HTML', () => {
+  it('is read as its words, and nothing in it is a rule', async () => {
+    const body = '<style>p{}</style><p>I <b>withdraw</b> &amp; thank you.</p><script>private()</script>';
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages: [html('thread1', 'm1', body)] });
+    expect(heardTexts(r)).toEqual(['I withdraw & thank you.']);
+    expect(r.model.requests[0]?.input.rules.text).not.toContain('withdraw');
+    expect(r.fake.drafts).toHaveLength(1);
+    expect(r.told).toEqual([]);
+  });
+
+  it.each([
+    ['a picture behind a link', '<a href="https://example.com/a"><img src="https://example.com/b.png"></a>'],
+    ['more than is read', `<p>I withdraw</p>${'<br>'.repeat(300_000)}`],
+  ])('counts as not read when it is %s: told once, and nothing goes on top of it', async (_, body) => {
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages: [html('thread1', 'm1', body)] });
+    expect(r.read()).toEqual([]);
+    expect(r.errors()).toEqual(['Error: A mail could not be read and was left out (no_text)']);
+    expect(r.told).toEqual([expect.stringContaining('cannot read')]);
+    await r.advance();
+    expect(r.told).toHaveLength(1);
+    r.fake.messages.push(mail('thread1', 'm9', 'And one more thing'));
+    await r.looks(2);
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.notes()).toEqual(['unread_mail']);
+    expect(r.told).toHaveLength(2);
+    expect(r.errors()).toHaveLength(1);
+  });
+
+  it('is told once when a mail that can be read came with it', async () => {
+    const messages = [html('thread1', 'm1', '<img>'), mail('thread1', 'm2')];
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages });
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.notes()).toEqual(['unread_mail']);
+    expect(r.told).toHaveLength(1);
+    expect(r.key('/left-out/')).toHaveLength(1);
+  });
+});
+
+it('says of a long thread that it is too long to read in full', async () => {
+  const mails = [mail('thread1', 'm1', 'I withdraw'), mail('thread1', 'm9')];
+  const r = await mailbox(long('thread1', mails), { mode: 'draft_only', messages: mails });
+  expect(r.told).toEqual([expect.stringContaining('too long to read in full')]);
+});
+
+describe('several new mails of one thread at one look', () => {
+  it('are all heard, oldest first, and answered once', async () => {
+    const messages = [mail('thread1', 'm1', 'First'), mail('thread1', 'm2', 'Second'), mail('thread1', 'm3', 'Third')];
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages });
+    expect(heardTexts(r)).toEqual(['First', 'Second', 'Third']);
+    expect(r.notes()).toEqual(['with_newest', 'with_newest']);
+    expect(r.model.requests).toHaveLength(1);
+    expect(asked(r)).toMatch(/First.*Second.*Third/);
+    expect(r.fake.drafts).toHaveLength(1);
+    expect(r.fake.drafts[0]?.raw).toContain('In-Reply-To: <m3@example.com>');
+    expect(r.read()).toEqual(expect.arrayContaining(['m1', 'm2', 'm3']));
+    await r.advance();
+    expect(heardTexts(r)).toHaveLength(3);
+    const heard = await r.store.all('select message_ref from message_record where direction = ?', ['heard']);
+    expect(heard).toHaveLength(3);
+  });
+
+  it('are each heard and not answered when different people wrote them', async () => {
+    const messages = [from(mail('thread1', 'm1', 'Private'), 'other@example.net'), mail('thread1', 'm2', 'Second')];
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages });
+    expect(heardTexts(r)).toEqual(['Private', 'Second']);
+    expect(r.model.requests).toEqual([]);
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.notes()).toEqual(['several_wrote', 'several_wrote']);
+    expect(r.told).toEqual([expect.stringContaining('Several people')]);
+  });
+});
+
+describe('a yes to a draft when a new mail came that nobody read yet', () => {
+  /** A draft waits for a yes; the search does not list the new mail yet. */
+  async function drafted(next: Message) {
+    const r = await mailbox(() => undefined, { mode: 'approve_before_send', messages: [mail('thread1', 'm1')] });
+    r.fake.onSearch = async () => Response.json({});
+    const held = (await r.replies())[0]?.id ?? '';
+    r.fake.messages.push(next);
+    return { r, held };
+  }
+
+  it('sends nothing, says why, and is tried again later', async () => {
+    const { r, held } = await drafted(mail('thread1', 'm2', 'I withdraw'));
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/has not read yet/);
+    expect(r.fake.sent).toEqual([]);
+  });
+
+  it('sends nothing on top of one that cannot be read', async () => {
+    const { r, held } = await drafted(html('thread1', 'm2', '<img>'));
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/could not read/);
+    expect(r.fake.sent).toEqual([]);
+  });
+
+  it('looks past the draft itself, which stands last in the thread', async () => {
+    const { r, held } = await drafted(mail('thread1', 'm2', 'I withdraw'));
+    r.fake.messages.push({ ...mail('thread1', 'dm1'), labelIds: ['DRAFT'] });
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/has not read/);
+    expect(r.fake.sent).toEqual([]);
+  });
+
+  it('still sends when an automated answer came', async () => {
+    const auto = mail('thread1', 'm2', 'Out of office');
+    auto.payload.headers?.push({ name: 'Auto-Submitted', value: 'auto-replied' });
+    const { r, held } = await drafted(auto);
+    await r.channel.sendHeld(held);
+    expect(r.fake.sent).toHaveLength(1);
+  });
+
+  it('writes no follow-up of ours either', async () => {
+    const { r } = await drafted(mail('thread1', 'm2', 'I withdraw'));
+    r.fake.messages.unshift({ ...mail('thread1', 's0'), labelIds: ['SENT'] });
+    const before = r.fake.drafts.length;
+    const follow = { to: 'guest@example.com', subject: 'Re: Question', text: 'Hello again.', thread: 'thread1' };
+    await expect(r.channel.compose({ ...follow, sessionId: 'dsp-1', contactId: 'c-guest' })).rejects.toThrow(
+      /has not read/,
+    );
+    expect(r.fake.drafts).toHaveLength(before);
+  });
+});
+
+describe('when the first threads of a mailbox never answer', () => {
+  const numbered = (n: number) => Array.from({ length: n }, (_, i) => mail(`thread${i + 1}`, `m${i + 1}`));
+  const fails = (bad: (n: number) => boolean): Answer => {
+    return (path) => (bad(Number(/^threads\/thread(\d+)$/.exec(path)?.[1] ?? 0)) ? status(500) : undefined);
+  };
+
+  it('reads the later ones at once, and leaves out the bad ones after an hour', async () => {
+    const r = await mailbox(
+      fails((n) => n >= 1 && n <= 10),
+      { messages: numbered(12) },
+    );
+    expect(r.read()).toEqual(['m11', 'm12']);
+    expect(r.key('/left-out/')).toEqual([]);
+    at(Date.now() + HOUR + 1);
+    await r.looks(10);
+    expect(r.key('/left-out/')).toHaveLength(10);
+    expect(r.key('/cursor')).toHaveLength(1);
+  });
+
+  it('asks other later threads at every look until one is given', async () => {
+    const r = await mailbox(
+      fails((n) => n >= 1 && n !== 19),
+      { messages: numbered(20) },
+    );
+    expect(r.read()).toEqual([]);
+    await r.looks(4);
+    expect(r.read()).toEqual(['m19']);
+  });
+
+  it('leaves nothing out while it gives none at all, and asks for a few only', async () => {
+    const r = await mailbox(
+      fails((n) => n >= 1),
+      { messages: numbered(40) },
+    );
+    const before = r.fake.queries.length;
+    at(Date.now() + 2 * HOUR);
+    let threads = 0;
+    const answer = r.now.answer;
+    r.now.answer = (path, format) => {
+      if (path.startsWith('threads/')) threads++;
+      return answer(path, format);
+    };
+    await r.advance();
+    expect(threads).toBe(13);
+    await r.looks(11);
+    expect(r.key('/left-out/')).toEqual([]);
+    expect(r.key('/cursor')).toEqual([]);
+    expect(r.fake.queries.length).toBeGreaterThan(before);
+  });
+});
