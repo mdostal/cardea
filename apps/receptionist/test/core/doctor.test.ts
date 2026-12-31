@@ -105,13 +105,13 @@ function finding(findings: DoctorFinding[], level: DoctorFinding['level'], patte
 }
 
 describe('meeting seats (PANT-2888)', () => {
-  // The service, its reserve, and two meetings in a browser at 1300 MB each.
-  const sizedForTwo = (350 + 512 + 2 * 1300) * MB;
+  // The service, its reserve, and two meetings in a browser at 800 MB each.
+  const sizedForTwo = (350 + 512 + 2 * 800) * MB;
 
   it('reports the headroom of a machine with room to spare', async () => {
     const found = finding(await doctor(await initialisedHome()), 'ok', /^Meeting seats/);
     expect(found.message).toBe(
-      'Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)',
+      'Meeting seats: memory for 19 meetings in a browser, 14 fit now (12288 MB free of 16384 MB; a seat needs 800 MB)',
     );
   });
 

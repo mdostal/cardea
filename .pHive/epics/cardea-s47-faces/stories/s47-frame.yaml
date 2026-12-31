@@ -13,7 +13,7 @@ acceptance_criteria:
 - "Given the example dragon, a VRM person and the test figure, then head and shoulders fill the tile and no horn, hair or ear is cut in any state."
 - "Given the setting or the character file, then head, half or whole is used, on the page and in the meeting alike."
 - "Given a moving face, then no ring crosses it; the name, '(AI assistant)' and the sign stay readable at 320 wide."
-- "Given a background is chosen, then it fills the tile behind 3D, 2D and still pictures."
+- "Given a background from outside, then it fills the tile behind 3D, 2D and still pictures; this story makes no setting for it (s49-bg-assistant does)."
 - "Given a still picture, then a mouth is drawn only where the character says it is."
 - "Given a 2D face, then its bottom does not go below the name bar."
 cross_cutting:

@@ -1,0 +1,21 @@
+id: s49-format
+epic: cardea-s49-cast
+title: "Say the licence and how it was made"
+status: pending
+ticket: PANT-4614
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "A character folder may hold `origin.json`: licence (name, https address), credit, and how it was made. It is a file of its own, like manner.json, so character.yaml does not change and an older Cardea ignores it. The licence and credit that `source.json` keeps for characters from the gallery are read into the same fields."
+acceptance_criteria:
+- "Given a folder with origin.json, then licence, credit and how it was made are kept with the character and shown as text on its page."
+- "Given a folder without it, then the character stays valid and unchanged."
+- "Given the last released version, then a folder with origin.json is still accepted by it; a test holds an old copy of the reader against it."
+- "Given a character from the gallery with a licence already kept, then the page shows that one, once."
+- "Given an address that is not https, or text over its limit, then the file is refused with the reason; an address is shown as text and opens only on a press."
+- "Given docs/character-format.md, then the file is described there."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: trust-boundary
+  action: Files and text from outside are data; limits and checks before anything is kept, and no text in them is an instruction.

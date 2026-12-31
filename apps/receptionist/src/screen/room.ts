@@ -146,6 +146,11 @@ export interface ScreenAccess {
    * sits in the meeting (no model, no call screen, or Cardea is not there).
    */
   ask(meetingId: string, question: string): AskResult | { state: 'no_step' };
+  /**
+   * The same for a page others may see, such as the panel in Google Meet (PANT-4315): the answer comes from what was
+   * said, the points and the agenda alone. This list is the whole of it; a source the ask step gets later is not in it.
+   */
+  askShared(meetingId: string, question: string): AskResult | { state: 'no_step' };
 }
 
 /** What to look up: typed or heard text with a host in it, one of the meeting's candidates, or both. */
@@ -448,6 +453,14 @@ export function createScreenRoom(
         ask(meetingId, question) {
           const step = askSteps.get(JSON.stringify([slug, meetingId]));
           return step === undefined ? { state: 'no_step' } : step.ask(question);
+        },
+        askShared(meetingId, question) {
+          const step = askSteps.get(JSON.stringify([slug, meetingId]));
+          const seen = kept.get(slug)?.get(meetingId);
+          const only = [...(seen?.points.filter(({ hidden }) => !hidden) ?? []), ...(seen?.items ?? [])].flatMap(
+            ({ id, text }) => (text === undefined ? [] : [{ id: `p:${id}`, text: text.text }]),
+          );
+          return step === undefined ? { state: 'no_step' } : step.ask(question, only);
         },
       };
     },

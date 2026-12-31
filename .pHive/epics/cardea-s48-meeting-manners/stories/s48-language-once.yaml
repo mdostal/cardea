@@ -1,0 +1,17 @@
+id: s48-language-once
+epic: cardea-s48-meeting-manners
+title: "The language line once, and never to somebody who speaks the language"
+status: pending
+ticket: PANT-4529
+complexity: medium
+methodology: bdd
+depends_on: ["s48-with-me"]
+description: "In a meeting code alone says which languages it speaks. Pieces in a script it cannot read are taken out before the model sees them."
+acceptance_criteria:
+- "Given a line that mixes unreadable letters with three or more readable words, then only the readable words go to the model and nothing is said about languages."
+- "Given the model writes a sentence that says which language it speaks, then it is not spoken; the rest of the reply is."
+- "Given it is asked by name which languages it speaks, then code answers."
+- "Given the present language tests of meetings, and the frozen rules of calls, then they pass unchanged."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

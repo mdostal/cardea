@@ -1292,6 +1292,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { brief: TEST_CALL_BRIEF, for_tester: 'Test call with studio: not scored yet.' },
   },
   'brief.refresh': { input: { slug: 'studio', id: 'bk_000000000001' }, output: { brief: 'Example' } },
+  'meetings.panel.set': {
+    input: { project_number: '123456789012' },
+    output: { project_number: '123456789012', filed_as: 'meet-panel-deployment.json' },
+  },
+  'meetings.panel.withdraw': {
+    input: { slug: 'studio', pass: 'panel_0123456789abcdef' },
+    output: { pass: 'panel_0123456789abcdef', withdrawn: true },
+  },
   'meetings.notes_to.set': { input: { to: 'off' }, output: { on: false, destination: null } },
   'brief.daily.send': { input: {}, output: { result: 'queued', day: '2027-01-10' } },
   'brief.daily.set': {

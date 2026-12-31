@@ -1,0 +1,113 @@
+name: cardea-s48-meeting-manners
+title: "Manners in a meeting: listen, wait for its name, and say who spoke"
+status: planned
+ticket: PANT-4522
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D38", "D51", "D170"]
+proposed_decisions:
+- "D198: when the operator is in the meeting, or expected there, the assistant takes part politely by default: it answers to its name and may add one short useful thing in a real pause; only listening is a choice and what a quiet command switches to; a choice for that meeting or its calendar wins, and calls it booked itself it runs until the operator is seen"
+- "D199: only the operator changes how the assistant behaves in a meeting, by voice or chat for quiet and notes, on the page for everything; a host gets a pause, others nothing that lasts"
+- "D200: a name shown in a meeting is no proof of who somebody is; it is enough for harmless commands only, and an account confirmed by the service is the proof"
+done_when: "In a meeting of our own with two accounts, the assistant opens with one short line, says nothing more until its name is said, and its notes name both people and say where and why they begin, pause and end."
+stories:
+- id: s48-all-heard
+  ticket: PANT-4523
+  title: "Both people are heard"
+  complexity: medium
+  depends_on: []
+- id: s48-be-quiet
+  ticket: PANT-4524
+  title: "'Be quiet' works, for who may say it"
+  complexity: high
+  depends_on: []
+- id: s48-with-me
+  ticket: PANT-4525
+  title: "Quiet when the operator is in the meeting"
+  complexity: high
+  depends_on: ["s48-be-quiet"]
+- id: s48-opening
+  ticket: PANT-4526
+  title: "One short line to begin with"
+  complexity: medium
+  depends_on: ["s48-with-me"]
+- id: s48-not-mine
+  ticket: PANT-4527
+  title: "A question for somebody else is not answered"
+  complexity: high
+  depends_on: ["s48-with-me"]
+- id: s48-polite
+  ticket: PANT-4528
+  title: "With the operator there it takes part politely"
+  complexity: high
+  depends_on: ["s48-not-mine"]
+- id: s48-language-once
+  ticket: PANT-4529
+  title: "The language line once, and never to somebody who speaks the language"
+  complexity: medium
+  depends_on: ["s48-with-me"]
+- id: s48-anything-to-add
+  ticket: PANT-4530
+  title: "'Is there anything I should add?' gets a real answer"
+  complexity: high
+  depends_on: ["s48-with-me"]
+- id: s48-first-rehearsal
+  ticket: PANT-4531
+  title: "A first meeting of our own shows that it keeps quiet and hears everybody"
+  complexity: medium
+  depends_on: ["s48-all-heard", "s48-opening", "s48-polite", "s48-language-once"]
+- id: s48-chat-commands
+  ticket: PANT-4532
+  title: "The operator tells it in the meeting's chat"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-host-pause
+  ticket: PANT-4533
+  title: "A host may ask for a few minutes"
+  complexity: low
+  depends_on: ["s48-chat-commands"]
+- id: s48-operator-proof
+  ticket: PANT-4534
+  title: "Google confirms that the operator is in the room"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-tell-it
+  ticket: PANT-4535
+  title: "A sentence from the page to the assistant in the meeting"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-let-them-finish
+  ticket: PANT-4536
+  title: "It waits until a sentence is over"
+  complexity: high
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-refusal
+  ticket: PANT-4537
+  title: "A refusal says something that fits, and why it came is known"
+  complexity: medium
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-who-spoke
+  ticket: PANT-4538
+  title: "Who said it"
+  complexity: high
+  depends_on: ["s48-first-rehearsal"]
+- id: s48-quiet-or-deaf
+  ticket: PANT-4539
+  title: "Silent minutes are explained"
+  complexity: medium
+  depends_on: ["s48-who-spoke"]
+- id: s48-notes-cut
+  ticket: PANT-4540
+  title: "Notes that say where they stop, and tasks that are tasks"
+  complexity: medium
+  depends_on: ["s48-who-spoke"]
+- id: s48-rehearsal
+  ticket: PANT-4541
+  title: "A second meeting of our own, for the whole epic"
+  complexity: medium
+  depends_on: ["s48-let-them-finish", "s48-refusal", "s48-quiet-or-deaf", "s48-notes-cut"]

@@ -97,6 +97,26 @@ export function zoneWords(zone: string): string {
   }
 }
 
+/**
+ * What stands beside a meeting's time, which is in the reader's own zone: the zone's name where the guest's clock
+ * shows the same, and otherwise the guest's own time, so that nobody reads their hour with the guest's zone on it.
+ */
+export function guestTime(iso: string, zone: string): string {
+  const value = ms(iso);
+  if (value === null) return '';
+  const date = new Date(value);
+  const at = (timeZone?: string) =>
+    date.toLocaleString([], { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  try {
+    if (at(zone) === at()) return zoneWords(zone);
+    const time = date.toLocaleTimeString([], { timeZone: zone, hour: 'numeric', minute: '2-digit' });
+    const day = (timeZone?: string) => date.toLocaleDateString([], { timeZone, weekday: 'short' });
+    return `${day(zone) === day() ? time : `${day(zone)}, ${time}`} for the guest (${zoneWords(zone)})`;
+  } catch {
+    return `The guest's time zone: ${zone}`;
+  }
+}
+
 export function isToday(iso: string, now: Date = new Date()): boolean {
   const value = ms(iso);
   return value !== null && sameDay(new Date(value), now);

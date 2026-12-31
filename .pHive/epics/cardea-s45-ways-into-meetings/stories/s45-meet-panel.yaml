@@ -1,8 +1,15 @@
 id: s45-meet-panel
 epic: cardea-s45-ways-into-meetings
 title: "Cardea in Google Meet's side panel"
-status: pending
+status: in_review
+waits_for: google-meet-side-panel
 ticket: PANT-4315
+proof:
+- apps/receptionist/test/control/ui/panel-route.test.ts
+- apps/receptionist/test/control/ui/static.test.ts
+- apps/receptionist/test/panel/meeting.test.ts
+- apps/operator-ui/test/meet-panel.test.tsx
+- apps/operator-ui/e2e/meet-panel.e2e.ts
 complexity: high
 methodology: bdd
 depends_on: ["s45-order"]
