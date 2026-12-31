@@ -135,7 +135,7 @@ Unit tests for the code step, the limits, the matching and the read-back; a fake
 ## 10. Answers to the grill
 | Finding | Answer |
 |---|---|
-| V1 | Fixed words in section 1; "approval" is never used for a spoken yes. |
+| V1 | Fixed words in section 1; "approval" is never used for a spoken yes. (Since D158, a yes with a verifier's proof that Human Review accepts is one, for Human Review only.) |
 | V2 | "Update" is the new word. The daily brief stays what it is and is not read out. |
 | V3 | The number to call is its own setting. The card offers the forward number as a suggestion only. |
 | H1 | Always the turn-by-turn path; the card checks for a listener and a voice first. Named as the riskiest building step. |
