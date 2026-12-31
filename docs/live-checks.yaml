@@ -1311,7 +1311,7 @@ checks:
     claims:
       - A held mail draft is no longer put into your mailbox
   - id: live-face-3d-meet
-    tickets: [PANT-4482, PANT-4483, PANT-4485, PANT-4579]
+    tickets: [PANT-4482, PANT-4483, PANT-4485, PANT-4579, PANT-4681]
     where: apps/receptionist/scripts/research/face-recorder.ts (a local connection), apps/receptionist/test/character/live-face-alive.test.ts, apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts
     title: A moving 3D face in a real Google Meet
     criterion: >-
