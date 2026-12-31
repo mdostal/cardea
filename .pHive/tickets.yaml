@@ -618,3 +618,6 @@ tickets:
   PANT-4659:
     kind: fix
     why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-4807:
+    kind: fix
+    why: "The operator's own referral terms may be said; the check against agreeing took them for a yes. Proved by packages/conversation/test/safety/agreement.test.ts and apps/receptionist/test/safety/factories.test.ts."

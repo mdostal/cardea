@@ -101,6 +101,8 @@ const LOOK_LIMIT_MS = 10_000;
 const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
 const CAPTIONS_EVERY = 25;
+/** How many looks somebody who came in may stay without a name before they count as a person: one second. */
+const UNNAMED_READS = 5;
 /** How long Meet may show no picture of the receptionist before the operator is told (PANT-4774). */
 export const UNSEEN_MS = 15_000;
 
@@ -174,6 +176,9 @@ export function mediaFor(
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people = initialCount;
+  /** Recorders there at the last look, and looks spent waiting for the name of whoever just came. */
+  let bots = 0;
+  let unnamed = 0;
   let reportRoster: Parameters<typeof humanCount>[2];
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -269,12 +274,28 @@ export function mediaFor(
       }
       misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
-      const count = await humanCount(page, sample.count, reportRoster);
+      let recorders = 0;
+      let named = true;
+      const count = await humanCount(page, sample.count, (names, complete, machines) => {
+        recorders = machines;
+        named = complete;
+        reportRoster?.(names, complete, machines);
+      });
       if (left.aborted) return;
       // A departure can mask an arrival. Compare consecutive lists, baseline after a
       // missing panel, and keep the headcount fallback for tabs without a roster.
       const previous = roster;
-      const arrival = previous && sample.roster?.some((key) => !previous.has(key));
+      // Whoever comes in is named a moment after being counted. Until then it may be a recorder, which is no
+      // person: greeting it would leave the first guest without the opening and the notices (PANT-4774).
+      if (!named && count && people !== undefined && count > people && unnamed < UNNAMED_READS) {
+        unnamed += 1;
+        timer = clock.setTimeout(poll, 200);
+        return;
+      }
+      unnamed = 0;
+      const came = previous ? (sample.roster ?? []).filter((key) => !previous.has(key)).length : 0;
+      const arrival = came > Math.max(0, recorders - bots);
+      bots = recorders;
       roster = sample.roster && new Set(sample.roster);
       if (count === 1 && people !== 1) emit('alone');
       else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');

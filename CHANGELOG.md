@@ -4,6 +4,11 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- Your receptionist is no longer an empty tile in Google Meet. On a computer without a camera, such as a server or a Raspberry Pi, its picture was never sent, and without a microphone nobody could hear it either, though its record said it had spoken. Now the picture and the voice arrive, and a receptionist without a character of its own shows the default one with its name. Seen and heard from a guest's side in meetings of our own; the full meeting check is still open (**not proven live**).
+- A recorder or note-taker that joins first no longer uses up the hello: the first person still hears who is there and that notes are taken (**not proven live**).
+- Letting a guest in from Cardea now works in meetings of your own Google Workspace also when Meet shows your receptionist no "Host controls" (**not proven live**).
+- A receptionist can now tell a would-be partner the share you pay for work they bring. The check that keeps it from agreeing to anything took "we pay you a referral fee of 10 percent" for a yes to a deal, and said it could not help.
+
 - Cardea in the side panel of Google Meet: what was said and noted, "Take notes now", "Stop" and a question whose answer the others in the meeting do not see. It is a private add-on you install for your own Google Workspace account, and needs an https address of yours; Settings names each step. Each browser opens it after you typed its code in Cardea, for 30 days, and you can withdraw it (**not proven live**).
 - A booking by a guest in another time zone now shows both hours, yours and the guest's. Before, the page put the name of the guest's time zone beside your hour, so 9:00 AM could be read as nine o'clock in Paris.
 - A small computer now takes the video meetings it has room for: Cardea counts 800 MB of memory for each one instead of 1300. On a Raspberry Pi a meeting took 515 to 638 MB. If yours take more, raise `meeting_seat_mb` (**not proven live**).

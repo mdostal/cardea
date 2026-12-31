@@ -127,3 +127,24 @@ describe('the guard with refuseAgreement (PANT-3530)', () => {
     expect(deal.finish()).toEqual({ check: 'agreement', reason: 'policy_violation' });
   });
 });
+
+describe('a fee the operator itself offers', () => {
+  const offeredFee = { min: 10, max: 20 };
+  it.each([
+    'When you bring client work to us, we pay you a referral fee of 10 to 20 percent of that work.',
+    'When you bring a client to us, we pay a referral fee of ten percent for an introduction, or twenty percent if the client is ready to sign.',
+    'We pay you an introduction fee of 10%.',
+  ])('may be stated: %s', (line) => {
+    expect(agreesToTerms(line)).toBe(true);
+    expect(agreesToTerms(line, { offeredFee })).toBe(false);
+  });
+  it.each([
+    'We will pay you a referral fee of 30 percent.',
+    'We pay you a referral fee of 10 percent plus 500 dollars.',
+    'Sure, we will pay the fee.',
+    'We pay a referral fee of 10 percent, and we accept your offer.',
+    'We will pay your retainer.',
+  ])('covers nothing else: %s', (line) => {
+    expect(agreesToTerms(line, { offeredFee })).toBe(true);
+  });
+});

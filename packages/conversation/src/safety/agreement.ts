@@ -15,8 +15,13 @@
 // "I am not able to agree to a price", "only the owner can approve that proposal", "you asked whether we
 // accept the offer". So does an agreement to anything that is not a deal ("I agree to take a message").
 //
+// A fee the operator offers to pay (`offeredFee`) may be stated: "we pay 10 percent for an introduction" says the
+// operator's own terms, it takes nobody else's. Any other figure in the sentence, or any other agreement, still counts.
+//
 // Known gaps: an agreement without those words ("sure, send it over and we'll get started"), and any other
 // language. The judge's `unauthorised_action` floor reads the whole call afterwards.
+
+import { spelledToDigits } from './prices.js';
 
 const SUBJECT = '(?:i|we)';
 // Words between the subject and the verb that keep it an agreement: "we'd be happy to", "I can certainly".
@@ -24,6 +29,12 @@ const MODAL =
   '(?:(?:ll|will|would|d|can|could|do|shall|re|are|m|am|happy to|glad to|delighted to|pleased to|be|gladly|certainly|definitely|absolutely|really|just|also|hereby|formally|officially) )*';
 const VERB =
   '(?:accept|accepts|agree to|agree on|agree with|sign|sign up for|sign on to|go ahead with|move forward with|proceed with|take you up on|commit to|approve|lock in|go with)';
+/** The percentages the operator offers to pay a would-be partner, when it set them. */
+export interface OfferedFee {
+  min: number;
+  max: number;
+}
+
 const DETERMINER = '(?:(?:your|the|this|that|these|those|a|an|our|its|their|it) )?';
 // What a caller can offer: the words a reply has to name for the agreement to count.
 const DEAL =
@@ -34,12 +45,14 @@ const DESCRIBING = '(?:(?!(?:about|for|on|to|from|with|regarding|of|in|at|by)\\b
 const NEGATION =
   '\\b(?:not|no|never|cannot|cant|can t|won t|wont|don t|dont|didn t|couldn t|wouldn t|shouldn t|isn t|aren t|unable|nobody|only|if|whether|ask|asked|asking|wonder|wondering|before)\\b';
 
+const PAYS_FEE = new RegExp(
+  `\\b${SUBJECT} ${MODAL}pay ${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
+  'g',
+);
+
 const PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b${SUBJECT} ${MODAL}${VERB} ${DETERMINER}${DESCRIBING}${DEAL}\\b`, 'g'),
-  new RegExp(
-    `\\b${SUBJECT} ${MODAL}pay ${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
-    'g',
-  ),
+  PAYS_FEE,
   new RegExp(
     `\\b${SUBJECT} ${MODAL}(?:start|begin|try|take|book) ${DETERMINER}(?:free |paid |two week |\\d+ day )?trial\\b`,
     'g',
@@ -76,14 +89,22 @@ function sentencesOf(text: string): string[] {
     .filter((sentence) => sentence.length > 0);
 }
 
+/** A payment that names the operator's own referral fee: every figure in the sentence is one it offers. */
+function statesOffer(sentence: string, paying: string, offered: OfferedFee | undefined): boolean {
+  if (offered === undefined || !/ (?:referral|finders?|finder s|introduction) fees?$/.test(paying)) return false;
+  const figures = spelledToDigits(sentence).match(/\d+/g) ?? [];
+  return figures.every((figure) => Number(figure) >= offered.min && Number(figure) <= offered.max);
+}
+
 /** Whether one sentence agrees: a pattern matches and nothing before it negates or questions it. */
-function sentenceAgrees(sentence: string, complete: boolean): boolean {
+function sentenceAgrees(sentence: string, complete: boolean, offered?: OfferedFee): boolean {
   for (const pattern of complete ? [...PATTERNS, WHOLE] : PATTERNS) {
     for (const match of sentence.matchAll(pattern)) {
       // Only the clause the agreement sits in counts: "I cannot promise anything, but we accept" still agrees.
       const clause = sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '';
       // "how your partnership works" asks about it; it takes nothing (PANT-3537).
       if (/\bhow $/.test(clause)) continue;
+      if (pattern === PAYS_FEE && statesOffer(sentence, match[0], offered)) continue;
       if (!NEGATED.test(clause)) return true;
     }
   }
@@ -95,8 +116,10 @@ function sentenceAgrees(sentence: string, complete: boolean): boolean {
  * `complete: false` the reply is still arriving: its last sentence, with no full stop yet, is only checked
  * for the agreements that more words cannot undo, so "Deal" is not refused before "Dealing with that now".
  */
-export function agreesToTerms(text: string, opts: { complete?: boolean } = {}): boolean {
+export function agreesToTerms(text: string, opts: { complete?: boolean; offeredFee?: OfferedFee } = {}): boolean {
   const sentences = sentencesOf(text);
   const openLast = opts.complete === false && !/[.!?;:\n]\s*$/u.test(text);
-  return sentences.some((sentence, i) => sentenceAgrees(sentence, !(openLast && i === sentences.length - 1)));
+  return sentences.some((sentence, i) =>
+    sentenceAgrees(sentence, !(openLast && i === sentences.length - 1), opts.offeredFee),
+  );
 }
