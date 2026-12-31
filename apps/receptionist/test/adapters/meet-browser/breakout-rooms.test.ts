@@ -211,7 +211,10 @@ it('follows the receptionist into a breakout room and back, one conversation per
     expect(m.pressed).toContain('Turn on captions');
     expect(m.rig.fake.begins).toHaveLength(2);
     expect(m.rig.fake.conversations[0]?.finished).toHaveLength(1);
-    expect(m.spoken).toEqual([opening, opening]);
+    // The main call has two others, so it says how to call it. In the room is one, whom it simply asks.
+    expect(opening).toMatch(/Say Example Desk when you need me\.$/);
+    const inRoom = opening?.replace('Say Example Desk when you need me.', 'How can I help?');
+    expect(m.spoken.filter((line) => line.startsWith('Hello, this is '))).toEqual([opening, inRoom]);
     expect(m.rig.fake.conversations[1]?.turns.map((turn) => turn.parts[0])).toEqual([
       { type: 'text', text: TO_IT_THERE, origin: 'party' },
     ]);
