@@ -624,6 +624,9 @@ tickets:
   PANT-4659:
     kind: fix
     why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-4779:
+    kind: chore
+    why: "scripts/container-check and scripts/check-pr-body call dostal-tools' shared tools (check-pr-body now also checks the base against origin/dev). Proved by apps/receptionist/test/container/container-check-fake.test.ts and test/scripts/check-pr-body.test.ts."
   PANT-4802:
     kind: fix
     why: "A refused answer in a meeting is asked for again and three no longer end it; no repeated question for a number. Proved by packages/conversation/test/loop/reword-refused.test.ts and apps/receptionist/test/meetings/behaviour.turns.test.ts."

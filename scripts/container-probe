@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Cardea's own probe for the shared container-check (scripts/container-check passes it as --probe):
+# from inside the running container, /api/v1/status answers 401 without the operator token and 200
+# with it. The token is read inside the container from /data/secrets.env; only the two status
+# codes are printed. Gets CC_ENGINE and CC_CONTAINER from container-check.
+set -euo pipefail
+: "${CC_ENGINE:?run by container-check}" "${CC_CONTAINER:?run by container-check}"
+codes="$("$CC_ENGINE" exec "$CC_CONTAINER" node -e '
+const token = require("node:fs").readFileSync("/data/secrets.env", "utf8").match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
+if (!token) { console.log("no-token"); process.exit(0); }
+const url = "http://127.0.0.1:" + (process.env.CARDEA_PORT || "8752") + "/api/v1/status";
+(async () => {
+  const closed = await fetch(url);
+  const open = await fetch(url, { headers: { authorization: "Bearer " + token } });
+  console.log(closed.status + " " + open.status);
+})().catch(() => console.log("fetch-failed"));
+')" || { echo "container-check: FAIL: the status probe did not run" >&2; exit 1; }
+if [ "$codes" != "401 200" ]; then
+  echo "container-check: FAIL: /api/v1/status answered '$codes' from inside, expected '401 200'" >&2
+  exit 1
+fi
+echo "container-check: ok: /api/v1/status answers 401 without the token and 200 with it, from inside"
