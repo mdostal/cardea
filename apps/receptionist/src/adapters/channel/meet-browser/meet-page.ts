@@ -142,7 +142,10 @@ declare const MediaRecorder:
     ) => PageRecorder) & { isTypeSupported(type: string): boolean })
   | undefined;
 declare const navigator: {
-  mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
+  mediaDevices: {
+    getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown>;
+    enumerateDevices?(): Promise<{ kind: string }[]>;
+  };
 };
 declare const location: { origin: string };
 declare const window: MeetWindow;
@@ -643,10 +646,19 @@ export function installVoice(camera?: MeetCameraBoot) {
     }
   }
 
+  /** The camera tracks Meet was given: while one runs, the others in the meeting can see the picture. */
+  const handedOut: { readyState?: unknown; enabled?: unknown }[] = [];
   const own = (stream: PageStream) => {
     for (const track of stream.getTracks?.() ?? []) {
+      // Ended ones make room: a long meeting turns its camera on again more often than any fixed number.
+      for (let i = handedOut.length - 1; i >= 0; i -= 1)
+        if (handedOut[i]?.readyState === 'ended') handedOut.splice(i, 1);
+      handedOut.push(track as { readyState?: unknown; enabled?: unknown });
       const id = (track as { id?: unknown }).id;
-      if (typeof id === 'string' && ownTracks.size < 64) ownTracks.add(id);
+      if (typeof id !== 'string') continue;
+      // The newest are the ones shown: the oldest make room.
+      if (ownTracks.size >= 64) ownTracks.delete([...ownTracks][0] ?? '');
+      ownTracks.add(id);
     }
     return stream;
   };
@@ -664,6 +676,25 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (wantVideo && cameraStream) return own(cameraStream.clone());
     if (wantAudio) return output.stream.clone();
     throw new DOMException('No camera', 'NotFoundError');
+  };
+  // Meet looks at the list of devices first and asks for a picture only when a camera is on it. A server has none
+  // (or has video parts that are no camera, such as a decoder), so the list names Cardea's own and no other
+  // (PANT-4774). The voice has its own entry for the same reason, and no real device's name goes to the page.
+  const listed = navigator.mediaDevices.enumerateDevices?.bind(navigator.mediaDevices);
+  const entry = (kind: string, deviceId: string, label: string) => ({
+    kind,
+    deviceId,
+    groupId: 'cardea',
+    label,
+    getCapabilities: () => ({}),
+    toJSON: () => ({ kind, deviceId, groupId: 'cardea', label }),
+  });
+  navigator.mediaDevices.enumerateDevices = async () => {
+    const real = (await listed?.().catch(() => [])) ?? [];
+    const devices = [entry('audioinput', 'cardea-voice', 'Cardea voice')];
+    if (real.some(({ kind }) => kind === 'audiooutput')) devices.push(entry('audiooutput', 'default', 'Default'));
+    if (cameraStream) devices.push(entry('videoinput', 'cardea-camera', 'Cardea camera'));
+    return devices;
   };
 
   // Start once after navigation, when Playwright has installed the bridge. This Opus encoder
@@ -1026,6 +1057,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             copies: () => ({ ...copyStats }),
             picture: cameraCanvas,
             ownTracks: () => [...ownTracks],
+            sending: () => handedOut.some((track) => track.readyState === 'live' && track.enabled !== false),
           },
         }
       : {}),
@@ -1071,6 +1103,8 @@ interface MeetWindow {
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
     loadFace(payload: LiveFacePayload): boolean;
     loadPictures(pictures: MeetCameraPictures): void;
+    /** Whether Meet took the camera and its picture still runs (PANT-4774). */
+    sending?(): boolean;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
     /** How many operator copies were made and what they cost the page, in milliseconds. */
@@ -1212,6 +1246,7 @@ export function snapshot() {
     tiles,
     captionsOn,
     othersSpeaking,
+    cameraSending: window.cardeaCamera?.sending?.() === true,
     // With no number to read, the tiles say who is there; alone only when its own tile is seen by itself.
     count: Number(count) || (complete ? roster.length : others > 0 || ownTile ? others + 1 : undefined),
     roster: complete ? roster : undefined,
@@ -1508,6 +1543,11 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       };
     },
     ensureCaptions,
+    /** Turns the camera on when Meet offers that; nothing when it is on or there is no such button. */
+    async ensureCamera() {
+      const off = button(/^turn on camera/i);
+      if (await off.isVisible()) await off.click({ timeout: 3000 });
+    },
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {

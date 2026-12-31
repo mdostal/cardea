@@ -66,20 +66,20 @@ const WORDS: Readonly<Record<string, number>> = Object.fromEntries(
 const TENS: Readonly<Record<string, number>> = Object.fromEntries(
   'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ').map((word, at) => [word, (at + 2) * 10]),
 );
-const SPELLED = new RegExp(
-  `\\b(?:(${Object.keys(TENS).join('|')})(?:[ -](${Object.keys(WORDS).slice(0, 9).join('|')}))?|(${Object.keys(WORDS).join('|')}))(?= ?(?:per ?cent|%))`,
-  'gi',
-);
+const NUMBER_WORD = `\\b(?:(${Object.keys(TENS).join('|')})(?:[ -](${Object.keys(WORDS).slice(0, 9).join('|')}))?|(${Object.keys(WORDS).join('|')}))`;
+const SPELLED = new RegExp(`${NUMBER_WORD}(?= ?(?:per ?cent|%))`, 'gi');
+const SPELLED_ANYWHERE = new RegExp(`${NUMBER_WORD}\\b`, 'gi');
+
+const digitsOfWords = (_all: string, tens?: string, unit?: string, word?: string): string =>
+  String(
+    tens ? (TENS[tens.toLowerCase()] ?? 0) + (WORDS[unit?.toLowerCase() ?? ''] ?? 0) : WORDS[word?.toLowerCase() ?? ''],
+  );
 
 /** The text with a spoken percentage ("ten percent") in digits: speech writes it out. */
-export const spelledToDigits = (text: string): string =>
-  text.replace(SPELLED, (_all, tens?: string, unit?: string, word?: string) =>
-    String(
-      tens
-        ? (TENS[tens.toLowerCase()] ?? 0) + (WORDS[unit?.toLowerCase() ?? ''] ?? 0)
-        : WORDS[word?.toLowerCase() ?? ''],
-    ),
-  );
+export const spelledToDigits = (text: string): string => text.replace(SPELLED, digitsOfWords);
+
+/** Every spelled number up to ninety-nine in digits, whatever stands behind it. */
+export const numbersToDigits = (text: string): string => text.replace(SPELLED_ANYWHERE, digitsOfWords);
 
 /** A sentence that gives, takes or agrees to something. */
 const COMMITS =

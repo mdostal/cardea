@@ -1,0 +1,24 @@
+id: s47-never-faceless
+epic: cardea-s47-faces
+title: "Never an empty tile, never a silent one"
+status: done
+ticket: PANT-4774
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "On a computer without a camera or a microphone, such as a server or a small computer, Google Meet never asked for the receptionist's picture or voice: guests saw an empty tile and heard nothing. The page now lists Cardea's own camera and microphone, and a receptionist without a character shows the default picture."
+acceptance_criteria:
+- "Given a computer without a camera, then the receptionist's picture is sent in Google Meet, and no real camera is ever listed or opened."
+- "Given a computer without a microphone, then the guests hear it."
+- "Given no character, or one that cannot be read, then the default picture with its own name is shown."
+- "Given Meet shows no picture of it for 15 seconds, then it is turned on again and the operator is told."
+- "Given Meet's own Admit buttons, then the operator can let a guest in by name, with or without Host controls."
+- "Given a recorder that comes in first, then it is not greeted, and the first guest still hears the opening line and the notices."
+proof:
+- apps/receptionist/test/adapters/meet-browser/server-camera.test.ts
+- apps/receptionist/test/core/meet-camera.test.ts
+- apps/receptionist/test/adapters/meet-browser/admission.test.ts
+- apps/receptionist/test/adapters/meet-browser/recorder-first.test.ts
+cross_cutting:
+- concern: generic-core
+  action: Invented names only; nothing of a real meeting in the repository.

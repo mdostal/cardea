@@ -22,8 +22,7 @@ export const CHARACTER_DEFAULT_MODE = 'default';
 export const CHARACTER_NONE_MODE = 'none';
 
 /** Said at review of a receptionist that joins meetings with the bundled default character. */
-export const DEFAULT_PICTURE_NOTE =
-  'Joins meetings with Cardea’s plain Doorway Voice face on camera; choose none to keep the camera off.';
+export const DEFAULT_PICTURE_NOTE = 'Joins meetings with Cardea’s plain Doorway Voice face on camera.';
 
 /**
  * The character the answers come to: the one chosen, otherwise the default for a receptionist that joins

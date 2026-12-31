@@ -9,6 +9,7 @@
 // from src/safety/factories.ts) and runs it through s1-call-outcomes'
 // `createCallHost`, which owns finishing: the one `CallOutcome`, the summary,
 // the message record, memory and the outcome sink.
+
 import {
   type BrainConfig,
   type Clock,
@@ -57,6 +58,7 @@ import {
 } from '../contracts/index.js';
 import type { InboundRoute } from '../contracts/recipient.js';
 import { beginIntake, type IntakeRun } from '../intake/host.js';
+import { askedForContact, CONTACT_ASKED_NOTICE, withoutRepeatedOffer } from '../meetings/behaviour/turns.js';
 import type { RecipientIdentity, SessionPolicy } from '../policy/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -1165,7 +1167,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               const talk = talkOf(effective, bookingSession, lines);
               const progress = policy.progressNotice(state.facts, known, weighing, talk && talkNotice(talk, lines));
               const goodbye = !endsOnGoodbye ? undefined : leavingNotice(lines);
-              return [progress, ...(goodbye === undefined ? [turn] : [goodbye])].filter(Boolean).join(' ');
+              const contact =
+                policy.takingPart && lines.some((line) => line.role === 'assistant' && askedForContact(line.text))
+                  ? CONTACT_ASKED_NOTICE
+                  : undefined;
+              return [progress, ...(goodbye === undefined ? [turn] : [goodbye]), contact].filter(Boolean).join(' ');
             },
             // A tie to a company nobody asked about is not said, whatever the reply does besides (PANT-4274).
             groundReply: (text) => {
@@ -1174,7 +1180,11 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return kept;
             },
             shapeReply: (text, state, party) => {
-              if (policy.takingPart) return text;
+              if (policy.takingPart)
+                return withoutRepeatedOffer(
+                  text,
+                  state.history.flatMap((line) => (line.role === 'assistant' ? [line.text] : [])),
+                );
               // The model kept no name, so its line was written for something else: thanks, and on.
               const line = nameKept && nameAnswer !== undefined ? asked.thankFor(nameAnswer, text) : text;
               const shaped = asked.shape(line, state.facts, party, weighing);
@@ -1193,6 +1203,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...(brain === undefined ? {} : { brain }),
             monitor,
             scriptedLines: hostScriptedLines(config, deps.farewell),
+            // In a meeting it hosts or takes part in, the refusal line three times would end its part (PANT-4802).
+            ...(policy.takingPart ? { rewordRefused: true } : {}),
             ...(spoken ? { quiet: quietLines(config) } : {}),
             // A Live session is set up with the speech form of the rules (PANT-3017); no reply may repeat either.
             protectedTexts: [rules.text, ...otherRulesTexts].flatMap((text) =>

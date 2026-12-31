@@ -106,7 +106,10 @@ const FAKE_MEETING = `<!doctype html>
   const tile = document.getElementById('tile');
   document.getElementById('join').addEventListener('click', async () => {
     fake.name = document.getElementById('name').value;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    // As Meet does: a picture is asked for only when the list of devices has a camera (PANT-4774).
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const video = devices.some((device) => device.kind === 'videoinput');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
     fake.tracks = stream.getTracks().map((track) => track.kind);
     tile.srcObject = stream;
     document.getElementById('lobby').hidden = true;
