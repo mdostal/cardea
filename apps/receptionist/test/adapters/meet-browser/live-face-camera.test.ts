@@ -116,6 +116,7 @@ declare const window: {
   cardeaLiveFaceKit: LiveFaceKit;
   pose: string;
   words: string[];
+  signs: { text: string; needs: number; room: number; end: number; edge: number }[];
   ownFillText?: (text: string, ...rest: number[]) => void;
   cardeaVoice: { play(encoded: string): Promise<void> };
   cardeaCamera?: {
@@ -124,7 +125,12 @@ declare const window: {
     liveFace(): FrameBudgetStats | undefined;
   };
 };
-declare const CanvasRenderingContext2D: { prototype: { fillText(text: string, ...rest: number[]): void } };
+interface Pen {
+  fillText(text: string, ...rest: number[]): void;
+  roundRect(...box: number[]): void;
+  measureText(text: string): { width: number };
+}
+declare const CanvasRenderingContext2D: { prototype: Pen };
 declare const HTMLCanvasElement: { prototype: { getContext(kind: string, ...rest: unknown[]): unknown } };
 
 /** How many pixels differ clearly between two frames, inside a box of the 320x180 sample. */
@@ -411,6 +417,97 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     expect(usual.still).toContain('Listening');
     expect(usual.face).toContain('Listening');
     expect(usual.face.join(' ')).toContain('AI assistant');
+  }, 60_000);
+
+  it('keeps a long name readable: no squeezed letters, and every word inside the sign', async () => {
+    const cues = { listening: { label: 'Listening', colour: '#7dd3a8' } };
+    const long = 'Lighthouse Tours and Harbour Museum front desk';
+    for (const boot of [
+      { displayName: 'Robin (AI assistant)' },
+      { displayName: `${long} (AI assistant)` },
+      { displayName: `Robin · ${long}` },
+      { displayName: `Robin · ${long} - bookings and group visits`, asWritten: true as const },
+    ]) {
+      const page = await meeting({ ...live, budgetMs: 5_000 }, { boot: { cues, ...boot } });
+      await page.evaluate(() => window.cardeaCamera?.setState('listening'));
+      expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(true);
+      await until(
+        () => stats(page),
+        (s) => (s?.frames ?? 0) >= 3,
+        'live face frames',
+      );
+      await page.evaluate(() => {
+        const pen = CanvasRenderingContext2D.prototype;
+        const { fillText, roundRect } = pen;
+        window.signs = [];
+        let edge = 0;
+        pen.roundRect = function (...box) {
+          edge = (box[0] ?? 0) + (box[2] ?? 0);
+          roundRect.apply(this, box);
+        };
+        pen.fillText = function (text, ...rest) {
+          const needs = this.measureText(text).width;
+          const [x = 0, , room = Number.POSITIVE_INFINITY] = rest;
+          if (edge > 0) window.signs.push({ text, needs, room, end: x + Math.min(needs, room), edge });
+          fillText.call(this, text, ...rest);
+        };
+      });
+      const signs = await until(
+        () => page.evaluate(() => window.signs),
+        (list) => list.length >= 4,
+        'the sign',
+      );
+      const drawn = signs.filter(({ text }) => text !== NOTICE);
+      for (const { text, needs, room, end, edge } of drawn) {
+        expect(needs, text).toBeLessThanOrEqual(room + 1);
+        expect(end, text).toBeLessThanOrEqual(edge - 15);
+        expect(edge, text).toBeLessThanOrEqual(1280);
+      }
+      const words = drawn.map(({ text }) => text);
+      if (boot.displayName.includes('(AI')) expect(words).toContain('AI assistant');
+      if (boot.asWritten) expect(words).toContain(boot.displayName);
+      else expect(words).toContain('Listening');
+    }
+  }, 60_000);
+
+  it('goes to the still picture with the name when drawing the live face fails', async () => {
+    const page = await meeting({ ...live, budgetMs: 5_000 });
+    await pause(300);
+    const still = await sample(page);
+    expect(
+      await page.evaluate((model) => {
+        const kit = window.cardeaLiveFaceKit;
+        const make = kit.createFaceRenderer;
+        kit.createFaceRenderer = (...args) => {
+          const renderer = make(...args);
+          let drawn = 0;
+          return (
+            renderer && {
+              canvas: renderer.canvas,
+              draw: (pose) => {
+                drawn += 1;
+                if (drawn > 5) throw new Error('the driver of the graphics chip is gone');
+                return renderer.draw(pose);
+              },
+            }
+          );
+        };
+        return window.cardeaCamera?.loadFace(model);
+      }, payload()),
+    ).toBe(true);
+    await until(
+      () => stats(page),
+      (s) => (s?.frames ?? 0) >= 5,
+      'live face frames',
+    );
+    await pause(400);
+    const frames = (await stats(page))?.frames;
+    // The still picture and the name label, as before the live face came.
+    const now = await sample(page);
+    expect(changed(still, now)).toBeLessThan(500);
+    expect(noticePixels(now)).toBe(0);
+    await pause(300);
+    expect((await stats(page))?.frames).toBe(frames);
   }, 60_000);
 
   it('falls back to the stills when frames miss the budget', async () => {

@@ -27,7 +27,8 @@ const BAR_X = [19, 29, 39] as const;
 const BAR_MIDDLE = 46;
 /** How far a full smile lifts the outer bars, in the picture's units (64 high). */
 const SMILE_LIFT = 3;
-const SETTLE_MS = 1000;
+/** Long enough for the opening smile to be over, so a still face rests in its state's own expression. */
+const SETTLE_MS = 1500;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const DARK = '(prefers-color-scheme: dark)';
 

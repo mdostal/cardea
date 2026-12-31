@@ -484,9 +484,9 @@ function parse(bytes: Uint8Array): FaceModel {
   const placeOf = (index: number): [number, number, number] | undefined => {
     const world = worldOf.get(index);
     if (!world) return undefined;
-    return vrm0
-      ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)]
-      : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
+    const [x = 0, y = 0, z = 0] = world.slice(12, 15);
+    if (![x, y, z].every(Number.isFinite)) fail('a bone position is not a number');
+    return vrm0 ? [-x, y, -z] : [x, y, z];
   };
   const head = headNode === undefined ? undefined : placeOf(headNode);
   /** Whether `bone` is `index` or one of its ancestors. */

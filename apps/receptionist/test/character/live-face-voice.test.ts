@@ -173,8 +173,87 @@ describe('the face driver with the voice (PANT-3422)', () => {
     expect(driver.update(at + 1300).weights.smile).toBe(0);
   });
 
+  it('ends a smile with the normal blend when the state changes under it', () => {
+    const smileAfter = (steps: [string, number][], voice?: FaceVoice) => {
+      const driver = createFaceDriver(5);
+      let at = 0;
+      let before = driver.update(at).weights;
+      for (const [state, ms] of steps) {
+        driver.setState(state);
+        for (const end = at + ms; at < end; ) {
+          at += 10;
+          if (voice) driver.setVoice(voice, at);
+          const { weights } = driver.update(at);
+          for (const control of ['smile', 'frown'])
+            expect(Math.abs((weights[control] ?? 0) - (before[control] ?? 0)), `${state} at ${at}`).toBeLessThan(0.08);
+          before = weights;
+        }
+      }
+      return before.smile ?? 0;
+    };
+    const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+    for (const next of ['sorry', 'listening', 'thinking', 'confused']) {
+      // The opening smile, at its height.
+      expect(smileAfter([['idle', 500]])).toBeGreaterThan(0.5);
+      expect(
+        smileAfter([
+          ['idle', 500],
+          [next, 310],
+        ]),
+        next,
+      ).toBe(0);
+      // The smile left from a mood, with and without a voice.
+      for (const said of [undefined, voice]) {
+        expect(
+          smileAfter(
+            [
+              ['pleased', 700],
+              ['speaking', 200],
+              [next, 310],
+            ],
+            said,
+          ),
+          next,
+        ).toBe(0);
+      }
+    }
+    // A face that first appears sorry does not smile over it.
+    const sorry = createFaceDriver(5);
+    sorry.setState('sorry');
+    for (let at = 0; at < 1500; at += 33) expect(sorry.update(at).weights.smile).toBe(0);
+  });
+
+  it('eases a mood smile down as it starts to speak, without a dip', () => {
+    for (const mood of ['pleased', 'goodbye']) {
+      const driver = createFaceDriver(5);
+      driver.setState(mood);
+      for (let at = 0; at <= 2000; at += 33) driver.update(at);
+      let before = driver.update(2000).weights.smile ?? 0;
+      expect(before).toBeGreaterThan(0.7);
+      driver.setState('speaking');
+      for (let at = 2020; at <= 4000; at += 20) {
+        const smile = driver.update(at).weights.smile ?? 0;
+        expect(smile, `${mood} at ${at}`).toBeLessThanOrEqual(before);
+        if (at <= 2300) expect(smile).toBeGreaterThan(0.6);
+        before = smile;
+      }
+      expect(before).toBe(0);
+    }
+  });
+
+  it('takes a stress reading that is not a number as none', () => {
+    const driver = createFaceDriver(5);
+    driver.setState('speaking');
+    for (let at = 0; at < 600; at += 33) {
+      driver.setVoice({ level: 0.4, voiced: true, aa: 0.4, ih: 0, ou: 0, ee: 0, oh: 0, stress: Number.NaN }, at);
+      const pose = driver.update(at);
+      for (const value of [pose.yaw, pose.pitch, pose.roll, ...Object.values(pose.weights)])
+        expect(Number.isFinite(value)).toBe(true);
+    }
+  });
+
   it('keeps a trace of the expression while speaking, and a smile only for a moment', () => {
-    const run = (before: string) => {
+    const run = (before: string): Record<string, number> & { smiled: number } => {
       const driver = createFaceDriver(4);
       driver.setState(before);
       driver.update(0);
