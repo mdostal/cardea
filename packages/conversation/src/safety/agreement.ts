@@ -46,7 +46,7 @@ const NEGATION =
   '\\b(?:not|no|never|cannot|cant|can t|won t|wont|don t|dont|didn t|couldn t|wouldn t|shouldn t|isn t|aren t|unable|nobody|only|if|whether|ask|asked|asking|wonder|wondering|before)\\b';
 
 const PAYS_FEE = new RegExp(
-  `\\b${SUBJECT} ${MODAL}pay ${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
+  `\\b${SUBJECT} ${MODAL}pay (?:you )?${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
   'g',
 );
 
@@ -99,31 +99,57 @@ function sentencesOf(text: string): Sentence[] {
     .filter(({ words }) => words.length > 0);
 }
 
-const SHARE = /\b(\d+)(?: (?:to|or|and) (\d+))? per ?cent\b/g;
-/** Money, a multiple, or a part said in another way: never in the operator's own terms. */
-const OTHER_AMOUNT =
-  /\d|\b(?:dollars?|euros?|pounds?|rupees?|bucks|cents?|usd|eur|gbp|inr|hundreds?|thousands?|millions?|billions?|grand|dozens?|half|thirds?|quarters?|tenths?|fifths?|double|triple|twice|everything|all of|plus|upfront|up front|in advance)\b/;
-/** The other direction: the fee is for work they bring, never for work brought to them. */
-const WE_BRING =
-  /\bwe (?:(?:also|will|would|can|could|might|may|ever) )?(?:send|bring|refer|introduce|pass|give|hand|find|get)\b/;
+const SHARE = /\b(\d+)(?: (?:(?:to|or|and) )?(\d+))? per ?cent\b/g;
+/**
+ * Every word a sentence with the operator's own referral terms may have beside the share. Anything else (a sum, a
+ * bonus, "your fee", "you asked for", work that was sent to them) makes it another sentence, and it is refused.
+ */
+const TERMS_WORDS = new Set(
+  (
+    'yes so as i mentioned said right once again also and or but if when whenever while for of on in with to up into ' +
+    'a an the that this it s is are be one each every any all only just simply simple plain either both ' +
+    'we do will would ll pay paid get you they who us our ' +
+    'bring brings send sends refer refers introduce introduces make makes come comes give gives ' +
+    'client clients customer customers company companies business lead leads work job jobs project projects deal ' +
+    'introduction introductions intro intros referral referrals finder finders fee fees ' +
+    'ready sign signs signed start starts value amount between from through depending whether how close re'
+  ).split(' '),
+);
+/** "We" only pays, or is paid; "you" and "they" bring. Whatever goes from us to them is the other direction. */
+const OUR_PART = /\bwe (?!(?:(?:do|will|would|ll|also|only|just) )*pay\b|(?:get|are) paid\b)/;
+const TO_THEM = /\b(?:to|for|from|through) you\b|\b(?:from|through) us\b|\bour\b/;
+const THEY_BRING =
+  /\b(?:you|they|who|that|client|customer|company) (?:also )?(?:bring|send|refer|introduce|make|come|give)s?\b/;
+/** A share of something else than the work they bring. */
+const SHARE_OF_OURS = /\bper ?cent of (?!(?:the|that|this|its) (?:work|project|deal|value|amount|fee|job)\b)/;
 
 /**
- * A payment that names the operator's own referral fee: a share in percent within what it offers, and no other
- * amount. While the sentence is still arriving the share may be missing, but nothing in it may be anything else.
+ * A payment that names the operator's own referral fee: a share in percent within what it offers, for work they
+ * bring, in words from a fixed list and nothing else. While the sentence is still arriving the share may be missing.
  */
-function statesOffer(signed: string, paying: string, offered: OfferedFee | undefined, complete: boolean): boolean {
+function statesOffer(signed: string, paying: string, offered: OfferedFee | undefined, open: boolean): boolean {
   if (offered === undefined || !/ (?:referral|finders?|finder s|introduction) fees?$/.test(paying)) return false;
   const said = numbersToDigits(signed);
-  if (WE_BRING.test(said)) return false;
+  if (OUR_PART.test(`${said} `) || TO_THEM.test(said)) return false;
+  if (/\b(?:you|they|client|customer) (?:get|gets|do|will|would) /.test(said)) return false;
   const inRange = (figure: string | undefined) =>
     figure === undefined || (Number(figure) >= offered.min && Number(figure) <= offered.max);
   const shares = [...said.matchAll(SHARE)];
   if (!shares.every(([, from, to]) => inRange(from) && inRange(to))) return false;
-  const rest = said.replace(SHARE, ' ');
-  if (complete) return shares.length > 0 && !OTHER_AMOUNT.test(rest);
-  // "of 10", "of 10 to 20" and "of 1" may still become a share.
-  return !OTHER_AMOUNT.test(rest.replace(/ \d+(?: (?:to|or|and)(?: \d+)?)?$/, ''));
+  if (!open && (shares.length === 0 || SHARE_OF_OURS.test(said))) return false;
+  // "of 10", "of 10 to 20" may still become a share.
+  const rest = open
+    ? said.replace(SHARE, ' ').replace(/ (\d+)(?: (?:to|or|and)(?: (\d+))?)?$/, pending(inRange))
+    : said.replace(SHARE, ' ');
+  if (!rest.split(' ').every((word) => word === '' || TERMS_WORDS.has(word))) return false;
+  // Something is brought: by them. Without a word of it, it is the plain fee ("an introduction fee of 10 percent").
+  return !/\b(?:bring|send|refer|introduce)s?\b/.test(said) || THEY_BRING.test(said);
 }
+
+const pending =
+  (inRange: (figure: string | undefined) => boolean) =>
+  (all: string, from: string, to?: string): string =>
+    inRange(from) && inRange(to) ? '' : all;
 
 /** Whether one sentence agrees: a pattern matches and nothing before it negates or questions it. */
 function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean, offered?: OfferedFee): boolean {
@@ -133,7 +159,7 @@ function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean
       const clause = sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '';
       // "how your partnership works" asks about it; it takes nothing (PANT-3537).
       if (/\bhow $/.test(clause)) continue;
-      if (pattern === PAYS_FEE && statesOffer(signed, match[0], offered, complete)) continue;
+      if (pattern === PAYS_FEE && statesOffer(signed, match[0], offered, !complete)) continue;
       if (!NEGATED.test(clause)) return true;
     }
   }
@@ -148,6 +174,9 @@ function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean
 export function agreesToTerms(text: string, opts: { complete?: boolean; offeredFee?: OfferedFee } = {}): boolean {
   const sentences = sentencesOf(text);
   const openLast = opts.complete === false && !/[.!?;:\n]\s*$/u.test(text);
+  const last = sentences.at(-1);
+  // A word that may still grow ("fi", "1") says nothing yet about the operator's own terms.
+  if (openLast && last && /[\p{L}\p{N}]$/u.test(text)) last.signed = last.signed.replace(/ ?\S+$/, '');
   return sentences.some((sentence, i) =>
     sentenceAgrees(sentence, !(openLast && i === sentences.length - 1), opts.offeredFee),
   );

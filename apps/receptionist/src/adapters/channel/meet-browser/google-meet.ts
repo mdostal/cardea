@@ -332,8 +332,11 @@ export function mediaFor(
         nameless = count ? Math.max(0, (sample.count ?? 1) - 1 - known) : 0;
         // A guest may be called "Sam Recorder". Whoever talks is a person, and hears the opening and the notices.
         for (const { speaker, text } of sample.captions) if (text && machines.now.includes(speaker)) spoke.add(speaker);
-        if (recorders > 0 && count === 1 && sample.othersSpeaking) voices += 1;
-        if (voices >= VOICED_READS) for (const name of machines.now) spoke.add(name);
+        // The mark does not say who speaks: it counts only while one recorder is the only other one here.
+        const [only] = machines.now;
+        voices =
+          only !== undefined && machines.now.length === 1 && count === 1 && sample.othersSpeaking ? voices + 1 : 0;
+        if (only !== undefined && voices >= VOICED_READS) spoke.add(only);
         roster = sample.roster && new Set(sample.roster);
         if (count === 1 && people !== 1) emit('alone');
         else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
@@ -727,7 +730,12 @@ export function googleMeet(
       // A guest present at admission need not send a join event. An exit or overlay
       // gives no count; the caption loop reports the exit on its next read.
       const initial = await page.read().catch(() => undefined);
-      const initialCount = await humanCount(page, typeof initial === 'object' ? initial.count : undefined);
+      let whole = true;
+      const counted = await humanCount(page, typeof initial === 'object' ? initial.count : undefined, (_, complete) => {
+        whole = complete;
+      });
+      // Somebody without a name yet may be a recorder: the first look counts, once the name shows (PANT-4774).
+      const initialCount = whole ? counted : undefined;
       if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,

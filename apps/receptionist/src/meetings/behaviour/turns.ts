@@ -141,12 +141,26 @@ const THE_RECORDING = String.raw`\b(?:(?:the|that|this|your|our|a|any) (?:\w+ )?
 const RECORDING_HANDED_OVER = new RegExp(
   String.raw`\b(?:send|sending|sent|share|sharing|shared|email|emailed|mail|mailed|forward|forwarded|get|getting|got|receive|received|give|gave|download|copy|link|(?:i|we) have|see|watch|hear|listen to)\b.*${THE_RECORDING}|${THE_RECORDING}.*\b(?:sent|send|shared|share|emailed|email|mailed|forwarded|available|ready|link|copy)\b`,
 );
-/** Whether it records, in so many words. It wins over anything else said beside it. */
-const RECORDS_NOW =
-  /\b(?:are|is|were|was|will|do|does) (?:you|we|they|this|that|it|everything|the (?:call|meeting|conversation|audio|sound|video)|(?:this|our|my) \w+)(?: (?:all|already|also|still|now|currently|actually|really|even|going to|be|being|get|getting))* (?:record|recorded|recording|taped|taping)\b(?! (?:be|being|going|sent|shared|available|ready|out))|\brecording (?:is |already )*(?:running|on|active|going|started)\b/;
+const RECORDED_WHAT =
+  '(?:i|you|we|they|this|that|it|everything|everyone|somebody|someone|anybody|anyone|the (?:call|meeting|conversation|audio|sound|video)|(?:this|our|my) (?!(?:last|previous|earlier)\\b)\\w+)';
+const RECORDS =
+  '(?: (?:all|already|also|still|now|currently|actually|really|even|going to|be|being|get|getting))* (?:record|recorded|recording|taped|taping)\\b(?! (?:be|being|going|sent|shared|uploaded|available|ready|out))';
+/** Whether it records, asked in so many words. It wins over anything else said beside it. */
+const RECORDS_NOW = new RegExp(
+  `\\b(?:are|is|am|were|was|will|do|does) ${RECORDED_WHAT}${RECORDS}|\\brecording (?:is |already )*(?:running|on|active|going)\\b`,
+);
+/** The same told and then asked: "this is being recorded, right?", "you're recording this, aren't you?". */
+const RECORDS_TOLD = new RegExp(
+  `\\b(?:youre|were|theyre|its|thats|${RECORDED_WHAT} (?:is|are|am|will|gets?|was|were))${RECORDS}`,
+);
+const TAG =
+  /^(?:(?:so|or|and) )?(?:right|correct|yes|yeah|no|not|or not|ok|okay|huh|true|(?:is|isnt|are|arent|am|will|wont|does|doesnt|do|dont) (?:it|you|we|they|i|this|that)(?: not)?|(?:is|isnt) (?:that|this|it) (?:right|correct|so|true)|am i right)$/;
 
-/** "I think the recording has started": told, not asked. */
+/** "I think the recording is on": told, not asked. */
 const TELLS = /^(?:\w+ )?(?:i|we) (?:think|see|know|believe|guess|noticed|heard)\b/;
+/** Another meeting, or where the finished recording is: not whether this one is recorded. */
+const OTHER_RECORDING =
+  /^(?:(?:and|so|but|ok|okay) )*where\b|\b(?:last|previous|earlier|yesterdays?) (?:\w+ )?(?:meeting|call|one|time|conversation)\b|\b(?:upload|uploaded|save|saved|store|stored|delete|deleted)\b/;
 
 /**
  * True when somebody asks the receptionist to record, or whether it records. Asking for the finished
@@ -157,14 +171,19 @@ const TELLS = /^(?:\w+ )?(?:i|we) (?:think|see|know|believe|guess|noticed|heard)
 export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
   if (!RECORD.test(said) || STOP_OR_NOT.test(said) || detectStopRequest(text)) return false;
-  const about = clauses(text).filter((part) => RECORD.test(part));
+  const all = clauses(text);
   const asking = /[?？]/.test(text);
-  if (about.some((part) => RECORDS_NOW.test(part) && (asking || RECORD_QUESTION.test(part)) && !TELLS.test(part)))
-    return true;
+  const asked = all.some(
+    (part, i) =>
+      (RECORDS_NOW.test(part) && (asking || RECORD_QUESTION.test(part)) && !TELLS.test(part)) ||
+      (asking && RECORDS_TOLD.test(part) && TAG.test(all[i + 1] ?? '')),
+  );
+  if (asked) return true;
+  const about = all.filter((part) => RECORD.test(part) && !OTHER_RECORDING.test(part));
   const parts = about.filter((part) => !RECORDING_HANDED_OVER.test(part));
   if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
-  return /[?？]\s*$/.test(text.trim()) && parts.includes(clauses(text).at(-1) ?? '');
+  return /[?？]\s*$/.test(text.trim()) && parts.includes(all.at(-1) ?? '');
 }
 
 /** The sentences of a reply, each with its own punctuation. */
@@ -337,8 +356,11 @@ export function saysGoodbye(text: string): boolean {
 
 const CONTACT_WANTED =
   /\b(?:(?:phone|callback|contact|mobile|cell|best) (?:phone )?number|number (?:to|for|where)|(?:e ?mail|email) address|contact details|(?:reach|call|contact) you)\b/;
-const MESSAGE_OFFER =
-  /\b(?:i|me)\b.*\b(?:take|leave|relay)\b.*\bmessage\b|\bmessage\b.*\bme\b.*\b(?:pass|take|leave|relay)\b|\bme to (?:note|pass|take|write)\b|\b(?:shall|should|can|may) i (?:pass|relay|note (?:down )?any)\b/;
+const TAKES_MESSAGE = String.raw`(?:leave|take|pass|relay|write|give)(?: (?:down|on|along|him|her|them))?(?: (?:a|any|your|the|this|that|some))?(?: (?:short|quick|specific|\w+ing))? messages?\b`;
+const PASSES_ON = String.raw`(?:pass|relay)(?: (?!you\b)\w+){0,3} (?:along|on)\b|note(?: (?:down|that|this|any|anything|for)\b|$)`;
+const MESSAGE_OFFER = new RegExp(
+  String.raw`\b(?:(?:like|want|care|wish) (?:me )?to|(?:shall|should|can|could|may) i|i (?:can|could|should|may)|me to) (?:${TAKES_MESSAGE}|${PASSES_ON})|\bmessages?\b.* (?:i can|i could|me to|like to|want to) (?:pass|take|leave|relay)\b`,
+);
 
 const offersMessage = (sentence: string): boolean => isQuestion(sentence) && MESSAGE_OFFER.test(plain(sentence));
 

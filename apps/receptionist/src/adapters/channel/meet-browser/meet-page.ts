@@ -655,7 +655,10 @@ export function installVoice(camera?: MeetCameraBoot) {
         if (handedOut[i]?.readyState === 'ended') handedOut.splice(i, 1);
       handedOut.push(track as { readyState?: unknown; enabled?: unknown });
       const id = (track as { id?: unknown }).id;
-      if (typeof id === 'string' && ownTracks.size < 64) ownTracks.add(id);
+      if (typeof id !== 'string') continue;
+      // The newest are the ones shown: the oldest make room.
+      if (ownTracks.size >= 64) ownTracks.delete([...ownTracks][0] ?? '');
+      ownTracks.add(id);
     }
     return stream;
   };

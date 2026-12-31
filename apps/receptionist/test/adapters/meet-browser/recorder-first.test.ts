@@ -149,3 +149,13 @@ it('a recorder that is there from the start, before its name shows, is nobody to
   expect(counts).not.toContain(1);
   r.end();
 });
+
+it('two that look like recorders: nobody can tell which one speaks, so neither becomes a person', async () => {
+  const r = room();
+  await r.run(3);
+  r.now(RECORDER, { key: 'k-sam', name: 'Sam Recorder', recorder: true });
+  r.speaks();
+  await r.run(10);
+  expect(r.signals).not.toContain('participant_joined');
+  r.end();
+});

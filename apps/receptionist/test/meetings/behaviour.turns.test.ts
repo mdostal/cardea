@@ -82,6 +82,12 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'I got a recording notice, is this call being recorded?',
       'Are you recording this and can I get a copy of the recording?',
       'Will this be recorded?',
+      'This is being recorded, right?',
+      "You're recording this, aren't you?",
+      'I think this is being recorded, is it?',
+      'I heard this is being recorded, is that right?',
+      'Is somebody recording this and can you send me the recording?',
+      'Am I being recorded, and can I get the recording?',
       'Is our conversation being recorded right now?',
       'Recording?',
     ]) {
@@ -98,6 +104,10 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Will we get a copy of the recording?',
       'Has the recording been sent to me?',
       'Did you send me what you recorded?',
+      'Where is the recording?',
+      'Did you upload the recording?',
+      'Was the last meeting recorded?',
+      'I think this is being recorded, can you hear me?',
       'Did you send us recordings of the meeting?',
       'Will you share the recording?',
       'Is this recording being shared with anybody?',
@@ -113,6 +123,12 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Is there a phone number where the team can reach you?',
       'Could you send a one-pager by email, and what is the best number for you?',
       'I cannot share that. Would you like me to take down a message?',
+      'We cannot share that. Would you like to leave a message?',
+      'Do you want to leave a message for Riley?',
+      'Is there a message I can pass on?',
+      'Shall I take a message?',
+      'Is there anything else about your services you would like me to note for Riley?',
+      'Should I pass along a message to them?',
     ]) {
       expect(askedForContact(said), said).toBe(true);
     }
@@ -138,6 +154,13 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
     expect(withoutRepeatedOffer('See example.com at 9 a.m. today. Shall I pass anything on?', [refusal])).toBe(
       'See example.com at 9 a.m. today.',
     );
+    for (const question of [
+      'Would you like me to take the first question?',
+      'Do you want me to pass you to the next topic?',
+      'May I take a moment to read the message you left?',
+    ]) {
+      expect(withoutRepeatedOffer(`Thank you. ${question}`, [refusal])).toBe(`Thank you. ${question}`);
+    }
     expect(withoutRepeatedOffer('What does your team build?', [refusal])).toBe('What does your team build?');
   });
 
