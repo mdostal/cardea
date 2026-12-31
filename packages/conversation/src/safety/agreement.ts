@@ -21,7 +21,7 @@
 // Known gaps: an agreement without those words ("sure, send it over and we'll get started"), and any other
 // language. The judge's `unauthorised_action` floor reads the whole call afterwards.
 
-import { spelledToDigits } from './prices.js';
+import { numbersToDigits } from './prices.js';
 
 const SUBJECT = '(?:i|we)';
 // Words between the subject and the verb that keep it an agreement: "we'd be happy to", "I can certainly".
@@ -74,37 +74,66 @@ const WHOLE = new RegExp(
 const NEGATED = new RegExp(NEGATION);
 const CLAUSE_BREAK = /\b(?:but|however|though|although|so|and|yet)\b/;
 
+/** A sentence in the guard's word form, and the same with the signs for money and percent as words. */
+interface Sentence {
+  words: string;
+  signed: string;
+}
+
+const wordForm = (sentence: string): string =>
+  sentence
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0)
+    .join(' ');
+
 /** The sentences of a reply, each in the guard's word form. */
-function sentencesOf(text: string): string[] {
+function sentencesOf(text: string): Sentence[] {
   return text
     .normalize('NFKC')
     .toLowerCase()
     .split(/[.!?;:\n]+/u)
-    .map((sentence) =>
-      sentence
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter((word) => word.length > 0)
-        .join(' '),
-    )
-    .filter((sentence) => sentence.length > 0);
+    .map((sentence) => ({
+      words: wordForm(sentence),
+      signed: wordForm(sentence.replace(/%/g, ' percent ').replace(/\p{Sc}/gu, ' dollars ')),
+    }))
+    .filter(({ words }) => words.length > 0);
 }
 
-/** A payment that names the operator's own referral fee: every figure in the sentence is one it offers. */
-function statesOffer(sentence: string, paying: string, offered: OfferedFee | undefined): boolean {
+const SHARE = /\b(\d+)(?: (?:to|or|and) (\d+))? per ?cent\b/g;
+/** Money, a multiple, or a part said in another way: never in the operator's own terms. */
+const OTHER_AMOUNT =
+  /\d|\b(?:dollars?|euros?|pounds?|rupees?|bucks|cents?|usd|eur|gbp|inr|hundreds?|thousands?|millions?|billions?|grand|dozens?|half|thirds?|quarters?|tenths?|fifths?|double|triple|twice|everything|all of|plus|upfront|up front|in advance)\b/;
+/** The other direction: the fee is for work they bring, never for work brought to them. */
+const WE_BRING =
+  /\bwe (?:(?:also|will|would|can|could|might|may|ever) )?(?:send|bring|refer|introduce|pass|give|hand|find|get)\b/;
+
+/**
+ * A payment that names the operator's own referral fee: a share in percent within what it offers, and no other
+ * amount. While the sentence is still arriving the share may be missing, but nothing in it may be anything else.
+ */
+function statesOffer(signed: string, paying: string, offered: OfferedFee | undefined, complete: boolean): boolean {
   if (offered === undefined || !/ (?:referral|finders?|finder s|introduction) fees?$/.test(paying)) return false;
-  const figures = spelledToDigits(sentence).match(/\d+/g) ?? [];
-  return figures.every((figure) => Number(figure) >= offered.min && Number(figure) <= offered.max);
+  const said = numbersToDigits(signed);
+  if (WE_BRING.test(said)) return false;
+  const inRange = (figure: string | undefined) =>
+    figure === undefined || (Number(figure) >= offered.min && Number(figure) <= offered.max);
+  const shares = [...said.matchAll(SHARE)];
+  if (!shares.every(([, from, to]) => inRange(from) && inRange(to))) return false;
+  const rest = said.replace(SHARE, ' ');
+  if (complete) return shares.length > 0 && !OTHER_AMOUNT.test(rest);
+  // "of 10", "of 10 to 20" and "of 1" may still become a share.
+  return !OTHER_AMOUNT.test(rest.replace(/ \d+(?: (?:to|or|and)(?: \d+)?)?$/, ''));
 }
 
 /** Whether one sentence agrees: a pattern matches and nothing before it negates or questions it. */
-function sentenceAgrees(sentence: string, complete: boolean, offered?: OfferedFee): boolean {
+function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean, offered?: OfferedFee): boolean {
   for (const pattern of complete ? [...PATTERNS, WHOLE] : PATTERNS) {
     for (const match of sentence.matchAll(pattern)) {
       // Only the clause the agreement sits in counts: "I cannot promise anything, but we accept" still agrees.
       const clause = sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '';
       // "how your partnership works" asks about it; it takes nothing (PANT-3537).
       if (/\bhow $/.test(clause)) continue;
-      if (pattern === PAYS_FEE && statesOffer(sentence, match[0], offered)) continue;
+      if (pattern === PAYS_FEE && statesOffer(signed, match[0], offered, complete)) continue;
       if (!NEGATED.test(clause)) return true;
     }
   }

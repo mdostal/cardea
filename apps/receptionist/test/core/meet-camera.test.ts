@@ -23,21 +23,21 @@ const homeWithAssistant = async (...more: string[]) => {
 
 it('a receptionist without a character shows the default picture', async () => {
   const h = await settingsHome();
-  const camera = await meetCameraOf(h.home, 'studio', undefined);
+  const camera = await meetCameraOf(h.home, 'studio', 'stills');
   expect(camera).toBeDefined();
   expect(camera).toEqual(defaultMeetCamera());
 });
 
 it('an assistant without a character shows the default picture too', async () => {
   const h = await homeWithAssistant();
-  expect(await meetCameraOf(h.home, 'studio', undefined)).toEqual(defaultMeetCamera());
+  expect(await meetCameraOf(h.home, 'studio', 'stills')).toEqual(defaultMeetCamera());
 });
 
 it('a character that cannot be read any more leaves the default picture, not an empty tile', async () => {
   const h = await homeWithAssistant('--character', 'default');
-  expect(await meetCameraOf(h.home, 'studio', undefined)).toBeDefined();
+  expect(await meetCameraOf(h.home, 'studio', 'stills')).toBeDefined();
   const characters = join(h.home, 'characters');
   expect(existsSync(characters)).toBe(true);
   for (const name of readdirSync(characters)) rmSync(join(characters, name), { recursive: true });
-  expect(await meetCameraOf(h.home, 'studio', undefined)).toEqual(defaultMeetCamera());
+  expect(await meetCameraOf(h.home, 'studio', 'stills')).toEqual(defaultMeetCamera());
 });

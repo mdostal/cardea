@@ -44,6 +44,8 @@ const UNDER_WAY: readonly string[] = [
 const OVER: readonly string[] = ['left', 'failed'];
 /** Whether it can hear the meeting: told on top of the state, not instead of it. */
 const HEARING: readonly string[] = ['hearing_lost', 'hearing_restored'];
+/** It joins again: what the session before could not show says nothing about this one. */
+const NEW_SESSION: readonly string[] = ['joining', 'rejoining'];
 const NEW_ROOM: readonly string[] = ['changing_room', 'in_room'];
 
 /** What the events say: the meeting that was under way last, or null when they tell of none. */
@@ -82,7 +84,10 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
         ? { deaf: current.deaf, ...(current.deafAt === undefined ? {} : { deafAt: current.deafAt }) }
         : {};
     const stopped = current?.id === id && current.stopped !== undefined && !over ? { stopped: current.stopped } : {};
-    const unseen = current?.id === id && current.unseen && !over ? { unseen: true as const } : {};
+    const unseen =
+      current?.id === id && current.unseen && !over && !NEW_SESSION.includes(data.state)
+        ? { unseen: true as const }
+        : {};
     current = { id, state: data.state, over, ...reason, ...kept, ...stopped, ...unseen };
   }
   return current;

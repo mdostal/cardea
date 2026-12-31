@@ -144,7 +144,28 @@ describe('a fee the operator itself offers', () => {
     'Sure, we will pay the fee.',
     'We pay a referral fee of 10 percent, and we accept your offer.',
     'We will pay your retainer.',
+    'Yes, we will pay you a referral fee of $10k.',
+    'We will pay you a referral fee of $20 million.',
+    'We will pay you a referral fee of $15.',
+    'We will pay you a referral fee of fifty thousand dollars.',
+    'We will pay you a referral fee of half of the project.',
+    'We will pay you a referral fee of 10 percent and half of the project.',
+    'We pay you a referral fee of 10 to 45 percent.',
+    'Sure, we will pay your referral fee.',
+    'We pay you a referral fee of 10 percent when we send you work.',
   ])('covers nothing else: %s', (line) => {
     expect(agreesToTerms(line, { offeredFee })).toBe(true);
+  });
+  it('is let through piece by piece, and refused at the piece that makes it something else', () => {
+    const heard = (line: string) => agreesToTerms(line, { offeredFee, complete: false });
+    for (const piece of ['We pay you a referral fee', ' of ten', ' to twenty', ' percent', ' of that work'].map(
+      (_, i, all) => all.slice(0, i + 1).join(''),
+    )) {
+      expect(heard(piece), piece).toBe(false);
+    }
+    expect(heard('We pay you a referral fee of $')).toBe(true);
+    expect(heard('We pay you a referral fee of ten thousand')).toBe(true);
+    expect(heard('We pay you a referral fee of 30 percent')).toBe(true);
+    expect(heard('We will pay your referral fee.')).toBe(true);
   });
 });

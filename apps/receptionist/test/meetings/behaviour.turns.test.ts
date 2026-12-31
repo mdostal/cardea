@@ -76,6 +76,14 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Please start recording.',
       'I want you to record this call.',
       'Are you recording, and will you send us notes?',
+      'I see the recording light. Are you recording this?',
+      'Do we have a recording running?',
+      'Can you hear me and is this recording?',
+      'I got a recording notice, is this call being recorded?',
+      'Are you recording this and can I get a copy of the recording?',
+      'Will this be recorded?',
+      'Is our conversation being recorded right now?',
+      'Recording?',
     ]) {
       expect(asksAboutRecording(said), said).toBe(true);
     }
@@ -89,6 +97,10 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Can you share the recording with us afterwards?',
       'Will we get a copy of the recording?',
       'Has the recording been sent to me?',
+      'Did you send me what you recorded?',
+      'Did you send us recordings of the meeting?',
+      'Will you share the recording?',
+      'Is this recording being shared with anybody?',
       'The proofs come back on Friday.',
     ]) {
       expect(asksAboutRecording(said), said).toBe(false);
@@ -120,6 +132,11 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
     expect(withoutRepeatedOffer(refusal, [refusal])).toBe('I cannot share client names.');
     expect(withoutRepeatedOffer('Is there anything you would like me to pass along to Riley?', [refusal])).toContain(
       '?',
+    );
+    const plain = 'See example.com at 9 a.m. It takes 2.5 days. Did Riley leave a message for us?';
+    expect(withoutRepeatedOffer(plain, [refusal])).toBe(plain);
+    expect(withoutRepeatedOffer('See example.com at 9 a.m. today. Shall I pass anything on?', [refusal])).toBe(
+      'See example.com at 9 a.m. today.',
     );
     expect(withoutRepeatedOffer('What does your team build?', [refusal])).toBe('What does your team build?');
   });

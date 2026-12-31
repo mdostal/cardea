@@ -103,6 +103,8 @@ const ROOMS_EVERY = 5;
 const CAPTIONS_EVERY = 25;
 /** How many looks somebody who came in may stay without a name before they count as a person: one second. */
 const UNNAMED_READS = 5;
+/** For how many looks somebody must be shown speaking, with only recorders here, to be a person after all. */
+const VOICED_READS = 4;
 /** How long Meet may show no picture of the receptionist before the operator is told (PANT-4774). */
 export const UNSEEN_MS = 15_000;
 
@@ -114,15 +116,27 @@ async function humanCount(
   page: Controls,
   count: number | undefined,
   report?: (names: readonly string[], complete: boolean, recorders: number) => void,
+  /** Names that look like a recorder's but have spoken, which are people; filled with the recorders seen now. */
+  machines?: { spoke: ReadonlySet<string>; now: string[]; listed: boolean },
 ) {
   if (count === 1 || (!count && !report)) {
     if (count === 1) report?.([], true, 0);
     return count;
   }
-  const there: unknown = await page.others().catch(() => undefined);
-  const recorders = Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
+  const read: unknown = await page.others().catch(() => undefined);
+  const there = Array.isArray(read)
+    ? read.map((one: { name: string; recorder: boolean }) =>
+        machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
+      )
+    : undefined;
+  const recorded = (there ?? []).filter(({ recorder }) => recorder).map(({ name }) => name);
+  const recorders = recorded.length;
+  if (machines) {
+    machines.now = recorded;
+    machines.listed = there !== undefined;
+  }
   if (report) {
-    const names = Array.isArray(there) ? humanRoster(there) : [];
+    const names = there ? humanRoster(there) : [];
     report(names, count !== undefined && names.length + recorders === count - 1, recorders);
   }
   return count ? Math.max(1, count - recorders) : count;
@@ -177,8 +191,14 @@ export function mediaFor(
   let theirs = new Map<number, string>();
   let people = initialCount;
   /** Recorders there at the last look, and looks spent waiting for the name of whoever just came. */
-  let bots = 0;
+  let recordersBefore = 0;
   let unnamed = 0;
+  /** How many were counted as people last time although nobody could read their name. */
+  let nameless = 0;
+  /** Recorders by name that turned out to talk, and for how many looks somebody spoke with only them here. */
+  const spoke = new Set<string>();
+  const machines: { spoke: ReadonlySet<string>; now: string[]; listed: boolean } = { spoke, now: [], listed: false };
+  let voices = 0;
   let reportRoster: Parameters<typeof humanCount>[2];
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -275,40 +295,60 @@ export function mediaFor(
       misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
       let recorders = 0;
+      machines.now = [];
       let named = true;
-      const count = await humanCount(page, sample.count, (names, complete, machines) => {
-        recorders = machines;
-        named = complete;
-        reportRoster?.(names, complete, machines);
-      });
+      let known = 0;
+      const count = await humanCount(
+        page,
+        sample.count,
+        (names, complete, bots) => {
+          recorders = bots;
+          named = complete;
+          known = names.length + bots;
+          reportRoster?.(names, complete, bots);
+        },
+        machines,
+      );
       if (left.aborted) return;
       // A departure can mask an arrival. Compare consecutive lists, baseline after a
       // missing panel, and keep the headcount fallback for tabs without a roster.
       const previous = roster;
       // Whoever comes in is named a moment after being counted. Until then it may be a recorder, which is no
       // person: greeting it would leave the first guest without the opening and the notices (PANT-4774).
-      if (!named && count && people !== undefined && count > people && unnamed < UNNAMED_READS) {
-        unnamed += 1;
-        timer = clock.setTimeout(poll, 200);
-        return;
-      }
-      unnamed = 0;
-      const came = previous ? (sample.roster ?? []).filter((key) => !previous.has(key)).length : 0;
-      const arrival = came > Math.max(0, recorders - bots);
-      bots = recorders;
-      roster = sample.roster && new Set(sample.roster);
-      if (count === 1 && people !== 1) emit('alone');
-      else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
-      else if (count && people && count < people) emit('participant_left');
-      if (count && count !== people) {
-        people = count;
-        for (const cb of counters) cb(people - 1);
+      // The first look waits too, but only where the page has names to give at all.
+      const first = people === undefined;
+      const waiting =
+        !named &&
+        count !== undefined &&
+        count > (people ?? 1) &&
+        unnamed < UNNAMED_READS &&
+        (!first || machines.listed);
+      unnamed = waiting ? unnamed + 1 : 0;
+      if (!waiting) {
+        const came = previous ? (sample.roster ?? []).filter((key) => !previous.has(key)).length : 0;
+        // A recorder that was counted as a person before its name showed is no arrival now, and hides nobody else's.
+        const arrival = came > Math.max(0, recorders - recordersBefore - nameless);
+        recordersBefore = recorders;
+        nameless = count ? Math.max(0, (sample.count ?? 1) - 1 - known) : 0;
+        // A guest may be called "Sam Recorder". Whoever talks is a person, and hears the opening and the notices.
+        for (const { speaker, text } of sample.captions) if (text && machines.now.includes(speaker)) spoke.add(speaker);
+        if (recorders > 0 && count === 1 && sample.othersSpeaking) voices += 1;
+        if (voices >= VOICED_READS) for (const name of machines.now) spoke.add(name);
+        roster = sample.roster && new Set(sample.roster);
+        if (count === 1 && people !== 1) emit('alone');
+        else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
+        else if (count && people && count < people) emit('participant_left');
+        if (count && count !== people) {
+          people = count;
+          for (const cb of counters) cb(people - 1);
+        }
       }
       // Allowing and stopping are matched in fixed code before anything else reads the captions: a stop
       // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
       allow?.present(sample.tiles);
       allow?.captionRows(sample.captions);
-      const said = read(sample.captions, clock.now());
+      // Before the first count nobody listens yet: what is said meanwhile stays on the page for the next look.
+      const said = waiting && first ? [] : read(sample.captions, clock.now());
       allow?.speech(said);
       ears.captions(said);
       if (pictured && !left.aborted && !rooms.moving()) lookAtCamera(sample.cameraSending);

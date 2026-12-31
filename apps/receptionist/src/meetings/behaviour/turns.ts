@@ -137,10 +137,16 @@ const RECORD_QUESTION =
   /^(?:(?:and|so|but|ok|okay|well|sorry|then|hey) )*(?:are|is|will|would|can|could|do|does|did|have|has|were|was)\b.*\b(?:you|this|meeting|call|us|our|conversation|being)\b/;
 
 /** The finished recording changing hands: "did you send me the recording?", "can we get a copy of the recording?". */
-const THE_RECORDING = String.raw`\b(?:the|that|this|your|our|a|any) (?:\w+ )?recordings?\b`;
+const THE_RECORDING = String.raw`\b(?:(?:the|that|this|your|our|a|any) (?:\w+ )?recording|recordings|(?:what|everything|whatever) (?:\w+ ){0,2}record(?:ed)?)\b`;
 const RECORDING_HANDED_OVER = new RegExp(
   String.raw`\b(?:send|sending|sent|share|sharing|shared|email|emailed|mail|mailed|forward|forwarded|get|getting|got|receive|received|give|gave|download|copy|link|(?:i|we) have|see|watch|hear|listen to)\b.*${THE_RECORDING}|${THE_RECORDING}.*\b(?:sent|send|shared|share|emailed|email|mailed|forwarded|available|ready|link|copy)\b`,
 );
+/** Whether it records, in so many words. It wins over anything else said beside it. */
+const RECORDS_NOW =
+  /\b(?:are|is|were|was|will|do|does) (?:you|we|they|this|that|it|everything|the (?:call|meeting|conversation|audio|sound|video)|(?:this|our|my) \w+)(?: (?:all|already|also|still|now|currently|actually|really|even|going to|be|being|get|getting))* (?:record|recorded|recording|taped|taping)\b(?! (?:be|being|going|sent|shared|available|ready|out))|\brecording (?:is |already )*(?:running|on|active|going|started)\b/;
+
+/** "I think the recording has started": told, not asked. */
+const TELLS = /^(?:\w+ )?(?:i|we) (?:think|see|know|believe|guess|noticed|heard)\b/;
 
 /**
  * True when somebody asks the receptionist to record, or whether it records. Asking for the finished
@@ -151,11 +157,14 @@ const RECORDING_HANDED_OVER = new RegExp(
 export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
   if (!RECORD.test(said) || STOP_OR_NOT.test(said) || detectStopRequest(text)) return false;
-  const parts = clauses(text).filter((part) => RECORD.test(part));
-  if (parts.some((part) => RECORDING_HANDED_OVER.test(part))) return false;
+  const about = clauses(text).filter((part) => RECORD.test(part));
+  const asking = /[?？]/.test(text);
+  if (about.some((part) => RECORDS_NOW.test(part) && (asking || RECORD_QUESTION.test(part)) && !TELLS.test(part)))
+    return true;
+  const parts = about.filter((part) => !RECORDING_HANDED_OVER.test(part));
   if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
-  return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
+  return /[?？]\s*$/.test(text.trim()) && parts.includes(clauses(text).at(-1) ?? '');
 }
 
 /** The sentences of a reply, each with its own punctuation. */
@@ -329,7 +338,7 @@ export function saysGoodbye(text: string): boolean {
 const CONTACT_WANTED =
   /\b(?:(?:phone|callback|contact|mobile|cell|best) (?:phone )?number|number (?:to|for|where)|(?:e ?mail|email) address|contact details|(?:reach|call|contact) you)\b/;
 const MESSAGE_OFFER =
-  /\b(?:take|leave|relay|give)\b.*\bmessage\b|\bmessage\b.*\bpass\b|\bpass\b.*\b(?:along|on|message)\b|\b(?:like|want) me to (?:note|pass|take|write)\b|\bnote (?:down )?any\b/;
+  /\b(?:i|me)\b.*\b(?:take|leave|relay)\b.*\bmessage\b|\bmessage\b.*\bme\b.*\b(?:pass|take|leave|relay)\b|\bme to (?:note|pass|take|write)\b|\b(?:shall|should|can|may) i (?:pass|relay|note (?:down )?any)\b/;
 
 const offersMessage = (sentence: string): boolean => isQuestion(sentence) && MESSAGE_OFFER.test(plain(sentence));
 
@@ -347,6 +356,7 @@ export const CONTACT_ASKED_NOTICE =
  */
 export function withoutRepeatedOffer(text: string, said: readonly string[]): string {
   if (!said.some((line) => sentencesOf(line).some(offersMessage))) return text;
-  const kept = sentencesOf(text).filter((sentence) => !offersMessage(sentence));
-  return kept.length === 0 ? text : kept.join(' ');
+  const all = text.split(/(?<=[.!?？])\s+/);
+  const kept = all.filter((sentence) => !offersMessage(sentence));
+  return kept.length === 0 || kept.length === all.length ? text : kept.join(' ');
 }

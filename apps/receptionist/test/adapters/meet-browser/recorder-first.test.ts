@@ -12,6 +12,8 @@ function room() {
   const clock = meetingClock(0);
   const left = new AbortController();
   let there: Person[] = [];
+  let captions: { id: number; speaker: string; text: string }[] = [];
+  let speaking = false;
   const page = {
     admitted: () => true,
     others: vi.fn(async () =>
@@ -22,10 +24,10 @@ function room() {
     read: vi.fn(async () => ({
       count: there.length + 1,
       roster: ['k-self', ...there.map(({ key }) => key)],
-      captions: [],
+      captions,
       tiles: [],
       captionsOn: true,
-      othersSpeaking: false,
+      othersSpeaking: speaking,
     })),
     capture: vi.fn(async () => true),
     leave: vi.fn(),
@@ -50,8 +52,15 @@ function room() {
   return {
     signals,
     run,
+    people: (cb: (others: number) => void) => media.onPeople?.(cb),
     now: (...people: Person[]) => {
       there = people;
+    },
+    says: (speaker: string, text: string) => {
+      captions = [{ id: 1, speaker, text }];
+    },
+    speaks: () => {
+      speaking = true;
     },
     end: () => left.abort(),
   };
@@ -98,5 +107,45 @@ it('tells of a guest who comes in together with a recorder', async () => {
   r.now(RECORDER, GUEST);
   await r.run(10);
   expect(r.signals.filter((signal) => signal === 'participant_joined')).toHaveLength(1);
+  r.end();
+});
+
+it('does not lose a guest who comes in the moment a recorder gets its name', async () => {
+  const r = room();
+  await r.run(3);
+  r.now({ ...RECORDER, named: false });
+  await r.run(10);
+  const before = r.signals.filter((signal) => signal === 'participant_joined').length;
+  r.now(RECORDER, GUEST);
+  await r.run(10);
+  expect(r.signals.filter((signal) => signal === 'participant_joined')).toHaveLength(before + 1);
+  r.end();
+});
+
+it.each(['captions', 'the speaking mark'])(
+  'a guest called like a recorder is a person once they talk: %s',
+  async (by) => {
+    const r = room();
+    await r.run(3);
+    r.now({ key: 'k-sam', name: 'Sam Recorder', recorder: true });
+    await r.run(10);
+    expect(r.signals).not.toContain('participant_joined');
+    if (by === 'captions') r.says('Sam Recorder', 'Hello, is anybody there?');
+    else r.speaks();
+    await r.run(10);
+    expect(r.signals.filter((signal) => signal === 'participant_joined')).toHaveLength(1);
+    r.end();
+  },
+);
+
+it('a recorder that is there from the start, before its name shows, is nobody to greet', async () => {
+  const r = room();
+  r.now({ ...RECORDER, named: false });
+  const counts: number[] = [];
+  r.people((others) => counts.push(others));
+  await r.run(2);
+  r.now(RECORDER);
+  await r.run(10);
+  expect(counts).not.toContain(1);
   r.end();
 });

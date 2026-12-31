@@ -650,7 +650,10 @@ export function installVoice(camera?: MeetCameraBoot) {
   const handedOut: { readyState?: unknown; enabled?: unknown }[] = [];
   const own = (stream: PageStream) => {
     for (const track of stream.getTracks?.() ?? []) {
-      if (handedOut.length < 64) handedOut.push(track as { readyState?: unknown; enabled?: unknown });
+      // Ended ones make room: a long meeting turns its camera on again more often than any fixed number.
+      for (let i = handedOut.length - 1; i >= 0; i -= 1)
+        if (handedOut[i]?.readyState === 'ended') handedOut.splice(i, 1);
+      handedOut.push(track as { readyState?: unknown; enabled?: unknown });
       const id = (track as { id?: unknown }).id;
       if (typeof id === 'string' && ownTracks.size < 64) ownTracks.add(id);
     }
@@ -673,7 +676,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   };
   // Meet looks at the list of devices first and asks for a picture only when a camera is on it. A server has none
   // (or has video parts that are no camera, such as a decoder), so the list names Cardea's own and no other
-  // (PANT-4774). A computer without a microphone gets the voice's own entry for the same reason.
+  // (PANT-4774). The voice has its own entry for the same reason, and no real device's name goes to the page.
   const listed = navigator.mediaDevices.enumerateDevices?.bind(navigator.mediaDevices);
   const entry = (kind: string, deviceId: string, label: string) => ({
     kind,
@@ -685,9 +688,8 @@ export function installVoice(camera?: MeetCameraBoot) {
   });
   navigator.mediaDevices.enumerateDevices = async () => {
     const real = (await listed?.().catch(() => [])) ?? [];
-    const devices = real.filter(({ kind }) => kind !== 'videoinput');
-    if (!devices.some(({ kind }) => kind === 'audioinput'))
-      devices.unshift(entry('audioinput', 'cardea-voice', 'Cardea voice'));
+    const devices = [entry('audioinput', 'cardea-voice', 'Cardea voice')];
+    if (real.some(({ kind }) => kind === 'audiooutput')) devices.push(entry('audiooutput', 'default', 'Default'));
     if (cameraStream) devices.push(entry('videoinput', 'cardea-camera', 'Cardea camera'));
     return devices;
   };

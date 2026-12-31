@@ -7,6 +7,24 @@ import { defaultMeetCamera } from '../../../src/adapters/channel/meet-browser/ca
 import { installVoice } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { findChromium } from './chromium.js';
 
+/** What the page has that this file uses inside it; the code handed to `evaluate` runs in Chromium. */
+interface PageMedia {
+  enumerateDevices(): Promise<Listed[]>;
+  getUserMedia(request: unknown): Promise<PageStream>;
+}
+interface PageStream {
+  getTracks(): { stop(): void }[];
+}
+declare const navigator: { mediaDevices: PageMedia };
+declare const MediaStream: new () => PageStream;
+declare const document: {
+  querySelector(css: string): { srcObject: unknown; play(): Promise<void>; videoWidth: number; videoHeight: number };
+};
+declare const window: {
+  opened?: boolean;
+  cardeaCamera?: { sending?(): boolean; loadPictures(camera: unknown): Promise<unknown> | unknown };
+};
+
 const CHROMIUM = findChromium();
 const LINK = 'https://meet.google.com/abc-defg-hij';
 interface Listed {
@@ -57,9 +75,9 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4774 the camera on a machine witho
         // The machine under it, before Cardea's script: its devices, and a count of attempts to open one.
         await page.addInitScript(({ list, opens }) => {
           const media = navigator.mediaDevices;
-          media.enumerateDevices = async () => list as unknown as MediaDeviceInfo[];
+          media.enumerateDevices = async () => list;
           media.getUserMedia = async () => {
-            (window as unknown as { opened: boolean }).opened = true;
+            window.opened = true;
             if (!opens) throw new DOMException('no access', 'NotReadableError');
             return new MediaStream();
           };
@@ -77,7 +95,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4774 the camera on a machine witho
           const stream = await navigator.mediaDevices.getUserMedia({
             video: { deviceId: { exact: chosen.deviceId } },
           });
-          const video = document.querySelector('video') as HTMLVideoElement;
+          const video = document.querySelector('video');
           video.srcObject = stream;
           await video.play();
           await new Promise((resolve) => setTimeout(resolve, 300));
@@ -85,17 +103,17 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4774 the camera on a machine witho
           for (const track of stream.getTracks()) track.stop();
           return {
             cameras: cameras.map(({ label }) => label),
-            microphones: devices.filter(({ kind }) => kind === 'audioinput').length,
+            microphones: devices.filter(({ kind }) => kind === 'audioinput').map(({ label }) => label),
             before,
             size: [video.videoWidth, video.videoHeight],
             sending,
             after: window.cardeaCamera?.sending?.(),
-            opened: Boolean((window as unknown as { opened?: boolean }).opened),
+            opened: Boolean(window.opened),
           };
         });
         expect(seen).toEqual({
           cameras: ['Cardea camera'],
-          microphones: 1,
+          microphones: ['Cardea voice'],
           before: false,
           size: [1280, 720],
           sending: true,

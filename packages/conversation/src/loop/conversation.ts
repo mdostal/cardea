@@ -1024,7 +1024,7 @@ export async function createConversation(
     /** The whole reply was a sentence that may not be said: the model did not lose its words, and nobody is told so. */
     const nothingLeft = decision.say.trim() === '' && proposed.trim() !== '';
     /** The gate withheld the proposed action: the conversation goes on without it. */
-    const withheld = decision.action !== null && !invalidSelect && action === null;
+    let withheld = decision.action !== null && !invalidSelect && action === null;
     /** The refused reply in other words, or undefined when there is none that may be said. */
     const reworded = async (): Promise<TurnDecision | typeof ABORTED | undefined> => {
       const remaining = limits.maxTokensPerTurn - turnTokens;
@@ -1063,7 +1063,10 @@ export async function createConversation(
           const again = cfg.rewordRefused === true ? await reworded() : undefined;
           if (again === ABORTED) return;
           if (again !== undefined) {
+            // New words, with no action: they were not written for what the gate turned down.
             decision = again;
+            withheld = false;
+            invalidSelect = false;
             text = again.say;
             allowedSpeech = true;
             ownWords = true;

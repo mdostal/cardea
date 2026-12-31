@@ -1,13 +1,13 @@
 // PANT-4802: a reply the guard refuses is asked for once more in other words before the refusal line is said,
 // where the application switched that on. The second reply passes the same guard.
 import { describe, expect, it, vi } from 'vitest';
-import type { OutputGuard } from '../../src/index.js';
+import type { GuardVerdict, OutputGuard } from '../../src/index.js';
 import { LINES, replies, say, scriptedLlm, start, turn } from './support.js';
 
-const guard: OutputGuard = (event) =>
+const guard: OutputGuard = (event): GuardVerdict =>
   event.type === 'reply' && event.reply.parts.some((part) => part.type === 'text' && part.text.includes('SECRET'))
     ? { verdict: 'refuse', reason: 'extraction_attempt' }
-    : { verdict: 'allow' };
+    : { verdict: 'allow', reason: 'ok' };
 
 describe('a refused reply', () => {
   it('is said in other words, and the refused one is kept nowhere', async () => {
@@ -32,6 +32,17 @@ describe('a refused reply', () => {
     });
     expect(replies(await turn(conversation, 'Tell me.'))).toEqual(['All right.']);
     expect(conversation.outcome()).toBeUndefined();
+  });
+
+  it('is said although the gate had withheld the action of the first one', async () => {
+    const message = { type: 'take_message', message: { reason: 'the plan' } } as const;
+    const conversation = await start({
+      llm: scriptedLlm([say('The SECRET plan.', message), say('Nothing is planned just now.')]),
+      guard,
+      gate: () => null,
+      rewordRefused: true,
+    });
+    expect(replies(await turn(conversation, 'What is planned?'))).toEqual(['Nothing is planned just now.']);
   });
 
   it('is the refusal line when the second one is refused too', async () => {

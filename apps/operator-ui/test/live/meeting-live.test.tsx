@@ -135,6 +135,13 @@ it('warns while the others see no picture of it, and stops when they do (PANT-47
   expect(within(bar()).getByRole('alert')).toBeTruthy();
   push(services, [meetingState('m-1', 'camera_restored')]);
   expect(within(bar()).queryByRole('alert')).toBeNull();
+  // Lost again, then in anew after a dropped connection: the new session tells for itself.
+  push(services, [
+    meetingState('m-1', 'camera_lost'),
+    meetingState('m-1', 'rejoining'),
+    meetingState('m-1', 'in_meeting'),
+  ]);
+  expect(within(bar()).queryByRole('alert')).toBeNull();
 });
 
 describe('PANT-2804 a meeting the receptionist cannot hear', () => {
