@@ -19,8 +19,12 @@ export const PICTURE_FACE_VERSION = 1;
 /** All its files together, and each side of a picture: what a page takes in at once and any graphics chip holds. */
 export const PICTURE_FACE_MAX_BYTES = 16 * 1024 * 1024;
 export const PICTURE_FACE_MAX_SIDE = 4096;
+/** All its pictures together, unpacked: a small file can hold a very large one, and the page unpacks them all. */
+export const PICTURE_FACE_MAX_PIXELS = 16_000_000;
 const MAX_SETTINGS_BYTES = 64 * 1024;
 const MAX_TEXTURES = 12;
+/** No place, depth or share in the binary is larger than this. */
+const MAX_PLACE = 100_000;
 
 const number = z.number().finite();
 const count = z.number().int().min(0).max(PICTURE_FACE_MAX_BYTES);
@@ -183,16 +187,28 @@ export function readPictureFace(characterDir: string): PictureFaceRead {
     const holds = (what: string, at: number, bytes: number, align: number) => {
       if (at % align !== 0 || at + bytes > bin.length) refuse(`${what} does not fit in ${s.mesh.file}`);
     };
+    /** A place must be a number near the portrait; one that is none, or lies far away, tears the face apart. */
+    const sound = (what: string, at: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        const value = bin.readFloatLE(at + i * 4);
+        if (!Number.isFinite(value)) refuse(`${what} has a value in ${s.mesh.file} that is not a number`);
+        if (Math.abs(value) > MAX_PLACE)
+          refuse(`${what} has a value in ${s.mesh.file} that is far outside the picture`);
+      }
+    };
     for (const [part, m] of Object.entries(s.mesh.parts) as [string, PictureMesh][]) {
       holds(part, m.at, m.vertices * 24, 4);
+      sound(part, m.at, m.vertices * 6);
       holds(part, m.indexAt, m.indices * 2, 2);
       if (m.movesAt !== undefined) holds(part, m.movesAt, m.vertices * 40, 2);
       for (let i = 0; i < m.indices; i++)
         if (bin.readUInt16LE(m.indexAt + i * 2) >= m.vertices) refuse(`${part} names a point it does not have`);
     }
     holds('the line of the lips', s.mesh.seam.at, s.mesh.seam.count * 20, 4);
+    sound('the line of the lips', s.mesh.seam.at, s.mesh.seam.count * 5);
 
     const textures: PictureFacePayload['textures'] = {};
+    let pixels = 0;
     for (const [key, texture] of Object.entries(s.textures)) {
       const bytes = read(texture.file, left);
       left -= bytes.length;
@@ -200,6 +216,11 @@ export function readPictureFace(characterDir: string): PictureFaceRead {
       if (size === undefined) return refuse(`${texture.file} is not a WebP or PNG picture`);
       if (size.width !== texture.width || size.height !== texture.height)
         refuse(`${texture.file} is ${size.width}x${size.height} and should be ${texture.width}x${texture.height}`);
+      pixels += size.width * size.height;
+      if (pixels > PICTURE_FACE_MAX_PIXELS)
+        refuse(
+          `its pictures are too large together: at most ${PICTURE_FACE_MAX_PIXELS / 1_000_000} million points, and ${texture.file} goes over that`,
+        );
       textures[key] = {
         image: `data:image/${size.type};base64,${bytes.toString('base64')}`,
         width: size.width,

@@ -35,6 +35,7 @@ import {
   type MeetBrowserJoiner,
   ONLY_MEETINGS,
 } from './joiner.js';
+import type { MeetFaceNews } from './meet-page.js';
 import {
   type BotVoiceConfig,
   DEFAULT_BOT_URL,
@@ -60,6 +61,8 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
+  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  onFace?: (scope: Scope, news: MeetFaceNews) => void;
   onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
@@ -330,6 +333,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             ...(opts.subscribeCharacterState === undefined
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+            ...(opts.onFace === undefined ? {} : { onFace: (news: MeetFaceNews) => opts.onFace?.(scope, news) }),
             ...(opts.cameraCopy === undefined ? {} : { openCameraCopy: () => opts.cameraCopy?.(scope) }),
             ...(opts.voiceCopy === undefined ? {} : { openVoiceCopy: () => opts.voiceCopy?.(scope) }),
           },

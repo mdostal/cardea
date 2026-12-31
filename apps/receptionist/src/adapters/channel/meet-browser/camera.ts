@@ -19,6 +19,7 @@ import {
   loadPictureFace,
   type PictureFacePayload,
 } from '../../../character/live-face/index.js';
+import { hasPictureFace } from '../../../character/live-face/picture-payload.js';
 import { type InstalledCharacter, readCharacter } from '../../../character/store.js';
 import type { MeetCameraMode } from './settings.js';
 
@@ -42,6 +43,11 @@ export interface MeetCameraConfig {
   layers?: MeetCameraLayers;
   /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
   cues?: Partial<Record<CharacterState, CharacterStateCue>>;
+  /**
+   * The still pictures were made for a picture face (PANT-4773): one as wide as the camera is drawn edge to
+   * edge, where the live face stands, so that the change between them is hardly seen.
+   */
+  framed?: true;
   /** The operator wrote the whole label: it is drawn as it stands, without a state word beside it. */
   asWritten?: true;
   /**
@@ -145,20 +151,21 @@ export function loadMeetCameraConfig(
     imageBytes.set(id, bytes);
   });
   if (!character) return undefined;
-  return cameraConfigFromCharacter(character, imageBytes);
+  const config = cameraConfigFromCharacter(character, imageBytes);
+  return config && hasPictureFace(character.dir) ? { ...config, framed: true } : config;
 }
 
 /**
  * The Meet camera for the assistant's face (PANT-3429): `picture` sends the still pictures only, `2d` adds the
  * character's layered 2D art, and `3d` adds its live face on top of both. Whatever is added falls back to what
  * is under it, so a model that cannot be drawn leaves the camera on the 2D art or the stills, and `onStills`
- * hears why. A character with a picture face (PANT-4773) is drawn with it for `2d`, and for `3d` without a model. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
+ * hears why and what is drawn instead. A character with a picture face (PANT-4773) is drawn with it for `2d`, and for `3d` without a model. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
  */
 export function loadMeetCamera(
   home: Parameters<typeof readCharacter>[0],
   slug: string,
   face: Face,
-  onStills: (reason: string) => void = () => {},
+  onStills: (reason: string, instead: 'picture face' | 'pictures') => void = () => {},
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): MeetCameraConfig | undefined {
   const loaded = loadMeetCameraConfig(home, slug);
@@ -167,14 +174,14 @@ export function loadMeetCamera(
     const { layers: _layers, ...stills } = loaded;
     return stills;
   }
+  const drawn = loadPictureFace(home, slug);
   if (face === '3d') {
     const live = loadLiveFace(home, slug, env);
     if (live.ok) return { ...loaded, liveFace: live.payload };
-    onStills(live.reason);
+    onStills(live.reason, drawn?.ok ? 'picture face' : 'pictures');
   }
-  const drawn = loadPictureFace(home, slug);
   if (drawn?.ok) return { ...loaded, liveFace: drawn.payload };
-  if (drawn) onStills(drawn.reason);
+  if (drawn) onStills(drawn.reason, 'pictures');
   return loaded;
 }
 

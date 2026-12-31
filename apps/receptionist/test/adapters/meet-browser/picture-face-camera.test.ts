@@ -107,6 +107,9 @@ interface Fake {
 declare const window: {
   fake: Fake;
   cardeaVoice: { play(encoded: string): Promise<void> };
+  said?: string[];
+  slow?: boolean;
+  cardeaFaceNews?: (news: string) => void;
   cardeaCamera?: {
     setState(state: string): void;
     loadFace(p: PictureFacePayload): boolean;
@@ -190,7 +193,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4773 a picture face on the Meet ca
     await browser?.close();
   });
 
-  async function meeting(): Promise<Page> {
+  async function meeting(more: Partial<MeetCameraBoot> = {}): Promise<Page> {
     const context = await browser.newContext();
     contexts.push(context);
     await context.route('**/*', (route) =>
@@ -205,7 +208,12 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4773 a picture face on the Meet ca
       states: { idle: `data:image/png;base64,${discPng(256, [90, 110, 200]).toString('base64')}` },
       // Movement is looked at, also where software drawing misses the 15 frames.
       faceBudget: { budgetMs: 5_000, cooldownMs: LIVE_FACE_COOLDOWN_MS, maxFallbacks: LIVE_FACE_MAX_FALLBACKS },
+      ...more,
     };
+    await page.addInitScript(() => {
+      window.said = [];
+      window.cardeaFaceNews = (news) => window.said?.push(news);
+    });
     await page.addInitScript(installVoice, boot);
     await page.goto(MEET_LINK);
     await page.evaluate(() => window.fake.join());
@@ -272,5 +280,77 @@ describe.skipIf(CHROMIUM === undefined)('PANT-4773 a picture face on the Meet ca
     await pause(800);
     expect((await stats(page))?.frames).toBe(0);
     expect(changed(still, await sample(page))).toBeLessThan(5);
+    expect(await page.evaluate(() => window.said)).toEqual(['pictures']);
+  }, 60_000);
+
+  it('stands the still picture where the live face stood, says why, and brings the face back', async () => {
+    // Four green corners on a clear 16:9 picture: drawn edge to edge they reach the camera's own corners.
+    const wide = await browser.newPage();
+    const idle = (await wide.evaluate(`(() => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+      const x = c.getContext('2d'); x.fillStyle = 'rgb(0, 200, 0)';
+      for (const [a, b] of [[0, 0], [600, 0], [0, 320], [600, 320]]) x.fillRect(a, b, 40, 40);
+      return c.toDataURL('image/png');
+    })()`)) as string;
+    await wide.close();
+    const page = await meeting({
+      framed: true,
+      displayName: 'Robin',
+      states: { idle },
+      faceBudget: { budgetMs: 1_000, cooldownMs: 1_500, maxFallbacks: LIVE_FACE_MAX_FALLBACKS },
+    });
+    await pause(400);
+    const corners = [
+      { x0: 2, y0: 2, x1: 14, y1: 14 },
+      { x0: 306, y0: 2, x1: 318, y1: 14 },
+      { x0: 306, y0: 166, x1: 318, y1: 178 },
+    ];
+    const standsStill = (frame: Uint8ClampedArray) => corners.every((box) => colour(frame, box)[1] > 150);
+    const still = await sample(page);
+    expect(standsStill(still)).toBe(true);
+    // The rest of it is clear: the wall is seen through it, with no bar across the bottom.
+    expect(colour(still, { x0: 150, y0: 160, x1: 170, y1: 178 })[1]).toBeLessThan(110);
+
+    await page.evaluate(() => {
+      // One drawing takes too long when the test asks for it.
+      const kit = (window as unknown as { cardeaLiveFaceKit: { createPictureRenderer(...a: unknown[]): unknown } })
+        .cardeaLiveFaceKit;
+      const make = kit.createPictureRenderer;
+      kit.createPictureRenderer = (...args) => {
+        const made = make(...args) as { draw(pose: unknown): boolean };
+        const draw = made.draw;
+        made.draw = (pose) => {
+          if (window.slow) for (const end = performance.now() + 1_100; performance.now() < end; );
+          window.slow = false;
+          return draw(pose);
+        };
+        return made;
+      };
+    });
+    expect(await page.evaluate((p) => window.cardeaCamera?.loadFace(p), payload())).toBe(true);
+    await until(
+      () => sample(page),
+      (frame) => !standsStill(frame),
+      'the live face',
+    );
+    await page.evaluate(() => {
+      window.slow = true;
+    });
+    await until(
+      () => sample(page),
+      (frame) => standsStill(frame),
+      'the still picture',
+    );
+    expect(await page.evaluate(() => window.said)).toEqual(['slow']);
+    await until(
+      () => sample(page),
+      (frame) => !standsStill(frame),
+      'the live face again',
+    );
+    expect(await page.evaluate(() => window.said)).toEqual(['slow', 'live']);
+    // A busy test machine may fail a trial out of sight first; how falls are counted is tested in live-face.test.ts.
+    const after = await stats(page);
+    expect(after?.onStills).toBe(false);
+    expect(after?.fallbacks).toBeGreaterThanOrEqual(1);
   }, 60_000);
 });

@@ -57,6 +57,22 @@ describe('reading mouth shapes from the voice (PANT-3422)', () => {
     }
   });
 
+  it('tells a hum behind shut lips and a hiss from a vowel (PANT-4773)', () => {
+    for (const rate of [48000, 24000]) {
+      const n = window(rate);
+      const hum = Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * 190 * i) / rate) * 0.08);
+      const loud = vowel(VOWELS.aa, 190, rate, 0.1).subarray(0, n);
+      const analyser = createVoiceAnalyser();
+      expect(analyser.analyse(loud, rate).pressed, `vowel at ${rate}`).toBeLessThan(0.1);
+      expect(analyser.analyse(hum, rate).pressed, `hum after it at ${rate}`).toBeGreaterThan(0.8);
+      // As loud as the voice has been, a hum is a vowel such as "oo".
+      expect(createVoiceAnalyser().analyse(hum, rate).pressed, `hum alone at ${rate}`).toBe(0);
+      expect(analyser.analyse(noise(n, 0.2), rate).hiss, `noise at ${rate}`).toBeGreaterThan(0.8);
+      expect(analyser.analyse(noise(n, 0.01), rate).hiss, `breath at ${rate}`).toBe(0);
+      expect(analyser.analyse(loud, rate).hiss ?? 0).toBe(0);
+    }
+  });
+
   it('closes as soon as the newest samples are silent, though the window still holds the vowel', () => {
     const sound = vowel(VOWELS.aa, 120, 48000, 0.1);
     const tail = new Float32Array(2048);

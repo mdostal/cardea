@@ -6,8 +6,9 @@
 //       [--face 3d|2d|picture] [--graphics hidden|chip|software] [--clean] [--as-written] [--name 'Robin · Front desk'] [--only <seconds>]
 //
 // The plan is a list of steps in order: {"state": "listening"}, {"wait": 1.5}, {"say": "line.wav"} (the assistant's
-// recorded voice, relative to the plan; the next step waits until it ends) and {"guest": "question.wav"} (the other
-// person, mixed into the recording but never sent to the assistant's page). --graphics hidden runs an ordinary
+// recorded voice, relative to the plan; the next step waits until it ends), {"guest": "question.wav"} (the other
+// person, mixed into the recording but never sent to the assistant's page) and {"busy": 1.2} (the assistant's page is
+// kept from drawing in time for so long, to see the still picture come and go). --graphics hidden runs an ordinary
 // Chromium on the joiner's own hidden display, as a meeting does; chip runs a headless one on the graphics chip;
 // software draws without a chip. --as-written shows the name as the operator's own label, --clean no label at all.
 //
@@ -31,7 +32,7 @@ import {
 import { importCharacterFromFolder } from '../../src/character/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
 
-type Step = { state: string } | { wait: number } | { say: string } | { guest: string };
+type Step = { state: string } | { wait: number } | { busy: number } | { say: string } | { guest: string };
 
 const { values } = parseArgs({
   options: {
@@ -275,6 +276,13 @@ try {
       states.push({ at: (Date.now() - began) / 1000, state: step.state });
       await run(sender, '(state) => window.cardeaCamera.setState(state)', step.state);
     } else if ('wait' in step) await pause(step.wait * 1000);
+    else if ('busy' in step)
+      await run(
+        sender,
+        `async (ms) => { for (const end = performance.now() + ms; performance.now() < end;) {
+          for (const t = performance.now(); performance.now() - t < 180;); await new Promise((next) => setTimeout(next, 5)); } }`,
+        step.busy * 1000,
+      );
     else if ('say' in step) await run(sender, '(sound) => window.cardeaVoice.play(sound)', wav(step.say));
     else
       await run(

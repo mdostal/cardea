@@ -94,6 +94,36 @@ describe('PANT-4773 the picture face folder', () => {
     expect(reason(broken)).toContain('not readable JSON');
   });
 
+  it('refuses values that are no numbers, and pictures that unpack too large', () => {
+    const of = (change: (face: DrawnFace) => void) => reason(character(change));
+    const put = (at: (face: DrawnFace) => number, value: number) => (f: DrawnFace) =>
+      void f.files.get('mesh.bin')?.writeFloatLE(value, at(f));
+    const seam = (f: DrawnFace) => (f.settings.mesh as unknown as { seam: { at: number } }).seam.at;
+    expect(of(put((f) => (f.settings.mesh.parts.hair?.at ?? 0) + 4, Number.NaN))).toBe(
+      'hair has a value in mesh.bin that is not a number',
+    );
+    expect(of(put((f) => (f.settings.mesh.parts.body?.at ?? 0) + 8, Number.POSITIVE_INFINITY))).toBe(
+      'body has a value in mesh.bin that is not a number',
+    );
+    expect(of(put((f) => seam(f) + 40, Number.NaN))).toBe(
+      'the line of the lips has a value in mesh.bin that is not a number',
+    );
+    expect(of(put((f) => f.settings.mesh.parts.upper?.at ?? 0, 1e30))).toContain('far outside the picture');
+
+    // A PNG says its size in its first bytes; a few bytes can claim the largest picture.
+    const large = (f: DrawnFace) => {
+      for (const name of ['sheet', 'head']) {
+        const png = f.files.get(`${name}.png`);
+        png?.writeUInt32BE(4096, 16);
+        png?.writeUInt32BE(name === 'sheet' ? 2048 : 4096, 20);
+        Object.assign(f.settings.textures[name] ?? {}, { width: 4096, height: name === 'sheet' ? 2048 : 4096 });
+      }
+    };
+    expect(of(large)).toBe(
+      'its pictures are too large together: at most 16 million points, and head.png goes over that',
+    );
+  });
+
   it('refuses links and too much', () => {
     const linked = character();
     const head = join(linked, 'picture-face', 'head.png');
@@ -139,8 +169,21 @@ describe('PANT-4773 a character with a picture face', () => {
     expect(faceOptions(result.character).map((o) => o.available)).toEqual([true, true, false]);
 
     const said: string[] = [];
+    const instead: string[] = [];
     const kind = (face: 'picture' | '2d' | '3d') => {
-      const live = loadMeetCamera(home, SLUG, face, (why) => said.push(why), {})?.liveFace;
+      const camera = loadMeetCamera(
+        home,
+        SLUG,
+        face,
+        (why, now) => {
+          said.push(why);
+          instead.push(now);
+        },
+        {},
+      );
+      // Its still pictures stand in the live face's own frame, whichever face is asked for.
+      expect(camera?.framed).toBe(true);
+      const live = camera?.liveFace;
       return live && 'kind' in live ? live.kind : live;
     };
     expect(kind('picture')).toBeUndefined();
@@ -149,6 +192,7 @@ describe('PANT-4773 a character with a picture face', () => {
     // Without a 3D model, a wish for 3D is met with the picture face.
     expect(kind('3d')).toBe('picture');
     expect(said).toEqual(['the face has no 3D model']);
+    expect(instead).toEqual(['picture face']);
   });
 
   it('is refused at import when it is broken; one that breaks later leaves the still picture and says why', () => {
@@ -211,6 +255,65 @@ describe('PANT-4773 how the driver moves a picture', () => {
     expect(far.gy).toBe(-limits.gaze[1]);
   });
 
+  it('moves the head gently at 15 frames, however quickly the driver turns it', () => {
+    // How far one degree carries the face on a picture 1280 points wide.
+    const speed = (a: { turn: number; nod: number; roll: number }, b: typeof a) =>
+      Math.hypot((a.turn - b.turn) * 4.4, (a.nod - b.nod) * 4.4, (a.roll - b.roll) * 3.4);
+    const follow = (at: (i: number) => FacePose, gap: number) => {
+      const move = createPictureMoves(limits);
+      const course = Array.from({ length: 300 }, (_, i) => move(at(i), i * gap));
+      return course.slice(1).map((p, i) => speed(p, course[i] ?? p));
+    };
+    const flung = follow((i) => pose({}, { yaw: i % 40 < 20 ? 18 : -18, pitch: i % 14 < 7 ? 15 : -15, roll: 15 }), 67);
+    expect(Math.max(...flung)).toBeLessThanOrEqual(2.5);
+    expect(Math.max(...flung)).toBeGreaterThan(1.5);
+    // It gathers speed: no frame is much faster than the one before.
+    expect(Math.max(...flung.slice(1).map((v, i) => Math.abs(v - (flung[i] ?? 0))))).toBeLessThan(1);
+    const driver = createFaceDriver(3);
+    driver.setState('speaking');
+    const talking = follow((i) => driver.update(i * 67), 67);
+    expect(Math.max(...talking)).toBeLessThanOrEqual(2.5);
+    // It is no statue either.
+    expect(talking.reduce((sum, v) => sum + v, 0) / talking.length).toBeGreaterThan(0.2);
+  });
+
+  it('begins where the still picture is', () => {
+    const first = createPictureMoves(limits)(pose({ aa: 1, blink: 1 }, { yaw: 18, pitch: 9 }), 5000);
+    expect(first).toMatchObject({ turn: 0, nod: 0, roll: 0, ah: 0, closed: 0, rel: 1, neu: 1 });
+  });
+
+  it('takes two frames to shut the eyes and three to open them, and leaves no slit', () => {
+    for (const gap of [33, 67, 125]) {
+      const driver = createFaceDriver(2);
+      const move = createPictureMoves(limits);
+      const lids = Array.from(
+        { length: Math.ceil(30_000 / gap) },
+        (_, i) => move(driver.update(i * gap), i * gap).closed,
+      );
+      const blinks = lids.flatMap((v, i) => (v === 1 && lids[i - 1] !== 1 ? [i] : []));
+      expect(blinks.length).toBeGreaterThan(4);
+      for (const i of blinks) {
+        expect(lids[i - 1]).toBeGreaterThan(0);
+        expect(lids[i - 1]).toBeLessThan(0.8);
+        const opening = lids.slice(lids.indexOf(1, i), i + 12).filter((v) => v > 0 && v < 1);
+        expect(opening.length).toBeGreaterThanOrEqual(2);
+      }
+      expect(lids.filter((v) => v > 0.8 && v < 1)).toEqual([]);
+    }
+  });
+
+  it('shuts the lips on an m or b within two frames, and parts them for an s', () => {
+    const move = createPictureMoves(limits);
+    for (let t = 0; t < 600; t += 67) move(pose({ aa: 0.8 }), t);
+    move(pose({ aa: 0.5, pressed: 1 }), 670);
+    const shut = move(pose({ aa: 0.5, pressed: 1 }), 737);
+    expect(shut.ah * 48).toBeLessThan(2);
+    expect(shut.mm).toBeGreaterThan(0);
+    const hiss = held(pose({ hiss: 1 }));
+    expect(hiss.ee).toBeGreaterThan(0.2);
+    expect(hiss.ah).toBeLessThan(0.05);
+  });
+
   it('gives each sound its shape and closes again', () => {
     expect(held(pose({ aa: 1 })).ah).toBeCloseTo(limits.mouth[0], 1);
     const round = held(pose({ ou: 0.7 }));
@@ -231,7 +334,7 @@ describe('PANT-4773 how the driver moves a picture', () => {
     for (let i = 1; i < 60; i++) {
       const now = move(pose(i % 4 < 2 ? { aa: 1 } : { ou: 1 }), i * 67);
       const reach = Math.abs(now.ah - before.ah) * 48 + Math.abs(now.oo - before.oo) * 34;
-      expect(reach).toBeLessThanOrEqual((255 * 67) / 1000 + 0.01);
+      expect(reach).toBeLessThanOrEqual((290 * 67) / 1000 + 0.01);
       before = now;
     }
   });

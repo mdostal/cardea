@@ -2192,12 +2192,22 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (wearer === null) return undefined;
       // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
       const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
-      return loadMeetCamera(origin.home, wearer, face, (reason) =>
+      return loadMeetCamera(origin.home, wearer, face, (reason, instead) =>
         opts.logger?.warn(
-          { receptionist: scope.id, reason },
-          `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`,
+          { receptionist: scope.id, reason, instead },
+          instead === 'picture face'
+            ? `${LIVE_FACE_ID}: there is no 3D face to draw, so the camera draws the picture face`
+            : `${LIVE_FACE_ID}: the live face cannot be drawn, so the camera shows the character's pictures`,
         ),
       );
+    },
+    onFace(scope, { shown, reason }) {
+      if (shown === 'live') opts.logger?.info({ receptionist: scope.id }, `${LIVE_FACE_ID}: the live face is back`);
+      else
+        opts.logger?.warn(
+          { receptionist: scope.id, reason },
+          `${LIVE_FACE_ID}: the camera shows the still picture instead of the live face`,
+        );
     },
     onJoinError(scope, { errorClass, message }) {
       opts.logger?.warn(

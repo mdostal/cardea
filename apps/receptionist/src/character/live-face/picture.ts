@@ -84,6 +84,8 @@ export interface PictureRenderer {
   readonly canvas: PictureCanvas;
   /** Whether every picture has arrived; until then the camera keeps its still. */
   ready(): boolean;
+  /** Whether one of the pictures could not be read: it will never be ready. */
+  refused(): boolean;
   /** Whether the graphics chip has fallen behind for good, not for a moment: more than 400 ms late, asked five times. */
   behind(): boolean;
   /** Draws one frame; false when the graphics are gone and the camera should use stills. */
@@ -165,6 +167,7 @@ uniform sampler2D T, S, M, I, W, L;
 uniform vec4 mT, bT, mS[7], bS[7], mM[3], bM[3], mI[3], bI[3], mW, bW;
 uniform vec4 w, v; uniform float neu, NB, rel, tsh, xsh, lsh, lop, uStep; uniform vec3 sh; uniform vec2 SO; uniform int part;
 uniform vec2 uSmile;
+uniform float uSoft;
 out vec4 c;
 vec4 at(sampler2D t, vec4 m, vec4 b, vec2 x) { return texture(t, clamp((x + .5) * m.xy + m.zw, b.xy, b.zw)); }
 float inside(vec4 m, vec4 b, vec2 x) { vec2 u = (x + .5) * m.xy + m.zw; vec2 r = step(b.xy, u) * step(u, b.zw); return r.x * r.y; }
@@ -177,9 +180,20 @@ vec3 sheen(vec2 x) {
   return mix(vec3(1.), pow(vec3(g), vec3(.8, 1.15, 1.32)), m.g);
 }
 void main() {
+  // The outline is averaged over four places around the point, so that it is no staircase where it is steep or
+  // drawn together, as at the jaw and along a closing lid. The picture inside it stays as sharp as it is.
   vec4 t = at(T, mT, bT, q);
+  vec2 dx = dFdx(q) * uSoft, dy = dFdy(q) * uSoft;
+  vec4 s = vec4(0.);
+  for (int i = 0; i < 4; i++) {
+    vec2 o = i == 0 ? dx * .4 + dy : i == 1 ? dx - dy * .4 : i == 2 ? -dx * .4 - dy : dy * .4 - dx;
+    vec4 n = at(T, mT, bT, q + o);
+    n.a *= inside(mT, bT, q + o);
+    s += vec4(n.rgb * n.a, n.a);
+  }
+  t.rgb = mix(s.rgb / max(s.a, 1e-4), t.rgb, s.a < 1e-3 ? 1. : t.a);
   vec3 r = t.rgb;
-  float a = t.a * inside(mT, bT, q);
+  float a = s.a * .25;
   if (part == 3) {
     float s = w.y + w.z + v.x + v.y + 1e-5;
     vec4 u = parts(0, q - vec2(0., tsh)); r = mix(r, u.rgb, u.a);
@@ -366,6 +380,7 @@ void main() {
   g.uniform2f(u('uSmile'), ...shape.smileMask);
   g.uniform1f(u('nq'), shape.neutral);
   g.uniform1f(u('uStep'), step);
+  g.uniform1f(u('uSoft'), 0.65);
 
   const soft = (from: number, to: number, x: number) => {
     const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
@@ -379,6 +394,7 @@ void main() {
   const renderer: PictureRenderer = {
     canvas,
     ready: () => waiting === 0 && !refused,
+    refused: () => refused,
     behind: () => asked > 4 && performance.now() - markedAt > 400,
     draw(pose) {
       if (g.isContextLost()) return false;

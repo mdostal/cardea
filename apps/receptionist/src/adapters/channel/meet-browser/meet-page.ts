@@ -118,7 +118,10 @@ interface PageCanvas {
 interface PageFace {
   readonly canvas: PictureCanvas;
   ready?(): boolean;
+  refused?(): boolean;
   behind?(): boolean;
+  /** Begins again from the still picture's own pose. */
+  settle?(): void;
   draw(pose: FacePose, nowMs: number): boolean;
 }
 interface PageImage {
@@ -179,6 +182,23 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings). */
   liveKit?: boolean;
 };
+
+/** Why the camera shows the still picture in place of the live face, in words for the log. */
+const FACE_REASONS = {
+  slow: 'this computer could not draw it in time; it is tried again after a rest',
+  failed: 'the graphics were lost or drawing failed; the still picture stays for this meeting',
+  pictures: 'the page could not read one of its pictures',
+  no_graphics: 'the page has no graphics to draw it with',
+  not_taken: 'the page did not take it',
+} as const;
+export type MeetFaceNews = { shown: 'live'; reason?: undefined } | { shown: 'still'; reason: string };
+
+/** What the page says about its face, or undefined when it is none of the words it may say. */
+export function faceNews(said: unknown): MeetFaceNews | undefined {
+  if (said === 'live') return { shown: 'live' };
+  if (typeof said !== 'string' || !Object.hasOwn(FACE_REASONS, said)) return undefined;
+  return { shown: 'still', reason: FACE_REASONS[said as keyof typeof FACE_REASONS] };
+}
 
 /** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
 export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
@@ -299,6 +319,11 @@ export function installVoice(camera?: MeetCameraBoot) {
             h,
           );
         };
+        /** A still made for the live face's own frame; an older one, cut square, is shown as any other picture. */
+        const framed = (img: PageImage | undefined): img is PageImage =>
+          Boolean(
+            camera.framed && drawn(img) && Math.abs((img.naturalWidth * 9) / (img.naturalHeight * 16) - 1) < 0.02,
+          );
         const drawn = (img: PageImage | undefined): img is PageImage => Boolean(img?.complete && img.naturalWidth > 0);
 
         const [name, ...parts] = camera.asWritten ? [camera.displayName] : (camera.displayName ?? '').split('·');
@@ -307,6 +332,19 @@ export function installVoice(camera?: MeetCameraBoot) {
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
         let face: { renderer: PageFace; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
+        /** The live face's last picture, faded out over the still, and how much of it is left. */
+        let leaving: PictureCanvas | undefined;
+        let left = 0;
+        let said = 'live';
+        const say = (news: string) => {
+          if (news === said) return;
+          said = news;
+          try {
+            void Promise.resolve(window.cardeaFaceNews?.(news)).catch(() => {});
+          } catch {
+            /* Only a line in the log is lost. */
+          }
+        };
         // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
         // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
         let driver: FaceDriver | undefined;
@@ -343,12 +381,17 @@ export function installVoice(camera?: MeetCameraBoot) {
           if ('kind' in payload) {
             // A picture face (PANT-4773): the same driver, brought down to what a portrait can do.
             const picture = kit.createPictureRenderer(page, payload, canvas.width, canvas.height);
-            const moves = kit.createPictureMoves(payload.moves);
+            const start = () => kit.createPictureMoves(payload.moves, payload.picture.view[2]);
+            let moves = start();
             if (picture)
               renderer = {
                 canvas: picture.canvas,
                 ready: () => picture.ready(),
+                refused: () => picture.refused(),
                 behind: () => picture.behind(),
+                settle: () => {
+                  moves = start();
+                },
                 draw: (pose, at) => picture.draw(moves(pose, at)),
               };
           } else renderer = kit.createFaceRenderer(page, payload, canvas.width, canvas.height);
@@ -475,6 +518,8 @@ export function installVoice(camera?: MeetCameraBoot) {
           face?.budget.tick(now);
           // Until the pictures of its face have arrived the camera keeps the still, and what is behind it.
           const drawsFace = face?.budget.live(now) && face.renderer.ready?.() !== false;
+          const trying = face?.budget.trying() === true;
+          if (face?.renderer.refused?.()) say('pictures');
           // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
           if ((current || agentVoice || queued.size > 0) && analyser && samples) {
@@ -491,14 +536,19 @@ export function installVoice(camera?: MeetCameraBoot) {
           voice = level > voice ? voice + (level - voice) * 0.7 : voice * 0.72;
           const talking = voice > VOICE_FLOOR;
 
-          const bgImg = images.get('__bg__');
-          if (bgImg?.complete && bgImg.naturalWidth > 0) {
-            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-          } else {
-            const colour = camera.background.startsWith('#') ? camera.background : '#111827';
-            ctx.fillStyle = (drawsFace ? backdrop(colour) : undefined) ?? colour;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+          const sprite = images.get(currentState) ?? images.get('idle');
+          const inFrame = framed(sprite);
+          const paintBack = () => {
+            const bgImg = images.get('__bg__');
+            if (bgImg?.complete && bgImg.naturalWidth > 0) {
+              ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+            } else {
+              const colour = camera.background.startsWith('#') ? camera.background : '#111827';
+              ctx.fillStyle = ((drawsFace && !trying) || inFrame ? backdrop(colour) : undefined) ?? colour;
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          };
+          paintBack();
 
           let drewFace = false;
           if (face && drawsFace) {
@@ -511,17 +561,35 @@ export function installVoice(camera?: MeetCameraBoot) {
                 // A chip that cannot keep up counts as a missed frame, however quickly it took the work.
                 const late = face.renderer.behind?.() === true;
                 face.budget.record(now, Math.max(performance.now() - start, late ? 400 : 0));
-                drewFace = true;
-              }
+                drewFace = !trying;
+                if (!trying) {
+                  leaving = face.renderer.canvas;
+                  left = 1;
+                  say('live');
+                } else {
+                  // Out of sight: the still picture is painted over it.
+                  paintBack();
+                  if (!face.budget.trying()) face.renderer.settle?.();
+                }
+                if (face.budget.trying()) say('slow');
+              } else face = undefined;
             } catch {
-              // Handled below, as a face that could not be drawn.
+              face = undefined;
             }
             // The GL context is gone or drawing failed: stills for the rest of the meeting.
-            if (!drewFace) face = undefined;
+            if (!face) {
+              paintBack();
+              drewFace = false;
+              leaving = undefined;
+              say('failed');
+            }
           }
 
           const bounce = drewFace ? 0 : Math.round(level * 12);
-          if (level > 0.04 && !drewFace) {
+          const bodyLayer = images.get('__layer_body__');
+          // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
+          const standsIn = !drewFace && !drawn(bodyLayer) && inFrame;
+          if (level > 0.04 && !drewFace && !standsIn) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -529,7 +597,6 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.stroke();
           }
 
-          const bodyLayer = images.get('__layer_body__');
           if (drewFace) {
             // Say on the camera when the face is a stand-in test model, not the character's own.
             if (face?.notice) {
@@ -539,6 +606,15 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.font = 'bold 24px sans-serif';
               ctx.textAlign = 'right';
               ctx.fillText(face.notice, 1232, 64, 584);
+            }
+          } else if (standsIn && sprite) {
+            ctx.drawImage(sprite, 0, 0, canvas.width, canvas.height);
+            left = Math.max(0, left - 0.34);
+            if (leaving && left > 0) {
+              // The live face stood a little to one side of the still: it goes over in a few frames.
+              ctx.globalAlpha = left;
+              ctx.drawImage(leaving, 0, 0, canvas.width, canvas.height);
+              ctx.globalAlpha = 1;
             }
           } else if (drawn(bodyLayer)) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
@@ -607,7 +683,6 @@ export function installVoice(camera?: MeetCameraBoot) {
               if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
             }
           } else {
-            const sprite = images.get(currentState) ?? images.get('idle');
             if (sprite?.complete && sprite.naturalWidth > 0) {
               drawCentered(sprite, bounce);
             } else {
@@ -646,7 +721,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
           // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
-          if (drewFace) {
+          if (drewFace || standsIn) {
             quietSign(camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>]);
             return;
           }
@@ -1222,6 +1297,8 @@ interface MeetWindow {
   cardeaVoiceCopy?: (chunk: string) => Promise<void> | void;
   /** The room picture's allowed list, from `installRoomPicture`. */
   cardeaRoom?: { allow(ids: unknown): void };
+  /** The page bridge for what became of the live face: one of a few fixed words. */
+  cardeaFaceNews?: (news: string) => Promise<void> | void;
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1503,6 +1580,8 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
        * `ask` (s20-room-picture). Without it the composer is not installed at all.
        */
       onRoomPicture?: (jpeg: Uint8Array) => void,
+      /** Hears why the still picture is shown in place of the live face, and when the face is back. */
+      onFace?: (news: MeetFaceNews) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1527,6 +1606,19 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
             }
           : {}),
       });
+      const tellFace = (said: unknown) => {
+        const news = faceNews(said);
+        if (news) onFace?.(news);
+      };
+      if (liveFace && onFace) {
+        await page
+          .exposeBinding('cardeaFaceNews', ({ frame }, said: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com') tellFace(said);
+          })
+          .catch(() => {
+            /* The meeting goes on without these lines in the log. */
+          });
+      }
       if (camera && onCameraCopy) {
         // Only Meet's own top frame may hand over a copy, and only a small JPEG data URL is decoded.
         await page
@@ -1597,8 +1689,12 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       await page
         .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
         .catch(() => undefined);
-      if (liveFace)
-        await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
+      if (liveFace) {
+        const taken = await page
+          .evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace)
+          .catch(() => undefined);
+        if (taken !== true) tellFace(taken === false ? 'no_graphics' : 'not_taken');
+      }
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
       if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))

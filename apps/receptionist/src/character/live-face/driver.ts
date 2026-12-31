@@ -46,6 +46,9 @@ export interface FaceVoice {
   ee: number;
   oh: number;
   stress?: number;
+  /** Lips together and hissing sounds, 0..1, for a face that can show them (`pressed` and `hiss` in its weights). */
+  pressed?: number;
+  hiss?: number;
 }
 
 export interface FaceDriver {
@@ -159,6 +162,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
   const shapes: Record<string, number> = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
   let voice: FaceVoice | undefined;
   let voiceAt = -1;
+  let pressed = 0;
   let mouthAt: number | undefined;
   let stress = 0;
   // Phrases: when the voice began and was last heard, and whether this phrase's end was marked.
@@ -302,6 +306,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       if (!frame || !Number.isFinite(now)) return;
       advanceMouth(now);
       voice = frame;
+      pressed = Math.max(pressed, Math.min(Number(frame.pressed) || 0, 1));
       voiceAt = now;
       if (frame.voiced) {
         if (lastVoiced < 0 || now - lastVoiced > 300) phraseStart = now;
@@ -367,6 +372,11 @@ export function createFaceDriver(seed = 1): FaceDriver {
       weights.jawOpen = Math.min(1, jaw * 0.85 + aa * 0.85 + oh * 0.5 + ee * 0.35 + ih * 0.2 + ou * 0.15);
       weights.mouthRound = Math.min(1, ou * 0.9 + oh * 0.6);
       weights.mouthWide = Math.min(1, ih * 0.8 + ee * 0.6);
+      const heard = voice !== undefined && now - voiceAt <= VOICE_STALE_MS ? voice : undefined;
+      // The lips meet for a moment only: a reading between two frames counts for the next one.
+      weights.pressed = heard ? pressed : 0;
+      pressed = 0;
+      weights.hiss = Math.min(Math.max(Number(heard?.hiss) || 0, 0), 1);
       const mouth = Math.max(open, jaw);
 
       // The end of a phrase (the voice quiet for 180 ms after half a second or more of speech) brings a
@@ -542,7 +552,8 @@ export interface FrameBudgetStats {
   /** How many times the camera fell back to still images, and whether it is on them now. */
   fallbacks: number;
   onStills: boolean;
-  permanent: boolean;
+  /** The falls that still count against the face: a good stretch takes them back one by one. */
+  strikes: number;
   /** Render time of live frames, in ms. */
   p50: number;
   p95: number;
@@ -556,6 +567,8 @@ export interface FrameBudgetStats {
 export interface FrameBudget {
   /** Whether the next frame may be drawn live. */
   live(nowMs: number): boolean;
+  /** Whether that frame is only a trial after a rest: it is drawn and timed, and the still picture stays on. */
+  trying(): boolean;
   /** Records how long a live frame took to draw; a frame over budget switches the camera to stills. */
   record(nowMs: number, renderMs: number): void;
   /** Records that a camera frame was produced (live or still), for frame-interval numbers. */
@@ -566,9 +579,14 @@ export interface FrameBudget {
 /**
  * The 15 fps budget: a live frame that takes longer than `budgetMs` to draw, or a page starved for a while
  * (`STARVED_OF` of the last `STARVED_WINDOW` frames came more than two budgets after the one before), puts
- * the camera on still images for `cooldownMs`; after `maxFallbacks` falls it stays on stills for the rest of
- * the meeting. One late frame is not a miss: the page stalls once whenever it decodes the next reply's audio
- * or loads the model, and still images would not have come sooner.
+ * the camera on still images for `cooldownMs`. One late frame is not a miss: the page stalls once whenever it
+ * decodes the next reply's audio or loads the model, and still images would not have come sooner.
+ *
+ * The face comes back once the page keeps time again and `TRIAL_FRAMES` frames drawn out of sight were quick
+ * enough, so nobody sees it come and go. Each fall is a strike and every `GOOD_MS` of live frames takes one
+ * back. From `maxFallbacks` strikes on the rests are long, twice as long each time up to `MOST_RESTS`
+ * cooldowns: a computer that cannot do it is asked ever more seldom, one that was busy for a while gets its
+ * face back.
  */
 export function createFrameBudget(options: {
   budgetMs: number;
@@ -580,25 +598,41 @@ export function createFrameBudget(options: {
   // Sent to the page as source: the constants live inside.
   const STARVED_WINDOW = 8;
   const STARVED_OF = 4;
+  const TRIAL_FRAMES = 15;
+  const GOOD_MS = 60_000;
+  const LONG_RESTS = 12;
+  const MOST_RESTS = 120;
   const renders: number[] = [];
   const intervals: number[] = [];
   let frames = 0;
   let misses = 0;
   let fallbacks = 0;
+  let strikes = 0;
   let stillsUntil = -1;
-  let permanent = false;
+  /** Frames of the trial still to come before the face is shown again. */
+  let trial = 0;
+  let goodSince: number | undefined;
   let lastTick: number | undefined;
   let lastInterval = 0;
-  /** Whether each of the last frame intervals was starved, newest last. */
+  /** Whether each of the last frame intervals was starved, newest last: of live frames, and of all frames. */
   const late: boolean[] = [];
+  const pace: boolean[] = [];
   const push = (list: number[], value: number) => {
     list.push(value);
     if (list.length > KEEP) list.shift();
   };
+  const note = (list: boolean[]) => {
+    list.push(lastInterval > budgetMs * 2);
+    if (list.length > STARVED_WINDOW) list.shift();
+  };
+  const starved = (list: boolean[]) => list.filter(Boolean).length >= STARVED_OF;
   const fallBack = (now: number) => {
     fallbacks += 1;
-    stillsUntil = now + cooldownMs;
-    if (fallbacks >= maxFallbacks) permanent = true;
+    strikes += 1;
+    goodSince = undefined;
+    trial = TRIAL_FRAMES;
+    const over = strikes - maxFallbacks;
+    stillsUntil = now + cooldownMs * (over < 0 ? 1 : Math.min(LONG_RESTS * 2 ** over, MOST_RESTS));
   };
   const pct = (list: number[], p: number) => {
     if (list.length === 0) return 0;
@@ -607,24 +641,36 @@ export function createFrameBudget(options: {
   };
   return {
     live(now: number) {
-      return !permanent && now >= stillsUntil;
+      return now >= stillsUntil && (trial === 0 || !starved(pace));
+    },
+    trying() {
+      return trial > 0;
     },
     record(now: number, renderMs: number) {
       frames += 1;
       push(renders, renderMs);
-      late.push(lastInterval > budgetMs * 2);
-      if (late.length > STARVED_WINDOW) late.shift();
-      const starved = late.filter(Boolean).length >= STARVED_OF;
-      if (renderMs > budgetMs || starved) {
+      note(late);
+      if (renderMs > budgetMs || starved(late)) {
         misses += 1;
         late.length = 0;
         fallBack(now);
+        return;
+      }
+      if (trial > 0) {
+        trial -= 1;
+        return;
+      }
+      goodSince ??= now;
+      if (now - goodSince >= GOOD_MS) {
+        strikes = Math.max(0, strikes - 1);
+        goodSince = now;
       }
     },
     tick(now: number) {
       if (lastTick !== undefined) {
         lastInterval = now - lastTick;
         push(intervals, lastInterval);
+        note(pace);
       }
       lastTick = now;
     },
@@ -633,8 +679,8 @@ export function createFrameBudget(options: {
         frames,
         misses,
         fallbacks,
-        onStills: permanent || (lastTick ?? 0) < stillsUntil,
-        permanent,
+        onStills: trial > 0,
+        strikes,
         p50: pct(renders, 0.5),
         p95: pct(renders, 0.95),
         max: renders.length ? Math.max(...renders) : 0,
