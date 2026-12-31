@@ -52,7 +52,14 @@ describe('PANT-4907 nothing goes around the company of the page', () => {
     const common = sources
       .filter(({ text }) => /import \{[^}]*\bshared\b[^}]*\} from '[^']*\/place'/.test(text))
       .map(({ name }) => name);
-    expect(common.sort()).toEqual(['app/InstallCard.tsx', 'app/Shortcuts.tsx', 'app/theme.ts', 'notify/permission.ts']);
+    expect(common.sort()).toEqual([
+      'app/InstallCard.tsx',
+      'app/Shortcuts.tsx',
+      // Which company was used last.
+      'app/companies.tsx',
+      'app/theme.ts',
+      'notify/permission.ts',
+    ]);
   });
 
   it('names a lock and a window for its company', () => {
@@ -69,6 +76,9 @@ describe('PANT-4907 nothing goes around the company of the page', () => {
       return !NAMED_ROUTE.test(text) && !/\b(?:address|live|post(?:<[^>]*>)?)\(\s*[`']\//.test(text);
     });
     expect(bare).toEqual([
+      // The rows of the companies: each is the start of another company's page.
+      'app/companies.tsx: const url = `/ui/c/${to}${samePart(path, (pattern, at) => matchRoute(parser, pattern, at)[0])}`;',
+      'app/companies.tsx: href={`/ui/c/${tag}/`}',
       // Takes addresses OUT of a text that is copied; both kinds of path begin with it.
       "records/notes-text.ts: export function withoutInstallLinks(text: string, origin: string, base = '/ui'): string {",
     ]);
@@ -90,6 +100,15 @@ describe('PANT-4907 nothing goes around the company of the page', () => {
         'api/session.ts: fetch(...args)): Promise<void> {',
         'api/session.ts: fetch(...args),',
         'app/reachability.ts: fetch(...args));',
+        // The address's own calls, one of the constants of that file, and what the helper gave for a company's.
+        'api/door.ts: doFetch(route, {',
+        'api/door.ts: doFetch(input, init);',
+        'api/door.ts: fetch(...args));',
+        // The one sign-in of the address, else the install's.
+        'api/session.ts: doFetch(atDoor() ? DOOR_SESSION_ROUTE : address(SESSION_ROUTE), {',
+        // Another company of the address, made from its tag.
+        'app/companies.tsx: location.assign(url);',
+        'app/companies.tsx: location.replace(url);',
         // `url` is made two lines above it, by the helper.
         'api/events.ts: fetchEventSource(url, {',
         // The worker of an install's own page; none is registered for a company (`main.tsx`).

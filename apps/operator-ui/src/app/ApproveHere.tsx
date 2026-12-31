@@ -186,7 +186,9 @@ export function ApproveHere({
               {keyNote === undefined ? <p className="small muted">{KEY_KEPT}</p> : null}
             </div>
           ) : null}
-          {google ? (
+          {google?.not_here ? (
+            <StatusLine tone="info">{google.register}</StatusLine>
+          ) : google ? (
             <div className="google-consent">
               <p className="small">{google.purpose} Google then sends you back to Cardea, which applies the change.</p>
               {google.ready ? null : (
@@ -208,9 +210,11 @@ export function ApproveHere({
               )}
             </div>
           ) : null}
-          <Button type="submit" disabled={state === 'busy'} aria-label={named.yes} rowKey={ROW_KEYS.approve}>
-            {state === 'busy' ? 'Working...' : google ? 'Approve and go to Google' : 'Approve'}
-          </Button>
+          {google?.not_here ? null : (
+            <Button type="submit" disabled={state === 'busy'} aria-label={named.yes} rowKey={ROW_KEYS.approve}>
+              {state === 'busy' ? 'Working...' : google ? 'Approve and go to Google' : 'Approve'}
+            </Button>
+          )}
           <Button
             variant="secondary"
             disabled={state === 'busy'}

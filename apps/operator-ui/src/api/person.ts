@@ -278,6 +278,8 @@ export interface GoogleConsent {
   ready: boolean;
   /** What to register in Google Cloud first, in plain words; null when ready. */
   register: string | null;
+  /** Google cannot come back to the page of several companies; `register` says where it works (s51). */
+  not_here?: boolean;
   /** The terminal command that approves it instead. */
   terminal: string;
   /** What the person allows at Google, in plain words. */

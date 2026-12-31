@@ -469,6 +469,8 @@ export interface UiSessionSummary {
   installed: boolean;
   /** The session holds a push subscription; signing it out deletes it. */
   push: boolean;
+  /** `door`: opened by the address several companies share, where the device signed in (s51). */
+  via?: 'page' | 'door';
   created_at: string;
   expires_at: string;
 }

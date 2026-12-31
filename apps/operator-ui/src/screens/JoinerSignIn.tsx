@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { address } from '../api/place';
+import { address, atDoor } from '../api/place';
 import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 
 export function JoinerSignIn({ slug }: { slug: string }) {
+  if (!atDoor()) return <SignInView slug={slug} />;
+  return (
+    <section className="card settings-group" aria-label="Google sign-in">
+      <h2>Sign in to Google Meet</h2>
+      <p>Do this on this company's own page, on the computer it runs on.</p>
+    </section>
+  );
+}
+
+function SignInView({ slug }: { slug: string }) {
   const { session } = useServices();
   const [approval, setApproval] = useState('');
   const [message, setMessage] = useState('');

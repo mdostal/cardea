@@ -93,6 +93,11 @@ export async function startFakeDoor(companies: FakeCompany[], { install = false 
     if (device === null) return refuse(response, 401, 'door_signed_out', 'Sign in again.');
     if (path === '/door/v1/companies')
       return json(response, 200, { companies: companies.map(({ tag, name, state }) => ({ tag, name, state })) });
+    for (const one of [...devices]) {
+      if (one.owed.length === 0) continue;
+      one.owed = one.owed.filter((name) => companies.some((c) => c.name === name && c.state !== 'up'));
+      if (one.owed.length === 0) devices.splice(devices.indexOf(one), 1);
+    }
     if (path === '/door/v1/devices')
       return json(response, 200, { devices: devices.map((one) => ({ ...one, this_one: one.id === device })) });
     const sent = await read(from);
@@ -103,9 +108,13 @@ export async function startFakeDoor(companies: FakeCompany[], { install = false 
       return json(response, 200, { ok: true });
     }
     if (path === '/door/v1/devices/remove') {
-      devices.splice(at, at < 0 ? 0 : 1);
       for (const [token, id] of tokens) if (id === sent.id) tokens.delete(token);
-      return json(response, 200, { ok: true, owed: companies.filter((c) => c.state === 'down').map((c) => c.name) });
+      const owed = companies.filter((c) => c.state === 'down').map((c) => c.name);
+      const one = devices[at];
+      // Listed for as long as a company has to be told of it.
+      if (one && owed.length > 0) one.owed = owed;
+      else if (one) devices.splice(at, 1);
+      return json(response, 200, { ok: true, owed });
     }
     return refuse(response, 404, 'not_found', 'Unknown.');
   }

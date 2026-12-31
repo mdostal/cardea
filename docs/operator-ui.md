@@ -154,6 +154,28 @@ Under `/ui/` and in `vite dev` each of these is what it always was. A call or a 
 would mix two companies, so `test/build/one-company.test.ts` fails for one, `test/app/one-company.test.tsx` asks every
 method of the clients at both addresses, and `e2e/one-page.e2e.ts` has two companies open in one browser.
 
+### Changing the company there (s51, PANT-4910)
+
+`src/api/door.ts` asks the address itself for its companies and devices; `src/app/companies.tsx` draws from it.
+Without the address's mark, or with one company, none of this is drawn. Not proven live: so far it ran against a
+stand-in of the address (`e2e/fake-door.ts`).
+
+- **The menu.** The company's name opens the chooser, which has the companies of the address on top. A press loads the
+  same part of the page in the other company, in the same window and without a code. The record that was open stays
+  behind, because it belongs to one company. Back returns. The address without a company opens the one used last
+  (`cardea.door.last`), else the first that runs.
+- **Asking first.** With a talk open, a call taken over, or words typed or spoken and not sent, the row asks before it
+  changes (`src/app/holding.ts`). It looks only at whether a box changed, never at what is in it.
+- **A company that is not running** says so in its row and on its page, with the others below it. The page asks again
+  every few seconds and goes on by itself. What was half written stays; otherwise the page is drawn anew. No answer of
+  one company signs the device out of the others: only the address's own `door_signed_out` does.
+- **Signing in and out** is once for all companies. The page there ignores the date kept with the sign-in, because each
+  use makes it last longer.
+- **Devices** is the address's list. Remove ends a device in every company; one that is not running is named and told
+  when it is back. The page says that notifications and links in messages still open a company's own page.
+- **Google** sends nobody back to this address, so an approval that needs it says where it is done instead of offering
+  Approve (`google_consent.not_here`).
+
 ### Whose page it is (PANT-3817)
 
 `src/app/scope.tsx` holds one choice for the whole app: a company, and who of it. **Who** is Everyone, a group
@@ -247,6 +269,8 @@ two it is. The kept cases:
 - `cardea approve <id>`: a change decided at a terminal on purpose (ApproveHere, the Approvals details, Where it
   runs, a setup note that waits for one).
 - `cardea ui pair`: the first device, before any device is signed in to make a code on the Devices page.
+- `door code`, after the name of the program: the one code for all companies of an address, made on the computer itself
+  (Sign in, Devices). It comes with the service for that address (PANT-4909).
 - `cardea mcp`, `claude mcp add`, `command -v cardea`: With your AI; the AI's own program adds the server.
 - `cardea doctor`, `status`, `try`, `start`, `talk`: checks and the service beside the page that does the same.
 - Where it runs: `cardea where answer|pack|unpack|service`, `cardea-server unpack`, `cardea host

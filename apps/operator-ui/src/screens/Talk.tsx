@@ -22,6 +22,7 @@ import { Link } from 'wouter';
 import { OperationError } from '../api/client';
 import { createEventStore, useEvents } from '../api/events';
 import type { TalkOutcome, TriedAssistant, VoiceMissing } from '../api/operations';
+import { useTalking } from '../app/holding';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { DictationButton, withWords } from '../components/DictationButton';
@@ -325,6 +326,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
   const sessionId = phase.kind === 'idle' || phase.kind === 'connecting' ? null : phase.sessionId;
   const keyBox = useRef<HTMLDivElement | null>(null);
   const page = interview === undefined && !embedded;
+  useTalking(phase.kind !== 'idle' && phase.kind !== 'ended');
 
   // Leaving the page ends a voice conversation: the microphone is never left open.
   useEffect(() => () => voiceHandle.current?.end(), []);

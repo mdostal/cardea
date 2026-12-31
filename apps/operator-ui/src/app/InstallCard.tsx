@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { shared } from '../api/place';
+import { atDoor, shared } from '../api/place';
 import { Button } from '../components/Button';
 import { deviceOf, INSTALL_PATH, install, installed, STEPS, useInstallPrompt } from '../screens/InstallHint';
 
@@ -48,7 +48,10 @@ export function InstallCard() {
         </summary>
         {secure ? (
           <>
-            <p>Cardea opens in a window of its own, straight from this install. No app store is involved.</p>
+            <p>
+              Cardea opens in a window of its own
+              {atDoor() ? ', with all your companies' : ', straight from this install'}. No app store is involved.
+            </p>
             <p>{STEPS[device]}</p>
             {phone ? null : (
               <p className="small muted">

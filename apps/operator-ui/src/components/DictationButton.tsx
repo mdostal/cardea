@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { VoiceMissing } from '../api/operations';
+import { spokenInto } from '../app/holding';
 import { useServices } from '../app/services';
 import { type DictationHandle, type DictationNotice, startDictation } from '../talk/dictation';
 import { microphoneAllowedHere } from '../talk/voice';
@@ -60,6 +61,7 @@ export function DictationButton({ slug, onWords, disabled = false }: DictationBu
   const [listening, setListening] = useState<'off' | 'asking' | 'on' | 'finishing'>('off');
   const [stopped, setStopped] = useState<string | null>(null);
   const handle = useRef<DictationHandle | null>(null);
+  const note = useRef<HTMLSpanElement>(null);
   const words = useRef(onWords);
   words.current = onWords;
 
@@ -103,8 +105,10 @@ export function DictationButton({ slug, onWords, disabled = false }: DictationBu
       onNotice: (notice) => {
         if (handle.current !== own) return;
         if (notice.t === 'listening') setListening((now) => (now === 'finishing' ? now : 'on'));
-        else if (notice.t === 'words') words.current(notice.text);
-        else {
+        else if (notice.t === 'words') {
+          words.current(notice.text);
+          spokenInto(note.current);
+        } else {
           handle.current = null;
           setListening('off');
           setStopped(DICTATION_STOPPED[notice.t === 'failed' ? notice.why : notice.t] ?? null);
@@ -126,7 +130,7 @@ export function DictationButton({ slug, onWords, disabled = false }: DictationBu
       >
         {on ? STOP_SPEAKING : SPEAK}
       </Button>
-      <span className="small muted dictation-note" aria-live="polite">
+      <span ref={note} className="small muted dictation-note" aria-live="polite">
         {!allowed
           ? PLAIN_HTTP_NOTE
           : listening === 'on'

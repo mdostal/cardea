@@ -42,10 +42,15 @@ export function createMemorySession(initial: string | null = null): Session {
 // in on this device" was ticked (30 days). Signing out revokes the token on the server first.
 
 export const SESSION_ROUTE = '/api/v1/ui/session';
+/** The one sign-in where an address serves several companies (s51). */
+export const DOOR_SESSION_ROUTE = '/door/v1/session';
 export const STORAGE_KEY = 'cardea.ui.session';
 /** Where one address serves several companies, one sign-in stands for all of them (s51, D252). */
 export const DOOR_STORAGE_KEY = 'cardea.door.session';
 const NO_LOCAL_EXPIRY = '9999-12-31T23:59:59.000Z';
+
+/** The number of a device's session in the company of the page: at an address for several, the same digits (s51). */
+export const idInCompany = (id: string): string => (atDoor() ? id.replace(/^dev_/, 'ui_') : id);
 
 /** What the session route returns, less the scopes and receptionists the screens ask for themselves. */
 export interface SignedIn {
@@ -67,14 +72,14 @@ export interface BrowserStorage {
   local: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 
-function parseRecord(text: string | null, now: number): SignedIn | null {
+function parseRecord(text: string | null, over: (record: SignedIn) => boolean): SignedIn | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as Partial<SignedIn>;
     if (typeof value.token !== 'string' || typeof value.id !== 'string' || typeof value.expires_at !== 'string') {
       return null;
     }
-    return Date.parse(value.expires_at) > now ? (value as SignedIn) : null;
+    return over(value as SignedIn) ? null : (value as SignedIn);
   } catch {
     return null;
   }
@@ -82,19 +87,22 @@ function parseRecord(text: string | null, now: number): SignedIn | null {
 
 /** A session that survives a reload (and, with "stay signed in", the browser closing). */
 export function createBrowserSession(storage: BrowserStorage, now: () => number = Date.now): BrowserSession {
-  const key = atDoor() ? DOOR_STORAGE_KEY : STORAGE_KEY;
+  const door = atDoor();
+  const key = door ? DOOR_STORAGE_KEY : STORAGE_KEY;
+  // There each use makes the sign-in last longer, which the page is not told: only the answer 401 ends it.
+  const over = (record: SignedIn) => !door && Date.parse(record.expires_at) <= now();
   const forget = () => {
     storage.session.removeItem(key);
     storage.local.removeItem(key);
   };
-  let current = parseRecord(storage.session.getItem(key), now()) ?? parseRecord(storage.local.getItem(key), now());
+  let current = parseRecord(storage.session.getItem(key), over) ?? parseRecord(storage.local.getItem(key), over);
   if (current === null) forget();
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
   return {
-    token: () => (current && Date.parse(current.expires_at) > now() ? current.token : null),
+    token: () => (current && !over(current) ? current.token : null),
     id: () => current?.id ?? null,
     set(token) {
       // Memory only, with no expiry of its own: the server decides when the token stops working.
@@ -122,6 +130,7 @@ export function createBrowserSession(storage: BrowserStorage, now: () => number 
 
 export type SignInResult = { ok: true; record: SignedIn } | { ok: false; message: string };
 
+const DOOR_SIGN_IN_FAILED = 'Signing in did not work. Make a new code on the computer Cardea runs on.';
 const SIGN_IN_FAILED =
   'Signing in did not work. On the computer Cardea runs on, open Devices and press Add a device for a new code.';
 
@@ -174,7 +183,7 @@ async function postSignIn(
 ): Promise<SignInResult> {
   let response: Response;
   try {
-    response = await doFetch(address(SESSION_ROUTE), {
+    response = await doFetch(atDoor() ? DOOR_SESSION_ROUTE : address(SESSION_ROUTE), {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(body),
@@ -201,5 +210,8 @@ async function postSignIn(
     return { ok: true, record: { token: value.token, id: value.id, expires_at: value.expires_at } };
   }
   const error = value.error as { message?: unknown } | undefined;
-  return { ok: false, message: typeof error?.message === 'string' ? error.message : SIGN_IN_FAILED };
+  return {
+    ok: false,
+    message: typeof error?.message === 'string' ? error.message : atDoor() ? DOOR_SIGN_IN_FAILED : SIGN_IN_FAILED,
+  };
 }

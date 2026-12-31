@@ -22,6 +22,7 @@ import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
 import { Chooser, CompanyChoice, PhoneBar, TopChoice, useFirstChoice } from './Chooser';
 import { ConversationTabs } from './ConversationTabs';
+import { useCompanies } from './companies';
 import { ForHolder } from './ForHolder';
 import { GoTo, SHOW_GO_TO } from './GoTo';
 import { InstallCard } from './InstallCard';
@@ -123,16 +124,17 @@ function SectionTabs({ section }: { section: Section | undefined }) {
 }
 
 function SignOutButton() {
-  const { client, session } = useServices();
+  const { client, session, door } = useServices();
+  const all = useCompanies()?.several === true;
   const [busy, setBusy] = useState(false);
   // Signing out clears the session, and the app shows the sign-in screen.
   const onClick = async () => {
     setBusy(true);
-    await signOut(client, session);
+    await signOut(client, session, door);
   };
   return (
     <Button variant="secondary" disabled={busy} onClick={onClick}>
-      Sign out
+      {all ? 'Sign out of all companies' : 'Sign out'}
     </Button>
   );
 }
@@ -218,7 +220,9 @@ export function Shell() {
   const scope = useScope();
   const label = useScreenLabel(open);
   const whose = !scope.several || scope.page === 'whole' ? '' : scope.page === 'one' ? scope.worked?.name : scope.name;
-  useDocumentTitle(label && whose ? `${label} · ${whose}` : label);
+  const door = useCompanies();
+  const company = door?.several ? door.here?.name : undefined;
+  useDocumentTitle([label, whose, company].filter(Boolean).join(' · ') || undefined);
   useArrival();
   useKeptFocus();
   // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).

@@ -106,7 +106,9 @@ describe('PANT-4907 which company a page belongs to', () => {
     const asked = await everyAddress();
     expect(asked.length).toBeGreaterThan(40);
     const base = `${window.location.host}/ui/c/${A}`;
-    for (const one of asked)
+    // The sign-in alone is the address's own: it stands for every company there (s51-swap).
+    expect(asked.filter((one) => one.startsWith('/door/'))).toEqual(['/door/v1/session', '/door/v1/session']);
+    for (const one of asked.filter((one) => !one.startsWith('/door/')))
       expect(
         one.startsWith(`/ui/c/${A}/api/`) || one.startsWith(`ws://${base}/api/`) || one === `/ui/c/${A}/health`,
         one,
@@ -121,7 +123,9 @@ describe('PANT-4907 which company a page belongs to', () => {
     const company = await everyAddress();
     go('/ui/calls');
     const install = await everyAddress();
-    expect(install).toEqual(company.map((one) => one.replace(`/ui/c/${A}`, '')));
+    expect(install).toEqual(
+      company.map((one) => one.replace(`/ui/c/${A}`, '').replace('/door/v1/session', '/api/v1/ui/session')),
+    );
     expect(install.filter((one) => !/^(\/api\/|\/health$|ws:\/\/[^/]+\/api\/)/.test(one))).toEqual([]);
     go('/calls');
     expect(await everyAddress()).toEqual(install);

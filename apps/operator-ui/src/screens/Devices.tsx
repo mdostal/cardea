@@ -15,9 +15,10 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { askPermission, notificationState, OWN_APP_NOTIFIES } from '../notify/permission';
+import { askPermission } from '../notify/permission';
 import { keyBytes, pushUnavailable, subscriptionInput } from '../notify/push';
 import { AddDevice } from './AddDevice';
+import { SharedDevices } from './SharedDevices';
 
 export const DEVICES_PATH = '/devices';
 
@@ -27,6 +28,11 @@ function day(iso: string): string {
 }
 
 export function Devices() {
+  const { door } = useServices();
+  return door ? <SharedDevices door={door} /> : <OwnDevices />;
+}
+
+function OwnDevices() {
   const { client, session } = useServices();
   const nameOf = useNameOf();
   const [sessions, setSessions] = useState<readonly UiSessionSummary[] | null>(null);
@@ -123,16 +129,19 @@ export function Devices() {
                 {s.id} · signed in {day(s.created_at)} · until {day(s.expires_at)}
               </p>
               <p className="small">
-                {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
+                {s.via === 'door'
+                  ? 'Signed in at the address of all your companies'
+                  : s.installed
+                    ? 'Installed app'
+                    : 'Browser tab'}{' '}
+                · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
               <p className="small">Receptionists: {s.receptionists.map(nameOf).join(', ') || 'none'}</p>
-              {s.id !== own ? null : notificationState() === 'company' ? (
-                <p className="small">{OWN_APP_NOTIFIES}</p>
-              ) : (
+              {s.id === own ? (
                 <Button variant="secondary" disabled={pushBusy} onClick={() => setPush(!s.push)}>
                   {s.push ? 'Turn push off' : 'Turn push on'}
                 </Button>
-              )}
+              ) : null}
               <ConfirmButton label="Sign out" variant="danger" run={revoke(s.id)} />
             </li>
           ))}

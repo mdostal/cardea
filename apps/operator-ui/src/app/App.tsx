@@ -6,6 +6,7 @@ import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
 import { aroundNav } from './around-nav';
+import { CompaniesProvider } from './companies';
 import { LiveNowProvider } from './live-now';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
@@ -89,6 +90,7 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
         <SignIn
           onSignedIn={keep}
           fetch={fetch}
+          door={services.door !== undefined}
           here={thisComputer === true ? (wasIn.current ? 'ask' : 'now') : undefined}
         />
         {offline}
@@ -96,33 +98,42 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
     );
   }
 
+  const app = (
+    <ServicesProvider services={services}>
+      <ApprovalsProvider>
+        <SelectionProvider selection={selection}>
+          <UnreadProvider>
+            <Router hook={location} base={base} aroundNav={aroundNav}>
+              <Switch>
+                {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
+                <Route path={SCREEN_ROUTE}>
+                  <CallScreenRoute />
+                </Route>
+                <Route>
+                  <ReceptionistsProvider>
+                    <ScopeProvider>
+                      <LiveNowProvider>
+                        <Shell />
+                      </LiveNowProvider>
+                    </ScopeProvider>
+                  </ReceptionistsProvider>
+                </Route>
+              </Switch>
+            </Router>
+          </UnreadProvider>
+        </SelectionProvider>
+      </ApprovalsProvider>
+    </ServicesProvider>
+  );
   return (
     <>
-      <ServicesProvider services={services}>
-        <ApprovalsProvider>
-          <SelectionProvider selection={selection}>
-            <UnreadProvider>
-              <Router hook={location} base={base} aroundNav={aroundNav}>
-                <Switch>
-                  {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
-                  <Route path={SCREEN_ROUTE}>
-                    <CallScreenRoute />
-                  </Route>
-                  <Route>
-                    <ReceptionistsProvider>
-                      <ScopeProvider>
-                        <LiveNowProvider>
-                          <Shell />
-                        </LiveNowProvider>
-                      </ScopeProvider>
-                    </ReceptionistsProvider>
-                  </Route>
-                </Switch>
-              </Router>
-            </UnreadProvider>
-          </SelectionProvider>
-        </ApprovalsProvider>
-      </ServicesProvider>
+      {services.door ? (
+        <CompaniesProvider door={services.door} leave={services.leave}>
+          {app}
+        </CompaniesProvider>
+      ) : (
+        app
+      )}
       {offline}
     </>
   );

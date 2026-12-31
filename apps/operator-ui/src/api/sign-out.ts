@@ -3,6 +3,7 @@
 // asking again. The token is forgotten even when the revoke fails; the result says so, and the
 // operator can revoke the session from the terminal with `cardea ui sessions revoke <id>`.
 import type { OperationsClient } from './client';
+import type { Door } from './door';
 import type { BrowserSession, Session } from './session';
 
 export type SignOutResult = { revoked: true } | { revoked: false; id: string | null };
@@ -12,14 +13,16 @@ function idOf(session: Session): string | null {
   return id ? id : null;
 }
 
-export async function signOut(client: OperationsClient, session: Session): Promise<SignOutResult> {
+/** With `door`, the sign-in stands for every company of this address, and it ends in all of them. */
+export async function signOut(client: OperationsClient, session: Session, door?: Door): Promise<SignOutResult> {
   const id = idOf(session);
   if (id === null) {
     session.clear();
     return { revoked: false, id: null };
   }
   try {
-    await client.call('ui.sessions.revoke', { id }, { confirm: async () => true });
+    if (door) await door.remove(id);
+    else await client.call('ui.sessions.revoke', { id }, { confirm: async () => true });
     return { revoked: true };
   } catch {
     return { revoked: false, id };

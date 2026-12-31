@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createOperationsClient } from './api/client';
+import { createDoor } from './api/door';
 import { openEventStream } from './api/events';
 import { createPersonClient } from './api/person';
 import { atDoor, browserStorage, pageBase } from './api/place';
@@ -31,11 +32,16 @@ const base = pageBase();
 const reachability = createReachability();
 void reachability.check();
 
+const onNetworkError = () => void reachability.check();
+const door = atDoor() ? createDoor({ session, onNetworkError }) : undefined;
+const through = door ? { fetch: door.fetch } : {};
+
 const services: Services = {
   session,
-  client: createOperationsClient({ session, onNetworkError: () => void reachability.check() }),
-  person: createPersonClient({ session, onNetworkError: () => void reachability.check() }),
-  openStream: shareStreams((options) => openEventStream({ ...options, auth: session })),
+  client: createOperationsClient({ session, onNetworkError, ...through }),
+  person: createPersonClient({ session, onNetworkError, ...through }),
+  openStream: shareStreams((options) => openEventStream({ ...options, ...through, auth: session })),
+  ...(door ? { door } : {}),
 };
 
 captureInstallPrompt();
