@@ -269,6 +269,9 @@ describe('PANT-4773 how the driver moves a picture', () => {
     expect(Math.max(...flung)).toBeGreaterThan(1.5);
     // It gathers speed: no frame is much faster than the one before.
     expect(Math.max(...flung.slice(1).map((v, i) => Math.abs(v - (flung[i] ?? 0))))).toBeLessThan(1);
+    // After a late frame it goes on from where it was: it does not jump to catch up.
+    const late = follow((i) => pose({}, { yaw: i % 40 < 20 ? 18 : -18 }), 200);
+    expect(Math.max(...late)).toBeLessThanOrEqual(2.5);
     const driver = createFaceDriver(3);
     driver.setState('speaking');
     const talking = follow((i) => driver.update(i * 67), 67);

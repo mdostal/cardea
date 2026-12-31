@@ -32,6 +32,8 @@ export function createPictureMoves(
   const CARRY = [4.4, 4.4, 3.4].map((x) => (x * 2400) / viewWidth);
   const HEAD_SPEED = 31;
   const HEAD_GATHER = 120;
+  /** The most time one frame may move the head by, in ms: after a late frame it goes on, it does not jump to catch up. */
+  const HEAD_FRAME_MS = 75;
   const head = [0, 0, 0];
   const headSpeed = [0, 0, 0];
   const goal = [0, 0, 0];
@@ -91,7 +93,7 @@ export function createPictureMoves(
       soft(-pose.pitch * 0.3, moves.nod),
       soft(pose.roll * 0.25, moves.roll),
     ];
-    for (let left = dt; left > 0; left -= 8) {
+    for (let left = Math.min(dt, HEAD_FRAME_MS); left > 0; left -= 8) {
       const h = Math.min(left, 8) / 1000;
       const way = [0, 0, 0];
       for (let i = 0; i < 3; i++) {

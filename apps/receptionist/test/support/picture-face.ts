@@ -38,7 +38,12 @@ export interface DrawnFace {
     version: number;
     textures: Record<string, { file: string; width: number; height: number }>;
     tiles: Record<string, PictureTilePlace>;
-    mesh: { file: string; bytes: number; parts: Record<string, Record<string, number>> };
+    mesh: {
+      file: string;
+      bytes: number;
+      parts: Record<string, Record<string, number>>;
+      seam: { count: number; step: number; at: number };
+    };
     moves: PictureMoves;
   };
   files: Map<string, Buffer>;
