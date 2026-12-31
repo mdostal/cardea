@@ -118,6 +118,7 @@ interface PageCanvas {
 interface PageFace {
   readonly canvas: PictureCanvas;
   ready?(): boolean;
+  behind?(): boolean;
   draw(pose: FacePose, nowMs: number): boolean;
 }
 interface PageImage {
@@ -347,6 +348,7 @@ export function installVoice(camera?: MeetCameraBoot) {
               renderer = {
                 canvas: picture.canvas,
                 ready: () => picture.ready(),
+                behind: () => picture.behind(),
                 draw: (pose, at) => picture.draw(moves(pose, at)),
               };
           } else renderer = kit.createFaceRenderer(page, payload, canvas.width, canvas.height);
@@ -498,7 +500,9 @@ export function installVoice(camera?: MeetCameraBoot) {
             if (face.renderer.draw(face.driver.update(now), now)) {
               ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
               drewFace = true;
-              face.budget.record(now, performance.now() - start);
+              // A chip that cannot keep up counts as a missed frame, however quickly it took the work.
+              const late = face.renderer.behind?.() === true;
+              face.budget.record(now, Math.max(performance.now() - start, late ? 400 : 0));
             } else {
               // The GL context is gone: stills for the rest of the meeting.
               face = undefined;

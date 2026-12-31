@@ -58,7 +58,10 @@ interface Gl {
     type: number,
     data: ArrayBufferView,
   ): void;
-  readPixels(x: number, y: number, w: number, h: number, format: number, type: number, into: ArrayBufferView): void;
+  fenceSync(condition: number, flags: number): Handle | null;
+  getSyncParameter(sync: Handle, name: number): unknown;
+  deleteSync(sync: Handle | null): void;
+  flush(): void;
   isContextLost(): boolean;
 }
 export interface PictureCanvas {
@@ -81,6 +84,8 @@ export interface PictureRenderer {
   readonly canvas: PictureCanvas;
   /** Whether every picture has arrived; until then the camera keeps its still. */
   ready(): boolean;
+  /** Whether the graphics chip has fallen behind for good, not for a moment: more than 400 ms late, asked five times. */
+  behind(): boolean;
   /** Draws one frame; false when the graphics are gone and the camera should use stills. */
   draw(pose: Partial<PicturePose>): boolean;
 }
@@ -116,6 +121,8 @@ uniform float sway, br, rel, neu, eyes, nq;
 uniform vec4 uHead; uniform vec3 uEyes; uniform vec3 uLid; uniform vec4 uCorner;
 out vec2 q; out vec2 k[7];
 const float K = 2.1366, s = .0005209854816583763, U = 1. / 256.;
+// pow() of a number below zero is not defined.
+float sq(float x) { return x * x; }
 void main() {
   float AX = uHead.x, CH = uHead.y, PV = uHead.z, HP = uHead.w;
   vec2 dClosed = a0.xy * U, dAh = a0.zw * U, dOo = a1.xy * U, dSmile = a1.zw * U, dEe = a2.xy * U, dFf = a2.zw * U,
@@ -124,17 +131,17 @@ void main() {
   q = p;
   k[0] = p + dClosed + vec2(0., e.w); k[1] = p + dAh; k[2] = p + dOo; k[3] = p + dSmile; k[4] = p + dEe; k[5] = p + dFf;
   k[6] = p + dRest + dNeu;
-  float lid = max(1. - pow((p.x - uEyes.x) / uEyes.z, 2.), 1. - pow((p.x - uEyes.y) / uEyes.z, 2.));
+  float lid = 1. - min(sq((p.x - uEyes.x) / uEyes.z), sq((p.x - uEyes.y) / uEyes.z));
   float cl = w.x, op = 1. - cl;
   float wc = cl - (uLid.x * cl * cl * op + uLid.y * cl * op * op) * mix(1., 1. - smoothstep(.62, .9, cl), uLid.z)
     * clamp(lid, 0., 1.) * step(p.y, CH - 285.);
   float em = side * eyes;
-  float sq = (1. + .2 * em) * (1. - em * smoothstep(0., .8, cl));
-  vec2 P = p + shift + wc * dClosed + w.y * dAh + w.z * dOo + w.w * sq * dSmile
+  float wide = (1. + .2 * em) * (1. - em * smoothstep(0., .8, cl));
+  vec2 P = p + shift + wc * dClosed + w.y * dAh + w.z * dOo + w.w * wide * dSmile
     + nq * (rel * dRest + neu * dNeu * (1. - side * eyes * smoothstep(0., .8, cl)))
     + v.x * dEe + v.y * dFf + v.z * dMm + v.w * dBrow;
   P.x += sway * side * (1. - eyes);
-  P.x += w.z * uCorner.x * exp(-pow((p.x - uCorner.y) / uCorner.w, 2.) - pow((p.y - uCorner.z) / 110., 2.));
+  P.x += w.z * uCorner.x * exp(-sq((p.x - uCorner.y) / uCorner.w) - sq((p.y - uCorner.z) / 110.));
   float f = 2.4 / (2.53 + depth * s);
   vec3 a = vec3((P.x - AX) / K / f, (359.5 - P.y / K) / f, depth + PV);
   float t = rot.x * twist, n = rot.y * twist, l = rot.z * twist;
@@ -364,14 +371,15 @@ void main() {
     const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
     return t * t * (3 - 2 * t);
   };
-  // Drawing only hands the work to the graphics chip. Once in a while one point is read back, which waits for
-  // it: so the camera's frame budget sees a chip that cannot keep up, and goes to the stills.
-  const CHECK_EVERY = 10;
-  const point = new Uint8Array(4);
-  let drawn = 0;
+  // Drawing only hands the work to the graphics chip. A mark left behind a frame says when it is really done;
+  // it is asked for later and never waited for, so one slow moment costs nothing.
+  let mark: Handle | null = null;
+  let markedAt = 0;
+  let asked = 0;
   const renderer: PictureRenderer = {
     canvas,
     ready: () => waiting === 0 && !refused,
+    behind: () => asked > 4 && performance.now() - markedAt > 400,
     draw(pose) {
       if (g.isContextLost()) return false;
       if (waiting > 0) return true;
@@ -436,8 +444,17 @@ void main() {
       part('upper', 'head', 2);
       part('hair', 'hair', 0, { sway: n('sway'), sheen: true });
       g.bindVertexArray(null);
-      drawn += 1;
-      if (drawn % CHECK_EVERY === 0) g.readPixels(0, 0, 1, 1, K('RGBA'), K('UNSIGNED_BYTE'), point);
+      if (mark && g.getSyncParameter(mark, K('SYNC_STATUS')) === K('SIGNALED')) {
+        g.deleteSync(mark);
+        mark = null;
+      }
+      asked += 1;
+      if (!mark) {
+        asked = 0;
+        mark = g.fenceSync(K('SYNC_GPU_COMMANDS_COMPLETE'), 0);
+        markedAt = performance.now();
+        g.flush();
+      }
       return true;
     },
   };
