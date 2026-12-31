@@ -1,0 +1,18 @@
+id: s40-personal-texts
+epic: cardea-s40-outgoing-calls-and-texts
+title: "A personal text to a contact: the assistant writes it, you send it from your own phone"
+status: pending
+ticket: PANT-4913
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "For personal things with the operator's own contacts. Nothing goes out from the business number, and nobody signs up."
+acceptance_criteria:
+- "Given the operator names a contact and a plan, then the assistant writes a text that says for whom it writes, and shows it with the time checked against the calendars."
+- "Given Send, then the phone's own message app opens with number and text filled in; Cardea sends nothing itself and says so."
+- "Given the operator taps that they said yes, then the plan is on the calendar; before that it is tentative; given no, then it is taken off."
+- "Given a computer without a message app, then the text can be copied or opened on the phone."
+- "Given a contact who wrote to the assistant's number first, then it answers there about that matter only, and STOP holds."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -39,3 +39,8 @@ stories:
   title: "Texts go out after a yes"
   complexity: medium
   depends_on: ["s40-texts-in", "s40-locks"]
+- id: s40-personal-texts
+  ticket: PANT-4913
+  title: "A personal text to a contact: the assistant writes it, you send it from your own phone"
+  complexity: medium
+  depends_on: []
