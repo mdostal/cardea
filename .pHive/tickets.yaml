@@ -600,6 +600,9 @@ tickets:
   PANT-4559:
     kind: fix
     why: "cardea ui pair prints the address the running service of that home wrote down; proved by apps/receptionist/test/cli/ui-pair-address.test.ts."
+  PANT-4682:
+    kind: fix
+    why: "Raises ws to 8.23.4 for two security advisories; no behaviour of its own."
   PANT-4522:
     kind: epic
     why: "Epic ticket for manners in a meeting; its work is in the stories of cardea-s48-meeting-manners."
@@ -612,3 +615,12 @@ tickets:
   PANT-4582:
     kind: epic
     why: "Ticket for a background per assistant; so far a plan only, its work is in the s49-bg stories of cardea-s49-cast."
+  PANT-4659:
+    kind: fix
+    why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-4802:
+    kind: fix
+    why: "A refused answer in a meeting is asked for again and three no longer end it; no repeated question for a number. Proved by packages/conversation/test/loop/reword-refused.test.ts and apps/receptionist/test/meetings/behaviour.turns.test.ts."
+  PANT-4807:
+    kind: fix
+    why: "The operator's own referral terms may be said; the check against agreeing took them for a yes. Proved by packages/conversation/test/safety/agreement.test.ts and apps/receptionist/test/safety/factories.test.ts."

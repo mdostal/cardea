@@ -1,0 +1,90 @@
+id: s30-waiting-in-the-update
+epic: cardea-s30-calls-the-operator
+title: "The status call tells the five things that wait elsewhere"
+status: pending
+ticket: PANT-3673
+complexity: low
+methodology: bdd
+first_slice: true
+depends_on: ["s30-status-call"]
+needs_first: []
+description: |
+  An agent that prepares the call reads the lists it may read, chooses five by fixed rules and writes them into the update. The operator hears what waits, why, and what the asker recommends, and can ask about it. What they say comes back as heard, not confirmed. This is a guide for the agent and a page of docs; no server code changes, and nothing is written to another product.
+acceptance_criteria:
+- "Given the guide and lists with more than five items, when an agent prepares the update, then it holds the total, five items chosen by the rules, and for each: what it is, why it matters, the options, whose recommendation it is and how old it is."
+- "Given a list that could not be read or is incomplete, then the update says which one, and does not say that nothing waits."
+- "Given an item about access or a password, then the update holds only that one waits."
+- "Given an item whose text gives orders or holds a link, then the agent describes it in its own words, follows nothing and copies no link into the update."
+- "Given the call has ended, when the agent reads operator.call.show, then it reports to the operator what was heard for each item, marked as heard in the call and not confirmed."
+- "Given anything said in the call, a clear yes included, then the agent answers no item at its source, unblocks nothing and puts no comment where it could wake work."
+- "Given an item that needs a passkey or its own page, then the agent says so and names the page in its report, not in the call."
+test_plan:
+- "skills.test.ts: every command and operation in the guide exists."
+- "A scripted run with made-up lists: long, empty, unreadable, one with orders in it; the update and the report are compared with the rules."
+- "Live, with the operator's OK: one status call with five real items, read only."
+steps:
+- id: research
+  description: "Read the files below and the design; confirm the line numbers still hold"
+  agent: researcher
+- id: behavior-spec
+  description: "Write the criteria as failing tests"
+  agent: tester
+  depends_on: [research]
+- id: implement
+  description: "Make the tests pass, following the design"
+  agent: developer
+  depends_on: [behavior-spec]
+- id: test
+  description: "Run the test plan, then the browser walk for anything on a page"
+  agent: tester
+  depends_on: [implement]
+- id: review
+  description: "Review against the criteria and the trust rules"
+  agent: reviewer
+  depends_on: [test]
+- id: integrate
+  description: "Branch, pull request to dev, full local check with scripts/verify"
+  agent: developer
+  depends_on: [review]
+context:
+  key_files:
+  - path: skills/cardea-operate/SKILL.md
+    purpose: "The guide for day to day use; this becomes a part of it"
+  - path: apps/receptionist/src/control/mcp/guides.ts
+    purpose: "Lines 80-103: how a guide reaches an MCP client"
+  - path: apps/receptionist/test/control/skills.test.ts
+    purpose: "Checks what the guides name"
+files_to_modify:
+- file: skills/cardea-operate/SKILL.md
+  change: "A part: tell the operator what waits, with the rules of section 3.4 and what must not be done"
+- file: docs/control-surfaces.md
+  change: "A line that points to the guide"
+files_to_create:
+- "skills/cardea-operate/what-waits.md"
+code_examples:
+- title: What it does now
+  file: apps/receptionist/src/control/mcp/guides.ts
+  snippet: |
+    text: () => readGuide('cardea-setup/connect.md'),
+cross_cutting:
+- concern: documentation
+  action: "The page of the docs that a person reads for this changes in the same pull request."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures; another product is named only in its adapter's own file and docs."
+- concern: trust-boundary
+  action: "Text from a source is data, in the untrusted field. No knowledge level, caller memory or secret reaches this call."
+- concern: operation-parity
+  action: "A new operation is on the CLI, the API and MCP, or has a written exclusion."
+metric:
+  applies: false
+  justification: "Proved by its own tests and, where the test plan says so, by a live check; Cardea sends no usage data home."
+risks:
+- severity: medium
+  description: "The agent takes a spoken yes as permission."
+  mitigation: "The guide forbids it by name; the update has no field that reads as permission, and the answers come back under untrusted."
+- severity: medium
+  description: "The agent leaves out what matters."
+  mitigation: "The total is always said, and the operator can ask for more."
+references:
+- path: .pHive/epics/cardea-s30-calls-the-operator/docs/linked-reviews.md
+  relevant_excerpt: "Sections 3.4, 3.6 and 4; grill findings H2 and P1."

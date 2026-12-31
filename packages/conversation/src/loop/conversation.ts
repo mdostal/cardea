@@ -92,6 +92,9 @@ const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 const REPHRASE_NOTICE =
   'Your reply repeated an earlier answer word for word. Answer the current question truthfully in different words. Set action to null.';
 
+const REWORD_NOTICE =
+  'That reply was not said: it repeated text you must not read out, or named a figure or a promise you may not give. Answer the last thing they said in one or two short sentences, in your own words, without those. Set action to null.';
+
 const EARLY: EarlyAsk = Object.freeze({ early: true });
 
 const REPAIR_NOTICE = 'The previous answer did not match the required format. Answer again in the required format.';
@@ -246,6 +249,11 @@ export interface ConversationConfig {
     proposed: DecisionAction | null,
   ) => DecisionAction | undefined;
   /** Structured turn outcomes, without model or party text. */
+  /**
+   * Ask the model once more, with the reason, when the guard refuses its reply, before the refusal line is said
+   * (PANT-4802). The second reply passes the same guard. Off by default: the application says where it helps.
+   */
+  rewordRefused?: boolean;
   onSignal?: (signal: 'refused' | 'ask_again') => void;
   /**
    * The application's own note on where the conversation stands, added to every model call as a
@@ -1023,7 +1031,27 @@ export async function createConversation(
     /** The whole reply was a sentence that may not be said: the model did not lose its words, and nobody is told so. */
     const nothingLeft = decision.say.trim() === '' && proposed.trim() !== '';
     /** The gate withheld the proposed action: the conversation goes on without it. */
-    const withheld = decision.action !== null && !invalidSelect && action === null;
+    let withheld = decision.action !== null && !invalidSelect && action === null;
+    /** The refused reply in other words, or undefined when there is none that may be said. */
+    const reworded = async (): Promise<TurnDecision | typeof ABORTED | undefined> => {
+      const remaining = limits.maxTokensPerTurn - turnTokens;
+      if (remaining <= 0) return undefined;
+      try {
+        const result = await ask([...context, systemNotice(REWORD_NOTICE)], remaining);
+        if (result === ABORTED || signal.aborted) return ABORTED;
+        if (charge(result)) return undefined; // The next turn finds the same limit and says so.
+        const again = decisionSchema.parse(withoutBlankFacts(result.value));
+        const say = grounded(withinLength(again.say, limits.maxOutputCharsPerTurn));
+        if (say.trim() === '') return undefined;
+        const checked = cfg.guard(replyEvent(say), guardContext);
+        if (!('verdict' in checked) || checked.verdict !== 'allow') return undefined;
+        return { ...decision, say, action: null };
+      } catch {
+        if (signal.aborted) return ABORTED;
+        counters.modelFailures += 1;
+        return undefined;
+      }
+    };
     let text: string;
     let allowedSpeech = false;
     // Whether the reply is still the model's own words (a fixed line or a hook's line replaces them).
@@ -1039,8 +1067,20 @@ export async function createConversation(
         } else {
           const closes = closing(guarded);
           if (closes) return yield* close(closes.line, closes.action, 'guard', guarded);
-          cfg.onSignal?.('refused');
-          text = lines.refusal; // A refused reply is replaced, and its action is dropped.
+          const again = cfg.rewordRefused === true ? await reworded() : undefined;
+          if (again === ABORTED) return;
+          if (again !== undefined) {
+            // New words, with no action: they were not written for what the gate turned down.
+            decision = again;
+            withheld = false;
+            invalidSelect = false;
+            text = again.say;
+            allowedSpeech = true;
+            ownWords = true;
+          } else {
+            cfg.onSignal?.('refused');
+            text = lines.refusal; // A refused reply is replaced, and its action is dropped.
+          }
           action = null;
         }
       } else if (guarded.type === 'reply' && guarded.reply.parts.every((part) => part.type === 'text')) {

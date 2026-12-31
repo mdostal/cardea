@@ -7,5 +7,6 @@ Each slice leaves the product working and is useful by itself.
 4. **It knows when to call.** `s30-when-to-call`. Gate: a scripted week with quiet hours, a busy calendar, no answer and an urgent item.
 5. **It plugs in.** `s30-job-search-questions`. Ticket systems and issue trackers need no story: their agents use the MCP tools of slice 2.
 6. **A rundown becomes a draft.** `s30-rundown-new-organisation`. Waits for `s29-more-homes` and `s29-org-menu`.
+7. **What waits elsewhere.** `s30-waiting-in-the-update` right after slice 1; then `s30-linked-list`, `s30-linked-in-the-call`, `s30-linked-answers-back` and `s30-linked-review-page` after slice 2. Slice 5 uses the contract of `s30-linked-list`. The plan is [linked-reviews.md](linked-reviews.md).
 
 If the line is late, build the conversation part of story 1 first and prove it at the terminal (`cardea talk --intake`); the phone part goes on top. Slices 4 and 5 do not depend on each other.

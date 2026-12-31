@@ -173,7 +173,12 @@ export function createScreenGate(
     } else if (SEAT_OPEN[state] !== undefined) {
       entry.seat = SEAT_OPEN[state];
       entry.seatGone = false;
-    } else if (state === 'hearing_lost' || state === 'hearing_restored') {
+    } else if (
+      state === 'hearing_lost' ||
+      state === 'hearing_restored' ||
+      state === 'camera_lost' ||
+      state === 'camera_restored'
+    ) {
       return;
     } else {
       delete entry.seat;

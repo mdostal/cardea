@@ -87,6 +87,14 @@ export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
 /** How long the one rejoin after a dropped connection may take (`meetings.rejoin_seconds`, PANT-2764). */
 export const DEFAULT_REJOIN_SECONDS = 30;
 /** Before each go back in: the first at once, then after a while, for what broke may need one. */
+/** States told on top of where the meeting is, never in its place. */
+const ON_TOP: readonly MeetingState[] = [
+  'hearing_lost',
+  'hearing_restored',
+  'camera_lost',
+  'camera_restored',
+  'listening_stopped',
+];
 const REJOIN_PAUSES_MS = [0, 10_000, 30_000];
 /** How long the meeting waits for an operator who was asked to join (`meetings.operator_wait_seconds`). */
 export const DEFAULT_OPERATOR_WAIT_SECONDS = 120;
@@ -453,8 +461,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         state: MeetingState,
         extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio' | 'room'> = {},
       ) => {
-        if (state !== 'hearing_lost' && state !== 'hearing_restored' && state !== 'listening_stopped')
-          currentState = state;
+        if (!ON_TOP.includes(state)) currentState = state;
         const data = {
           state,
           ...(state === 'left' && roomResult ? { roomResult } : {}),
@@ -882,6 +889,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           }
         });
 
+        media.onCamera?.((sending) => {
+          if (result === undefined) publish(sending ? 'camera_restored' : 'camera_lost', { joinerId: entry.id });
+        });
         media.onPeople?.((others) => {
           company ||= others > 0;
           behaviour.people(others);

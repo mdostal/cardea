@@ -2584,7 +2584,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         return { ok: false, reason: 'Select one running meeting for this receptionist.' };
       const [id, held] = match;
       if (!(await held.guests.decide(decision)))
-        return { ok: false, reason: 'No unique matching knock or host controls unavailable. Check the live meeting.' };
+        return {
+          ok: false,
+          reason:
+            'Nobody by exactly that name waits, or Google Meet does not let the receptionist open the door. Check the live meeting.',
+        };
       await auditMeeting(
         held.store,
         held.store.receptionistId,

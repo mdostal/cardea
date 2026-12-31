@@ -222,6 +222,8 @@ it('adds up', () => { expect(1 + 1).toBe(3); });
     for (const [file, body] of Object.entries(files)) writeFileSync(join(root, 'test', file), body);
     // The nested vitest must not think it is a worker of this one.
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('VITEST')));
+    // CI=1 colours the output even when it is piped, and the checks below read it as plain text.
+    env.NO_COLOR = '1';
     const result = spawnSync(process.execPath, [script, '--root', root], { cwd: root, encoding: 'utf8', env });
     const output = `${result.stdout}${result.stderr}`;
     const lines = output.split('\n').filter((line) => line.startsWith('verify test: '));

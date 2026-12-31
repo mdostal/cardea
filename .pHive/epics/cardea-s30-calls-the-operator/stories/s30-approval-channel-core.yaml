@@ -1,0 +1,51 @@
+id: s30-approval-channel-core
+epic: cardea-s30-calls-the-operator
+title: "A Human Review request is carried to the owner and the answer back, with a proof from the verifier"
+status: done   # built 2026-12-28 (PANT-3808) against a made-up verifier and a made-up Human Review; the contract is a proposal, no channel connected (s30-approval-channel-slack)
+ticket: PANT-3808
+proof:
+- apps/receptionist/test/approval-channel/relay.test.ts
+- apps/receptionist/test/approval-channel/adapters.test.ts
+complexity: high
+methodology: bdd
+depends_on: []
+description: |
+  D158 (locked 2026-12-28): a yes or no by chat, text or call counts for Human Review once the person is authenticated. Portunus checks the person, Human Review decides whether the proof is enough, Cardea only carries. This story builds the carrying part without any channel: a relay per conversation (offer, warnings, approve or reject, reason, read-back, code, answer), a strict answer reader, a sealed code, Human Review's channel client and the Portunus verifier adapter. Everything runs against made-up parties until Human Review's `guide/channels.md` and Portunus's `docs/approval-proofs.md` are agreed.
+acceptance_criteria:
+- "Given a request that fits, then the person gets the full text, every line quoted, before any question; given one that does not fit, is longer than the channel carries or needs a proof the channel cannot take, then only the page link."
+- "Given a code in Slack or on a call, then it reaches the verifier only: not a message, transcript line, event or Human Review call, and never an argument of the verifier's command."
+- "Given an unclear answer, then it is not a yes; Cardea repeats what it understood and waits for a second yes before asking Human Review for anything."
+- "Given an address the owner has not confirmed, then nothing is said; given the confirmed number without a code, then nothing is recorded."
+- "Given text in a request that asks to approve, skip the check or call someone, then it is shown as quoted data and changes nothing."
+- "Given a chat or call that breaks off, then nothing is sent after it."
+- "Given an answer is recorded, then Human Review's log has the channel, the kind of proof and the time, and the person hears it."
+- "Given the session window is off (the default) or the verifier has no sessions, then every answer needs a code."
+test_plan:
+- "apps/receptionist/test/approval-channel/relay.test.ts with relay-rig.ts: a made-up Human Review and verifier."
+- "apps/receptionist/test/approval-channel/adapters.test.ts: the HTTP client on a fake fetch, the Portunus adapter on a fake spawn."
+files_to_create:
+- "apps/receptionist/src/approval-channel/relay.ts"
+- "apps/receptionist/src/approval-channel/answer.ts"
+- "apps/receptionist/src/approval-channel/sealed.ts"
+- "apps/receptionist/src/approval-channel/contract.ts"
+- "apps/receptionist/src/approval-channel/human-review-client.ts"
+- "apps/receptionist/src/approval-channel/portunus-verifier.ts"
+- "docs/approval-channel.md"
+cross_cutting:
+- concern: trust-boundary
+  action: "Request text is data, quoted; Human Review's and Portunus's messages are not passed on; no model reads the answer or the text."
+- concern: generic-core
+  action: "No real name, number, address or company in code, tests or fixtures."
+metric:
+  applies: false
+  justification: "Proved by its own tests; Cardea sends no usage data home."
+risks:
+- severity: high
+  description: "A code reaches a transcript, a log or a model."
+  mitigation: "Sealed at once, placeholder kept, one test per channel kind."
+- severity: medium
+  description: "The contract changes before it is agreed."
+  mitigation: "Both parties are ports; docs/approval-channel.md lists Cardea's review points."
+references:
+- path: docs/approval-channel.md
+  relevant_excerpt: "What Cardea does, the guarantees and their tests, Cardea's review of the contract."

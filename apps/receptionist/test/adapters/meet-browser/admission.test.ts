@@ -11,7 +11,7 @@ import { SLUG } from '../../support/fake-providers.js';
 
 const path = '/abc-defg-hij';
 const link = `https://meet.google.com${path}`;
-it('rechecks the host and room and never clicks a group control', async () => {
+it('rechecks the room, needs no host controls and never clicks a group control', async () => {
   const win = new Window({ url: link });
   try {
     vi.stubGlobal('document', win.document);
@@ -28,9 +28,13 @@ it('rechecks the host and room and never clicks a group control', async () => {
     knockDialog({ path, action: { name: 'Example Visitor', deny: true } });
     knockDialog({ path, action: { name: 'all', deny: false } });
     knockDialog({ path: '/other', action });
-    win.document.querySelector('button')?.remove();
+    // The organiser is away: Meet gives a guest the Admit buttons, but no host controls (PANT-4774).
+    win.document.querySelector('button[aria-label="Host controls"]')?.remove();
+    expect(knockDialog({ path })).toEqual(['Example Guest', 'Example Visitor']);
+    expect(knockDialog({ path, action })).toEqual([]);
+    expect(clicks).toEqual(['Admit Example Guest', 'Deny Example Visitor', 'Admit Example Guest']);
+    for (const button of win.document.querySelectorAll('button[aria-label^="Admit"]')) button.remove();
     expect(knockDialog({ path, action })).toBeNull();
-    expect(clicks).toEqual(['Admit Example Guest', 'Deny Example Visitor']);
   } finally {
     vi.unstubAllGlobals();
     await win.happyDOM.close();

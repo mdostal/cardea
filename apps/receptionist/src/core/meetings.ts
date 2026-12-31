@@ -6,6 +6,7 @@
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { MEET_BROWSER_ID } from '../adapters/index.js';
+import { pairedPresence } from '../assistants/presence.js';
 import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
@@ -161,12 +162,14 @@ export async function withJoinerCheck<T>(
 }
 
 /** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor` (PANT-2801). */
-export function pictureFinding(home: HomePath, slug: string): DoctorFinding {
+export async function pictureFinding(home: HomePath, slug: string): Promise<DoctorFinding> {
   let character: ReturnType<typeof readInstalledCharacter> = null;
   try {
-    character = readInstalledCharacter(home, slug);
+    // The assistant that answers for it brings its own look (PANT-3338).
+    const paired = await pairedPresence(home, slug);
+    character = paired === undefined ? readInstalledCharacter(home, slug) : paired.character;
   } catch {
-    // A character that cannot be read shows no picture either.
+    // A character that cannot be read is replaced by the default picture too.
   }
   if (character === null) {
     return {
@@ -194,7 +197,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
-      if (joiners.some(({ id }) => deps.kinds(id) !== 'afterwards')) findings.push(pictureFinding(home, slug));
+      if (joiners.some(({ id }) => deps.kinds(id) !== 'afterwards')) findings.push(await pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {

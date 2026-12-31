@@ -62,6 +62,7 @@
                   "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
+                  "onCamera": {},
                   "close": {},
                   "pauseRoomSound": {},
                   "kind": {
@@ -98,6 +99,7 @@
                   "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
+                  "onCamera": {},
                   "close": {},
                   "pauseRoomSound": {},
                   "kind": {
@@ -386,6 +388,7 @@
           "canEndForAll": {},
           "onState": {},
           "onPeople": {},
+          "onCamera": {},
           "close": {},
           "pauseRoomSound": {},
           "kind": {
@@ -422,6 +425,7 @@
           "canEndForAll": {},
           "onState": {},
           "onPeople": {},
+          "onCamera": {},
           "close": {},
           "pauseRoomSound": {},
           "kind": {
@@ -496,6 +500,7 @@
       "canEndForAll": {},
       "onState": {},
       "onPeople": {},
+      "onCamera": {},
       "close": {},
       "pauseRoomSound": {},
       "kind": {
@@ -529,6 +534,7 @@
       "canEndForAll": {},
       "onState": {},
       "onPeople": {},
+      "onCamera": {},
       "close": {},
       "pauseRoomSound": {},
       "kind": {

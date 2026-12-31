@@ -21,11 +21,16 @@ decisions:
 - D119
 - D136
 - D137
+- D158
 proposed_decisions:
 - "D141: Cardea may ring one number by itself, the operator's, confirmed by a keyed code and a signed-in person"
 - "D142: one list of questions per install; only a person answers; a spoken yes with an effect waits for a tap"
 - "D143: when it may call: hours, two a day, a notice first, and stop always works"
 - "D144: a rundown by phone is a draft; a second organisation is made by a press on the page"
+- "D145: one list may have several sources in other products, off by default, each chosen by a person"
+- "D146: a source sets its own proof; speech or a tap in Cardea never stands in for it (replaced for Human Review by D158, locked 2026-12-28)"
+- "D147: an answer goes back once: look, write, look; an unsure delivery is never repeated blindly"
+- "D148: linked items come a few at a time, from one organisation for each source, without ringing or notices"
 done_when: "The operator's own phone rings, a keyed code opens a two-way talk about the work, agents read the answers to their questions over MCP, nothing with an effect happens before a tap, and it calls only in the hours it was given."
 stories:
 - id: s30-status-call
@@ -51,8 +56,39 @@ stories:
 - id: s30-job-search-questions
   title: "Questions from the job-search tool, answered in the same call"
   complexity: medium
-  depends_on: ["s30-questions", "s30-yes-on-the-page"]
+  depends_on: ["s30-questions", "s30-yes-on-the-page", "s30-linked-list"]
 - id: s30-rundown-new-organisation
   title: "A rundown by phone becomes the draft of a second organisation"
   complexity: high
   depends_on: ["s30-status-call", "s30-yes-on-the-page"]
+# Linked reviews (docs/linked-reviews.md); the first of them needs only the status call.
+- id: s30-waiting-in-the-update
+  title: "The status call tells the five things that wait elsewhere"
+  complexity: low
+  first_slice: true
+  depends_on: ["s30-status-call"]
+- id: s30-linked-list
+  title: "One page shows what waits in other products"
+  complexity: high
+  depends_on: ["s30-questions", "s30-yes-on-the-page"]
+- id: s30-linked-in-the-call
+  title: "The assistant goes through what waits elsewhere, a few at a time"
+  complexity: medium
+  depends_on: ["s30-linked-list"]
+- id: s30-linked-answers-back
+  title: "A tapped answer goes back to its source, once"
+  complexity: high
+  depends_on: ["s30-linked-list"]
+- id: s30-linked-review-page
+  title: "Messages waiting in Human Review are told in the call; answers go back with a proof or on their own page"
+  complexity: medium
+  depends_on: ["s30-linked-in-the-call"]
+# The approval channel (docs/approval-channel.md, D158): Cardea carries a Human Review request and the answer.
+- id: s30-approval-channel-core
+  title: "A Human Review request is carried to the owner and the answer back, with a proof from the verifier"
+  complexity: high
+  depends_on: []
+- id: s30-approval-channel-slack
+  title: "The approval channel on the verified Slack DM, then calls, then text messages"
+  complexity: high
+  depends_on: ["s30-approval-channel-core"]
