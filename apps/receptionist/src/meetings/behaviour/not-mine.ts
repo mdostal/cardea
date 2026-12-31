@@ -27,6 +27,15 @@ export function soundOf(word: string): string {
     .replace(/(?<=[^aeiou].*[^aeiou])e$/, '');
 }
 
+/**
+ * Whether a word is the name with only its vowels heard another way: "Amber" for "Ember". Too loose for a question,
+ * where it would answer in somebody's place; enough to fall silent on.
+ */
+export function nearlyNamed(word: string, name: string): boolean {
+  const [one, two] = [word, name].map((text) => soundOf(text).replace(/[aeiou]+/g, 'a'));
+  return one !== undefined && one === two && (one.match(/[^a]/g)?.length ?? 0) >= 3;
+}
+
 /** Words an address starts with, before the name. */
 const GREETING =
   /^(?:hey|hi|hello|ok|okay|yes|no|so|and|but|well|now|thanks|thank you|sorry|excuse me|right|great|good morning|good afternoon)\s+/i;

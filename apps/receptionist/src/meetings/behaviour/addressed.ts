@@ -72,6 +72,9 @@ const IT_IS_ONE = new RegExp(
   `\\bis ${ABOUT_IT}(?: actually| really)? (?:an? )?(?:actual |real |live )?(?:person|human|human being|bot|robot|machine|ai)$`,
 );
 
+/** True when the assistant, the bot or the AI is spoken about: "Is the assistant recording us?" */
+export const isAboutIt = (text: string): boolean => new RegExp(`\\b${ABOUT_IT}\\b`).test(plain(text));
+
 /**
  * True when it is asked whether it is a person (PANT-4525): with its name, about "the assistant", "the bot" or "the
  * AI", or in any words when only one other person is there to ask it.
@@ -80,7 +83,7 @@ export function asksWhatItIs(text: string, receptionistName: string, onlyOneTher
   if (clauses(text).some((part) => IT_IS_ONE.test(part))) return true;
   return (
     asksIfPerson(text, receptionistName) &&
-    (onlyOneThere || namesReceptionist(text, receptionistName) || new RegExp(`\\b${ABOUT_IT}\\b`).test(plain(text)))
+    (onlyOneThere || namesReceptionist(text, receptionistName) || isAboutIt(text))
   );
 }
 

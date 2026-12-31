@@ -4,7 +4,8 @@
 // story about being quiet is not one. English, like the other fixed phrases. Text from outside: it is only compared.
 import { ownNames } from './addressed.js';
 import { type MeetingCommand, QUIET_NOW_MS } from './commands.js';
-import { clauses, holds, plain } from './text.js';
+import { nearlyNamed } from './not-mine.js';
+import { holds, plain, READ_MAX_CHARS } from './text.js';
 
 /** How long after its own words a request without a name is taken as meant for it. */
 export const QUIET_AFTER_MS = 10_000;
@@ -21,9 +22,9 @@ const HUSH =
 /** Asks for it only when nothing else follows: "stop talking", not "stop talking to the painter". */
 const STILL =
   '(?:quiet|silence|stop (?:talking|speaking|interrupting(?: us| me| people)?|chiming in|butting in|commenting|responding|answering)|no more talking|(?:dont|do not) (?:talk|speak|interrupt(?: us| me)?|say (?:anything|another word|a word|more)|chime in)(?: else)?|say nothing(?: else)?|not another word)';
-/** Quiet for now, and only with its name: "Robin, stop", "Robin, that's enough", "Robin, give us a minute". */
+/** Quiet for now, and only with its name: "Robin, stop", "Robin, not now", "Robin, let me finish", "Robin, mute". */
 const COUNT = '(?:a|an|one|two|three|five|ten|fifteen|twenty|thirty|a few|a couple of|\\d+)';
-const CALLED = `(?:stop|stop it|enough|(?:thats|that is|that will be) enough|thatll do|that will do|(?:(?:give|allow) (?:us|me) (?:just )?${COUNT} (?:more )?(?:moment|minute|second|sec|bit)s?(?: alone| to talk| of quiet)?))`;
+const CALLED = `(?:stop|stop it|not now|mute|let (?:me|us|him|her|them) (?:finish|talk|speak)|enough|(?:thats|that is|that will be) enough|thatll do|that will do|(?:(?:give|allow) (?:us|me) (?:just )?${COUNT} (?:more )?(?:moment|minute|second|sec|bit)s?(?: alone| to talk| of quiet)?))`;
 /** "Just take notes": it changes how the assistant is in the meeting, not only whether it is quiet. */
 const NOTES = '(?:(?:just|only) (?:listen|take notes)(?: and (?:listen|take notes))?|listen only|take notes only)';
 const MEETING = '(?:the|this|our) (?:meeting|call|conversation|session)';
@@ -58,6 +59,10 @@ const AGAIN = new RegExp(
 const MIND = new RegExp(
   `^${BEFORE}would you mind (?:please )?(?:(?:being|staying|keeping) (?:quiet|silent)|not (?:talking|speaking|interrupting|answering))(?: ${TAIL})?$`,
 );
+/** The words before are somebody else's: "He told her: be quiet!" What the speaker said themselves is an order. */
+const REPORTS =
+  /\b(?:says?|said|tells?|told|asks?|asked|shouts?|shouted|yelled|whispered|replied|answered|was like)(?: (?:to )?(?:me|us|him|her|them|it|everybody|everyone|\w+))?$/;
+const OWN_WORDS = /\b(?:i|we)(?: just| already)? (?:say|said|tell|told|ask|asked)(?: \w+)?$/;
 const ONLY_FILLER = new RegExp(`^${FILLER}(?: ${FILLER})*$`);
 
 export interface QuietContext {
@@ -82,13 +87,31 @@ export function commandIn(
   { receptionistName, justSpoke, people = [] }: QuietContext,
 ): SaidCommand | undefined {
   const own = ownNames(receptionistName);
+  const others = people.map(plain).filter((name) => name !== '' && !own.includes(name));
+  const theirs = new Set(others.flatMap((name) => [name, name.split(' ')[0] ?? '']));
+  const whole = plain(receptionistName);
+  /** Its name as it was misheard, where it is called: enough to be quiet, never to speak again. */
+  const misheard = (part: string): string | undefined => {
+    const words = part.split(' ');
+    const word = words.find((_, at) => !ONLY_FILLER.test(words.slice(0, at + 1).join(' ')));
+    return word !== undefined &&
+      !theirs.has(word) &&
+      [whole, whole.split(' ')[0] ?? ''].some((name) => nearlyNamed(word, name))
+      ? word
+      : undefined;
+  };
   /** The part without the receptionist's name; `named` when the name was in it. */
-  const parts = clauses(text).map((part) => {
+  const parts = partsOf(text).map(({ part, goesOn }) => {
     const name = own.find((one) => holds(part, one));
-    return name === undefined
-      ? { words: part, named: false }
-      : { words: ` ${part} `.replace(` ${name} `, ' ').trim(), named: true };
+    const near = name ?? misheard(part);
+    const words = near === undefined ? part : ` ${part} `.replace(` ${near} `, ' ').trim();
+    return { words, named: near !== undefined, near: name === undefined && near !== undefined, goesOn };
   });
+  /** What stands right before it says that somebody else said it. */
+  const reported = (at: number): boolean => {
+    const before = parts[at - 1];
+    return before?.goesOn === true && REPORTS.test(before.words) && !OWN_WORDS.test(before.words);
+  };
   /** Nothing but its name, with or without a greeting: it is called. */
   const calls = (at: number): boolean => {
     const part = parts[at];
@@ -97,15 +120,16 @@ export function commandIn(
   /** One or two words beside the request that are no filler: somebody else is called. */
   const callsAnother = (at: number): boolean => {
     const part = parts[at];
-    return part !== undefined && !part.named && part.words.split(' ').length <= 2 && !ONLY_FILLER.test(part.words);
+    if (part === undefined || part.named || part.words.split(' ').length > 2) return false;
+    return !ONLY_FILLER.test(part.words) && !OWN_WORDS.test(part.words);
   };
-  const others = people.map(plain).filter((name) => name !== '' && !own.includes(name));
   const said = plain(text);
   const namesAnother = others.some((name) => holds(said, name) || holds(said, name.split(' ')[0] ?? ''));
   const named = parts.some((part) => part.named);
   /** `loose`: a part the name is said with may go on with anything: "be quiet, we need to talk". */
   const asked = (strict: (words: string) => boolean, loose: (words: string) => boolean = strict): boolean =>
     parts.some(({ words, named: here }, at) => {
+      if (reported(at)) return false;
       const matches = strict(words) || loose(words);
       if (here && words !== '') return matches;
       // "Sam, be quiet! Robin, go on with the list.": the name after it begins something else, said to somebody else.
@@ -116,11 +140,20 @@ export function commandIn(
       return parts.some((_, other) => calls(other)) || (justSpoke && !namesAnother);
     });
 
+  /** It is called before this part, with at most "thank you" or the like between them. */
+  const calledBefore = (at: number): boolean => {
+    let before = at - 1;
+    while (parts[before]?.named === false && ONLY_FILLER.test(parts[before]?.words ?? '')) before -= 1;
+    return calls(before);
+  };
   /** One of the parts with its name in it, or right beside its name. */
   const called = (match: RegExp): boolean =>
     parts.some(
       ({ words, named: here }, at) =>
-        words !== '' && match.test(words) && (here || calls(at - 1) || (calls(at + 1) && !callsAnother(at - 1))),
+        words !== '' &&
+        !reported(at) &&
+        match.test(words) &&
+        (here || calledBefore(at) || (calls(at + 1) && !callsAnother(at - 1))),
     );
   /** How long: as they said, otherwise as such words are meant. */
   const quiet = (lasts: boolean): SaidCommand => {
@@ -141,13 +174,38 @@ export function commandIn(
     return quiet(named && LASTS.test(said));
   if (called(WITH_NAME)) return quiet(false);
   // Only with its name: "you can speak now" is said to anybody.
-  if (called(AGAIN)) return { command: 'speak_again', named };
+  if (!parts.some(({ near }) => near) && called(AGAIN)) return { command: 'speak_again', named };
   return undefined;
+}
+
+/** What was said, part by part, each plain; `goesOn`: no sentence ends after it. */
+function partsOf(text: string): { part: string; goesOn: boolean }[] {
+  return Array.from(
+    text.slice(0, READ_MAX_CHARS).matchAll(/([^.,;:!?\n]+)([.,;:!?\n]*)/g),
+    ([, words = '', mark = '']) => ({
+      part: plain(words),
+      goesOn: !/[.!?\n]/.test(mark),
+    }),
+  ).filter(({ part }) => part !== '');
+}
+
+/** How many of `wanted` stand in `words` in their order. */
+function inOrder(words: readonly string[], wanted: readonly string[]): number {
+  let row = new Array<number>(wanted.length + 1).fill(0);
+  for (const word of words) {
+    const next = [0];
+    for (let i = 1; i <= wanted.length; i += 1)
+      next[i] = word === wanted[i - 1] ? (row[i - 1] ?? 0) + 1 : Math.max(row[i] ?? 0, next[i - 1] ?? 0);
+    row = next;
+  }
+  return row[wanted.length] ?? 0;
 }
 
 /**
  * Whose caption has these words, when exactly one person's does. The page's own recognizer writes them a little
- * differently, so most of them are enough; the assistant's own name says nothing.
+ * differently, so most of them are enough, but it has to be the whole of what was said to the assistant: beside its
+ * name, or, where the name was written as something else, as the end of the caption. That it may speak again counts
+ * with the name only.
  */
 export function captionOf(
   rows: readonly { speaker?: string; text: string }[],
@@ -155,23 +213,39 @@ export function captionOf(
   receptionistName: string,
 ): string | undefined {
   const own = new Set(ownNames(receptionistName).flatMap((name) => name.split(' ')));
-  const words = plain(text).split(' ').filter(Boolean);
-  const besides = words.filter((word) => !own.has(word));
-  const wanted = besides.length > 0 ? besides : words;
+  const isName = (word: string) => own.has(word) || nearlyNamed(word, plain(receptionistName).split(' ')[0] ?? '');
+  /** The words without its name, and between which of them the name stood. */
+  const read = (line: string) => {
+    const words: string[] = [];
+    const names: number[] = [];
+    for (const word of plain(line).split(' ').filter(Boolean))
+      if (isName(word)) names.push(words.length);
+      else words.push(word);
+    return { words, names };
+  };
+  const { words: wanted, names: called } = read(text);
+  if (wanted.length === 0) return undefined;
+  const lifts = AGAIN.test(wanted.join(' '));
+  const enough = wanted.length < 3 ? wanted.length : Math.ceil(wanted.length * 0.7);
+  const has = (caption: string): boolean => {
+    const { words, names } = read(caption);
+    // The recognizers may differ by a word more or less.
+    const lengths = wanted.length < 3 ? [wanted.length] : [wanted.length, wanted.length - 1, wanted.length + 1];
+    return words.some((_, from) =>
+      lengths.some((length) => {
+        const to = from + length;
+        if (to > words.length || inOrder(words.slice(from, to), wanted) < enough) return false;
+        if (called.length > 0 && names.some((at) => at >= from && at <= to)) return true;
+        const ends = to === words.length;
+        return called.length === 0 ? ends && (from === 0 || wanted.length >= 3) : ends && wanted.length >= 3 && !lifts;
+      }),
+    );
+  };
   const found = new Set<string>();
   for (const { speaker, text: caption } of rows) {
     // The assistant's own words stand under "You".
     if (!speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
-    // Only the end of it: a caption goes on for as long as one person speaks.
-    const left = plain(caption)
-      .split(' ')
-      .slice(-(wanted.length + 12));
-    const shared = wanted.filter((word) => {
-      const at = left.indexOf(word);
-      if (at >= 0) left.splice(at, 1);
-      return at >= 0;
-    });
-    if (shared.length / wanted.length >= (wanted.length < 3 ? 1 : 0.7)) found.add(speaker);
+    if (has(caption)) found.add(speaker);
   }
   return found.size === 1 ? [...found][0] : undefined;
 }

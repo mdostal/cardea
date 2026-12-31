@@ -32,6 +32,8 @@ export type VoiceRole = 'confirmed' | 'likely' | 'host' | 'other' | 'unsure';
 export const QUIET_NOW_MS = 3 * 60_000;
 /** How long the assistant waits, silent, for the page to say who gave it a command. */
 export const NAME_WAIT_MS = 3_000;
+/** The operator has left for good when they stayed away this long: then a guest who calls it by name is answered. */
+export const OPERATOR_GONE_MS = 60_000;
 
 export const isOperator = (role: VoiceRole): boolean => role === 'confirmed' || role === 'likely';
 
@@ -61,10 +63,43 @@ export function decideCommand(
   return BY_VOICE[role].includes(command) ? command : undefined;
 }
 
-/** The names of `tiles` that are one of `names`. */
+/** What people put behind their name: "Avery Example (Example Studio)", "Avery Example - Studio", "Avery | Studio". */
+const BEHIND = /\s*(?:[([{][^)\]}]*[)\]}]|\s[-–—|/·]\s.*)\s*$/u;
+
+/** A name as it is compared: without what stands behind it. */
+export function bareName(name: string): string {
+  let bare = name.trim();
+  for (let before = ''; before !== bare; ) {
+    before = bare;
+    bare = bare.replace(BEHIND, '');
+  }
+  return plain(bare) || plain(name);
+}
+
+/** The names of `tiles` that are one of `names`, whatever stands behind them. */
 export function tilesNamed(tiles: readonly string[], names: readonly string[]): string[] {
-  const wanted = new Set(names.map(plain).filter((name) => name !== ''));
-  return tiles.filter((tile) => wanted.has(plain(tile)));
+  const wanted = new Set(names.map(bareName).filter((name) => name !== ''));
+  return tiles.filter((tile) => wanted.has(bareName(tile)));
+}
+
+/**
+ * Whether this tile could be somebody of these names all the same: a part of the name, an initial, the name the other
+ * way round or with more in it, or their device. A whole other name is somebody else.
+ */
+export function couldBe(tile: string, names: readonly string[]): boolean {
+  const shown = bareName(tile).split(' ');
+  const known = names.map((name) => bareName(name).split(' ')).filter(([first]) => first !== '');
+  return known.some((name) => {
+    const [first = ''] = name;
+    if (shown[0] === `${first}s`) return true;
+    // Only a first name is known: anybody of that name may be them, unless the whole name is known too.
+    if (name.length === 1) return shown[0] === first && !known.some((one) => one.length > 1 && one[0] === first);
+    if (name.every((word) => shown.includes(word))) return true;
+    const parts = shown.map((word) =>
+      name.includes(word) ? 'word' : word.length === 1 && name.some((one) => one.startsWith(word)) ? 'initial' : 'no',
+    );
+    return parts.includes('word') && !parts.includes('no');
+  });
 }
 
 /** The name on the tile that spoke; undefined where the way in could not say. */
@@ -92,6 +127,13 @@ export interface OperatorVoice {
   confirm(name?: string): string | undefined;
   who(label: string | undefined): VoiceRole;
   sign(): OperatorSign;
+  /** Whether they are there: `there` also for a tile that could be them, `unknown` while nobody can say. */
+  present(): 'there' | 'gone' | 'unknown';
+  /**
+   * The one tile that is theirs, as a number that changes when the tile may be somebody else's since: a name can be
+   * taken by a guest once they left. Undefined while there is no such tile.
+   */
+  stay(): number | undefined;
 }
 
 /** Recognises the operator among the people of one meeting. */
@@ -108,36 +150,70 @@ export function createOperatorVoice(deps: {
   let tiles: readonly string[] | undefined;
   /** The tile the operator tapped, for as long as it is there. */
   let mine: string | undefined;
+  /** The last list that told everybody apart, whether one since did not, and how often their tile was a new one. */
+  let settled: readonly string[] = [];
+  let gap = false;
+  let stays = 0;
   const only = (names: readonly string[]): string | undefined => {
     const found = tilesNamed(tiles ?? [], names);
     return found.length === 1 ? found[0] : undefined;
   };
   const operator = (): { sign: 'confirmed' | 'likely'; tile: string } | undefined => {
-    const tapped = mine === undefined ? undefined : only([mine]);
+    const same = mine === undefined ? [] : (tiles ?? []).filter((tile) => plain(tile) === plain(mine ?? ''));
+    const tapped = same.length === 1 ? same[0] : undefined;
     if (tapped !== undefined) return { sign: 'confirmed', tile: tapped };
     if (!deps.sentByOperator || deps.staysAway?.() === true) return undefined;
     const tile = only(deps.names());
     return tile === undefined ? undefined : { sign: 'likely', tile };
   };
+  const who = (label: string | undefined): VoiceRole => {
+    const name = nameOnTile(label);
+    if (name === undefined) return 'unsure';
+    const found = operator();
+    if (found !== undefined && plain(found.tile) === plain(name)) return found.sign;
+    if (tilesNamed([name], deps.hosts?.() ?? []).length === 1) return 'host';
+    // The tapped name on two tiles: one of them is the operator, whatever they had said before.
+    if (mine !== undefined && plain(mine) === plain(name)) return 'unsure';
+    if (deps.staysAway?.() === true) return 'other';
+    const names = deps.names().filter((one) => plain(one) !== '');
+    // No name to compare with: it could be them, unless they are known by the tap.
+    if (names.length === 0) return found === undefined ? 'unsure' : 'other';
+    return tilesNamed([name], names).length === 1 || couldBe(name, names) ? 'unsure' : 'other';
+  };
   return {
     roster(next) {
       tiles = next;
-      if (mine !== undefined && next !== undefined && tilesNamed(next, [mine]).length === 0) mine = undefined;
+      const theirs = mine === undefined ? deps.names() : [mine];
+      // Two tiles of one name, or somebody not read: who is who shows again with the next whole list.
+      if (next === undefined || tilesNamed(next, theirs).length > 1) {
+        gap = true;
+        return;
+      }
+      const [tile] = tilesNamed(next, theirs);
+      const others = settled.filter((name) => name !== tile);
+      // Whose old name is gone after a gap may be the one who has their name now.
+      const kept =
+        tile !== undefined && settled.includes(tile) && (!gap || others.every((name) => next.includes(name)));
+      if (!kept) {
+        stays += 1;
+        mine = undefined;
+      }
+      settled = [...next];
+      gap = false;
     },
     confirm(name) {
-      mine = only(name === undefined ? deps.names() : [name]) ?? mine;
-      return only(name === undefined ? deps.names() : [name]);
+      const found =
+        name === undefined ? only(deps.names()) : (tiles ?? []).filter((tile) => plain(tile) === plain(name));
+      const tile = typeof found === 'string' ? found : found?.length === 1 ? found[0] : undefined;
+      mine = tile ?? mine;
+      return tile;
     },
-    who(label) {
-      const name = nameOnTile(label);
-      if (name === undefined) return 'unsure';
-      const found = operator();
-      if (found !== undefined && plain(found.tile) === plain(name)) return found.sign;
-      if (tilesNamed([name], deps.hosts?.() ?? []).length === 1) return 'host';
-      // The tapped name on two tiles: one of them is the operator, whatever they had said before.
-      if (mine !== undefined && plain(mine) === plain(name)) return 'unsure';
-      return tilesNamed([name], deps.names()).length === 1 && deps.staysAway?.() !== true ? 'unsure' : 'other';
+    who,
+    present() {
+      if (tiles === undefined) return 'unknown';
+      return tiles.some((tile) => ['confirmed', 'likely', 'unsure'].includes(who(tile))) ? 'there' : 'gone';
     },
+    stay: () => (operator() === undefined ? undefined : stays),
     sign() {
       const found = operator();
       return {

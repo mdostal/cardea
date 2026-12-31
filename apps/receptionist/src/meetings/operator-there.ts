@@ -12,6 +12,7 @@ import type { CalendarEvent } from '../contracts/calendar.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import type { Store } from '../store/sqlite.js';
 import { bookedRoom } from './admission.js';
+import { tilesNamed } from './behaviour/commands.js';
 import { plain } from './behaviour/text.js';
 import { organisedByAccount } from './people.js';
 
@@ -77,8 +78,7 @@ export function invitationSign(
 
 /** Exactly one tile has one of their names: two may be anybody. A name that is only close is no sign. */
 export function operatorOnTile(tiles: readonly string[], names: readonly string[]): boolean {
-  const theirs = new Set(names.map(plain).filter((name) => name !== ''));
-  return tiles.filter((tile) => theirs.has(plain(tile))).length === 1;
+  return tilesNamed(tiles, names).length === 1;
 }
 
 /** Whether a tile could be them all the same: it shares a word with one of their names. */

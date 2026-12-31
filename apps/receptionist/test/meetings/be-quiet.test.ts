@@ -227,7 +227,9 @@ describe('told to be quiet by anybody else', () => {
   it('no name of the operator known: one tap on "This is me", and the name is kept', async () => {
     const home = await inMeeting('meeting', { settings: { 'meetings.cover.operator_names': 'none' } });
     const id = await home.meetingId();
-    expect(await home.say(ASK, OPERATOR)).toEqual([NOT_YOURS]);
+    // It could be theirs: quiet for the moment, and no refusal aloud.
+    expect(await home.say(ASK, OPERATOR)).toEqual([]);
+    await expect.poll(() => quiet(home)).toBe('now');
     const tapped = await home.service.call('meetings.here', { slug: SLUG, id, name: OPERATOR });
     expect([tapped.status, tapped.body.data.changed]).toEqual([200, true]);
     expect(await home.say(ASK, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
@@ -394,6 +396,27 @@ describe('the name comes after the words', () => {
     expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([HELPS]);
   });
 
+  it('a tap on Quiet meanwhile stays, in the room and in what is stored', async () => {
+    const home = await captioned();
+    const id = await home.meetingId();
+    await home.say(`${NAME}, be quiet.`, UNNAMED_SPEAKER);
+    await home.pass(500);
+    await home.service.call('meetings.stance', { slug: SLUG, id, quiet: 'rest' });
+    await home.pass(4_000);
+    expect(await quiet(home)).toBe('rest');
+    await home.pass(4 * MINUTE);
+    expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([]);
+  });
+
+  it('"for the rest of the call" of the operator meanwhile is what is stored', async () => {
+    const home = await captioned();
+    await home.say(`${NAME}, be quiet.`, UNNAMED_SPEAKER);
+    await home.pass(500);
+    await home.say(ASK, OPERATOR);
+    await home.pass(4_000);
+    expect(await quiet(home)).toBe('rest');
+  });
+
   it('after three seconds without one: a pause, without a word', async () => {
     const home = await captioned();
     const before = home.spoken().length;
@@ -460,6 +483,41 @@ describe('how long it holds', () => {
     expect(await home.say(`${NAME}, are you back?`, GUEST)).toEqual([]);
     expect(await quiet(home)).toBe('rest');
   });
+});
+
+it('a minute of quiet goes on after a restart, to its end', async () => {
+  const home = await inMeeting('meeting');
+  await home.say(`${NAME}, give us a minute, please.`, OPERATOR);
+  await expect.poll(() => quiet(home)).toBe('now');
+  await kill(home);
+  await home.open();
+  await expect.poll(() => home.link.joinCalls).toBe(2);
+  await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+  await home.pass(5_000);
+  expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([]);
+  expect(home.modelRequests()).toEqual([]);
+  await home.pass(3 * MINUTE);
+  expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toHaveLength(1);
+});
+
+it('the operator left: a guest who calls it is answered, and that is stored', async () => {
+  const home = await atDoor('meeting');
+  let roster: (names: readonly string[], complete: boolean) => void = () => {};
+  home.link.textExtras = () => ({
+    onRoster: (cb) => {
+      roster = cb;
+      cb([OPERATOR, GUEST], true);
+    },
+  });
+  await home.arrive();
+  await home.say(ASK, OPERATOR);
+  await expect.poll(() => quiet(home)).toBe('rest');
+  roster([GUEST], true);
+  await home.pass(MINUTE + 1_000);
+  expect(await home.say(`${NAME}, what can you help us with?`, GUEST)).toEqual([HELPS]);
+  await expect.poll(() => quiet(home)).toBe(null);
+  await home.pass(10_000);
+  expect(await home.say(`${NAME}, where is the plan?`, GUEST)).toEqual(['The plan is on page two.']);
 });
 
 describe('the operator lifts it', () => {

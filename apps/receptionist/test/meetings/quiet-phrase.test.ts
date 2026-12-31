@@ -135,6 +135,37 @@ const TABLE: readonly (readonly [string, string | undefined])[] = [
   ['I told him to shut up and he did.', undefined],
   ['Robin, is it quiet where you are?', undefined],
   ['Give Robin a minute, please.', undefined],
+  // Said to it in other words, each with one that only looks like it.
+  ['Robin, not now.', 'quiet_now'],
+  ['Robin, not now but tomorrow we paint.', undefined],
+  ['Not now, we are eating.', undefined],
+  ['Robin, let me finish.', 'quiet_now'],
+  ['Let me finish, Robin.', 'quiet_now'],
+  ['Robin, let us talk.', 'quiet_now'],
+  ['Robin, let me finish the list for you.', undefined],
+  ['Robin, let me know when you finish.', undefined],
+  ['Let me finish.', undefined],
+  ['Robin, mute.', 'quiet_now'],
+  ['Robin, please mute.', 'quiet_now'],
+  ['Robin, mute the music.', undefined],
+  ['Robin, are we on mute?', undefined],
+  ['Robin, thank you, that is enough for now.', 'quiet_now'],
+  ['Robin, thank you, that is enough paint for now.', undefined],
+  ['Thank you, that is enough for now.', undefined],
+  // Its name, misheard: enough to be quiet, not to speak again.
+  ['Raban, be quiet.', 'quiet_rest'],
+  ['Raban be quiet', 'quiet_rest'],
+  ['Hey Raban, stop talking.', 'quiet_now'],
+  ['Raban, you can speak again.', undefined],
+  ['Raban, what is the plan?', undefined],
+  ['Robert, be quiet.', undefined],
+  // What somebody else said.
+  ['He told her: be quiet! Robin, what do you think?', undefined],
+  ['She said, "Be quiet!" Robin, go on.', undefined],
+  ['He said "Robin, be quiet".', undefined],
+  ['Sam told me something. Robin, be quiet.', 'quiet_rest'],
+  ['I heard what he said. Be quiet, Robin.', 'quiet_rest'],
+  ['Robin, I said: be quiet!', 'quiet_rest'],
 ];
 
 describe('the table of phrases', () => {
@@ -145,6 +176,10 @@ describe('the table of phrases', () => {
 
   it.each(TABLE)('%s is %s', (text, command) => {
     expect(commandOf(text, true)).toBe(command);
+  });
+
+  it('a word like its name is nobody else who is there', () => {
+    expect(commandOf('Raban, be quiet.', false, ['Raban Sample'])).toBeUndefined();
   });
 
   it('a time that was said counts when it is longer than three minutes', () => {
@@ -168,6 +203,18 @@ describe('whose caption it is', () => {
     const twice = [...rows, { speaker: 'Riley Example', text: 'Robin, be quiet for the rest of the call.' }];
     expect(captionOf(twice, 'Robin, be quiet for the rest of the call, please.', 'Robin')).toBeUndefined();
     expect(captionOf(rows, 'Robin, stop talking.', 'Robin')).toBeUndefined();
+  });
+  it('only some of the words, or the words in another sentence: no name', () => {
+    const of = (caption: string, text: string) =>
+      captionOf([{ speaker: 'Avery Example', text: caption }], text, 'Robin');
+    expect(of('so lets speak again on friday', 'Robin, speak again.')).toBeUndefined();
+    expect(of('on friday you can speak again', 'Robin, you can speak again.')).toBeUndefined();
+    expect(of('robin you can speak again', 'Robin, you can speak again.')).toBe('Avery Example');
+    expect(of('okay raban you can speak again', 'Robin, you can speak again.')).toBe('Avery Example');
+    expect(of('you can speak again robin', 'Robin, you can speak again.')).toBe('Avery Example');
+    expect(
+      of('be quiet for the rest of the call he told us and we laughed', 'Robin, be quiet for the rest of the call.'),
+    ).toBeUndefined();
   });
   it("the assistant's own name says nothing", () => {
     expect(captionOf([{ speaker: 'Riley Example', text: 'Robin' }], 'Robin, quiet.', 'Robin')).toBeUndefined();
@@ -224,7 +271,27 @@ describe('who spoke', () => {
     ['the name, on two tiles', { tiles: ['Avery Example', 'Avery Example'] }, 'unsure'],
     ['the name, in a meeting somebody else invited it to', { sent: false }, 'unsure'],
     ['the name, when the operator said they stay away', { away: true }, 'other'],
-    ['no names set', { names: [] }, 'other'],
+    // Nobody can say that it is not them (PANT-4524).
+    ['no names set', { names: [] }, 'unsure'],
+    [
+      'a company behind the name',
+      { label: 'Avery Example (Example Studio)', tiles: ['Avery Example (Example Studio)'] },
+      'likely',
+    ],
+    ['a dash behind the name', { label: 'Avery Example - Studio', tiles: ['Avery Example - Studio'] }, 'likely'],
+    ['a bar behind the name', { label: 'Avery Example | Studio', tiles: ['Avery Example | Studio'] }, 'likely'],
+    ['the same with and without it', { tiles: ['Avery Example', 'Avery Example (Phone)'] }, 'unsure'],
+    ['the first name only', { names: ['Avery Example'], label: 'Avery', tiles: ['Avery'] }, 'unsure'],
+    ['an initial', { label: 'Avery E.', tiles: ['Avery E.'] }, 'unsure'],
+    ['the other way round', { label: 'Example, Avery', tiles: ['Example, Avery'] }, 'unsure'],
+    ['only a first name is known', { names: ['Avery'], label: 'Avery Example' }, 'unsure'],
+    ['another person of that first name', { label: 'Avery Jones', tiles: ['Avery Jones'] }, 'other'],
+    ['another person of that family name', { label: 'Riley Example', tiles: ['Riley Example'] }, 'other'],
+    [
+      'the whole name with more in it',
+      { label: 'Avery-Example Jones', tiles: ['Avery-Example Jones', 'Avery Example'] },
+      'unsure',
+    ],
     ['a name that only begins like one', { label: 'Avery Exampleton', tiles: ['Avery Exampleton'] }, 'other'],
     ['a host mark, where a way in gives one', { label: 'Riley Example', hosts: ['Riley Example'] }, 'host'],
   ])('%s', (_what, change, role) => {

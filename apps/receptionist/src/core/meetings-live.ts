@@ -29,7 +29,12 @@ import { levelSearchFor } from '../knowledge/public-knowledge.js';
 import { MEETING_ACTION, newOpaqueId, writeAudit } from '../log/audit.js';
 import { admission, bookedGuest, bookedRoom, type GuestDecision } from '../meetings/admission.js';
 import { companyFromAddress, type MeetingAbout, speakableTitle } from '../meetings/behaviour/about.js';
-import { createMeetingBehaviour, type MeetingBehaviour, type ToldInRoom } from '../meetings/behaviour/behaviour.js';
+import {
+  createMeetingBehaviour,
+  lastsAsLong,
+  type MeetingBehaviour,
+  type ToldInRoom,
+} from '../meetings/behaviour/behaviour.js';
 import { createOperatorVoice, isOperator, QUIET_NOW_MS } from '../meetings/behaviour/commands.js';
 import { meetingLanguages } from '../meetings/behaviour/languages.js';
 import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
@@ -1077,7 +1082,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     /** The meeting's own choice before the operator had it only take notes, in the room. */
     let beforeNotes: StanceChoice | undefined;
-    const toldInRoom = ({ command, role }: ToldInRoom) => {
+    const toldInRoom = ({ command, role, operatorLeft }: ToldInRoom) => {
       orders += 1;
       const at = clock.now();
       const owner = { meetingId: id };
@@ -1095,7 +1100,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         const quiet = behaviour.quiet();
         const lifted = role === 'confirmed' || role === 'likely' ? role : undefined;
         unwritten.push(async (tx) => {
+          // The page may have said something this meeting has not read yet: a voice never shortens that, nor lifts it.
+          const { quiet: stored } = await runQuiet(tx, id, at);
+          const pageHolds = stored?.by === 'page' && role !== 'confirmed';
+          if (pageHolds && (quiet === undefined || lastsAsLong(stored, quiet))) return;
           await storeQuiet(tx, who, quiet, 'voice', at, lifted);
+          if (operatorLeft) return;
           if (command !== 'speak_again' || beforeNotes === undefined) return;
           const { stance } = beforeNotes;
           beforeNotes = undefined;
@@ -1107,7 +1117,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       if (command === 'only_notes' || behaviour.quiet()?.kind === 'rest') onlyListens();
       void write();
       // The operator told it themselves; from anybody else they hear it, once, where it runs the meeting for them.
-      if (isOperator(role) || pauseTold || !ranIt()) return;
+      if (operatorLeft || isOperator(role) || pauseTold || !ranIt()) return;
       pauseTold = true;
       void deps
         .notify?.(slug, quietText(invitation?.title && oneLine(invitation.title), deps.coverLink?.(slug, id)))
@@ -1721,7 +1731,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         .then(async () => ({ next: await chosenNow(), quiet: (await runQuiet(store, id, clock.now())).quiet }))
         .then(({ next, quiet }) => {
           // Told something in the room meanwhile, or that is not written yet: this reading is older than that.
-          if (from !== orders || unwritten.length > 0 || behaviour.deciding()) return;
+          if (from !== orders || unwritten.length > 0) return;
           if (JSON.stringify(quiet) !== JSON.stringify(behaviour.quiet())) {
             behaviour.setQuiet(quiet);
             if (quiet?.kind === 'rest') onlyListens();
