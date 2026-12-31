@@ -32,9 +32,11 @@ export interface LiveEventsRead {
   stoppedBefore?: boolean;
 }
 
-/** One receptionist's live calls. */
+/** One receptionist's live calls. A mail that is only read opens a session too, but nobody is on it: no live call. */
 export interface LiveCallsAccess {
   list(): LiveCallInfo[];
+  /** Also the sessions that only keep messages Cardea read and answers to nobody. */
+  all(): LiveCallInfo[];
   /** The session's journal events with `seq > afterSeq`; undefined when the journal has no such session. */
   read(sessionId: string, afterSeq: number): LiveEventsRead | undefined;
   /** Resolves when the session has an event with `seq > afterSeq`, or after `ms`. */
@@ -61,6 +63,8 @@ interface SessionState {
   controls: (typeof SESSION_CONTROLS)[number][];
   caller: UntrustedText | null;
   elevated: boolean;
+  /** Its messages are only read (`channel.note` `observed`), until something is heard that is not, or answered. */
+  observed: boolean;
   ended: boolean;
 }
 
@@ -93,6 +97,7 @@ export function createLiveCalls(deps: {
         controls: [],
         caller: null,
         elevated: false,
+        observed: false,
         ended: false,
       };
       states.set(event.sessionId, state);
@@ -104,6 +109,14 @@ export function createLiveCalls(deps: {
           state.controls = [...event.data.controls];
           state.recordingMode = event.data.recording ?? null;
           state.caller = event.untrusted?.caller ?? null;
+          break;
+        case 'channel.note':
+          if (event.data.note === 'observed') state.observed = true;
+          break;
+        // The note comes after what was heard. Until then, or without one, it is being answered: no restart cuts it.
+        case 'turn.heard':
+        case 'reply.spoken':
+          state.observed = false;
           break;
         case 'takeover.state':
           state.takeover = event.data.mode;
@@ -141,6 +154,11 @@ export function createLiveCalls(deps: {
 
   const access = (scopeId: string): LiveCallsAccess => ({
     list() {
+      return access(scopeId)
+        .all()
+        .filter((call) => states.get(call.sessionId)?.observed !== true);
+    },
+    all() {
       prune();
       return journal.liveSessions(scopeId).map((s) => {
         const state = states.get(s.sessionId);
