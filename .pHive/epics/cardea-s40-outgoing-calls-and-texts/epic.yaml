@@ -40,6 +40,7 @@ stories:
   complexity: medium
   depends_on: ["s40-texts-in", "s40-locks"]
 - id: s40-personal-texts
+  status: parked # comes with the mobile app
   ticket: PANT-4913
   title: "A personal text to a contact: the assistant writes it, you send it from your own phone"
   complexity: medium

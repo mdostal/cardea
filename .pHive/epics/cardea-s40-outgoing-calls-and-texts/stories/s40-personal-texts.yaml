@@ -1,7 +1,7 @@
 id: s40-personal-texts
 epic: cardea-s40-outgoing-calls-and-texts
 title: "A personal text to a contact: the assistant writes it, you send it from your own phone"
-status: pending
+status: parked # comes with the mobile app; not part of the texting plan
 ticket: PANT-4913
 complexity: medium
 methodology: bdd
