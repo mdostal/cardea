@@ -110,7 +110,7 @@ const TERMS_WORDS = new Set(
     'a an the that this it s is are be one each every any all only just simply simple plain either both ' +
     'we do will would ll d can could pay pays paid get you they who us our ' +
     'bring brings send sends refer refers introduce introduces make makes come comes give gives ' +
-    'new client clients customer customers company companies business lead leads work job jobs project projects deal ' +
+    'new partner partners someone somebody anyone standard usual client clients customer customers company companies business lead leads work job jobs project projects deal ' +
     'introduction introductions intro intros referral referrals finder finders fee fees ' +
     'ready sign signs signed start starts value amount between from through depending whether how close re'
   ).split(' '),
@@ -119,7 +119,7 @@ const TERMS_WORDS = new Set(
 const OUR_PART = /\bwe (?!(?:(?:do|will|would|ll|d|can|could|also|only|just) )*pay\b|(?:get|are) paid\b)/;
 const TO_THEM = /\b(?:to|for|from|through) you\b|\b(?:from|through) us\b|\bour\b/;
 const THEY_BRING =
-  /\b(?:you|they|who|that|client|customer|company) (?:also )?(?:bring|send|refer|introduce|make|come|give)s?\b/;
+  /\b(?:you|they|who|that|client|customer|company|partner|partners|someone|somebody|anyone) (?:also )?(?:bring|send|refer|introduce|make|come|give)s?\b/;
 /** The one thing we pay, and the client's own payment. Any other "pay" in the sentence promises something more. */
 const FEE_PAID =
   /\bwe (?:(?:do|will|would|ll|d|can|could|also|only|just) )*pay (?:(?:you|them|a|an|the|that|this|one|simple|plain|per ?cent) )*(?:referral|finders?|finder s|introduction)(?: fees?\b|$)|\b(?:client|customer|company) pays\b(?! (?:you|us)\b)/g;

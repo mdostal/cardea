@@ -144,6 +144,8 @@ describe('a fee the operator itself offers', () => {
     'We pay a referral fee of 10 to 20 percent for new clients.',
     'We pay a referral fee of 10 to 20 percent once the client pays.',
     'We pay you a 10 percent referral fee.',
+    'When a partner brings us work, we pay a referral fee of ten to twenty percent.',
+    'We pay a referral fee of 10 to 20 percent when someone brings us a client: 10 percent for an introduction, and 20 percent for a client ready to sign.',
   ])('may be stated: %s', (line) => {
     expect(agreesToTerms(line)).toBe(true);
     expect(agreesToTerms(line, { offeredFee })).toBe(false);
