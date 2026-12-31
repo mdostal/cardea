@@ -15,11 +15,13 @@ import {
   compose,
   draft,
   id,
+  isReceived,
   type Mail,
   MailRequestError,
   type Message,
   message,
   outline,
+  passesBy,
   preview,
 } from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
@@ -152,8 +154,8 @@ export function gmailApi(
       return { refs, checkpoint };
     },
     /**
-     * A thread too long for one answer is read without its texts, and its newest mail in full: who wrote what is known
-     * from the headers, and only the newest is read.
+     * A thread too long for one answer is read without its texts, and its newest mail in full, as is the newest that
+     * somebody may wait for: who wrote what is known from the headers.
      */
     async thread(threadId: string): Promise<Message[]> {
       const path = 'threads/' + id.parse(threadId);
@@ -168,7 +170,12 @@ export function gmailApi(
       const newest = await request('messages/' + last.id, message, { format: 'full' });
       // Deleted between the two requests: an empty answer would pass over what is still in the thread.
       if (newest === undefined) throw new MailRequestError('status 404', true);
-      return [...all.slice(0, -1), newest];
+      const asks = all.findLast((m) => !m.labelIds.includes('DRAFT') && !passesBy(m, '', s));
+      const asked =
+        asks === undefined || asks === last || !isReceived(asks)
+          ? undefined
+          : await request('messages/' + asks.id, message, { format: 'full' });
+      return [...all.slice(0, -1).map((m) => (m.id === asked?.id ? asked : m)), newest];
     },
     /**
      * The newest mails between this mailbox and one address, in any thread and also those sent by hand: when, which

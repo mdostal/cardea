@@ -35,6 +35,7 @@ import {
   header,
   headersOnly,
   inspect,
+  isOurs,
   isReceived,
   type Mail,
   MailRequestError,
@@ -42,6 +43,7 @@ import {
   metadata,
   nameless,
   outgoing,
+  passesBy,
   readMail,
   senderOf,
 } from './mail.js';
@@ -248,8 +250,6 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   const vetting = new Map<string, { vetted: VettedMail; routed: boolean; recorded: boolean }>();
   const mismatches = new Set<string>();
   const announcing = new Set<Promise<void>>();
-  /** Mails whose sender cannot be read, until the operator is told. */
-  const unread = new Set<string>();
   /** Since when, and how often, the server did not give a thread, by its id, or take an answer, by its mail. */
   const misses = new Map<string, { since: number; tries: number }>();
   /** The last thread the server gave: when several fail, it shows whether the server still answers. */
@@ -433,7 +433,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       // A reply is found by its In-Reply-To; a dispatch's new thread (PANT-2939) by one more sent message.
       const sent =
         item.outbound === undefined
-          ? sentMessages.find((m) => header(m.payload, 'in-reply-to') === item.parent)
+          ? sentMessages.find((m) => isOurs(m) && header(m.payload, 'in-reply-to') === item.parent)
           : sentMessages.length > item.outbound
             ? sentMessages.at(-1)
             : undefined;
@@ -566,18 +566,11 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       if (parent && (await storage.get(draftedKey(parent)))) ours.add(parent);
     }
     const seen = inspect(messages, address, s, (parent) => ours.has(parent));
-    if (!seen) {
-      const last = nameless(messages, s.label);
-      if (last !== undefined) unread.add(last.id);
-      return;
-    }
+    if (!seen) return;
     const handed = seen.operatorSent ? await threads.dispatchedAt?.(thread) : undefined;
     const mismatch =
       handed !== undefined &&
-      messages.some(
-        (m) =>
-          m.labelIds.includes('SENT') && Number(m.internalDate) > handed && !ours.has(header(m.payload, 'in-reply-to')),
-      );
+      messages.some((m) => isOurs(m) && Number(m.internalDate) > handed && !ours.has(header(m.payload, 'in-reply-to')));
     const older = await olderUnread(messages, seen.mail.ref);
     const hidden = (await hiddenIn(messages, seen.mail.ref)) ?? (older.length > OLDER_READ ? 'long' : undefined);
     return { ...seen, mismatch, hidden, older: older.slice(0, OLDER_READ) };
@@ -586,7 +579,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   /** The earlier mails of the thread that can be read and were not yet, oldest first. */
   async function olderUnread(messages: Messages, now: string) {
     const older: { mail: Mail; answered: boolean }[] = [];
-    const lastSent = messages.findLastIndex((m) => m.labelIds.includes('SENT'));
+    const lastSent = messages.findLastIndex(isOurs);
     for (const [n, m] of messages.entries()) {
       if (m.id === now || !isReceived(m) || headersOnly(m) || m.labelIds.includes('SPAM')) continue;
       if ((await isSeen(m.id)) || (await isLeftOut(m.id))) continue;
@@ -603,7 +596,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   async function hiddenIn(messages: Messages, now?: string): Promise<'unread' | 'long' | undefined> {
     let long = false;
     for (const m of messages) {
-      if (m.id === now || !isReceived(m) || (await isSeen(m.id))) continue;
+      if (m.id === now || !isReceived(m)) continue;
+      // Never handed over, also where an older version noted it as seen.
+      if (nameless(m) && readMail(m, address, s) === 'unread') return 'unread';
+      if (await isSeen(m.id)) continue;
       const outlined = headersOnly(m) && !api.namespace;
       if ((await isLeftOut(m.id)) || (!outlined && (headersOnly(m) || readMail(m, address, s) === 'unread')))
         return 'unread';
@@ -621,13 +617,20 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (messages.some((m) => m.labelIds.includes('TRASH'))) return [];
     const found: Messages = [];
     for (const m of messages) {
-      if (!refs.has(m.id) || !isReceived(m) || m.labelIds.includes('SPAM') || (headersOnly(m) && !api.namespace))
-        continue;
-      // One whose sender cannot be read has a notice of its own.
-      if (nameless([m], s.label) !== undefined || readMail(m, address, s) !== 'unread') continue;
+      if (!refs.has(m.id) || !isReceived(m) || m.labelIds.includes('SPAM')) continue;
+      if ((headersOnly(m) && !api.namespace && !nameless(m)) || readMail(m, address, s) !== 'unread') continue;
       if (!(await isSeen(m.id)) && !(await isLeftOut(m.id))) found.push(m);
     }
     return found;
+  }
+  /** A new mail that somebody may wait for, of a thread too long to read: only its headers are known. */
+  async function outlined(messages: Messages, refs: ReadonlyMap<string, string>): Promise<boolean> {
+    if (api.namespace || messages.some((m) => m.labelIds.includes('TRASH'))) return false;
+    for (const m of messages.slice(messages.findLastIndex(isOurs) + 1)) {
+      if (!refs.has(m.id) || !isReceived(m) || m.labelIds.includes('SPAM') || !headersOnly(m)) continue;
+      if (readMail(m, address, s) !== 'passed' && !(await isSeen(m.id))) return true;
+    }
+    return false;
   }
   type Look = NonNullable<Awaited<ReturnType<typeof look>>>;
   /** Somebody else wrote in the thread too: their words are kept apart, so the one answered never gets them. */
@@ -903,7 +906,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         throw new Error('This draft needs operator approval');
     }
     if (exact) {
-      const latest = history.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
+      const latest = history.findLast((m) => !m.labelIds.includes('DRAFT') && !passesBy(m, address, s));
       const sameTo = [...recipients].sort().join('\n') === [...exact.to].sort().join('\n');
       const subject = header(message.payload, 'subject');
       if (text !== exact.text || !sameTo || subject !== (exact.subject ?? '') || attachmentsOf(message.payload) > 0)
@@ -938,23 +941,16 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     return { text };
   }
 
-  /** The last mail is one whose sender cannot be read, and the operator has not been told of it. */
-  async function unreadable(messages: Awaited<ReturnType<MailApi['thread']>>): Promise<boolean> {
-    const last = nameless(messages, s.label);
-    return last !== undefined && !(await storage.get(`${prefix}seen/${last.id}`));
-  }
-
   /**
    * What says that they wrote something in the thread that Cardea has not read: nothing goes on top of it. `parent`: the
    * mail that is answered; without it what counts is what came after our last mail.
    */
   async function unreadIn(messages: Messages, parent: string): Promise<string | undefined> {
-    if (await unreadable(messages)) return UNREAD_IN;
     const hidden = await hiddenWhy(messages);
     if (hidden !== undefined) return hidden;
     const talk = messages.filter((m) => !m.labelIds.includes('DRAFT'));
     const answered = parent === '' ? -1 : talk.findIndex((m) => header(m.payload, 'message-id') === parent);
-    const from = answered >= 0 ? answered : talk.findLastIndex((m) => m.labelIds.includes('SENT'));
+    const from = answered >= 0 ? answered : talk.findLastIndex(isOurs);
     let unreadMail: string | undefined;
     for (const m of talk.slice(from + 1)) {
       if (!isReceived(m) || m.labelIds.some((l) => l === 'SPAM' || l === 'TRASH')) continue;
@@ -1059,7 +1055,8 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     }
     const changed = (await stored('writing', NO_WRITING))[held]?.changed;
     if (mail.parent === '' && !start) throw new Error('This connection only drafts replies');
-    // The poll reads an IMAP mailbox over this connection: what it read is on the record.
+    // The poll reads an IMAP mailbox over this connection: what it read is on the record, and what it could not is noted.
+    if (api.namespace && (await storage.get(hiddenKey(thread)))) throw new StoppedError(`Not written: ${HIDDEN_IN}`);
     const before = thread === '' || api.namespace ? [] : await api.thread(thread);
     const unreadMail = await unreadIn(before, mail.parent);
     if (unreadMail !== undefined) throw new StoppedError(`Not written: ${unreadMail}`);
@@ -1232,24 +1229,20 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         continue;
       }
       const seen = await look(thread, messages);
-      for (const ref of unread) {
-        unread.delete(ref);
-        const key = `${prefix}seen/${ref}`;
-        if (!refs.has(ref) || (await storage.get(key))) continue;
-        await tellUnreadable('A mail came in whose sender Cardea cannot read, or cannot write to.');
-        await storage.set(key, '1');
-      }
       const blank = await unopened(messages, refs);
       if (!seen || !refs.has(seen.mail.ref) || (await isSeen(seen.mail.ref))) {
-        const owner = blank.length > 0 ? await threads.get(thread) : undefined;
-        await leaveBlank(blank, owner !== 'operator' && owner !== 'other_tool');
+        const far = await outlined(messages, refs);
+        const owner = blank.length > 0 || far ? await threads.get(thread) : undefined;
+        const theirs = owner === 'operator' || owner === 'other_tool';
+        if (far && !theirs) await tellNotAnswered(thread, 'long');
+        await leaveBlank(blank, !theirs);
         continue;
       }
       const { mail } = seen;
       let why = await observeWhy(thread, seen);
       const theirs = why === 'operator' || why === 'other_tool';
       if (why === 'unread_mail') await tellNotAnswered(thread, seen.hidden ?? 'unread');
-      if (why === 'several_wrote') await tellNotAnswered(thread, 'several');
+      if (why === 'several_wrote') await tellNotAnswered(thread, 'several', mail.ref);
       await leaveBlank(blank, why !== 'unread_mail' && !theirs);
       if (seen.mismatch) mismatches.add(mail.ref);
       if (why === undefined && (await ctx.stayOut(mail.sender, thread))) continue;
@@ -1364,24 +1357,40 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     }
   }
 
-  /** The operator hears once of each thread Cardea would answer in, were it not for the other mails in it. */
-  async function tellNotAnswered(thread: string, what: keyof typeof NOT_ANSWERED): Promise<void> {
+  /**
+   * The operator hears once of each thread Cardea would answer in, were it not for the other mails in it. `now`: the
+   * newest of several, because a thread is answered in again after them, and it can happen once more.
+   */
+  async function tellNotAnswered(thread: string, what: keyof typeof NOT_ANSWERED, now = '1'): Promise<void> {
     const told = `${prefix}${what === 'several' ? 'several' : 'hidden'}/${thread}`;
-    if (await storage.get(told)) return;
+    if ((await storage.get(told)) === now) return;
     const then = what === 'several' ? 'does not answer them' : 'writes nothing in that thread';
     await ctx.tell?.(
       `${NOT_ANSWERED[what]}, so Cardea ${then}. Look at your newest mails and answer it there yourself.`,
     );
-    await storage.set(told, '1');
+    await storage.set(told, now);
   }
+  /** Notes that a thread has a mail nobody read. */
+  const hiddenKey = (thread: string) => `${prefix}hidden-in/${thread}`;
 
   /** Mails that came and that Cardea cannot read are noted, so nothing is written on top of them, and told. */
   async function leaveBlank(mails: Messages, tell: boolean): Promise<void> {
     if (mails.length === 0) return;
-    const why = mails.some(headersOnly) ? 'size_cap' : 'no_text';
-    ctx.onError(new Error(`A mail could not be read and was left out (${why})`));
-    if (tell) await tellUnreadable('A mail came in that Cardea cannot read.');
-    for (const { id } of mails) await storage.set(`${prefix}left-out/${id}`, '1');
+    const textless = mails.filter((m) => !nameless(m));
+    if (textless.length > 0) {
+      const why = textless.some(headersOnly) ? 'size_cap' : 'no_text';
+      ctx.onError(new Error(`A mail could not be read and was left out (${why})`));
+    }
+    if (tell)
+      await tellUnreadable(
+        textless.length > 0
+          ? 'A mail came in that Cardea cannot read.'
+          : 'A mail came in whose sender Cardea cannot read, or cannot write to.',
+      );
+    for (const { id, threadId } of mails) {
+      await storage.set(hiddenKey(threadId), '1');
+      await storage.set(`${prefix}left-out/${id}`, '1');
+    }
   }
 
   /** The operator hears of mail that cannot be read, once a day at most. */

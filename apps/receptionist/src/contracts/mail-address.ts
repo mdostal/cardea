@@ -48,6 +48,9 @@ function closes(text: string, at: number): number {
   return -1;
 }
 
+/** Words before a colon that are longer than this are the name of a group. */
+const PHRASE_READ = 200;
+
 /** An encoded word (RFC 2047) as text; as it stands when it is none. */
 const decoded = (text: string) =>
   text.replace(/=\?([\w-]+)(?:\*[\w-]+)?\?([bq])\?([^?\s]*)\?=(?:\s+(?==\?))?/gi, (whole, charset, kind, data) => {
@@ -80,6 +83,8 @@ export function readAddresses(header: string): AddressList {
   let phrase = '';
   let angle: string | undefined;
   let quoted = false;
+  /** The phrase holds an @: noted as it comes, because looking for it at every colon takes too long. */
+  let at = false;
   const finish = (last: boolean) => {
     const words = phrase.replace(/\s+/g, ' ').trim();
     const given = angle ?? (words.includes('@') ? words : undefined);
@@ -97,6 +102,7 @@ export function readAddresses(header: string): AddressList {
     phrase = '';
     angle = undefined;
     quoted = false;
+    at = false;
   };
   const open = { '"': true, '(': true };
   for (let i = 0; i < header.length; i++) {
@@ -125,10 +131,13 @@ export function readAddresses(header: string): AddressList {
       i = end;
     } else if (c === ',' || c === ';') finish(c === ';');
     // The name of a group: its members follow.
-    else if (c === ':' && !phrase.includes('@') && !/mailto$/i.test(phrase.trim())) {
+    else if (c === ':' && !at && !(phrase.length <= PHRASE_READ && /mailto$/i.test(phrase.trim()))) {
       phrase = '';
       loose = '';
-    } else phrase += c;
+    } else {
+      phrase += c;
+      at ||= c === '@';
+    }
   }
   finish(true);
   const shown = name === undefined ? '' : decoded(name.replaceAll('＠', '@')).trim();

@@ -21,8 +21,13 @@ afterEach(async () => {
 /** A mailbox of three threads, of which `answer` may spoil some; by default Cardea only reads in it. */
 async function mailbox(
   answer: Answer,
-  { mode = 'observe_only', messages = [mail('thread1', 'm1'), mail('thread2', 'm2'), mail('thread3', 'm3')] } = {} as {
+  {
+    mode = 'observe_only',
+    messages = [mail('thread1', 'm1'), mail('thread2', 'm2'), mail('thread3', 'm3')],
+    settings = {},
+  } = {} as {
     mode?: Autonomy;
+    settings?: { exclude?: string };
     messages?: Message[];
   },
 ) {
@@ -41,7 +46,7 @@ async function mailbox(
         return thread.length > 0 ? Response.json({ messages: thread }) : real(input, init);
       };
     },
-    {},
+    settings,
     undefined,
     {
       audience: mode === 'observe_only' ? 'operator_only' : 'guests',
@@ -547,4 +552,136 @@ describe('when the first threads of a mailbox never answer', () => {
     expect(r.key('/cursor')).toEqual([]);
     expect(r.fake.queries.length).toBeGreaterThan(before);
   });
+});
+
+const automated = (one: Message, value = 'auto-replied'): Message => {
+  one.payload.headers?.push({ name: 'Auto-Submitted', value });
+  return one;
+};
+const NO_NAME = 'Alex <guest@example.com';
+
+describe('a question that is not the last mail of its thread', () => {
+  const question = () => mail('thread1', 'm1', 'A question');
+  it.each<[string, Message]>([
+    ['an automated answer', automated(mail('thread1', 'm2', 'Out of office'))],
+    ['a mail of an excluded sender', from(mail('thread1', 'm2', 'Notice'), 'robot@example.net')],
+    [
+      'our own out-of-office',
+      automated({ ...from(mail('thread1', 'm2', 'Away'), 'operator@example.com'), labelIds: ['SENT'] }),
+    ],
+  ])('is heard and answered when %s came after it', async (_, last) => {
+    const r = await mailbox(() => undefined, {
+      mode: 'draft_only',
+      messages: [question(), last],
+      settings: { exclude: 'robot@example.net' },
+    });
+    expect(heardTexts(r)).toEqual(['A question']);
+    expect(r.fake.drafts).toHaveLength(1);
+    expect(r.fake.drafts[0]?.raw).toContain('In-Reply-To: <m1@example.com>');
+    await r.advance();
+    expect(r.model.requests).toHaveLength(1);
+    expect(r.told).toEqual([]);
+  });
+
+  it('is left alone when we answered it ourselves', async () => {
+    const answer = { ...from(mail('thread1', 'm2', 'Yes'), 'operator@example.com'), labelIds: ['SENT'] };
+    const messages = [question(), answer, automated(mail('thread1', 'm3', 'Out of office'))];
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages });
+    expect(heardTexts(r)).toEqual([]);
+    expect(r.fake.drafts).toEqual([]);
+  });
+
+  it('is heard in a thread too long for one answer', async () => {
+    const mails = [question(), automated(mail('thread1', 'm2', 'Out of office'))];
+    const r = await mailbox(long('thread1', mails), { mode: 'draft_only', messages: mails });
+    expect(heardTexts(r)).toEqual(['A question']);
+    expect(r.fake.drafts).toHaveLength(1);
+  });
+
+  it('is heard, not answered, and told when a mail came after it that cannot be read', async () => {
+    const messages = [question(), html('thread1', 'm2', '<img>')];
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages });
+    expect(heardTexts(r)).toEqual(['A question']);
+    expect(r.notes()).toEqual(['unread_mail']);
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.told).toEqual([expect.stringMatching(/could not read.*answer it there yourself/)]);
+    await r.advance();
+    expect(r.told).toHaveLength(1);
+  });
+
+  it('is told when only its headers are known', async () => {
+    const mails = [question(), html('thread1', 'm2', '<img>')];
+    const r = await mailbox(long('thread1', mails), { mode: 'draft_only', messages: mails });
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.told).toContainEqual(expect.stringContaining('too long to read in full'));
+    await r.advance();
+    expect(r.told.filter((one) => one.includes('too long'))).toHaveLength(1);
+  });
+});
+
+describe('a mail whose sender cannot be read', () => {
+  const odd = () => from(mail('thread1', 'm1', 'I withdraw'), NO_NAME);
+  it.each([[true], [false]])('keeps its thread without a draft (both at one look: %s)', async (together) => {
+    const next = mail('thread1', 'm2', 'And one more thing');
+    const r = await mailbox(() => undefined, { mode: 'draft_only', messages: together ? [odd(), next] : [odd()] });
+    if (!together) {
+      expect(r.told).toEqual([expect.stringContaining('whose sender Cardea cannot read')]);
+      r.fake.messages.push(next);
+    }
+    await r.looks(2);
+    expect(r.model.requests).toEqual([]);
+    expect(r.fake.drafts).toEqual([]);
+    expect(r.notes()).toEqual(['unread_mail']);
+    expect(r.told.at(-1)).toMatch(/earlier mail that Cardea could not read/);
+    expect(r.told).toHaveLength(together ? 1 : 2);
+  });
+
+  it('stops a yes to a draft that waits, also after the operator was told of it', async () => {
+    const r = await mailbox(() => undefined, { mode: 'approve_before_send', messages: [mail('thread1', 'm0')] });
+    r.fake.onSearch = async () => Response.json({});
+    const held = (await r.replies())[0]?.id ?? '';
+    r.fake.messages.push(odd());
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/could not read/);
+    await r.advance();
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/could not read/);
+    r.fake.messages.push(mail('thread1', 'm2', 'And one more thing'));
+    await r.advance();
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/could not read/);
+    // An older version noted it as if it had been read.
+    const [note = ''] = r.key('/left-out/m1');
+    r.kv.delete(note);
+    r.kv.set(note.replace('/left-out/', '/seen/'), '1');
+    await expect(r.channel.sendHeld(held)).rejects.toThrow(/could not read/);
+    expect(r.fake.sent).toEqual([]);
+  });
+});
+
+it('tells again when several people write in a thread once more, and once each time', async () => {
+  const pair = (n: number) => [
+    from(mail('thread1', `a${n}`, 'One'), 'other@example.net'),
+    mail('thread1', `b${n}`, 'Two'),
+  ];
+  const r = await mailbox(() => undefined, { mode: 'draft_only', messages: pair(1) });
+  await r.advance();
+  expect(r.told).toHaveLength(1);
+  r.fake.messages.push(mail('thread1', 'm5', 'Alone'));
+  await r.advance();
+  expect(r.fake.drafts).toHaveLength(1);
+  expect(r.told).toHaveLength(1);
+  // That answer is out of the way.
+  r.fake.exists = false;
+  await r.advance();
+  r.fake.messages.push(...pair(2));
+  await r.looks(2);
+  expect(r.fake.drafts).toHaveLength(1);
+  expect(r.told).toEqual(Array(2).fill(expect.stringContaining('Several people')));
+});
+
+it('takes a yes given to the exact text when only an automated answer came after the question', async () => {
+  const messages = [mail('thread1', 'm1'), automated(mail('thread1', 'm2', 'Out of office'))];
+  const r = await mailbox(() => undefined, { mode: 'approve_before_send', messages });
+  r.fake.onSearch = async () => Response.json({});
+  const held = (await r.replies())[0]?.id ?? '';
+  await r.channel.sendApproved(held, await r.channel.heldDraft(held));
+  expect(r.fake.sent).toHaveLength(1);
 });

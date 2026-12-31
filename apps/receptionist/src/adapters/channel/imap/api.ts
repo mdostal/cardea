@@ -3,7 +3,16 @@ import type { FetchMessageObject, ImapFlow, MessageStructureObject, SearchObject
 import PostalMime from 'postal-mime';
 import { handOver } from '../../../outgoing/permit.js';
 import type { MailApi } from '../gmail/channel.js';
-import { draft, firstMessageId, header, type Message, wordsOfHtml } from '../gmail/mail.js';
+import {
+  draft,
+  firstMessageId,
+  header,
+  isOurs,
+  type Message,
+  partOfHtml,
+  wordsOfHtml,
+  written,
+} from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
 import { hash, mailSearch, rootOf, sentId } from './search.js';
 
@@ -27,6 +36,10 @@ function textsIn(node: MessageStructureObject): MessageStructureObject[] {
 const parse = (source: Buffer) => PostalMime.parse(source, { forceRfc822Attachments: true });
 type Parsed = Awaited<ReturnType<typeof parse>>;
 const wordsIn = ({ text, html }: Parsed) => (text?.trim() ? text : wordsOfHtml(html ?? ''));
+/** Several texts in one, of which a quote may end the first or a picture be the one that counts: read part by part. */
+const inParts = ({ headers, html }: Parsed, text: string) =>
+  /^multipart\/(?!alternative)/i.test(headers.find(({ key }) => key === 'content-type')?.value.trim() ?? '') &&
+  (/<img\b/i.test(html ?? '') || written(text).length < text.replaceAll('\r', '').trim().length);
 /** The headers of a mail that cannot be parsed as a whole; without any, nobody can say whose it is. */
 async function headersIn(source: Buffer | undefined): Promise<Parsed | undefined> {
   const end = source?.indexOf('\r\n\r\n') ?? -1;
@@ -63,7 +76,11 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     if (row.source && row.source.length <= maxBytes) {
       parsed = await parse(row.source).catch(() => undefined);
       text = parsed && wordsIn(parsed);
-    } else text = await textOfLarge(n);
+      if (parsed && text && inParts(parsed, text)) {
+        const parts = await textOfParts(n);
+        text = parts === undefined ? '' : parts || text;
+      }
+    } else text = await textOfParts(n);
     parsed ??= await headersIn(row.source);
     const headers = (parsed?.headers ?? []).map(({ key, value }) => ({
       name: key,
@@ -82,8 +99,8 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       internalDate: dateOf(row),
     };
   }
-  /** The texts of a mail that is too large as a whole, without its attachments; undefined when that cannot be told. */
-  async function textOfLarge(n: number): Promise<string | undefined> {
+  /** The texts of a mail one by one, without its attachments; undefined when one of them cannot be read. */
+  async function textOfParts(n: number): Promise<string | undefined> {
     const row = await client.fetchOne(n, { bodyStructure: true }, uid);
     const texts = row && row.bodyStructure ? textsIn(row.bodyStructure) : [];
     const size = texts.reduce((sum, text) => sum + (text.size ?? Number.POSITIVE_INFINITY), 0);
@@ -100,9 +117,11 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       const gap = head.toString('latin1').endsWith('\r\n\r\n') ? '' : '\r\n';
       const one = await parse(Buffer.concat([head, Buffer.from(gap), body])).catch(() => undefined);
       if (one === undefined) return;
-      words.push(wordsIn(one));
+      const said = one.text?.trim() ? written(one.text) : partOfHtml(one.html ?? '');
+      if (said === undefined) return;
+      words.push(said);
     }
-    return words.join('\n');
+    return words.filter(Boolean).join('\n');
   }
   const dateOf = ({ internalDate }: FetchMessageObject) =>
     internalDate ? String(new Date(internalDate).getTime()) : undefined;
@@ -112,7 +131,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
     if (flags?.has('$Junk')) labels.push('SPAM');
     return labels;
   }
-  async function related(folder: string, root: string, parent: string) {
+  async function related(folder: string, root: string, parent = root) {
     const box = await select(folder);
     const ids = await search({
       deleted: false,
@@ -123,7 +142,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       ids,
       {
         // Whose a mail of the inbox is shows its headers; ours and drafts are only matched.
-        headers: folder === s.label ? true : ['In-Reply-To', 'Message-ID', 'References'],
+        headers: folder === s.label ? true : ['In-Reply-To', 'Message-ID', 'References', 'Auto-Submitted'],
         internalDate: true,
         flags: true,
       },
@@ -197,14 +216,16 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
       if (String(box.uidValidity) !== validity) throw new Error('Mailbox changed');
       const m = await read(n);
       if (!m || m.threadId !== thread) return [];
-      const id = header(m.payload, 'message-id');
+      // One without an id of its own, as some machines write them, still belongs to the thread it names.
+      const id = firstMessageId(header(m.payload, 'message-id'));
       const root = rootOf(m.payload);
       // Nothing names this mail, so nothing belongs to it.
-      if (root === undefined || firstMessageId(id) === undefined) return [m];
+      if (root === undefined) return [m];
       const others = (await related(s.label, root, id)).filter((row) => row.id !== m.id);
       const sent = await related(s.sent, root, id);
       const drafts = await related(s.drafts, root, id);
-      if (sent.some((row) => header(row.payload, 'in-reply-to') === id)) return [...sent, ...drafts];
+      if (id !== undefined && sent.some((row) => isOurs(row) && header(row.payload, 'in-reply-to') === id))
+        return [...sent, ...drafts];
       // Those before it, as they came; the headers say which there are, and `whole` reads what nobody read yet.
       const before = [...others, ...sent].sort((a, b) => Number(a.internalDate ?? 0) - Number(b.internalDate ?? 0));
       return [...before, ...drafts, m];

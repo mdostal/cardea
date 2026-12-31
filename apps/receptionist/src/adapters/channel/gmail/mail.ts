@@ -80,8 +80,13 @@ export function header(p: Part, name: string) {
 }
 
 /** What a person wrote, without what they quote or sign with. */
-const QUOTED = /^(?:\s*>|On .+ wrote:\s*$|-{2,}\s*(?:Original Message|Forwarded message).*|--\s*$|Sent from my .*)/im;
-const written = (text: string) => text.replaceAll('\r', '').split(QUOTED, 1)[0]?.trim() ?? '';
+const QUOTED = /^(?:\s*>|On .+ wrote:\s*$|-{2,}\s*(?:Original Message|Forwarded message)|--\s*$|Sent from my )/i;
+/** Looked for line by line: over all lines at once the time grows with the square of the blank ones. */
+export function written(text: string): string {
+  const lines = text.replaceAll('\r', '').split('\n');
+  const end = lines.findIndex((line) => QUOTED.test(line));
+  return (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
+}
 
 /** An HTML text longer than this is not read: a mail is read as a whole or not at all. */
 const HTML_READ = 1024 * 1024;
@@ -101,21 +106,44 @@ export function wordsOfHtml(html: string): string {
   return /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(said) ? text : '';
 }
 
-// Only descend into MIME containers, never attached messages or attachment references.
-function firstText(p: Part, type: string, read: (text: string) => string): string {
-  if (p.filename || p.body?.attachmentId || /^attachment/i.test(header(p, 'content-disposition'))) return '';
-  if (p.mimeType.startsWith('multipart/')) {
-    for (const child of p.parts ?? []) {
-      const text = firstText(child, type, read);
-      if (text) return text;
-    }
-  }
-  if (p.mimeType !== type || !p.body?.data) return '';
-  return read(Buffer.from(p.body.data, 'base64url').toString('utf8'));
+/** The same for a part of a mail; undefined when it holds what Cardea cannot read: too much, or a picture and no word. */
+export function partOfHtml(html: string): string | undefined {
+  if (html.length > HTML_READ) return undefined;
+  return wordsOfHtml(html) || (/<img\b/i.test(html) ? undefined : '');
 }
 
-/** What a mail says: its plain text, or the words of its HTML when it has no other. */
-export const plain = (p: Part): string => firstText(p, 'text/plain', written) || firstText(p, 'text/html', wordsOfHtml);
+interface Words {
+  text: string;
+  html: boolean;
+}
+/**
+ * The texts a reader sees in a mail, in order; undefined when one of them cannot be read. Only descends into MIME
+ * containers, never into attached messages or attachments. Of alternatives the plain one, otherwise the last.
+ */
+function textsOf(p: Part): Words[] | undefined {
+  if (p.filename || /^attachment/i.test(header(p, 'content-disposition'))) return [];
+  if (p.mimeType.startsWith('multipart/')) {
+    const all = (p.parts ?? []).map(textsOf);
+    if (p.mimeType === 'multipart/alternative') {
+      const some = all.filter((texts) => texts === undefined || texts.length > 0);
+      return (
+        some.find((texts) => texts?.every((one) => !one.html)) ?? some.at(-1) ?? (some.length > 0 ? undefined : [])
+      );
+    }
+    return all.includes(undefined) ? undefined : all.flatMap((texts) => texts ?? []);
+  }
+  const html = p.mimeType === 'text/html';
+  if (!html && p.mimeType !== 'text/plain') return [];
+  // Gmail keeps a very long text elsewhere, like a file: it is there, and Cardea does not have it.
+  if (p.body?.attachmentId) return undefined;
+  const said = Buffer.from(p.body?.data ?? '', 'base64url').toString('utf8');
+  const text = html ? partOfHtml(said) : written(said);
+  if (text === undefined) return undefined;
+  return text ? [{ text, html }] : [];
+}
+
+/** What a mail says: all of its texts, or nothing when one of them cannot be read. */
+export const plain = (p: Part): string => (textsOf(p) ?? []).map(({ text }) => text).join('\n');
 
 /**
  * The address a message is from, lower case; empty when the From header cannot be read. With several authors it is the
@@ -128,13 +156,23 @@ export function senderOf(p: Part): string {
   return (sent !== undefined && addresses.includes(sent) ? sent : addresses[0]) ?? '';
 }
 
-/** A mail somebody wrote to this mailbox whose sender Cardea cannot read, or cannot write to: the operator has to look. */
-export function nameless(messages: readonly Message[], label: string): Message | undefined {
-  const last = messages.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
-  if (!last?.labelIds.includes(label) || messages.some((m) => m.labelIds.includes('TRASH'))) return undefined;
-  if (last.labelIds.some((l) => l === 'SPAM' || l === 'SENT')) return undefined;
-  if (!/^(no)?$/i.test(header(last.payload, 'auto-submitted'))) return undefined;
-  return writableAddress(senderOf(last.payload)) === undefined ? last : undefined;
+/** A machine sent it, such as an out-of-office: it asks nothing and answers nothing. */
+const automated = (p: Part): boolean => !/^(no)?$/i.test(header(p, 'auto-submitted'));
+
+/** A mail somebody wrote whose sender Cardea cannot read, or cannot write to: it is never handed over. */
+export const nameless = (m: Message): boolean =>
+  isReceived(m) && !automated(m.payload) && writableAddress(senderOf(m.payload)) === undefined;
+
+/** A mail that was written and sent from here, not one the mailbox sent by itself. */
+export const isOurs = (m: Message): boolean => m.labelIds.includes('SENT') && !automated(m.payload);
+
+const excluded = (sender: string, s: MailSettings): boolean =>
+  sender !== '' && s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender);
+
+/** A mail that changes nothing for the ones before it: automated, or from an excluded sender. */
+export function passesBy(m: Message, address: string, s: MailSettings): boolean {
+  const sender = senderOf(m.payload);
+  return automated(m.payload) || (isReceived(m) && sender !== address.toLowerCase() && excluded(sender, s));
 }
 
 /** Why a message is read and kept in its session but never drafted for (PANT-2937). */
@@ -218,12 +256,7 @@ export const isReceived = (m: Message): boolean => !m.labelIds.includes('SENT') 
 export function readMail(m: Message, address: string, s: MailSettings) {
   const p = m.payload;
   const sender = senderOf(p);
-  if (
-    !/^(no)?$/i.test(header(p, 'auto-submitted')) ||
-    sender === address.toLowerCase() ||
-    (sender !== '' && s.exclude.split(',').some((v) => (mailAddress(v) ?? v.trim().toLowerCase()) === sender))
-  )
-    return 'passed';
+  if (automated(p) || sender === address.toLowerCase() || excluded(sender, s)) return 'passed';
   const parent = header(p, 'message-id');
   const subject = header(p, 'subject');
   const text = plain(p);
@@ -251,18 +284,22 @@ export function readMail(m: Message, address: string, s: MailSettings) {
 export type Mail = Exclude<ReturnType<typeof readMail>, string>;
 
 /**
- * How one thread reads now (PANT-2937): its last message when that is new inbound mail, and whether
- * it may only be observed. `ours(parent)` says whether Cardea drafted the reply to that message, so a
- * sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
+ * How one thread reads now (PANT-2937): the last message a person wrote and Cardea can read, unless we wrote after it,
+ * and whether it may only be observed. A later one that cannot be read is for the caller to look for. `ours(parent)`
+ * says whether Cardea drafted the reply to that message, so a sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
  */
 export function inspect(messages: Message[], address: string, s: MailSettings, ours: (parent: string) => boolean) {
-  const last = messages.filter((m) => !m.labelIds.includes('DRAFT')).at(-1);
-  if (!last || messages.some((m) => m.labelIds.includes('TRASH'))) return;
+  if (messages.some((m) => m.labelIds.includes('TRASH'))) return;
+  const last = messages.findLast(
+    (m) =>
+      !m.labelIds.includes('DRAFT') && !passesBy(m, address, s) && (isOurs(m) || readMail(m, address, s) !== 'unread'),
+  );
+  if (!last || isOurs(last)) return;
   const spam = last.labelIds.includes('SPAM');
   if (!spam && !last.labelIds.includes(s.label)) return;
   const mail = readMail(last, address, s);
   if (typeof mail === 'string') return;
-  const sent = messages.filter((m) => m !== last && m.labelIds.includes('SENT'));
+  const sent = messages.filter((m) => m !== last && isOurs(m));
   const operatorSent = sent.some((m) => !ours(header(m.payload, 'in-reply-to')));
   const observe: ObserveReason | undefined = spam
     ? 'spam'
