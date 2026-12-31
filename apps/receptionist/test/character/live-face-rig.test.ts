@@ -85,6 +85,27 @@ describe('head and shoulders (PANT-4485)', () => {
     expect(down(model.bounds.min[1], frame)).toBeGreaterThan(1.1);
   });
 
+  it('keeps the head as large when long hair hangs far below the chin', () => {
+    const plain = read(faceModelBytes({ figure: true }));
+    const haired = read(faceModelBytes({ figure: true, longHair: true }));
+    // The hair is there, and the head carries it.
+    expect(haired.primitives.length).toBe(plain.primitives.length + 1);
+    expect(faceFrame(haired).radius / faceFrame(plain).radius).toBeCloseTo(1, 1);
+    // Without a shape that opens the mouth, the lowest of the head still counts.
+    const mute = (longHair: boolean) =>
+      faceFrame(read(faceModelBytes({ figure: true, longHair, morphs: ['brow_up'] })));
+    expect(mute(true).radius).toBeGreaterThan(mute(false).radius * 1.3);
+  });
+
+  it('refuses a model with a bone at a place that is not a number', () => {
+    const model = JSON.parse(new TextDecoder().decode(faceModelBytes({ json: 'data-uri' })));
+    const bytes = () => new TextEncoder().encode(JSON.stringify(model));
+    expect(readFaceModel(bytes()).ok).toBe(true);
+    model.nodes[0].scale = [10, 10, 10];
+    model.nodes.find((node: { name: string }) => node.name === 'head').translation = [0, 1e308, 0];
+    expect(readFaceModel(bytes())).toMatchObject({ ok: false, reason: expect.stringContaining('bone position') });
+  });
+
   it('frames a head alone whole, as before', () => {
     const model = read(faceModelBytes());
     const frame = faceFrame(model);
