@@ -32,7 +32,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
     const closing = new Set<() => void>();
     let send: Parameters<PcmMedia['onInput']>[0] = () => {};
     let interrupt = () => {};
-    let address = (_text: string) => {};
+    let address: Parameters<PcmMedia['onInput']>[2] = () => {};
     let active: { final(text: string): void; name?: string; last: number } | undefined;
     let convert = downsample();
     let unlinked = false;
@@ -125,11 +125,15 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
       pcm.listen(
         stream,
         (line) => {
-          // In addressed mode the local Meet caption is the admission check.
-          // Never replay a buffer that might include an unrelated conversation.
-          if (!open || held() || mayInterrupt() || !mayInterrupt(line.text, line.speaker)) return;
+          // Where the words come first, the caption decides who answers. A line that is not the model's to answer is
+          // written down all the same, and goes to it with the next one that is (PANT-4527).
+          if (!open || held()) return;
+          const becomes = input.words(line);
+          if (becomes === 'stop') interrupt();
+          if (becomes !== 'answer' || !open) return;
+          const before = input.missed();
           conversation.noteSpeaker?.(line.speaker ?? UNNAMED_SPEAKER);
-          address(line.text);
+          address(line.text, before);
         },
         () => {
           if (open && !held() && mayInterrupt()) interrupt();

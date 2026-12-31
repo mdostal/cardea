@@ -1077,6 +1077,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             },
             speaksAgain: behaviour.speaksAgain,
             wordsFirst: behaviour.wordsFirst,
+            missed: behaviour.missed,
             onRelink: () => {
               duplex = speechToSpeech;
               behaviour.catchUp();

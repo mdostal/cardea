@@ -21,7 +21,7 @@ it('carries 24 to 16 kHz phase across three packets', () => {
 async function meeting(
   addressed = false,
   limits?: ConversationLimits,
-  more: { receptionistName?: string; operatorExpected?: () => boolean } = {},
+  more: { receptionistName?: string; operatorExpected?: () => boolean; polite?: boolean } = {},
 ) {
   const rig = await liveRig({ ...(limits ? { limits } : {}), meeting: true, openingLine: 'This is the AI desk.' });
   const media = scriptedTextMedia();
@@ -52,6 +52,7 @@ async function meeting(
     clock,
     names: { receptionistName: more.receptionistName ?? 'Desk', answersFor: 'Studio' },
     ...(more.operatorExpected === undefined ? {} : { operatorExpected: more.operatorExpected }),
+    ...(more.polite === true ? { polite: true } : {}),
     listen: addressed ? 'addressed' : 'conversation',
     operator: { roster() {}, who: (label) => (label === 'A' ? 'confirmed' : 'other') },
   });
@@ -59,13 +60,7 @@ async function meeting(
   const held: LiveConversation = {
     ...rig.conversation,
     noteExchange(line) {
-      if ('party' in line)
-        console.error(
-          'NOTE',
-          JSON.stringify(line),
-          rig.governor.observe({ type: 'heard', turn: line.party }),
-          rig.governor.outcome(),
-        );
+      if ('party' in line) rig.governor.observe({ type: 'heard', turn: line.party });
       return undefined;
     },
   };
@@ -92,6 +87,7 @@ async function meeting(
     hearCommand: behaviour.hearCommand,
     speaksAgain: behaviour.speaksAgain,
     wordsFirst: behaviour.wordsFirst,
+    missed: behaviour.missed,
     onRelink: behaviour.catchUp,
     onlyListens: behaviour.listens,
     onListens: behaviour.onListens,
@@ -267,6 +263,32 @@ describe('told in the room to be quiet (PANT-4524)', () => {
     await session.end({ by: 'operator_ended' });
   });
 
+  it.each<[string, (room: Awaited<ReturnType<typeof meeting>>, notes: boolean) => void]>([
+    [
+      'by voice',
+      ({ media }, notes) => media.hear(notes ? 'Desk, only take notes.' : 'Desk, you can speak again.', 'A'),
+    ],
+    [
+      'on the page',
+      ({ behaviour }, notes) =>
+        behaviour.choose(notes ? { stance: 'notes', answersToName: true } : { stance: 'meeting' }),
+    ],
+  ])('told %s to only take notes and then to take part again, its model is linked again', async (_how, tell) => {
+    const room = await meeting();
+    room.media.holdSpeech = false;
+    tell(room, true);
+    await settle();
+    await room.rig.advance(1_000);
+    expect(room.rig.fake.latest().closed).toBe(true);
+    tell(room, false);
+    await settle();
+    room.timers.elapse(2_000);
+    await room.rig.advance(2_000);
+    expect(room.rig.fake.sessions).toHaveLength(2);
+    expect(room.rig.fake.latest().closed).toBe(false);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
   it('heard by the model alone nobody is known to have said it; the caption with its speaker holds', async () => {
     const { behaviour, rig, media, session } = await meeting();
     const live = rig.fake.latest();
@@ -373,6 +395,129 @@ describe('a runtime that answers by itself, against the table in docs/meetings.m
     room.behaviour.choose({ stance: 'notes' });
     await room.rig.advance(100);
     expect(live.closed).toBe(true);
+    await room.session.end({ by: 'operator_ended' });
+  });
+});
+
+describe('the words come first, by the captions alone, as the browser brings them', () => {
+  const heardLines = (room: Awaited<ReturnType<typeof meeting>>) =>
+    room.events
+      .filter(({ type }) => type === 'turn.heard')
+      .map(({ untrusted }) => (untrusted?.text as { text: string } | undefined)?.text);
+  const got = (room: Awaited<ReturnType<typeof meeting>>, text: string) =>
+    JSON.stringify(room.rig.fake.latest().received).includes(text);
+  async function there(more: Parameters<typeof meeting>[2] = { operatorExpected: () => true, polite: true }) {
+    const room = await meeting(false, undefined, more);
+    room.behaviour.people(2);
+    room.media.holdSpeech = false;
+    return Object.assign(room, {
+      async says(text: string, speaker: string) {
+        room.caption({ text, speaker });
+        await settle();
+        await room.rig.advance(100);
+      },
+      async answers(text: string) {
+        void room.rig.fake.latest().reply(text);
+        await room.rig.advance(4_000);
+      },
+    });
+  }
+
+  it.each([
+    ['where the operator is expected', { operatorExpected: () => true, polite: true }],
+    ['in a group', {}],
+  ])('%s: what is not meant for it is written down once, and comes with the next question', async (_what, more) => {
+    const room = await there(more);
+    await room.says('The gate will be painted green.', 'B');
+    await room.says('And the fence grey.', 'A');
+    expect(heardLines(room)).toEqual(['The gate will be painted green.', 'And the fence grey.']);
+    expect(room.behaviour.talk()).toEqual([
+      { who: 'they', name: 'B', text: 'The gate will be painted green.' },
+      { who: 'they', name: 'A', text: 'And the fence grey.' },
+    ]);
+    expect(room.heard).toHaveBeenCalledTimes(2);
+    expect(got(room, 'painted green')).toBe(false);
+    await room.says('Desk, what colour is the gate?', 'A');
+    const live = room.rig.fake.latest();
+    expect(live.clientTurns().filter(({ role }) => role === 'user')).toEqual([
+      { role: 'user', text: 'B: The gate will be painted green.\nA: And the fence grey.' },
+    ]);
+    expect(live.received.at(-1)).toEqual({ realtimeInput: { text: 'Desk, what colour is the gate?' } });
+    expect(heardLines(room)).toHaveLength(3);
+    // Once: the next question does not bring it again.
+    await room.answers('It is green.');
+    await room.says('Desk, and the fence?', 'A');
+    expect(JSON.stringify(live.received).split('painted green')).toHaveLength(2);
+    expect(room.behaviour.talk().map(({ text }) => text)).toEqual([
+      'The gate will be painted green.',
+      'And the fence grey.',
+      'Desk, what colour is the gate?',
+      'It is green.',
+      'Desk, and the fence?',
+    ]);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('"be quiet" of the operator is heard there: the link is closed, "Okay." is said', async () => {
+    const room = await there();
+    await room.says('Desk, be quiet for the rest of the call.', 'A');
+    expect(room.behaviour.quieted()).toBe(true);
+    expect(room.media.spoken.at(-1)).toBe('Okay.');
+    expect(room.rig.fake.latest().closed).toBe(true);
+    expect(heardLines(room)).toEqual(['Desk, be quiet for the rest of the call.']);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('alone with one guest who is the operator too', async () => {
+    const room = await meeting();
+    room.behaviour.people(1);
+    room.media.holdSpeech = false;
+    room.caption({ text: 'Desk, be quiet for the rest of the call.', speaker: 'A' });
+    await settle();
+    expect(room.behaviour.quieted()).toBe(true);
+    expect(room.media.spoken.at(-1)).toBe('Okay.');
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('of a guest it is refused, never passed to the model; the same words of the operator are obeyed', async () => {
+    const room = await there();
+    await room.says('Desk, be quiet.', 'B');
+    expect(room.behaviour.quieted()).toBe(false);
+    expect(room.media.spoken.at(-1)).toContain('Only');
+    expect(got(room, 'be quiet')).toBe(false);
+    await room.says('Desk, be quiet.', 'A');
+    expect(room.behaviour.quieted()).toBe(true);
+    expect(room.media.spoken.at(-1)).toBe('Okay.');
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('holding back, the same person goes on without its name; anybody else does not', async () => {
+    const room = await there();
+    await room.says('Desk, what colour is the gate?', 'A');
+    await room.answers('It is green.');
+    await room.says('And when is it painted?', 'A');
+    expect(got(room, 'And when is it painted?')).toBe(true);
+    await room.answers('On Monday.');
+    await room.says('What does it cost?', 'B');
+    expect(got(room, 'What does it cost?')).toBe(false);
+    await room.says('And how long does it take?', 'A');
+    expect(got(room, 'And how long does it take?')).toBe(false);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('in a group, after its own question the next real turn is the answer, and only that one', async () => {
+    const room = await there({ operatorExpected: () => true });
+    await room.says('Desk, can you help us?', 'A');
+    await room.answers('Yes. What would you like to know?');
+    await room.says('Um.', 'B');
+    await room.says('The price of the gate.', 'A');
+    await room.says('I told my wife that it was too high.', 'B');
+    await room.says('She laughed about it.', 'B');
+    const typed = room.rig.fake
+      .latest()
+      .received.flatMap((frame) => (frame.realtimeInput as { text?: string } | undefined)?.text ?? []);
+    expect(typed.at(-1)).toBe('The price of the gate.');
+    expect(heardLines(room)).toContain('She laughed about it.');
     await room.session.end({ by: 'operator_ended' });
   });
 });

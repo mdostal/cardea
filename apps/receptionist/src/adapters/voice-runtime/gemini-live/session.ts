@@ -58,7 +58,11 @@ export interface MediaSocket {
 /** One connection to Live: text frames both ways. */
 /** Node-side meeting transport. Audio is mono PCM16 at 16 kHz in and 24 kHz out. */
 export interface PcmMedia extends Pick<MediaSocket, 'onClose' | 'close' | 'isOpen'> {
-  onInput(audio: (pcm: Buffer) => void, interrupt: () => void, addressed: (text: string) => void): void;
+  onInput(
+    audio: (pcm: Buffer) => void,
+    interrupt: () => void,
+    addressed: (text: string, before?: readonly string[]) => void,
+  ): void;
   play(pcm: Buffer): void;
   clear(): void;
   synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
@@ -978,8 +982,14 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   if ('onInput' in media)
-    media.onInput(onCallerAudio, onInterrupted, (text) => {
+    media.onInput(onCallerAudio, onInterrupted, (text, before = []) => {
       if (ended || taken) return;
+      // What was said in the room since, which nobody asked it: it only has to know it.
+      if (before.length > 0) {
+        const line: LiveHistoryLine = { role: 'user', text: before.join('\n') };
+        history.push(line);
+        sendLive((wire) => wire.history([line]));
+      }
       heardPending = { itemId: 'caption', text };
       if (commitHeard()) sendLive((wire) => wire.typed(text));
     });
