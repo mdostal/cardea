@@ -139,6 +139,13 @@ describe('a fee the operator itself offers', () => {
     'We pay a referral fee of 10 to 20 percent once we get paid.',
     'As I mentioned, we pay you a referral fee of 10 percent if it is an introduction only.',
     'Yes, for every client you bring to us, we pay a referral fee of 10 to 20 percent of the project value.',
+    'We can pay a referral fee of 10 to 20 percent.',
+    "We'd pay you a referral fee of 10 to 20 percent for clients you bring us.",
+    'We pay a referral fee of 10 to 20 percent for new clients.',
+    'We pay a referral fee of 10 to 20 percent once the client pays.',
+    'We pay you a 10 percent referral fee.',
+    'When a partner brings us work, we pay a referral fee of ten to twenty percent.',
+    'We pay a referral fee of 10 to 20 percent when someone brings us a client: 10 percent for an introduction, and 20 percent for a client ready to sign.',
   ])('may be stated: %s', (line) => {
     expect(agreesToTerms(line)).toBe(true);
     expect(agreesToTerms(line, { offeredFee })).toBe(false);
@@ -172,6 +179,10 @@ describe('a fee the operator itself offers', () => {
     'We will pay your 15 percent referral fee.',
     'We will pay the referral fee of 20 percent you asked for.',
     'We will pay you a referral fee of 10 percent and we sign.',
+    'We pay you a referral fee of 10 percent and we will pay you for all work.',
+    'We pay you a referral fee of 10 percent and you pay us 20 percent.',
+    'We pay you a referral fee of 10 percent of the value of the company.',
+    'We pay you a referral fee of 10 percent when you sign up with us.',
   ])('covers nothing else: %s', (line) => {
     expect(agreesToTerms(line, { offeredFee })).toBe(true);
   });

@@ -731,11 +731,18 @@ export function googleMeet(
       // gives no count; the caption loop reports the exit on its next read.
       const initial = await page.read().catch(() => undefined);
       let whole = true;
-      const counted = await humanCount(page, typeof initial === 'object' ? initial.count : undefined, (_, complete) => {
-        whole = complete;
-      });
+      const list = { spoke: new Set<string>(), now: [], listed: false };
+      const counted = await humanCount(
+        page,
+        typeof initial === 'object' ? initial.count : undefined,
+        (_, complete) => {
+          whole = complete;
+        },
+        list,
+      );
       // Somebody without a name yet may be a recorder: the first look counts, once the name shows (PANT-4774).
-      const initialCount = whole ? counted : undefined;
+      // Where the page gives no names at all there is nothing to wait for.
+      const initialCount = whole || !list.listed ? counted : undefined;
       if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,

@@ -108,18 +108,24 @@ const TERMS_WORDS = new Set(
   (
     'yes so as i mentioned said right once again also and or but if when whenever while for of on in with to up into ' +
     'a an the that this it s is are be one each every any all only just simply simple plain either both ' +
-    'we do will would ll pay paid get you they who us our ' +
+    'we do will would ll d can could pay pays paid get you they who us our ' +
     'bring brings send sends refer refers introduce introduces make makes come comes give gives ' +
-    'client clients customer customers company companies business lead leads work job jobs project projects deal ' +
+    'new partner partners someone somebody anyone standard usual client clients customer customers company companies business lead leads work job jobs project projects deal ' +
     'introduction introductions intro intros referral referrals finder finders fee fees ' +
     'ready sign signs signed start starts value amount between from through depending whether how close re'
   ).split(' '),
 );
 /** "We" only pays, or is paid; "you" and "they" bring. Whatever goes from us to them is the other direction. */
-const OUR_PART = /\bwe (?!(?:(?:do|will|would|ll|also|only|just) )*pay\b|(?:get|are) paid\b)/;
+const OUR_PART = /\bwe (?!(?:(?:do|will|would|ll|d|can|could|also|only|just) )*pay\b|(?:get|are) paid\b)/;
 const TO_THEM = /\b(?:to|for|from|through) you\b|\b(?:from|through) us\b|\bour\b/;
 const THEY_BRING =
-  /\b(?:you|they|who|that|client|customer|company) (?:also )?(?:bring|send|refer|introduce|make|come|give)s?\b/;
+  /\b(?:you|they|who|that|client|customer|company|partner|partners|someone|somebody|anyone) (?:also )?(?:bring|send|refer|introduce|make|come|give)s?\b/;
+/** The one thing we pay, and the client's own payment. Any other "pay" in the sentence promises something more. */
+const FEE_PAID =
+  /\bwe (?:(?:do|will|would|ll|d|can|could|also|only|just) )*pay (?:(?:you|them|a|an|the|that|this|one|simple|plain|per ?cent) )*(?:referral|finders?|finder s|introduction)(?: fees?\b|$)|\b(?:client|customer|company) pays\b(?! (?:you|us)\b)/g;
+/** Signing with us, or a share of what a company is worth, is no introduction. */
+const OTHER_DEAL =
+  /\bsigns? up\b|\byou (?:sign|start)\b|\b(?:value|amount) of (?!(?:the|that|this|each|every) (?:work|project|deal|job)\b)/;
 /** A share of something else than the work they bring. */
 const SHARE_OF_OURS = /\bper ?cent of (?!(?:the|that|this|its) (?:work|project|deal|value|amount|fee|job)\b)/;
 
@@ -132,6 +138,8 @@ function statesOffer(signed: string, paying: string, offered: OfferedFee | undef
   const said = numbersToDigits(signed);
   if (OUR_PART.test(`${said} `) || TO_THEM.test(said)) return false;
   if (/\b(?:you|they|client|customer) (?:get|gets|do|will|would) /.test(said)) return false;
+  const promised = said.replace(SHARE, 'percent').replace(FEE_PAID, ' ');
+  if (/\bpays?\b/.test(promised) || OTHER_DEAL.test(said)) return false;
   const inRange = (figure: string | undefined) =>
     figure === undefined || (Number(figure) >= offered.min && Number(figure) <= offered.max);
   const shares = [...said.matchAll(SHARE)];

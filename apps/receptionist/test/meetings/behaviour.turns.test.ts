@@ -93,7 +93,13 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
     ]) {
       expect(asksAboutRecording(said), said).toBe(true);
     }
+    for (const said of ['Do you save a recording of this call?', 'Do you store recordings of our calls?']) {
+      expect(asksAboutRecording(said), said).toBe(true);
+    }
     for (const said of [
+      'We are recording a demo next week, okay?',
+      'It is recorded in our CRM, right?',
+      'Did you save the recording?',
       'Stop recording, please.',
       'Hi, this is Riley, I think the recording has started already, can you hear me?',
       "Don't record this.",
@@ -158,9 +164,19 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Would you like me to take the first question?',
       'Do you want me to pass you to the next topic?',
       'May I take a moment to read the message you left?',
+      'Can I note that you need it by Friday?',
+      'Would your customers like to leave a message through the app?',
     ]) {
       expect(withoutRepeatedOffer(`Thank you. ${question}`, [refusal])).toBe(`Thank you. ${question}`);
     }
+    expect(
+      withoutRepeatedOffer('Got it. What does your team charge, and would you like to leave a message for Riley?', [
+        refusal,
+      ]),
+    ).toBe('Got it. What does your team charge?');
+    expect(withoutRepeatedOffer('Sorry. That stays private, but would you like to leave a message?', [refusal])).toBe(
+      'Sorry. That stays private.',
+    );
     expect(withoutRepeatedOffer('What does your team build?', [refusal])).toBe('What does your team build?');
   });
 
