@@ -115,6 +115,7 @@ try {
   const shown = await display?.acquire();
   context = await chromium.launchPersistentContext(profile, {
     headless: !hidden,
+    ...(process.env.CARDEA_MEET_TEST_CHROMIUM ? { executablePath: process.env.CARDEA_MEET_TEST_CHROMIUM } : {}),
     ...(shown ? { env: shown.env as Record<string, string>, ignoreDefaultArgs: ['--disable-gpu'] } : {}),
     args: [
       '--mute-audio',

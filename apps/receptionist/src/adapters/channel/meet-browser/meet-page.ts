@@ -1,6 +1,6 @@
 import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
-import type { FaceDriver, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
+import type { FaceDriver, FacePose, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
 import {
   LIVE_FACE_BUDGET_MS,
   LIVE_FACE_COOLDOWN_MS,
@@ -8,8 +8,10 @@ import {
   type LiveFaceKit,
   type LiveFacePayload,
   liveFaceKitScript,
+  type PictureFacePayload,
 } from '../../../character/live-face/index.js';
-import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
+import type { PictureCanvas, PictureDocument } from '../../../character/live-face/picture.js';
+import type { FaceDocument } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
@@ -111,6 +113,12 @@ interface PageCanvas {
   getContext(type: '2d', opts?: { alpha?: boolean }): PageCanvasContext | null;
   captureStream?(fps?: number): PageStream;
   toDataURL(type: string, quality?: number): string;
+}
+/** What draws the live face, whichever kind it is. */
+interface PageFace {
+  readonly canvas: PictureCanvas;
+  ready?(): boolean;
+  draw(pose: FacePose, nowMs: number): boolean;
 }
 interface PageImage {
   src: string;
@@ -241,7 +249,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   let copyTimer: ReturnType<typeof setInterval> | undefined;
   const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
   let currentState = 'idle';
-  let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadFace: ((payload: LiveFacePayload | PictureFacePayload) => boolean) | undefined;
   let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
@@ -296,7 +304,7 @@ export function installVoice(camera?: MeetCameraBoot) {
         const persona = name?.trim();
         const title = parts.join('·').trim();
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
-        let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
+        let face: { renderer: PageFace; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
         // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
         // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
@@ -329,12 +337,19 @@ export function installVoice(camera?: MeetCameraBoot) {
           const kit = window.cardeaLiveFaceKit;
           const faceBudget = camera.faceBudget;
           if (!kit || !faceBudget) return false;
-          const renderer = kit.createFaceRenderer(
-            document as unknown as FaceDocument,
-            payload,
-            canvas.width,
-            canvas.height,
-          );
+          const page = document as unknown as FaceDocument & PictureDocument;
+          let renderer: PageFace | undefined;
+          if ('kind' in payload) {
+            // A picture face (PANT-4773): the same driver, brought down to what a portrait can do.
+            const picture = kit.createPictureRenderer(page, payload, canvas.width, canvas.height);
+            const moves = kit.createPictureMoves(payload.moves);
+            if (picture)
+              renderer = {
+                canvas: picture.canvas,
+                ready: () => picture.ready(),
+                draw: (pose, at) => picture.draw(moves(pose, at)),
+              };
+          } else renderer = kit.createFaceRenderer(page, payload, canvas.width, canvas.height);
           const shared = renderer ? faceDriver() : undefined;
           if (!renderer || !shared) return false;
           budget = kit.createFrameBudget(faceBudget);
@@ -342,7 +357,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             renderer,
             driver: shared,
             budget,
-            ...(payload.notice ? { notice: payload.notice } : {}),
+            ...('notice' in payload && payload.notice ? { notice: payload.notice } : {}),
           };
           return true;
         };
@@ -448,6 +463,8 @@ export function installVoice(camera?: MeetCameraBoot) {
           tick++;
           const now = performance.now();
           face?.budget.tick(now);
+          // Until the pictures of its face have arrived the camera keeps the still, and what is behind it.
+          const drawsFace = face?.budget.live(now) && face.renderer.ready?.() !== false;
           // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
           if ((current || agentVoice || queued.size > 0) && analyser && samples) {
@@ -469,16 +486,16 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
           } else {
             const colour = camera.background.startsWith('#') ? camera.background : '#111827';
-            ctx.fillStyle = (face?.budget.live(now) ? backdrop(colour) : undefined) ?? colour;
+            ctx.fillStyle = (drawsFace ? backdrop(colour) : undefined) ?? colour;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
 
           let drewFace = false;
-          if (face?.budget.live(now)) {
+          if (face && drawsFace) {
             const start = performance.now();
             face.driver.setState(currentState);
             face.driver.setLoudness(level);
-            if (face.renderer.draw(face.driver.update(now))) {
+            if (face.renderer.draw(face.driver.update(now), now)) {
               ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
               drewFace = true;
               face.budget.record(now, performance.now() - start);
@@ -1124,7 +1141,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             },
             state: () => currentState,
             stop: stopCamera,
-            loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadFace: (payload: LiveFacePayload | PictureFacePayload) => loadFace?.(payload) ?? false,
             loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
             copies: () => ({ ...copyStats }),
@@ -1173,7 +1190,7 @@ interface MeetWindow {
     state(): string;
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
-    loadFace(payload: LiveFacePayload): boolean;
+    loadFace(payload: LiveFacePayload | PictureFacePayload): boolean;
     loadPictures(pictures: MeetCameraPictures): void;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;

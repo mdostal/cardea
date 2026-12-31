@@ -13,7 +13,12 @@ import {
   MOUTH_SHAPES,
   type MouthShape,
 } from '../../../character/format.js';
-import { type LiveFacePayload, loadLiveFace } from '../../../character/live-face/index.js';
+import {
+  type LiveFacePayload,
+  loadLiveFace,
+  loadPictureFace,
+  type PictureFacePayload,
+} from '../../../character/live-face/index.js';
 import { type InstalledCharacter, readCharacter } from '../../../character/store.js';
 import type { MeetCameraMode } from './settings.js';
 
@@ -39,8 +44,11 @@ export interface MeetCameraConfig {
   cues?: Partial<Record<CharacterState, CharacterStateCue>>;
   /** The operator wrote the whole label: it is drawn as it stands, without a state word beside it. */
   asWritten?: true;
-  /** The character's rigged model for `character.live-face` (PANT-3170); the images above stay the fallback. */
-  liveFace?: LiveFacePayload;
+  /**
+   * The character's rigged model for `character.live-face` (PANT-3170) or its picture face (PANT-4773); the
+   * images above stay the fallback.
+   */
+  liveFace?: LiveFacePayload | PictureFacePayload;
 }
 
 function toDataUri(format: 'png' | 'jpeg' | 'webp', bytes: Buffer): string {
@@ -144,7 +152,7 @@ export function loadMeetCameraConfig(
  * The Meet camera for the assistant's face (PANT-3429): `picture` sends the still pictures only, `2d` adds the
  * character's layered 2D art, and `3d` adds its live face on top of both. Whatever is added falls back to what
  * is under it, so a model that cannot be drawn leaves the camera on the 2D art or the stills, and `onStills`
- * hears why. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
+ * hears why. A character with a picture face (PANT-4773) is drawn with it for `2d`, and for `3d` without a model. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
  */
 export function loadMeetCamera(
   home: Parameters<typeof readCharacter>[0],
@@ -159,13 +167,15 @@ export function loadMeetCamera(
     const { layers: _layers, ...stills } = loaded;
     return stills;
   }
-  if (face === '2d') return loaded;
-  const live = loadLiveFace(home, slug, env);
-  if (!live.ok) {
+  if (face === '3d') {
+    const live = loadLiveFace(home, slug, env);
+    if (live.ok) return { ...loaded, liveFace: live.payload };
     onStills(live.reason);
-    return loaded;
   }
-  return { ...loaded, liveFace: live.payload };
+  const drawn = loadPictureFace(home, slug);
+  if (drawn?.ok) return { ...loaded, liveFace: drawn.payload };
+  if (drawn) onStills(drawn.reason);
+  return loaded;
 }
 
 /** The face the camera is asked for: the assistant's own, or `3d` when the joiner's `meet_camera` asks for it. */
