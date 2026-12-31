@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
+import { own } from '../api/place';
 import { useApprovals } from '../app/approvals';
 import { NoReceptionist, useChosen } from '../app/chosen';
 import { useConnections } from '../app/connections';
@@ -171,7 +172,7 @@ function firstCallSeen(slug: string) {
   const key = `cardea.first-call.${slug}`;
   if (seenHere.has(key)) return true;
   try {
-    return !!localStorage.getItem(key);
+    return !!own.get(key);
   } catch {
     return false;
   }
@@ -181,7 +182,7 @@ function FirstCall({ slug, id, name }: { slug: string; id: string; name: string 
   const key = `cardea.first-call.${slug}`;
   useEffect(() => {
     try {
-      localStorage.setItem(key, '1');
+      own.set(key, '1');
     } catch {
       seenHere.add(key);
     }

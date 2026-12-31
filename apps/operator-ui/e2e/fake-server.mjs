@@ -190,16 +190,15 @@ const RECEPTIONISTS = [
   ['studio-team', 'Example Studio', 'Grace, team assistant'],
   ['garden', 'Example Garden', 'Front desk'],
 ];
-/** The operator's own names, by short name. */
-const ownNames = new Map();
 const operatorText = (text) => ({ text, source: 'operator', truncated: false });
 
-const OPERATIONS = {
+/** @param {string[][]} receptionists short name, business, usual name */
+const operationsOf = (receptionists, /** The operator's own names, by short name. */ ownNames = new Map()) => ({
   'channels.list': () => ({ data: { channels: [] }, untrusted: {} }),
   'receptionist.list': () => ({
-    data: { receptionists: RECEPTIONISTS.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
+    data: { receptionists: receptionists.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
     untrusted: Object.fromEntries(
-      RECEPTIONISTS.flatMap(([slug, brand, usual], index) => [
+      receptionists.flatMap(([slug, brand, usual], index) => [
         [`receptionists[${index}].brand`, operatorText(brand)],
         [`receptionists[${index}].name`, operatorText(ownNames.get(slug) ?? usual)],
       ]),
@@ -210,7 +209,7 @@ const OPERATIONS = {
     else ownNames.delete(slug);
     return { data: { slug, named: ownNames.has(slug) }, untrusted: {} };
   },
-};
+});
 
 function send(response, status, body, headers = {}) {
   response.writeHead(status, { 'cache-control': 'no-store', 'content-security-policy': CSP, ...headers });
@@ -220,7 +219,7 @@ function send(response, status, body, headers = {}) {
 const json = (response, status, body) =>
   send(response, status, JSON.stringify(body), { 'content-type': 'application/json' });
 
-/** @param {{ dist?: string }} [options] */
+/** @param {{ dist?: string, receptionists?: string[][] }} [options] */
 export async function startFakeServer(options = {}) {
   const dist = options.dist ?? fileURLToPath(new URL('../dist', import.meta.url));
   /** @type {{ method: string; url: string; authorization: string | undefined }[]} */
@@ -228,6 +227,7 @@ export async function startFakeServer(options = {}) {
   /** What the live controls sent, in order. @type {{ name: string; input: Record<string, unknown> }[]} */
   const live = [];
   const calls = liveCalls();
+  const operations = operationsOf(options.receptionists ?? RECEPTIONISTS);
   const meetings = sampleMeetings();
 
   const server = createServer(async (request, response) => {
@@ -295,7 +295,7 @@ export async function startFakeServer(options = {}) {
         for await (const chunk of request) body += chunk;
         return json(response, ...meetingOperation(meetings, name, JSON.parse(body)));
       }
-      const operation = request.method === 'POST' ? OPERATIONS[name] : undefined;
+      const operation = request.method === 'POST' ? operations[name] : undefined;
       if (!operation) return json(response, 404, { error: { code: 'not_found', message: 'Unknown operation.' } });
       let body = '';
       for await (const chunk of request) body += chunk;

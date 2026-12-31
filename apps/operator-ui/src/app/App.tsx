@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { type BaseLocationHook, Route, Router, Switch } from 'wouter';
+import { own } from '../api/place';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
@@ -41,7 +42,7 @@ function lastChosen(): string | null {
   const linked = /^#([^/]+)\/(?:bk_[^/]+|notes)$/.exec(window.location.hash)?.[1];
   if (linked) return linked;
   try {
-    return localStorage.getItem(CHOSEN);
+    return own.get(CHOSEN);
   } catch {
     return null;
   }
@@ -49,7 +50,7 @@ function lastChosen(): string | null {
 
 function keepChosen(slug: string) {
   try {
-    localStorage.setItem(CHOSEN, slug);
+    own.set(CHOSEN, slug);
   } catch {
     // Without storage a reload begins with the first one.
   }

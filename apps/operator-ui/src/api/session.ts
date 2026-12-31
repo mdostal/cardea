@@ -2,6 +2,8 @@
 // `createBrowserSession` below is the signed-in browser. The token is only ever sent in the
 // `Authorization` header: never a URL, a cookie or a log.
 
+import { address, atDoor } from './place';
+
 export interface Session {
   token(): string | null;
   set(token: string): void;
@@ -41,6 +43,8 @@ export function createMemorySession(initial: string | null = null): Session {
 
 export const SESSION_ROUTE = '/api/v1/ui/session';
 export const STORAGE_KEY = 'cardea.ui.session';
+/** Where one address serves several companies, one sign-in stands for all of them (s51, D252). */
+export const DOOR_STORAGE_KEY = 'cardea.door.session';
 const NO_LOCAL_EXPIRY = '9999-12-31T23:59:59.000Z';
 
 /** What the session route returns, less the scopes and receptionists the screens ask for themselves. */
@@ -78,12 +82,12 @@ function parseRecord(text: string | null, now: number): SignedIn | null {
 
 /** A session that survives a reload (and, with "stay signed in", the browser closing). */
 export function createBrowserSession(storage: BrowserStorage, now: () => number = Date.now): BrowserSession {
+  const key = atDoor() ? DOOR_STORAGE_KEY : STORAGE_KEY;
   const forget = () => {
-    storage.session.removeItem(STORAGE_KEY);
-    storage.local.removeItem(STORAGE_KEY);
+    storage.session.removeItem(key);
+    storage.local.removeItem(key);
   };
-  let current =
-    parseRecord(storage.session.getItem(STORAGE_KEY), now()) ?? parseRecord(storage.local.getItem(STORAGE_KEY), now());
+  let current = parseRecord(storage.session.getItem(key), now()) ?? parseRecord(storage.local.getItem(key), now());
   if (current === null) forget();
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -99,7 +103,7 @@ export function createBrowserSession(storage: BrowserStorage, now: () => number 
     },
     signedIn(record, remember) {
       forget();
-      (remember ? storage.local : storage.session).setItem(STORAGE_KEY, JSON.stringify(record));
+      (remember ? storage.local : storage.session).setItem(key, JSON.stringify(record));
       current = { token: record.token, id: record.id, expires_at: record.expires_at };
       notify();
     },
@@ -139,7 +143,7 @@ const HERE_WAIT_MS = 1500;
  * nothing is refused that a new sign-in would allow. It never fails: the page then opens as it was.
  */
 export async function completeHere(token: string, doFetch: typeof fetch = (...args) => fetch(...args)): Promise<void> {
-  await doFetch('/api/v1/ui/here', {
+  await doFetch(address('/api/v1/ui/here'), {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: '{}',
@@ -170,7 +174,7 @@ async function postSignIn(
 ): Promise<SignInResult> {
   let response: Response;
   try {
-    response = await doFetch(SESSION_ROUTE, {
+    response = await doFetch(address(SESSION_ROUTE), {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(body),

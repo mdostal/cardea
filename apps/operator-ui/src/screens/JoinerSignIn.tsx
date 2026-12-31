@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { address } from '../api/place';
 import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
@@ -27,7 +28,7 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       return;
     }
     async function post(action: unknown) {
-      const response = await fetch('/api/v1/ui/joiner-sign-in', {
+      const response = await fetch(address('/api/v1/ui/joiner-sign-in'), {
         method: 'POST',
         cache: 'no-store',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },

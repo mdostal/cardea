@@ -7,8 +7,10 @@
 // receptionist its name stands there too (on a phone one line, PANT-3645). With several (s34) the company is at the
 // head of the menu and the row of faces to its right, above the screen; on a phone both are one bar under the header.
 // The call alert banner sits above every screen.
+
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
+import { ownName } from '../api/place';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { PageIcon } from '../components/EmptyState';
@@ -203,14 +205,14 @@ function useArrival() {
 }
 
 function popOut(base: string) {
-  window.open(`${base}${LIVE_PATH}`, POPOUT_NAME, POPOUT_FEATURES);
+  window.open(`${base}${LIVE_PATH}`, ownName(POPOUT_NAME), POPOUT_FEATURES);
 }
 
 export function Shell() {
   const { base } = useRouter();
   const wide = useMediaQuery(PANES);
   const rail = useMediaQuery(FULL_MENU) === false && wide;
-  const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
+  const poppedOut = typeof window !== 'undefined' && window.name === ownName(POPOUT_NAME);
   const open = useActiveSection();
   useFirstChoice();
   const scope = useScope();

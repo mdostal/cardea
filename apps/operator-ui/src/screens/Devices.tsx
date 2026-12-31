@@ -15,7 +15,7 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
-import { askPermission } from '../notify/permission';
+import { askPermission, notificationState, OWN_APP_NOTIFIES } from '../notify/permission';
 import { keyBytes, pushUnavailable, subscriptionInput } from '../notify/push';
 import { AddDevice } from './AddDevice';
 
@@ -126,11 +126,13 @@ export function Devices() {
                 {s.installed ? 'Installed app' : 'Browser tab'} · {s.push ? 'Notifications on' : 'No notifications'}
               </p>
               <p className="small">Receptionists: {s.receptionists.map(nameOf).join(', ') || 'none'}</p>
-              {s.id === own ? (
+              {s.id !== own ? null : notificationState() === 'company' ? (
+                <p className="small">{OWN_APP_NOTIFIES}</p>
+              ) : (
                 <Button variant="secondary" disabled={pushBusy} onClick={() => setPush(!s.push)}>
                   {s.push ? 'Turn push off' : 'Turn push on'}
                 </Button>
-              ) : null}
+              )}
               <ConfirmButton label="Sign out" variant="danger" run={revoke(s.id)} />
             </li>
           ))}

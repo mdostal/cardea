@@ -10,12 +10,14 @@
 //
 // A screen that starts listening later first gets what the shared connection already brought for the conversations
 // still going on, as a connection of its own would. A stream narrowed to one conversation is not shared.
+
 import type { OpenStream } from '../app/services';
 import type { EventStreamHandle, GoingOn, StreamEvent, StreamPosition } from './events';
+import { browserStorage, ownName } from './place';
 
 /** The most events of one receptionist kept for a screen that starts listening later. */
 const KEEP = 2000;
-/** The name the alerts keeper is chosen by, over every tab of this address. */
+/** The name the alerts keeper is chosen by, over every tab of this company at this address. */
 export const ALERTS_KEEPER = 'cardea:alerts-keeper';
 
 type Options = Parameters<OpenStream>[0];
@@ -78,7 +80,7 @@ export function lockKeeper(locks: LockManager): AlertsKeeper {
         release();
       };
       locks
-        .request(ALERTS_KEEPER, { signal: abort.signal }, () => {
+        .request(ownName(ALERTS_KEEPER), { signal: abort.signal }, () => {
           if (abort.signal.aborted) return;
           keeper = true;
           changed.fire();
@@ -107,12 +109,13 @@ export function leaseKeeper(
   storage: Storage,
   { id = Math.random().toString(36).slice(2), now = Date.now, renewMs = 2000, leaseMs = 5000 } = {},
 ): AlertsKeeper {
+  const name = ownName(ALERTS_KEEPER);
   const changed = notifier();
   let keeper = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   const read = (): { id: string; until: number } | null => {
     try {
-      const value = JSON.parse(storage.getItem(ALERTS_KEEPER) ?? 'null');
+      const value = JSON.parse(storage.getItem(name) ?? 'null');
       return value && typeof value.id === 'string' && typeof value.until === 'number' ? value : null;
     } catch {
       return null;
@@ -126,7 +129,7 @@ export function leaseKeeper(
   const renew = () => {
     const held = read();
     if (held === null || held.id === id || held.until <= now()) {
-      storage.setItem(ALERTS_KEEPER, JSON.stringify({ id, until: now() + leaseMs }));
+      storage.setItem(name, JSON.stringify({ id, until: now() + leaseMs }));
     }
     set(read()?.id === id);
   };
@@ -140,7 +143,7 @@ export function leaseKeeper(
       }
       if (timer !== null) clearInterval(timer);
       timer = null;
-      if (read()?.id === id) storage.removeItem(ALERTS_KEEPER);
+      if (read()?.id === id) storage.removeItem(name);
       set(false);
     },
     isKeeper: () => keeper,
@@ -152,7 +155,8 @@ export function browserKeeper(): AlertsKeeper {
   const locks = globalThis.navigator?.locks;
   if (locks) return lockKeeper(locks);
   try {
-    if (globalThis.localStorage) return leaseKeeper(globalThis.localStorage);
+    const { local } = browserStorage();
+    if (local) return leaseKeeper(local);
   } catch {
     // No storage either: this tab keeps its alerts by itself.
   }

@@ -1,5 +1,7 @@
 // Light, dark or as the device says (PANT-3425). The design tokens carry both themes and switch on the device's
 // setting; a choice made here overrides that by turning the dark rules on or off, so no colour is written twice.
+import { shared } from '../api/place';
+
 export type Theme = 'device' | 'light' | 'dark';
 
 export const THEME_KEY = 'cardea.ui.theme';
@@ -11,7 +13,7 @@ const own = new WeakMap<CSSMediaRule, string>();
 
 export function savedTheme(): Theme {
   try {
-    const saved = window.localStorage.getItem(THEME_KEY);
+    const saved = shared.get(THEME_KEY);
     return saved === 'light' || saved === 'dark' ? saved : 'device';
   } catch {
     return 'device';
@@ -33,8 +35,8 @@ export function applyTheme(theme: Theme): void {
 
 export function chooseTheme(theme: Theme): void {
   try {
-    if (theme === 'device') window.localStorage.removeItem(THEME_KEY);
-    else window.localStorage.setItem(THEME_KEY, theme);
+    if (theme === 'device') shared.remove(THEME_KEY);
+    else shared.set(THEME_KEY, theme);
   } catch {
     // Storage refused (private mode): the choice lasts for this visit.
   }

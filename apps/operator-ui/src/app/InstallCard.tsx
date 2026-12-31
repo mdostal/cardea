@@ -2,8 +2,10 @@
 // installed app or the operator puts it away. It gives the steps for the device it is on, turns the
 // browser's install offer into a button where there is one, and links to the install page for the
 // rest. "Not now" is remembered in this browser only (a flag, nothing about any call).
+
 import { useState } from 'react';
 import { Link } from 'wouter';
+import { shared } from '../api/place';
 import { Button } from '../components/Button';
 import { deviceOf, INSTALL_PATH, install, installed, STEPS, useInstallPrompt } from '../screens/InstallHint';
 
@@ -11,7 +13,7 @@ export const INSTALL_CARD_KEY = 'cardea.ui.install-card';
 
 function hiddenBefore(): boolean {
   try {
-    return window.localStorage.getItem(INSTALL_CARD_KEY) === 'hidden';
+    return shared.get(INSTALL_CARD_KEY) === 'hidden';
   } catch {
     return false;
   }
@@ -19,7 +21,7 @@ function hiddenBefore(): boolean {
 
 function hideForGood() {
   try {
-    window.localStorage.setItem(INSTALL_CARD_KEY, 'hidden');
+    shared.set(INSTALL_CARD_KEY, 'hidden');
   } catch {
     // Storage refused (private mode): the card goes for this page only.
   }

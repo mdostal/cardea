@@ -135,6 +135,25 @@ Home links to the first completed phone call once per receptionist in this brows
 `calls.list` for `include_first_phone` so the link works even when the call is older than the
 recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
 
+### Several companies at one address (s51, PANT-4907)
+
+The same page is served at two kinds of address. `/ui/` is the page of one install. `/ui/c/<tag>/` is the page of one
+company of several behind one address (12 characters a-z and 0-9 for the tag). Only the path says which company it is
+(D253), and `src/api/place.ts` is the one file that reads it:
+
+- **Every call** goes below the company's path: `address('/api/v1/...')` for calls, the event stream, recordings and
+  pictures, `address('/health')` for the offline question, `socketAddress(...)` for the two sockets.
+- **Every stored name** ends with `@<tag>` through `own`: the receptionist chosen last, the scope, what setting up
+  gathered, put-away cards. So does the lock of the tab that keeps the alerts and the name of the live window
+  (`ownName`). Through `shared` go only the colours, the shortcuts, the tone and the app card, which are the person's.
+- **The sign-in** is one for all companies of the address, kept as `cardea.door.session`.
+- **No service worker** is registered and no notification is offered: the page says "Notifications still come from
+  each company's own app." No page there counts as this computer (D254).
+
+Under `/ui/` and in `vite dev` each of these is what it always was. A call or a stored name written around the helper
+would mix two companies, so `test/build/one-company.test.ts` fails for one, `test/app/one-company.test.tsx` asks every
+method of the clients at both addresses, and `e2e/one-page.e2e.ts` has two companies open in one browser.
+
 ### Whose page it is (PANT-3817)
 
 `src/app/scope.tsx` holds one choice for the whole app: a company, and who of it. **Who** is Everyone, a group
