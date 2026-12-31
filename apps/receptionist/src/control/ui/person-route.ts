@@ -92,11 +92,13 @@ import {
   type ConsentKind,
   type Consents,
   createConsents,
+  GOOGLE_ELSEWHERE,
   GOOGLE_RETURN_ROUTE,
   RETURN_HEADERS,
   returnAddressOf,
   returnPage,
 } from './google-consent.js';
+import { cameThroughDoor } from './this-computer.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
@@ -531,6 +533,9 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           : calendar === undefined
             ? undefined
             : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
+      // Through the page for all companies Google cannot come back: said before the button, and no key is asked.
+      const elsewhere =
+        cameThroughDoor(request) && consent !== undefined && !(isGmailConnect(op, input) && (await connected(input)));
       const check = { home, services };
       const outdated = await outdatedReason(op, check, input);
       return {
@@ -542,8 +547,21 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         ...(outdated === undefined ? {} : { outdated }),
         terminal_only: only,
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
-        keys: only ? [] : await approvalKeys(op, input),
-        ...(consent === undefined ? {} : { google_consent: consent }),
+        keys: only || elsewhere ? [] : await approvalKeys(op, input),
+        ...(consent === undefined
+          ? {}
+          : {
+              google_consent: elsewhere
+                ? {
+                    ...consent,
+                    redirect_uri: null,
+                    host: null,
+                    ready: false,
+                    register: GOOGLE_ELSEWHERE,
+                    not_here: true,
+                  }
+                : consent,
+            }),
         asked_by: pending.requester ?? null,
         // Both values, shown before Approve; Approve then says they were seen (PANT-3542).
         ...(changed === undefined
@@ -573,6 +591,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           `${describeTargetChange(changed)} Look at both values, then approve again; nothing changed.`,
         );
       }
+      if (cameThroughDoor(request) && (await asksGoogle(op, input)))
+        return apiError(reply, 'not_through_door', GOOGLE_ELSEWHERE);
       const typed = Object.entries(body.data.decision === 'approve' ? (body.data.keys ?? {}) : {});
       const asked = await approvalKeys(op, input);
       const unknown = typed.find(([name]) => !asked.some((field) => field.name === name));
@@ -718,6 +738,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       for (const id of ids) deciding.delete(id);
     }
     return { approved: results.filter((one) => one.ok).length, results };
+  }
+
+  /** True when approving it would send the person to Google's consent page. */
+  async function asksGoogle(op: AnyOperation, input: unknown): Promise<boolean> {
+    if (isGmailConnect(op, input)) return !(await connected(input));
+    return (await calendarConsent(op, input)) !== undefined;
   }
 
   /** True when the receptionist already has this Gmail connection: approving it then asks Google nothing. */
