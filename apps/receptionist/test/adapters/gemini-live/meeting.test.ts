@@ -401,9 +401,7 @@ describe('a runtime that answers by itself, against the table in docs/meetings.m
 
 describe('the words come first, by the captions alone, as the browser brings them', () => {
   const heardLines = (room: Awaited<ReturnType<typeof meeting>>) =>
-    room.events
-      .filter(({ type }) => type === 'turn.heard')
-      .map(({ untrusted }) => (untrusted?.text as { text: string } | undefined)?.text);
+    room.events.filter((event) => event.type === 'turn.heard').map((event) => event.untrusted?.text?.text);
   const got = (room: Awaited<ReturnType<typeof meeting>>, text: string) =>
     JSON.stringify(room.rig.fake.latest().received).includes(text);
   async function there(more: Parameters<typeof meeting>[2] = { operatorExpected: () => true, polite: true }) {
