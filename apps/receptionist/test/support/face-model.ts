@@ -59,6 +59,8 @@ const CENTER_Y = 0.25;
 function delta(name: string, x: number, y: number, z: number): [number, number, number] {
   const front = z > 0.03;
   if (name.includes('jaw') && y < -0.02 && front) return [0, -0.04, 0.01];
+  // Only the lips: the chin under them stays where it is.
+  if (name.includes('vrc.v_aa') && y < -0.01 && y > -0.05 && Math.abs(x) < 0.05 && z > 0.05) return [0, -0.008, 0];
   if (name.includes('eyes_closed') && y > 0.01 && y < 0.05 && front) return [0, -0.01, -0.01];
   if (name.includes('lip_corner_puller') && y < 0 && y > -0.05 && front) return [Math.sign(x) * 0.015, 0.01, 0];
   if (name.includes('brow') && y > 0.04 && front) return [0, 0.015, 0];

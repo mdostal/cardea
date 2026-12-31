@@ -46,9 +46,10 @@ const CHIN_ROOM = 0.1;
 
 /**
  * The box around everything the head carries (horns, hair, ears), however it turns within `FRAME_TURNS`, so
- * nothing is cut when it moves; the middle of the head itself, without its ears; and how low the open mouth
- * reaches: the lowest place it moves, so that long hair is not taken for a chin, or the lowest of the head when
- * no shape opens the mouth. Undefined for a model without a head bone, or where the head is all there is.
+ * nothing is cut when it moves; the middle of the head itself, without its ears; and how low the face reaches
+ * with its mouth open: the lowest place the mouth moves or, for a shape that moves only the lips, the lowest of
+ * the same mesh right under the mouth. Long hair, behind or beside the mouth, is not taken for a chin. The lowest
+ * of the head counts when no shape opens the mouth. Undefined for a model without a head bone, or where the head is all there is.
  */
 function headBox(model: FaceModel): { min: number[]; max: number[]; middle: number[]; chin: number } | undefined {
   const rig = model.rig;
@@ -66,10 +67,15 @@ function headBox(model: FaceModel): { min: number[]; max: number[]; middle: numb
   let chin = Infinity;
   let lowest = Infinity;
   const jaw = new Map<number, number>();
+  /** The drawn parts the mouth's shapes belong to, and the points of them that may be the chin. */
+  const faces = new Set<number>();
+  const under: number[][] = [];
+  const mouth = { min: [...min], max: [...max] };
   const controls = bindControls(model);
   for (const { morph, weight } of controls.aa ?? controls.jawOpen ?? []) {
     const target = model.morphs[morph];
     if (!target) continue;
+    faces.add(target.primitive);
     target.indices.forEach((vertex, k) => {
       const key = target.primitive * 1e7 + vertex;
       jaw.set(key, (jaw.get(key) ?? 0) + (target.deltas[k * 3 + 1] ?? 0) * weight);
@@ -110,7 +116,11 @@ function headBox(model: FaceModel): { min: number[]; max: number[]; middle: numb
       const at = [positions[i * 3] ?? 0, positions[i * 3 + 1] ?? 0, positions[i * 3 + 2] ?? 0];
       if (still >= 0.6) grow(own, at);
       const drop = jaw.get(primitive * 1e7 + i) ?? 0;
-      if (drop < 0 && drop <= deepest * 0.05) chin = Math.min(chin, (at[1] ?? 0) + drop);
+      if (drop < 0 && drop <= deepest * 0.05) {
+        chin = Math.min(chin, (at[1] ?? 0) + drop);
+        grow(mouth, at);
+      }
+      if (faces.has(primitive)) under.push(at);
       lowest = Math.min(lowest, at[1] ?? 0);
       const [x, y, z] = at.map((v, k) => v - (pivot[k] ?? 0)) as [number, number, number];
       for (const [yaw, pitch, roll] of turns) {
@@ -126,10 +136,14 @@ function headBox(model: FaceModel): { min: number[]; max: number[]; middle: numb
     }
   }
   if (!Number.isFinite(own.min[0]) || others === 0) return undefined;
+  const middle = own.min.map((v, k) => (v + (own.max[k] ?? 0)) / 2);
+  // Under the mouth: no farther to the side than it reaches, and in the front half of the head.
+  for (const [x = 0, y = 0, z = 0] of under)
+    if (x >= (mouth.min[0] ?? 0) && x <= (mouth.max[0] ?? 0) && z >= (middle[2] ?? 0)) chin = Math.min(chin, y);
   return {
     min,
     max,
-    middle: own.min.map((v, k) => (v + (own.max[k] ?? 0)) / 2),
+    middle,
     chin: Number.isFinite(chin) ? chin : lowest,
   };
 }

@@ -614,6 +614,7 @@ function parse(bytes: Uint8Array): FaceModel {
       for (let i = 0; i < count; i++) {
         positions.set(transform(pos.data[i * 3] ?? 0, pos.data[i * 3 + 1] ?? 0, pos.data[i * 3 + 2] ?? 0, 1), i * 3);
       }
+      if (!positions.every(Number.isFinite)) fail('a vertex position is not a number');
       let normals: Float32Array;
       if (prim.attributes.NORMAL !== undefined) {
         const nor = read(prim.attributes.NORMAL);

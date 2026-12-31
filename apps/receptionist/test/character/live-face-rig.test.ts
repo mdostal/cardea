@@ -97,6 +97,50 @@ describe('head and shoulders (PANT-4485)', () => {
     expect(mute(true).radius).toBeGreaterThan(mute(false).radius * 1.3);
   });
 
+  it('keeps the chin in the tile when the mouth shape moves only the lips', () => {
+    const lips = (options: object = {}) => read(faceModelBytes({ figure: true, morphs: ['vrc.v_aa'], ...options }));
+    const chin = 0.15;
+    for (const model of [lips(), lips({ longHair: true })]) {
+      expect(model.morphs[0]?.indices.length).toBeGreaterThan(0);
+      expect(down(chin, faceFrame(model))).toBeLessThan(0.93);
+    }
+    const plain = faceFrame(lips()).radius;
+    expect(faceFrame(lips({ longHair: true })).radius / plain).toBeCloseTo(1, 1);
+    // Hair in the same mesh as the face, as many makers export it, is still no chin.
+    const model = lips({ longHair: true });
+    const face = model.primitives[model.morphs[0]?.primitive ?? 0];
+    const tall = ({ positions }: { positions: Float32Array }) => {
+      const heights = positions.filter((_, i) => i % 3 === 1);
+      return Math.max(...heights) - Math.min(...heights);
+    };
+    const [hair] = [...model.primitives].sort((a, b) => tall(b) - tall(a));
+    if (!face?.joints || !face.jointWeights || !hair?.joints || !hair.jointWeights) throw new Error('no hair');
+    face.positions = Float32Array.from([...face.positions, ...hair.positions]);
+    face.joints = Uint8Array.from([...face.joints, ...hair.joints]);
+    face.jointWeights = Uint8Array.from([...face.jointWeights, ...hair.jointWeights]);
+    model.primitives.splice(model.primitives.indexOf(hair), 1);
+    expect(faceFrame(model).radius / plain).toBeCloseTo(1, 1);
+    expect(down(chin, faceFrame(model))).toBeLessThan(0.93);
+  });
+
+  it('refuses a mesh with a point at a place that is not a number', () => {
+    const model = JSON.parse(new TextDecoder().decode(faceModelBytes({ json: 'data-uri' })));
+    const bytes = () => new TextEncoder().encode(JSON.stringify(model));
+    const refused = { ok: false, reason: 'a vertex position is not a number' };
+    const [kind, data] = model.buffers[0].uri.split(',');
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const buffer = Buffer.from(data, 'base64');
+      buffer.writeFloatLE(bad, model.bufferViews[model.accessors[0].bufferView].byteOffset + 4);
+      model.buffers[0].uri = `${kind},${buffer.toString('base64')}`;
+      expect(readFaceModel(bytes())).toEqual(refused);
+    }
+    model.buffers[0].uri = `${kind},${data}`;
+    expect(readFaceModel(bytes()).ok).toBe(true);
+    // A place too far away to be written down is none either.
+    model.nodes.find((node: { name: string }) => node.name === 'face').translation = [0, 1e39, 0];
+    expect(readFaceModel(bytes())).toEqual(refused);
+  });
+
   it('refuses a model with a bone at a place that is not a number', () => {
     const model = JSON.parse(new TextDecoder().decode(faceModelBytes({ json: 'data-uri' })));
     const bytes = () => new TextEncoder().encode(JSON.stringify(model));

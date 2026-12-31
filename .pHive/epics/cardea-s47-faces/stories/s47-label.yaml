@@ -10,7 +10,7 @@ methodology: tdd
 depends_on: ["s47-frame"]
 description: "When the operator writes the whole meeting name, the camera's label shows those words on one line and no word for the state. Everybody else keeps the usual label."
 acceptance_criteria:
-- "Given meetings.display_name is set, then the camera shows exactly that text and the coloured dot, on the live face and on the still picture."
+- "Given meetings.display_name is set, then the camera shows exactly that text and the coloured dot, on the live face and on the still picture; only a text too long for one readable line ends in an ellipsis."
 - "Given it is not set, then the name, that it is an AI assistant, and the state word are shown."
 - "Given a caller of the meeting runner says otherwise, then only the setting decides."
 - "Given the own label, then the opening line and the honest answer to a sincere question are unchanged."
