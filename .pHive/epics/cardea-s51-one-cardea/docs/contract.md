@@ -20,7 +20,7 @@ So that the stories can be built side by side. `<tag>`: 12 characters a-z and 0-
 | `POST /door/v1/devices/rename` | `id`, `label` | `ok` |
 | `POST /door/v1/devices/remove` | `id` | `ok`, `owed: [names]` |
 
-Errors have the form of an install: `{error: {code, message}}`. Codes of the door: `door_signed_out` (401), `company_down` (503), `company_unknown` (404), `company_removed_device` (403), `not_through_door` (403).
+Errors have the form of an install: `{error: {code, message}}`. Codes of the door: `door_signed_out` (401), `company_down` (503), `company_unknown` (404), `company_removed_device` (403), `not_through_door` (403), `too_large` (413: the company hung up in the middle of a long body).
 
 ## Install (only when joined, else 404)
 

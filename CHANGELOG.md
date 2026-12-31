@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
+- One address and one code for all your companies: `cardea door add`, `address`, `start` and `code` set up a small service beside your companies that opens each of them on your phone or laptop with one sign-in, over Tailscale, never on the internet. A device you remove there is out of every company at once. The part of the page that switches between companies follows (**not proven live**). See [one-page-for-all-companies.md](docs/one-page-for-all-companies.md).
 - The ground for one page with all your companies: a company can let a shared address open a session for a device, which is marked, never counts as the computer Cardea runs on and ends when that company or you take it back. Nothing changes in a Cardea that did not join (**not proven live**).
 - Cardea in the side panel of Google Meet: what was said and noted, "Take notes now", "Stop" and a question whose answer the others in the meeting do not see. It is a private add-on you install for your own Google Workspace account, and needs an https address of yours; Settings names each step. Each browser opens it after you typed its code in Cardea, for 30 days, and you can withdraw it (**not proven live**).
 - A booking by a guest in another time zone now shows both hours, yours and the guest's. Before, the page put the name of the guest's time zone beside your hour, so 9:00 AM could be read as nine o'clock in Paris.

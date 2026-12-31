@@ -1,7 +1,7 @@
 id: s51-door
 epic: cardea-s51-one-cardea
 title: One address and one code for all companies
-status: pending
+status: done
 ticket: PANT-4909
 complexity: high
 methodology: bdd
@@ -24,3 +24,9 @@ cross_cutting:
   action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
 - concern: documentation
   action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.
+proof:
+- apps/receptionist/test/door/door.test.ts
+- apps/receptionist/test/door/mixing.test.ts
+- apps/receptionist/test/door/routes.test.ts
+- apps/receptionist/test/door/command.test.ts
+- apps/receptionist/test/door/slow.test.ts
