@@ -526,7 +526,7 @@ Choosing **Listen only** while it waits to [cover for you](#cover-for-me), or co
 
 Chosen in the middle of a meeting, it holds within a few seconds, whatever is on its way: an answer it was still thinking about is not given, the line it is saying is cut, and what waited behind it is dropped. Every line passes one place in the code that asks this right before it is heard (`src/meetings/voice-gate.ts`). Four things still go through: the notice of notes and recording, your own words when you speak through it, an answer to somebody who called it by its name, and the truthful answer to "are you a real person?". With **Answers when spoken to by name** off, the last two are not said either. By phone on a Plivo line an answer it is giving is cut off too, and the speech service behind the line says no wait line or goodbye of its own; a single fixed line it has begun is said to its end. On a Twilio line and over LiveKit nothing that has begun can be taken back: it is said to its end.
 
-`cardea meetings stance set <slug> (--id <id> | --calendar-id <id>) [--stance <stance>] [--answer-to-name <on|off|unset>]` does the same in a terminal, `cardea meetings stance status <slug>` says what holds and who chose it, and both are on the operator API and MCP. Only what makes it quieter goes straight through; everything else waits for a person. While it only listens it hears the captions, and a speech-to-speech voice has no link to its model. When you let it speak later in that meeting it answers in the captions' way, and somewhat slower. Not proven live.
+`cardea meetings stance set <slug> (--id <id> | --calendar-id <id>) [--stance <stance>] [--answer-to-name <on|off|unset>]` does the same in a terminal, `cardea meetings stance status <slug>` says what holds and who chose it, and both are on the operator API and MCP. Only what makes it quieter goes straight through; everything else waits for a person. While it only listens it hears the captions, and a speech-to-speech voice has no link to its model. When you let it speak later in that meeting it is linked again. Not proven live.
 
 #### When you are there
 
@@ -574,26 +574,30 @@ Asking the model in such pauses costs a little, also when it has nothing to say.
 "Robin, be quiet for the rest of the call, please": told that by you, it stops at once, says "Okay." and then nothing more in that meeting (PANT-4524). It goes on taking notes. While it is quiet:
 
 - **you** still get one answer when you ask it something by its name, and it knows what was said meanwhile; then it is quiet again. Nobody else gets one;
-- it still says that it takes notes to whoever comes later, that it is no person when somebody asks, that the recording stopped, and its goodbye when it is asked to leave. These are fixed lines.
+- it still says that it takes notes to whoever comes later, that the recording stopped, and its goodbye when it is asked to leave. Asked what it is, or whether it records, it always answers truthfully. These are fixed lines.
 
-**For the rest, or for now.** "Be quiet", "shut up", and anything with "for the rest", "from now on" or "for this call" hold for the rest of the meeting. "Stop", "stop talking", "that's enough" and "give us a minute" hold for three minutes, and then it is as it was; a longer time that was said ("for ten minutes") counts as said. "Only take notes" is the choice **Listen only** for this meeting. "You can speak again" brings back how it was. Its name has to be in the sentence; only a clear "be quiet" or "stop talking" also counts without it, within ten seconds after its own words and when nobody else is named. A fixed list of English phrases in code decides this, not the model.
+A quiet that was asked for in the room ends when you have left, stayed away for a minute, and somebody then calls the assistant by its name. A quiet set on the page stays.
+
+**For the rest, or for now.** "Be quiet", "shut up", and anything with "for the rest", "from now on" or "for this call" hold for the rest of the meeting. "Stop", "stop talking", "not now", "let me finish", "mute", "that's enough" and "give us a minute" hold for three minutes, and then it is as it was; a longer time that was said ("for ten minutes") counts as said. "Only take notes" is the choice **Listen only** for this meeting. "You can speak again" brings back how it was. Its name has to be in the sentence; only a clear "be quiet" or "stop talking" also counts without it, within ten seconds after its own words and when nobody else is named. A fixed list of English phrases in code decides this, not the model.
 
 **Who may tell it that.** A name on a tile can be typed by anybody, so code asks how sure it is that the voice is yours:
 
 | The voice | In the room it can |
 |---|---|
 | **Confirmed**: you tapped **This is me** beside your name in the live view. It holds for that meeting while your tile is there, and your name is added to `meetings.cover.operator_names` | quiet it, let it speak again, have it only take notes |
-| **Likely**: exactly one tile has one of those names, and you sent it to the meeting or it came from your own calendar | the same, except that it cannot lift a quiet that was set on the page |
-| **Without a name**, or with your name where that is not enough | pause it for three minutes; it says nothing to that. This cannot lift anything |
+| **Likely**: exactly one tile has one of those names, and you sent it to the meeting or it came from your own calendar | the same, except that it cannot lift a quiet that was set on the page. It lifts another one only while your tile has been there under that name since before the quiet; after you left, or after a restart of Cardea, tap **This is me** or **Speak again** |
+| **Perhaps you**: a voice without a name, only your first name, your name on two tiles or in a meeting you did not send it to, or no name of yours is known | pause it for three minutes; it says nothing to that. This cannot lift anything |
 | **Anybody else** | nothing that lasts: it stops the line it is saying, and says once in a meeting that only you can do that. Asking it to leave and "stop recording" work for everybody, as before |
+
+What stands behind a name does not count: "Avery Example (Example Studio)" and "Avery Example - Studio" are Avery Example.
 
 Nobody can have it take part or run the meeting by voice; that is on the page, with its approval. Stopping it from hosting while it [covers for you](#it-steps-in) is yours too since this version. A host who is not you would be able to pause it, but no way in tells Cardea reliably who is the host, so a host counts as anybody else. By phone nobody has a name: every such request there is a pause of three minutes.
 
-The recognizer often has the words before the page shows whose they were. The assistant then falls silent at once and waits up to three seconds for the caption with the name before it decides.
+The recognizer often has the words before the page shows whose they were. The assistant then falls silent at once and waits up to three seconds for the caption with the name before it decides. Only a caption that is being written at that time and has the whole request in it gives the name, and whatever was said or tapped meanwhile holds.
 
 **On the page**, the live view of a running meeting has **Quiet** and **Speak again**, one tap each and without an approval: they only make it quieter, or put it back to what was approved. The view says until when it is quiet, and when a voice in the room let it speak again. The same is `cardea meetings stance set <slug> --id <id> --quiet <rest|now|off>` and `cardea meetings here <slug> <id> --name "<your name there>"`, on the operator API and on MCP. A quiet is kept through a dropped connection and a restart of Cardea.
 
-A voice that speaks by itself (speech to speech) is cut off from the meeting while it is quiet, and linked again afterwards with what was said meanwhile. If that fails, it goes on answering from the captions.
+A voice that speaks by itself (speech to speech) is cut off from the meeting while it is quiet or only listens, and linked again afterwards with what was said meanwhile. Until then only the fixed lines are left: a question you ask it by name gets no answer, and the first one who calls it after you left hears "I'm still here. Go ahead." If it cannot be linked again, it takes notes and answers nothing more.
 
 Not proven live: tested with scripted meetings only.
 
@@ -605,7 +609,7 @@ With two or more others in a meeting, the assistant answers only when somebody s
 - **Its name, heard a little wrong**, still counts when the recognizer wrote a word that sounds the same, such as "Robyn" for "Robin", and only where it is spoken to. A name that only looks alike ("Robert") does not, and neither does the name of somebody who is there.
 - **"Are you a real person?"** and **"stop recording"** are always answered, whoever asks. "Is that a person?" may be about a picture, so in a group that one is not.
 
-Code decides this on the words before anything is said. A voice that listens and speaks by itself (Gemini Live) could answer before anybody can stop it. So in a group, and wherever you are or are expected, it gets no sound: it gets the captions of the lines that are meant for it, which makes it somewhat slower there.
+Code decides this on the words before anything is said. A voice that listens and speaks by itself (Gemini Live) could answer before anybody can stop it. So in a group, and wherever you are or are expected, it gets no sound: it gets the captions of the lines that are meant for it, which makes it somewhat slower there. Everything else that is said is written into the transcript, and goes to it as context with the next line that is meant for it.
 
 | Rule | A voice that reads its answers out (captions or a speech service, any model) | A voice that speaks by itself (Gemini Live) |
 |---|---|---|
