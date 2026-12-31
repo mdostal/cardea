@@ -9,7 +9,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - Letting a guest in from Cardea now works in meetings of your own Google Workspace also when Meet shows your receptionist no "Host controls" (**not proven live**).
 - A receptionist can now tell a would-be partner the share you pay for work they bring. The check that keeps it from agreeing to anything took "we pay you a referral fee of 10 percent" for a yes to a deal, and said it could not help.
 - In a meeting your receptionist takes part in or runs, an answer the safety check refuses is asked for once more in other words, and three refusals no longer end its part. It asks for a phone number once, and offers to take a message once, not after every answer (**not proven live**).
-- "Did you already send me the recording?" is no longer answered with a yes. Only a question about whether the meeting is being recorded gets the fixed answer.
+- "Did you already send me the recording?" is no longer answered with a yes. Only a question about whether the meeting is being recorded gets the fixed answer (**not proven live**).
 
 - Cardea in the side panel of Google Meet: what was said and noted, "Take notes now", "Stop" and a question whose answer the others in the meeting do not see. It is a private add-on you install for your own Google Workspace account, and needs an https address of yours; Settings names each step. Each browser opens it after you typed its code in Cardea, for 30 days, and you can withdraw it (**not proven live**).
 - A booking by a guest in another time zone now shows both hours, yours and the guest's. Before, the page put the name of the guest's time zone beside your hour, so 9:00 AM could be read as nine o'clock in Paris.
