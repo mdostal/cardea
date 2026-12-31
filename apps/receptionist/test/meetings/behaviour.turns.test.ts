@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { asksToLeave } from '../../src/meetings/behaviour/leave-phrase.js';
 import {
+  askedForContact,
   asksAboutRecording,
   asksForName,
   deniesName,
@@ -11,6 +12,7 @@ import {
   readableName,
   sameQuestion,
   sentencesOf,
+  withoutRepeatedOffer,
 } from '../../src/meetings/behaviour/turns.js';
 
 const NAME = 'Example Desk';
@@ -73,6 +75,7 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       'Is this being recorded?',
       'Please start recording.',
       'I want you to record this call.',
+      'Are you recording, and will you send us notes?',
     ]) {
       expect(asksAboutRecording(said), said).toBe(true);
     }
@@ -82,10 +85,43 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
       "Don't record this.",
       'Please turn off the recording.',
       'I recorded a demo last week.',
+      'Did you already send me the recording?',
+      'Can you share the recording with us afterwards?',
+      'Will we get a copy of the recording?',
+      'Has the recording been sent to me?',
       'The proofs come back on Friday.',
     ]) {
       expect(asksAboutRecording(said), said).toBe(false);
     }
+  });
+
+  it('knows when it asked how to reach somebody (PANT-4802)', () => {
+    for (const said of [
+      'Thank you. What is the best phone number to reach you at?',
+      'Is there a phone number where the team can reach you?',
+      'Could you send a one-pager by email, and what is the best number for you?',
+      'I cannot share that. Would you like me to take down a message?',
+    ]) {
+      expect(askedForContact(said), said).toBe(true);
+    }
+    for (const said of [
+      'Could you send us a one-pager by email?',
+      'Our business line is 512-555-0142.',
+      'What number of developers do you have?',
+      'We will reach you by email.',
+    ]) {
+      expect(askedForContact(said), said).toBe(false);
+    }
+  });
+
+  it('offers to take a message once, not after every refusal (PANT-4802)', () => {
+    const refusal = 'I cannot share client names. Would you like me to take a message for Riley?';
+    expect(withoutRepeatedOffer(refusal, ['Good morning.'])).toBe(refusal);
+    expect(withoutRepeatedOffer(refusal, [refusal])).toBe('I cannot share client names.');
+    expect(withoutRepeatedOffer('Is there anything you would like me to pass along to Riley?', [refusal])).toContain(
+      '?',
+    );
+    expect(withoutRepeatedOffer('What does your team build?', [refusal])).toBe('What does your team build?');
   });
 
   it('knows a request for a name, a goodbye and the same question again', () => {

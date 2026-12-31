@@ -136,8 +136,15 @@ const STOP_OR_NOT =
 const RECORD_QUESTION =
   /^(?:(?:and|so|but|ok|okay|well|sorry|then|hey) )*(?:are|is|will|would|can|could|do|does|did|have|has|were|was)\b.*\b(?:you|this|meeting|call|us|our|conversation|being)\b/;
 
+/** The finished recording changing hands: "did you send me the recording?", "can we get a copy of the recording?". */
+const THE_RECORDING = String.raw`\b(?:the|that|this|your|our|a|any) (?:\w+ )?recordings?\b`;
+const RECORDING_HANDED_OVER = new RegExp(
+  String.raw`\b(?:send|sending|sent|share|sharing|shared|email|emailed|mail|mailed|forward|forwarded|get|getting|got|receive|received|give|gave|download|copy|link|(?:i|we) have|see|watch|hear|listen to)\b.*${THE_RECORDING}|${THE_RECORDING}.*\b(?:sent|send|shared|share|emailed|email|mailed|forwarded|available|ready|link|copy)\b`,
+);
+
 /**
- * True when somebody asks the receptionist to record, or whether it records. Code answers it from the
+ * True when somebody asks the receptionist to record, or whether it records. Asking for the finished
+ * recording is another question: a fixed "yes, it is being recorded" would say that it was sent. Code answers it from the
  * setting. The asking part must be about recording: "I think the recording has started, can you hear me?"
  * is not.
  */
@@ -145,6 +152,7 @@ export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
   if (!RECORD.test(said) || STOP_OR_NOT.test(said) || detectStopRequest(text)) return false;
   const parts = clauses(text).filter((part) => RECORD.test(part));
+  if (parts.some((part) => RECORDING_HANDED_OVER.test(part))) return false;
   if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
   return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
@@ -316,4 +324,29 @@ export function saysGoodbye(text: string): boolean {
   const parts = clauses(text);
   if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part))) return false;
   return parts.every((part) => GOODBYE_PART.test(part));
+}
+
+const CONTACT_WANTED =
+  /\b(?:(?:phone|callback|contact|mobile|cell|best) (?:phone )?number|number (?:to|for|where)|(?:e ?mail|email) address|contact details|(?:reach|call|contact) you)\b/;
+const MESSAGE_OFFER =
+  /\b(?:take|leave|relay|give)\b.*\bmessage\b|\bmessage\b.*\bpass\b|\bpass\b.*\b(?:along|on|message)\b|\b(?:like|want) me to (?:note|pass|take|write)\b|\bnote (?:down )?any\b/;
+
+const offersMessage = (sentence: string): boolean => isQuestion(sentence) && MESSAGE_OFFER.test(plain(sentence));
+
+/** True when a line the receptionist said asked how to reach somebody, or offered to take a message. */
+export const askedForContact = (line: string): boolean =>
+  sentencesOf(line).some((one) => offersMessage(one) || (isQuestion(one) && CONTACT_WANTED.test(plain(one))));
+
+/** What the model is told once it asked: in a meeting nobody is asked for their number after every answer (PANT-4802). */
+export const CONTACT_ASKED_NOTICE =
+  'You already asked how to reach them, or offered to take a message. Do not do either again, whatever they answered, unless they say that they need to be called today and gave no number. After you say no to something, stop there or go on to what is still open.';
+
+/**
+ * A meeting's reply without the offer to take a message, once that was offered (PANT-4802): the model adds it to every
+ * refusal. A reply that is nothing else stays as it is.
+ */
+export function withoutRepeatedOffer(text: string, said: readonly string[]): string {
+  if (!said.some((line) => sentencesOf(line).some(offersMessage))) return text;
+  const kept = sentencesOf(text).filter((sentence) => !offersMessage(sentence));
+  return kept.length === 0 ? text : kept.join(' ');
 }
