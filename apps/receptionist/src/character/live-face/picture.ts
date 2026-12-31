@@ -58,6 +58,7 @@ interface Gl {
     type: number,
     data: ArrayBufferView,
   ): void;
+  readPixels(x: number, y: number, w: number, h: number, format: number, type: number, into: ArrayBufferView): void;
   isContextLost(): boolean;
 }
 export interface PictureCanvas {
@@ -363,6 +364,11 @@ void main() {
     const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
     return t * t * (3 - 2 * t);
   };
+  // Drawing only hands the work to the graphics chip. Once in a while one point is read back, which waits for
+  // it: so the camera's frame budget sees a chip that cannot keep up, and goes to the stills.
+  const CHECK_EVERY = 10;
+  const point = new Uint8Array(4);
+  let drawn = 0;
   const renderer: PictureRenderer = {
     canvas,
     ready: () => waiting === 0 && !refused,
@@ -398,8 +404,8 @@ void main() {
         kind: 0 | 1 | 2 | 3,
         more: { sway?: number; gaze?: boolean; sheen?: boolean; shade?: number } = {},
       ) => {
-        const drawn = meshes.get(mesh);
-        if (!drawn || !tiles[tile]) return;
+        const shown = meshes.get(mesh);
+        if (!shown || !tiles[tile]) return;
         bind(0, tile);
         place('mT', 'bT', tile);
         const on = kind > 0 ? 1 : 0;
@@ -415,8 +421,8 @@ void main() {
         g.uniform2f(u('SO'), move[0] ?? 0, move[1] ?? 0);
         const dark = (more.shade ?? 0) * shape.eyeShade;
         g.uniform3f(u('sh'), 1 - 0.56 * dark, 1 - 0.68 * dark, 1 - 0.75 * dark);
-        g.bindVertexArray(drawn.array);
-        g.drawElements(K('TRIANGLES'), drawn.count, K('UNSIGNED_SHORT'), 0);
+        g.bindVertexArray(shown.array);
+        g.drawElements(K('TRIANGLES'), shown.count, K('UNSIGNED_SHORT'), 0);
       };
       const shade = soft(0.2, 0.72, closed);
       part('hair', 'hairBack', 0, { sway: n('sway') });
@@ -430,6 +436,8 @@ void main() {
       part('upper', 'head', 2);
       part('hair', 'hair', 0, { sway: n('sway'), sheen: true });
       g.bindVertexArray(null);
+      drawn += 1;
+      if (drawn % CHECK_EVERY === 0) g.readPixels(0, 0, 1, 1, K('RGBA'), K('UNSIGNED_BYTE'), point);
       return true;
     },
   };
