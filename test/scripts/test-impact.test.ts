@@ -56,3 +56,8 @@ it('targets implementation changes and combines overlapping suites without dupli
   expect(result?.args).toContain('apps/receptionist/test/e2e/test-pack-start.test.ts');
   expect(new Set(result?.args).size).toBe(result?.args.length);
 });
+
+it('keeps operator UI live tests separate from real receptionist browsers', () => {
+  expect(plan('operator-ui', ['package-lock.json'])?.args).toEqual(['--project', 'operator-ui']);
+  expect(plan('operator-ui', ['apps/operator-ui/test/live/contract.test.ts'])?.args).toContain('--changed');
+});

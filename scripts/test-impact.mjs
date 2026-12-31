@@ -51,7 +51,14 @@ export function plan(selected, changed, pool) {
     ]);
     const filters = selected === 'application' ? areas(changed) : [];
     const impact = filters.length ? filters : ['--changed', base];
-    return { args: ['--project', selected, ...exclude, ...(force ? [] : [...impact, '--passWithNoTests'])] };
+    return {
+      args: [
+        '--project',
+        selected,
+        ...(selected === 'application' ? exclude : []),
+        ...(force ? [] : [...impact, '--passWithNoTests']),
+      ],
+    };
   }
 
   // release_only is unconditional in Pantheon, even on direct edits. Route those PRs here.
