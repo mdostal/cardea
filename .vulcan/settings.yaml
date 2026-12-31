@@ -1,45 +1,117 @@
-# Cardea's suite map for Pantheon's tiered test policy (PANT-4228 pilot).
-# Before a PR and at the dev gate: lint, typecheck and the vitest projects whose
-# paths a change touches. The release candidate runs every suite, including the
-# release-only ones (build, the clean-clone smoke and scripts/verify).
+# The full lane delegates all projects, build and smoke to verify (docs/test-selection.md).
 schema_version: 1
 test_policy:
-  reason: PANT-4228 pilot; one suite per vitest project, the clean-clone smoke and verify only at release
+  reason: PANT-4662 changed tests on PRs and one verify per release
+  max_workers: 2
   suites:
     engine:
-      command: npx vitest run --project engine
+      command: node scripts/test-impact.mjs engine
       paths:
         - packages/conversation/**
     application:
-      command: npx vitest run --project application
+      command: node scripts/test-impact.mjs application
       paths:
         - apps/receptionist/**
         - packages/conversation/src/**
     operator-ui:
       # The UI tests import receptionist and engine sources directly.
-      command: npm run test -w @cardea/operator-ui
+      command: node scripts/test-impact.mjs operator-ui
       paths:
         - apps/operator-ui/**
         - apps/receptionist/src/**
         - packages/conversation/src/**
     root:
-      command: npx vitest run --project root
+      command: node scripts/test-impact.mjs root
       paths:
         - test/**
         - scripts/**
         - packaging/**
         - examples/**
         - skills/**
-    build:
-      command: npm run build
+    # Pantheon skips release_only on every PR. This entry checks the groups below
+    # against the actual diff, even when force_all selected every ordinary suite.
+    targeted:
+      command: node scripts/test-impact.mjs targeted
+      paths:
+        - apps/receptionist/**
+        - apps/operator-ui/src/live/**
+        - test/scripts/**
+        - scripts/**
+        - packaging/**
+        - README.md
+        - package.json
+        - packages/conversation/package.json
+    # Test globs double as filters. Other paths are explicit triggers for black-box coverage.
+    meet-browser:
+      command: node scripts/test-impact.mjs meet-browser
       release_only: true
-    clean-clone:
-      command: npm run smoke
+      paths:
+        - apps/receptionist/test/adapters/meet-browser*
+        - apps/receptionist/test/adapters/meet-browser/**
+        - apps/receptionist/src/adapters/channel/meet-browser/**
+    live:
+      command: node scripts/test-impact.mjs live
       release_only: true
+      paths:
+        - apps/receptionist/test/live/**
+        - apps/receptionist/src/live-media/**
+        - apps/receptionist/src/http/live-media.ts
+        - apps/receptionist/src/adapters/channel/meet-browser/**
+        - apps/operator-ui/src/live/**
+    wizard-e2e:
+      command: node scripts/test-impact.mjs wizard-e2e
+      release_only: true
+      paths:
+        - apps/receptionist/test/wizard-e2e/**
+        - apps/receptionist/src/wizard/**
+        - apps/receptionist/src/adapters/channel/phone-*/**
+    e2e:
+      command: node scripts/test-impact.mjs e2e
+      release_only: true
+      paths:
+        - apps/receptionist/test/e2e/**
+        - apps/receptionist/src/testing/pack.ts
+        - apps/receptionist/src/cli/main.ts
+        - scripts/test-caller*
+    update:
+      command: node scripts/test-impact.mjs update
+      release_only: true
+      paths:
+        - apps/receptionist/test/update/approval.test.ts
+        - apps/receptionist/src/update/**
+        - apps/receptionist/src/operations/ops/update.ts
+    pack:
+      command: node scripts/test-impact.mjs pack
+      release_only: true
+      paths:
+        - test/scripts/pack.test.ts
+        - scripts/release-dry-run
+        - scripts/scan.mjs
+        - packaging/**
+        - package.json
+        - apps/receptionist/package.json
+        - packages/conversation/package.json
+    prebuilt:
+      command: node scripts/test-impact.mjs prebuilt
+      release_only: true
+      paths:
+        - test/scripts/prebuilt.test.ts
+        - scripts/prebuilt.mjs
+        - scripts/build.mjs
+        - scripts/compile.mjs
+        - scripts/release-sign.mjs
+    readme:
+      command: node scripts/test-impact.mjs readme
+      release_only: true
+      paths:
+        - test/scripts/docs-check-readme.test.ts
+        - scripts/docs-check.mjs
+        - README.md
     verify:
       command: scripts/verify
       release_only: true
   force_all:
+    - scripts/test-impact.mjs
     - test/setup.ts
     - test/support/**
     - vitest.config.ts
