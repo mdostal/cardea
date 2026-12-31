@@ -145,7 +145,35 @@ describe('the face driver with the voice (PANT-3422)', () => {
     expect(smile(1400)).toBeCloseTo(0.85, 5);
   });
 
-  it('keeps a trace of the expression while speaking', () => {
+  it('smiles once as it appears, then rests neutral in every pause (PANT-4681)', () => {
+    const driver = createFaceDriver(5);
+    const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+    const silent: FaceVoice = { level: 0, voiced: false, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    let opening = 0;
+    for (let at = 0; at <= 1500; at += 33) opening = Math.max(opening, driver.update(at).weights.smile ?? 0);
+    expect(opening).toBeGreaterThan(0.5);
+    expect(driver.update(1500).weights.smile).toBe(0);
+    let at = 1500;
+    for (const state of ['listening', 'thinking', 'speaking', 'idle', 'speaking']) {
+      driver.setState(state);
+      // A second of voice while it speaks, then a pause: no state rests in a smile.
+      for (let i = 0; i < 60; i++) {
+        at += 33;
+        driver.setVoice(state === 'speaking' && i < 30 ? voice : silent, at);
+        const pose = driver.update(at);
+        expect(pose.weights.smile).toBe(0);
+        expect(pose.weights.frown).toBe(0);
+      }
+    }
+    driver.setState('pleased');
+    driver.update(at + 400);
+    expect(driver.update(at + 800).weights.smile).toBeGreaterThan(0.8);
+    driver.setState('listening');
+    driver.update(at + 900);
+    expect(driver.update(at + 1300).weights.smile).toBe(0);
+  });
+
+  it('keeps a trace of the expression while speaking, and a smile only for a moment', () => {
     const run = (before: string) => {
       const driver = createFaceDriver(4);
       driver.setState(before);
@@ -154,16 +182,20 @@ describe('the face driver with the voice (PANT-3422)', () => {
       driver.setState('speaking');
       const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
       let pose = driver.update(500);
-      for (let at = 533; at < 1500; at += 33) {
+      let smile = 0;
+      for (let at = 533; at < 3000; at += 33) {
         driver.setVoice(voice, at);
         pose = driver.update(at);
+        if (at > 700) smile = Math.max(smile, pose.weights.smile ?? 0);
       }
-      return pose.weights;
+      return { ...pose.weights, smiled: smile };
     };
     const plain = run('idle');
     const pleased = run('pleased');
     const sorry = run('sorry');
-    expect(pleased.smile ?? 0).toBeGreaterThan((plain.smile ?? 0) + 0.1);
+    expect(pleased.smiled).toBeGreaterThan(0.2);
+    expect(pleased.smile).toBe(0);
+    expect(pleased.browUp ?? 0).toBeGreaterThan(plain.browUp ?? 0);
     expect(sorry.frown ?? 0).toBeGreaterThan(0.1);
     expect(plain.frown ?? 0).toBe(0);
     // The trace is a trace: the mouth still speaks.

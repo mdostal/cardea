@@ -6,6 +6,9 @@
 // and chest come after the head, and wings, ears and tail have a life of their own (PANT-4483). Everything random
 // comes from the seed.
 //
+// At rest the face is neutral and a smile is an action (PANT-4681): one as the face first appears, one with
+// `pleased` and `goodbye`, and a short one as it starts to speak after either. No other state smiles.
+//
 // Both functions here run inside the Meet page: they are sent as source text, so they use nothing from
 // outside their own bodies (no imports, no module constants) and only plain JavaScript.
 
@@ -95,9 +98,9 @@ export function createFaceDriver(seed = 1): FaceDriver {
   }
   const BEARING = ['yaw', 'pitch', 'roll', 'lean', 'ears', 'wings'] as const;
   const PRESETS: Record<string, Bearing> = {
-    idle: { w: { smile: 0.15, browUp: 0.25 } },
+    idle: { w: { browUp: 0.25 } },
     listening: {
-      w: { smile: 0.42, browUp: 0.5, eyesWide: 0.3 },
+      w: { browUp: 0.5, eyesWide: 0.3 },
       yaw: 3,
       pitch: 1,
       roll: -6,
@@ -106,7 +109,7 @@ export function createFaceDriver(seed = 1): FaceDriver {
       wings: 2,
     },
     thinking: { w: { browDown: 0.34, browUp: 0.12 }, yaw: -12, pitch: 7, roll: 7, lean: -2, ears: -7, wings: -3 },
-    speaking: { w: { smile: 0.38, browUp: 0.48 }, yaw: 2, lean: 1, ears: 4, wings: 3 },
+    speaking: { w: { browUp: 0.48 }, yaw: 2, lean: 1, ears: 4, wings: 3 },
     pleased: { w: { smile: 0.85, browUp: 0.62 }, pitch: 3, roll: 4, lean: 2, ears: 12, wings: 13 },
     sorry: { w: { frown: 0.85, browUp: 0.75 }, yaw: -3, pitch: -8, roll: -5, lean: -3, ears: -12, wings: -10 },
     confused: {
@@ -122,6 +125,13 @@ export function createFaceDriver(seed = 1): FaceDriver {
   // Feelings that stay as a trace while the face speaks after them.
   const MOODS = ['pleased', 'sorry', 'confused', 'goodbye'];
   const MOOD_TRACE = 0.35;
+  // A smile of its own: in over 400 ms, out over 600 ms, both soft. The opening one is over within 1.5 s.
+  const SMILE_IN_MS = 400;
+  const SMILE_OUT_MS = 600;
+  const OPENING_SMILE = { strength: 0.6, ms: 1400 };
+  const MOOD_SMILE = { strength: 0.45, ms: 1600 };
+  let smileStart: number | undefined;
+  let smile = OPENING_SMILE;
   // An expression change blends over this long (smoothstep).
   const BLEND_MS = 300;
   // A voice reading older than this counts as silence.
@@ -202,7 +212,8 @@ export function createFaceDriver(seed = 1): FaceDriver {
     if (!trace) return preset;
     const mix = (a: number | undefined, b: number | undefined) => (a ?? 0) * (1 - MOOD_TRACE) + (b ?? 0) * MOOD_TRACE;
     const w: Record<string, number> = {};
-    for (const control of EXPRESSION) w[control] = mix(preset.w[control], trace.w[control]);
+    // The smile is left out: after `pleased` it goes on as a short action and then rests, not as a held trace.
+    for (const control of EXPRESSION) w[control] = control === 'smile' ? 0 : mix(preset.w[control], trace.w[control]);
     const mixed: Bearing = { w };
     for (const name of BEARING) mixed[name] = mix(preset[name], trace[name]);
     return mixed;
@@ -272,6 +283,10 @@ export function createFaceDriver(seed = 1): FaceDriver {
       for (const control of EXPRESSION) w[control] = weights[control] ?? 0;
       from = { ...base, w };
       blendStart = last;
+      if (next === 'speaking' && (state === 'pleased' || state === 'goodbye') && last !== undefined) {
+        smile = MOOD_SMILE;
+        smileStart = last;
+      }
       state = next;
     },
     setLoudness(level: number) {
@@ -301,12 +316,20 @@ export function createFaceDriver(seed = 1): FaceDriver {
       const s = t * t * (3 - 2 * t);
       const blend = (a: number | undefined, b: number | undefined) => (a ?? 0) + ((b ?? 0) - (a ?? 0)) * s;
       advanceMouth(now);
+      if (smileStart === undefined) smileStart = now;
+      const soft = (part: number) => {
+        const p = Math.min(Math.max(part, 0), 1);
+        return p * p * (3 - 2 * p);
+      };
+      const smiled = now - smileStart;
+      const smiling = smile.strength * soft(smiled / SMILE_IN_MS) * soft((smile.ms - smiled) / SMILE_OUT_MS);
       const open = Math.min(
         SHAPES.reduce((sum, shape) => sum + (shapes[shape] ?? 0), 0),
         1,
       );
       for (const control of EXPRESSION) {
         let w = blend(from.w[control], goal.w[control]);
+        if (control === 'smile') w = Math.max(w, smiling);
         // The mouth's own expression gives way a little to the shapes while speaking, but stays as a trace.
         if (control === 'smile' || control === 'frown') w *= 1 - 0.35 * open;
         if (control === 'browUp') w = Math.min(1, w + stress * 0.25);
