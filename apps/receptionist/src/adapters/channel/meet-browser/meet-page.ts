@@ -10,6 +10,7 @@ import {
   liveFaceKitScript,
   type PictureFacePayload,
 } from '../../../character/live-face/index.js';
+import type { LayeredFrame } from '../../../character/live-face/layered.js';
 import type { PictureCanvas, PictureDocument } from '../../../character/live-face/picture.js';
 import type { FaceDocument } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
@@ -406,7 +407,38 @@ export function installVoice(camera?: MeetCameraBoot) {
           };
           return true;
         };
-        faceStats = () => budget?.stats();
+        faceStats = () => {
+          const stats = budget?.stats();
+          // A face that could not be drawn is gone for the rest of the meeting, whatever its times were.
+          return stats && !face ? { ...stats, onStills: true, permanent: true } : stats;
+        };
+
+        const textWidth = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
+        /**
+         * The largest font that keeps `text` within `room`. One still too long in the smallest font may grow to
+         * `most`; what is longer ends in an ellipsis, never in squeezed letters. "(AI assistant)" is not cut off.
+         */
+        const fitText = (text: string, weight: string, from: number, to: number, room: number, most = room) => {
+          let size = from + 1;
+          do {
+            size -= 1;
+            ctx.font = `${weight}${size}px sans-serif`;
+          } while (size > to && textWidth(text, size * 0.55) > room);
+          const wide = (shown: string) => Math.ceil(textWidth(shown, size * 0.55));
+          if (!text || wide(text) <= most) return { text, size, wide: text ? wide(text) : 0 };
+          const tail = /\s*\(AI assistant\)$/.exec(text)?.[0] ?? '';
+          const letters = Array.from(text.slice(0, text.length - tail.length));
+          const cut = (count: number) => `${letters.slice(0, count).join('').trimEnd()}…${tail}`;
+          let keep = 0;
+          let over = letters.length;
+          while (over - keep > 1) {
+            const middle = (keep + over) >> 1;
+            if (wide(cut(middle)) <= most) keep = middle;
+            else over = middle;
+          }
+          const shown = cut(keep);
+          return { text: shown, size, wide: Math.min(wide(shown), most) };
+        };
 
         // Behind a 3D face a plain colour is lit like a wall: lighter behind the head, darker to the edges.
         let wall: PageGradient | undefined;
@@ -432,7 +464,6 @@ export function installVoice(camera?: MeetCameraBoot) {
         // One quiet sign in the lower left corner for a 3D face (PANT-4485): the state's colour and word, the
         // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
         const quietSign = (cue: { label: string; colour: string } | undefined) => {
-          const width = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
           const pill = (x: number, y: number, w: number, h: number, round: number) => {
             if (typeof ctx.roundRect !== 'function') return ctx.fillRect(x, y, w, h);
             ctx.beginPath();
@@ -448,24 +479,15 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.arc(x, y, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
             ctx.fill();
           };
-          /** Sets the largest font that keeps `text` within `room`; one still too long gets a wider sign, up to `most`. */
-          const fit = (text: string, weight: string, from: number, to: number, room: number, most: number) => {
-            let size = from + 1;
-            do {
-              size -= 1;
-              ctx.font = `${weight}${size}px sans-serif`;
-            } while (size > to && width(text, size * 0.55) > room);
-            return { size, wide: text ? Math.min(Math.ceil(width(text, size * 0.55)), most) : 0 };
-          };
           if (camera.asWritten) {
             // The operator's own words, on one line and nothing beside them but the dot.
             const own = (camera.displayName ?? '').trim();
-            const { size, wide } = fit(own, 'bold ', 29, 20, 410, canvas.width - 92);
+            const { text, size, wide } = fitText(own, 'bold ', 29, 20, 410, canvas.width - 92);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
             pill(18, canvas.height - 62, wide + 56, 46, 18);
             dot(38, canvas.height - 39);
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(own, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
+            ctx.fillText(text, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
             return;
           }
           // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin (PANT-4485).
@@ -477,13 +499,14 @@ export function installVoice(camera?: MeetCameraBoot) {
           const label = cue?.label ?? '';
           ctx.font = smallFont;
           // Room for the longest word at all times, so the sign does not jump with the state.
-          const words = Object.values(camera.cues ?? {}).map((c) => (c ? Math.ceil(width(c.label, 13)) : 0));
+          const words = Object.values(camera.cues ?? {}).map((c) => (c ? Math.ceil(textWidth(c.label, 13)) : 0));
           const labelWide = Math.max(0, ...words);
           const beside = labelWide > 0 ? 34 + (who ? 14 : 0) + labelWide : 0;
           const LIMIT = 400;
-          const most = canvas.width - 84;
-          const name = fit(who, 'bold ', 34, 22, LIMIT - beside, most - beside);
-          const second = fit(what, '', 25, 20, LIMIT, most);
+          // The longest it may get, so that it stays left of the middle, where the chin is.
+          const most = 478;
+          const name = fitText(who, 'bold ', 34, 22, LIMIT - beside, most - beside);
+          const second = fitText(what, '', 25, 20, LIMIT, most);
           const first = name.wide + beside;
           if (first <= 0 && second.wide <= 0) return;
           const high = second.wide > 0 && first > 0 ? 88 : 54;
@@ -493,7 +516,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           if (who) {
             ctx.fillStyle = '#ffffff';
             ctx.font = `bold ${name.size}px sans-serif`;
-            ctx.fillText(who, 42, top + 29 + Math.round(name.size * 0.3), name.wide);
+            ctx.fillText(name.text, 42, top + 29 + Math.round(name.size * 0.3), name.wide);
           }
           if (labelWide > 0) {
             const x = 42 + name.wide + (who ? 14 : 0);
@@ -505,12 +528,14 @@ export function installVoice(camera?: MeetCameraBoot) {
           if (what) {
             ctx.fillStyle = '#cbd5e1';
             ctx.font = `${second.size}px sans-serif`;
-            ctx.fillText(what, 42, top + (first > 0 ? 73 : 36), second.wide);
+            ctx.fillText(second.text, 42, top + (first > 0 ? 73 : 36), second.wide);
           }
         };
 
         let tick = 0;
         let voice = 0;
+        /** Set when the 2D layers could not be moved: the still picture for the rest of the meeting. */
+        let layersFailed = false;
         const ripples: { r: number; alpha: number; out: boolean }[] = [];
         const draw = () => {
           tick++;
@@ -588,7 +613,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           const bounce = drewFace ? 0 : Math.round(level * 12);
           const bodyLayer = images.get('__layer_body__');
           // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
-          const standsIn = !drewFace && !drawn(bodyLayer) && inFrame;
+          const standsIn = !drewFace && (!drawn(bodyLayer) || layersFailed) && inFrame;
           if (level > 0.04 && !drewFace && !standsIn) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
@@ -597,6 +622,21 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.stroke();
           }
 
+          const kit = window.cardeaLiveFaceKit;
+          let frame: LayeredFrame | undefined;
+          if (!drewFace && !layersFailed && drawn(bodyLayer) && kit && typeof kit.layeredFace === 'function') {
+            // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
+            // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
+            try {
+              const layered = faceDriver();
+              layered?.setState(currentState);
+              layered?.setLoudness(level);
+              if (layered) frame = kit.layeredFace(layered.update(now), layerParts);
+            } catch {
+              // It may be what stopped the 3D face too: the still picture, with the name.
+              layersFailed = true;
+            }
+          }
           if (drewFace) {
             // Say on the camera when the face is a stand-in test model, not the character's own.
             if (face?.notice) {
@@ -616,16 +656,9 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.drawImage(leaving, 0, 0, canvas.width, canvas.height);
               ctx.globalAlpha = 1;
             }
-          } else if (drawn(bodyLayer)) {
+          } else if (drawn(bodyLayer) && !layersFailed) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
-            const kit = window.cardeaLiveFaceKit;
-            const layered = kit && typeof kit.layeredFace === 'function' ? faceDriver() : undefined;
-            if (kit && layered) {
-              // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
-              // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
-              layered.setState(currentState);
-              layered.setLoudness(level);
-              const frame = kit.layeredFace(layered.update(now), layerParts);
+            if (frame) {
               const tilt =
                 frame.head.roll !== 0 &&
                 typeof ctx.save === 'function' &&
@@ -812,11 +845,12 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.fillRect(0, 590, canvas.width, 130);
             ctx.textAlign = 'center';
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 50px sans-serif';
-            ctx.fillText(persona, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
+            // `fitText` leaves its font set.
+            const name = fitText(persona, 'bold ', 50, 28, canvas.width - 80);
+            ctx.fillText(name.text, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
             if (title) {
-              ctx.font = '36px sans-serif';
-              ctx.fillText(title, canvas.width / 2, 694, canvas.width - 80);
+              const second = fitText(title, '', 36, 24, canvas.width - 80);
+              ctx.fillText(second.text, canvas.width / 2, 694, canvas.width - 80);
             }
           }
         };

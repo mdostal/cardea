@@ -6,8 +6,8 @@
 // and chest come after the head, and wings, ears and tail have a life of their own (PANT-4483). Everything random
 // comes from the seed.
 //
-// At rest the face is neutral and a smile is an action (PANT-4681): one as the face first appears, one with
-// `pleased` and `goodbye`, easing off as it speaks after either. No other state smiles, and one that begins ends
+// At rest the face is neutral and a smile is an action (PANT-4681): one as the face first appears (unless it is
+// listening or thinking by then), one with `pleased` and `goodbye`, easing off as it speaks after either. No other state smiles, and one that begins ends
 // the smile that is on.
 //
 // Both functions here run inside the Meet page: they are sent as source text, so they use nothing from
@@ -554,6 +554,8 @@ export interface FrameBudgetStats {
   onStills: boolean;
   /** The falls that still count against the face: a good stretch takes them back one by one. */
   strikes: number;
+  /** Set by the camera when drawing failed for good: the stills stay for the rest of the meeting. */
+  permanent?: true;
   /** Render time of live frames, in ms. */
   p50: number;
   p95: number;

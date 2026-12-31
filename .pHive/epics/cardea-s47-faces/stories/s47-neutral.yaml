@@ -7,9 +7,9 @@ ticket: PANT-4681
 complexity: low
 methodology: tdd
 depends_on: ["s47-body"]
-description: "Between sentences, while listening and while waiting, the face is friendly and does not smile. A smile comes and goes: as the face first appears, with pleased and goodbye, and easing off as it speaks after either."
+description: "Between sentences, while listening and while waiting, the face is friendly and does not smile. A smile comes and goes: as the face first appears (unless it is already listening or thinking), with pleased and goodbye, and easing off as it speaks after either."
 acceptance_criteria:
-- "Given a face that has just appeared, then it smiles once and rests neutral within a second and a half."
+- "Given a face that has just appeared and is not listening or thinking, then it smiles once and rests neutral within a second and a half."
 - "Given a smile is on, when the state changes to one without a smile, then the smile is gone after the normal blend of 300 ms and never stands on a sorry face."
 - "Given pleased or goodbye, when it starts to speak, then the smile eases down to neutral without a dip."
 - "Given reduced motion, then the still face of a state is drawn after the opening smile is over."
