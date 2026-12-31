@@ -135,21 +135,27 @@ it('another language without anything like a date is nothing', () => {
   expect(read('Vielen Dank für Ihre Nachricht.')).toEqual({ all: [], odd: [], foreign: false });
 });
 
+/** The quickest of three reads: on a busy computer a single one may be held up by something else. */
+const fastest = (text: string): number =>
+  Math.min(
+    ...[1, 2, 3].map(() => {
+      const began = performance.now();
+      readDates(text, WEDNESDAY, ZONE);
+      return performance.now() - began;
+    }),
+  );
+
 it.each(['1', '1:', 'Tuesday ', '2 or ', '5 May - ', 'at 1 ', '1-', ' ', 'between ', 'May ', '1.'])(
   'a long run of %j is read in good time',
   (one) => {
-    const began = performance.now();
-    readDates(one.repeat(8000 / one.length), WEDNESDAY, ZONE);
-    expect(performance.now() - began).toBeLessThan(400);
+    expect(fastest(one.repeat(8000 / one.length))).toBeLessThan(400);
   },
 );
 
 it.each(['a@', 'a@a.', 'www.', '1', '2-', '12:', 'Tuesday ', 'in Aa ', 'On a wrote', 'between ', '? '])(
   'a message full of "%s" is read at once',
   (bit) => {
-    const began = performance.now();
-    readDates(bit.repeat(Math.ceil(8_000 / bit.length)), WEDNESDAY, ZONE);
-    expect(performance.now() - began).toBeLessThan(1_500);
+    expect(fastest(bit.repeat(Math.ceil(8_000 / bit.length)))).toBeLessThan(1_500);
   },
 );
 
