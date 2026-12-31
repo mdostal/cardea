@@ -109,6 +109,7 @@ describe('story-status', () => {
     git(repo, 'commit', '-q', '-m', 'fix(PANT-4): a fix');
     // A docs commit only plans it.
     git(repo, 'commit', '-q', '--allow-empty', '-m', 'docs(PANT-6): a plan');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'plan(PANT-6): the same plan, changed');
 
     const result = run(repo);
     expect(result.status).toBe(1);
