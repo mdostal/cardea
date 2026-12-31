@@ -2,8 +2,10 @@
 // install's model its key, give a receptionist's other keys (PANT-3412), and link the install's Flayr account (s20-flayr-link). The routes take the browser
 // session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
 // request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
+
 import { OperationError } from './client';
 import type { Untrusted } from './operations';
+import { address } from './place';
 import type { Session } from './session';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
@@ -276,6 +278,8 @@ export interface GoogleConsent {
   ready: boolean;
   /** What to register in Google Cloud first, in plain words; null when ready. */
   register: string | null;
+  /** Google cannot come back to the page of several companies; `register` says where it works (s51). */
+  not_here?: boolean;
   /** The terminal command that approves it instead. */
   terminal: string;
   /** What the person allows at Google, in plain words. */
@@ -469,7 +473,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     const token = options.session.token();
     let response: Response;
     try {
-      response = await doFetch(route, {
+      response = await doFetch(address(route), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${token ?? ''}`,

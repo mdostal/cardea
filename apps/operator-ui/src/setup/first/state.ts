@@ -1,7 +1,9 @@
 // What the first five minutes (PANT-3527) remember between the four places and across a reload: the company, the
 // facts read for it, the three direct answers and how far it got. The draft of the assistant and its role lives on
 // the server (setup.chat); this keeps only what the page itself gathered, in this browser.
+
 import { createContext, useContext } from 'react';
+import { own } from '../../api/place';
 import { heard, readyLines } from '../../customize/FirstWordsPart';
 
 export const PLACES = [
@@ -82,7 +84,7 @@ export const FIRST_KEY = 'cardea-first-five';
 
 export function loadFirst(): FirstState {
   try {
-    const held = JSON.parse(localStorage.getItem(FIRST_KEY) ?? 'null') as Partial<FirstState> | null;
+    const held = JSON.parse(own.get(FIRST_KEY) ?? 'null') as Partial<FirstState> | null;
     return held && typeof held === 'object' ? { ...EMPTY, ...held } : EMPTY;
   } catch {
     return EMPTY;
@@ -91,7 +93,7 @@ export function loadFirst(): FirstState {
 
 export function saveFirst(state: FirstState) {
   try {
-    localStorage.setItem(FIRST_KEY, JSON.stringify(state));
+    own.set(FIRST_KEY, JSON.stringify(state));
   } catch {
     // A full or blocked storage loses only the way back after a reload.
   }

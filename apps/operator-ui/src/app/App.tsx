@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { type BaseLocationHook, Route, Router, Switch } from 'wouter';
+import { own } from '../api/place';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { CallScreenRoute, SCREEN_ROUTE } from '../screen/route';
 import { SignIn } from '../screens/SignIn';
 import { ApprovalsProvider } from './approvals';
 import { aroundNav } from './around-nav';
+import { CompaniesProvider } from './companies';
 import { LiveNowProvider } from './live-now';
 import { OfflineGate } from './Offline';
 import type { Reachability } from './reachability';
@@ -41,7 +43,7 @@ function lastChosen(): string | null {
   const linked = /^#([^/]+)\/(?:bk_[^/]+|notes)$/.exec(window.location.hash)?.[1];
   if (linked) return linked;
   try {
-    return localStorage.getItem(CHOSEN);
+    return own.get(CHOSEN);
   } catch {
     return null;
   }
@@ -49,7 +51,7 @@ function lastChosen(): string | null {
 
 function keepChosen(slug: string) {
   try {
-    localStorage.setItem(CHOSEN, slug);
+    own.set(CHOSEN, slug);
   } catch {
     // Without storage a reload begins with the first one.
   }
@@ -88,6 +90,7 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
         <SignIn
           onSignedIn={keep}
           fetch={fetch}
+          door={services.door !== undefined}
           here={thisComputer === true ? (wasIn.current ? 'ask' : 'now') : undefined}
         />
         {offline}
@@ -95,33 +98,42 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
     );
   }
 
+  const app = (
+    <ServicesProvider services={services}>
+      <ApprovalsProvider>
+        <SelectionProvider selection={selection}>
+          <UnreadProvider>
+            <Router hook={location} base={base} aroundNav={aroundNav}>
+              <Switch>
+                {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
+                <Route path={SCREEN_ROUTE}>
+                  <CallScreenRoute />
+                </Route>
+                <Route>
+                  <ReceptionistsProvider>
+                    <ScopeProvider>
+                      <LiveNowProvider>
+                        <Shell />
+                      </LiveNowProvider>
+                    </ScopeProvider>
+                  </ReceptionistsProvider>
+                </Route>
+              </Switch>
+            </Router>
+          </UnreadProvider>
+        </SelectionProvider>
+      </ApprovalsProvider>
+    </ServicesProvider>
+  );
   return (
     <>
-      <ServicesProvider services={services}>
-        <ApprovalsProvider>
-          <SelectionProvider selection={selection}>
-            <UnreadProvider>
-              <Router hook={location} base={base} aroundNav={aroundNav}>
-                <Switch>
-                  {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
-                  <Route path={SCREEN_ROUTE}>
-                    <CallScreenRoute />
-                  </Route>
-                  <Route>
-                    <ReceptionistsProvider>
-                      <ScopeProvider>
-                        <LiveNowProvider>
-                          <Shell />
-                        </LiveNowProvider>
-                      </ScopeProvider>
-                    </ReceptionistsProvider>
-                  </Route>
-                </Switch>
-              </Router>
-            </UnreadProvider>
-          </SelectionProvider>
-        </ApprovalsProvider>
-      </ServicesProvider>
+      {services.door ? (
+        <CompaniesProvider door={services.door} leave={services.leave}>
+          {app}
+        </CompaniesProvider>
+      ) : (
+        app
+      )}
       {offline}
     </>
   );

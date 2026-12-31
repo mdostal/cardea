@@ -7,6 +7,8 @@
 // is `GET /health`: the liveness route needs no token and answers the status and the version only.
 // The service worker has no route for it, so the answer always comes from the network.
 
+import { address } from '../api/place';
+
 export const PROBE_PATH = '/health';
 /** How often the offline screen tries again by itself. */
 export const RETRY_MS = 15_000;
@@ -48,7 +50,7 @@ export function createReachability(options: ReachabilityOptions = {}): Reachabil
   async function probe(): Promise<void> {
     if (win.navigator.onLine === false) return set(true);
     try {
-      await doFetch(PROBE_PATH, {
+      await doFetch(address(PROBE_PATH), {
         method: 'GET',
         cache: 'no-store',
         credentials: 'omit',

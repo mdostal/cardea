@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type CallOptions, OperationError } from '../api/client';
 import type { LiveCallRef, LiveCallSummary } from '../api/operations';
-import type { BrowserSession } from '../api/session';
+import { type BrowserSession, idInCompany } from '../api/session';
+import { useTalking } from '../app/holding';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { PauseIcon } from '../components/icons';
@@ -110,9 +111,11 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   const box = useRef<HTMLTextAreaElement>(null);
 
   const taken = view.takeover === 'operator';
-  const own = (session as Partial<BrowserSession>).id?.() || null;
+  const signedIn = (session as Partial<BrowserSession>).id?.() || null;
+  const own = signedIn && idInCompany(signedIn);
   // A session with no id of its own (the development proxy) cannot tell; it shows its own words.
   const mine = taken && (own === null || view.holder === own);
+  useTalking(mine);
   const leaving = view.leaving ?? (view.forward?.state === 'attempting' ? 'forward' : null);
   // The warning before the call-length limit (PANT-3304), counted down while somebody holds the call.
   const endsAt = taken && leaving === null ? view.lengthEndsAt : null;

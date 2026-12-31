@@ -29,6 +29,10 @@ const KEPT: readonly { command: RegExp; why: string }[] = [
     why: 'The first device: before any device is signed in, no page can make a one-time code (Sign in, Add a device).',
   },
   {
+    command: /^cardea door code$/,
+    why: 'One code for all companies of an address (s51, D254): it is made on the computer itself, never on a page.',
+  },
+  {
     command: /^(?:cardea mcp|claude mcp add|command -v cardea)$/,
     why: 'With your AI: the AI client runs these itself; no page adds a server to another program.',
   },

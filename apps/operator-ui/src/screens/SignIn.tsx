@@ -11,7 +11,7 @@ import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
-import { installed } from './InstallHint';
+import { deviceOf, installed } from './InstallHint';
 
 export interface SignInProps {
   /** Called with the new session; the caller keeps it (`BrowserSession.signedIn`). */
@@ -19,15 +19,37 @@ export interface SignInProps {
   fetch?: typeof fetch;
   /** On the computer itself: let in at once (`now`), or on a press after signing out (`ask`). */
   here?: 'now' | 'ask';
+  /** This address serves several companies, and one code opens them all (s51). */
+  door?: boolean;
 }
 
-export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
+/** One code for every company of this address. On an iPhone the app and Safari are two devices, so the app comes first. */
+function DoorCode() {
+  return (
+    <>
+      {deviceOf() === 'iphone' && !installed() ? (
+        <StatusLine tone="info">
+          On an iPhone, first add Cardea to the Home Screen: the Share button, then "Add to Home Screen". Then type the
+          code in that app, because the app and Safari sign in separately.
+        </StatusLine>
+      ) : null}
+      <p className="muted">
+        One code opens all your companies on this device. It is made on the computer Cardea runs on and works once.
+      </p>
+      <AtATerminal command="cardea door code">
+        <p className="small muted">On that computer.</p>
+      </AtATerminal>
+    </>
+  );
+}
+
+export function SignIn({ onSignedIn, fetch: doFetch, here, door = false }: SignInProps) {
   const [way, setWay] = useState<'opening' | 'ask' | 'code'>(
     here === 'now' ? 'opening' : here === 'ask' ? 'ask' : 'code',
   );
   const [code, setCode] = useState('');
   const [device, setDevice] = useState('');
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(door);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -91,14 +113,20 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
           Cardea
         </p>
         <h1 id="screen-title">Sign in</h1>
-        <p className="muted">
-          This browser is not on the computer that runs Cardea, or Cardea was set to ask for a code everywhere. On that
-          computer, open Cardea, go to Devices and press Add a device. Type the code it shows here. A code works once,
-          for thirty minutes.
-        </p>
-        <AtATerminal command="cardea ui pair">
-          <p className="small muted">A computer without a browser, such as a server, shows a code this way.</p>
-        </AtATerminal>
+        {door ? (
+          <DoorCode />
+        ) : (
+          <>
+            <p className="muted">
+              This browser is not on the computer that runs Cardea, or Cardea was set to ask for a code everywhere. On
+              that computer, open Cardea, go to Devices and press Add a device. Type the code it shows here. A code
+              works once, for thirty minutes.
+            </p>
+            <AtATerminal command="cardea ui pair">
+              <p className="small muted">A computer without a browser, such as a server, shows a code this way.</p>
+            </AtATerminal>
+          </>
+        )}
         <form onSubmit={submit} noValidate>
           <label className="lbl" htmlFor="pairing-code">
             Pairing code
@@ -140,8 +168,8 @@ export function SignIn({ onSignedIn, fetch: doFetch, here }: SignInProps) {
             <span>
               Stay signed in on this device
               <small>
-                For 30 days. Leave it off on a shared device: you are then signed out after 12 hours or when the tab
-                closes.
+                {door ? 'Until you have not used it for 30 days.' : 'For 30 days.'} Leave it off on a shared device: you
+                are then signed out after 12 hours or when the tab closes.
               </small>
             </span>
           </label>
