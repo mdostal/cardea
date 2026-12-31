@@ -9,6 +9,7 @@ test_policy:
       paths:
         - packages/conversation/**
     application:
+      # Mirrored src/test areas first, Vitest --changed for unmapped or shared sources.
       command: node scripts/test-impact.mjs application
       paths:
         - apps/receptionist/**

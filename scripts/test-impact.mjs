@@ -6,33 +6,41 @@ import { parse } from 'yaml';
 
 const { suites, force_all: shared } = parse(readFileSync('.vulcan/settings.yaml', 'utf8')).test_policy;
 const base = process.env.CARDEA_TEST_BASE || 'origin/dev';
-const selected = process.argv[2];
+
 const heavy = Object.entries(suites).filter(([name, suite]) => suite.release_only && name !== 'verify');
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
-const vitest = (...args) => run(process.execPath, 'node_modules/vitest/vitest.mjs', 'run', ...args);
 
-function main() {
-  if (process.env.PANTHEON_RUN_LOCK_HELD === 'full') {
-    console.log(`${selected} covered by scripts/verify in the full lane`);
-    return;
+// Imports through the operations registry reach hundreds of unrelated tests.
+// Prefer a mirrored area. Mixed or unmapped changes fall back to Vitest's graph.
+function areas(changed) {
+  const filters = new Set();
+  for (const file of changed) {
+    if (file.startsWith('packages/conversation/src/')) return [];
+    if (!file.startsWith('apps/receptionist/')) continue;
+    const [, , tree, area, sub] = file.split('/');
+    if (!['src', 'test'].includes(tree) || !sub || area === 'support' || area === 'fixtures') return [];
+    const root = 'apps/receptionist/test/';
+    const nested = `${area}/${sub}`;
+    const hasTests = (dir) => globSync(`${root}${dir}/**/*.test.ts`).length > 0;
+    if (nested === 'meetings/companion') filters.add(`${root}companion/`);
+    if (hasTests(nested)) filters.add(`${root}${nested}/`);
+    else if (hasTests(area)) filters.add(`${root}${area}/`);
+    else return [];
   }
-  if (selected === 'engine') return vitest('--project', 'engine');
+  return [...filters];
+}
 
-  const changed = execFileSync('git', ['diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`], {
-    encoding: 'utf8',
-  })
-    .split('\0')
-    .filter(Boolean);
+export function plan(selected, changed, pool) {
+  if (pool === 'full') return null;
+  if (selected === 'engine') return { args: ['--project', 'engine'] };
   const hits = (paths) => changed.some((file) => paths.some((glob) => matchesGlob(file, glob)));
   // The test paths in each heavy suite are also its Vitest filters. Keep them out of ordinary runs.
   const tests = (suite) => suite.paths.filter((path) => path.includes('/test/') || path.startsWith('test/'));
   const exclude = heavy.flatMap(([, suite]) =>
     tests(suite).flatMap((path) => ['--exclude', `**/${path.replace('apps/receptionist/', '')}`]),
   );
-  if (selected === 'root') return vitest('--project', 'root', ...exclude);
+  if (selected === 'root') return { args: ['--project', 'root', ...exclude] };
   if (selected === 'application' || selected === 'operator-ui') {
-    if (selected === 'operator-ui')
-      execFileSync(process.execPath, ['scripts/tokens.mjs'], { cwd: 'apps/operator-ui', stdio: 'inherit' });
     const force = hits([
       ...shared,
       '.vulcan/**',
@@ -41,20 +49,46 @@ function main() {
       '**/schema.*',
       '**/migrations/**',
     ]);
-    return vitest('--project', selected, ...exclude, ...(force ? [] : ['--changed', base, '--passWithNoTests']));
+    const filters = selected === 'application' ? areas(changed) : [];
+    const impact = filters.length ? filters : ['--changed', base];
+    return { args: ['--project', selected, ...exclude, ...(force ? [] : [...impact, '--passWithNoTests'])] };
   }
 
   // release_only is unconditional in Pantheon, even on direct edits. Route those PRs here.
   const groups = heavy.filter(([name, suite]) => (selected === 'targeted' ? hits(suite.paths) : selected === name));
   if (!groups.length) {
     if (selected !== 'targeted') throw new Error(`Unknown test suite ${selected}`);
-    return;
+    return null;
   }
-  console.log('Targeted suites:', groups.map(([name]) => name).join(', '));
-  if (groups.some(([name]) => ['pack', 'e2e'].includes(name))) run('npm', 'run', 'build');
-  const files = globSync(groups.flatMap(([, suite]) => tests(suite))).filter((file) => file.endsWith('.test.ts'));
-  if (!files.length) throw new Error('Targeted suites matched no tests');
-  vitest(...new Set(files));
+  const files = groups.flatMap(([name, suite]) => {
+    const matches = globSync(tests(suite)).filter((file) => file.endsWith('.test.ts'));
+    if (!matches.length) throw new Error(`${name} matched no tests`);
+    return matches;
+  });
+  return {
+    groups: groups.map(([name]) => name),
+    build: groups.some(([name]) => ['pack', 'e2e'].includes(name)),
+    args: [...new Set(files)],
+  };
 }
 
-main();
+function main(selected) {
+  const pool = process.env.PANTHEON_RUN_LOCK_HELD;
+  const changed =
+    pool === 'full' || selected === 'engine'
+      ? []
+      : execFileSync('git', ['diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`], { encoding: 'utf8' })
+          .split('\0')
+          .filter(Boolean);
+  const step = plan(selected, changed, pool);
+  if (!step) {
+    console.log(pool === 'full' ? `${selected} covered by scripts/verify` : 'No heavy suite paths changed');
+    return;
+  }
+  if (step.groups) console.log('Targeted suites:', step.groups.join(', '));
+  if (step.build) run('npm', 'run', 'build');
+  if (selected === 'operator-ui') run(process.execPath, 'apps/operator-ui/scripts/tokens.mjs');
+  run(process.execPath, 'node_modules/vitest/vitest.mjs', 'run', ...step.args);
+}
+
+if (import.meta.main) main(process.argv[2]);
