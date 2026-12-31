@@ -109,6 +109,10 @@ export function createConsents(now: () => number = () => Date.now()): Consents {
   };
 }
 
+/** Said before the button, and as the refusal: Google cannot send a person back to the page for all companies (D250). */
+export const GOOGLE_ELSEWHERE =
+  "Google is connected on this company's own page, not on the page for all companies. Open this company at its own address, on the computer Cardea runs on or on a device signed in there, and do it there.";
+
 /** True when Google accepts `host` as a loopback redirect without the person registering it. */
 export function isLoopbackRedirect(host: string): boolean {
   return /^127\.0\.0\.1:\d{1,5}$/.test(host) || /^\[::1\]:\d{1,5}$/.test(host);

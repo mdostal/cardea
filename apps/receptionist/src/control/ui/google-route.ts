@@ -67,8 +67,9 @@ import { adapterChoiceKey, adapterFieldKey } from '../../wizard/plan.js';
 import { CALENDAR_CAPABILITY } from '../../wizard/steps/core.js';
 import { apiError } from '../api/errors.js';
 import type { OriginPolicy } from '../guards.js';
-import { type Consents, returnAddressOf, type StartedConsent } from './google-consent.js';
+import { type Consents, GOOGLE_ELSEWHERE, returnAddressOf, type StartedConsent } from './google-consent.js';
 import { keyValue, signedInPerson } from './person-route.js';
+import { cameThroughDoor } from './this-computer.js';
 
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
 
@@ -106,7 +107,14 @@ export interface GoogleRouteDeps {
   fetch?: typeof globalThis.fetch;
 }
 
-class GoogleRefusal extends Error {}
+class GoogleRefusal extends Error {
+  constructor(
+    message: string,
+    readonly code: 'invalid_input' | 'not_through_door' = 'invalid_input',
+  ) {
+    super(message);
+  }
+}
 
 /** What one receptionist reads and books with, as far as the install's Google client goes. */
 interface Using {
@@ -224,7 +232,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
 
   async function view(request: FastifyRequest, caller: { id: string; receptionists: readonly string[] }) {
     const install = await installGoogle(home);
-    const back = returnAddressOf(request, deps.policy);
+    const elsewhere = cameThroughDoor(request);
+    const back = elsewhere ? undefined : returnAddressOf(request, deps.policy);
     const slugs = (await services.listReceptionists(home)).map((row) => String(row.slug));
     const receptionists = [];
     for (const slug of slugs) {
@@ -245,7 +254,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       may_change: slugs.every((slug) => caller.receptionists.includes(slug)),
       redirect_uri: back?.redirectUri ?? null,
       ready: back?.ready === true,
-      register: back?.ready === true ? null : registerWords(back?.redirectUri),
+      register: elsewhere ? GOOGLE_ELSEWHERE : back?.ready === true ? null : registerWords(back?.redirectUri),
       steps: install.client ? [] : googleClientSteps(back),
       // Started here and not come back: Google most likely refused the return address and showed its own error.
       problem:
@@ -366,6 +375,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       const out = await applyAll(slugs, { ...keys, grant }, account);
       return { ...out, untrusted: { account } };
     }
+    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     const back = returnAddressOf(request, deps.policy);
     if (back === undefined) throw new GoogleRefusal('This page was not opened from an address Cardea knows.');
     if (!back.ready && !registered) throw new GoogleRefusal(registerWords(back.redirectUri));
@@ -437,6 +447,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
   ) {
     const keys = await installGoogleKeys(home);
     if (keys === undefined) throw new GoogleRefusal('Give the Google client first.');
+    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     const back = returnAddressOf(request, deps.policy);
     if (back === undefined) throw new GoogleRefusal('This page was not opened from an address Cardea knows.');
     if (!back.ready && !registered) throw new GoogleRefusal(registerWords(back.redirectUri));
@@ -595,7 +606,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       }
       return await view(request, caller);
     } catch (error) {
-      if (error instanceof GoogleRefusal) return apiError(reply, 'invalid_input', error.message);
+      if (error instanceof GoogleRefusal) return apiError(reply, error.code, error.message);
       throw error;
     }
   });

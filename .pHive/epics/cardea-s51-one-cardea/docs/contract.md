@@ -33,6 +33,8 @@ Errors have the form of an install: `{error: {code, message}}`. Codes of the doo
 | `GET /api/v1/door/hello` | | `name` of the company, `version` |
 
 - The session's `id` stays the same for a device; each opening replaces the token. The record has `via: door` and the device.
+- A device is `dev_` and 16 digits 0-9a-f; its session has the same digits: `ui_...`. `ui.sessions.list` says `via: door` for it, else `page`.
+- What cannot be done through the door answers `not_through_door` (403) with a sentence. A change that needs Google's consent says it before: `google_consent` then has `not_here: true` and the sentence in `register`; the page shows no Approve for it.
 - `device_removed` (403) when a person removed it on the company's own page.
 - The door sends `x-forwarded-for`, `x-forwarded-proto` and `x-forwarded-host` with every call, Host and Origin as the install's own loopback address.
 - Sockets: the page's first message holds the door's token where an install's page holds its own. The door puts the company's token there.
