@@ -13,7 +13,7 @@ import type { TtsAdapter } from '@cardea/conversation';
 import { Window } from 'happy-dom';
 import type { BrowserContext } from 'playwright-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { googleMeet } from '../../../src/adapters/channel/meet-browser/google-meet.js';
+import { googleMeet, UNSEEN_MS } from '../../../src/adapters/channel/meet-browser/google-meet.js';
 import { createMeetBrowserJoiner } from '../../../src/adapters/channel/meet-browser/joiner.js';
 import { snapshot } from '../../../src/adapters/channel/meet-browser/meet-page.js';
 import { readRooms } from '../../../src/adapters/channel/meet-browser/rooms.js';
@@ -35,7 +35,9 @@ const target = { platform: 'google_meet' as const, link, displayName: 'Example D
 afterEach(() => vi.unstubAllGlobals());
 
 /** The browser joiner over a fixture tab, through the real meeting runner. */
-function meeting(opts: { pronunciations?: Record<string, string>; hearingLostSeconds?: number } = {}) {
+function meeting(
+  opts: { pronunciations?: Record<string, string>; hearingLostSeconds?: number; camera?: { sending: boolean } } = {},
+) {
   const win = new Window({ url: link });
   vi.stubGlobal('document', win.document);
   vi.stubGlobal('location', win.location);
@@ -104,7 +106,11 @@ function meeting(opts: { pronunciations?: Record<string, string>; hearingLostSec
   const close = vi.fn(async () => {});
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
   const clock = meetingClock();
-  const meet = googleMeet('/desk', async () => voice, clock, open);
+  const { camera } = opts;
+  if (camera) Object.assign(win, { cardeaCamera: { sending: () => camera.sending } });
+  const meet = googleMeet('/desk', async () => voice, clock, open, {
+    ...(camera ? { resolveCamera: () => ({ background: '#111827', states: {} }) } : {}),
+  });
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
   const news: string[] = [];
   const rig = meetingRig([{ id: 'channel.meet-browser', joiner }], {
@@ -137,6 +143,44 @@ async function finish(m: Meeting) {
   for (const event of m.rig.events) expect(MEETING_STATE_SCHEMAS.data.safeParse(event.data).success).toBe(true);
   await m.win.happyDOM.close();
 }
+
+describe('PANT-4774 the others cannot see its picture', () => {
+  it('tells the owner after 15 seconds, presses the camera button, and says when it is back', async () => {
+    const camera = { sending: false };
+    const m = meeting({ camera });
+    const told = () => m.states().filter((state) => state.startsWith('camera_'));
+    try {
+      await settle();
+      m.show(`${QUIET}<button aria-label="Turn on camera"></button>`);
+      await m.pass(UNSEEN_MS - 2000);
+      // Meet takes a moment for the camera: nothing is said, and it is turned on again meanwhile.
+      expect(told()).toEqual([]);
+      expect(m.pressed).toContain('Turn on camera');
+      await m.pass(4000);
+      expect(told()).toEqual(['camera_lost']);
+      // Told on top of the meeting's state, and not a word in the room.
+      expect(m.rig.store.latest(MEETING_ID)?.state).toBe('in_meeting');
+      expect(m.written).toHaveLength(1);
+      await m.pass(30_000);
+      expect(told()).toEqual(['camera_lost']);
+      camera.sending = true;
+      await m.pass(1000);
+      expect(told()).toEqual(['camera_lost', 'camera_restored']);
+    } finally {
+      await finish(m);
+    }
+  });
+
+  it('says nothing of a camera it never had', async () => {
+    const m = meeting();
+    try {
+      await m.pass(UNSEEN_MS + 5000);
+      expect(m.states().filter((state) => state.startsWith('camera_'))).toEqual([]);
+    } finally {
+      await finish(m);
+    }
+  });
+});
 
 describe('PANT-2804 the receptionist cannot hear the meeting', () => {
   it('captions show only its own lines while somebody is shown speaking: tells the owner once, says nothing in the room, and stays', async () => {

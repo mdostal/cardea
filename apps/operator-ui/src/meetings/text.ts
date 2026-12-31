@@ -26,6 +26,8 @@ export const STATES: Record<string, string> = {
   // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
   hearing_lost: 'Cannot hear the meeting',
   hearing_restored: 'Can hear the meeting again',
+  camera_lost: 'The others cannot see its picture',
+  camera_restored: 'The others can see its picture again',
   // The internal assistant staying in with you (s18-sit-in); stopping is a banner over the state.
   sitting_in: 'Your assistant is sitting in, listening only',
   listening_stopped: 'Your assistant stopped listening',

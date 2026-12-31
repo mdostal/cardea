@@ -101,6 +101,8 @@ const LOOK_LIMIT_MS = 10_000;
 const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
 const CAPTIONS_EVERY = 25;
+/** How long Meet may show no picture of the receptionist before the operator is told (PANT-4774). */
+export const UNSEEN_MS = 15_000;
 
 export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
   return tiles.filter((tile) => !tile.recorder).map((tile) => tile.name);
@@ -136,12 +138,29 @@ export function mediaFor(
   initialCount?: number,
   /** Who may be shown in the room picture (s20-guest-allow); only when the seat takes room pictures. */
   allow?: RoomAllow,
+  /** Whether it has a picture to show. */
+  pictured = false,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const counters = new Set<(others: number) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
   const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
+  const cameraListeners = new Set<(sending: boolean) => void>();
+  /** Whether the others see its picture, as told last, and since when Meet shows none. */
+  let seen = true;
+  let unseenSince: number | undefined;
+  /** Meet takes the camera a moment after the join, so only a picture that stays away is told (PANT-4774). */
+  const lookAtCamera = (sending: boolean) => {
+    if (sending) unseenSince = undefined;
+    else unseenSince ??= clock.now();
+    // Turned off by a hand or never turned on: every few seconds it is turned on again.
+    if (!sending && reads % CAPTIONS_EVERY === 0) void page.ensureCamera().catch(() => {});
+    const now = sending || (unseenSince !== undefined && clock.now() - unseenSince < UNSEEN_MS);
+    if (now === seen || (now && !sending)) return;
+    seen = now;
+    for (const cb of cameraListeners) cb(seen);
+  };
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
@@ -271,6 +290,7 @@ export function mediaFor(
       const said = read(sample.captions, clock.now());
       allow?.speech(said);
       ears.captions(said);
+      if (pictured && !left.aborted && !rooms.moving()) lookAtCamera(sample.cameraSending);
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
         if (listening && sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
@@ -363,6 +383,14 @@ export function mediaFor(
     onRoster(cb) {
       reportRoster = cb;
     },
+    ...(pictured
+      ? {
+          onCamera(cb: (sending: boolean) => void) {
+            cameraListeners.add(cb);
+            if (!seen) cb(false);
+          },
+        }
+      : {}),
     onPeople(cb) {
       counters.add(cb);
       if (people !== undefined) cb(people - 1);
@@ -439,6 +467,7 @@ export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom
     welcomeMedia: () => text,
     ...(text.onRoster ? { onRoster: text.onRoster } : {}),
     ...(text.onPeople ? { onPeople: text.onPeople } : {}),
+    ...(text.onCamera ? { onCamera: text.onCamera } : {}),
     onState(cb) {
       text.onState(cb);
       room.onState(cb);
@@ -650,6 +679,7 @@ export function googleMeet(
         !heardBy && unavailable,
         initialCount,
         allow,
+        camera !== undefined,
       );
       const media: MeetingMedia = heardBy ? liveKitMedia(text, heardBy) : text;
       if (bed !== undefined && !left.signal.aborted) {

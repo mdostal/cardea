@@ -271,6 +271,13 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           </StatusLine>
         </div>
       ) : null}
+      {meeting.unseen && !meeting.over ? (
+        <div className="meeting-deaf" role="alert" data-camera="lost">
+          <StatusLine tone="warn" still>
+            {stateText('camera_lost')}. They see an empty tile. Cardea keeps trying to turn the camera on.
+          </StatusLine>
+        </div>
+      ) : null}
       {meeting.stopped !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="status" data-listening="stopped">
           <StatusLine tone="info" still>

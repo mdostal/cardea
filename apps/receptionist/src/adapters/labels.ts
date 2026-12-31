@@ -538,7 +538,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     random: { label: 'Pick at random', about: 'A different one of these for each call or meeting.' },
   },
   'character.mode': {
-    none: { label: 'No face', about: 'No picture. You can add one later.' },
+    none: { label: 'No face', about: 'Meetings show a plain default picture with its name. You can add one later.' },
     default: { label: 'Cardea’s plain face', about: 'The simple face that comes with Cardea.' },
     folder: { label: 'A face folder', about: 'A face you made, from a folder on this machine.' },
   },

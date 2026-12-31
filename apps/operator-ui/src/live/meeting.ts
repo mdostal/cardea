@@ -20,6 +20,8 @@ export interface LiveMeeting {
   deaf?: string;
   /** When that was told (PANT-4301). */
   deafAt?: string;
+  /** The others in the meeting see no picture of it (`camera_lost`, PANT-4774); gone at `camera_restored` or the end. */
+  unseen?: true;
   /**
    * The internal assistant sitting in stopped listening (`listening_stopped`, s18-sit-in), and why; told on top
    * of the state, and kept for the rest of the meeting.
@@ -59,6 +61,12 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
           : rest;
       continue;
     }
+    if (data.state === 'camera_lost' || data.state === 'camera_restored') {
+      if (current?.id !== id || current.over) continue;
+      const { unseen: _was, ...rest } = current;
+      current = data.state === 'camera_lost' ? { ...rest, unseen: true } : rest;
+      continue;
+    }
     if (data.state === 'listening_stopped') {
       if (current?.id !== id || current.over) continue;
       current = { ...current, stopped: typeof data.reason === 'string' ? data.reason : 'unknown' };
@@ -74,7 +82,8 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
         ? { deaf: current.deaf, ...(current.deafAt === undefined ? {} : { deafAt: current.deafAt }) }
         : {};
     const stopped = current?.id === id && current.stopped !== undefined && !over ? { stopped: current.stopped } : {};
-    current = { id, state: data.state, over, ...reason, ...kept, ...stopped };
+    const unseen = current?.id === id && current.unseen && !over ? { unseen: true as const } : {};
+    current = { id, state: data.state, over, ...reason, ...kept, ...stopped, ...unseen };
   }
   return current;
 }
