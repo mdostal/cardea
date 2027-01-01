@@ -39,6 +39,8 @@ export interface MeetCameraConfig {
   layers?: MeetCameraLayers;
   /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
   cues?: Partial<Record<CharacterState, CharacterStateCue>>;
+  /** The operator wrote the whole label: it is drawn as it stands, without a state word beside it. */
+  asWritten?: true;
   /** The character's rigged model for `character.live-face` (PANT-3170); the images above stay the fallback. */
   liveFace?: LiveFacePayload;
 }

@@ -544,6 +544,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const parsedTarget = MeetingJoinTargetSchema.safeParse({
           ...request.target,
           displayName: meetingDisplayName(deps.receptionistName, deps.displayName),
+          asWritten: deps.displayName?.trim() ? true : undefined,
         });
         if (!parsedTarget.success) return none();
         const target = parsedTarget.data;
