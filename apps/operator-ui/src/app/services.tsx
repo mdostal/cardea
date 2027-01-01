@@ -2,6 +2,7 @@
 // opener and the selected receptionist. Tests pass fakes for all of them (`test/support/render.tsx`).
 import { createContext, type ReactNode, useContext } from 'react';
 import type { OperationsClient } from '../api/client';
+import type { Door } from '../api/door';
 import type { EventStreamHandle, EventStreamOptions } from '../api/events';
 import type { PersonClient } from '../api/person';
 import type { Session } from '../api/session';
@@ -21,6 +22,8 @@ export interface Services {
   person: PersonClient;
   session: Session;
   openStream: OpenStream;
+  /** Where one address serves several companies (s51); absent on an install's own page. */
+  door?: Door;
   /** Opens another site's page in this window, for good; tests pass a fake. */
   leave?(url: string): void;
 }

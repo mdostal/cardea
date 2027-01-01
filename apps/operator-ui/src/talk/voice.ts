@@ -8,6 +8,7 @@
 // stop is heard at once.
 
 import type { TriedAssistant } from '../api/operations';
+import { socketAddress } from '../api/place';
 import type { PlayedSound } from '../live/face-motion';
 
 export const VOICE_PATH = '/api/v1/ui/voice';
@@ -54,7 +55,7 @@ export function microphoneAllowedHere(): boolean {
 
 /** The socket address on the page's own origin: `wss:` on https, `ws:` on http. Nothing else is added. */
 export function voiceSocketUrl(location: Pick<Location, 'protocol' | 'host'>): string {
-  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${VOICE_PATH}`;
+  return socketAddress(VOICE_PATH, location);
 }
 
 /** Float samples at `from` Hz to 16-bit samples at `to` Hz, by linear interpolation. */

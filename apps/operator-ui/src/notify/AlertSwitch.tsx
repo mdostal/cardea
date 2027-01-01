@@ -3,11 +3,19 @@
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
-import { askPermission, type NotificationState, notificationState, setToneEnabled, toneEnabled } from './permission';
+import {
+  askPermission,
+  type NotificationState,
+  notificationState,
+  OWN_APP_NOTIFIES,
+  setToneEnabled,
+  toneEnabled,
+} from './permission';
 
 const STATE_TEXT: Record<Exclude<NotificationState, 'default'>, string> = {
   granted: 'Call notifications are on.',
   denied: 'This browser blocks notifications for Cardea. Allow them in the site settings to get them.',
+  company: `${OWN_APP_NOTIFIES} The banner and tab title still show here when a call starts.`,
   insecure: 'Notifications need an https address. The banner and tab title still show when a call starts.',
   unsupported: 'This browser cannot show notifications here. The banner and tab title still show when a call starts.',
 };

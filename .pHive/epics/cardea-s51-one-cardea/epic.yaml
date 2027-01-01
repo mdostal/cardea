@@ -1,0 +1,67 @@
+name: cardea-s51-one-cardea
+title: One Cardea, every company inside
+status: in_progress
+ticket: PANT-3636
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+decisions:
+- D8
+- D10
+- D27
+- D41
+- D58
+- D110
+- D133
+- D140
+- D210
+proposed_decisions:
+- D250
+- D251
+- D252
+- D253
+- D254
+- D255
+- D256
+done_when: 'From a computer without Cardea and from a phone: one address, one code, every company, changed inside the page, still signed in after each restart.'
+stories:
+- id: s51-page-knows-its-company
+  ticket: PANT-4907
+  title: The page belongs to the company in its address
+  complexity: medium
+  depends_on: []
+- id: s51-install-knows-the-door
+  ticket: PANT-4908
+  title: A company lets the shared page open a session for a device
+  complexity: medium
+  depends_on: []
+- id: s51-door
+  ticket: PANT-4909
+  title: One address and one code for all companies
+  complexity: high
+  depends_on:
+  - s51-install-knows-the-door
+- id: s51-swap
+  ticket: PANT-4910
+  title: Change the company inside the page
+  complexity: medium
+  depends_on:
+  - s51-page-knows-its-company
+  - s51-door
+- id: s51-door-stays-up
+  ticket: PANT-4911
+  title: It starts by itself, is updated with the rest and can be taken away
+  complexity: medium
+  depends_on:
+  - s51-door
+- id: s51-walk
+  ticket: PANT-4912
+  title: Walked from a computer without Cardea and from a phone
+  complexity: low
+  depends_on:
+  - s51-swap
+  - s51-door-stays-up

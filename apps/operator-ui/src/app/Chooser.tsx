@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { addAnotherPath } from '../screens/setup-paths';
 import { START_PATH } from '../setup/Start';
+import { CompanyRows, DOWN_POLL_MS, useCompanies } from './companies';
 import { Face, Faces, LIVE_WORDS, LiveWord } from './Face';
 import { useLiveNow } from './live-now';
 import { PANES, useMediaQuery } from './media';
@@ -21,9 +22,14 @@ import { HOME } from './routes';
 import { SeparateCardeas } from './SeparateCardeas';
 import { type Company, EVERYONE, GROUPS, groupOf, groupWho, twoLines, useScope } from './scope';
 import { useSelection, useServices } from './services';
+import { Tile } from './Tile';
 
 export const APART_NOTE =
   'Receptionists here can share public knowledge. For a company, or a personal line, that must stay apart, set up a separate install.';
+
+/** The same where one address serves several companies: each of them is one already. */
+export const DOOR_NOTE =
+  'Your companies share nothing with each other: each has its own receptionists, keys and memory.';
 
 /** The first receptionist worked with: the one in a booking notice, else the first; none at all goes to setup. */
 export function useFirstChoice() {
@@ -60,18 +66,11 @@ export function useFirstChoice() {
 const count = (n: number) => (n === 1 ? '1 receptionist' : `${n} receptionists`);
 const companyName = (company: Company | null) => company?.name || 'No company name';
 
-function Tile({ name }: { name: string }) {
-  return (
-    <span className="tile-mark" aria-hidden="true">
-      {[...name.trim()][0]?.toUpperCase() ?? '·'}
-    </span>
-  );
-}
-
 /** Whose the page is, in the two lines a button shows: the company, and who. */
 function useNow(): { company: string; who: string; picture: ReactNode } {
   const { page, company, companies, who, chosen, worked, several } = useScope();
   const { busy } = useLiveNow();
+  const place = useCompanies();
   if (page === 'scoped' && several && chosen.length !== 1) {
     const group = GROUPS.find((one) => groupWho(one.id) === who);
     return {
@@ -83,7 +82,11 @@ function useNow(): { company: string; who: string; picture: ReactNode } {
   const one = page === 'scoped' ? (chosen[0] ?? worked) : worked;
   const of = page === 'whole' ? company : companies.find((co) => co.receptionists.some((r) => r.slug === one?.slug));
   if (page === 'whole' && several)
-    return { company: companyName(of ?? null), who: 'All of this Cardea', picture: <Tile name={of?.name ?? ''} /> };
+    return {
+      company: companyName(of ?? null),
+      who: place?.several ? 'All of this company' : 'All of this Cardea',
+      picture: <Tile name={(place?.several ? place.here?.name : of?.name) ?? ''} />,
+    };
   return {
     company: of?.name ?? '',
     who: one?.name ?? '',
@@ -95,16 +98,25 @@ function useNow(): { company: string; who: string; picture: ReactNode } {
 export function TopChoice({ onOpen }: { onOpen(): void }) {
   const { list, failed } = useReceptionists();
   const { worked, companies } = useScope();
-  if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
+  const place = useCompanies();
+  const outer = place?.several ? place.here?.name : undefined;
+  // The way to another company stays, whatever this one has or answers.
+  if (failed && !outer) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;
   const now = worked ?? list?.[0];
-  if (!now) return null;
-  const company = companies.find((co) => co.receptionists.some((r) => r.slug === now.slug))?.name;
+  if (!now && !outer) return null;
+  const company = outer ?? companies.find((co) => co.receptionists.some((r) => r.slug === now?.slug))?.name;
   return (
-    <button type="button" className="who-open" data-receptionist={now.slug} aria-haspopup="dialog" onClick={onOpen}>
+    <button type="button" className="who-open" data-receptionist={now?.slug} aria-haspopup="dialog" onClick={onOpen}>
       <span className="who-now">
-        {company ? <span className="who-org">{company}</span> : null}
-        <span className="sr-only"> Receptionist: </span>
-        <span className="shell-who">{now.name}</span>
+        {company ? <span className={outer ? 'who-org who-place' : 'who-org'}>{company}</span> : null}
+        {now ? (
+          <>
+            <span className="sr-only"> Receptionist: </span>
+            <span className="shell-who">{now.name}</span>
+          </>
+        ) : (
+          <span className="sr-only">. Change company</span>
+        )}
       </span>
     </button>
   );
@@ -115,7 +127,10 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
   const { page, company, companies, worked } = useScope();
   const mine = companies.find((co) => co.receptionists.some((r) => r.slug === worked?.slug));
   const of = page === 'one' ? (mine ?? company) : company;
-  const name = of ? companyName(of) : 'All companies here';
+  const inner = of ? companyName(of) : 'All companies here';
+  const place = useCompanies();
+  const outer = place?.several ? place.here?.name : undefined;
+  const name = outer ?? inner;
   const all = (of ? [of] : companies).flatMap((co) => co.receptionists);
   return (
     <button
@@ -129,6 +144,7 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
       <span className="who-now">
         <span className="company-name">{name}</span>
         <span className="small muted">
+          {outer && companies.length > 1 ? `${inner} · ` : ''}
           {count(all.length)}
           <LiveWord of={all} count />
         </span>
@@ -142,6 +158,8 @@ export function CompanyChoice({ onOpen }: { onOpen(): void }) {
 export function PhoneBar({ onOpen }: { onOpen(): void }) {
   const { worked, companies } = useScope();
   const { company, who, picture } = useNow();
+  const place = useCompanies();
+  const outer = place?.several ? place.here?.name : undefined;
   return (
     <button
       type="button"
@@ -152,7 +170,9 @@ export function PhoneBar({ onOpen }: { onOpen(): void }) {
     >
       {picture}
       <span className="who-now">
-        <span className="small muted">{company}</span>
+        <span className="small muted">
+          {outer ? (companies.length > 1 ? `${outer} · ${company}` : outer) : company}
+        </span>
         <span className="shell-who">{who}</span>
       </span>
       <LiveWord of={companies.flatMap((co) => co.receptionists)} count />
@@ -212,7 +232,9 @@ export function Chooser({ onClose }: { onClose(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const title = useId();
-  const { person } = useServices();
+  const { person, door } = useServices();
+  const place = useCompanies();
+  const outer = place?.several ? place : null;
   const { reload } = useReceptionists();
   const { companies, company, several, page, who, worked, choose } = useScope();
   const panes = useMediaQuery(PANES);
@@ -238,6 +260,8 @@ export function Chooser({ onClose }: { onClose(): void }) {
   useEffect(() => {
     // Another window may have added or renamed one.
     void reload();
+    // Where one address serves several companies, it has its own list.
+    if (door) return;
     let live = true;
     person.installs().then(
       (answer) => live && setInstalls(answer),
@@ -246,7 +270,14 @@ export function Chooser({ onClose }: { onClose(): void }) {
     return () => {
       live = false;
     };
-  }, [person, reload]);
+  }, [person, door, reload]);
+  const check = place?.check;
+  useEffect(() => {
+    if (!check) return;
+    void check();
+    const timer = setInterval(() => void check(), DOWN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [check]);
 
   const close = () => {
     onClose();
@@ -308,50 +339,61 @@ export function Chooser({ onClose }: { onClose(): void }) {
       </div>
       <div className="chooser-body">
         <div className="chooser-companies">
-          <section aria-label="Companies">
-            <h3>{companies.length === 1 ? 'Company' : 'Companies'}</h3>
-            <ul>
-              {companies.map((co) => (
-                <li key={co.key}>
-                  <button
-                    type="button"
-                    className="who-pick company-pick"
-                    aria-pressed={words === '' && co.key === open?.key}
-                    onClick={() => {
-                      setTyped('');
-                      setSeen(co.key);
-                      const only = co.receptionists.length === 1 ? co.receptionists[0] : undefined;
-                      if (only && companies.length > 1) take(only.slug, co);
-                    }}
-                  >
-                    <Tile name={co.name} />
-                    <span className="who-words">
-                      {companyName(co)}
-                      <small>
-                        {count(co.receptionists.length)}
-                        <LiveWord of={co.receptionists} count />
-                      </small>
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {companies.length > 1 ? (
-                <li>
-                  <button
-                    type="button"
-                    className="who-pick company-pick"
-                    aria-current={scoped && company === null ? 'true' : undefined}
-                    onClick={() => take(EVERYONE, null)}
-                  >
-                    <Faces of={companies.flatMap((co) => co.receptionists)} />
-                    <span className="who-words">
-                      All companies here<small>Their conversations in one list</small>
-                    </span>
-                  </button>
-                </li>
-              ) : null}
-            </ul>
-          </section>
+          {outer ? (
+            <section aria-label="Companies">
+              <h3>Companies</h3>
+              <CompanyRows
+                of={outer.list.filter(({ name }) => name.toLowerCase().includes(words))}
+                onHere={() => leave(close)}
+              />
+            </section>
+          ) : null}
+          {outer && companies.length < 2 ? null : (
+            <section aria-label={outer ? `In ${outer.here?.name}` : 'Companies'}>
+              <h3>{outer ? `In ${outer.here?.name}` : companies.length === 1 ? 'Company' : 'Companies'}</h3>
+              <ul>
+                {companies.map((co) => (
+                  <li key={co.key}>
+                    <button
+                      type="button"
+                      className="who-pick company-pick"
+                      aria-pressed={words === '' && co.key === open?.key}
+                      onClick={() => {
+                        setTyped('');
+                        setSeen(co.key);
+                        const only = co.receptionists.length === 1 ? co.receptionists[0] : undefined;
+                        if (only && companies.length > 1) take(only.slug, co);
+                      }}
+                    >
+                      <Tile name={co.name} />
+                      <span className="who-words">
+                        {companyName(co)}
+                        <small>
+                          {count(co.receptionists.length)}
+                          <LiveWord of={co.receptionists} count />
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {companies.length > 1 ? (
+                  <li>
+                    <button
+                      type="button"
+                      className="who-pick company-pick"
+                      aria-current={scoped && company === null ? 'true' : undefined}
+                      onClick={() => take(EVERYONE, null)}
+                    >
+                      <Faces of={companies.flatMap((co) => co.receptionists)} />
+                      <span className="who-words">
+                        All companies here<small>Their conversations in one list</small>
+                      </span>
+                    </button>
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          )}
           {installs.shown ? <SeparateCardeas others={installs.others} canAdd={installs.can_add} /> : null}
         </div>
         <section className="chooser-people" aria-label="Receptionists">
@@ -401,7 +443,7 @@ export function Chooser({ onClose }: { onClose(): void }) {
               </ul>
             </section>
           ))}
-          {found.length === 0 ? <p>Nobody by that name.</p> : null}
+          {found.length === 0 && words !== '' ? <p>Nobody by that name.</p> : null}
           {words === '' ? (
             <Link
               href={addAnotherPath(open?.name ? open.receptionists[0]?.slug : undefined)}
@@ -412,7 +454,7 @@ export function Chooser({ onClose }: { onClose(): void }) {
               {companies.length > 1 && open?.name ? <span className="sr-only"> for {open.name}</span> : null}
             </Link>
           ) : null}
-          <p className="small muted">{APART_NOTE}</p>
+          <p className="small muted">{door ? DOOR_NOTE : APART_NOTE}</p>
         </section>
       </div>
     </dialog>,

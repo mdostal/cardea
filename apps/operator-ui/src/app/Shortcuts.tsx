@@ -6,9 +6,11 @@
 // of that row answers its own key (Approve "y", Turn it down "n", tick "x", Mark read "r") only while the focus is in
 // that row. One press presses one button of one row once: a held-down key does not repeat it, and nothing decides
 // several changes at once.
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'wouter';
+import { shared } from '../api/place';
 import { Button } from '../components/Button';
 import { ROW_KEYS } from './rows';
 import { EVERYONE, useScope } from './scope';
@@ -36,7 +38,7 @@ const ROWS = 'main [data-row]';
 
 function switchedOff(): boolean {
   try {
-    return window.localStorage.getItem(SHORTCUTS_KEY) === 'off';
+    return shared.get(SHORTCUTS_KEY) === 'off';
   } catch {
     return false;
   }
@@ -93,8 +95,8 @@ function List({ several, onClose }: { several: boolean; onClose(): void }) {
   const change = (next: boolean) => {
     setOff(next);
     try {
-      if (next) window.localStorage.setItem(SHORTCUTS_KEY, 'off');
-      else window.localStorage.removeItem(SHORTCUTS_KEY);
+      if (next) shared.set(SHORTCUTS_KEY, 'off');
+      else shared.remove(SHORTCUTS_KEY);
     } catch {
       // Storage refused: nothing to remember.
     }

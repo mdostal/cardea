@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { address, atDoor } from '../api/place';
 import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 
 export function JoinerSignIn({ slug }: { slug: string }) {
+  if (!atDoor()) return <SignInView slug={slug} />;
+  return (
+    <section className="card settings-group" aria-label="Google sign-in">
+      <h2>Sign in to Google Meet</h2>
+      <p>Do this on this company's own page, on the computer it runs on.</p>
+    </section>
+  );
+}
+
+function SignInView({ slug }: { slug: string }) {
   const { session } = useServices();
   const [approval, setApproval] = useState('');
   const [message, setMessage] = useState('');
@@ -27,7 +38,7 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       return;
     }
     async function post(action: unknown) {
-      const response = await fetch('/api/v1/ui/joiner-sign-in', {
+      const response = await fetch(address('/api/v1/ui/joiner-sign-in'), {
         method: 'POST',
         cache: 'no-store',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
