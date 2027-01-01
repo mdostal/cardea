@@ -8,7 +8,7 @@ model turn through the stored receptionist.
 ## Where the answers came from
 
 `scripts/research/persona-sim/answers.json` keys the 30 cards by study ID. Use
-`docs/research/persona-sim/rerun/runs/<id>.json` where available and
+`../cardea-ops/research/persona-sim/runs/rerun/runs/<id>.json` where available and
 `first/runs/<id>.json` otherwise. Keep the last answer to each question after retries,
 map the printed labels to current field keys and the buttons to their booleans. An
 untouched field uses its starting value. Keep recording decisions explicit, using false

@@ -72,7 +72,7 @@ Draft lines are lines of `design-discussion.md` unless a file is named. Code pat
 
 - **H9** — "Measured" assumes the load test finds how many fit. It tries fixed steps and stops.
   - Draft location: lines 55, 192-195; `s35-machine-facts.yaml:12` ("calls and meetings say measured").
-  - Evidence: the parts are 1, 2, 4 and 8 calls and 1 and 2 meetings (`scripts/load-test.mjs`, `PARTS`), against stand-ins for the phone company, listening, model and voice. "8 measured" can mean "the test ended there", and a figure such as 48 meetings can never become measured. A page could then show fewer after measuring than before.
+  - Evidence: the parts are 1, 2, 4 and 8 calls and 1 and 2 meetings (`cardea-ops:scripts/load-test.mjs`, `PARTS`), against stand-ins for the phone company, listening, model and voice. "8 measured" can mean "the test ended there", and a figure such as 48 meetings can never become measured. A page could then show fewer after measuring than before.
   - Question for planner: does the page show "at least", "gave way at" or a limit, and does it say that the services were stand-ins?
 
 - **H10** — Several tests would pass on a bad result.

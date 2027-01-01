@@ -22,7 +22,7 @@ description: |
   that total and stops at a higher one, naming the command to ask again at OVH's total. Prices are
   read from OVH at the time for the month-to-month term with no commitment. install-server sets
   up no backups. Tests run against the fake OVH and the fake server; the container rehearsal
-  (`scripts/server-rehearsal.mjs`) and a live rental are not part of this proof. See
+  (`cardea-ops:scripts/server-rehearsal.mjs`) and a live rental are not part of this proof. See
   `docs/deploy.md` and `docs/where-it-runs.md`.
 acceptance_criteria:
 - "After the server exists the rental runs what scripts/install-server does, asks for the web name and shows each step."

@@ -182,7 +182,7 @@ const desks = new WeakMap<object, Desk>();
 
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
-/** One line for each post about a call to the operator; scripts/live-operator-call.mjs looks for it. */
+/** One line for each post about a call to the operator; the live check live-operator-call.mjs (cardea-ops repository) looks for it. */
 const OPERATOR_POST_LOG = 'Plivo post about a call to the operator';
 /** The names of fields alone, for the log: no value, and nothing that is not a plain name. */
 const fieldNames = (names: Iterable<string>) =>

@@ -4,16 +4,16 @@ title: Install Cardea on a Mac by double-click
 status: done
 ticket: PANT-3695
 proof:
-- test/scripts/mac-app.test.ts
+- cardea-ops:test/scripts/mac-app.test.ts
 - test/scripts/install.test.ts
-- test/scripts/release-files.test.ts
+- cardea-ops:test/scripts/release-files.test.ts
 - apps/receptionist/test/cli/setup-browser.test.ts
 - docs/install-mac.md
 complexity: high
 methodology: bdd
 depends_on:
 - s31-signed-install
-description: '`Install Cardea.app` in a zip: a thin window around the scripts/install of the same release. Built from plain files on any system by `scripts/mac-app`; on a Mac with a Developer ID certificate the same command signs it and has Apple check it. macOS runs a downloaded app from a read-only copy, so it works in a temporary folder. No Terminal window is shown.'
+description: '`Install Cardea.app` in a zip: a thin window around the scripts/install of the same release. Built from plain files on any system by `cardea-ops:scripts/mac-app`; on a Mac with a Developer ID certificate the same command signs it and has Apple check it. macOS runs a downloaded app from a read-only copy, so it works in a temporary folder. No Terminal window is shown.'
 acceptance_criteria:
 - Given the app is opened, then it says in plain words what it will do, how long it takes and that it buys nothing, and starts only after Install.
 - Given it runs, then the person sees which step it is at, never a frozen window, and at the end the setup opens in the browser, signed in.
@@ -62,12 +62,12 @@ context:
   - path: .pHive/epics/cardea-s31-launch/docs/research-brief.md
     purpose: What macOS allows
 files_to_modify:
-- file: scripts/release-files
+- file: cardea-ops:scripts/release-files
   change: As the criteria need
 - file: README.md
   change: As the criteria need
 files_to_create:
-- scripts/mac-app
+- cardea-ops:scripts/mac-app
 - docs/install-mac.md
 cross_cutting:
 - concern: documentation

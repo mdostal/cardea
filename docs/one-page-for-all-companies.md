@@ -70,11 +70,11 @@ Your device holds one token, for the shared page. For each company you open, the
 
 **A company that is away** answers `company_down`; the other companies stay usable, and it recovers automatically when it starts again.
 
-**Measured footprint** (`node scripts/measure-door.mjs`, stand-in model and voice servers on loopback):
+**Measured footprint** (`node ../cardea-ops/scripts/measure-door.mjs`, stand-in model and voice servers on loopback):
 - Added voice talk roundtrip delay through the door: under 1 ms median (budget: <= 20 ms).
 - `cardea door serve` memory: ~47 MB private (`RssAnon`) / ~128 MB total `VmRSS` idle, and ~48 MB private / ~128 MB `VmRSS` with 3 open SSE streams and 1 active voice talk socket.
 
-Note: automated tests, the real-browser loopback walk (`scripts/walk-one-page.mjs`), isolated systemd restart rehearsal and latency/memory measurements pass; a live check over a real Tailscale network from a real phone is still open (**not proven live**).
+Note: automated tests, the real-browser loopback walk (`../cardea-ops/scripts/walk-one-page.mjs`), isolated systemd restart rehearsal and latency/memory measurements pass; a live check over a real Tailscale network from a real phone is still open (**not proven live**).
 
 ## What a company does for it
 

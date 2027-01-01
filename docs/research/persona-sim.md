@@ -15,7 +15,7 @@ For the offline regression check of the saved paths, see [Wizard replay](../test
 - **Stuck.** A persona refused three times on one screen takes what is preselected; refused again, or asked again for a key it does not have, it leaves, as a person would. Those runs are listed below.
 - **Model.** `gemini-3.5-flash` through Cardea's own model adapter (`createAiSdkLlm`), the operator's preferred model. First run, 2026-12-16: 850 calls, 817856 tokens. Rerun after the fixes, 2026-12-16: 765 calls, 713153 tokens. Notes and answers are persona output: they are stored as cleaned plain text (no markup, no address, link or number that is not a placeholder, nothing the personal-data scan flags), passed to the model only as marked data, and never written to a log line.
 
-`node scripts/research/persona-sim/run.mjs --provider google --model gemini-3.5-flash --key-file <file> --out <dir>` repeats the run after `npm run build`; `--rerun <dir> --findings f01,f02` reruns the personas behind the named findings. `apps/receptionist/test/research/persona-sim.test.ts` runs the whole runner with a fake model. Raw output: `docs/research/persona-sim/first/` (a run file per persona, every note, the ranked findings) and `docs/research/persona-sim/rerun/`.
+`node scripts/research/persona-sim/run.mjs --provider google --model gemini-3.5-flash --key-file <file> --out <dir>` repeats the run after `npm run build`; `--rerun <dir> --findings f01,f02` reruns the personas behind the named findings. `apps/receptionist/test/research/persona-sim.test.ts` runs the whole runner with a fake model. Raw output: `docs/research/persona-sim/first/` (a run file per persona, every note, the ranked findings) and `../cardea-ops/research/persona-sim/runs/rerun/`.
 
 ## Findings
 
@@ -74,7 +74,7 @@ Where the 25 personas who reached the review expected each of the five choices (
 | f06 | fixed (PANT-2740) | The public address is explained in plain words; since PANT-2740 its options read "A free temporary link (recommended)" and "Your own web address" instead of `cloudflared` and `own_url`. See "f06, f09, f11, f27, f35: plain labels" below. | `apps/receptionist/test/wizard/plain-labels.test.ts` |
 | f09, f11 | mostly fixed (PANT-2740) | The model and memory steps lead with the recommended adapter; since PANT-2740 every option reads by a plain label, what it is for and its cost and speed. See below. | same file, `apps/operator-ui/test/wizard/plain-labels.test.tsx` |
 
-The rerun took the 26 personas behind these findings through the fixed install and wizard. A note counts only when it is on the finding's own screens and reports the same problem:
+The rerun took the 26 personas behind these findings through the fixed install and wizard (raw output: `../cardea-ops/research/persona-sim/runs/rerun/`; the run folders of every rerun moved to the `cardea-ops` repository in 0.1.2, and its tests check them against this page). A note counts only when it is on the finding's own screens and reports the same problem:
 
 | Finding | First run | Rerun after the fix |
 |---|---|---|
@@ -108,7 +108,7 @@ The 19 personas behind f03 (18 browser, 1 terminal) were rerun twice on `gemini-
 - **The first help text added a new stop.** It named the command `cardea settings wizard <short name>`, and 13 of 19 noted terminal jargon on a browser page. The help now says only that Cardea uses the short name to tell receptionists apart in its settings and files, and that most people keep it.
 - **What is left is the simulation, mostly.** In the second pass 11 of 19 still mention the short name, nearly all to say they checked whether it fills in by itself: a simulated persona sees each screen once, before typing, so it cannot watch the box fill. Two found "commands" and "folders" unclear or worried that changing it might break something. The terminal persona still reads "slug", because the terminal prompt prints each field's key beside its label (`Short name for commands (slug)`).
 - Runs that ended, unrelated to this step: three browser personas at the Google Calendar client screen, one terminal persona at a model key it did not have (findings 7 and 8 below).
-- Cost: 665 calls and 616336 tokens, then 627 calls and 581685 tokens. Raw output of the second pass: `docs/research/persona-sim/rerun-f03/`.
+- Cost: 665 calls and 616336 tokens, then 627 calls and 581685 tokens. Raw output of the second pass: `../cardea-ops/research/persona-sim/runs/rerun-f03/`.
 
 ### f10 and f29, the review (PANT-2742)
 
@@ -144,7 +144,7 @@ The 20 personas behind these findings were rerun on `gemini-3.5-flash` with `--r
 - **What is left of f09 is the choice itself, not its words.** Three of the four weigh privacy against speed ("I wanted the local option for privacy, but a slow computer makes callers wait") or ask whether the hosted model is safe for patient data; one noticed the model choice preselects the local model after it had chosen a model on its own computer earlier. None stopped at an id or a term.
 - **f11:** one persona still did not know what Mnemosyne is; it kept built-in memory.
 - Runs that ended, unrelated to these screens: two browser personas at the Google Calendar client screen (ticket 8 below).
-- Cost: 670 calls and 628419 tokens. Raw output: `docs/research/persona-sim/rerun-plain-labels/`.
+- Cost: 670 calls and 628419 tokens. Raw output: `../cardea-ops/research/persona-sim/runs/rerun-plain-labels/`.
 
 ### Ticket 8, the Google Calendar client (PANT-2744)
 
@@ -164,7 +164,7 @@ The ones that went on typed a made-up id that only has the right ending (`exampl
 - **The private link names Google.** Private calendar link says Google Calendar gives one (its secret address in iCal format), and its step says where: Settings, the calendar, "Secret address in iCal format". It reads the same Google calendar with no client.
 - **The client screen offers the way out.** Its first lines say this way needs a client of your own in Google Cloud, and that without one you choose Private calendar link instead: Back in the browser, or Ctrl-C and the setup again at a terminal, which has no Back. A refused client id says the same. The check still takes any id with the right ending, so the rerun has to show what each persona did, not only where it ended.
 - **The runner presses Back**, one step at a time, as the operator UI does. `apps/receptionist/test/research/persona-sim.test.ts` runs a browser persona with Google Calendar and no client: it picks Google, reaches the client screen, goes back to the calendar question, takes Private calendar link and finishes at review without leaving the wizard. Without Back the same run ends at `calendar.google.client`.
-- **Rerun (PANT-2744), `rerun-google-client/`.** gemini-3.5-flash, p01, p14, p19 and p26 in the browser, 163 model calls. All four chose Private calendar link at the calendar question, so none reached the client screen, none pressed Back and none was refused there; three went on to create the receptionist and p19 stopped at review. Each noted that it looked for Google Calendar first and read the advanced label before choosing the link. What they hit next is the Calendar feed step: it has no box for the link, only a terminal command for later, because the link is kept as a secret (D41). That is the browser apply question below, not this finding.
+- **Rerun (PANT-2744), `../cardea-ops/research/persona-sim/runs/rerun-google-client/`.** gemini-3.5-flash, p01, p14, p19 and p26 in the browser, 163 model calls. All four chose Private calendar link at the calendar question, so none reached the client screen, none pressed Back and none was refused there; three went on to create the receptionist and p19 stopped at review. Each noted that it looked for Google Calendar first and read the advanced label before choosing the link. What they hit next is the Calendar feed step: it has no box for the link, only a terminal command for later, because the link is kept as a secret (D41). That is the browser apply question below, not this finding.
 
   | Persona | Pressed Back | Calendar it ended with | Created |
   |---|---|---|---|
@@ -347,7 +347,7 @@ p05, whose office lets no client audio leave the building, had pressed Back twel
 
 This is a simulation. Simulated people are kinder than real ones: they read every word, they do not get called away, and they do not give up because of a slow download. If they stop, real people will stop sooner.
 
-The 15 people behind f04 went from the website to the setup page, on gemini-3.5-flash. Each one first says which computer they use, then reads what the real site shows for it (the cards and steps from `site/index.html`), and then, if they go on, what that computer shows next: for a Mac, the six steps of an unsigned app; for Windows and Linux, the Ubuntu window, the one pasted line and the lines the real `scripts/install` prints. Nobody types anything into a real computer. `scripts/research/persona-sim/newcomer.mjs` builds the screens from the shipped files, and `apps/receptionist/test/research/newcomer-check.test.ts` fails when the screens and the files drift apart. Run it with `node scripts/research/persona-sim/run.mjs --journey site --finding f04 --allowed 1 --provider google --model gemini-3.5-flash`.
+The 15 people behind f04 went from the website to the setup page, on gemini-3.5-flash. Each one first says which computer they use, then reads what the real site shows for it (the cards and steps from `site/index.html`), and then, if they go on, what that computer shows next: for a Mac, the six steps of an unsigned app; for Windows and Linux, the Ubuntu window, the one pasted line and the lines the real `scripts/install` prints. Nobody types anything into a real computer. `../cardea-ops/scripts/research/persona-sim/newcomer.mjs` builds the screens from the shipped files, and `../cardea-ops/test/research/newcomer-check.test.ts` fails when the screens and the files drift apart. Run it with `node scripts/research/persona-sim/run.mjs --journey site --finding f04 --allowed 1 --provider google --model gemini-3.5-flash`.
 
 The simulation shows the stricter case wherever it had to guess:
 

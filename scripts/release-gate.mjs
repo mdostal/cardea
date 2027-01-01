@@ -51,7 +51,7 @@ export function isReleaseVersion(version) {
 
 /**
  * The persona run an entry names (`run:`): a summary written by the newcomer check
- * (scripts/research/persona-sim/newcomer.mjs). Returns `{ problem }` or `{ line }`, the finding as the run found it.
+ * (scripts/research/persona-sim/newcomer.mjs in the cardea-ops repository). Returns `{ problem }` or `{ line }`, the finding as the run found it.
  */
 export function runEvidence(root, entry) {
   const where = `${BLOCKERS_FILE}: ${entry.id}`;
