@@ -23,7 +23,7 @@ const CLIENT_ID = '1234-sentinel.apps.googleusercontent.com';
 const CLIENT_SECRET = 'google-test-secret-SENTINEL0E2E0SECRET000000';
 const CODE = '4/SENTINEL0E2E0CODE00000000000000';
 const REFRESH = '1//SENTINEL0E2E0REFRESH0000000000';
-const ACCESS = 'ya29.SENTINEL0E2E0ACCESS000000000';
+const ACCESS = 'test-access-SENTINEL0E2E0ACCESS000000000';
 const SCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose';
 
 const json = (body: unknown, status = 200) =>

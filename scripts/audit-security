@@ -11,7 +11,8 @@
 #   container-files hadolint                      the Dockerfile and the test server's Containerfile
 #   secrets         gitleaks dir                  no secret in the tracked files (.gitleaks.toml lists the
 #                                                 published test vectors and the test stand-ins)
-#   rule-packs      semgrep scan                  the community rule packs for this kind of code
+#   rule-packs      semgrep scan                  the community rule packs for JavaScript, TypeScript, Node,
+#                                                 secrets and container files (shell scripts have shellcheck)
 #
 # A step that fails does not stop the run: every step is reported, and the exit code is 1 when one failed.
 # Under scripts/verify the first four have just run as steps of their own and are not run twice.
@@ -120,8 +121,8 @@ else
 fi
 
 if have semgrep; then
-  run rule-packs semgrep scan --error --quiet --metrics=off \
-    --config p/javascript --config p/typescript --config p/nodejs --config p/secrets --config p/dockerfile --config p/bash
+  run rule-packs semgrep scan --error --quiet --metrics=off --jobs 2 \
+    --config p/javascript --config p/typescript --config p/nodejs --config p/secrets --config p/dockerfile
 else
   skip rule-packs semgrep
 fi
