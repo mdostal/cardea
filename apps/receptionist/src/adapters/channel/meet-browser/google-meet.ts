@@ -24,7 +24,7 @@ import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
-import { captionReader, meetPage } from './meet-page.js';
+import { captionReader, type MeetFaceNews, meetPage } from './meet-page.js';
 import { pageSoundReader } from './page-sound.js';
 import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
@@ -38,6 +38,8 @@ export interface MeetBrowser {
 
 export interface GoogleMeetCameraOptions {
   onChat?: (meetingId: string, lines: LiveChatLine[]) => Promise<void>;
+  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  onFace?: (news: MeetFaceNews) => void;
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
   /**
@@ -655,11 +657,12 @@ export function googleMeet(
         url.origin + url.pathname,
         target.displayName,
         onWaiting,
-        camera,
+        camera && target.asWritten ? { ...camera, asWritten: true } : camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
         voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),
         pictures && ((jpeg) => void pictures(jpeg)),
+        cameraOpts?.onFace,
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };

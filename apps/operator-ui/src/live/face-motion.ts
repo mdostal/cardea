@@ -1,19 +1,6 @@
-// Small movements the operator app adds to the shared face driver (PANT-3421): a nod now and then while
-// listening, and a mouth that speaks when the page cannot hear the voice itself (a typed conversation, a call
+// What the operator app adds to the shared face driver (PANT-3421): a mouth that speaks when the page cannot hear the voice itself (a typed conversation, a call
 // drawn from its state, the preview on the character's page).
 import type { FaceVoice } from '../../../receptionist/src/character/live-face/driver';
-
-const NOD_EVERY_MS = 5200;
-const NOD_MS = 700;
-
-/** Degrees the head dips at `now` while listening: a short double nod about every five seconds, else 0. */
-export function listeningNod(state: string, now: number): number {
-  if (state !== 'listening') return 0;
-  const at = now % NOD_EVERY_MS;
-  if (at > NOD_MS) return 0;
-  const t = at / NOD_MS;
-  return -Math.abs(Math.sin(t * Math.PI * 2)) * 4.5 * (1 - t * 0.4);
-}
 
 const VOWELS = ['aa', 'ee', 'oh', 'ih', 'ou', 'aa', 'ih', 'oh'] as const;
 const SYLLABLE_MS = 190;

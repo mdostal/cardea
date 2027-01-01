@@ -1,6 +1,6 @@
 import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
-import type { FaceDriver, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
+import type { FaceDriver, FacePose, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
 import {
   LIVE_FACE_BUDGET_MS,
   LIVE_FACE_COOLDOWN_MS,
@@ -8,8 +8,11 @@ import {
   type LiveFaceKit,
   type LiveFacePayload,
   liveFaceKitScript,
+  type PictureFacePayload,
 } from '../../../character/live-face/index.js';
-import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
+import type { LayeredFrame } from '../../../character/live-face/layered.js';
+import type { PictureCanvas, PictureDocument } from '../../../character/live-face/picture.js';
+import type { FaceDocument } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
@@ -79,8 +82,11 @@ interface LiveKitClient {
   RoomEvent: { TrackSubscribed: string; TrackUnsubscribed: string };
   Track: { Kind: { Audio: string }; Source: { Microphone: string } };
 }
+interface PageGradient {
+  addColorStop(at: number, colour: string): void;
+}
 interface PageCanvasContext {
-  fillStyle: string;
+  fillStyle: string | PageGradient;
   strokeStyle: string;
   lineWidth: number;
   fillRect(x: number, y: number, w: number, h: number): void;
@@ -91,6 +97,9 @@ interface PageCanvasContext {
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
+  measureText?(text: string): { width: number };
+  roundRect?(x: number, y: number, w: number, h: number, radius: number): void;
+  createRadialGradient?(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): PageGradient;
   ellipse?(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
   fill(): void;
   stroke(): void;
@@ -105,6 +114,16 @@ interface PageCanvas {
   getContext(type: '2d', opts?: { alpha?: boolean }): PageCanvasContext | null;
   captureStream?(fps?: number): PageStream;
   toDataURL(type: string, quality?: number): string;
+}
+/** What draws the live face, whichever kind it is. */
+interface PageFace {
+  readonly canvas: PictureCanvas;
+  ready?(): boolean;
+  refused?(): boolean;
+  behind?(): boolean;
+  /** Begins again from the still picture's own pose. */
+  settle?(): void;
+  draw(pose: FacePose, nowMs: number): boolean;
 }
 interface PageImage {
   src: string;
@@ -167,6 +186,23 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings). */
   liveKit?: boolean;
 };
+
+/** Why the camera shows the still picture in place of the live face, in words for the log. */
+const FACE_REASONS = {
+  slow: 'this computer could not draw it in time; it is tried again after a rest',
+  failed: 'the graphics were lost or drawing failed; the still picture stays for this meeting',
+  pictures: 'the page could not read one of its pictures',
+  no_graphics: 'the page has no graphics to draw it with',
+  not_taken: 'the page did not take it',
+} as const;
+export type MeetFaceNews = { shown: 'live'; reason?: undefined } | { shown: 'still'; reason: string };
+
+/** What the page says about its face, or undefined when it is none of the words it may say. */
+export function faceNews(said: unknown): MeetFaceNews | undefined {
+  if (said === 'live') return { shown: 'live' };
+  if (typeof said !== 'string' || !Object.hasOwn(FACE_REASONS, said)) return undefined;
+  return { shown: 'still', reason: FACE_REASONS[said as keyof typeof FACE_REASONS] };
+}
 
 /** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
 export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
@@ -238,7 +274,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   let copyTimer: ReturnType<typeof setInterval> | undefined;
   const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
   let currentState = 'idle';
-  let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadFace: ((payload: LiveFacePayload | PictureFacePayload) => boolean) | undefined;
   let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
@@ -287,14 +323,32 @@ export function installVoice(camera?: MeetCameraBoot) {
             h,
           );
         };
+        /** A still made for the live face's own frame; an older one, cut square, is shown as any other picture. */
+        const framed = (img: PageImage | undefined): img is PageImage =>
+          Boolean(
+            camera.framed && drawn(img) && Math.abs((img.naturalWidth * 9) / (img.naturalHeight * 16) - 1) < 0.02,
+          );
         const drawn = (img: PageImage | undefined): img is PageImage => Boolean(img?.complete && img.naturalWidth > 0);
 
-        const [name, ...parts] = (camera.displayName ?? '').split('·');
+        const [name, ...parts] = camera.asWritten ? [camera.displayName] : (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
-        let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
+        let face: { renderer: PageFace; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
+        /** The live face's last picture, faded out over the still, and how much of it is left. */
+        let leaving: PictureCanvas | undefined;
+        let left = 0;
+        let said = 'live';
+        const say = (news: string) => {
+          if (news === said) return;
+          said = news;
+          try {
+            void Promise.resolve(window.cardeaFaceNews?.(news)).catch(() => {});
+          } catch {
+            /* Only a line in the log is lost. */
+          }
+        };
         // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
         // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
         let driver: FaceDriver | undefined;
@@ -326,12 +380,25 @@ export function installVoice(camera?: MeetCameraBoot) {
           const kit = window.cardeaLiveFaceKit;
           const faceBudget = camera.faceBudget;
           if (!kit || !faceBudget) return false;
-          const renderer = kit.createFaceRenderer(
-            document as unknown as FaceDocument,
-            payload,
-            canvas.width,
-            canvas.height,
-          );
+          const page = document as unknown as FaceDocument & PictureDocument;
+          let renderer: PageFace | undefined;
+          if ('kind' in payload) {
+            // A picture face (PANT-4773): the same driver, brought down to what a portrait can do.
+            const picture = kit.createPictureRenderer(page, payload, canvas.width, canvas.height);
+            const start = () => kit.createPictureMoves(payload.moves, payload.picture.view[2]);
+            let moves = start();
+            if (picture)
+              renderer = {
+                canvas: picture.canvas,
+                ready: () => picture.ready(),
+                refused: () => picture.refused(),
+                behind: () => picture.behind(),
+                settle: () => {
+                  moves = start();
+                },
+                draw: (pose, at) => picture.draw(moves(pose, at)),
+              };
+          } else renderer = kit.createFaceRenderer(page, payload, canvas.width, canvas.height);
           const shared = renderer ? faceDriver() : undefined;
           if (!renderer || !shared) return false;
           budget = kit.createFrameBudget(faceBudget);
@@ -339,19 +406,148 @@ export function installVoice(camera?: MeetCameraBoot) {
             renderer,
             driver: shared,
             budget,
-            ...(payload.notice ? { notice: payload.notice } : {}),
+            ...('notice' in payload && payload.notice ? { notice: payload.notice } : {}),
           };
           return true;
         };
-        faceStats = () => budget?.stats();
+        faceStats = () => {
+          const stats = budget?.stats();
+          // A face that could not be drawn is gone for the rest of the meeting, whatever its times were.
+          return stats && !face ? { ...stats, onStills: true, permanent: true } : stats;
+        };
+
+        const textWidth = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
+        /**
+         * The largest font that keeps `text` within `room`. One still too long in the smallest font may grow to
+         * `most`; what is longer ends in an ellipsis, never in squeezed letters. "(AI assistant)" is not cut off.
+         */
+        const fitText = (text: string, weight: string, from: number, to: number, room: number, most = room) => {
+          let size = from + 1;
+          do {
+            size -= 1;
+            ctx.font = `${weight}${size}px sans-serif`;
+          } while (size > to && textWidth(text, size * 0.55) > room);
+          const wide = (shown: string) => Math.ceil(textWidth(shown, size * 0.55));
+          if (!text || wide(text) <= most) return { text, size, wide: text ? wide(text) : 0 };
+          const tail = /\s*\(AI assistant\)$/.exec(text)?.[0] ?? '';
+          const letters = Array.from(text.slice(0, text.length - tail.length));
+          const cut = (count: number) => `${letters.slice(0, count).join('').trimEnd()}…${tail}`;
+          let keep = 0;
+          let over = letters.length;
+          while (over - keep > 1) {
+            const middle = (keep + over) >> 1;
+            if (wide(cut(middle)) <= most) keep = middle;
+            else over = middle;
+          }
+          const shown = cut(keep);
+          return { text: shown, size, wide: Math.min(wide(shown), most) };
+        };
+
+        // Behind a 3D face a plain colour is lit like a wall: lighter behind the head, darker to the edges.
+        let wall: PageGradient | undefined;
+        const backdrop = (colour: string) => {
+          if (wall || typeof ctx.createRadialGradient !== 'function') return wall;
+          const parts = (colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? []).slice(1);
+          if (parts.length < 3) return undefined;
+          const shade = (by: number, to: number) =>
+            `rgb(${parts.map((part) => Math.round(Number.parseInt(part, 16) * (1 - by) + to * by)).join(', ')})`;
+          wall = ctx.createRadialGradient(
+            canvas.width * 0.46,
+            canvas.height * 0.36,
+            40,
+            canvas.width / 2,
+            canvas.height * 0.5,
+            820,
+          );
+          wall.addColorStop(0, shade(0.45, 255));
+          wall.addColorStop(0.5, shade(0.02, 0));
+          wall.addColorStop(1, shade(0.2, 0));
+          return wall;
+        };
+        // One quiet sign in the lower left corner for a 3D face (PANT-4485): the state's colour and word, the
+        // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
+        const quietSign = (cue: { label: string; colour: string } | undefined) => {
+          const pill = (x: number, y: number, w: number, h: number, round: number) => {
+            if (typeof ctx.roundRect !== 'function') return ctx.fillRect(x, y, w, h);
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, round);
+            ctx.fill();
+          };
+          ctx.textAlign = 'left';
+          const dot = (x: number, y: number) => {
+            ctx.beginPath();
+            ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
+            if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
+            if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
+            ctx.arc(x, y, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
+            ctx.fill();
+          };
+          if (camera.asWritten) {
+            // The operator's own words, on one line and nothing beside them but the dot.
+            const own = (camera.displayName ?? '').trim();
+            const { text, size, wide } = fitText(own, 'bold ', 29, 20, 410, canvas.width - 92);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            pill(18, canvas.height - 62, wide + 56, 46, 18);
+            dot(38, canvas.height - 39);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(text, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
+            return;
+          }
+          // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin (PANT-4485).
+          // The usual name ends in "(AI assistant)", which goes to the second line and leaves the first to the name.
+          const usual = /^(.*\S)\s*\((AI assistant)\)$/.exec(persona ?? '');
+          const who = usual?.[1] ?? persona ?? '';
+          const what = [usual?.[2], title].filter(Boolean).join(' · ');
+          const smallFont = '25px sans-serif';
+          const label = cue?.label ?? '';
+          ctx.font = smallFont;
+          // Room for the longest word at all times, so the sign does not jump with the state.
+          const words = Object.values(camera.cues ?? {}).map((c) => (c ? Math.ceil(textWidth(c.label, 13)) : 0));
+          const labelWide = Math.max(0, ...words);
+          const beside = labelWide > 0 ? 34 + (who ? 14 : 0) + labelWide : 0;
+          const LIMIT = 400;
+          // The longest it may get, so that it stays left of the middle, where the chin is.
+          const most = 478;
+          const name = fitText(who, 'bold ', 34, 22, LIMIT - beside, most - beside);
+          const second = fitText(what, '', 25, 20, LIMIT, most);
+          const first = name.wide + beside;
+          if (first <= 0 && second.wide <= 0) return;
+          const high = second.wide > 0 && first > 0 ? 88 : 54;
+          const top = canvas.height - high - 22;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          pill(22, top, Math.max(first, second.wide) + 40, high, 20);
+          if (who) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${name.size}px sans-serif`;
+            ctx.fillText(name.text, 42, top + 29 + Math.round(name.size * 0.3), name.wide);
+          }
+          if (labelWide > 0) {
+            const x = 42 + name.wide + (who ? 14 : 0);
+            dot(x + 11, top + 29);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = smallFont;
+            if (label) ctx.fillText(label, x + 34, top + 38, labelWide);
+          }
+          if (what) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `${second.size}px sans-serif`;
+            ctx.fillText(second.text, 42, top + (first > 0 ? 73 : 36), second.wide);
+          }
+        };
 
         let tick = 0;
         let voice = 0;
+        /** Set when the 2D layers could not be moved: the still picture for the rest of the meeting. */
+        let layersFailed = false;
         const ripples: { r: number; alpha: number; out: boolean }[] = [];
         const draw = () => {
           tick++;
           const now = performance.now();
           face?.budget.tick(now);
+          // Until the pictures of its face have arrived the camera keeps the still, and what is behind it.
+          const drawsFace = face?.budget.live(now) && face.renderer.ready?.() !== false;
+          const trying = face?.budget.trying() === true;
+          if (face?.renderer.refused?.()) say('pictures');
           // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
           if ((current || agentVoice || queued.size > 0) && analyser && samples) {
@@ -368,31 +564,60 @@ export function installVoice(camera?: MeetCameraBoot) {
           voice = level > voice ? voice + (level - voice) * 0.7 : voice * 0.72;
           const talking = voice > VOICE_FLOOR;
 
-          const bgImg = images.get('__bg__');
-          if (bgImg?.complete && bgImg.naturalWidth > 0) {
-            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-          } else {
-            ctx.fillStyle = camera.background.startsWith('#') ? camera.background : '#111827';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+          const sprite = images.get(currentState) ?? images.get('idle');
+          const inFrame = framed(sprite);
+          const paintBack = () => {
+            const bgImg = images.get('__bg__');
+            if (bgImg?.complete && bgImg.naturalWidth > 0) {
+              ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+            } else {
+              const colour = camera.background.startsWith('#') ? camera.background : '#111827';
+              ctx.fillStyle = ((drawsFace && !trying) || inFrame ? backdrop(colour) : undefined) ?? colour;
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          };
+          paintBack();
 
           let drewFace = false;
-          if (face?.budget.live(now)) {
-            const start = performance.now();
-            face.driver.setState(currentState);
-            face.driver.setLoudness(level);
-            if (face.renderer.draw(face.driver.update(now))) {
-              ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
-              drewFace = true;
-              face.budget.record(now, performance.now() - start);
-            } else {
-              // The GL context is gone: stills for the rest of the meeting.
+          if (face && drawsFace) {
+            try {
+              const start = performance.now();
+              face.driver.setState(currentState);
+              face.driver.setLoudness(level);
+              if (face.renderer.draw(face.driver.update(now), now)) {
+                ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
+                // A chip that cannot keep up counts as a missed frame, however quickly it took the work.
+                const late = face.renderer.behind?.() === true;
+                face.budget.record(now, Math.max(performance.now() - start, late ? 400 : 0));
+                drewFace = !trying;
+                if (!trying) {
+                  leaving = face.renderer.canvas;
+                  left = 1;
+                  say('live');
+                } else {
+                  // Out of sight: the still picture is painted over it.
+                  paintBack();
+                  if (!face.budget.trying()) face.renderer.settle?.();
+                }
+                if (face.budget.trying()) say('slow');
+              } else face = undefined;
+            } catch {
               face = undefined;
+            }
+            // The GL context is gone or drawing failed: stills for the rest of the meeting.
+            if (!face) {
+              paintBack();
+              drewFace = false;
+              leaving = undefined;
+              say('failed');
             }
           }
 
           const bounce = drewFace ? 0 : Math.round(level * 12);
-          if (level > 0.04 && !drewFace) {
+          const bodyLayer = images.get('__layer_body__');
+          // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
+          const standsIn = !drewFace && (!drawn(bodyLayer) || layersFailed) && inFrame;
+          if (level > 0.04 && !drewFace && !standsIn) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -400,7 +625,21 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.stroke();
           }
 
-          const bodyLayer = images.get('__layer_body__');
+          const kit = window.cardeaLiveFaceKit;
+          let frame: LayeredFrame | undefined;
+          if (!drewFace && !layersFailed && drawn(bodyLayer) && kit && typeof kit.layeredFace === 'function') {
+            // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
+            // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
+            try {
+              const layered = faceDriver();
+              layered?.setState(currentState);
+              layered?.setLoudness(level);
+              if (layered) frame = kit.layeredFace(layered.update(now), layerParts);
+            } catch {
+              // It may be what stopped the 3D face too: the still picture, with the name.
+              layersFailed = true;
+            }
+          }
           if (drewFace) {
             // Say on the camera when the face is a stand-in test model, not the character's own.
             if (face?.notice) {
@@ -411,16 +650,18 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.textAlign = 'right';
               ctx.fillText(face.notice, 1232, 64, 584);
             }
-          } else if (drawn(bodyLayer)) {
+          } else if (standsIn && sprite) {
+            ctx.drawImage(sprite, 0, 0, canvas.width, canvas.height);
+            left = Math.max(0, left - 0.34);
+            if (leaving && left > 0) {
+              // The live face stood a little to one side of the still: it goes over in a few frames.
+              ctx.globalAlpha = left;
+              ctx.drawImage(leaving, 0, 0, canvas.width, canvas.height);
+              ctx.globalAlpha = 1;
+            }
+          } else if (drawn(bodyLayer) && !layersFailed) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
-            const kit = window.cardeaLiveFaceKit;
-            const layered = kit && typeof kit.layeredFace === 'function' ? faceDriver() : undefined;
-            if (kit && layered) {
-              // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
-              // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
-              layered.setState(currentState);
-              layered.setLoudness(level);
-              const frame = kit.layeredFace(layered.update(now), layerParts);
+            if (frame) {
               const tilt =
                 frame.head.roll !== 0 &&
                 typeof ctx.save === 'function' &&
@@ -478,7 +719,6 @@ export function installVoice(camera?: MeetCameraBoot) {
               if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
             }
           } else {
-            const sprite = images.get(currentState) ?? images.get('idle');
             if (sprite?.complete && sprite.naturalWidth > 0) {
               drawCentered(sprite, bounce);
             } else {
@@ -516,7 +756,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
           // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
-          // thinking turns a bright arc round the ring.
+          // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
+          if (drewFace || standsIn) {
+            quietSign(camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>]);
+            return;
+          }
           const cx = canvas.width / 2;
           const cy = canvas.height / 2 - bounce;
           const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
@@ -571,7 +815,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.arc(cx, cy, RING_RADIUS, turn + Math.PI, turn + Math.PI * 1.55);
             ctx.stroke();
           }
-          if (cue) {
+          if (cue && !camera.asWritten) {
             ctx.fillStyle = cue.colour;
             ctx.fillRect(32, 32, 440, 104);
             // Dark words on a light badge, light ones on a dark badge.
@@ -604,11 +848,12 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.fillRect(0, 590, canvas.width, 130);
             ctx.textAlign = 'center';
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 50px sans-serif';
-            ctx.fillText(persona, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
+            // `fitText` leaves its font set.
+            const name = fitText(persona, 'bold ', 50, 28, canvas.width - 80);
+            ctx.fillText(name.text, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
             if (title) {
-              ctx.font = '36px sans-serif';
-              ctx.fillText(title, canvas.width / 2, 694, canvas.width - 80);
+              const second = fitText(title, '', 36, 24, canvas.width - 80);
+              ctx.fillText(second.text, canvas.width / 2, 694, canvas.width - 80);
             }
           }
         };
@@ -1051,7 +1296,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             },
             state: () => currentState,
             stop: stopCamera,
-            loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadFace: (payload: LiveFacePayload | PictureFacePayload) => loadFace?.(payload) ?? false,
             loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
             copies: () => ({ ...copyStats }),
@@ -1101,7 +1346,7 @@ interface MeetWindow {
     state(): string;
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
-    loadFace(payload: LiveFacePayload): boolean;
+    loadFace(payload: LiveFacePayload | PictureFacePayload): boolean;
     loadPictures(pictures: MeetCameraPictures): void;
     /** Whether Meet took the camera and its picture still runs (PANT-4774). */
     sending?(): boolean;
@@ -1120,6 +1365,8 @@ interface MeetWindow {
   cardeaVoiceCopy?: (chunk: string) => Promise<void> | void;
   /** The room picture's allowed list, from `installRoomPicture`. */
   cardeaRoom?: { allow(ids: unknown): void };
+  /** The page bridge for what became of the live face: one of a few fixed words. */
+  cardeaFaceNews?: (news: string) => Promise<void> | void;
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1402,6 +1649,8 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
        * `ask` (s20-room-picture). Without it the composer is not installed at all.
        */
       onRoomPicture?: (jpeg: Uint8Array) => void,
+      /** Hears why the still picture is shown in place of the live face, and when the face is back. */
+      onFace?: (news: MeetFaceNews) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1426,6 +1675,19 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
             }
           : {}),
       });
+      const tellFace = (said: unknown) => {
+        const news = faceNews(said);
+        if (news) onFace?.(news);
+      };
+      if (liveFace && onFace) {
+        await page
+          .exposeBinding('cardeaFaceNews', ({ frame }, said: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com') tellFace(said);
+          })
+          .catch(() => {
+            /* The meeting goes on without these lines in the log. */
+          });
+      }
       if (camera && onCameraCopy) {
         // Only Meet's own top frame may hand over a copy, and only a small JPEG data URL is decoded.
         await page
@@ -1496,8 +1758,12 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       await page
         .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
         .catch(() => undefined);
-      if (liveFace)
-        await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
+      if (liveFace) {
+        const taken = await page
+          .evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace)
+          .catch(() => undefined);
+        if (taken !== true) tellFace(taken === false ? 'no_graphics' : 'not_taken');
+      }
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
       if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))

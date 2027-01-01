@@ -5,7 +5,7 @@
 // the face changes expression and mouth and does not move.
 import { createFaceDriver, type FacePose } from '../../../receptionist/src/character/live-face/driver';
 import { type LayeredFrame, layeredFace } from '../../../receptionist/src/character/live-face/layered';
-import { listeningNod, pretendVoice } from '../live/face-motion';
+import { pretendVoice } from '../live/face-motion';
 
 /** The variants the page's SVG draws. */
 const PARTS = {
@@ -27,7 +27,8 @@ const BAR_X = [19, 29, 39] as const;
 const BAR_MIDDLE = 46;
 /** How far a full smile lifts the outer bars, in the picture's units (64 high). */
 const SMILE_LIFT = 3;
-const SETTLE_MS = 1000;
+/** Long enough for the opening smile to be over, so a still face rests in its state's own expression. */
+const SETTLE_MS = 1500;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const DARK = '(prefers-color-scheme: dark)';
 
@@ -90,9 +91,7 @@ export function startFace(root: ParentNode = document): (() => void) | undefined
 
   const pose = (now: number) => {
     if (state === 'speaking') driver.setVoice(pretendVoice(now), now);
-    const p = driver.update(now);
-    if (!reducedQuery.matches) p.pitch += listeningNod(state, now);
-    return p;
+    return driver.update(now);
   };
   /** A new driver already blended into the state, drawn still: the only frame under reduced motion. */
   const settle = () => {

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { CHATTINESS, type CharacterManner } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
 import { AUTOMATED_LINE_RULE, saysAutomated } from './automated-line.js';
+import { hasPictureFace, PICTURE_FACE_DIR, readPictureFace } from './live-face/picture-payload.js';
 import { readManner } from './manner.js';
 
 /** Current version of the character folder format. */
@@ -318,6 +319,8 @@ export type CharacterValidationResult =
       wiki: ValidatedWikiPage[];
       /** All validated 3D models referenced by the manifest. */
       models: ValidatedModel[];
+      /** The picture face's files, from `picture-face/` beside `character.yaml` (PANT-4773). */
+      pictureFace?: { files: string[]; bytes: number };
       /** Resolved default background (image path or hex colour). */
       defaultBackground: string;
       /** The parts of its manner, from `manner.json` beside `character.yaml` (PANT-3656). */
@@ -866,6 +869,11 @@ export function validateCharacterFolder(
     }
   }
 
+  // Like its manner, a picture face that went bad later does not take the installed character away.
+  const drawn = hasPictureFace(realRoot) ? readPictureFace(realRoot) : undefined;
+  if (drawn?.ok === false && opts.keepWithoutManner !== true)
+    errors.push({ file: PICTURE_FACE_DIR, message: drawn.reason });
+
   const read = readManner(realRoot);
   if (!read.ok && opts.keepWithoutManner !== true) errors.push(...read.errors);
 
@@ -881,6 +889,7 @@ export function validateCharacterFolder(
     images,
     wiki,
     models,
+    ...(drawn?.ok ? { pictureFace: { files: drawn.files, bytes: drawn.bytes } } : {}),
     defaultBackground: resolveBackground(manifest),
   };
 }

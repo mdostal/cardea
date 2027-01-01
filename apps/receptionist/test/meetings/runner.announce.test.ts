@@ -29,7 +29,7 @@ describe('meeting runner: announcement and display name (J3.05)', () => {
     const run = rig.runner.start({
       meetingId: MEETING_ID,
       source: { eventUid: 'evt-announce-1' },
-      target: { ...LINK_TARGET, displayName: 'Totally Human Caller' },
+      target: { ...LINK_TARGET, displayName: 'Totally Human Caller', asWritten: true },
     });
     await settle();
 
@@ -37,6 +37,8 @@ describe('meeting runner: announcement and display name (J3.05)', () => {
     expect(seenTargets).toHaveLength(1);
     expect(seenTargets[0]?.displayName).toBe(`${NAME} ${AI_ASSISTANT_SUFFIX}`);
     expect(seenTargets[0]?.displayName.endsWith(AI_ASSISTANT_SUFFIX)).toBe(true);
+    // Only the operator's own label is shown without the state beside it, whatever the caller says.
+    expect(seenTargets[0]?.asWritten).toBeUndefined();
 
     // `begin` ran first and called no model; opening line spoken is the announcement.
     expect(rig.fake.begins).toHaveLength(1);

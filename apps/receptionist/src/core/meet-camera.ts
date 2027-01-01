@@ -13,7 +13,7 @@ export async function meetCameraOf(
   home: HomePath,
   slug: string,
   mode: Parameters<typeof meetCameraFace>[0],
-  onStills?: (reason: string) => void,
+  onStills?: (reason: string, instead: 'picture face' | 'pictures') => void,
 ): Promise<MeetCameraConfig | undefined> {
   try {
     const paired = await pairedPresence(home, slug);

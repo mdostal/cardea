@@ -20,6 +20,7 @@
     "../receptionist/src/character/live-face/driver.ts",
     "../receptionist/src/character/live-face/voice.ts",
     "../receptionist/src/character/live-face/controls.ts",
+    "../receptionist/src/character/live-face/rig.ts",
     "../receptionist/src/character/live-face/layered.ts"
   ]
 }
