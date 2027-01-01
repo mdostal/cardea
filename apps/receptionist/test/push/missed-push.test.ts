@@ -27,9 +27,13 @@ describe('which ended calls are missed', () => {
   it('is a put-through nobody took with no message, and a caller gone before a word', () => {
     expect(missedCall(ended({ outcome: 'forwarded', reached: 'no', endedBy: 'forward_result' }))).toBe(true);
     expect(missedCall(ended({ outcome: 'ended', why: 'caller_hung_up', turns: 0 }))).toBe(true);
+    // Something of ours broke: one to ring back, however much was said (PANT-4160).
+    expect(missedCall(ended({ outcome: 'ended', why: 'our_failure', endedBy: 'our_failure', turns: 4 }))).toBe(true);
   });
 
   it('is not a call that went through, left a message, talked, or was a meeting', () => {
+    // As the call host ends a put-through nobody took (PANT-4292).
+    expect(missedCall(ended({ outcome: 'ended', why: 'completed', endedBy: 'forward_result' }))).toBe(true);
     expect(missedCall(ended({ outcome: 'forwarded', reached: 'yes' }))).toBe(false);
     expect(missedCall(ended({ outcome: 'message_taken', why: 'forward_failed', messageId: 'm-1' }))).toBe(false);
     expect(missedCall(ended({ outcome: 'ended', why: 'caller_hung_up', turns: 3 }))).toBe(false);

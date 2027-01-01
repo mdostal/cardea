@@ -9,7 +9,7 @@ import { type LayeredFrame, layeredFace } from '../../../receptionist/src/charac
 import { createVoiceAnalyser } from '../../../receptionist/src/character/live-face/voice';
 import type { OperationOutput } from '../api/operations';
 import { useMediaQuery } from '../app/media';
-import { listeningNod, type PlayedSound, pretendVoice } from './face-motion';
+import { type PlayedSound, pretendVoice } from './face-motion';
 
 type Layers = NonNullable<OperationOutput<'character.gallery'>['layers']>;
 
@@ -77,7 +77,6 @@ export function LayeredFace({ layers, images, state, alt, sound, calm = false }:
       if (played) made.setVoice(analyser.analyse(played.samples, played.rate), now);
       else if (!hear && wanted === 'speaking') made.setVoice(pretendVoice(now), now);
       const pose = made.update(now);
-      if (!calm) pose.pitch += listeningNod(wanted, now);
       const next = layeredFace(pose, have, calm);
       setFrame((before) =>
         before.eyes === next.eyes && before.brows === next.brows && before.mouth === next.mouth

@@ -56,7 +56,11 @@ describe('copy-assets', () => {
   });
 
   it('ships the scan rule table beside the lesson checker (s23-lesson-format, S23.8)', () => {
-    execFileSync(process.execPath, [script, join(root, 'apps', 'receptionist')], { encoding: 'utf8' });
+    // The build wrote it. Running it again here rewrites files that other tests read at the same moment: a
+    // full check once found an empty sound file while it packed the release. Only a tree never built runs it.
+    if (!existsSync(join(root, 'apps', 'receptionist', 'dist', 'share', 'scan-rules.mjs'))) {
+      execFileSync(process.execPath, [script, join(root, 'apps', 'receptionist')], { encoding: 'utf8' });
+    }
     for (const name of ['scan-rules.mjs', 'scrub-host-paths.mjs']) {
       expect(readFileSync(join(root, 'apps', 'receptionist', 'dist', 'share', name), 'utf8')).toBe(
         readFileSync(join(root, 'scripts', name), 'utf8'),
@@ -66,7 +70,8 @@ describe('copy-assets', () => {
 
   it('both build scripts run it', () => {
     const build = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8')).scripts.build as string;
-    expect(build('package.json')).toMatch(/copy-assets\.mjs/);
+    // The root's `build` compiles through `compile`, unless a release brought its program (scripts/build.mjs).
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts.compile).toMatch(/copy-assets\.mjs/);
     expect(build('apps/receptionist/package.json')).toMatch(/copy-assets\.mjs/);
   });
 });

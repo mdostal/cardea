@@ -2,8 +2,6 @@
 // not hear anyone and then answered nobody. The time it was alone does not count as time in which it was deaf, and
 // people who left do not make a group of the one who is there (PANT-3281).
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEAF_NOTICE_MS } from '../../src/meetings/behaviour/behaviour.js';
-import { MEETING_DEAF_LINE } from '../../src/meetings/behaviour/lines.js';
 import { type BehaviourHome, behaviourHome, talk } from './behaviour-rig.js';
 
 let h: BehaviourHome | undefined;
@@ -40,17 +38,5 @@ describe('people who leave and come back', () => {
     expect(await home.say('The proofs come back on Friday.', 'Hazel')).toEqual([]);
     home.media().people(1);
     expect(await home.say('When do you open?', 'Hazel')).toEqual(['We open at nine.']);
-  });
-
-  it('does not say that it cannot hear anyone because it was alone', async () => {
-    const home = await start('We make covers.');
-    await home.say('What do you do?', 'Rowan');
-    home.media().people(0);
-    home.media().signal('alone');
-    await home.pass(20_000);
-    home.media().signal('participant_joined');
-    home.media().people(1);
-    await home.pass(DEAF_NOTICE_MS - 10_000);
-    expect(home.spoken()).not.toContain(MEETING_DEAF_LINE);
   });
 });

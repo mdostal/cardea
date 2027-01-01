@@ -17,10 +17,10 @@ description: |
   until someone restarted it. The installer now stamps every program it builds; a running Cardea
   notices a new stamp within a few seconds and restarts on it once no call is live and no meeting is
   being joined or held. While something is live it keeps the old version and says so: the installer
-  prints what it waits for, the operator page shows a notice ("Cardea version X is installed … right
+  prints what it waits for, the operator page shows a notice ("Cardea version X is installed ... right
   now 1 call is live"), and `cardea update pending` answers the same over the CLI, API and MCP (D27).
   How it restarts depends on what runs it: systemd restarts `cardea.service`; on macOS the installer
-  writes a launchd agent (`$HOME/Library/LaunchAgents/local.cardea.plist`, `--no-service` skips it)
+  writes a per-user macOS launchd agent plist (skipped with `--no-service`; see `docs/where-it-runs.md`)
   that starts the new program and keeps Cardea running after the terminal window closes; a
   `cardea start` in a window on macOS hands over to that agent; anywhere else it starts again in its
   window. A Cardea started from a developer checkout is never restarted by itself. An older Cardea

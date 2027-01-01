@@ -9,11 +9,12 @@
 //
 // The receptionist's own name keeps naming the receptionist everywhere else (settings, lists, the
 // phone). The character is who appears in a meeting, so its name is the one heard and seen there.
+import { NAMELESS_ASSISTANT, SOMEBODY } from '../store/answers-for.js';
 import type { InstalledCharacter } from './store.js';
 
-/** Said by the wizard's review and by doctor of a receptionist that joins meetings with no character. */
+/** Said by the wizard's review and by doctor of a receptionist that joins meetings with no character (PANT-4774). */
 export const NO_PICTURE_NOTE =
-  'Joins meetings with no picture: the camera stays off because this receptionist has no character.';
+  'No face is chosen, so meetings show Cardea’s plain default picture with the name of the assistant.';
 
 const tidy = (name: string): string => name.replace(/\s+/g, ' ').trim();
 
@@ -34,7 +35,8 @@ export function meetingSpeakingName(
   if (named) return named;
   const { answersFor, displayName } = shown;
   if (answersFor === undefined || displayName === undefined || !sameName(receptionistName, answersFor)) {
-    return receptionistName;
+    return receptionistName === SOMEBODY ? NAMELESS_ASSISTANT : receptionistName;
   }
-  return tidy(displayName.replace(/\(\s*AI assistant\s*\)/i, '')) || receptionistName;
+  const own = receptionistName === SOMEBODY ? NAMELESS_ASSISTANT : receptionistName;
+  return tidy(displayName.replace(/\(\s*AI assistant\s*\)/i, '')) || own;
 }

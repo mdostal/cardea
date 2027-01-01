@@ -31,9 +31,9 @@ CARDEA_HOME="$HOME/cardea-annex" cardea where service install   # writes cardea-
 CARDEA_HOME="$HOME/cardea-annex" cardea where service remove    # removes that home's service only
 ```
 
-Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program: an update of one replaces the program the other runs at its next restart.
+Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with `scripts/install` into the same install folder share its program, so an update takes both along: it waits until neither has a call or a meeting, stops both, copies the databases of each aside, migrates them, and starts and checks both; if one does not answer, both go back to the old version with the databases they had. A home that was switched off is copied and migrated too, and stays off.
 
-On the computer Cardea runs on, **Add an organisation** in the menu at the top makes such a second home with its service in one step, and the menu links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
+On the computer Cardea runs on, **Add a company, or Personal**, where you choose a company, makes such a second home with its service in one step, and the list of companies links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
 
 ### macOS: keeps running after the window closes
 
@@ -46,6 +46,35 @@ rm $HOME/Library/LaunchAgents/local.cardea.plist  # and remove it for good
 ```
 
 On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
+
+### Windows: stopping Cardea (PANT-3724)
+
+Windows has no `SIGTERM`: ending Cardea from outside would stop it at once, before it closes its calls and the programs it started. So on Windows, from another window:
+
+```sh
+cardea stop                # asks the Cardea of this home to close, and waits until it has
+cardea stop --home <path>  # the same for another home
+```
+
+`cardea stop` leaves a request in the home naming the running Cardea's process; Cardea looks for it once a second, closes as it does on Ctrl+C, and says `Cardea stopped.` It says so plainly when no Cardea runs on the home, and when Cardea is still running 30 seconds later. Ctrl+C in Cardea's own window still works too.
+
+When Cardea stops a program it started (the voice runtime, the tunnel, the phone bridge, the meeting display), it stops the programs that one started as well: on Windows with `taskkill /T`, asking first and forcing only when the program does not end, and elsewhere through the program's process group, as before. No console window opens for them.
+
+On Linux and macOS `cardea stop` does nothing and says how Cardea stops there: Ctrl+C, `systemctl --user stop cardea.service`, or `launchctl bootout` as above. Neither of these has been run on a real Windows computer yet; `docs/live-checks.yaml` lists them as not run.
+
+### Windows: who may open Cardea's files
+
+On Linux and macOS Cardea keeps its home, databases and secrets private by their modes: `0700` for folders, `0600` for files, owned by you. Windows has no such modes, so there Cardea uses the folder's access list instead. When Cardea creates its home it runs `icacls` once, so that only you, SYSTEM and the Administrators group may open the folder, and every file Cardea later creates inside it gets the same list. When Cardea reads a database or a secret, or takes over a receptionist folder it finds already there, it reads the access list (with PowerShell's `Get-Acl`) and refuses anything that someone else may open, or that you do not own.
+
+`cardea doctor` checks the same lists. When a file is open to others it names the file and gives the command that fixes it, for example:
+
+```sh
+icacls "%LOCALAPPDATA%\Cardea\secrets.env" /inheritance:r /grant:r *<your SID>:F *S-1-5-18:F *S-1-5-32-544:F
+```
+
+`whoami /user` shows your SID. When Windows cannot say who may open a file (for example because `icacls`, `whoami` or PowerShell will not start), Cardea refuses to read the file, and `cardea doctor` reports that as a failure, never as a pass. Windows has no way to open a file "only if it is not a link", so Cardea looks first and refuses a link in place of a secret or database file.
+
+This has been checked only with Windows' commands stood in for on Linux; it has not been run on a real Windows computer yet. `docs/live-checks.yaml` lists it as `windows-private-files`, not run.
 
 ## Your own server
 
@@ -84,7 +113,7 @@ cardea where unpack --from <folder>             # on the other machine; what it 
 cardea where answer                             # this copy answers the phone again
 ```
 
-All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. `--keep` packs a copy and leaves this one answering; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
+All three are confirmed at the terminal. Packing marks this copy as moved: it stops answering, also after a restart, until `where answer`. The service stops for as long as the copy takes, and starts again also when the command is killed or its terminal closes; a move cut short that way leaves this copy answering. `--keep` packs a copy without stopping anything and leaves this one answering, also during a call; the unpacked one then holds its numbers. `cardea where show` and the "Where it runs" page say which copy answers and name the keys still to paste.
 
 How much memory a server needs for the meetings it joins, and what happens when one more would not fit: [install-server.md](install-server.md).
 

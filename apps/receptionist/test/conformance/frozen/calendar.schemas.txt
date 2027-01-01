@@ -66,12 +66,27 @@
       "address": {
         "type": "string",
         "minLength": 1
+      },
+      "declined": {
+        "type": "boolean",
+        "const": true
       }
     },
     "required": [
       "address"
     ],
     "additionalProperties": false
+  },
+  "CalendarAnswerSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "organised",
+      "accepted",
+      "tentative",
+      "declined",
+      "unanswered"
+    ]
   },
   "CalendarBookedMarkSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -185,6 +200,10 @@
           "address": {
             "type": "string",
             "minLength": 1
+          },
+          "declined": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -200,6 +219,10 @@
             "address": {
               "type": "string",
               "minLength": 1
+            },
+            "declined": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [
@@ -255,6 +278,19 @@
           ],
           "additionalProperties": false
         }
+      },
+      "answer": {
+        "type": "string",
+        "enum": [
+          "organised",
+          "accepted",
+          "tentative",
+          "declined",
+          "unanswered"
+        ]
+      },
+      "private": {
+        "type": "boolean"
       },
       "booked": {
         "type": "object",
@@ -371,6 +407,10 @@
                 "address": {
                   "type": "string",
                   "minLength": 1
+                },
+                "declined": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -386,6 +426,10 @@
                   "address": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "declined": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [
@@ -441,6 +485,19 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "answer": {
+              "type": "string",
+              "enum": [
+                "organised",
+                "accepted",
+                "tentative",
+                "declined",
+                "unanswered"
+              ]
+            },
+            "private": {
+              "type": "boolean"
             },
             "booked": {
               "type": "object",

@@ -67,7 +67,31 @@ export interface CallNotes {
   decisions?: CallDecision[];
   topics: { title: string; points: string[] }[];
   actions: CallAction[];
+  /** What the model gave that is not in these notes (PANT-4251); missing when nothing was left out. */
+  leftOut?: NotesLeftOut;
 }
+
+/** How many things were left out of the notes: over a cap, or a decision with no words in the record. */
+export interface NotesLeftOut {
+  topics: number;
+  points: number;
+  actions: number;
+  decisions: number;
+  /** Decisions whose words are not in the record. */
+  unproven: number;
+}
+
+/** The most of each that notes keep. */
+export interface NotesCaps {
+  topics: number;
+  points: number;
+  actions: number;
+  decisions: number;
+}
+
+/** `left` when anything was left out, as a part of the notes; nothing otherwise. */
+export const leftOutOf = (left: NotesLeftOut): Pick<CallNotes, 'leftOut'> =>
+  Object.values(left).some((n) => n > 0) ? { leftOut: left } : {};
 
 export const NOTES_MAX_TOPICS = 12;
 export const NOTES_MAX_POINTS = 8;
@@ -83,7 +107,14 @@ export const WORDS_MAX_CHARS = 400;
 /** How long the notes call may take; it runs in the background, off the call. */
 export const NOTES_TIMEOUT_MS = 90_000;
 const NOTES_MAX_TOKENS = 8000;
+/** The most characters of the record one model call reads; long-notes.ts reads a longer one in parts. */
 export const NOTES_TRANSCRIPT_MAX_CHARS = 120_000;
+const NOTES_CAPS: NotesCaps = {
+  topics: NOTES_MAX_TOPICS,
+  points: NOTES_MAX_POINTS,
+  actions: NOTES_MAX_ACTIONS,
+  decisions: NOTES_MAX_DECISIONS,
+};
 
 /** The notes call's own fixed rules (shipped code). */
 export const NOTES_RULES_TEXT = [
@@ -126,7 +157,7 @@ function speakerOf(turn: StoredTurn): string {
 }
 
 /** Text as quotes are compared: lower case letters and digits, one space between words. */
-const comparable = (text: string) =>
+export const comparable = (text: string) =>
   text
     .normalize('NFKC')
     .toLowerCase()
@@ -168,6 +199,21 @@ export function realDay(day: string | null | undefined): string | undefined {
     : undefined;
 }
 
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/**
+ * `day`, moved to the weekday `words` names when they name exactly one and the day is another (PANT-3740): a model
+ * counts a day or two wrong ("by Thursday" as a Friday), and the nearest such weekday is the one it meant.
+ */
+export function onNamedWeekday(day: string, words: string): string {
+  const named = WEEKDAYS.flatMap((name, i) => (new RegExp(`\\b${name}s?\\b`, 'iu').test(words) ? [i] : []));
+  const date = new Date(`${day}T00:00:00Z`);
+  if (named.length !== 1) return day;
+  const off = ((named[0] as number) - date.getUTCDay() + 7) % 7;
+  date.setUTCDate(date.getUTCDate() + (off > 3 ? off - 7 : off));
+  return date.toISOString().slice(0, 10);
+}
+
 /** The day an action is due and the words that named it, only when both hold; nulls otherwise. */
 function dueOf(
   turns: readonly StoredTurn[],
@@ -178,7 +224,7 @@ function dueOf(
   const words = cleanText(dueWords ?? '', WORDS_MAX_CHARS);
   if (!day || !words || !NAMES_A_DAY.test(words)) return { due: null, dueWords: null };
   const said = findWords(turns, words, true);
-  return said ? { due: day, dueWords: said.words } : { due: null, dueWords: null };
+  return said ? { due: onNamedWeekday(day, said.words), dueWords: said.words } : { due: null, dueWords: null };
 }
 
 /** The day of the call on this machine's clock, with its weekday, as the notes model is told it. */
@@ -215,15 +261,17 @@ export function notesParts(turns: readonly StoredTurn[]): ContentPart[] {
  */
 export function capNotes(value: z.infer<typeof NotesSchema>, turns: readonly StoredTurn[] = []): CallNotes {
   const summary = cleanText(value.summary, SUMMARY_MAX_CHARS) ?? null;
+  const left: NotesLeftOut = { topics: 0, points: 0, actions: 0, decisions: 0, unproven: 0 };
   const decisions = value.decisions.flatMap((decision) => {
     const text = cleanText(decision.text, POINT_MAX_CHARS);
     // A decision with no words in the call is one the model may have made up: it is dropped.
     const said = text ? findWords(turns, cleanText(decision.words, WORDS_MAX_CHARS) ?? '', true) : undefined;
+    if (text && !said) left.unproven += 1;
     return text && said ? [{ text, words: said.words, saidBy: said.saidBy }] : [];
   });
   const topics = value.topics.flatMap((topic) => {
     const title = cleanText(topic.title, TITLE_MAX_CHARS);
-    const points = topic.points.flatMap((point) => cleanText(point, POINT_MAX_CHARS) ?? []).slice(0, NOTES_MAX_POINTS);
+    const points = topic.points.flatMap((point) => cleanText(point, POINT_MAX_CHARS) ?? []);
     return title && points.length > 0 ? [{ title, points }] : [];
   });
   const actions = value.actions.flatMap((action) => {
@@ -245,11 +293,26 @@ export function capNotes(value: z.infer<typeof NotesSchema>, turns: readonly Sto
       },
     ];
   });
+  return limitNotes({ summary, decisions, topics, actions }, NOTES_CAPS, left);
+}
+
+/** The notes within `caps`, with how much went over them added to `left`. */
+export function limitNotes(notes: CallNotes, caps: NotesCaps, left: NotesLeftOut): CallNotes {
+  const decisions = notes.decisions ?? [];
+  const over = (n: number, max: number) => Math.max(0, n - max);
+  const topics = notes.topics.slice(0, caps.topics);
   return {
-    summary,
-    decisions: decisions.slice(0, NOTES_MAX_DECISIONS),
-    topics: topics.slice(0, NOTES_MAX_TOPICS),
-    actions: actions.slice(0, NOTES_MAX_ACTIONS),
+    summary: notes.summary ?? null,
+    decisions: decisions.slice(0, caps.decisions),
+    topics: topics.map(({ title, points }) => ({ title, points: points.slice(0, caps.points) })),
+    actions: notes.actions.slice(0, caps.actions),
+    ...leftOutOf({
+      topics: left.topics + over(notes.topics.length, caps.topics),
+      points: left.points + topics.reduce((n, t) => n + over(t.points.length, caps.points), 0),
+      actions: left.actions + over(notes.actions.length, caps.actions),
+      decisions: left.decisions + over(decisions.length, caps.decisions),
+      unproven: left.unproven,
+    }),
   };
 }
 

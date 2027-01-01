@@ -1,13 +1,13 @@
-// "Add an organisation" in the menu at the top (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
+// "Add a company" among the companies (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
 // from this one. It starts empty, and its own setup opens on its own address. Shown only where the server says this
 // browser may add one.
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { NewOrganisation } from '../api/person';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
-import { NAME_MAX } from './RenameReceptionist';
 import { useServices } from './services';
+import { WhomField } from './whom';
 
 const leaveFor = (url: string) => window.location.assign(url);
 
@@ -49,13 +49,12 @@ export function AddOrganisation() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [made, setMade] = useState<NewOrganisation | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
-  const id = useId();
 
   useEffect(() => {
-    if (asking) input.current?.focus();
+    if (asking) form.current?.querySelector<HTMLInputElement>('input:not([type=radio])')?.focus();
     else if (back.current) button.current?.focus();
     back.current = asking;
   }, [asking]);
@@ -64,7 +63,7 @@ export function AddOrganisation() {
   if (!asking)
     return (
       <button ref={button} type="button" className="who-add" onClick={() => setAsking(true)}>
-        Add an organisation
+        Add a company, or Personal
       </button>
     );
 
@@ -86,30 +85,19 @@ export function AddOrganisation() {
 
   return (
     <form
+      ref={form}
       className="rename"
       onSubmit={(event) => void submit(event)}
       onKeyDown={(event) => {
-        // Escape leaves the form, not the menu around it.
+        // Escape leaves the form, not the chooser around it.
         if (event.key !== 'Escape' || busy) return;
+        event.preventDefault();
         event.stopPropagation();
         setAsking(false);
       }}
     >
-      <label className="lbl" htmlFor={id}>
-        Name of the organisation
-      </label>
-      <input
-        ref={input}
-        id={id}
-        className="field"
-        autoComplete="off"
-        maxLength={NAME_MAX}
-        value={name}
-        disabled={busy}
-        aria-describedby={`${id}-help`}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <p id={`${id}-help`} className="small muted">
+      <WhomField value={name} onChange={setName} disabled={busy} />
+      <p className="small muted">
         It gets a Cardea of its own on this computer, with its own receptionists, keys and memory. Nothing here is
         copied to it.
       </p>

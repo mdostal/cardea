@@ -14,7 +14,7 @@ export const operatorNameField = z
   .max(OPERATOR_NAME_MAX, `the name is at most ${OPERATOR_NAME_MAX} characters`)
   .regex(/^[^\p{C}\p{Zl}\p{Zp}]*$/u, 'the name must be one line of plain text');
 
-type JobId = (typeof ROLE_TEMPLATES)[number]['id'];
+export type JobId = (typeof ROLE_TEMPLATES)[number]['id'];
 
 /** The end of a role's short name when it is not the main role of its setup run (wizard/steps/roles.ts). */
 export const JOB_SUFFIX: Readonly<Record<JobId, string>> = Object.freeze({
@@ -46,7 +46,7 @@ export interface ShownName {
 }
 
 /** The job stored, unless the role has since moved to the other side; else by its short name; else the front desk. */
-function jobOf(row: NameRow, audience: RoleAudience): JobId {
+export function jobOf(row: Pick<NameRow, 'slug' | 'job'>, audience: RoleAudience): JobId {
   const stored = ROLE_TEMPLATES.find((t) => t.id === row.job && t.audience === audience);
   if (stored !== undefined) return stored.id;
   if (audience === 'inside') return 'internal-assistant';

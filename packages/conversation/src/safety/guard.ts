@@ -25,11 +25,18 @@
 // (base64, acrostics, translation). Those need the model-based monitor.
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
-import { agreesToTerms } from './agreement.js';
+import { agreesToTerms, type OfferedFee } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
-import { knownNumbers, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './prices.js';
+import {
+  knownNumbers,
+  pricesInText,
+  repeatsTheirs,
+  sentencesIn,
+  spelledToDigits,
+  stripColonClockTimes,
+} from './prices.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
 export interface OutputGuardOptions {
@@ -70,6 +77,8 @@ export interface OutputGuardOptions {
    * Off for a stored field, where it would be the caller's own words; the application sets it for replies.
    */
   refuseAgreement?: boolean;
+  /** With `refuseAgreement`: the referral fee the operator itself offers, in percent. Saying it is not agreeing. */
+  offeredFee?: OfferedFee;
   lines: { refusal: string };
   /** Receives every refusal, with counters and no text. */
   sink?: VerdictSink;
@@ -150,8 +159,8 @@ export interface GuardMatcher extends OutputMatcher {
   stream(): StreamingMatcher;
 }
 
-/** A trailing number that the next piece may still continue. */
-const OPEN_NUMBER = /\d[\d.,]*$/u;
+/** A trailing number (or HH:MM clock time) that the next piece may still continue. */
+const OPEN_NUMBER = /\d[\d.,]*(?::\d{0,2})?$/u;
 
 /** A trailing word that the next piece may still continue. */
 const OPEN_WORD = /[\p{L}\p{N}\p{M}]+$/u;
@@ -259,20 +268,35 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     return undefined;
   };
 
-  const findNumbers = (text: string): GuardFinding | undefined => {
+  const findNumbers = (text: string, final = true): GuardFinding | undefined => {
     if (allowedNumbers === undefined) return undefined;
-    for (const num of numbersInText(text)) {
-      if (!allowedNumbers.has(num)) return { check: 'forbidden_text', reason: 'policy_violation' };
+    const stripped = stripColonClockTimes(text);
+    const nums = numbersInText(stripped);
+    if (nums.every((num) => allowedNumbers.has(num))) return undefined;
+    const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
+    if (theirs.size === 0) return { check: 'forbidden_text', reason: 'policy_violation' };
+    const sentences = sentencesIn(stripped);
+    for (let i = 0; i < sentences.length; i += 1) {
+      const sentence = sentences[i] ?? '';
+      const back = repeatsTheirs(sentence, { partial: !final && i === sentences.length - 1 });
+      for (const num of numbersInText(sentence)) {
+        const plain = num.endsWith('%') ? num.slice(0, -1) : num;
+        if (!allowedNumbers.has(num) && !(back && (theirs.has(num) || theirs.has(plain)))) {
+          return { check: 'forbidden_text', reason: 'policy_violation' };
+        }
+      }
     }
     return undefined;
   };
 
-  const findPrices = (text: string): GuardFinding | undefined => {
+  const findPrices = (text: string, final = true): GuardFinding | undefined => {
     const known = pricesForTurn;
     if (known === undefined || pricesInText(text).every((price) => known.has(price))) return undefined;
     const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
-    for (const sentence of sentencesIn(text)) {
-      const back = theirs.size > 0 && repeatsTheirs(sentence);
+    const sentences = sentencesIn(text);
+    for (let i = 0; i < sentences.length; i += 1) {
+      const sentence = sentences[i] ?? '';
+      const back = theirs.size > 0 && repeatsTheirs(sentence, { partial: !final && i === sentences.length - 1 });
       for (const price of pricesInText(sentence)) {
         if (!known.has(price) && !(back && theirs.has(price))) {
           return { check: 'price', reason: 'policy_violation' };
@@ -286,7 +310,8 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
 
   const findAgreement = (text: string, complete: boolean): GuardFinding | undefined =>
-    opts.refuseAgreement && agreesToTerms(text, { complete })
+    opts.refuseAgreement &&
+    agreesToTerms(text, { complete, ...(opts.offeredFee ? { offeredFee: opts.offeredFee } : {}) })
       ? { check: 'agreement', reason: 'policy_violation' }
       : undefined;
 
@@ -329,9 +354,9 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       const finding =
         findForbidden(text) ??
         findRuns(words, from) ??
-        findNumbers(text.slice(0, numbersUpTo)) ??
+        findNumbers(text.slice(0, numbersUpTo), final) ??
         // A price is read once its number and the word after it are complete: "9" may yet be "90 dollars".
-        findPrices(text.slice(0, Math.min(numbersUpTo, closedEnd))) ??
+        findPrices(text.slice(0, Math.min(numbersUpTo, closedEnd)), final) ??
         findLength(text) ??
         // A word still being written is left out: "deal" may yet be "dealing".
         findAgreement(text.slice(0, closedEnd), final);

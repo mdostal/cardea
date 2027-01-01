@@ -5,6 +5,7 @@ import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/d
 import { SLACK_SECRETS, SlackSettingsSchema } from '../../../../src/adapters/channel/slack/settings.js';
 import { deriveContactId } from '../../../../src/contracts/contact.js';
 import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
+import { openGate } from '../../../support/permits.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack identity', () => {
@@ -44,6 +45,7 @@ describe('channel.slack identity', () => {
     const channel = await desc.create(scope, settingsDoc, {
       salt: 'salt-rec-a',
       audience: () => 'guests',
+      gate: openGate,
       limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
       clock: { now: () => 1_700_000_000_000 },
       resolveContact: (id) => id,

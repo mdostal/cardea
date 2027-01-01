@@ -3,13 +3,23 @@
 // not a registry capability (B4.26 fixes the capability ids); the install setting
 // `tunnel.provider` selects the implementation.
 
-export const TUNNEL_PROVIDER_IDS = ['cloudflared', 'own_url'] as const;
+/**
+ * `cloudflared`: a free link that is new at each start. `tailscale`: a free fixed address through Tailscale Funnel
+ * (PANT-4118). `own_url`: an https address the operator already has.
+ */
+export const TUNNEL_PROVIDER_IDS = ['cloudflared', 'tailscale', 'own_url'] as const;
 export type TunnelProviderId = (typeof TUNNEL_PROVIDER_IDS)[number];
 
 /** The local listener the public address forwards to. */
 export interface LocalAddress {
   host: string;
   port: number;
+}
+
+/** The listener of a local address such as `http://127.0.0.1:8753`. */
+export function listenerAt(url: string): LocalAddress {
+  const { hostname, port } = new URL(url);
+  return { host: hostname.replace(/^\[|\]$/g, ''), port: Number(port) };
 }
 
 export type UrlChangeListener = (publicUrl: string) => void;
@@ -30,13 +40,21 @@ export interface TunnelProvider {
 }
 
 export type TunnelErrorCode =
-  'timeout' | 'invalid_own_url' | 'unsupported_platform' | 'checksum_mismatch' | 'download_failed';
+  | 'timeout'
+  | 'invalid_own_url'
+  | 'unsupported_platform'
+  | 'checksum_mismatch'
+  | 'download_failed'
+  /** Tailscale waits for the person at `link`. */
+  | 'needs_link'
+  | 'tailscale';
 
 /** A tunnel failure with a stable code; the message names the cause and, where one exists, the way out. */
 export class TunnelError extends Error {
   constructor(
     readonly code: TunnelErrorCode,
     message: string,
+    readonly link?: string,
   ) {
     super(message);
     this.name = 'TunnelError';

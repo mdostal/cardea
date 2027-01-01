@@ -2,7 +2,7 @@
 // functions joined with the setup wizard's `init` and `receptionist add`, the adapter services and the
 // settings services (all built by the composition root over one adapter registry), the terminal front
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
-import { createWriteStream, constants as fsConstants, openSync } from 'node:fs';
+import { createWriteStream, constants as fsConstants } from 'node:fs';
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
 import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
@@ -30,6 +30,7 @@ import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
 import { createStoredTry, openTrialReceptionist } from '../core/stored-try.js';
 import { openStoredVoice, type VoiceOptions } from '../core/stored-voice.js';
+import { openNoFollow } from '../home/access.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
@@ -38,6 +39,7 @@ import type { CliRuntime, ServiceStartOptions } from '../operations/commander.js
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
 import { createSettingsChooser, readSettings } from '../settings/service.js';
+import type { Fetcher } from '../tunnel/check.js';
 import { homeProgress } from '../wizard/progress.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
@@ -84,6 +86,8 @@ export interface CliSeams {
   keyCheckFetch?: typeof fetch;
   /** How a phone agent adapter reaches its provider, in place of the global fetch (PANT-3646). */
   phoneAgentFetch?: typeof fetch;
+  /** How the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  addressFetch?: Fetcher;
   /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
   lookupGet?: StartServiceOptions['lookupGet'];
   /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
@@ -99,6 +103,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
     ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(seams.phoneAgentFetch ? { phoneAgentFetch: seams.phoneAgentFetch } : {}),
+    ...(seams.addressFetch ? { addressFetch: seams.addressFetch } : {}),
     ...(logger ? { logger } : {}),
   });
 
@@ -170,11 +175,7 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
 
 /** An append-only private log file; a symlink in its place is refused. */
 function privateLogStream(path: string): NodeJS.WritableStream {
-  const fd = openSync(
-    path,
-    fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_NOFOLLOW,
-    0o600,
-  );
+  const fd = openNoFollow(path, fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT, 0o600);
   return createWriteStream('', { fd });
 }
 

@@ -7,16 +7,21 @@
 //   update.source                   github:<owner>/<repo> (default github:mdostal/cardea) | folder:<path>
 //   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
 //   update.failed                   the release auto last failed to install: auto does not try it again
+//   update.tries                    a release that could not be made ready, and how often: `<version> <times>`
 // The read-only token of a private repository is the install secret `update.github` TOKEN.
 //
 // notify and auto run from a systemd user timer, cardea-update.timer, beside cardea.service: stopping
 // the service for an update never stops the update itself.
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { DOOR_UNIT, doorUnitCli, doorUnitConfigFolder, doorUnitPort, readDoorUnitFile } from '../door/service.js';
+import { doorFolder } from '../door/store.js';
 import { askService } from '../home/ask-service.js';
+import { LOCAL_ADDRESS, openInstallsList } from '../home/installs-list.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { isInsideGitWorkTree } from '../lifecycle/paths.js';
@@ -26,18 +31,25 @@ import { openSystemStore } from '../store/system-store.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
 import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
 import {
+  type CardeaUnitFile,
+  cardeaUnitFiles,
   DEFAULT_SERVICE_NAMES,
   installedKind,
+  operatorPortIn,
   resolveServiceNames,
   type ServiceKind,
   type ServiceNames,
+  serviceNames,
+  unitHome,
+  unitNameOf,
 } from '../where/service.js';
 import { type ApplyResult, applyUpdate, discardUpdateCopies, newerRelease, pruneUpdateCopies } from './engine.js';
+import { type GroupHome, groupTarget } from './group.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
 import { type SendResult, sendRelease } from './send.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
-import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget } from './target.js';
+import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget, withNotes } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
 import { compareVersions } from './version.js';
 
@@ -49,6 +61,7 @@ export const UPDATE_KEYS = {
   window: 'update.meeting_window_minutes',
   available: 'update.available',
   failed: 'update.failed',
+  tries: 'update.tries',
 } as const;
 export const MEETING_WINDOW_MINUTES = { default: 60, min: 0, max: 1440 } as const;
 export const UPDATE_TOKEN_ADAPTER = 'update.github';
@@ -175,30 +188,57 @@ async function askLiveCalls(home: HomePath): Promise<number> {
   return live;
 }
 
-/** What a release is built with: the whole workspace, as scripts/install builds it, operator UI included. */
+/**
+ * What a release is made ready with, as scripts/install does it. A release that brings its compiled program
+ * (scripts/prebuilt.mjs, PANT-4303) gets only what it runs with, and nothing is compiled on this device; any other is
+ * built whole, operator UI included. With a lower priority: a caller on the line goes first.
+ */
 export function nodeBuildScript(nodeDir: string): string {
   return [
     `export PATH=${shQuote(nodeDir)}:"$PATH"`,
-    '(cd app.new && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run -s build)',
+    '(cd app.new',
+    'if [ -f prebuilt.json ]; then set -- --omit=dev; else set --; fi',
+    'nice -n 10 npm ci "$@" --ignore-scripts --no-audit --no-fund --loglevel=error && nice -n 10 npm run -s build)',
   ].join('\n');
 }
 
 /** Outcomes after which auto leaves a release to a person: trying it every hour would fail every hour. */
-const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set([
-  'refused',
-  'build_failed',
-  'rolled_back',
-  'rollback_failed',
-]);
+const FAILED_OUTCOMES: ReadonlySet<ApplyResult['outcome']> = new Set(['refused', 'rolled_back', 'rollback_failed']);
+/** How often auto tries to make one release ready: one network fault must not keep a device on an old version. */
+const BUILD_TRIES = 3;
+
+/**
+ * How long a version just started may take before its first answer. A small device brings every database up
+ * to date and loads the whole program from a card first: a minute was not enough on a busy one, and a
+ * healthy version was put back.
+ */
+export const HEALTH_WAIT_SECONDS = 180;
+
+/** Asks `once` every second until it succeeds (exit 0) or the time is over (exit 1), by the clock. */
+export const healthWaitScript = (once: string, seconds = HEALTH_WAIT_SECONDS) =>
+  [
+    `end=$(($(date +%s)+${seconds}))`,
+    'while [ "$(date +%s)" -lt "$end" ]; do',
+    `  if ${once}; then exit 0; fi`,
+    '  sleep 1',
+    'done',
+    'exit 1',
+  ].join('\n');
 
 /**
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
  * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
  */
-export function serviceCommands(names: ServiceNames): { stop: string; start: string; podmanHealth: string } {
+export function serviceCommands(names: ServiceNames): {
+  stop: string;
+  start: string;
+  runs: string;
+  podmanHealth: string;
+} {
   return {
     stop: `systemctl --user stop ${names.unit}`,
     start: `systemctl --user start ${names.unit}`,
+    runs: `systemctl --user is-active ${names.unit} | grep -Eqx 'active|activating|reloading'`,
     podmanHealth: `podman healthcheck run ${names.container} >/dev/null 2>&1`,
   };
 }
@@ -241,6 +281,58 @@ function timerUnits(home: string, node: string, cli: string, base?: string): { s
       '',
     ].join('\n'),
   };
+}
+
+/** The suffix of a home's update copy folders (target.ts): none for the first names, `-<tag>` for each other. */
+export function copiesOf(names: ServiceNames): string {
+  return names.name === DEFAULT_SERVICE_NAMES.name ? '' : names.name.slice(DEFAULT_SERVICE_NAMES.name.length);
+}
+
+/** Another home whose service Cardea wrote on this machine. */
+export interface OtherHome {
+  home: string;
+  names: ServiceNames;
+  kind: ServiceKind;
+  /** The operator port of its service. */
+  port: number;
+  /** Whether its service runs the program folder `base`. */
+  sameFolder: boolean;
+}
+
+/**
+ * The homes other than `home` that a Cardea service file of this machine runs (PANT-3854), and whether each runs
+ * the program folder `base`: a unit's `cardea start` from `<base>/app`, or a container of the image a local build
+ * of `<base>` tags, `localhost/cardea:<version>`.
+ */
+export function otherHomes(
+  files: readonly CardeaUnitFile[],
+  home: string,
+  names: ServiceNames,
+  base: string,
+): OtherHome[] {
+  const resolved = (written: string) => posix.resolve(written.replace(/^%h(?=\/|$)/, homedir()));
+  const app = `${posix.resolve(base)}/app/`;
+  const found = new Map<string, OtherHome>();
+  for (const file of files) {
+    if (file.path.endsWith('-update.service')) continue;
+    const kind: ServiceKind | undefined = file.path.endsWith('.container')
+      ? 'podman'
+      : file.path.startsWith('systemd/user/') && file.path.endsWith('.service')
+        ? 'systemd'
+        : undefined;
+    const name = unitNameOf(file.path);
+    const written = unitHome(file.text);
+    if (kind === undefined || name === names.name || written === undefined || found.has(name)) continue;
+    const other = resolved(written);
+    if (other === posix.resolve(home)) continue;
+    const cli = /^ExecStart=\S+ (\S+) start$/m.exec(file.text)?.[1]?.replace(/%%/g, '%');
+    const sameFolder =
+      kind === 'systemd'
+        ? cli !== undefined && posix.resolve(cli).startsWith(app)
+        : /^Image=localhost\/cardea:\S+$/m.test(file.text);
+    found.set(name, { home: other, names: serviceNames(name), kind, port: operatorPortIn(file.text), sameFolder });
+  }
+  return [...found.values()];
 }
 
 // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
@@ -335,23 +427,9 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const podmanMigrate =
     'podman run --rm --userns=keep-id:uid=10001,gid=10001 -v "$h:/data:Z" "localhost/cardea:$3" update migrate --json';
 
-  /** Polls a shell health check for up to a minute. */
+  /** Polls a shell health check for up to HEALTH_WAIT_SECONDS. */
   const shellHealth = (shell: HostShell, once: string, args: string[]) => async () => {
-    const result = await shell.run([
-      'sh',
-      '-c',
-      [
-        'i=0',
-        'while [ "$i" -lt 60 ]; do',
-        `  if ${once}; then exit 0; fi`,
-        '  i=$((i+1))',
-        '  sleep 1',
-        'done',
-        'exit 1',
-      ].join('\n'),
-      'sh',
-      ...args,
-    ]);
+    const result = await shell.run(['sh', '-c', healthWaitScript(once), 'sh', ...args]);
     return result.code === 0;
   };
 
@@ -395,12 +473,93 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         'No Cardea user service runs on this machine, so nothing could restart it: run cardea where service install first',
       );
     }
+    const first = localTarget(home, names, kind, base, true);
+    // Every other home on this program folder goes along (PANT-3854): left behind, it would run old code from
+    // memory over the new folder, on databases not migrated.
+    const files = (await cardeaUnitFiles(local)) ?? [];
+    const others: GroupHome[] = [];
+    const notes: string[] = [];
+    for (const other of otherHomes(files, home, names, base)) {
+      if (!other.sameFolder) continue;
+      if (!existsSync(other.home)) {
+        notes.push(`${other.names.unit} names the home ${other.home}, which is gone: it is left as it is.`);
+      } else if (other.kind === 'podman' && kind !== 'podman') {
+        notes.push(
+          `${other.home} runs in a container and this update builds no image for it: it keeps its version until its own cardea update apply.`,
+        );
+      } else {
+        others.push({
+          home: other.home,
+          target: localTarget(other.home as HomePath, other.names, other.kind, base, false),
+        });
+      }
+    }
+    notes.push(...byHand(home, files));
+    const door = await localDoorTarget(base);
+    return withNotes(groupTarget({ home, target: first }, others, door), notes);
+  }
+
+  /**
+   * The shared page (`one-cardea.service`) when it runs this program folder `base` (PANT-4911):
+   * stopped first, before any company, and started last with the new page (and put back last on rollback).
+   */
+  async function localDoorTarget(base: string): Promise<GroupHome | undefined> {
+    const text = await readDoorUnitFile(local);
+    if (text === undefined) return undefined;
+    const unitCli = doorUnitCli(text);
+    const app = `${posix.resolve(base)}/app/`;
+    if (unitCli === undefined || !posix.resolve(unitCli).startsWith(app)) return undefined;
+    const port = doorUnitPort(text);
+    const configFolder = doorUnitConfigFolder(text);
+    const folder = doorFolder(configFolder === undefined ? env : { ...env, XDG_CONFIG_HOME: configFolder });
+    const before = folder === undefined ? undefined : runningService(folder)?.pid;
+    const doorHealthUrl = `http://127.0.0.1:${port}/health`;
+    const fetchImpl = deps.fetchImpl ?? fetch;
+    const doorAnswers = async (): Promise<boolean> => {
+      try {
+        return (await fetchImpl(doorHealthUrl, { signal: AbortSignal.timeout(2000) })).ok;
+      } catch {
+        return false;
+      }
+    };
+    const doorHealthy = async (): Promise<boolean> => {
+      const end = performance.now() + HEALTH_WAIT_SECONDS * 1000;
+      while (performance.now() < end) {
+        const pid = folder === undefined ? undefined : runningService(folder)?.pid;
+        if (before === undefined || pid !== before) {
+          if (await doorAnswers()) return true;
+        }
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+      return false;
+    };
+    const target = shellTarget({
+      shell: local,
+      base,
+      home: base,
+      copies: '-door',
+      ownsCode: false,
+      build: 'true',
+      migrate: 'true',
+      stop: `systemctl --user stop ${DOOR_UNIT}`,
+      start: `systemctl --user start ${DOOR_UNIT}`,
+      runs: `systemctl --user is-active ${DOOR_UNIT} | grep -Eqx 'active|activating|reloading'`,
+      healthy: doorHealthy,
+      answers: doorAnswers,
+    });
+    return { home: DOOR_UNIT, target: { ...target, leftOff: async () => [] } };
+  }
+
+  /** The steps of one home on this machine's program folder `base`; only the first home's (`ownsCode`) move the folders. */
+  function localTarget(home: HomePath, names: ServiceNames, kind: ServiceKind, base: string, ownsCode: boolean) {
     const before = runningService(home)?.pid;
     const cliInApp = join('app', cli.slice(root.replace(/\/+$/, '').length + 1));
     return shellTarget({
       shell: local,
       base,
       home,
+      copies: copiesOf(names),
+      ownsCode,
       // A local Podman service still runs this machine's CLI, so its code is built as well as its image.
       build: kind === 'systemd' ? nodeBuild(dirname(node)) : `${nodeBuild(dirname(node))}\n${imageBuild}`,
       migrate:
@@ -409,6 +568,8 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
           : podmanMigrate,
       stop: serviceCommands(names).stop,
       start: serviceCommands(names).start,
+      // The home the update was asked for is started as it always was; another one only when it ran.
+      ...(ownsCode ? {} : { runs: serviceCommands(names).runs }),
       ...podmanParts(kind, names),
       healthy:
         kind === 'systemd'
@@ -417,6 +578,23 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       answers:
         kind === 'systemd' ? () => localAnswers(home) : shellOnce(local, serviceCommands(names).podmanHealth, []),
     });
+  }
+
+  /**
+   * The Cardeas in the account's list of installs that no service file of this machine runs: started by hand, so
+   * no update can restart them. Each gets a line saying to restart it.
+   */
+  function byHand(home: HomePath, files: readonly CardeaUnitFile[]): string[] {
+    const served = new Set(
+      files.filter((file) => !file.path.endsWith('-update.service')).map((file) => operatorPortIn(file.text)),
+    );
+    return openInstallsList(env, home)
+      .read()
+      .filter((one) => !served.has(Number(LOCAL_ADDRESS.exec(one.address)?.[1])))
+      .map(
+        (one) =>
+          `${one.name} (${one.address}) was started by hand, not by a service Cardea wrote: if it runs this program folder, restart it after the update so it runs the new version.`,
+      );
   }
 
   /** Whether the service of `home` that runs now answers /health, asked once. */
@@ -434,7 +612,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   /** Deletes old update copies when no update runs: auto does it as part of each update. */
   async function pruneCopies(home: HomePath): Promise<string[]> {
     try {
-      const removed = await pruneUpdateCopies(copiesTarget(home));
+      const removed = await pruneUpdateCopies(await copiesTarget(home));
       return removed.length === 0
         ? []
         : [`Deleted database copies older than ${BACKUP_KEEP_DAYS} days: ${removed.join(', ')}.`];
@@ -444,11 +622,15 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   }
 
   /** This machine's install as a target only for its database copies: no service is needed. */
-  function copiesTarget(home: HomePath): UpdateTarget {
+  async function copiesTarget(home: HomePath): Promise<UpdateTarget> {
+    const base = localBase();
+    // Each home keeps its copies in folders of its own (target.ts).
+    const names = await resolveServiceNames(local, home);
     return shellTarget({
       shell: local,
-      base: localBase(),
+      base,
       home,
+      copies: copiesOf(names),
       build: 'false',
       migrate: 'false',
       stop: 'false',
@@ -463,10 +645,11 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       : {};
   }
 
-  /** Waits up to a minute for a new service process of `home` to answer /health. */
+  /** Waits up to HEALTH_WAIT_SECONDS for a new service process of `home` to answer /health. */
   async function localHealth(home: HomePath, before: number | undefined): Promise<boolean> {
     const fetchImpl = deps.fetchImpl ?? fetch;
-    for (let i = 0; i < 60; i++) {
+    const end = performance.now() + HEALTH_WAIT_SECONDS * 1000;
+    while (performance.now() < end) {
       const service = runningService(home);
       if (service !== undefined && service.pid !== before) {
         try {
@@ -555,14 +738,26 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     opts: { skip?: string } = {},
   ): Promise<ApplyResult> {
     const target = await (deps.target ?? realTarget)(home, input.host);
+    // Every home the update stops must be quiet, not only the one it was started from.
+    const homes = input.host === undefined ? (target.homes ?? [home]) : [home];
+    const everyHome = async (check: (one: HomePath) => Promise<Quiet>): Promise<Quiet> => {
+      const warnings: string[] = [];
+      for (const one of homes) {
+        const answer = await check(one as HomePath);
+        if (!answer.quiet) return homes.length === 1 ? answer : { quiet: false, reason: `${one}: ${answer.reason}` };
+        if (answer.warning !== undefined)
+          warnings.push(homes.length === 1 ? answer.warning : `${one}: ${answer.warning}`);
+      }
+      return warnings.length === 0 ? { quiet: true } : { quiet: true, warning: warnings.join(' ') };
+    };
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
     const result = await applyUpdate({
       current,
       source: await source(home),
       keys: trustedReleaseKeys(root),
       target,
-      quiet: input.whenQuiet ? () => quiet(home) : () => nothingLive(home, input.host, true),
-      live: () => nothingLive(home, input.host, !input.whenQuiet),
+      quiet: () => everyHome(input.whenQuiet ? (one) => quiet(one) : (one) => nothingLive(one, input.host, true)),
+      live: () => everyHome((one) => nothingLive(one, input.host, !input.whenQuiet)),
       ...(opts.skip === undefined ? {} : { skip: opts.skip }),
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
@@ -693,7 +888,15 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       const { failed } = await settings(home);
       const result = await apply(home, { whenQuiet: true }, failed === undefined ? {} : { skip: failed });
       if (result.outcome !== 'waiting') await store(home, UPDATE_KEYS.available, '', undefined);
-      if (FAILED_OUTCOMES.has(result.outcome) && result.to !== undefined) {
+      let given = FAILED_OUTCOMES.has(result.outcome);
+      if (result.outcome === 'build_failed' && result.to !== undefined) {
+        const [version, times] = ((await stored(home))[UPDATE_KEYS.tries] ?? '').split(' ');
+        const tries = version === result.to ? Number(times) + 1 : 1;
+        await store(home, UPDATE_KEYS.tries, `${result.to} ${tries}`, undefined);
+        given = !(tries < BUILD_TRIES);
+        if (!given) result.lines.push(`The next hourly check tries ${result.to} again (${tries} of ${BUILD_TRIES}).`);
+      }
+      if (given && result.to !== undefined) {
         await store(home, UPDATE_KEYS.failed, result.to, undefined);
         result.lines.push(`Automatic updates skip ${result.to} from now on; cardea update apply tries it again.`);
       }
@@ -702,7 +905,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     async discardBackups(home) {
       let target: UpdateTarget;
       try {
-        target = copiesTarget(home);
+        target = await copiesTarget(home);
       } catch {
         // A container or a developer checkout keeps no update copies on this machine.
         return { pendingKept: false };

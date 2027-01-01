@@ -5,12 +5,14 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { GoogleState, KeyField } from '../api/person';
+import { atDoor } from '../api/place';
 import { useReceptionists } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { Failed, Loading } from '../components/Loading';
 import { StatusLine } from '../components/StatusLine';
 import { KEY_KEPT, KeyBoxes, takeKeys } from '../setup/AdapterKeyForm';
+import { MeetTranscripts } from './MeetTranscripts';
 import { useStep, words } from './step';
 
 export const CONNECT_GOOGLE = 'Connect Google';
@@ -129,6 +131,21 @@ export function GoogleConnect({
 
   if (state === null) return failed ? <Failed retry={load}>{failed}</Failed> : <Loading what="Google" />;
 
+  // Google cannot come back to an address of several companies; the service says where it is connected instead.
+  if (atDoor() && !state.granted)
+    return (
+      <section className="card" aria-labelledby="google-connect">
+        <h2 id="google-connect">Google Calendar</h2>
+        <StatusLine tone="info">{state.register}</StatusLine>
+        <p className="small">
+          {state.quick}{' '}
+          <Button variant="secondary" onClick={onQuick}>
+            Use Cal.com
+          </Button>
+        </p>
+      </section>
+    );
+
   const connect = () =>
     run(async () => {
       const answer = await person.connectGoogle(chosen, registered);
@@ -204,7 +221,7 @@ export function GoogleConnect({
               </label>
             ))}
           </fieldset>
-          {state.granted || state.ready ? null : (
+          {state.ready || atDoor() || (state.granted && !state.may_change) ? null : (
             <div className="google-consent">
               <p className="small">{state.register}</p>
               {state.redirect_uri ? <Copy text={state.redirect_uri} /> : null}
@@ -234,6 +251,15 @@ export function GoogleConnect({
             <p className="small muted">
               Removing gives the permission up at Google and takes Google away from every receptionist.
             </p>
+          ) : null}
+          {state.may_change && (state.transcripts.read || (state.granted && !atDoor())) ? (
+            <MeetTranscripts
+              state={state}
+              chosen={chosen}
+              registered={registered}
+              goTo={goTo}
+              onChanged={async () => setState(await person.google())}
+            />
           ) : null}
         </>
       ) : null}

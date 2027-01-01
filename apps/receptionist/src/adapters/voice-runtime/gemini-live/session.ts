@@ -32,6 +32,7 @@ import {
   type RuntimeEvent,
   WAIT_LINE_AFTER_MS,
   waitLines,
+  closingWords as wordsToCloseWith,
 } from '../../../contracts/index.js';
 import { type HandoffData, HandoffDataSchema } from '../carrier-speech/codec.js';
 import {
@@ -57,7 +58,11 @@ export interface MediaSocket {
 /** One connection to Live: text frames both ways. */
 /** Node-side meeting transport. Audio is mono PCM16 at 16 kHz in and 24 kHz out. */
 export interface PcmMedia extends Pick<MediaSocket, 'onClose' | 'close' | 'isOpen'> {
-  onInput(audio: (pcm: Buffer) => void, interrupt: () => void, addressed: (text: string) => void): void;
+  onInput(
+    audio: (pcm: Buffer) => void,
+    interrupt: () => void,
+    addressed: (text: string, before?: readonly string[]) => void,
+  ): void;
   play(pcm: Buffer): void;
   clear(): void;
   synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
@@ -136,12 +141,16 @@ export const TRANSCRIPT_GRACE_MS = 2000;
 export const CLOSING_WORDS_MS = 6000;
 /** The most a closing line may hold the phone open. */
 export const CLOSE_CAP_MS = 10_000;
+/** A second loss of the link so soon after the first ends the call; one long ago does not count. */
+export const LOST_AGAIN_MS = 10 * 60_000;
 /** The largest Plivo `playAudio` payload. */
 const PLAY_CHUNK_BYTES = 8000;
 /** Caller audio kept while Live (re)connects: about two seconds of 20 ms frames. */
 const CALLER_BUFFER_FRAMES = 100;
 /** Frames kept for a Live session that is not ready yet. */
 const OUTBOX_MAX = 256;
+/** Fewer words of ours than this before a cut are no answer ("I see."): the caller gets the fixed line too. */
+const HEARD_ENOUGH_WORDS = 4;
 
 const NORMAL_CLOSE = 1000;
 const POLICY_CLOSE = 1008;
@@ -208,7 +217,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   let refusals = 0;
   let restartedForRefusals = false;
   let pendingRestart: RestartReason | undefined;
-  let lostOnce = false;
+  let lostAt: number | undefined;
 
   const gates = new Map<string, ResponseGate>();
   const dropped = new Set<string>();
@@ -404,8 +413,15 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     live = undefined;
     open = undefined;
     early = undefined;
-    heardPending = undefined;
     waitLineAt = undefined;
+    // What they said last, before the line went (PANT-4295): kept, whoever ended it, and never answered here.
+    const last = heardPending?.text.trim() ?? '';
+    heardPending = undefined;
+    if (last !== '') {
+      const turn = partyTurn([Object.freeze({ type: 'text', text: last, origin: 'party' })]);
+      if (governor.observe({ type: 'heard', turn }).verdict === 'drop') conversation.lastWords?.(last);
+      else history.push({ role: 'user', text: last });
+    }
     try {
       link?.socket?.close();
     } catch {
@@ -477,14 +493,15 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     })();
   };
 
-  /** Live went away on its own: reopen once with the history, then give up with the failure line. */
+  /** Live went away on its own: reopen with the history; again within ten minutes, give up with the failure line. */
   const lost = (): void => {
     if (ended) return;
-    if (lostOnce) {
+    // One loss is mended; a second soon after it is a link that does not hold. A loss long ago says nothing.
+    if (lostAt !== undefined && clock.now() - lostAt < LOST_AGAIN_MS) {
       closeCall(NEVER_SILENT_LINES.failure, { v: 1, kind: 'end' }, 'error', 'live_lost');
       return;
     }
-    lostOnce = true;
+    lostAt = clock.now();
     openLive(true, false);
   };
 
@@ -546,7 +563,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
         refuse(verdict.line, key);
         return;
       case 'cut':
-        if (key !== undefined) cutResponse(key);
+        if (key !== undefined) cutResponse(key, verdict.instead);
         return;
       case 'end':
       case 'handoff':
@@ -574,15 +591,20 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   /**
    * The screening holds back the rest of the reply (a question it may not ask again): cut as a refusal
-   * cuts, with nothing said instead, so the turn ends. What the caller heard of it is kept and reported.
+   * cuts, so the turn ends. What the caller heard of it is kept and reported. `instead` is said when they
+   * heard next to nothing, so nobody is left in silence (PANT-4274).
    * Live goes on generating the reply; the rest of it is dropped as it comes.
    */
-  const cutResponse = (key: string): void => {
+  const cutResponse = (key: string, instead?: string): void => {
     const gate = gates.get(key);
     const heard = gate === undefined ? '' : heardOf(gate);
     governor.observe({ type: 'interrupted', responseId: key, heardText: heard });
     if (heard !== '') history.push({ role: 'model', text: heard });
     dropResponse(key);
+    if (instead !== undefined && !ended && (heard.match(/\p{L}+/gu)?.length ?? 0) < HEARD_ENOUGH_WORDS) {
+      sayFixed(instead);
+      governor.observe({ type: 'said', line: instead });
+    }
     noticeDue = true;
   };
 
@@ -782,6 +804,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
           ? {}
           : { entries: result.data.map((part) => (part.type === 'text' ? part.text : '')).filter(Boolean) }),
         ...(result.line === undefined ? {} : { said: result.line }),
+        ...(result.note === undefined ? {} : { note: result.note }),
       };
       const frame = await link.wire.functionResult(callId, name, payload);
       if (live === link) sendLive(() => frame);
@@ -917,7 +940,13 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     if (!ended && closingWords !== undefined && now >= closingWords) {
       closingWords = undefined;
       if (open) dropResponse(open.key);
-      closeCall(NEVER_SILENT_LINES.farewell, outcomeHandoff(), 'engine', decidedReason(), true);
+      closeCall(
+        conversation.farewell ?? NEVER_SILENT_LINES.farewell,
+        outcomeHandoff(),
+        'engine',
+        decidedReason(),
+        true,
+      );
     }
     if (!ended && waitLineAt !== undefined && now >= waitLineAt) {
       waitLineAt = undefined;
@@ -930,7 +959,9 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   const tickTimer = timers.setInterval(() => {
     if (ended) return;
     const verdict = governor.tick();
-    if (verdict !== undefined) carryOut(verdict, open?.key);
+    if (verdict !== undefined) return carryOut(verdict, open?.key);
+    const quiet = governor.quietLine();
+    if (quiet !== undefined) sayFixed(quiet);
   }, TICK_MS);
 
   const stopTimers = (): void => {
@@ -951,8 +982,14 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   };
 
   if ('onInput' in media)
-    media.onInput(onCallerAudio, onInterrupted, (text) => {
+    media.onInput(onCallerAudio, onInterrupted, (text, before = []) => {
       if (ended || taken) return;
+      // What was said in the room since, which nobody asked it: it only has to know it.
+      if (before.length > 0) {
+        const line: LiveHistoryLine = { role: 'user', text: before.join('\n') };
+        history.push(line);
+        sendLive((wire) => wire.history([line]));
+      }
       heardPending = { itemId: 'caption', text };
       if (commitHeard()) sendLive((wire) => wire.typed(text));
     });
@@ -1019,7 +1056,12 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     () => {
       queueMicrotask(() => {
         if (ended || governor.outcome()?.cause === 'decision') return;
-        closeCall(governor.outcome()?.finalLine, outcomeHandoff(), 'engine', decidedReason());
+        closeCall(
+          wordsToCloseWith(governor.outcome(), conversation.farewell)[0],
+          outcomeHandoff(),
+          'engine',
+          decidedReason(),
+        );
       });
     },
     { once: true },
@@ -1029,8 +1071,17 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   // The opening line is spoken in the TTS voice, and Live starts knowing it was said.
   const opening = conversation.openingLine?.trim();
-  openLive(false, false);
-  if (opening && pcm) {
+  // Linked again in a meeting that went on without it (PANT-4524): Live begins with all that was said so far.
+  const before = pcm ? governor.state().history : [];
+  const goesOn = before.some((line) => line.role === 'party');
+  if (goesOn) {
+    if (opening && before[0]?.text !== opening) history.push({ role: 'model', text: opening });
+    for (const { role, text } of before) history.push({ role: role === 'party' ? 'user' : 'model', text });
+  }
+  openLive(goesOn, false);
+  if (goesOn) {
+    // Said in the room long ago.
+  } else if (opening && pcm) {
     // The meeting host already played the disclosure before enabling capture.
     history.push({ role: 'model', text: opening });
     sendLive((wire) => wire.said(opening));

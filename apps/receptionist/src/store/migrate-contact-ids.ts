@@ -360,7 +360,19 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
       }
     }
 
-    // 12. Mark migration complete and remove the obsolete per-receptionist salt.
+    // 12. The record of what was heard and what left, and which addresses were given together.
+    if (await hasTable(tx, 'message_record')) {
+      for (const [oldId, newId] of oldToNew) {
+        await tx.run('update message_record set contact_id = ? where contact_id = ?', [newId, oldId]);
+        await tx.run('update or replace address_ties set contact_id = ? where contact_id = ?', [newId, oldId]);
+        await tx.run('update or replace address_ties set other_id = ? where other_id = ?', [newId, oldId]);
+      }
+    }
+    // What was read of a mailbox is read again.
+    for (const table of ['mail_seen', 'mail_looks'])
+      if (await hasTable(tx, table)) await tx.run(`delete from ${table}`);
+
+    // 13. Mark migration complete and remove the obsolete per-receptionist salt.
     await tx.run('insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value', [
       MIGRATED_MARKER_KEY,
       targetFingerprint,

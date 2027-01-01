@@ -6,7 +6,6 @@ import {
   closeSync,
   constants,
   existsSync,
-  fsyncSync,
   lstatSync,
   readFileSync,
   renameSync,
@@ -18,6 +17,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
+import { type AccessHost, checkAccess, defaultAccessHost, makePrivate, openNoFollow } from './access.js';
+import { readDoorKey, writeDoorKey } from './door-key.js';
+import { syncToDisk } from './durable.js';
 import { gitWorkTreeOf, openPrivate } from './guards.js';
 import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
@@ -79,7 +81,7 @@ function storeToken(home: HomePath, key: string, mode: 'create' | 'replace'): st
   try {
     try {
       writeSync(fd, `${text}\n`);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -106,7 +108,7 @@ const HEADER_LINE = /^Authorization: Bearer [A-Za-z0-9_-]+\n$/;
  * header owned by this user). A new file is created with O_EXCL and O_NOFOLLOW; an earlier header
  * file is replaced by a private temp file renamed over it. Messages name the path, never the token.
  */
-export function writeHeaderFile(path: string, token: Secret): void {
+export function writeHeaderFile(path: string, token: Secret, access: AccessHost = defaultAccessHost()): void {
   const target = resolve(path);
   const info = lstatOrUndefined(target);
   if (info?.isSymbolicLink()) {
@@ -119,7 +121,7 @@ export function writeHeaderFile(path: string, token: Secret): void {
         'Name a file outside any git repository, for example under your home directory.',
     );
   }
-  if (info !== undefined && !isOwnHeaderFile(target, info)) {
+  if (info !== undefined && !isOwnHeaderFile(target, info, access)) {
     throw new Error(
       `Refusing ${path}: a file Cardea did not write is already there; it was left unchanged. ` +
         'Name a new file, or remove this one first.',
@@ -128,12 +130,19 @@ export function writeHeaderFile(path: string, token: Secret): void {
 
   const line = `Authorization: Bearer ${token.reveal()}\n`;
   if (info === undefined) {
-    const fd = openPrivate(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW);
+    const fd = openNoFollow(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
     try {
-      writeSync(fd, line);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      try {
+        // On Windows the new file has its folder's access list; it is made private before the token is in it.
+        makePrivate(target, 'file', access);
+        writeSync(fd, line);
+        syncToDisk(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      rmSync(target, { force: true });
+      throw error;
     }
     return;
   }
@@ -141,8 +150,9 @@ export function writeHeaderFile(path: string, token: Secret): void {
   const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
   try {
     try {
+      makePrivate(temp, 'file', access);
       writeSync(fd, line);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -163,12 +173,23 @@ function lstatOrUndefined(path: string): Stats | undefined {
 }
 
 /**
- * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line.
- * Where the owner cannot be checked (no `process.getuid`, as on Windows) the file is not Cardea's own.
+ * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line. On
+ * Windows, owned by this user and open to no one but this user, SYSTEM and Administrators by its access
+ * list (PANT-3727); a list that cannot be read means it is not Cardea's own. Elsewhere, where the owner
+ * cannot be checked (no `process.getuid`), the file is not Cardea's own either.
  */
-function isOwnHeaderFile(path: string, info: Stats): boolean {
-  if (!info.isFile() || (info.mode & 0o777) !== 0o600) return false;
-  if (typeof process.getuid !== 'function' || info.uid !== process.getuid()) return false;
+function isOwnHeaderFile(path: string, info: Stats, access: AccessHost): boolean {
+  if (!info.isFile()) return false;
+  if (access.platform === 'win32') {
+    try {
+      if (checkAccess([path], access, { requireOwner: true })[0]?.ok !== true) return false;
+    } catch {
+      return false;
+    }
+  } else {
+    if ((info.mode & 0o777) !== 0o600) return false;
+    if (typeof process.getuid !== 'function' || info.uid !== process.getuid()) return false;
+  }
   if (info.size > 4096) return false;
   return HEADER_LINE.test(readFileSync(path, 'utf8'));
 }
@@ -238,12 +259,9 @@ export const UI_SESSIONS_FILE = 'ui-sessions.json';
 export const UI_SCOPES = ['read', 'read_sensitive', 'write'] as const;
 export type UiScope = (typeof UI_SCOPES)[number];
 
-/** How long a `ui` token lasts: 12 hours, or 30 days when the browser asked to stay signed in. */
-export const UI_SESSION_MS = 12 * 60 * 60 * 1000;
-export const UI_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+import { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS } from './ui-constants.js';
 
-/** A device label: printable, short, never a secret. */
-export const UI_DEVICE_LABEL = /^[\x20-\x7e]{1,64}$/;
+export { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS };
 
 export interface UiSession {
   id: string;
@@ -254,6 +272,8 @@ export interface UiSession {
   installed: boolean;
   /** Whether the session holds a push subscription; never the subscription itself. */
   push: boolean;
+  /** `door`: opened by the shared page for several companies (door-sessions.ts), never by a browser of its own. */
+  via: 'page' | 'door';
   createdAt: string;
   expiresAt: string;
 }
@@ -267,10 +287,13 @@ export interface UiPushSubscription {
   keys: { p256dh: string; auth: string };
 }
 
-interface UiSessionRecord extends Omit<UiSession, 'installed' | 'push'> {
+export interface UiSessionRecord extends Omit<UiSession, 'installed' | 'push' | 'via'> {
   tokenHash: string;
   installed?: boolean;
   push?: UiPushSubscription;
+  via?: 'door';
+  /** With `via: door`: the digest of the key it was opened with. */
+  doorKey?: string;
 }
 
 const UI_SESSION_ID = /^ui_[0-9a-f]{16}$/;
@@ -298,12 +321,57 @@ function storeUiSessions(home: HomePath, sessions: readonly UiSessionRecord[]): 
   writePrivateFile(home, UI_SESSIONS_FILE, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
 }
 
-function isLive(session: { expiresAt: string }, now: Date): boolean {
-  return Date.parse(session.expiresAt) > now.getTime();
+/**
+ * Which records count now: not expired, and one the shared page opened only while the key it was opened with is
+ * still the one the home keeps. Taking that key away therefore ends them all at once.
+ */
+function liveNow(home: HomePath, now: Date): (session: UiSessionRecord) => boolean {
+  let digestKept: string | undefined;
+  let read = false;
+  return (session) => {
+    if (Date.parse(session.expiresAt) <= now.getTime()) return false;
+    if (session.via !== 'door') return true;
+    if (!read) digestKept = readDoorKey(home).digest;
+    read = true;
+    return digestKept !== undefined && session.doorKey === digestKept;
+  };
 }
 
-function publicView({ tokenHash: _hash, installed, push, ...session }: UiSessionRecord): UiSession {
-  return { ...session, scopes: [...UI_SCOPES], installed: installed === true, push: push !== undefined };
+/** A record without its secrets. */
+export function uiSessionView({
+  tokenHash: _hash,
+  doorKey: _key,
+  installed,
+  push,
+  via,
+  ...session
+}: UiSessionRecord): UiSession {
+  return {
+    ...session,
+    scopes: [...UI_SCOPES],
+    installed: installed === true,
+    push: push !== undefined,
+    via: via ?? 'page',
+  };
+}
+
+/** A token as its record keeps it. */
+export function uiTokenHash(token: string): string {
+  return digest(token).toString('hex');
+}
+
+/** Changes the live records under the lock of their file: `sessions` replaces them, left out it writes nothing. */
+export function changeUiSessions<T>(
+  home: HomePath,
+  now: Date,
+  change: (live: UiSessionRecord[]) => { sessions?: UiSessionRecord[]; result: T },
+): T {
+  return withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const live = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter(liveNow(home, now));
+    const { sessions, result } = change(live);
+    if (sessions !== undefined) storeUiSessions(home, sessions);
+    return result;
+  });
 }
 
 /**
@@ -319,7 +387,7 @@ export function createUiSession(
   const token = randomBytes(32).toString('base64url');
   const record: UiSessionRecord = {
     id: `ui_${randomBytes(8).toString('hex')}`,
-    tokenHash: digest(token).toString('hex'),
+    tokenHash: uiTokenHash(token),
     scopes: [...UI_SCOPES],
     receptionists: [...input.receptionists],
     device: input.device,
@@ -328,17 +396,15 @@ export function createUiSession(
     expiresAt: new Date(now.getTime() + (input.remember ? UI_REMEMBER_MS : UI_SESSION_MS)).toISOString(),
   };
   withHomeLock(home, UI_SESSIONS_FILE, () => {
-    const kept = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter((s) => isLive(s, now));
+    const kept = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter(liveNow(home, now));
     storeUiSessions(home, [...kept, record]);
   });
-  return { token, session: publicView(record) };
+  return { token, session: uiSessionView(record) };
 }
 
 /** The signed-in browsers that have not expired, oldest first; never a token or its digest. */
 export function listUiSessions(home: HomePath, now: Date = new Date()): UiSession[] {
-  return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
-    .filter((s) => isLive(s, now))
-    .map(publicView);
+  return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter(liveNow(home, now)).map(uiSessionView);
 }
 
 /**
@@ -367,7 +433,8 @@ export function extendWholeSessions(home: HomePath, id: string, slugs: readonly 
     if (own === undefined) return;
     const before = slugs.filter((slug) => slug !== aside && own.receptionists.includes(slug));
     for (const session of sessions) {
-      const whole = before.length > 0 && before.every((slug) => session.receptionists.includes(slug));
+      const whole =
+        session.via === 'door' || (before.length > 0 && before.every((slug) => session.receptionists.includes(slug)));
       if (session === own || whole) session.receptionists = [...new Set([...session.receptionists, ...slugs])];
     }
     storeUiSessions(home, sessions);
@@ -380,11 +447,12 @@ export function extendWholeSessions(home: HomePath, id: string, slugs: readonly 
  */
 export function extendWholeInstall(home: HomePath, before: readonly string[], made: string, aside: string): void {
   const whole = before.filter((slug) => slug !== aside);
-  if (whole.length === 0) return;
   withHomeLock(home, UI_SESSIONS_FILE, () => {
     const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
     const behind = sessions.filter(
-      ({ receptionists }) => !receptionists.includes(made) && whole.every((slug) => receptionists.includes(slug)),
+      ({ receptionists, via }) =>
+        !receptionists.includes(made) &&
+        (via === 'door' || (whole.length > 0 && whole.every((slug) => receptionists.includes(slug)))),
     );
     if (behind.length === 0) return;
     for (const session of behind) session.receptionists = [...session.receptionists, made];
@@ -407,14 +475,19 @@ export function completeUiSession(home: HomePath, id: string, slugs: readonly st
 /**
  * Removes the record `id`, and with it its push subscription, in one write; true when there was a
  * live one. Expired records are dropped in the same write. A running service refuses its token on
- * the next request.
+ * the next request. A device of the shared page stays out from then on: opening a session for it again is refused.
  */
 export function revokeUiSession(home: HomePath, id: string, now: Date = new Date()): boolean {
   return withHomeLock(home, UI_SESSIONS_FILE, () => {
     const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
-    const live = sessions.filter((s) => isLive(s, now));
+    const live = sessions.filter(liveNow(home, now));
     const kept = live.filter((s) => s.id !== id);
     if (kept.length === sessions.length) return false;
+    if (live.some((s) => s.id === id && s.via === 'door')) {
+      const door = readDoorKey(home);
+      const removed = [...door.removed, { device: id.replace(/^ui_/, 'dev_'), at: now.toISOString() }];
+      writeDoorKey(home, { ...door, removed }, now);
+    }
     storeUiSessions(home, kept);
     return kept.length < live.length;
   });
@@ -432,7 +505,7 @@ export function setUiSessionPush(
 ): boolean {
   return withHomeLock(home, UI_SESSIONS_FILE, () => {
     const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
-    const kept = sessions.filter((s) => isLive(s, now));
+    const kept = sessions.filter(liveNow(home, now));
     const session = kept.find((s) => s.id === id);
     if (session === undefined) {
       if (kept.length < sessions.length) storeUiSessions(home, kept);
@@ -451,7 +524,8 @@ export function uiPushSubscriptions(
   now: Date = new Date(),
 ): Array<{ id: string; receptionists: readonly string[]; subscription: UiPushSubscription }> {
   return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
-    .filter((s) => isLive(s, now) && s.push !== undefined)
+    .filter(liveNow(home, now))
+    .filter((s) => s.push !== undefined)
     .map((s) => ({ id: s.id, receptionists: [...s.receptionists], subscription: s.push as UiPushSubscription }));
 }
 
@@ -483,9 +557,10 @@ export function createUiSessionReader(
     let found: UiSessionRecord | undefined;
     for (const session of sessions) {
       const stored = Buffer.from(session.tokenHash, 'hex');
-      if (stored.length === wanted.length && timingSafeEqual(stored, wanted) && isLive(session, now)) found = session;
+      if (stored.length === wanted.length && timingSafeEqual(stored, wanted)) found = session;
     }
-    return found === undefined ? undefined : publicView(found);
+    if (found !== undefined && !liveNow(home, now)(found)) found = undefined;
+    return found === undefined ? undefined : uiSessionView(found);
   };
 }
 
@@ -546,7 +621,7 @@ function writeSecretValue(home: HomePath, key: string, token: string): void {
   try {
     try {
       writeSync(fd, `${text}\n`);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }
@@ -571,7 +646,7 @@ function removeSecretValue(home: HomePath, key: string): boolean {
   try {
     try {
       if (text !== '') writeSync(fd, text);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }

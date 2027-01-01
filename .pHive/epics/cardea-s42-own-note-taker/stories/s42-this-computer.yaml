@@ -1,0 +1,17 @@
+id: s42-this-computer
+epic: cardea-s42-own-note-taker
+title: "Ask on this computer when a meeting begins"
+status: pending
+ticket: PANT-4257
+complexity: medium
+methodology: bdd
+depends_on: ["s42-nothing-lost"]
+description: "A question when a Zoom or Teams meeting of the operator begins. Only after the operator said they need it."
+acceptance_criteria:
+- "Given an accepted meeting with a Zoom or Teams link begins, then the page and a push ask whether to take notes."
+- "Given yes, then the notice to the others is confirmed first, as in local capture."
+- "Given no answer, then nothing is heard."
+- "Given Cardea runs on a machine without a desktop, then it does not ask and says why on the settings page."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

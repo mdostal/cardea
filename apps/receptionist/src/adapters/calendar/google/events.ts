@@ -4,7 +4,7 @@
 // calendar, so changing the adapter keeps the meetings. Conference details become the contract's
 // `conference` entries, unjudged: the invitation parser decides which hosts and numbers are used.
 import { z } from 'zod';
-import type { CalendarConferenceEntry, CalendarEvent } from '../../../contracts/calendar.js';
+import type { CalendarAnswer, CalendarConferenceEntry, CalendarEvent } from '../../../contracts/calendar.js';
 import { DIGIT_TEMPLATES } from '../../../meetings/invite/dial-in.js';
 import { type InvitePlatform, recogniseLink } from '../../../meetings/invite/links.js';
 
@@ -43,6 +43,9 @@ const GoogleEventSchema = z.object({
   originalStartTime: TimeSchema.optional(),
   // An organiser or a guest without an address is nobody who can be recognised.
   organizer: z.looseObject({}).optional(),
+  creator: z.looseObject({}).optional(),
+  visibility: z.string().optional(),
+  eventType: z.string().optional(),
   attendees: z.array(z.unknown()).default([]),
   hangoutLink: z.string().min(1).optional(),
   conferenceData: z.object({ entryPoints: z.array(z.unknown()).default([]) }).optional(),
@@ -100,11 +103,54 @@ function bookedOf(id: string | undefined, given: unknown): CalendarEvent['booked
   return { receptionist: data[CARDEA_RECEPTIONIST_PROPERTY], event: id, ...(booking === undefined ? {} : { booking }) };
 }
 
+const ANSWERS: Readonly<Record<string, CalendarAnswer>> = {
+  accepted: 'accepted',
+  tentative: 'tentative',
+  declined: 'declined',
+  needsAction: 'unanswered',
+};
+/** The provider leaves the mark out for an event that has the calendar's usual one. */
+const PRIVACY: Readonly<Record<string, boolean>> = {
+  default: false,
+  public: false,
+  private: true,
+  confidential: true,
+};
+
+/** Whose answer is looked for: the calendar's own person, or `account` where a calendar is not a person's. */
+export type AnswerOf = 'calendar' | { account: string | undefined };
+
+/**
+ * What the operator said to the event, or undefined when the provider does not say (PANT-4248).
+ *
+ * On a calendar that is no person's own, the provider names the calendar itself as the organiser, whoever of its
+ * writers made the event. There only an event the account made, or accepted, counts. An event the provider made by
+ * itself, such as one read out of an email, is nobody's answer.
+ */
+function answerOf(event: z.infer<typeof GoogleEventSchema>, of: AnswerOf): CalendarAnswer | undefined {
+  if (event.eventType !== undefined && event.eventType !== 'default') return undefined;
+  const isAccount = (person: unknown): boolean =>
+    of !== 'calendar' &&
+    of.account !== undefined &&
+    PersonSchema.safeParse(person).data?.email.toLowerCase() === of.account.toLowerCase();
+  const own = (person: unknown): boolean =>
+    of === 'calendar' ? (person as { self?: unknown } | undefined)?.self === true : isAccount(person);
+  const said = (event.attendees.find(own) as { responseStatus?: unknown } | undefined)?.responseStatus;
+  const answer = typeof said === 'string' && Object.hasOwn(ANSWERS, said) ? ANSWERS[said] : undefined;
+  if (answer === 'declined') return answer;
+  if (event.organizer?.self === true && (of === 'calendar' || isAccount(event.creator))) return 'organised';
+  return answer;
+}
+
+/** Whether an event is one of a series: the provider names the time it was first meant for. */
+export const isOfSeries = (given: unknown): boolean =>
+  GoogleEventSchema.safeParse(given).data?.originalStartTime !== undefined;
+
 /**
  * One event of the provider. `undefined` for an event of whole days, which no meeting is, and
  * `'skipped'` for one that cannot be read.
  */
-export function eventOf(given: unknown): CalendarEvent | 'skipped' | undefined {
+export function eventOf(given: unknown, of: AnswerOf = 'calendar'): CalendarEvent | 'skipped' | undefined {
   const parsed = GoogleEventSchema.safeParse(given);
   if (!parsed.success) return 'skipped';
   const event = parsed.data;
@@ -112,6 +158,8 @@ export function eventOf(given: unknown): CalendarEvent | 'skipped' | undefined {
   if (start.dateTime === undefined || end.dateTime === undefined) return undefined;
   const conference = conferenceOf(event.conferenceData?.entryPoints ?? [], event.hangoutLink);
   const [organiser] = address(event.organizer);
+  const answer = answerOf(event, of);
+  const hidden = event.visibility ?? 'default';
   const booked = bookedOf(event.id, event.extendedProperties?.private);
   return {
     uid: event.iCalUID,
@@ -121,9 +169,14 @@ export function eventOf(given: unknown): CalendarEvent | 'skipped' | undefined {
     status: event.status,
     sequence: event.sequence,
     ...(organiser === undefined ? {} : { organiser }),
-    attendees: event.attendees.flatMap(address),
+    attendees: event.attendees.flatMap((person) => {
+      const declined = (person as { responseStatus?: unknown } | null)?.responseStatus === 'declined';
+      return address(person).map((one) => (declined ? { ...one, declined } : one));
+    }),
     text: { summary: event.summary, description: event.description, location: event.location },
     ...(conference.length === 0 ? {} : { conference }),
+    ...(answer === undefined ? {} : { answer }),
+    ...(Object.hasOwn(PRIVACY, hidden) ? { private: PRIVACY[hidden] as boolean } : {}),
     ...(booked === undefined ? {} : { booked }),
   };
 }

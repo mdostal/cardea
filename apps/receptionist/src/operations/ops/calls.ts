@@ -2,7 +2,9 @@
 // `read`: outcome, ids and counters are not caller text. The transcript and summary are caller
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
+
 import { z } from 'zod';
+import { leftOutLine } from '../../calls/long-notes.js';
 import { MISSED_KINDS } from '../../calls/missed.js';
 import type { CallNotes } from '../../calls/notes.js';
 import { CALL_PATHS, callPathOf, VOUCHERS, vouchedByOf } from '../../calls/records.js';
@@ -10,11 +12,12 @@ import { NUMBER_CHECKS } from '../../contracts/channel.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
+import { MEETING_SERVICES } from '../../settings/schema.js';
 import { OperationError } from '../registry.js';
 import { type CallRecordsAccess, maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { itemFields, itemOf } from './calls-items.js';
 import { slugField } from './fields.js';
-import { callerText, limitField, listedText, recordIdField, summaryText } from './records.js';
+import { callerText, limitField, listedText, numberText, recordIdField, summaryText } from './records.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -29,7 +32,7 @@ const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ended'), why: z.string() }),
 ]);
 
-const callFields = {
+export const callFields = {
   id: z.string(),
   started_at: z.string(),
   ended_at: z.string(),
@@ -41,6 +44,8 @@ const callFields = {
   recording_state: z.enum(['on', 'off', 'stopped']),
   /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
   recording_mode: z.enum(['audio', 'transcript_only']).nullable(),
+  /** True when the sound of a phone call can be played now; false once it was deleted. */
+  has_audio: z.boolean(),
   /** How the conversation came in; null for a typed one. */
   path: z.enum(CALL_PATHS).nullable(),
   /** The meeting it was held in, for `meetings.show`, and why the receptionist left it. */
@@ -62,9 +67,30 @@ const callFields = {
    * lists a call Cardea never saw). Null for every other call.
    */
   missed: z.enum(MISSED_KINDS).nullable(),
+  /** True when a phone caller hid their number (PANT-3747); null off the phone or for an older call. */
+  number_withheld: z.boolean().nullable(),
+  /** The line that was dialled, as `numbers.list` names it by `id`; null off the phone or for an older call. */
+  line_id: z.string().nullable(),
 };
 
-function base(call: StoredCall) {
+/** What needs `read_sensitive` of a call in a list: who it was, from which number, and what about. */
+export const callerFields = {
+  caller_name: callerText(),
+  listed_as: listedText(),
+  caller_number: numberText(),
+  about: summaryText().nullable(),
+};
+
+export function callerView(call: StoredCall, sensitive: boolean) {
+  return {
+    caller_name: sensitive ? (call.callerName ?? null) : null,
+    listed_as: sensitive ? (call.listedName ?? null) : null,
+    caller_number: sensitive ? (call.callerNumber ?? null) : null,
+    about: sensitive ? aboutOf(call) : null,
+  };
+}
+
+export function callView(call: StoredCall) {
   return {
     id: call.id,
     started_at: call.startedAt,
@@ -76,12 +102,15 @@ function base(call: StoredCall) {
     message_id: call.messageId,
     recording_state: call.recordingState,
     recording_mode: call.recordingMode,
+    has_audio: call.audioRecordingId !== null,
     path: callPathOf(call),
     meeting_id: call.meetingId,
     leave_reason: call.leaveReason,
     vouched_by: vouchedByOf(call),
     number_check: call.numberCheck ?? null,
     missed: call.missed ?? null,
+    number_withheld: call.numberWithheld ?? null,
+    line_id: call.lineId ?? null,
   };
 }
 
@@ -91,10 +120,8 @@ const listOutput = z.strictObject({
   calls: z.array(
     z.strictObject({
       ...callFields,
-      /** Who it was and what about, both null without `read_sensitive` (PANT-3425). */
-      caller_name: callerText(),
-      listed_as: listedText(),
-      about: summaryText().nullable(),
+      /** Who it was and what about, null without `read_sensitive` (PANT-3425). */
+      ...callerFields,
     }),
   ),
 });
@@ -123,22 +150,25 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
+  // Five hundred rows with who called and what about are more than the usual cap.
+  outputByteCap: 1024 * 1024,
   async handler(ctx, { slug, limit, include_first_phone }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const sensitive = maySeeSensitive(ctx);
     return {
       ...(include_first_phone ? { first_phone_id: await records.firstPhoneId() } : {}),
       calls: (await records.listCalls({ limit })).map((call) => ({
-        ...base(call),
-        caller_name: sensitive ? (call.callerName ?? null) : null,
-        listed_as: sensitive ? (call.listedName ?? null) : null,
-        about: sensitive ? aboutOf(call) : null,
+        ...callView(call),
+        ...callerView(call, sensitive),
       })),
     };
   },
 };
 
 const showInput = z.strictObject({ slug: slugField, id: recordIdField });
+/** The services a line of a call may be from. */
+const LINE_SOURCES = [...MEETING_SERVICES, 'unknown'] as const;
+
 const showOutput = z.strictObject({
   call: z.strictObject({
     ...callFields,
@@ -151,6 +181,20 @@ const showOutput = z.strictObject({
     more_audio_recording_ids: z.array(z.string()),
     /** How far into the call the first recording begins, in ms: a line plays at its offset less this. Null without audio. */
     audio_lead_ms: z.number().int().nonnegative().nullable(),
+    /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+    audio_end_ms: z.number().int().nonnegative().nullable(),
+    /**
+     * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
+     * dropped, or the service stopped; or it was there and heard nobody (`not_heard`, PANT-4301). `to_ms` is null when
+     * that lasted to the end. Empty for any other call.
+     */
+    gaps: z.array(
+      z.strictObject({
+        from_ms: z.number().int().nonnegative(),
+        to_ms: z.number().int().nonnegative().nullable(),
+        why: z.enum(['connection', 'restart', 'not_heard']),
+      }),
+    ),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -158,6 +202,8 @@ const showOutput = z.strictObject({
     caller_name: callerText(),
     /** The name the calling number is listed under at the phone company (PANT-3641): never proof of who called. */
     listed_as: listedText(),
+    /** The number that called (PANT-3747, D157), as the phone company sent it. */
+    caller_number: numberText(),
     summary: summaryText().nullable(),
     transcript: z
       .array(
@@ -169,6 +215,8 @@ const showOutput = z.strictObject({
           speaker: untrusted(z.string().nullable(), { source: 'party' }).optional(),
           /** Milliseconds from the start of the call to when the line was said; null for a call stored before this was kept. */
           at_ms: z.number().int().nonnegative().nullable(),
+          /** The meeting service whose own transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+          source: z.enum(LINE_SOURCES).optional(),
         }),
       )
       .nullable(),
@@ -215,18 +263,24 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
-  async handler(ctx, { slug, id }) {
+  async handler(ctx, { slug, id: asked }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
-    const found = await records.getCall(id);
+    const found = await records.getCall(asked);
     if (found === undefined) {
       throw new OperationError(`There is no such call for receptionist ${slug}; run cardea calls list ${slug}.`);
     }
     const { call, turns } = found;
+    // The session of a meeting's later part leads to the one call of that meeting (PANT-4247).
+    const { id } = call;
+    const gaps = (await records.gaps?.(id)) ?? [];
+    const service = (await records.linesFrom?.(id))?.platform ?? 'unknown';
     const sensitive = maySeeSensitive(ctx);
     const shown = sensitive && call.recordingState !== 'off';
     // The guest's reaction to a finding is the next thing a guest said after it was mentioned.
     const replyAfter = (at: number | undefined): string | null =>
-      !shown || at === undefined ? null : (turns.find((t) => t.idx > at && t.role === 'party')?.text ?? null);
+      !shown || at === undefined
+        ? null
+        : (turns.find((t) => t.idx > at && t.role === 'party' && t.source === undefined)?.text ?? null);
     const research = ((await records.research?.(id)) ?? []).map(({ claim, source, saidAt }) => ({
       claim,
       source,
@@ -235,19 +289,28 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
     }));
     return {
       call: {
-        ...base(call),
+        ...callView(call),
         rules_hash: call.rulesHash,
         counters: call.counters,
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
         audio_recording_id: sensitive ? call.audioRecordingId : null,
         more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
         audio_lead_ms: sensitive ? (call.audioLeadMs ?? null) : null,
+        audio_end_ms: sensitive ? (call.audioEndMs ?? null) : null,
+        gaps: gaps.map(({ fromMs, toMs, why }) => ({ from_ms: fromMs, to_ms: toMs, why })),
         memory: call.memory,
         sensitive_withheld: !sensitive,
         caller_name: sensitive ? (call.callerName ?? null) : null,
         listed_as: sensitive ? (call.listedName ?? null) : null,
+        caller_number: sensitive ? (call.callerNumber ?? null) : null,
         summary: sensitive ? call.summary : null,
-        transcript: shown ? turns.map(({ atMs, ...t }) => ({ ...t, at_ms: atMs ?? null })) : null,
+        transcript: shown
+          ? turns.map(({ atMs, source, ...t }) => ({
+              ...t,
+              at_ms: atMs ?? null,
+              ...(source === undefined ? {} : { source: service }),
+            }))
+          : null,
         ...(shown && ctx.receptionists === undefined && call.meetingId
           ? { companion: (await records.companion?.(id)) ?? [] }
           : {}),
@@ -336,6 +399,8 @@ const notesOutput = z.strictObject({
    * its done mark; `calls.items.tick` ticks one. PANT-3400: the words of every request and complaint.
    */
   actions: z.array(z.strictObject(itemFields)).optional(),
+  /** What was left out of the notes (PANT-4251), as one fixed sentence with counts; absent when nothing was. */
+  left_out: z.string().optional(),
   /**
    * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
    * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
@@ -403,6 +468,7 @@ export const callsNotesOperation: Operation<typeof notesInput, typeof notesOutpu
       state: 'written',
       topics: notes.topics.map((t) => ({ title: t.title, points: t.points.map((text) => ({ text })) })),
       summary: notes.summary ?? null,
+      ...(leftOutLine(notes.leftOut) === undefined ? {} : { left_out: leftOutLine(notes.leftOut) }),
       decisions: (notes.decisions ?? []).map((d) => ({ text: d.text, words: d.words, said_by: d.saidBy ?? null })),
       // The rows, which hold the ticks and Circleback's items; the stored value only where rows are not kept.
       actions: records.actionItems

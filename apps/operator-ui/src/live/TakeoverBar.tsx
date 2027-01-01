@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type CallOptions, OperationError } from '../api/client';
 import type { LiveCallRef, LiveCallSummary } from '../api/operations';
-import type { BrowserSession } from '../api/session';
+import { type BrowserSession, idInCompany } from '../api/session';
+import { useTalking } from '../app/holding';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { PauseIcon } from '../components/icons';
@@ -101,6 +102,7 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   const ref: LiveCallRef = { slug, session_id: view.session.id };
   const row = useLiveRow(ref, view.takeover);
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
   const pressed = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sheet, setSheet] = useState<(Sheet & { text: string }) | null>(null);
@@ -109,9 +111,11 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   const box = useRef<HTMLTextAreaElement>(null);
 
   const taken = view.takeover === 'operator';
-  const own = (session as Partial<BrowserSession>).id?.() || null;
+  const signedIn = (session as Partial<BrowserSession>).id?.() || null;
+  const own = signedIn && idInCompany(signedIn);
   // A session with no id of its own (the development proxy) cannot tell; it shows its own words.
   const mine = taken && (own === null || view.holder === own);
+  useTalking(mine);
   const leaving = view.leaving ?? (view.forward?.state === 'attempting' ? 'forward' : null);
   // The warning before the call-length limit (PANT-3304), counted down while somebody holds the call.
   const endsAt = taken && leaving === null ? view.lengthEndsAt : null;
@@ -122,13 +126,16 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   // A panel that joined after `session.started` was dropped has the controls from the live list.
   const controls = view.session.startedAt === null && row ? row.controls : view.session.controls;
   const can = (control: string) => controls.includes(control);
-  const label = forwardLabel(row?.forward_target?.label);
+  // Two or three phones are set up: the person picks one; the first is the one tried by itself (PANT-3738).
+  const phones = row?.forward_targets ?? [];
+  const to = phones.find(({ id }) => id === chosen) ?? row?.forward_target ?? null;
+  const label = forwardLabel(to?.label);
   const noForward = can('forward_now')
     ? row && row.forward_target === null
       ? 'no forward target is set up'
       : null
     : view.session.mode === 'message_only'
-      ? 'a put-through already failed on this call, so it can only take a message'
+      ? 'nobody took this call before, so it is not put through again'
       : NOT_AVAILABLE;
   const reasons = [
     !taken && !can('take') ? `Take over: ${NOT_AVAILABLE}.` : null,
@@ -178,7 +185,7 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
     setBusy(false);
   };
 
-  const target = row?.forward_target ? { target_id: row.forward_target.id } : {};
+  const target = to ? { target_id: to.id } : {};
   const take = () => press((options) => client.call('calls.live.take', ref, options), 'take');
   const release = () => press((options) => client.call('calls.live.release', ref, options));
   const forward = () =>
@@ -259,6 +266,18 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
           <Button data-control="release" aria-disabled={busy} onClick={release}>
             Release
           </Button>
+        ) : null}
+        {phones.length > 1 && noForward === null ? (
+          <label className="takeover-to">
+            <span className="visually-hidden">Put through to</span>
+            <select className="field" value={to?.id ?? ''} onChange={(event) => setChosen(event.target.value)}>
+              {phones.map((phone) => (
+                <option key={phone.id} value={phone.id}>
+                  {forwardLabel(phone.label)}
+                </option>
+              ))}
+            </select>
+          </label>
         ) : null}
         <Button
           data-control="forward"

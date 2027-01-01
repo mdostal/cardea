@@ -23,9 +23,9 @@ const MOST_AT_ONCE = 16;
 
 /**
  * What the grant is for: a Gmail connection, the read calendar, the booking calendar, or the install's one Google
- * sign-in that reads and books for every receptionist chosen (google-route.ts).
+ * sign-in that reads and books for every receptionist chosen (google-route.ts), or one right more on its meetings.
  */
-export type ConsentKind = 'gmail' | 'calendar' | 'booking' | 'google';
+export type ConsentKind = 'gmail' | 'calendar' | 'booking' | 'google' | 'meet';
 
 export interface StartedConsent {
   kind: ConsentKind;
@@ -108,6 +108,10 @@ export function createConsents(now: () => number = () => Date.now()): Consents {
     },
   };
 }
+
+/** Said before the button, and as the refusal: Google cannot send a person back to the page for all companies (D250). */
+export const GOOGLE_ELSEWHERE =
+  "Google is connected on this company's own page, not on the page for all companies. Open this company at its own address, on the computer Cardea runs on or on a device signed in there, and do it there.";
 
 /** True when Google accepts `host` as a loopback redirect without the person registering it. */
 export function isLoopbackRedirect(host: string): boolean {

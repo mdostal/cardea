@@ -6,8 +6,10 @@
 // secret ever enters a `BookingError`'s message. A busy time (`BookingBusyError`, S21-03) carries what blocks
 // it beside the fixed message: event titles of the booking calendar and the provider's refusal text, which
 // go to the operator only, marked untrusted, and never to a caller.
+
 import { z } from 'zod';
 import type { CalendarListResult, CalendarWindow } from './calendar.js';
+import type { SendPermit } from './outgoing.js';
 
 /** One bookable event type offered by a provider. `title` is untrusted data from outside. */
 export const BookingEventTypeSchema = z.strictObject({
@@ -259,16 +261,20 @@ export interface BookingAdapter {
   /** Lists free slots in the given UTC window for an event type. */
   slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]>;
   /** Books one slot for an attendee. Throws `BookingError('slot_taken')` if the slot is gone. */
-  book(request: BookingRequest, signal: AbortSignal): Promise<BookedAppointment>;
+  /**
+   * `book`, `cancel` and `reschedule` make the provider write to the person: each spends its permit (`handOver`,
+   * `calendarText`) before the provider is asked. The gate never withholds one.
+   */
+  book(request: BookingRequest, signal: AbortSignal, permit: SendPermit): Promise<BookedAppointment>;
   /** Mints a single-use, expiring booking link for an event type. */
   link(request: BookingLinkRequest, signal: AbortSignal): Promise<BookingLink>;
   /** Cancels a booking made by Cardea; providers that can tell attendees do (Google: `sendUpdates=all`). */
-  cancel(bookingId: string, signal: AbortSignal): Promise<void>;
+  cancel(bookingId: string, signal: AbortSignal, permit: SendPermit): Promise<void>;
   /**
    * Moves a booking made by Cardea to another time and tells the attendees. Absent when the provider has
    * no way to do that (Calendly): the caller then cancels and sends a new one-use link instead.
    */
-  reschedule?(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment>;
+  reschedule?(request: BookingRescheduleRequest, signal: AbortSignal, permit: SendPermit): Promise<BookedAppointment>;
   /**
    * Reads the calendar this adapter books on, the whole window, as a calendar reader does (PANT-3220): the
    * meetings sync reads what was booked through it and never reaches into the adapter's own access. Each

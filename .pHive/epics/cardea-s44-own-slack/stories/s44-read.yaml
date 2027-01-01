@@ -1,0 +1,21 @@
+id: s44-read
+epic: cardea-s44-own-slack
+title: "Read new messages of the chosen conversations"
+status: pending
+ticket: PANT-4285
+complexity: high
+methodology: bdd
+depends_on: ["s44-walls"]
+description: "Direct messages and the channels the operator ticks; nothing older than the connection."
+acceptance_criteria:
+- "Given a direct message or a mention of the operator in a ticked channel, then it arrives in Conversations."
+- "Given a channel that was not ticked, then nothing of it is kept, logged or given to a model; Slack may still deliver it, and the page says so."
+- "Given a thread, a group message or a private channel, then it follows the same choice as its channel or conversation."
+- "Given Cardea's own notes to the operator, from this or another assistant's bot, then they are left out."
+- "Given a channel shared with another company, then it is marked and needs its own tick."
+- "Given the operator's own message, then it is known as theirs and gets no draft."
+- "Given Cardea was off, then what came meanwhile is read once, up to a limit, and a gap is shown."
+- "Given a message was deleted or changed in Slack, then Cardea follows."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

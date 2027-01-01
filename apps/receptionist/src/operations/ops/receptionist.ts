@@ -1,13 +1,21 @@
 import type { Answers } from '@cardea/conversation';
 import { z } from 'zod';
-import { operatorNameField, type ShownName } from '../../assistants/names.js';
-import { readAssistantsIfAny, readShownNames, writeOperatorName } from '../../assistants/store.js';
+import { ROLE_AUDIENCES } from '../../assistants/model.js';
+import { operatorNameField } from '../../assistants/names.js';
+import {
+  type ReceptionistCard,
+  readAssistantsIfAny,
+  readReceptionistCards,
+  readShownNames,
+  writeOperatorName,
+} from '../../assistants/store.js';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { untrusted } from '../../control/untrusted.js';
 import type { HomePath } from '../../home/resolve.js';
 import { extendUiSession } from '../../home/token.js';
 import { SETUP_STOPPED } from '../../wizard/runner.js';
 import { contextAsksAreEmpty } from '../../wizard/steps/context-asks.js';
+import { recordingWordsAreOwn } from '../../wizard/steps/recording.js';
 import {
   assistantsOf,
   normalizeRoleAnswers,
@@ -58,6 +66,7 @@ function addDetails(answers: Answers): string[] {
       ['sound', said('persona.sound')],
       ['what it may offer', given('persona.offers')],
       ['greeting', given('screening.greeting')],
+      ['own sentence for recorded calls', given('recording.own_sentence')],
       ['passes calls to', said('forward.number')],
       ...Object.keys(answers)
         .filter((key) => key.startsWith('context_asks.') && typeof answers[key] === 'string')
@@ -107,7 +116,8 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // And so does an assistant's manner in someone's own words (PANT-3395); the ready-made ones are our own text.
   approvalRequiredWhen: async (answers, check) => {
     const given = plainSetup.answers(answers);
-    if (!soundIsDefault(given) || !contextAsksAreEmpty(given)) return true;
+    // So does an own sentence for recorded calls (PANT-4294); the ready-made wordings are our own text.
+    if (!soundIsDefault(given) || !contextAsksAreEmpty(given) || recordingWordsAreOwn(given)) return true;
     const roles = normalizeRoleAnswers(given);
     // Answers the plan refuses anyway: the setup says why, and nothing is created.
     if (!roles.ok) return false;
@@ -116,7 +126,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   // The roles and assistants in words: what a person approves is on the approval itself (PANT-3395).
   approvalSummary: (answers, check) => addSummary(answers, check?.home),
   approvalRequiredWhenLabel:
-    'persona.sound other than casual, persona.offers given, any context_asks line given, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
+    'persona.sound other than casual, persona.offers given, any context_asks line given, an own sentence for recorded calls, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
   precheck: async (check, answers) =>
     check.services.receptionistProblem?.(check.home, {
       answers: plainSetup.answers(answers),
@@ -175,6 +185,16 @@ const listOutput = z.strictObject({
       /** True when the operator gave the name; false for the usual one. */
       named: z.boolean(),
       state: receptionistStateField,
+      /** The role template it works as (`roles.templates`), worked out when none is stored; null for the setup helper. */
+      job: z.string().nullable(),
+      /** `outside` talks with guests; `inside` works for the team only. Null when it could not be read. */
+      audience: z.enum(ROLE_AUDIENCES).nullable(),
+      /** Who answers by default (PANT-3747); `picture` when its face has a still picture to draw. */
+      assistant: z
+        .strictObject({ id: z.string(), name: untrusted(z.string(), { source: 'operator' }), picture: z.boolean() })
+        .nullable(),
+      /** The phone lines it answers now, as `numbers.list` names them by `id`. */
+      line_ids: z.array(z.string()),
     }),
   ),
 });
@@ -183,7 +203,7 @@ const listOutput = z.strictObject({
 export const receptionistListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'receptionist.list',
   description:
-    'List the receptionists of the instance with their slug, brand, the name the operator calls each by, and state.',
+    'List the receptionists of the instance with their slug, brand, the name the operator calls each by, state, job, audience, who answers and whether they have a still picture, and the ids of their phone lines.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -191,15 +211,26 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   mutates: false,
   async handler(ctx) {
     const rows = (await ctx.services.listReceptionists(ctx.home)).filter((row) => mayReach(ctx, row.slug));
-    // Names that cannot be read leave each on its short name rather than taking the list away.
-    const names = await readShownNames(
+    // What cannot be read leaves each on its short name rather than taking the list away.
+    const cards = await readReceptionistCards(
       ctx.home,
       rows.map((row) => row.slug),
-    ).catch(() => new Map<string, ShownName>());
+    ).catch(() => new Map<string, ReceptionistCard>());
     return {
       receptionists: rows.map(({ slug, brand, state }) => {
-        const { name, named } = names.get(slug) ?? { name: slug, named: false };
-        return { slug, brand, name, named, state };
+        const card = cards.get(slug);
+        const assistant = card?.assistant ?? null;
+        return {
+          slug,
+          brand,
+          name: card?.name ?? slug,
+          named: card?.named ?? false,
+          state,
+          job: card?.job ?? null,
+          audience: card?.audience ?? null,
+          assistant: assistant && { id: assistant.slug, name: assistant.name, picture: assistant.picture },
+          line_ids: card?.lines ?? [],
+        };
       }),
     };
   },

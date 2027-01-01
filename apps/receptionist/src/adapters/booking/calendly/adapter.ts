@@ -12,6 +12,7 @@
 // and sends a new one-use link instead (PANT-2718). Guests go in `event_guests`; a title cannot be set.
 //
 // No provider error text, URL or secret ever enters `BookingError`.
+
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
@@ -28,6 +29,8 @@ import {
   type BookingWindow,
   providerReasonOf,
 } from '../../../contracts/booking.js';
+import type { SendPermit } from '../../../contracts/outgoing.js';
+import { calendarText, handOver } from '../../../outgoing/permit.js';
 import {
   BOOKING_CALENDLY_DEFAULT_BASE_URL,
   BOOKING_CALENDLY_FREE_DAILY_LIMIT,
@@ -39,6 +42,7 @@ import {
   type CalendlyRawEventType,
   CalendlyRawEventTypeSchema,
   type EventTypeSetupCheck,
+  slugOf,
   validateCalendlyEventType,
 } from './setup.js';
 
@@ -223,7 +227,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
       const raw = await fetchRawEventTypes(signal);
       return raw.map((item) => ({
         id: item.uri,
-        slug: item.slug,
+        slug: slugOf(item),
         title: item.name,
         lengthMinutes: item.duration,
         requiresEmail: true,
@@ -287,7 +291,8 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
       return out;
     },
 
-    async book(request: BookingRequest, signal: AbortSignal): Promise<BookedAppointment> {
+    async book(request: BookingRequest, signal: AbortSignal, permit: SendPermit): Promise<BookedAppointment> {
+      await handOver(permit, { thread: '', text: calendarText('book', request) });
       const email = request.attendee.email?.trim();
       if (!email) {
         throw new BookingError('invalid_request');
@@ -362,7 +367,8 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
       };
     },
 
-    async cancel(bookingId: string, signal: AbortSignal): Promise<void> {
+    async cancel(bookingId: string, signal: AbortSignal, permit: SendPermit): Promise<void> {
+      await handOver(permit, { thread: '', text: calendarText('cancel', bookingId) });
       const uuid = extractUuid(bookingId);
       const url = new URL(`${baseUrl}/scheduled_events/${encodeURIComponent(uuid)}/cancellation`);
       const { status } = await requestJson('POST', url, signal, {

@@ -35,6 +35,7 @@ import {
   type MeetBrowserJoiner,
   ONLY_MEETINGS,
 } from './joiner.js';
+import type { MeetFaceNews } from './meet-page.js';
 import {
   type BotVoiceConfig,
   DEFAULT_BOT_URL,
@@ -60,6 +61,8 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
+  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  onFace?: (scope: Scope, news: MeetFaceNews) => void;
   onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
@@ -330,6 +333,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             ...(opts.subscribeCharacterState === undefined
               ? {}
               : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+            ...(opts.onFace === undefined ? {} : { onFace: (news: MeetFaceNews) => opts.onFace?.(scope, news) }),
             ...(opts.cameraCopy === undefined ? {} : { openCameraCopy: () => opts.cameraCopy?.(scope) }),
             ...(opts.voiceCopy === undefined ? {} : { openVoiceCopy: () => opts.voiceCopy?.(scope) }),
           },
@@ -361,6 +365,12 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
           ].join('\n'),
+        // Google Meet opens in Cardea's own Chrome; Zoom and Teams only while the separate bot runs (PANT-3879).
+        async reaches(platform) {
+          if (platform === 'google_meet') return true;
+          if (platform !== 'zoom' && platform !== 'teams') return false;
+          return (await checkBot(botUrl, 'reachable')).ok;
+        },
         async check(depth) {
           if (account && mode === 'attach' && choice !== 'desktop' && depth !== 'reachable') return { ok: true };
           const ready = scope.dir && profileReady(scope.dir);

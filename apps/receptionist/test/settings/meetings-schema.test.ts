@@ -12,6 +12,7 @@ import {
   meetingsOf,
   parseSettingsDocument,
   type SettingsDocument,
+  WITH_OPERATOR_DEFAULT,
 } from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
@@ -40,7 +41,7 @@ describe('J3.129 settings: the meetings block', () => {
     const stored = JSON.parse(JSON.stringify(defaultSettings())) as SettingsDocument;
     expect(stored).not.toHaveProperty('meetings');
     expect(parseSettingsDocument(stored)).toEqual(stored);
-    expect(meetingsOf(parseSettingsDocument(stored))).toMatchObject({ auto_join: 'anyone', keep_days: 30 });
+    expect(meetingsOf(parseSettingsDocument(stored))).toMatchObject({ auto_join: 'anyone', keep_days: null });
     expect(meetingsOf(stored).trusted_organisers).toEqual([]);
 
     const parse = (meetings: unknown) => parseSettingsDocument({ ...stored, meetings }).meetings;
@@ -115,7 +116,9 @@ describe('J3.129 settings: the meetings block', () => {
       for (const value of [min - 1, max + 1]) {
         const set = await h.run(['settings', 'set', 'studio', '--', `meetings.${key}`, String(value)], { confirm });
         expect(set.code).toBe(1);
-        expect(set.err).toBe(`error: meetings.${key} must be a whole number from ${min} to ${max}\n`);
+        expect(set.err).toBe(
+          `error: meetings.${key} must be a whole number from ${min} to ${max}${key === 'keep_days' ? ', or keep' : ''}\n`,
+        );
       }
       for (const value of [max, min]) {
         const set = await h.run(['settings', 'set', 'studio', `meetings.${key}`, String(value)], { confirm });
@@ -129,9 +132,11 @@ describe('J3.129 settings: the meetings block', () => {
     const h = await settingsHome();
     const refused = await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3']);
     expect(refused.code).toBe(1);
-    expect((await h.stored('studio')).document).not.toHaveProperty('meetings');
+    expect((await h.stored('studio')).document).not.toHaveProperty('meetings.keep_days');
     expect((await h.run(['settings', 'set', 'studio', 'meetings.keep_days', '3', '--yes'])).code).toBe(0);
     expect((await h.stored('studio')).document).toMatchObject({ meetings: { keep_days: 3 } });
+    // A period that was stored before the default changed (PANT-4255) stays.
+    expect(meetingsOf({ ...defaultSettings(), meetings: { keep_days: 30 } }).keep_days).toBe(30);
   });
 });
 
@@ -186,8 +191,15 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.invite_address': 'none',
       'meetings.operator_address': 'none',
       'meetings.joiners': 'none',
+      'meetings.your_calendars': 'none',
+      'meetings.notes_calendars': 'none',
       'meetings.order': 'dial_in, browser, hosted',
-      'meetings.record_audio': false,
+      'meetings.orders.google_meet': 'browser, dial_in, hosted, afterwards',
+      'meetings.orders.zoom': 'dial_in, hosted, this_computer, afterwards',
+      'meetings.orders.teams': 'dial_in, browser, hosted, this_computer, afterwards',
+      'meetings.orders.webex': 'dial_in, hosted, this_computer',
+      'meetings.notes_services': 'not chosen',
+      'meetings.record_audio': 'not chosen',
       'meetings.say_title': true,
       'meetings.when_not_ready': 'join',
       'meetings.few_entries_ok': false,
@@ -198,6 +210,10 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.listen': 'conversation',
       'meetings.tools': 'default',
       'meetings.stance': 'auto',
+      'meetings.answer_to_name': true,
+      'meetings.with_operator': WITH_OPERATOR_DEFAULT,
+      'meetings.dial_in.allowed': 'not chosen',
+      'meetings.dial_in.notes': false,
       'meetings.dial_in.allowed_countries': 'own',
       'meetings.dial_in.settle_seconds': 8,
       'meetings.sync_minutes': 5,
@@ -208,7 +224,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_minutes': 60,
       'meetings.max_joins_per_day': 8,
       'meetings.max_concurrent_meetings': 1,
-      'meetings.keep_days': 30,
+      'meetings.keep_days': 'keep',
       'meetings.deaf_notice_seconds': 90,
       'meetings.rejoin_seconds': 30,
       'meetings.opening_line': 'default',

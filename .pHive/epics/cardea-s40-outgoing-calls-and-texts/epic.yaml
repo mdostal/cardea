@@ -1,0 +1,47 @@
+name: cardea-s40-outgoing-calls-and-texts
+title: "Outgoing sales calls and texts to people who agreed"
+status: planned
+ticket: PANT-4101
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D30", "D32", "D38", "D41", "D55", "D68", "D86", "D87", "D88", "D136", "D137", "D141"]
+proposed_decisions:
+- "D168: a sales call or text goes out only with a proven written yes and through locks in code"
+done_when: "The operator presses Call or Text beside somebody who agreed, the assistant talks and stops at once when asked, and nobody without a yes or a request can be reached by any way."
+stories:
+- id: s40-locks
+  ticket: PANT-4230
+  title: "Today's outreach calls go through the locks"
+  complexity: high
+  depends_on: ["s39-the-check"]
+- id: s40-the-call
+  ticket: PANT-4231
+  title: "An outgoing conversation, to the operator's own phone"
+  complexity: high
+  depends_on: ["s40-locks"]
+- id: s40-people
+  ticket: PANT-4232
+  title: "Calls to people who asked or agreed"
+  complexity: high
+  depends_on: ["s40-the-call"]
+- id: s40-texts-in
+  ticket: PANT-4233
+  title: "Texts arrive, STOP and HELP are answered"
+  complexity: medium
+  depends_on: ["s39-the-check"]
+- id: s40-texts-out
+  ticket: PANT-4234
+  title: "Texts go out after a yes"
+  complexity: medium
+  depends_on: ["s40-texts-in", "s40-locks"]
+- id: s40-personal-texts
+  status: parked # comes with the mobile app
+  ticket: PANT-4913
+  title: "A personal text to a contact: the assistant writes it, you send it from your own phone"
+  complexity: medium
+  depends_on: []

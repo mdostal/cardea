@@ -1,0 +1,27 @@
+id: s48-polite
+epic: cardea-s48-meeting-manners
+title: "With the operator there it takes part politely"
+status: in_review
+waits_for: meeting-operator-there
+ticket: PANT-4528
+proof:
+- apps/receptionist/test/meetings/polite.test.ts
+- apps/receptionist/test/meetings/remark.test.ts
+complexity: high
+methodology: bdd
+depends_on: ["s48-not-mine"]
+description: "The default when the operator is in the meeting: its name gets an answer, and now and then one short useful remark in a real pause. It never leads and never cuts in."
+acceptance_criteria:
+- "Given a played talk of ten minutes between two people, with pauses inside sentences, a question to a named person and one left open, then it never speaks inside or on top of a turn."
+- "Given nobody was heard or shown speaking for four seconds after a finished sentence, and three minutes since its own last words, then it may say one thing taken from this talk, in at most two sentences and without a question; when the model has nothing, it says nothing."
+- "Given three such remarks, or the first two minutes, then there is none."
+- "Given somebody starts to speak before its first sound, then the remark is dropped and does not come later."
+- "Given a question put to somebody by name, then it is not answered; one that nobody took for eight seconds may be."
+- "Given it was asked by name, then the same person's next turn needs no name."
+- "Given any stance with the operator there, then it does not greet each person, ask who is who, ask move-on questions or say a fixed line twice."
+- "Given it cannot be shown who is speaking, or a runtime that speaks by itself, then it adds nothing of its own."
+- "Given a quiet command, then it only listens from then on."
+- "Given the default is changed in its one place to `listen`, then every test of listening passes as it is."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

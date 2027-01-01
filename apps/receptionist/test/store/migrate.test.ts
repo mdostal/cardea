@@ -80,6 +80,12 @@ describe('migrations (B2.1, B2.4)', () => {
       '0033_operator_call.sql',
       '0034_assistant_greetings.sql',
       '0035_missed_calls.sql',
+      '0036_line_id.sql',
+      '0037_name_lookup_changed.sql',
+      '0038_meeting_note_claims.sql',
+      '0039_notes_to.sql',
+      '0043_outgoing.sql',
+      '0044_meeting_ways_live.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
@@ -198,6 +204,29 @@ describe('migrations (B2.1, B2.4)', () => {
       '0073',
       '0074',
       '0075',
+      '0076',
+      '0077',
+      '0078',
+      '0079',
+      '0080',
+      '0081',
+      '0082',
+      '0083',
+      '0084',
+      '0085',
+      '0089',
+      '0090',
+      '0091',
+      '0092',
+      '0093',
+      '0094',
+      '0095',
+      '0096',
+      '0097',
+      '0098',
+      '0103',
+      '0104',
+      '0105',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
@@ -222,7 +251,7 @@ describe('migrations (B2.1, B2.4)', () => {
       const versions = await (await stores.get(s)).all<{ version: string }>(
         'select version from schema_migrations order by version',
       );
-      expect(versions.map((v) => v.version)).toEqual([...shipped, '0099']);
+      expect(versions.map((v) => v.version)).toEqual([...shipped, '0099'].sort());
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
     expect(

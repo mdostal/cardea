@@ -27,6 +27,7 @@ import { channelsHome } from '../channels/harness.js';
 import { baseInput } from '../screening/fixtures.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 import { fakeGmail, incoming, intervals, settings } from '../support/fake-gmail.js';
+import { openGate } from '../support/permits.js';
 import { fakeClassifier, fakeDomains, RECEIVED } from '../triage/fixtures.js';
 import { CLIENT_ADDRESS, CLIENTS_LINK, exampleYaml, INSIDERS_LINK, OUTSIDERS_LINK, TIER_LEVELS } from './support.js';
 
@@ -139,6 +140,7 @@ async function receptionistOnGmail(dmarc: 'pass' | 'fail') {
       limits: () => TEXT_LIMIT_DEFAULTS,
       resolveContact: (id) => id,
       audience: () => 'guests',
+      gate: openGate,
       stayOut: (person, thread) => stayOut(store, CHANNEL, thread, person, async () => undefined),
       mailbox: mailboxReplies(store, CHANNEL, 7),
       threads: threadOwners(store, CHANNEL),

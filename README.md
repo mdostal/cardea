@@ -57,7 +57,7 @@ To set up your own receptionist, run `cardea setup` (or `cardea init`) without `
 
 ## Status
 
-Cardea is preparing its first release (0.1.0). The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
+Cardea 0.1.0, the first release, came out on 2026-12-28; `dev` holds the work after it. The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
 
 ## Contributing and security reports
 
@@ -76,7 +76,7 @@ Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fa
 ```sh
 npm ci && npm run build
 cardea() { npm run -s cardea -- "$@"; }
-cardea version                                   # 0.1.0
+cardea version                                   # 0.1.1-dev.0
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- no-workflows gate-summary            # passes
 npm run verify          # VERIFY OK <commit> <date>
@@ -132,7 +132,7 @@ If `init` or `receptionist add` is interrupted, run the same command again; that
 
 ```sh
 cardea start &                                   # the URL and one line per receptionist
-curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0"}
+curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.1-dev.0"}
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status       # 401
 cardea status                                    # studio, personal: ready
 cardea start                                     # refuses: port 8752 is already in use
@@ -413,9 +413,9 @@ Slugs become paths only through `apps/receptionist/src/store/slug.ts`: call `par
 
 ### Instance home
 
-The instance home is resolved in this order: the `--home` flag, `CARDEA_HOME`, the home of the user service `cardea where service install` wrote, then `cardea` under the XDG data directory (`$XDG_DATA_HOME`, else `$HOME/.local/share`). A home whose real path (symlinks followed) is inside this checkout or any git work tree is refused, so receptionist files and secrets cannot be committed by accident. Under `CARDEA_TEST=1` the last two are refused; the vitest setup gives every test a fresh `CARDEA_HOME` under a scratch `TMPDIR` and removes it afterwards.
+The instance home is resolved in this order: the `--home` flag, `CARDEA_HOME`, the home of the user service `cardea where service install` wrote, then `cardea` under the XDG data directory (`$XDG_DATA_HOME`, else `$HOME/.local/share`). On Windows the last step is `Cardea` under `%LOCALAPPDATA%` (else `%USERPROFILE%\AppData\Local`), and there is no user service to read yet; that path is tested with an injected platform only and is not proven on a real Windows computer (`docs/live-checks.yaml`, `windows-home`). A home whose real path (symlinks followed) is inside this checkout or any git work tree is refused, so receptionist files and secrets cannot be committed by accident. Under `CARDEA_TEST=1` the last two are refused; the vitest setup gives every test a fresh `CARDEA_HOME` under a scratch `TMPDIR` and removes it afterwards.
 
-Private-mode rule: Cardea sets `umask 077` before it creates any file, creates directories with mode 0700 and files with mode 0600 at open (`mkdirPrivate` and `openPrivate` in `apps/receptionist/src/home/guards.ts`), and never fixes a mode afterwards with a chmod. The operator token is 32 bytes from `crypto.randomBytes`, written with `O_EXCL` to a temp file in the home and renamed to `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; it is never printed or logged.
+Private-mode rule: Cardea sets `umask 077` before it creates any file, creates directories with mode 0700 and files with mode 0600 at open (`mkdirPrivate` and `openPrivate` in `apps/receptionist/src/home/guards.ts`), and never fixes a mode afterwards with a chmod. Windows has no modes: there `mkdirPrivate` gives the home an access list that lets in only the current user, SYSTEM and Administrators (`icacls`), and every check reads that list instead of the mode (`apps/receptionist/src/home/access.ts`); it is tested with Windows' commands stood in for and not proven on a real Windows computer (`docs/live-checks.yaml`, `windows-private-files`; [where it runs](docs/where-it-runs.md#windows-who-may-open-cardeas-files)). The operator token is 32 bytes from `crypto.randomBytes`, written with `O_EXCL` to a temp file in the home and renamed to `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; it is never printed or logged.
 
 Secret values: a secret is any single line, so a provider key with `=`, `/` or `+` is stored as it is typed; only a line break or a NUL is refused. `secrets.env` holds one `NAME=value` line per secret, where the value is everything after the first `=`. When that form would change the value (a space or tab at either end, a control character), Cardea writes `NAME=="..."` instead: a second `=` and the value as a JSON string. Files written by earlier versions read as before.
 
@@ -442,6 +442,8 @@ cardea settings set studio response_rules.may_respond true    # a person confirm
 cardea settings rules set studio answers --sources faq,offer  # answer callers' questions from public entries
 cardea settings rules show studio                             # the answer rules, and whether it is answering
 cardea settings set studio recording.audio_default false      # true, false or unset
+cardea settings set studio recording.wording short            # how callers are told: short, long or your own sentence
+cardea settings recording studio                              # exactly what callers hear first on a recorded call
 cardea settings adapter studio memory none --yes              # <slug> <capability> <adapter-id|none>
 cardea settings wizard studio memory                          # the setup wizard's steps for one capability
 cardea settings wizard studio calendar                        # a calendar to find meeting invitations in (docs/calendar.md)
@@ -450,7 +452,7 @@ cardea settings install show
 cardea settings install set public_base_url https://cardea.example.com
 ```
 
-- `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override` and `recording.announce`. Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
+- `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override`, `recording.announce` and `recording.wording` (`short`, `long` or your own sentence). Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
 - Raising `level` to `responding` needs a confirmation: a person at the prompt, or `--yes`. Setting `may_respond` to `true` needs a person at the prompt. Lowering either needs none.
 - `settings rules set <slug> answers` sets what it may answer callers and what it must never say. A change that lets callers hear more needs a person at the prompt; any other needs a confirmation. [`docs/response-rules.md`](docs/response-rules.md) explains the rules and the switches.
 - `settings adapter` always asks for a confirmation, because it states what a change of adapter means: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on. The adapter must be registered for that capability and its own settings schema must accept its settings; an adapter with required settings is set up by the setup wizard. `secrets` is always `secrets.local`.

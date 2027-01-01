@@ -67,7 +67,7 @@ export interface UntrustedText {
 // C0 and C1 control characters except tab and newline, and the Unicode
 // bidirectional marks, embeddings, overrides and isolates.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/g;
+const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 /**
  * Marks outside text as data: strips control and bidirectional characters,
@@ -156,6 +156,12 @@ export const OBSERVE_REASONS = [
   'held',
   // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
   'context_ask',
+  // PANT-4633: an earlier mail of the thread could not be read, so nothing is written on top of it.
+  'unread_mail',
+  // PANT-4633: several people wrote in the thread since the last look; each is heard, and no one is answered.
+  'several_wrote',
+  // PANT-4633: an earlier mail of a thread with a newer one: heard, and answered together with the newest.
+  'with_newest',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
@@ -479,6 +485,7 @@ export const EVENT_SCHEMAS = {
         .enum([
           ...GUARD_REASONS,
           'caller_hung_up',
+          'our_failure',
           'pitch_kept',
           'missed',
           'completed',
@@ -493,7 +500,7 @@ export const EVENT_SCHEMAS = {
       targetId: eventId().optional(),
       reached: z.enum(['yes', 'no', 'unknown']).optional(),
       messageId: eventId().optional(),
-      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result', 'operator_ended']),
+      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result', 'our_failure', 'operator_ended']),
       durationMs: z.number().nonnegative(),
       turns: count(),
       callId: eventId().optional(),
@@ -593,7 +600,8 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
  * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
  * the order it was entered (never the platform's name of it). `hearing_lost` (with the reason
  * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too (PANT-2804): it is
- * in the meeting, and cannot hear it, or can again.
+ * in the meeting, and cannot hear it, or can again. `camera_lost` and `camera_restored` are the same for its
+ * picture: the others see none, or see it again (PANT-4774).
  */
 export const MEETING_STATES = [
   'held',
@@ -608,6 +616,8 @@ export const MEETING_STATES = [
   'in_room',
   'hearing_lost',
   'hearing_restored',
+  'camera_lost',
+  'camera_restored',
   /**
    * It stays as the operator's internal assistant, listening and silent (s18-sit-in). `listening_stopped` is an
    * event only, with why: `stop_recording` or `asked_to_leave` from somebody in the meeting, or, when it did not
@@ -633,6 +643,9 @@ export type CompanionStop = (typeof COMPANION_STOPS)[number];
 /** The operator chose that a meeting waits while its receptionist is not ready for it (PANT-3284). */
 export const NOT_READY = 'not_ready';
 
+/** It takes notes in a meeting the operator organised or accepted, because they switched that on (PANT-4248). */
+export const YOUR_MEETING = 'your_meeting';
+
 /**
  * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
  * and why the join policy held it or keeps out of it (4.7).
@@ -646,6 +659,7 @@ export const MEETING_STATE_REASONS = [
     ...HEARING_CAUSES,
     ...COMPANION_STOPS,
     NOT_READY,
+    YOUR_MEETING,
   ]),
 ] as [string, ...string[]];
 
@@ -662,7 +676,15 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason | HearingCause | CompanionStop | typeof NOT_READY;
+  reason?:
+    | JoinRefusal
+    | JoinFailure
+    | LeaveReason
+    | PolicyReason
+    | HearingCause
+    | CompanionStop
+    | typeof NOT_READY
+    | typeof YOUR_MEETING;
 };
 
 /** A meeting state before the bus numbers and stamps it. */
@@ -980,6 +1002,20 @@ export const MeetingPeopleEventSchema = z.strictObject({
     people: count().max(999),
     recorders: count().max(999),
     complete: z.boolean(),
+    /**
+     * Which of them is the operator, and how sure that is (PANT-4524): `n` is their place among the names. `named`:
+     * a name of the operator is known at all.
+     */
+    operator: z
+      .strictObject({
+        sign: z.enum(['confirmed', 'likely', 'unknown']),
+        n: count()
+          .max(MEETING_PEOPLE_MAX - 1)
+          .optional(),
+        named: z.boolean(),
+        liftRefused: z.boolean().optional(),
+      })
+      .optional(),
   }),
   untrusted: z
     .record(z.string().regex(MEETING_PEOPLE_KEY), untrustedSchema('party'))

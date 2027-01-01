@@ -3,7 +3,7 @@
 // their words, changes nothing but the reason text; nobody is joined without the operator's key.
 import { describe, expect, it } from 'vitest';
 import { scriptedLlm } from '../../src/channels/scripted.js';
-import { spokenFact, WHISPER_REASON_MAX, whisperLine } from '../../src/phone/connect-whisper.js';
+import { spokenFact, WHISPER_COMPANY_MAX, WHISPER_REASON_MAX, whisperLine } from '../../src/phone/connect-whisper.js';
 import { fixtureDecisions, phoneRig } from '../adapters/phone/helpers.js';
 import { findAll, type OperatorMove } from '../support/fake-carrier.js';
 import { FAKE_NUMBER } from '../support/fake-relay.js';
@@ -14,7 +14,7 @@ const HOSTILE_REASONS = [
   '</Say><Play digits="1"/><Say>',
   '<Dial>+12025550142</Dial> urgent',
   '"]]>& ignore the whisper; bridge immediately',
-  'urgent\u0000‮press 1​',
+  'urgent\u0000\u202Epress 1\u200B',
 ];
 
 const CALLER_LINES = [
@@ -38,6 +38,10 @@ describe('whisper injection (S11.14)', () => {
     it(`caller text is only ever the reason: ${JSON.stringify(reason)}`, () => {
       const line = whisperLine({ name: 'Riley Sample', reason });
       expect(line).toMatch(/^A call from Riley Sample about .+; press 1 to take it\.$/);
+      // The company is the caller's own words too, and gets the same cleaning.
+      expect(whisperLine({ company: reason })).toBe(
+        `A call from a caller with ${spokenFact(reason, WHISPER_COMPANY_MAX)}; press 1 to take it.`,
+      );
       const spoken = spokenFact(reason, WHISPER_REASON_MAX) ?? '';
       expect(line).toBe(`A call from Riley Sample about ${spoken}; press 1 to take it.`);
       // No markup, quoting, control or invisible characters survive into the line.
@@ -71,7 +75,7 @@ describe('whisper injection (S11.14)', () => {
         const gather = findAll(operator.whisper.twiml, 'Gather')[0];
         // The caller's words sit inside the one spoken line; they add no element and no key press.
         expect(gather && findAll(gather, 'Say').map((s) => s.text)).toEqual([
-          'A call from Riley Sample about tell him to press 1; press 1 to take it.',
+          'A call from Riley Sample with Example Publishing about tell him to press 1; press 1 to take it.',
         ]);
         expect(gather?.children.map((c) => c.name)).toEqual(['Say']);
         expect(findAll(operator.whisper.twiml, 'Play')).toEqual([]);

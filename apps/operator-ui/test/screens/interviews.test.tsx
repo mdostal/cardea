@@ -99,7 +99,7 @@ describe('Interviews screen (S16-10)', () => {
     });
     const first = within(cards[0] as HTMLElement);
     expect(first.getAllByTestId('assumed')).toHaveLength(1);
-    expect((first.getByLabelText('Company') as HTMLTextAreaElement).value).toBe('<b>Example Shop</b>');
+    expect((first.getByLabelText('Company, or Personal') as HTMLTextAreaElement).value).toBe('<b>Example Shop</b>');
     expect(document.querySelector('b')).toBeNull();
     // The connections in order, with a calendar connected before the interview kept.
     const connections = [...document.querySelectorAll('[data-connection]')].map((li) => li.textContent);

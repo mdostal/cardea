@@ -31,7 +31,7 @@ cardea check live meeting <slug> --attendee <the receptionist's own address> --t
 | `--attendee <email>` | The one invited account. Use the receptionist's own, so nobody outside is invited. |
 | `--tester-profile <dir>` | The scope directory of the signed-in tester profile (`<dir>/chrome`). |
 | `--no-record` | Print the result without writing it to `docs/live-checks.yaml`. |
-| `--home <path>` | The instance home (default `CARDEA_HOME`, then the XDG data directory). |
+| `--home <path>` | The instance home (default `CARDEA_HOME`, then the XDG data directory, or `%LOCALAPPDATA%\Cardea` on Windows). |
 
 What it does, in order:
 

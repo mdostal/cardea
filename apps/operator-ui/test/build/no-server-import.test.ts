@@ -30,11 +30,12 @@ function imports(text: string): { spec: string; typeOnly: boolean }[] {
 }
 
 /**
- * The one exception (PANT-3421): the live face's driver, voice reading and control names, and the 2D face drawn from
- * layers (PANT-3430), so a face moves the same in the app as on the meeting camera. They are arithmetic for a page: the test below holds them to importing nothing.
+ * The one exception (PANT-3421): the live face's driver, voice reading and control names, the 2D face drawn from
+ * layers (PANT-3430), and the names of a body's moving parts (`rig`, PANT-4483), so a face moves the same in the app as
+ * on the meeting camera. They are arithmetic and names for a page: the test below holds them to importing nothing.
  */
 const FACE = fileURLToPath(new URL('../../../receptionist/src/character/live-face', import.meta.url));
-const SHARED_WITH_PAGES = ['driver', 'voice', 'controls', 'layered'].map((name) => join(FACE, name));
+const SHARED_WITH_PAGES = ['driver', 'voice', 'controls', 'layered', 'rig'].map((name) => join(FACE, name));
 
 const isServer = (file: string, spec: string) =>
   spec.startsWith('@cardea/receptionist') ||

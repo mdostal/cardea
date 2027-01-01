@@ -7,7 +7,8 @@
     "chrome_missing",
     "no_display",
     "profile_in_use",
-    "no_voice"
+    "no_voice",
+    "no_line_free"
   ],
   "JoinFailureSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19,7 +20,11 @@
       "chrome_missing",
       "no_display",
       "profile_in_use",
-      "no_voice"
+      "no_voice",
+      "no_line_free",
+      "already_there",
+      "kept_out",
+      "not_checked"
     ]
   },
   "JoinRefusalSchema": {
@@ -28,6 +33,7 @@
     "enum": [
       "not_admitted",
       "locked",
+      "waited_out",
       "sign_in_required",
       "number_not_allowed"
     ]
@@ -49,12 +55,14 @@
                 "properties": {
                   "guests": {},
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
                   "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
+                  "onCamera": {},
                   "close": {},
                   "pauseRoomSound": {},
                   "kind": {
@@ -84,12 +92,14 @@
                 "type": "object",
                 "properties": {
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
                   "canEndForAll": {},
                   "onState": {},
                   "onPeople": {},
+                  "onCamera": {},
                   "close": {},
                   "pauseRoomSound": {},
                   "kind": {
@@ -99,7 +109,9 @@
                   "welcomeMedia": {},
                   "attach": {},
                   "speak": {},
-                  "forward": {}
+                  "forward": {},
+                  "interrupt": {},
+                  "announced": {}
                 },
                 "required": [
                   "onState",
@@ -129,6 +141,7 @@
             "enum": [
               "not_admitted",
               "locked",
+              "waited_out",
               "sign_in_required",
               "number_not_allowed"
             ]
@@ -156,7 +169,11 @@
               "chrome_missing",
               "no_display",
               "profile_in_use",
-              "no_voice"
+              "no_voice",
+              "no_line_free",
+              "already_there",
+              "kept_out",
+              "not_checked"
             ]
           }
         },
@@ -180,6 +197,9 @@
       },
       "reports_participants": {
         "type": "boolean"
+      },
+      "listens_only": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -202,6 +222,7 @@
       "operator",
       "handed_over",
       "not_admitted",
+      "waited_out",
       "cancelled",
       "drain",
       "room_failed",
@@ -285,6 +306,10 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 120
+      },
+      "asWritten": {
+        "type": "boolean",
+        "const": true
       }
     },
     "required": [
@@ -308,6 +333,9 @@
           },
           "reports_participants": {
             "type": "boolean"
+          },
+          "listens_only": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -320,7 +348,27 @@
       "canJoin": {},
       "join": {},
       "leave": {},
-      "recorder": {}
+      "recorder": {},
+      "sound": {},
+      "rejoins": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "waitSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "times",
+          "waitSeconds"
+        ]
+      },
+      "endCall": {}
     },
     "required": [
       "abilities",
@@ -337,12 +385,14 @@
         "properties": {
           "guests": {},
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
           "canEndForAll": {},
           "onState": {},
           "onPeople": {},
+          "onCamera": {},
           "close": {},
           "pauseRoomSound": {},
           "kind": {
@@ -372,12 +422,14 @@
         "type": "object",
         "properties": {
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
           "canEndForAll": {},
           "onState": {},
           "onPeople": {},
+          "onCamera": {},
           "close": {},
           "pauseRoomSound": {},
           "kind": {
@@ -387,7 +439,9 @@
           "welcomeMedia": {},
           "attach": {},
           "speak": {},
-          "forward": {}
+          "forward": {},
+          "interrupt": {},
+          "announced": {}
         },
         "required": [
           "onState",
@@ -421,12 +475,18 @@
       "lost"
     ]
   },
+  "PERSON_REFUSALS": [
+    "not_admitted",
+    "locked"
+  ],
   "POLICY_REASONS": [
     "trusted_organiser",
     "unknown_organiser",
     "auto_join_off",
     "no_way_in",
     "number_not_allowed",
+    "dial_in_off",
+    "no_line_free",
     "daily_cap",
     "busy",
     "too_late",
@@ -437,12 +497,14 @@
     "type": "object",
     "properties": {
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
       "canEndForAll": {},
       "onState": {},
       "onPeople": {},
+      "onCamera": {},
       "close": {},
       "pauseRoomSound": {},
       "kind": {
@@ -452,7 +514,9 @@
       "welcomeMedia": {},
       "attach": {},
       "speak": {},
-      "forward": {}
+      "forward": {},
+      "interrupt": {},
+      "announced": {}
     },
     "required": [
       "onState",
@@ -467,12 +531,14 @@
     "properties": {
       "guests": {},
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
       "canEndForAll": {},
       "onState": {},
       "onPeople": {},
+      "onCamera": {},
       "close": {},
       "pauseRoomSound": {},
       "kind": {

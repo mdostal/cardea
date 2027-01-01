@@ -35,7 +35,14 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
       expect(actions(server)).toEqual([
         {
           name: 'meetings.capture.start',
-          input: { slug: SLUG, id: 'm-1', tracks: 'room_and_mic', notice: 'chat', confirm: expect.any(String) },
+          input: {
+            slug: SLUG,
+            id: 'm-1',
+            tracks: 'room_and_mic',
+            notice: 'chat',
+            sound: false,
+            confirm: expect.any(String),
+          },
         },
       ]),
     );
@@ -63,7 +70,7 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
       expect(actions(server)).toEqual([
         {
           name: 'meetings.capture.start',
-          input: { slug: SLUG, id: 'm-1', tracks: 'mic', confirm: expect.any(String) },
+          input: { slug: SLUG, id: 'm-1', tracks: 'mic', sound: false, confirm: expect.any(String) },
         },
       ]),
     );
@@ -105,7 +112,10 @@ describe('local capture from the Meetings screen (PANT-2762)', () => {
     expect(region.textContent).toContain(HOSTILE.title);
     expect(region.textContent).toContain(HOSTILE.organiser);
     expect(region.querySelector('img, script, a')).toBeNull();
-    for (const shown of region.querySelectorAll('.untrusted')) expect(shown.querySelector('.tag')).not.toBeNull();
+    // One mark for all of it, and every line still says to a screen reader what it is.
+    expect(region.querySelectorAll('.untrusted-mark')).toHaveLength(1);
+    for (const shown of region.querySelectorAll('.untrusted'))
+      expect(shown.textContent).toMatch(/^(What was said|Speaker)/);
   });
 });
 

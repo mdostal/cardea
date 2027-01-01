@@ -37,6 +37,8 @@ const AGENTS = {
   windows:
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
 } as const;
+// The page reads navigator.platform too. A user agent alone leaves the real one there, so on a Mac every visitor was a Mac.
+const PLATFORMS = { mac: 'MacIntel', linux: 'Linux x86_64', windows: 'Win32' } as const;
 const axeSource = (createRequire(import.meta.url)('axe-core') as { source: string }).source;
 const shots = process.env.CARDEA_UI_E2E_SHOTS;
 
@@ -218,6 +220,12 @@ try {
   // The card for the visitor's computer comes first; the Mac button names the release's app.
   for (const [os, agent] of Object.entries(AGENTS)) {
     const context = await newContext(browser, { userAgent: agent });
+    await context.addInitScript(
+      (platform) => {
+        Object.defineProperty(Navigator.prototype, 'platform', { get: () => platform });
+      },
+      PLATFORMS[os as keyof typeof PLATFORMS],
+    );
     const page = await context.newPage();
     watch(page, origin, problems, os);
     await page.goto(home);

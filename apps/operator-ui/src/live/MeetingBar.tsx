@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { MeetingStance } from '../meetings/MeetingStance';
 import { MeetingText } from '../meetings/MeetingText';
 import { OPENED, openMeeting } from '../meetings/open';
 import { fixCommand, fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
@@ -20,6 +21,7 @@ import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
 import { clock } from './text';
+import { WhichIsYou } from './WhichIsYou';
 
 interface Known {
   rows: readonly MeetingRow[];
@@ -73,9 +75,11 @@ function useMaxMinutes(slug: string, wanted: boolean): number | null {
 }
 
 /** The banner while it cannot hear the meeting: what is wrong, and what the operator can do. */
-function deafText(cause: string): string {
+function deafText(cause: string, at: string | undefined): string {
   const why = reasonText('hearing_lost', cause);
-  return `${stateText('hearing_lost')}${why ? `: ${why}` : ''}. Open the meeting to check its captions and sound.`;
+  const since =
+    at === undefined ? '' : ` since ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `${stateText('hearing_lost')}${since}${why ? `: ${why}` : ''}. Nothing is being written down. Take notes yourself, or open the meeting to check its captions and sound.`;
 }
 
 /** The banner once the assistant sitting in stopped listening: why, and that it stays stopped. */
@@ -238,7 +242,10 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         {elapsed ? (
           <span className="small" data-elapsed>
             {elapsed}
-            {max === null ? ' in the meeting' : ` of ${max} min at most`}
+            {/* Only taking notes it may stay longer than the setting's own hour (PANT-4249). */}
+            {max === null || (since !== null && time - since > max * 60_000)
+              ? ' in the meeting'
+              : ` of ${max} min at most`}
           </span>
         ) : null}
       </p>
@@ -255,6 +262,20 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         </p>
       ) : null}
       {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
+      {inside && !meeting.over && meeting.state !== 'sitting_in' ? (
+        <>
+          <MeetingStance
+            key={`s-${meeting.id}`}
+            slug={slug}
+            of={{ id: meeting.id }}
+            label="In this meeting"
+            follow
+            // Cover for me has its own line about that, below.
+            asksHere={presence === undefined}
+          />
+          <WhichIsYou key={`w-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
+        </>
+      ) : null}
       {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
       {meeting.state === 'sitting_in' && !meeting.over ? (
         <CompanionReplies key={`c-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
@@ -262,7 +283,14 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
       {meeting.deaf !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="alert" data-hearing="lost">
           <StatusLine tone="warn" still>
-            {deafText(meeting.deaf)}
+            {deafText(meeting.deaf, meeting.deafAt)}
+          </StatusLine>
+        </div>
+      ) : null}
+      {meeting.unseen && !meeting.over ? (
+        <div className="meeting-deaf" role="alert" data-camera="lost">
+          <StatusLine tone="warn" still>
+            {stateText('camera_lost')}. They see an empty tile. Cardea keeps trying to turn the camera on.
           </StatusLine>
         </div>
       ) : null}

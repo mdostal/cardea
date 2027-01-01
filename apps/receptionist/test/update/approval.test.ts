@@ -203,7 +203,7 @@ function fixtureFor(liveCalls: () => Promise<number>) {
 }
 
 /** A folder source with a signed 1.1.0, the key trusted by the running checkout, and a fake install. */
-function fixture(liveCalls: number, opts: { migrate?: string } = {}) {
+function fixture(liveCalls: number, opts: { migrate?: string; build?: string } = {}) {
   const keys = generateKeyPairSync('ed25519');
   const root = tmp('cardea-app-');
   mkdirSync(join(root, RELEASE_KEYS_DIR));
@@ -228,7 +228,7 @@ function fixture(liveCalls: number, opts: { migrate?: string } = {}) {
     shell: localShell(),
     base,
     home: 'home',
-    build: '[ -f app.new/VERSION ]',
+    build: opts.build ?? '[ -f app.new/VERSION ]',
     migrate: opts.migrate ?? 'true',
     stop: 'echo stop >> "$b/events"',
     start: 'echo start >> "$b/events"',
@@ -286,6 +286,34 @@ describe('an automatic update', () => {
     writeFileSync(join(f.base, 'migrations-fixed'), '');
     expect((await update.apply(h.home, {})).outcome).toBe('updated');
     expect((await update.settings(h.home)).failed).toBeUndefined();
+  });
+
+  it('tries a release it could not make ready three times, an hour apart, then leaves it to a person', async () => {
+    const f = fixture(0, { build: 'echo try >> tries; [ -f ready ]' });
+    const { h, update } = await surfaces(f.deps);
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    await update.setMode(h.home, 'auto', person);
+    const first = await update.auto(h.home);
+    expect(first.result?.outcome).toBe('build_failed');
+    expect(first.lines.join('\n')).toContain('The next hourly check tries 1.1.0 again (1 of 3).');
+    expect((await update.settings(h.home)).failed).toBeUndefined();
+    await update.auto(h.home);
+    const third = await update.auto(h.home);
+    expect(third.lines.join('\n')).toContain('Automatic updates skip 1.1.0 from now on');
+    expect((await update.auto(h.home)).result?.outcome).toBe('skipped');
+    expect(readFileSync(join(f.base, 'tries'), 'utf8').trim().split('\n')).toHaveLength(3);
+    expect(f.events()).toEqual([]);
+    expect(f.version()).toBe('1.0.0');
+  });
+
+  it('installs at the next hourly check what one network fault kept it from making ready', async () => {
+    const once = fixture(0, { build: '[ -f ready ]' });
+    const { h, update } = await surfaces(once.deps);
+    await update.setSource(h.home, { source: `folder:${once.releases}` }, person);
+    await update.setMode(h.home, 'auto', person);
+    expect((await update.auto(h.home)).result?.outcome).toBe('build_failed');
+    writeFileSync(join(once.base, 'ready'), '');
+    expect((await update.auto(h.home)).result?.outcome).toBe('updated');
   });
 
   it('does not retry every hour an update whose rollback failed: it waits for a person', async () => {
@@ -386,14 +414,16 @@ describe('update.auto', () => {
   );
 });
 
-it('a release is built whole, operator UI included, as scripts/install builds it', () => {
+it('a release is made ready as scripts/install does it: whole, or without a compiler when it is compiled already', () => {
   const script = nodeBuildScript('/opt/node24/bin');
-  expect(script).toContain('npm ci --ignore-scripts');
+  expect(script).toContain('if [ -f prebuilt.json ]; then set -- --omit=dev; else set --; fi');
+  expect(script).toContain('npm ci "$@" --ignore-scripts');
   expect(script).toContain('npm run -s build');
   expect(script).not.toContain('--workspace');
   const root = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../package.json'), 'utf8')) as {
-    scripts: { build: string };
+    scripts: { build: string; compile: string };
   };
-  expect(root.scripts.build).toContain('@cardea/operator-ui');
+  expect(root.scripts.build).toBe('node scripts/build.mjs');
+  expect(root.scripts.compile).toContain('@cardea/operator-ui');
   expect(readFileSync(join(import.meta.dirname, '../../../../scripts/install'), 'utf8')).toContain('npm run -s build');
 });

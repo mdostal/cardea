@@ -1,0 +1,20 @@
+id: s36-line-type
+epic: cardea-s36-call-trust
+title: "What kind of line it is, from the phone company that carried the call"
+status: pending
+ticket: PANT-4180
+complexity: high
+methodology: bdd
+depends_on: []
+description: "NumbersAdapter.lineType with Plivo Lookup as the first adapter, a switch per line with its price, a daily limit, and 30 days of memory."
+acceptance_criteria:
+- "Given the switch is off, then no request is made."
+- "Given a new caller on a line with the switch on, then one request goes to the company that carried the call and to no other, and the caller never waits for it."
+- "Given the same caller again within 30 days, then no request is made."
+- "Given a hidden number, an invalid one or one of the install, then no request is made."
+- "Given the daily limit is reached, then no more requests are made that day and the page says so."
+- "Given a 403, then the switch goes off and says why."
+- "Erasing the caller and the sweep remove what was kept; linked phones keep separate line types."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

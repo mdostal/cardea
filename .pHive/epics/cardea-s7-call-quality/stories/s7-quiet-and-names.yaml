@@ -1,0 +1,26 @@
+id: s7-quiet-and-names
+epic: cardea-s7-call-quality
+title: "A call never ends for no reason, and whatever a caller answers is the name"
+status: done
+ticket: PANT-4142
+tickets:
+- PANT-4143
+- PANT-4144
+proof:
+- packages/conversation/test/loop/quiet.test.ts
+- apps/receptionist/test/adapters/phone/quiet-and-name.test.ts
+- apps/receptionist/test/adapters/phone/silence.test.ts
+- apps/receptionist/test/adapters/phone-plivo/media-quiet.test.ts
+- apps/receptionist/test/adapters/livekit/silence.test.ts
+- apps/receptionist/test/screening/spoken-name.test.ts
+- apps/receptionist/test/takeover/quiet.test.ts
+description: |
+  On a real call an unusual name was taken for small talk. The caller was left without a question, went quiet, and
+  the call ended. Now the answer to the name question is the name, held by code, and a caller who goes quiet is asked
+  whether they are still there and told why the call ends.
+acceptance_criteria:
+- "About 6 s after the receptionist stops speaking a quiet caller is asked whether they are there, with the open question; about 8 s later the call ends with words and the message is kept."
+- "Anything heard starts this afresh; an answer the caller gave never ends the call; a caller on hold is not asked."
+- "The answer to the name question is used and kept as said, without a remark, and the next question follows."
+- "An answer that could not be heard is asked for once more; after that a put-through is tried when the reason is known."
+- "A question cut off before it was heard does not count as asked."

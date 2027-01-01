@@ -41,8 +41,10 @@ export interface Rig extends Fixture {
   cli(args: string[], answer?: string): Promise<{ out: string; err: string; code: number; asked: string[] }>;
 }
 
-export async function rig(opts: { adapters?: Parameters<typeof createAdapterMechanism>[0] } = {}): Promise<Rig> {
-  const f = await homeWith(['studio']);
+export async function rig(
+  opts: { adapters?: Parameters<typeof createAdapterMechanism>[0]; others?: string[] } = {},
+): Promise<Rig> {
+  const f = await homeWith(['studio', ...(opts.others ?? [])]);
   const slug = f.slugs.studio as Slug;
   const store = await f.stores.get(slug);
   const salt = await ensureContactSalt(store);

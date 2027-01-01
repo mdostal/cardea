@@ -16,14 +16,17 @@ import type {
   StreamingStt,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
+import { isPresentationTile } from '../../../meetings/behaviour/commands.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { knockDialog } from './admission.js';
+import { closeOldChrome } from './attach.js';
 import type { MeetCameraConfig } from './camera.js';
 import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
-import { captionReader, meetPage } from './meet-page.js';
+import { captionReader, type MeetFaceNews, meetPage } from './meet-page.js';
+import { pageSoundReader } from './page-sound.js';
 import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
 import { createEchoGuard } from './speech.js';
@@ -36,6 +39,8 @@ export interface MeetBrowser {
 
 export interface GoogleMeetCameraOptions {
   onChat?: (meetingId: string, lines: LiveChatLine[]) => Promise<void>;
+  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  onFace?: (news: MeetFaceNews) => void;
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
   /**
@@ -93,28 +98,50 @@ export interface GoogleMeetLiveKit {
 
 type Controls = ReturnType<typeof meetPage>;
 
+/** A look at the page that takes longer than this counts as one that failed; the next one is a new look. */
+const LOOK_LIMIT_MS = 10_000;
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
 /** How often, in reads, captions found off are turned on again (PANT-2804). */
 const CAPTIONS_EVERY = 25;
+/** How many looks somebody who came in may stay without a name before they count as a person: one second. */
+const UNNAMED_READS = 5;
+/** For how many looks somebody must be shown speaking, with only recorders here, to be a person after all. */
+const VOICED_READS = 4;
+/** How long Meet may show no picture of the receptionist before the operator is told (PANT-4774). */
+export const UNSEEN_MS = 15_000;
 
 export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
-  return tiles.filter((tile) => !tile.recorder).map((tile) => tile.name);
+  return tiles.filter((tile) => !tile.recorder && !isPresentationTile(tile.name)).map((tile) => tile.name);
 }
 
 async function humanCount(
   page: Controls,
   count: number | undefined,
   report?: (names: readonly string[], complete: boolean, recorders: number) => void,
+  /** Names that look like a recorder's but have spoken, which are people; filled with the recorders seen now. */
+  machines?: { spoke: ReadonlySet<string>; now: string[]; listed: boolean },
 ) {
   if (count === 1 || (!count && !report)) {
     if (count === 1) report?.([], true, 0);
     return count;
   }
-  const there: unknown = await page.others().catch(() => undefined);
-  const recorders = Array.isArray(there) ? there.filter(({ recorder }) => recorder).length : 0;
+  const read: unknown = await page.others().catch(() => undefined);
+  const there = Array.isArray(read)
+    ? read
+        .filter((one: { name: string; recorder: boolean }) => !isPresentationTile(one.name))
+        .map((one: { name: string; recorder: boolean }) =>
+          machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
+        )
+    : undefined;
+  const recorded = (there ?? []).filter(({ recorder }) => recorder).map(({ name }) => name);
+  const recorders = recorded.length;
+  if (machines) {
+    machines.now = recorded;
+    machines.listed = there !== undefined;
+  }
   if (report) {
-    const names = Array.isArray(there) ? humanRoster(there) : [];
+    const names = there ? humanRoster(there) : [];
     report(names, count !== undefined && names.length + recorders === count - 1, recorders);
   }
   return count ? Math.max(1, count - recorders) : count;
@@ -132,12 +159,30 @@ export function mediaFor(
   initialCount?: number,
   /** Who may be shown in the room picture (s20-guest-allow); only when the seat takes room pictures. */
   allow?: RoomAllow,
+  /** Whether it has a picture to show. */
+  pictured = false,
 ): TextMeetingMedia {
   const states = new Set<(event: MeetingStateSignal) => void>();
   const counters = new Set<(others: number) => void>();
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
   const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
+  const captionReaders = new Set<(rows: readonly { speaker?: string; text: string }[]) => void>();
+  const cameraListeners = new Set<(sending: boolean) => void>();
+  /** Whether the others see its picture, as told last, and since when Meet shows none. */
+  let seen = true;
+  let unseenSince: number | undefined;
+  /** Meet takes the camera a moment after the join, so only a picture that stays away is told (PANT-4774). */
+  const lookAtCamera = (sending: boolean) => {
+    if (sending) unseenSince = undefined;
+    else unseenSince ??= clock.now();
+    // Turned off by a hand or never turned on: every few seconds it is turned on again.
+    if (!sending && reads % CAPTIONS_EVERY === 0) void page.ensureCamera().catch(() => {});
+    const now = sending || (unseenSince !== undefined && clock.now() - unseenSince < UNSEEN_MS);
+    if (now === seen || (now && !sending)) return;
+    seen = now;
+    for (const cb of cameraListeners) cb(seen);
+  };
   let read = captionReader();
   const echo = createEchoGuard(clock.now);
   const rooms = roomTracker();
@@ -151,6 +196,15 @@ export function mediaFor(
   /** Somebody else's caption rows as last seen, to tell words still coming through. */
   let theirs = new Map<number, string>();
   let people = initialCount;
+  /** Recorders there at the last look, and looks spent waiting for the name of whoever just came. */
+  let recordersBefore = 0;
+  let unnamed = 0;
+  /** How many were counted as people last time although nobody could read their name. */
+  let nameless = 0;
+  /** Recorders by name that turned out to talk, and for how many looks somebody spoke with only them here. */
+  const spoke = new Set<string>();
+  const machines: { spoke: ReadonlySet<string>; now: string[]; listed: boolean } = { spoke, now: [], listed: false };
+  let voices = 0;
   let reportRoster: Parameters<typeof humanCount>[2];
   let speaking: AbortController | undefined;
   let timer: unknown;
@@ -208,17 +262,34 @@ export function mediaFor(
     }
   }
 
+  /** One look at the page; one that never answers must not end the listening. */
+  async function look() {
+    let limit: unknown;
+    const late = new Promise<'lost'>((resolve) => {
+      limit = clock.setTimeout(() => resolve('lost'), LOOK_LIMIT_MS);
+    });
+    try {
+      return await Promise.race([page.read().catch(() => 'lost' as const), late]);
+    } finally {
+      clock.clearTimeout(limit);
+    }
+  }
+
   async function poll() {
     try {
       reads += 1;
       if (movers.size > 0 && (rooms.moving() || reads % ROOMS_EVERY === 0)) await lookForRooms();
       if (left.aborted) return;
-      const sample = await page.read().catch(() => 'lost' as const);
+      const sample = await look();
       if (left.aborted) return;
       if (typeof sample === 'string') {
         // Require a stable exit heading. Give unrecognised overlays longer to clear.
         if (rooms.moving() || sample === 'overlay') {
           misses = 0;
+          // Nothing said reaches it from behind a page it does not know; after a while it says so.
+          if (!rooms.moving())
+            for (const cb of hearingListeners)
+              cb(ears.look({ captionsOn: false, othersSpeaking: false, othersCaptioned: false }));
         } else {
           misses = sample === missing ? misses + 1 : 1;
           missing = sample;
@@ -229,27 +300,68 @@ export function mediaFor(
       }
       misses = 0;
       // Recorders are no people: with only those left the receptionist is alone (D104).
-      const count = await humanCount(page, sample.count, reportRoster);
+      let recorders = 0;
+      machines.now = [];
+      let named = true;
+      let known = 0;
+      const count = await humanCount(
+        page,
+        sample.count,
+        (names, complete, bots) => {
+          recorders = bots;
+          named = complete;
+          known = names.length + bots;
+          reportRoster?.(names, complete, bots);
+        },
+        machines,
+      );
       if (left.aborted) return;
       // A departure can mask an arrival. Compare consecutive lists, baseline after a
       // missing panel, and keep the headcount fallback for tabs without a roster.
       const previous = roster;
-      const arrival = previous && sample.roster?.some((key) => !previous.has(key));
-      roster = sample.roster && new Set(sample.roster);
-      if (count === 1 && people !== 1) emit('alone');
-      else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
-      else if (count && people && count < people) emit('participant_left');
-      if (count && count !== people) {
-        people = count;
-        for (const cb of counters) cb(people - 1);
+      // Whoever comes in is named a moment after being counted. Until then it may be a recorder, which is no
+      // person: greeting it would leave the first guest without the opening and the notices (PANT-4774).
+      // The first look waits too, but only where the page has names to give at all.
+      const first = people === undefined;
+      const waiting =
+        !named &&
+        count !== undefined &&
+        count > (people ?? 1) &&
+        unnamed < UNNAMED_READS &&
+        (!first || machines.listed);
+      unnamed = waiting ? unnamed + 1 : 0;
+      if (!waiting) {
+        const came = previous ? (sample.roster ?? []).filter((key) => !previous.has(key)).length : 0;
+        // A recorder that was counted as a person before its name showed is no arrival now, and hides nobody else's.
+        const arrival = came > Math.max(0, recorders - recordersBefore - nameless);
+        recordersBefore = recorders;
+        nameless = count ? Math.max(0, (sample.count ?? 1) - 1 - known) : 0;
+        // A guest may be called "Sam Recorder". Whoever talks is a person, and hears the opening and the notices.
+        for (const { speaker, text } of sample.captions) if (text && machines.now.includes(speaker)) spoke.add(speaker);
+        // The mark does not say who speaks: it counts only while one recorder is the only other one here.
+        const [only] = machines.now;
+        voices =
+          only !== undefined && machines.now.length === 1 && count === 1 && sample.othersSpeaking ? voices + 1 : 0;
+        if (only !== undefined && voices >= VOICED_READS) spoke.add(only);
+        roster = sample.roster && new Set(sample.roster);
+        if (count === 1 && people !== 1) emit('alone');
+        else if (arrival || (count && people !== undefined && count > people)) emit('participant_joined');
+        else if (count && people && count < people) emit('participant_left');
+        if (count && count !== people) {
+          people = count;
+          for (const cb of counters) cb(people - 1);
+        }
       }
       // Allowing and stopping are matched in fixed code before anything else reads the captions: a stop
       // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
       allow?.present(sample.tiles);
       allow?.captionRows(sample.captions);
-      const said = read(sample.captions, clock.now());
+      if (!left.aborted) for (const cb of captionReaders) cb(sample.captions);
+      // Before the first count nobody listens yet: what is said meanwhile stays on the page for the next look.
+      const said = waiting && first ? [] : read(sample.captions, clock.now());
       allow?.speech(said);
       ears.captions(said);
+      if (pictured && !left.aborted && !rooms.moving()) lookAtCamera(sample.cameraSending);
       if (!left.aborted && !rooms.moving()) {
         const { captionsOn, othersSpeaking } = sample;
         if (listening && sample.unreadable && !unreadable) report({ fallback: 'no_utterance' });
@@ -262,7 +374,11 @@ export function mediaFor(
           if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
         }
         theirs = seen;
-        for (const cb of hearingListeners) cb({ captionsOn, othersSpeaking, othersCaptioned });
+        // Who is shown speaking, the captions and the sound together (PANT-4301): with the recogniser at work the
+        // captions may be off, and then a voice in the sound is somebody speaking too. With the captions on the page
+        // says who speaks; loud music that nobody says a word in is not a meeting it cannot hear.
+        const heardNow = ears.look({ captionsOn, othersSpeaking, othersCaptioned });
+        for (const cb of hearingListeners) cb(heardNow);
         // Somebody turned the captions off: turned on again now and then, never waited for here.
         if (!captionsOn && !captioning && reads % CAPTIONS_EVERY === 0) {
           captioning = true;
@@ -338,6 +454,17 @@ export function mediaFor(
     onRoster(cb) {
       reportRoster = cb;
     },
+    onCaptions(cb) {
+      captionReaders.add(cb);
+    },
+    ...(pictured
+      ? {
+          onCamera(cb: (sending: boolean) => void) {
+            cameraListeners.add(cb);
+            if (!seen) cb(false);
+          },
+        }
+      : {}),
     onPeople(cb) {
       counters.add(cb);
       if (people !== undefined) cb(people - 1);
@@ -414,6 +541,7 @@ export function liveKitMedia(text: TextMeetingMedia, room: GoogleMeetLiveKitRoom
     welcomeMedia: () => text,
     ...(text.onRoster ? { onRoster: text.onRoster } : {}),
     ...(text.onPeople ? { onPeople: text.onPeople } : {}),
+    ...(text.onCamera ? { onCamera: text.onCamera } : {}),
     onState(cb) {
       text.onState(cb);
       room.onState(cb);
@@ -441,9 +569,21 @@ export function googleMeet(
   onJoinError?: (info: JoinErrorInfo) => void,
   liveKit?: GoogleMeetLiveKit,
 ) {
-  let active: { id: string; close: (endForAll?: boolean) => Promise<void> } | undefined;
-  const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function enter({ target, meetingId, signal, onWaiting, onKnocks }: JoinRequest): Promise<JoinResult> {
+  let active:
+    | {
+        id: string;
+        close: (endForAll?: boolean) => Promise<void>;
+        sound?: (heard: (samples: Int16Array, atMs: number) => void) => Promise<() => void>;
+      }
+    | undefined;
+  async function enter({
+    target,
+    meetingId,
+    signal,
+    onWaiting,
+    onKnocks,
+    keepSound,
+  }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -454,7 +594,10 @@ export function googleMeet(
       !/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/.test(url.pathname)
     )
       return { state: 'failed', reason: 'bad_target' };
-    if (signal.aborted || active) return stopped;
+    // Asked to stop, or nobody answered at the door in time: neither is a person's no.
+    const stopped: JoinResult = { state: 'refused', reason: 'waited_out' };
+    if (signal.aborted) return stopped;
+    if (active) return { state: 'failed', reason: 'profile_in_use' };
     const left = new AbortController();
     let page: Controls | undefined;
     let browser: MeetBrowser | undefined;
@@ -506,7 +649,7 @@ export function googleMeet(
       heardBy = await liveKit?.open().catch(() => undefined);
       if (left.signal.aborted) return stopped;
       const tab = await browser.newPage();
-      page = meetPage(tab, !!stt && !heardBy);
+      page = meetPage(tab, !!stt && !heardBy, keepSound === true);
       cameraCopy = camera ? await cameraOpts?.openCameraCopy?.() : undefined;
       if (left.signal.aborted) {
         cameraCopy?.close();
@@ -522,11 +665,12 @@ export function googleMeet(
         url.origin + url.pathname,
         target.displayName,
         onWaiting,
-        camera,
+        camera && target.asWritten ? { ...camera, asWritten: true } : camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
         voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),
         pictures && ((jpeg) => void pictures(jpeg)),
+        cameraOpts?.onFace,
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
@@ -597,7 +741,19 @@ export function googleMeet(
       // A guest present at admission need not send a join event. An exit or overlay
       // gives no count; the caption loop reports the exit on its next read.
       const initial = await page.read().catch(() => undefined);
-      const initialCount = await humanCount(page, typeof initial === 'object' ? initial.count : undefined);
+      let whole = true;
+      const list = { spoke: new Set<string>(), now: [], listed: false };
+      const counted = await humanCount(
+        page,
+        typeof initial === 'object' ? initial.count : undefined,
+        (_, complete) => {
+          whole = complete;
+        },
+        list,
+      );
+      // Somebody without a name yet may be a recorder: the first look counts, once the name shows (PANT-4774).
+      // Where the page gives no names at all there is nothing to wait for.
+      const initialCount = whole || !list.listed ? counted : undefined;
       if (left.signal.aborted) return stopped;
       const text = mediaFor(
         page,
@@ -610,6 +766,7 @@ export function googleMeet(
         !heardBy && unavailable,
         initialCount,
         allow,
+        camera !== undefined,
       );
       const media: MeetingMedia = heardBy ? liveKitMedia(text, heardBy) : text;
       if (bed !== undefined && !left.signal.aborted) {
@@ -620,6 +777,10 @@ export function googleMeet(
         };
         play(true);
         media.pauseRoomSound = (paused) => play(!paused);
+      }
+      if (keepSound && active) {
+        const joinedPage = page;
+        active.sound = (heard) => joinedPage.sound(pageSoundReader(clock.now, heard));
       }
       joined = true;
       return { state: 'joined', media };
@@ -658,8 +819,15 @@ export function googleMeet(
   }
   return {
     enter,
+    async sound(id: string, heard: (samples: Int16Array, atMs: number) => void) {
+      if (active?.id !== id || active.sound === undefined) throw new Error('This meeting hands over no sound');
+      return active.sound(heard);
+    },
     async leave(id: string, reason?: LeaveReason) {
       if (active?.id === id) await active.close(reason === 'asked_to_end');
+      // A service that stopped without warning left this one: its Chrome may still be in there (PANT-4311).
+      else if (active === undefined && reason === 'lost' && !(await closeOldChrome(dir)))
+        throw new Error('the Chrome of an earlier run is still open');
     },
     async dispose() {
       await active?.close();

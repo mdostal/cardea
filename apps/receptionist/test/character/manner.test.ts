@@ -160,7 +160,12 @@ describe('manner.json', () => {
   });
 
   it('keeps one plain line per part and leaves out what a later release adds', () => {
-    const text = JSON.stringify({ humor: 'Dry.\nVery\u0007 dry.‮', traits: [' tidy '], mood: 'new', examples: [] });
+    const text = JSON.stringify({
+      humor: 'Dry.\nVery\u0007 dry.\u202E',
+      traits: [' tidy '],
+      mood: 'new',
+      examples: [],
+    });
     expect(parseManner(text)).toEqual({ ok: true, manner: { humor: 'Dry. Very dry.', traits: ['tidy'] } });
     expect(parseManner('{}')).toEqual({ ok: true });
   });

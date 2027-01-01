@@ -1,6 +1,6 @@
 // UI.30: with the operator UI mounted, the routes that take no bearer token are exactly `/health`
-// (F3a's liveness probe), the UI shell, the pairing exchange and the Talk page voice socket (which
-// checks the browser session in its first message), each listed with its reason. Every
+// (F3a's liveness probe), the UI shell, the pairing exchange, the Talk page voice socket (which
+// checks the browser session in its first message) and the Google Meet panel (which checks its own pass), each listed with its reason. Every
 // other route answers 401 without the header, and a token in a query string or a cookie does not count.
 import { describe, expect, it } from 'vitest';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
@@ -21,11 +21,21 @@ describe('UI.30 route inventory', () => {
     const open = openOperatorRoutes(server);
     expect(open.map((route) => route.url).sort()).toEqual([
       '/',
+      '/api/v1/door/hello',
+      '/api/v1/door/session',
+      '/api/v1/door/session/end',
+      '/api/v1/panel/ask',
+      '/api/v1/panel/code',
+      '/api/v1/panel/meeting',
+      '/api/v1/panel/notes',
+      '/api/v1/panel/pass',
+      '/api/v1/panel/stop',
       '/api/v1/ui/dictation',
       '/api/v1/ui/google/return',
       '/api/v1/ui/session',
       '/api/v1/ui/voice',
       '/health',
+      '/meet-panel',
       '/ui',
       '/ui/',
       '/ui/*',
@@ -35,11 +45,18 @@ describe('UI.30 route inventory', () => {
     const routes = operatorRoutes(server);
     expect(routes).toEqual([
       { method: 'GET', url: '/' },
+      { method: 'GET', url: '/api/v1/door/hello' },
+      { method: 'POST', url: '/api/v1/door/session' },
+      { method: 'POST', url: '/api/v1/door/session/end' },
       { method: 'GET', url: '/api/v1/openapi.json' },
       ...operations.operations
         .filter((op) => op.surfaces.api)
         .map((op) => ({ method: 'POST', url: `/api/v1/operations/${op.name}` }))
         .sort((a, b) => a.url.localeCompare(b.url)),
+      ...['ask', 'code', 'meeting', 'notes', 'pass', 'stop'].map((name) => ({
+        method: 'POST',
+        url: `/api/v1/panel/${name}`,
+      })),
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/approval' },
       { method: 'POST', url: '/api/v1/ui/booking' },
@@ -54,12 +71,14 @@ describe('UI.30 route inventory', () => {
       { method: 'POST', url: '/api/v1/ui/key' },
       { method: 'POST', url: '/api/v1/ui/model' },
       { method: 'POST', url: '/api/v1/ui/operator-phone' },
+      { method: 'POST', url: '/api/v1/ui/panel' },
       { method: 'POST', url: '/api/v1/ui/phone' },
       { method: 'POST', url: '/api/v1/ui/remove-setup-helper' },
       { method: 'POST', url: '/api/v1/ui/session' },
       { method: 'POST', url: '/api/v1/ui/setup-follow-up' },
       { method: 'GET', url: '/api/v1/ui/voice' },
       { method: 'GET', url: '/health' },
+      { method: 'GET', url: '/meet-panel' },
       { method: 'GET', url: '/ui' },
       { method: 'GET', url: '/ui/' },
       { method: 'GET', url: '/ui/*' },

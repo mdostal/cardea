@@ -1,0 +1,26 @@
+{
+  "name": "a project caller who will not answer is put through",
+  "caller":
+    [
+      "Hello, Riley Sample here from Example Publishing. I would like some help optimising our processes.",
+      "I would rather discuss that with a person.",
+    ],
+  "model":
+    [
+      {
+        "say": "Great, I will put you through.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "Of course. One moment, I will put you through.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "forwarded",
+      "replyContains": ["What takes the most time or trouble in it today?", "Of course. One moment"],
+      "replyExcludes": ["Which number"],
+    },
+}

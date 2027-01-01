@@ -1,0 +1,18 @@
+id: s34-types
+epic: cardea-s34-all-conversations
+title: 'The other types in one list'
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s34-conversations-page
+description: >-
+  Messages, meetings, mail and LinkedIn threads, bookings and tests in the same list, with counts.
+  Done under PANT-3817: the types conversations.list returns (calls, missed, messages, meetings, typed, tests) with counts, tests left out of All. Left: mail and LinkedIn threads, bookings, and marking a phone call as a test.
+acceptance_criteria:
+- 'A call that left a message and made a booking is one row in All.'
+- 'Each count equals the rows behind it.'
+- 'A phone call can be marked as a test, and tests are left out of All.'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

@@ -154,8 +154,13 @@ export const MEETING_ACTIONS = [
   'warned',
   'removed',
   'approve',
+  // It may take the last call of the phone account (PANT-4256).
+  'last_call',
   'decline',
   'join',
+  // From the operator's own calendars (PANT-3758): an assistant sent to a meeting, or taken back out.
+  'send',
+  'unsend',
   'admit',
   'deny',
   'expect',
@@ -175,16 +180,37 @@ export const MEETING_ACTIONS = [
   'followup_build',
   // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
   'capture_start',
+  'start_here',
   'capture_stop',
   // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
+  /** The meeting service's own transcript was asked for by hand (PANT-4312). */
+  'transcript_fetch',
+  /** The service was asked to write one of this meeting by itself, or no more (PANT-4313). */
+  'transcript_auto_on',
+  'transcript_auto_off',
   // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
   'cover_notes',
   'cover_cover',
   'cover_unset',
   'cover_minutes',
+  'stance_auto',
+  'stance_host',
+  'stance_meeting',
+  'stance_screen',
+  'stance_notes',
+  'stance_unset',
+  'answers_name_on',
+  'answers_name_off',
+  'answers_name_unset',
+  // Told to be quiet, in the room or on the page (PANT-4524): for the rest, for now, or no longer.
+  'quiet_rest',
+  'quiet_now',
+  'quiet_lifted',
   'cover_here',
+  // "This is me", tapped on a person in the live view (PANT-4524); never the name.
+  'operator_confirmed',
   // Cover for me, ask first (s19): the operator answered the ask, or said ahead of time how it goes.
   'cover_reply_start_now',
   'cover_reply_wait_5',
@@ -373,6 +399,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^type$/, z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)],
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
+  // How callers are told: which wording, never the operator's own sentence.
+  [/^recording\.wording$/, z.enum(['short', 'long', 'own'])],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   [/^retention\.card_follows_transcripts$/, z.enum(BOOLEAN_VALUES)],
   // A period in days, or not chosen: keep.
@@ -422,6 +450,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.hearing$/, z.enum(['captions', 'stt.google', 'voice_runtime'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen', 'notes'])],
+  [/^meetings\.answer_to_name$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.with_operator$/, z.enum(['polite', 'listen', 'take_part'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
@@ -434,9 +464,29 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // Cover for me (s19): the mode and N; the operator's names are operator wording, never recorded.
   [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
   [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
+  // How many of the operator's own calendars are shown (PANT-3758), never which.
+  [/^meetings\.(?:your|notes)_calendars$/, z.string().regex(/^(0|[1-9][0-9]?)$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
+  // The order for one service, and the services notes are taken in (PANT-4311); `not_chosen` where nobody chose.
+  [
+    /^meetings\.orders\.(google_meet|zoom|teams|webex)$/,
+    z
+      .string()
+      .regex(
+        /^(not_chosen|(browser|dial_in|hosted|feed|this_computer|afterwards)(,(browser|dial_in|hosted|feed|this_computer|afterwards)){0,5})$/,
+      ),
+  ],
+  [
+    /^meetings\.notes_services$/,
+    z.string().regex(/^(none|not_chosen|(google_meet|zoom|teams|webex)(,(google_meet|zoom|teams|webex)){0,3})$/),
+  ],
+  // Whether it may call a meeting's phone number: not chosen until the operator says.
+  [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+  // How long a past meeting stays: days, or no period chosen (PANT-4255).
+  [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
+  [/^meetings\.dial_in\.notes$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [
     /^meetings\.(dial_in\.settle_seconds|[a-z_]+_(seconds|minutes|days|per_day)|max_minutes)$/,

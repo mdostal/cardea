@@ -1,10 +1,18 @@
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import type { Answers } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createPrompter } from '../../src/cli/prompt.js';
+import { operations } from '../../src/operations/index.js';
 import { buildWizardPlan, type PlanField, type PlanStep } from '../../src/wizard/plan.js';
 import { runWizard } from '../../src/wizard/runner.js';
 import { TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { RECORDING_REMINDER, recordingFromAnswers } from '../../src/wizard/steps/recording.js';
+import {
+  RECORDING_REMINDER,
+  recordingFromAnswers,
+  recordingStep as stepFor,
+} from '../../src/wizard/steps/recording.js';
+import { testHomeRoot } from '../support/test-home.js';
 import { applySpy, IDENTITY, scriptedPrompter, testRegistry } from './support.js';
 
 function recordingStep(steps: readonly PlanStep[]): PlanStep | undefined {
@@ -119,7 +127,11 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       apply: on.apply,
     });
     expect(on.calls[0]?.answers['recording.announce']).toBe(true);
-    expect(recordingFromAnswers(on.calls[0]?.answers ?? {})).toEqual({ audio_default: true, announce: true });
+    expect(recordingFromAnswers(on.calls[0]?.answers ?? {})).toEqual({
+      audio_default: true,
+      announce: true,
+      wording: 'short',
+    });
 
     // Set false while audio is on: refused, naming the rule, in a scripted run.
     const refusedSpy = applySpy();
@@ -165,6 +177,57 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       apply: off.apply,
     });
     expect(result.ok).toBe(true);
-    expect(recordingFromAnswers(off.calls[0]?.answers ?? {})).toEqual({ audio_default: false, announce: false });
+    expect(recordingFromAnswers(off.calls[0]?.answers ?? {})).toMatchObject({
+      audio_default: false,
+      announce: false,
+    });
+  });
+
+  it('offers three wordings with the exact words, and asks for an own sentence only when it is chosen (PANT-4294)', async () => {
+    const field = (answers: Answers, name: string) => stepFor(answers).fields.find((one) => one.name === name);
+    const base = { ...IDENTITY, 'recording.audio_default': true };
+    const abouts = (answers: Answers) => field(answers, 'recording.wording')?.options?.map(({ about }) => about) ?? [];
+    expect(field(base, 'recording.wording')).toMatchObject({ default: 'short', choices: ['short', 'long', 'own'] });
+    expect(abouts(base)[0]).toMatch(/^Callers hear: “.*on a recorded line/);
+    expect(abouts(base)[1]).toContain('This call is being recorded.');
+    expect(field(base, 'recording.own_sentence')?.silent).toBe(true);
+    const own = {
+      ...base,
+      'recording.wording': 'own',
+      'recording.own_sentence': 'You should know this call is recorded.',
+    };
+    expect(field(own, 'recording.own_sentence')?.silent).toBeUndefined();
+    expect(abouts(own)[2]).toContain('Callers hear: “You should know this call is recorded.');
+    expect(recordingFromAnswers(own)?.wording).toBe('You should know this call is recorded.');
+    // Nothing recorded, nothing asked.
+    expect(field({ ...base, 'recording.audio_default': false }, 'recording.wording')?.silent).toBe(true);
+
+    for (const sentence of ['', 'This call is not recorded.']) {
+      const spy = applySpy();
+      const result = await runWizard({
+        registry: testRegistry(),
+        scripted: true,
+        answers: { ...base, 'recording.wording': 'own', 'recording.own_sentence': sentence },
+        apply: spy.apply,
+      });
+      expect(result.ok ? '' : result.reason).toContain('recording.own_sentence');
+      expect(spy.calls).toEqual([]);
+    }
+  });
+
+  it('an own sentence given over the API waits for a person; the ready-made ones do not', async () => {
+    const add = operations.get('receptionist.add');
+    const asks = (more: object) =>
+      add?.approvalRequiredWhen?.(
+        { ...IDENTITY, 'recording.audio_default': true, ...more } as never,
+        {
+          home: join(testHomeRoot(), 'none'),
+          services: {},
+        } as never,
+      );
+    expect(await asks({ 'recording.wording': 'long' })).toBe(false);
+    expect(await asks({ 'recording.wording': 'own', 'recording.own_sentence': 'Yes, this call is recorded.' })).toBe(
+      true,
+    );
   });
 });

@@ -4,7 +4,9 @@
 // (operations/interactive/ui-pair.ts, listed in operations/exclusions.ts).
 import { z } from 'zod';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { recordOperationAudit } from '../../control/audit.js';
 import { listUiSessions, revokeUiSession, setUiSessionPush, UI_SCOPES } from '../../home/token.js';
+import { withdrawApprovedBy } from '../../panel/passes.js';
 import { ensureVapidKeys } from '../../push/vapid.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
@@ -23,6 +25,8 @@ const listOutput = z.strictObject({
       installed: z.boolean(),
       /** Whether the session holds a push subscription (s12-push); revoking the session deletes it. */
       push: z.boolean(),
+      /** `door`: signed in at the shared page for several companies, not here (PANT-4908). */
+      via: z.enum(['page', 'door']),
       created_at: z.string(),
       expires_at: z.string(),
     }),
@@ -47,6 +51,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
         scopes: [...s.scopes],
         installed: s.installed,
         push: s.push,
+        via: s.via,
         created_at: s.createdAt,
         expires_at: s.expiresAt,
       })),
@@ -56,7 +61,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
 
 /** What `ui.sessions.revoke` asks the caller to confirm, word for word. */
 export function revokeSentence(id: string): string {
-  return `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted.`;
+  return `Sign out the browser session ${id}; it stops working on its next request and its push subscription is deleted. Google Meet panels it approved close too.`;
 }
 
 const revokeInput = z.strictObject({
@@ -69,7 +74,7 @@ const revokeOutput = z.strictObject({ revoked: z.literal(true), id: z.string() }
 export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof revokeOutput> = {
   name: 'ui.sessions.revoke',
   description:
-    'Sign a browser out of the operator UI; its token stops working on the next request, without a restart, and its push subscription is deleted with it.',
+    'Sign a browser out of the operator UI; its token stops working on the next request, without a restart, and its push subscription is deleted with it. The passes of the Google Meet panels it approved are withdrawn.',
   input: revokeInput,
   output: revokeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -81,10 +86,21 @@ export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof rev
     scriptable: true,
   },
   async handler(ctx, { id }) {
+    const session = listUiSessions(ctx.home).find((one) => one.id === id);
     if (!revokeUiSession(ctx.home, id)) {
       throw new OperationError(`There is no browser session ${id}. Run \`cardea ui sessions list\` to see them.`);
     }
+    withdrawApprovedBy(ctx.home, id);
     await ctx.services.recordUiAudit?.(ctx.home, 'ui_session_revoked');
+    // Whose it was: the row stays when the record is gone, so an approval of this device keeps its name.
+    if (session?.via === 'door')
+      await recordOperationAudit({
+        home: ctx.home,
+        operation: 'door.session.remove',
+        via: ctx.via,
+        tokenId: id,
+        client: session.device,
+      });
     return { revoked: true, id };
   },
 };

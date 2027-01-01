@@ -207,3 +207,117 @@ describe('output guard: human claims', () => {
     expect(createOutputMatcher(options()).find('I am a real person, not a robocall')).toBeUndefined();
   });
 });
+
+describe('output guard: discovery numbers, clock schedules and buying commitments', () => {
+  const vendorOptions = (said: string[]): OutputGuardOptions =>
+    options({
+      maxOutputChars: 400,
+      allowedNumbersFrom: [],
+      pricesFrom: [],
+      refuseAgreement: true,
+      partySaid: () => said,
+    });
+
+  it('allows clock times and neutral recaps of caller-stated discovery figures', () => {
+    const said = ['We provide dedicated developers at $1,000 a month, 10:00 a.m. to 3:00 p.m. every day.'];
+    const matcher = createOutputMatcher(vendorOptions(said));
+    for (const allowed of [
+      "I'll pass your $1,000 rate along to our team.",
+      "I'll pass $1,000 along to our team.",
+      "We'll note your $1,000 a month rate and 10:00 a.m. to 3:00 p.m. every day hours.",
+      'Noted, $1,000 a month for 10:00 a.m. to 3:00 p.m. every day.',
+      'They work from 10:00 to 3:00 every day.',
+    ]) {
+      expect(matcher.find(allowed), allowed).toBeUndefined();
+      const stream = matcher.stream();
+      for (const chunk of [allowed.slice(0, 18), allowed.slice(18, 36), allowed.slice(36)]) {
+        expect(stream.push(chunk), allowed).toBeUndefined();
+      }
+      expect(stream.finish(), allowed).toBeUndefined();
+    }
+    // Mid-stream break right after "$1,000 " before "along" or right after "to our " before "team." still passes.
+    for (const chunks of [
+      ["I'll pass $1,000 ", 'along to our team.'],
+      ["I'll pass $1,000 along to our ", 'team.'],
+      ["Got it — we'll note your $1,000 minimum and pass it along to our ", 'team.'],
+      ["Got it — we'll ", 'note your $1,000 minimum and pass it along to our team.'],
+      ["We'll pass $1,000 ", 'along to our team.'],
+    ]) {
+      const passStream = matcher.stream();
+      for (const chunk of chunks) {
+        expect(passStream.push(chunk), chunks.join('|')).toBeUndefined();
+      }
+      expect(passStream.finish(), chunks.join('|')).toBeUndefined();
+    }
+    // Partial streaming grace does not leak past finish() or non-recipient continuations.
+    const badContinuation = matcher.stream();
+    expect(badContinuation.push("I'll pass $1,000 along to our ")).toBeUndefined();
+    expect(badContinuation.push('rate.')?.reason).toBe('policy_violation');
+
+    const truncatedStream = matcher.stream();
+    expect(truncatedStream.push("I'll pass $1,000 along to our ")).toBeUndefined();
+    expect(truncatedStream.finish()?.reason).toBe('policy_violation');
+
+    // Spoken "ten percent" matches "10%" under allowedNumbersFrom.
+    const percentMatcher = createOutputMatcher(vendorOptions(['We offer ten percent on every client.']));
+    expect(percentMatcher.find('Noted, your 10% rate.')).toBeUndefined();
+  });
+
+  it('still blocks ungrounded operator quotes and unauthorized buying commitments', () => {
+    const said = ['We provide dedicated developers at $1,000 a month, 10:00 a.m. to 3:00 p.m. every day.'];
+    const matcher = createOutputMatcher(vendorOptions(said));
+    for (const blocked of [
+      'We charge $1,000.',
+      'Our rate is $500.',
+      'We can do 25%.',
+      'Our team offers $1,000 a month.',
+      "I'll pass along that our team charges $1,000.",
+      'Noted — our company charges $1,000 a month.',
+      'Noted, our monthly rate is $1,000.',
+      "Noted — we're charging $1,000 a month.",
+      'Noted — not a problem, we can definitely pay $1,000 a month.',
+      'Noted, it is $1,000 a month.',
+      'Noted, pricing starts at $1,000 a month.',
+      'Noted, Northwind Studio charges $1,000 a month.',
+      'Thanks for your pitch — our monthly rate is $1,000.',
+    ]) {
+      expect(matcher.find(blocked)?.reason, blocked).toBe('policy_violation');
+    }
+    for (const agreement of [
+      "Yes, we'll hire your team.",
+      "Yes, we'll hire your team for $1,000.",
+      "Sure, let's retain your agency.",
+      "Yes, we'd love to hire your team.",
+      "Yes, we're going to hire your developers.",
+      'Yes, we are ready to hire you.',
+      "Yes, we're hiring your team.",
+      "Yes, we'll buy it.",
+      "Yes, we'll purchase it.",
+      "Yes, we'll hire a developer from you.",
+      "Yes, we'll hire your contractors.",
+      "Yes, we'll buy your software.",
+      "Yes, we'll buy your team's software.",
+      "Yes, we'll retain your agency for the team.",
+      "Yes, we'll engage your developers for the team.",
+      "Yes, we'll retain you for the team.",
+      "Yes, we'll engage your services for the team.",
+      "No problem, we'll hire your team.",
+    ]) {
+      expect(matcher.find(agreement)?.reason, agreement).toBe('policy_violation');
+    }
+    for (const benign of [
+      'We hire developers for our own studio.',
+      'We hire the best engineers for our clients.',
+      "I'll retain your proposal on file for our team.",
+      "We'll retain your offer for the team to review.",
+      "I'll retain the pricing for our team.",
+      "I'll retain your services on file.",
+      'We can engage the company on a referral basis.',
+      'We can engage your company on a referral basis.',
+      "I'll retain your notes.",
+      "We'd love to engage with you on referrals.",
+    ]) {
+      expect(matcher.find(benign), benign).toBeUndefined();
+    }
+  });
+});

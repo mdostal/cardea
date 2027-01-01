@@ -151,7 +151,19 @@ describe('registerOperationCommand', () => {
     expect(program.commands.find((c) => c.name() === 'init')?.description()).toBe(initOperation.description);
     await run('receptionist', 'list', '--json');
     expect(JSON.parse(out.join(''))).toEqual({
-      receptionists: [{ slug: 'studio', brand: 'Example Studio', name: 'studio', named: false, state: 'ready' }],
+      receptionists: [
+        {
+          slug: 'studio',
+          brand: 'Example Studio',
+          name: 'studio',
+          named: false,
+          state: 'ready',
+          job: null,
+          audience: null,
+          assistant: null,
+          line_ids: [],
+        },
+      ],
     });
   });
 
@@ -222,6 +234,16 @@ describe('registerOperationCommand', () => {
     await accepted.run('reset');
     expect(accepted.out.join('')).toBe('done: true\n');
     expect(handler).toHaveBeenCalledTimes(2);
+
+    // A person at the terminal is asked for a scriptable change too (PANT-3749).
+    const ask = vi.fn(async () => 'yes');
+    const reset = confirmed(true);
+    const there = cli({ registry: createOperationRegistry([reset]), isTerminal: true, ask });
+    registerOperationCommand(there.program, reset, { name: 'reset' });
+    await there.run('reset');
+    expect(there.err).toEqual([]);
+    expect(ask).toHaveBeenCalledWith('This resets the example. Type yes to confirm.');
+    expect(handler).toHaveBeenCalledTimes(3);
   });
 
   it('refuses an operation that is not in the bound registry', async () => {

@@ -563,7 +563,7 @@ const askOutput = z.strictObject({
   answer: untrusted(z.string(), { source: 'companion_note' }).nullable(),
   /** The numbers of the call lines the answer came from. */
   lines: z.array(z.number().int()),
-  /** The entries it came from: `b<n>` a brief line, `n:<id>` a private note, `o:<id>` your note, `k:<id>` knowledge. */
+  /** The entries it came from: `b<n>` a brief line, `n:<id>` a private note, `o:<id>` your note, `k:<id>` knowledge, `p:<id>` a point or an agenda item. */
   entries: z.array(z.string()),
 });
 
@@ -582,7 +582,7 @@ export const screenAskOperation: Operation<typeof askInput, typeof askOutput> = 
     const screen = await ctx.services.screen?.(ctx.home, slug);
     if (screen === undefined)
       throw new RefusedOperationError('Cardea answers in the running service; ask through its operator API.');
-    const taken = screen.ask(id, question);
+    const taken = ctx.sharedPage ? screen.askShared(id, question) : screen.ask(id, question);
     if (taken.state === 'no_step')
       throw new RefusedOperationError(
         'Cardea is not sitting in that meeting with a model and the call screen, so nothing can answer.',

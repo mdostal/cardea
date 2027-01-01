@@ -22,8 +22,15 @@ export type CallOutcome =
     }
   | {
       kind: 'ended';
-      /** `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
-      why: GuardReasonCode | 'caller_hung_up' | 'completed' | 'pitch_kept' | 'missed' | typeof OPERATOR_ENDED;
+      /** `our_failure`: something of ours broke and the call ended for it (PANT-4160). `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
+      why:
+        | GuardReasonCode
+        | 'caller_hung_up'
+        | 'completed'
+        | 'our_failure'
+        | 'pitch_kept'
+        | 'missed'
+        | typeof OPERATOR_ENDED;
     };
 
 /**
@@ -67,6 +74,8 @@ export interface OutcomeSink {
     callerAssurance: ContactRef['assurance'];
     outcome: CallOutcome;
     message?: MessageRecord;
+    /** The message's `callbackNumber` is the one the call came from, not one they said: it goes into no event (D157). */
+    lineNumber?: boolean;
     /** The post-call summary (untrusted data, provenance `summary`). */
     summary?: string;
     memory?: CallMemoryNote;

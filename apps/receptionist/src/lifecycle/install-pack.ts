@@ -4,7 +4,7 @@
 // Beside them goes a copy of the registry, for what belongs to the install and not to one receptionist: names,
 // assistants, who answers which number, desk rules, the value policy and the install settings.
 //
-// Two copies never answer the same number. Packing to move stops this install first (settings/standing.ts); a copy
+// Two copies never answer the same number. Packing to move ends with this install parked (settings/standing.ts); a copy
 // made with `keep` leaves this one answering, and then the unpacked one leaves the numbers alone.
 import {
   chmodSync,
@@ -20,13 +20,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Registry } from '@cardea/conversation';
+import { INSTALL_SCOPE, type Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { GOOGLE_INSTALL } from '../adapters/calendar/google/install.js';
 import { libraryRoot } from '../character/library.js';
 import { version } from '../core/version.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import type { OperationVia } from '../operations/types.js';
+import { operatorBedsRoot } from '../room-sound/clips.js';
 import { ARRIVED_KEYS, arriveSettings, HELD_KEY, heldNumbers, MOVED_KEY, movedAway } from '../settings/standing.js';
 import { INSTALL_DIR } from '../store/install-memory-store.js';
 import { listMigrations, migrate } from '../store/migrate.js';
@@ -45,6 +47,7 @@ import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from 
 export const PACK_FILE = 'install.json';
 const PACK_REGISTRY = 'registry.db';
 const PACK_LIBRARY = 'characters';
+const PACK_ROOM_SOUND = 'room-sound';
 /** Where the databases an unpack replaced are kept, below the home. */
 export const SET_ASIDE = 'set-aside';
 
@@ -56,6 +59,12 @@ const keySchema = z.strictObject({
 /** The name of a key this install held; never its value. */
 export type KeyName = z.infer<typeof keySchema>;
 export const keyNames = z.array(keySchema);
+
+/** Sign-ins of the whole install. They belong to no adapter, so the registry does not name them (PANT-4235). */
+const INSTALL_SIGN_INS = [
+  { adapter: GOOGLE_INSTALL, name: 'CLIENT_SECRET' },
+  { adapter: GOOGLE_INSTALL, name: 'REFRESH_TOKEN' },
+] as const;
 
 const packSchema = z.strictObject({
   format: z.literal(1),
@@ -87,7 +96,7 @@ export const STAYS: Readonly<Record<string, string>> = {
 
 /** Install settings that describe the machine and not the install. */
 export const LOCAL_SETTING =
-  /^(?:public_base_url|public_address\..*|tunnel\..*|operator_address\..*|update\..*|storage_.*|where\..*|numbers\.held|meeting_seat_mb|max_concurrent_meetings)$/;
+  /^(?:public_base_url|public_address\..*|tunnel\..*|operator_address\..*|update\..*|storage_.*|where\..*|numbers\.held|meeting_seat_mb|phone_calls_at_once|max_concurrent_meetings)$/;
 
 const stampOf = (now: Date) => now.toISOString().replace(/[:.]/g, '-');
 
@@ -115,11 +124,11 @@ export interface PackInput {
   via: OperationVia;
   registry?: Registry;
   /** Whether this install holds a value for a key of one receptionist. */
-  holdsKey?(key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+  holdsKey?(key: { slug: string; adapterId: string; name: string }): Promise<boolean>;
   now?: Date;
 }
 
-/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: the caller stops it first. */
+/** Writes the whole install into `<to>/cardea-install-<time>/`. It changes nothing here: for a move the caller stops it first. */
 export async function packInstall(home: HomePath, input: PackInput): Promise<{ folder: string; pack: InstallPack }> {
   const now = input.now ?? new Date();
   let parent = resolve(input.to);
@@ -143,6 +152,7 @@ export async function packInstall(home: HomePath, input: PackInput): Promise<{ f
   try {
     await copyRegistry(home, join(folder, PACK_REGISTRY));
     if (existsSync(libraryRoot(home))) copyTreeNoSymlinks(libraryRoot(home), join(folder, PACK_LIBRARY));
+    if (existsSync(operatorBedsRoot(home))) copyTreeNoSymlinks(operatorBedsRoot(home), join(folder, PACK_ROOM_SOUND));
     const packed: { slug: string; folder: string }[] = [];
     const keys: KeyName[] = [];
     for (const { slug } of going) {
@@ -161,6 +171,11 @@ export async function packInstall(home: HomePath, input: PackInput): Promise<{ f
             keys.push({ receptionist: slug, adapter: adapter.id, name });
           }
         }
+      }
+    }
+    for (const { adapter, name } of INSTALL_SIGN_INS) {
+      if (await input.holdsKey?.({ slug: INSTALL_SCOPE, adapterId: adapter, name })) {
+        keys.push({ receptionist: INSTALL_SCOPE, adapter, name });
       }
     }
     const pack: InstallPack = {
@@ -225,7 +240,7 @@ async function lookBefore(home: HomePath, pack: InstallPack): Promise<Before> {
   }
 }
 
-const REPLACED = [INSTANCE_DB, `${INSTANCE_DB}-wal`, `${INSTANCE_DB}-shm`, INSTALL_DIR, PACK_LIBRARY];
+const REPLACED = [INSTANCE_DB, `${INSTANCE_DB}-wal`, `${INSTANCE_DB}-shm`, INSTALL_DIR, PACK_LIBRARY, PACK_ROOM_SOUND];
 
 /** Removes `dir` unless something is in it. */
 function removeEmptyDir(dir: string): void {
@@ -369,6 +384,8 @@ export async function unpackInstall(
       }
       // The whole library, over the characters the single restores adopted from their own copies.
       if (existsSync(join(from, PACK_LIBRARY))) copyTreeNoSymlinks(join(from, PACK_LIBRARY), libraryRoot(home));
+      const beds = join(from, PACK_ROOM_SOUND);
+      if (existsSync(beds)) copyTreeNoSymlinks(beds, operatorBedsRoot(home));
       const settings = await copyInstallTables(home, registry, before.local, pack);
       await arriveSettings(home, settings, input.via);
       if (!before.hadReceptionists) rmSync(aside, { recursive: true, force: true });

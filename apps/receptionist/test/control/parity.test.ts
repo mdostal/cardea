@@ -31,6 +31,9 @@ const TOKEN = 'parity-test-token-placeholder';
  * are updated in the same reviewed PR (B6b.15).
  */
 const EXPECTED_EXCLUSIONS = [
+  // PANT-4293: the page sends a recording as bytes; the CLI and MCP name a file with room_sound.add.
+  'outgoing.settle',
+  'room_sound.upload',
   'dm.intake',
   'desk.intake',
   'desk.screen.resolve',
@@ -71,6 +74,7 @@ const EXPECTED_EXCLUSIONS = [
   'meetings.companion.room_line.approve',
   'meetings.capture.start',
   'meetings.leave',
+  'meetings.yours.unsend',
   'meetings.open',
   // s20-flayr-link: a person starts a Flayr link at the terminal or in the browser; never the API or MCP.
   'character.flayr.link',

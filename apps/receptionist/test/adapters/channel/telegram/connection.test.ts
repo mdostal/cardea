@@ -6,6 +6,7 @@ import { telegramChannelDescriptor } from '../../../../src/adapters/channel/tele
 import { TELEGRAM_SECRETS } from '../../../../src/adapters/channel/telegram/settings.js';
 import type { InboundEvent } from '../../../../src/contracts/index.js';
 import { FAKE_BOT, FakeTelegram, fakeTelegramToken } from '../../../support/fake-telegram.js';
+import { post } from '../../../support/permits.js';
 import { flushTicks, memoryScope } from '../slack/_helpers.js';
 import { type TelegramRig, telegramRig } from './rig.js';
 
@@ -124,7 +125,7 @@ describe('channel.telegram connection', () => {
       attachments: 0,
     });
     // Text goes out as it is: no markup mode is named, so nothing in it can be read as markup.
-    expect(await parts.deliver({ id: String(PERSON.id) }, '*not bold* <b>x</b>')).toEqual({ messageRef: '11' });
+    expect(await post(parts, { id: String(PERSON.id) }, '*not bold* <b>x</b>')).toEqual({ messageRef: '11' });
     expect(requests.at(-1)).toEqual({
       url: `https://api.telegram.org/bot${token}/sendMessage`,
       body: {
@@ -161,10 +162,10 @@ describe('channel.telegram connection', () => {
         },
       },
     });
-    expect(await parts.deliver({ id: '7000011' }, 'Hello')).toEqual({ messageRef: '1' });
+    expect(await post(parts, { id: '7000011' }, 'Hello')).toEqual({ messageRef: '1' });
     expect(waits).toEqual([2_000, 2_000]);
     refusals.push(600);
-    await expect(parts.deliver({ id: '7000011' }, 'Hello')).rejects.toThrow('Too Many Requests');
+    await expect(post(parts, { id: '7000011' }, 'Hello')).rejects.toThrow('Too Many Requests');
     expect(waits).toHaveLength(2);
     await parts.dispose();
   });

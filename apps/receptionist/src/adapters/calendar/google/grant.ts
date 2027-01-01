@@ -160,12 +160,9 @@ export async function redeemGrant(opts: {
   );
   // The person can leave the box of a permission unticked; the answer says what was given.
   const given = (answer.scope ?? opts.scopes.join(' ')).split(' ');
-  if (
-    opts.scopes.some((scope) => !given.includes(scope)) ||
-    (opts.exact && given.some((scope) => !opts.scopes.includes(scope))) ||
-    answer.refresh_token === undefined
-  )
+  if (opts.scopes.some((scope) => !given.includes(scope)) || answer.refresh_token === undefined)
     throw new CalendarGrantError('not_enough');
+  if (opts.exact && given.some((scope) => !opts.scopes.includes(scope))) throw new CalendarGrantError('too_much');
   return Secret.of(answer.refresh_token);
 }
 

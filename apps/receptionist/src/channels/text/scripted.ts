@@ -3,9 +3,12 @@
 // itself post; the adapter reports what people post, drops its own and automated messages, and
 // keeps what it delivered. Its identity kind, assurance and `selfPairing` are options, so one test
 // adapter stands in for a platform of either assurance.
+
 import type { ChannelFeature } from '@cardea/conversation';
 import type { ContactIdKind } from '../../contracts/contact.js';
 import type { InboundEvent, InboundSink, MessageChannelParts, ThreadRef } from '../../contracts/index.js';
+import type { SendPermit } from '../../contracts/outgoing.js';
+import { handOver } from '../../outgoing/permit.js';
 
 /** The receptionist's own account on the scripted platform. */
 export const SCRIPTED_SELF_ID = 'U0SELF';
@@ -111,8 +114,9 @@ export function scriptedTextChannel(opts: ScriptedTextOptions = {}): {
       });
     },
 
-    async deliver(to: ThreadRef, text: string) {
+    async deliver(to: ThreadRef, text: string, permit: SendPermit) {
       if (disposed) throw new Error('the scripted adapter is disposed');
+      await handOver(permit, { thread: to.id, text });
       const messageRef = `m${++nextRef}`;
       delivered.push({ threadId: to.id, text, messageRef });
       posts.set(messageRef, { thread: to.id, from: 'self', text });

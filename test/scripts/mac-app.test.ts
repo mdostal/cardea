@@ -144,9 +144,11 @@ describe('scripts/mac-app', () => {
     expect(window).toContain('run-install');
   });
 
-  it('builds the same zip from the same files', () => {
+  it('builds the same zip from the same files, whenever it is built', () => {
     const t = setup();
     build(t, {}, repoVersion, '--out', join(t.out, 'a'));
+    // On a Mac the zip is made by ditto, which stores file times: the second build lands in a later second.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);
     build(t, {}, repoVersion, '--out', join(t.out, 'b'));
     const name = `Install-Cardea-${repoVersion}.zip`;
     expect(readFileSync(join(t.out, 'a', name)).equals(readFileSync(join(t.out, 'b', name)))).toBe(true);
@@ -294,7 +296,7 @@ describe('Install Cardea.app run-install', () => {
       [
         'cardea install: downloading Cardea 1.2.3',
         'cardea install: Cardea 1.2.3 is signed by a trusted release key',
-        'cardea install: building Cardea (a few minutes the first time)',
+        'cardea install: making Cardea ready (a few minutes the first time)',
         'cardea install: installed: 1.2.3 (signed release 1.2.3)',
         'cardea install: starting Cardea and opening it in your browser',
       ],
@@ -312,7 +314,7 @@ describe('Install Cardea.app run-install', () => {
     expect(existsSync(cwd as string)).toBe(false);
     const log = readFileSync(join(a.home, 'Library', 'Logs', 'Cardea', 'install.log'), 'utf8');
     expect(log).toContain('== Install Cardea 1.2.3');
-    expect(log).toContain('building Cardea');
+    expect(log).toContain('making Cardea ready');
     expect(status.log).toBe(join(a.home, 'Library', 'Logs', 'Cardea', 'install.log'));
   });
 
@@ -392,7 +394,7 @@ describe('Install Cardea.app run-install', () => {
     writeFileSync(
       join(a.res, 'install'),
       `
-      echo 'cardea install: building Cardea'
+      echo 'cardea install: making Cardea ready'
       sleep 8 &
       child=$!
       trap 'wait "$child"; exit 143' TERM
@@ -441,7 +443,7 @@ describe('Install Cardea.app run-install', () => {
 
   it('moves the step on with the lines of the install', () => {
     const a = app(
-      ['cardea install: building Cardea (a few minutes the first time)', 'cardea install: something odd'],
+      ['cardea install: making Cardea ready (a few minutes the first time)', 'cardea install: something odd'],
       1,
     );
     const { status } = run(a);

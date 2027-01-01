@@ -26,6 +26,7 @@ import type { DoctorFinding } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import { z } from 'zod';
 import { callRecordsFromStores } from '../calls/sqlite-store.js';
+import { type AccessHost, checkAccess, defaultAccessHost } from '../home/access.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, extendWholeInstall, readOperatorToken } from '../home/token.js';
@@ -181,6 +182,8 @@ async function removeLeftovers(
 export interface AdoptionSeams {
   /** Replaces `lstatSync`, so a test can report an owner it cannot create without privileges. */
   lstat?: (path: string) => Stats;
+  /** Replaces the machine's platform and Windows commands, so the Windows checks run in tests on Linux. */
+  access?: AccessHost;
 }
 
 /** What the registry row of an adopted directory will hold; every value comes from the directory's own file. */
@@ -204,7 +207,10 @@ function inspectTree(
   dir: ReceptionistDir,
   seams: AdoptionSeams,
 ): { ok: true; identity: string } | { ok: false; why: string } {
-  // An owner that cannot be checked (no `process.getuid`, as on Windows) refuses; it never counts as the current user.
+  const access = seams.access ?? defaultAccessHost();
+  // Windows has no modes or uid; who may open each entry, and its owner, come from its access list (PANT-3727).
+  if (access.platform === 'win32') return inspectTreeByAccess(dir, seams, access);
+  // An owner that cannot be checked (no `process.getuid`) refuses; it never counts as the current user.
   const uid = process.getuid?.();
   if (uid === undefined)
     return { ok: false, why: 'its owner could not be checked (this system does not report the current user id)' };
@@ -221,6 +227,37 @@ function inspectTree(
     }
     seen.set(path, stat);
   }
+  return layoutIdentity(dir, seen);
+}
+
+/**
+ * `inspectTree` on Windows: the same link, layout and swap checks, but each entry must be owned by the current
+ * user and open to no one but that user, SYSTEM and Administrators, by its access list instead of its mode. A list
+ * that cannot be read throws, and the caller refuses the directory.
+ */
+function inspectTreeByAccess(
+  dir: ReceptionistDir,
+  seams: AdoptionSeams,
+  access: AccessHost,
+): { ok: true; identity: string } | { ok: false; why: string } {
+  const seen = new Map<string, Stats>();
+  for (const { path, stat } of receptionistTree(dir, seams.lstat)) {
+    if (stat.isSymbolicLink()) return { ok: false, why: `${path} is a symlink` };
+    if (!stat.isDirectory() && !stat.isFile()) return { ok: false, why: `${path} is neither a file nor a directory` };
+    seen.set(path, stat);
+  }
+  const paths = [...seen.keys()];
+  const verdicts = checkAccess(paths, access, { requireOwner: true });
+  for (const [i, verdict] of verdicts.entries()) {
+    if (!verdict.ok) return { ok: false, why: `${paths[i]} is not private: ${verdict.why}` };
+  }
+  return layoutIdentity(dir, seen);
+}
+
+function layoutIdentity(
+  dir: ReceptionistDir,
+  seen: Map<string, Stats>,
+): { ok: true; identity: string } | { ok: false; why: string } {
   const db = seen.get(join(dir, RECEPTIONIST_DB));
   if (db?.isFile() !== true) return { ok: false, why: `it has no ${RECEPTIONIST_DB}` };
   if (seen.get(join(dir, RECEPTIONIST_SECRETS))?.isFile() !== true) {
@@ -437,6 +474,7 @@ async function createIn(
     try {
       await seedSettings(built, {
         receptionistId: id,
+        isNew: true,
         ...(input.type ? { type: input.type } : {}),
         ...(input.choices ? { choices: input.choices } : {}),
       });

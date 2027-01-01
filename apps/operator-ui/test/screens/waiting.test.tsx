@@ -48,11 +48,12 @@ const menuCount = () => within(within(nav()).getByRole('link', { name: /^Home/ }
 const homeCount = () => screen.queryByTestId('home-waiting-count');
 const conversationsCount = () => screen.queryByTestId('waiting-link');
 /** The number shown; the words for a screen reader sit beside it. */
-const digits = (el: Element | null) => el?.querySelector('[aria-hidden="true"]')?.textContent ?? '';
+const digits = (el: Element | null) =>
+  [...(el?.querySelectorAll('[aria-hidden="true"]') ?? [])].at(-1)?.textContent ?? '';
 
 async function openConversations() {
   fireEvent.click(within(nav()).getByRole('link', { name: /^Conversations/ }));
-  await screen.findByRole('heading', { level: 1, name: 'Conversations' });
+  await screen.findByRole('heading', { level: 1, name: /^Conversations/ });
 }
 
 async function openHome() {
@@ -110,7 +111,7 @@ describe('PANT-3615 one count of what waits', () => {
     state.approvals = [];
     state.bookings = [];
     renderApp({ path: '/calls', width: 1440, services: fakeServices({ client: fake.client }) });
-    await screen.findByRole('heading', { level: 1, name: 'Conversations' });
+    await screen.findByRole('heading', { level: 1, name: /^Conversations/ });
     await waitFor(() => expect(fake.calls.some((c) => c.name === 'booking.list')).toBe(true));
     expect(digits(conversationsCount())).toBe('0');
     expect(menuCount()).toBeNull();

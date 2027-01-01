@@ -9,6 +9,7 @@
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { signalTree, TREE_SPAWN, type TreeHost, type TreeSignal } from '../process/tree.js';
 import {
   type LocalAddress,
   OWN_ADDRESS_ALTERNATIVE,
@@ -44,6 +45,8 @@ export interface CloudflaredOptions {
   backoff?: { initialMs: number; maxMs: number };
   stopGraceMs?: number;
   onEvent?: (event: CloudflaredEvent) => void;
+  /** How the child's tree is stopped; tests inject the platform. */
+  tree?: TreeHost;
 }
 
 /** The cloudflared arguments for a quick tunnel to the local listener. */
@@ -83,7 +86,7 @@ function spawnRun(options: CloudflaredOptions, local: LocalAddress): Run {
   const child = spawn(options.binary, [...(options.prefixArgs ?? []), ...quickTunnelArgs(local)], {
     env: childEnvironment(options.workDir),
     cwd: options.workDir,
-    detached: true,
+    ...TREE_SPAWN,
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -126,17 +129,11 @@ function delay(ms: number, signal: AbortSignal): Promise<boolean> {
   });
 }
 
-async function endGroup(run: Run, graceMs: number): Promise<void> {
+async function endGroup(run: Run, graceMs: number, tree?: TreeHost): Promise<void> {
   const { child } = run;
   if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
-  const signalGroup = (signal: NodeJS.Signals) => {
-    try {
-      // A negative pid signals the whole process group the detached child leads.
-      process.kill(-(child.pid as number), signal);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-    }
-  };
+  // The whole tree the detached child leads: its process group, or taskkill /T on Windows.
+  const signalGroup = (signal: TreeSignal) => signalTree(child.pid as number, signal, tree);
   signalGroup('SIGTERM');
   const timer = new AbortController();
   const ended = await Promise.race([run.exit.then(() => true), delay(graceMs, timer.signal).then(() => false)]);
@@ -179,7 +176,7 @@ async function startSupervised(
     if (outcome.url !== undefined && !stopping.signal.aborted) return { run, url: outcome.url };
     const exited = run.child.exitCode !== null || run.child.signalCode !== null;
     const exit = exited ? await run.exit : undefined;
-    await endGroup(run, graceMs);
+    await endGroup(run, graceMs, options.tree);
     return exit === undefined ? { run } : { run, exit };
   };
 
@@ -242,7 +239,7 @@ async function startSupervised(
     stop() {
       stopped ??= (async () => {
         stopping.abort();
-        if (current !== undefined) await endGroup(current, graceMs);
+        if (current !== undefined) await endGroup(current, graceMs, options.tree);
       })();
       return stopped;
     },

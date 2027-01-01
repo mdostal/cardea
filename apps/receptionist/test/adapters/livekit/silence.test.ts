@@ -5,6 +5,7 @@
 import { type ContactRef, firstNumberLimits, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createLiveKitRuntime, ROOM_DELETE_DEADLINE_MS } from '../../../src/adapters/voice-runtime/livekit/runtime.js';
+import { QUIET_CHECK_MS, QUIET_END_MS, QUIET_GOODBYE, QUIET_NOBODY, STILL_THERE } from '../../../src/channels/host.js';
 import { createScriptedHost } from '../../../src/channels/scripted.js';
 import type { CallOutcome, RuntimeEvent } from '../../../src/contracts/index.js';
 import { baseConfig } from '../../screening/fixtures.js';
@@ -66,12 +67,15 @@ describe('the silence limit in the LiveKit runtime', () => {
     expect(r.worker.isOpen()).toBe(true);
 
     r.worker.speaking('agent', false);
-    await r.elapse(LIMIT - 1000);
-    expect(r.worker.isOpen()).toBe(true);
+    await r.elapse(QUIET_CHECK_MS - 1000);
+    expect(r.worker.spoken()).toHaveLength(1);
     await r.elapse(2000);
+    expect(r.worker.spoken().at(-1)).toBe(`${STILL_THERE} What is it about?`);
+    expect(r.worker.isOpen()).toBe(true);
+    await r.elapse(QUIET_END_MS + 2000);
     expect(r.worker.isOpen()).toBe(false);
-    // The limit closes the call with the configured line, then hangs up.
-    expect(r.worker.received.slice(-2)).toEqual([{ t: 'say', text: r.config.closingLines.limit }, { t: 'hangup' }]);
+    // The call closes with why it ends, then hangs up.
+    expect(r.worker.received.slice(-2)).toEqual([{ t: 'say', text: QUIET_GOODBYE }, { t: 'hangup' }]);
     expect((await r.outcome).kind).toBe('message_taken');
     expect(await r.stopped()).toBe(true);
   });
@@ -106,11 +110,11 @@ describe('the silence limit in the LiveKit runtime', () => {
 
   it('still ends a call where nobody speaks', async () => {
     const r = await rig();
-    await r.elapse(LIMIT - 1000);
+    await r.elapse(QUIET_CHECK_MS + 1000);
     expect(r.worker.isOpen()).toBe(true);
-    await r.elapse(2000);
+    await r.elapse(QUIET_END_MS + 2000);
     expect(r.worker.isOpen()).toBe(false);
-    expect(r.worker.spoken()).toEqual([r.config.closingLines.limit]);
+    expect(r.worker.spoken()).toEqual([expect.stringContaining(STILL_THERE), QUIET_NOBODY]);
     expect(await r.stopped()).toBe(true);
   });
 

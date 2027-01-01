@@ -1,0 +1,26 @@
+id: s41-role
+epic: cardea-s41-test-first
+title: "A machine marked Test reaches nobody"
+status: pending
+ticket: PANT-4240
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "`cardea machines mark test` marks the user account Cardea runs under. A Test machine loads only the adapters on a short list, says TEST on every page, asks for a sign-in code in every browser, and starts no home of the other side."
+acceptance_criteria:
+- "Given a machine marked Test, then models, listening, voice and the talk in the browser are loaded and a talk works, and phone, calendar, mail, chat, meeting, push, web hook, outside memory and storage adapters are not loaded, whatever a setting asks for."
+- "Given a new adapter that says neither yes nor no, then a test fails and names it."
+- "Given a machine marked Test, then every page and the name of the app say TEST in words, at desktop and phone width; given a Real one, then none does."
+- "Given a home of one side on a machine of the other, however it came there, then it does not start, no database is opened and the page says why; given the same side, then it starts."
+- "Given a machine with a receptionist, then its mark cannot be changed; given none, then a change needs a person; given no mark, then the machine is Real and nothing changes for it."
+- "Given a machine marked Test, when its page is opened without a code, from anywhere, then no session is made; with a code from its terminal, then one is."
+- "Given a machine on which a real company still is, then the mark is refused and the company is named; after it has left, the mark is taken and nothing of the company is left in reach of a test copy."
+context:
+  notes: "Beside the list of Cardeas (home/installs-list.ts), outside every home. The list of people and numbers a test may reach comes with the test number (s41-phone-check)."
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."
+- concern: operation-parity
+  action: "Each new action is one operation on the command line, the API and MCP; the changing ones ask a person there."
+- concern: documentation
+  action: "docs/machines.md, docs/operator-ui.md."

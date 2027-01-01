@@ -1,0 +1,20 @@
+id: s35-real-pi
+epic: cardea-s35-own-machines
+title: "Two real Linux machines: a company goes to a Pi, answers for a day and comes back"
+status: pending
+ticket: PANT-4202
+complexity: medium
+methodology: bdd
+depends_on: ["s35-move-switch"]
+description: "The move on a real computer and a real Raspberry Pi, both marked Real, with a company and numbers nobody else uses, after a person's yes."
+acceptance_criteria:
+- "Given three moves each way, then each ended with calls answered at the right one, and the silent time of each is written down."
+- "Given the cable pulled and the power cut on the Pi during the hand-over, once each, then the end is the one of that row in the design discussion, and the alert came where it names nobody."
+- "Given a day on the Pi, then calls there were answered, as quick as on the computer within the figures of the latency check."
+- "Given a meeting of our own, then the assistant joins from the Pi with the sign-in that moved, or the sign-in is written down as not travelling."
+- "Given anything that was not tried, then it is listed as not proven live."
+context:
+  notes: "Needs the operator's Pi and a yes for the calls; docs/live-checks.yaml gets the entry"
+cross_cutting:
+- concern: generic-core
+  action: "No real name, number, address, company or folder of a real computer."

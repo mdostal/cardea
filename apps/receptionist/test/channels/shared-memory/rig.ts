@@ -13,6 +13,7 @@ import type { CardChange } from '../../../src/calls/card.js';
 import { runTextChannel } from '../../../src/channels/text/index.js';
 import { type ScriptedTextOptions, scriptedTextChannel } from '../../../src/channels/text/scripted.js';
 import { storedSettings } from '../../../src/cli/services.js';
+import type { PhoneEnds } from '../../../src/contracts/caller-number.js';
 import { deriveContactId } from '../../../src/contracts/contact.js';
 import type { ConversationHost } from '../../../src/contracts/index.js';
 import { createLiveSide } from '../../../src/core/live-side.js';
@@ -28,6 +29,7 @@ import type { Slug } from '../../../src/store/slug.js';
 import type { Store } from '../../../src/store/sqlite.js';
 import { baseInput } from '../../screening/fixtures.js';
 import { onCleanup, slug } from '../../store/fixtures.js';
+import { openGate } from '../../support/permits.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 import { CHAT, channelsHome } from '../harness.js';
 
@@ -265,6 +267,7 @@ export async function sharedMemoryRig(
         clock: time.clock,
         timers: time.timers,
         resolveContact: opts.resolveContact ?? rt.pairing.resolveContact,
+        gate: openGate,
         onError: (error) => warn(error, 'the chat channel'),
       });
       const running = new AbortController();
@@ -303,6 +306,8 @@ export async function sharedMemoryRig(
         channelSessionRef?: string;
         /** The name the phone company lists for the number (CNAM, PANT-3641), as the phone channel reads it. */
         listedName?: string;
+        /** The two numbers of the call, as the phone channel hands them on (PANT-3747). */
+        ends?: PhoneEnds;
         resolveContact?: (contactId: string) => string | Promise<string>;
       } = {},
     ) {
@@ -319,6 +324,7 @@ export async function sharedMemoryRig(
         channelSessionRef,
         contact,
         ...(opts.listedName === undefined ? {} : { listedName: opts.listedName }),
+        ...(opts.ends === undefined ? {} : { ends: opts.ends }),
       });
       const say = async (text: string): Promise<string> => {
         let said = '';

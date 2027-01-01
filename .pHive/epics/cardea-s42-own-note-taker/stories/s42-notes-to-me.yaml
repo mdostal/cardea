@@ -1,0 +1,25 @@
+id: s42-notes-to-me
+epic: cardea-s42-own-note-taker
+title: "The notes come to the operator"
+status: done
+proof:
+- apps/receptionist/test/meetings/notes-to.test.ts
+- apps/receptionist/test/calls/long-notes.test.ts
+- apps/operator-ui/test/screens/notes-to.test.tsx
+ticket: PANT-4251
+complexity: medium
+methodology: bdd
+depends_on: ["s42-nothing-lost"]
+description: "The full notes to one chosen destination of the operator; long meetings read to the end."
+acceptance_criteria:
+- "Given a mailbox was chosen, then summary, decisions and action items with owner and day arrive after the meeting."
+- "Given a chat channel and long notes, then the message fits its limit and says how much is only on the page."
+- "Given no notes, then the message says why."
+- "Given a transcript of 300,000 characters with an action item in its last tenth, then the notes hold it."
+- "Given something was left out, then the notes say so."
+- "Given nothing was chosen, then only the notice with a link is sent, as today."
+- "Given an API or MCP client chooses the destination, then a pending approval is made."
+- "Given text from the meeting, then it is plain text under a heading that marks it as said by others."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

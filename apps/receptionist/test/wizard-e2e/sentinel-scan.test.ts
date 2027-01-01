@@ -87,7 +87,7 @@ describe('where the protected values end up (S1.122)', () => {
     const fit = await talk('fit-forward.convo.yaml', [
       'Hello, my name is Riley Sample.',
       'I am calling from Example Publishing.',
-      'We have a book design project starting next month.',
+      'We have another phase of our current book design project, starting next month.',
     ]);
     expect(fit.dial?.number.text).toBe(FORWARD_NUMBER);
     await fit.operator({ kind: 'accept' });

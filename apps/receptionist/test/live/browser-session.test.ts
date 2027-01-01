@@ -361,8 +361,6 @@ describe('a browser signed in with a pairing code', () => {
       'retention.run',
       'roles.templates',
       'room_sound.add',
-      'room_sound.set',
-      'room_sound.show',
       'scenario.apply',
       'setup.apply',
       'setup.chrome',

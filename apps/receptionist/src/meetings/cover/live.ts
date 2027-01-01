@@ -175,6 +175,7 @@ export function attachCoverAsk(deps: CoverLiveDeps): CoverAsk {
     },
     status: () => attached.status(),
     stopHosting: () => attached.stopHosting(),
+    listenOnly: () => attached.listenOnly(),
     handBack: (by) => attached.handBack(by),
     handedBack: () => attached.handedBack(),
     close: () => attached.close(),

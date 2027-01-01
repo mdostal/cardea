@@ -460,6 +460,13 @@ textarea.field {
   border-radius: var(--radius-small);
 }
 
+/* the line a search opened */
+.transcript li.found {
+  outline: 2px solid var(--color-accent);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-small);
+}
+
 .call-recording {
   margin: 0 0 var(--space-3);
 }
@@ -851,7 +858,7 @@ textarea.field {
 }
 
 .shell:not(.wide) .shell-top label > span,
-.shell.setting-up:not(.wide) .shell-top:has(.who) .brand-word {
+.shell.setting-up:not(.wide) .shell-top:has(.who-open) .brand-word {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1123,6 +1130,33 @@ textarea.field {
   margin: 0 auto 0 0;
 }
 
+.call-alert-lines {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.call-alert-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+/* The words stay beside the face on a phone; the link goes under them. */
+.call-alert-line p,
+.meeting-alert p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-alert-more a {
+  color: inherit;
+}
+
 .call-alert .open-live {
   color: inherit;
   font-weight: var(--weight-bold);
@@ -1200,7 +1234,10 @@ textarea.field {
   display: contents;
 }
 
-.call-caller,
+.who-called .call-facts {
+  margin: var(--space-2) 0;
+}
+
 .message-fields {
   display: flex;
   flex-direction: column;
@@ -1281,6 +1318,26 @@ textarea.field {
   margin-top: var(--space-2);
 }
 
+/* Which person in the meeting is the operator (PANT-4524): a name and its button share a line, long names wrap. */
+.which-is-you ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.which-is-you li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.which-is-you li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A past meeting's page (PANT-3659): one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
 .meeting-page {
   display: grid;
@@ -1346,6 +1403,111 @@ textarea.field {
 .meeting-chat-import {
   display: grid;
   gap: var(--space-2);
+}
+
+/* On your calendars (PANT-3758): long titles and calendar names wrap, nothing scrolls sideways. */
+.your-calendars {
+  margin: var(--space-4) 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "Take notes in my meetings" (PANT-4248): a part of its own above the list, one calendar to a line. */
+.notes-switch {
+  margin: var(--space-3) 0 var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.notes-calendars {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.notes-calendars legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.notes-per-day {
+  max-width: 8rem;
+}
+
+.your-calendars-picker {
+  margin-top: var(--space-4);
+}
+
+.your-calendars-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.your-calendars-list fieldset {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 0;
+  padding: var(--space-3) 0;
+  min-width: 0;
+}
+
+.your-calendars-list legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.your-calendars-list legend ~ .start-choice {
+  clear: both;
+}
+
+/* Start a meeting (PANT-3740): one choice to a line, the line to say as a quote, and what is heard as it comes. */
+.start-choice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.start-line {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-raised);
+}
+
+.start-meeting {
+  margin-bottom: var(--space-4);
+}
+
+.meeting-capture .actions {
+  justify-content: flex-start;
+}
+
+.capture-heard {
+  margin-top: var(--space-4);
+}
+
+.capture-heard li {
+  display: grid;
+  gap: var(--space-1);
+  animation: capture-in 240ms ease-out;
+}
+
+@keyframes capture-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-heard li {
+    animation: none;
+  }
 }
 
 .meeting-top {
@@ -1541,8 +1703,12 @@ textarea.field {
   clip-path: inset(50%);
 }
 
-/* the panel itself says that a call is on, so the alert is only announced there */
-.shell:has(.takeover) .call-alert:not(.meeting-alert) {
+/* the panel itself says that a call is on, so the alert is only announced there; one with somebody else is shown */
+.shell:has(.takeover) .call-alert[data-elsewhere] [data-here] {
+  display: none;
+}
+
+.shell:has(.takeover) .call-alert:not(.meeting-alert, [data-elsewhere]) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1551,7 +1717,7 @@ textarea.field {
   white-space: nowrap;
 }
 
-.shell:has(.takeover) .call-alert:not(.meeting-alert) > :not(p) {
+.shell:has(.takeover) .call-alert:not(.meeting-alert, [data-elsewhere]) :is(a, button) {
   display: none;
 }
 
@@ -2732,52 +2898,43 @@ textarea.field {
   font-weight: var(--weight-medium);
 }
 
-/* the menu at the top: the business once, small, and under it the receptionist on screen (PANT-3519) */
-.shell:not(.wide) .shell-top,
-.who {
-  position: relative;
-}
-
-.shell:not(.wide) .who {
-  position: static;
-}
-
-.who {
-  min-width: 0;
-}
-
-.who > summary {
+/* the button that says whose page this is, and opens the chooser (s34): in the top bar for one receptionist, at the
+   head of the menu for several, one bar under the header on a phone */
+.who-open {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
   min-height: var(--touch);
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-medium);
+  background: none;
+  color: var(--color-text);
+  font: var(--weight-regular) var(--scale-base) / var(--lh-snug) var(--font-body);
+  text-align: left;
   cursor: pointer;
-  list-style: none;
 }
 
-.who > summary::-webkit-details-marker {
-  display: none;
-}
-
-.who > summary::after {
+.who-open::after {
   content: "";
   flex: none;
   width: 0.45em;
   height: 0.45em;
   margin-top: -0.2em;
+  margin-left: auto;
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
 }
 
+.who-open:hover {
+  background: var(--color-raised);
+}
+
 .who-now {
   display: grid;
   min-width: 0;
-  line-height: var(--lh-snug);
-  text-align: left;
 }
 
 .who-org,
@@ -2796,52 +2953,404 @@ textarea.field {
   font-size: var(--scale-sm);
 }
 
-.shell.wide .who-now {
+.shell.wide .shell-top .who-now {
   max-width: 20rem;
 }
 
-.who-menu {
-  position: absolute;
-  z-index: 6;
-  right: 0;
-  top: calc(100% + var(--space-1));
-  width: 24rem;
-  max-height: calc(100dvh - 6rem);
-  overflow-y: auto;
-  padding: var(--space-2);
+.who-open.company-open,
+.who-open.phone-bar {
+  width: 100%;
+  border-width: 0 0 1px;
+  border-color: var(--color-border);
+  border-radius: 0;
+}
+
+.who-open.company-open {
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.who-open:is(.company-open, .phone-bar):focus-visible {
+  outline-offset: -3px;
+}
+
+.company-name {
+  font-weight: var(--weight-semibold);
+}
+
+.who-open.phone-bar {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-4);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-large);
 }
 
-.shell:not(.wide) .who-menu {
-  left: var(--space-4);
-  right: var(--space-4);
-  width: auto;
+.phone-bar .shell-who {
+  font-size: var(--scale-base);
+  font-weight: var(--weight-semibold);
 }
 
-.who-menu h2 {
-  margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
-  color: var(--color-muted);
+.shell.wide.rail .company-open {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--scale-xs);
+  text-align: center;
 }
 
-.who-menu > section + section {
-  margin-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
+.shell.wide.rail .company-open::after,
+.shell.wide.rail .company-open .small {
+  display: none;
 }
 
-.who-menu ul {
+.tile-mark {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius-medium);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font: var(--weight-bold) var(--scale-base) / 1 var(--font-heading);
+}
+
+/* with several receptionists the row of faces stands above the page, beside the company */
+.shell.several {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.shell.wide.several {
+  grid-template-rows: auto auto 1fr;
+}
+
+.shell.wide.several > aside {
+  grid-row: 2 / span 2;
+}
+
+.shell.wide.several > .who-bar {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.shell.wide.several > .shell-main {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.shell.several:has(.takeover) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.shell.wide.several:has(.takeover) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.who-bar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.who-bar > nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.who-bar ul {
+  display: flex;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.who-menu > p {
-  margin: var(--space-2) 0 0;
+.who-bar > nav > ul {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.who-bar li {
+  display: flex;
+  flex: none;
+}
+
+.who-group {
+  margin-left: var(--space-2);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border);
+}
+
+.who-lead {
+  align-items: center;
+  padding: 0 var(--space-3);
+}
+
+.who-lead b {
+  color: var(--color-text);
+}
+
+.who-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: var(--weight-regular) var(--scale-base) / var(--lh-snug) var(--font-body);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.who-shown {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.who-face:hover {
+  background: var(--color-raised);
+}
+
+.who-face:focus-visible {
+  outline-offset: -3px;
+}
+
+.who-face b,
+.who-face small {
+  display: block;
+}
+
+.who-face b {
+  font-weight: var(--weight-semibold);
+}
+
+.who-face small {
+  color: var(--color-muted);
+  font-size: var(--scale-xs);
+}
+
+.who-group-name {
+  color: var(--color-muted);
+  font-size: var(--scale-sm);
+  font-weight: var(--weight-medium);
+}
+
+.who-face[aria-current="true"],
+.who-face[aria-current="true"] b {
+  color: var(--color-primary);
+}
+
+.who-face[aria-current="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--space-2) 0;
+  height: 4px;
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+  background: var(--color-primary);
+}
+
+/* a face: the still picture of who answers, or its initials in a colour of its own */
+.face {
+  display: inline-grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--face, var(--color-primary)) 24%, var(--color-surface));
+  color: var(--color-text);
+  font: var(--weight-semibold) var(--scale-xs) / 1 var(--font-body);
+}
+
+.face[data-tone="1"] {
+  --face: var(--color-info);
+}
+
+.face[data-tone="2"] {
+  --face: var(--color-accent);
+}
+
+.face[data-tone="3"] {
+  --face: var(--color-danger);
+}
+
+.face[data-tone="4"] {
+  --face: var(--color-success);
+}
+
+.face[data-tone="5"] {
+  --face: var(--color-secondary);
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.face.small-face {
+  width: 24px;
+  height: 24px;
+  font-size: 0.625rem;
+}
+
+.faces {
+  display: flex;
+  flex: none;
+}
+
+.faces .face {
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.faces .face + .face {
+  margin-left: -8px;
+}
+
+/* in a conversation now: the ring, and always the word beside the name */
+.face[data-live],
+.faces .face[data-live] {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+.faces .face[data-live] + .face {
+  margin-left: 0;
+}
+
+.live-word {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-text);
+  font-size: var(--scale-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.live-word::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.phone-bar .live-word {
+  margin-left: auto;
+}
+
+.handled-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--scale-sm);
+}
+
+/* the chooser: companies on the left, receptionists on the right; on a phone a sheet, one above the other */
+.chooser {
+  width: min(48rem, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: min(44rem, calc(100dvh - 5rem));
+  margin: 4rem auto auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.chooser::backdrop {
+  background: var(--color-bg);
+  opacity: 0.75;
+}
+
+.chooser-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chooser-head .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.chooser-body {
+  display: grid;
+}
+
+.chooser-companies,
+.chooser-people {
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.chooser-companies {
+  background: var(--color-bg);
+}
+
+@media (min-width: 700px) {
+  .chooser-body {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
+  .chooser-companies {
+    border-right: 1px solid var(--color-border);
+  }
+}
+
+@media (max-width: 699px) {
+  .chooser {
+    width: 100%;
+    max-height: 85dvh;
+    margin: auto 0 0;
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+  }
+
+  .chooser-companies {
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+.chooser h3 {
+  margin: 0;
   padding: var(--space-3) var(--space-3) var(--space-1);
-  border-top: 1px solid var(--color-border);
+  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  color: var(--color-muted);
+}
+
+.chooser ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chooser > .chooser-body p {
+  margin: var(--space-2) var(--space-3);
 }
 
 .who-row {
@@ -2853,7 +3362,8 @@ textarea.field {
 .who-add {
   display: flex;
   align-items: center;
-  min-height: var(--touch);
+  gap: var(--space-3);
+  min-height: 52px;
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-medium);
@@ -2866,51 +3376,917 @@ textarea.field {
 
 .who-pick {
   flex: 1;
+  width: 100%;
   min-width: 0;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
-.who-tick {
+.who-row .who-pick {
+  width: auto;
+}
+
+.who-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.who-words small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--scale-sm);
+  font-weight: var(--weight-regular);
+}
+
+.who-pick > svg {
   flex: none;
-  width: 1.5rem;
-  color: var(--color-primary);
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--color-muted);
 }
 
 .who-add {
-  padding-left: calc(var(--space-3) + 1.5rem);
   color: var(--color-primary);
 }
 
 .who-pick:hover,
-.who-pick[aria-current="true"],
+.who-pick:is([aria-current="true"], [aria-pressed="true"]),
 .who-add:hover {
   background: var(--color-raised);
 }
 
-.who-menu .rename {
+.who-pick:is([aria-current="true"], [aria-pressed="true"]) {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.chooser .rename {
   padding: var(--space-3);
 }
 
-/* the Cardeas of this computer (PANT-3663): this one's receptionists, then the separate ones, each a plain link */
-.who-menu h2.who-place {
-  color: var(--color-text);
+/* Conversations (s34): the types as buttons, then the count and Conversations or People, then one line each */
+.calls-screen > h1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
 }
 
-.who-menu > p + section {
-  margin-top: var(--space-2);
+.title-scope {
+  color: var(--color-muted);
+  font: var(--weight-regular) var(--scale-base) / var(--lh-snug) var(--font-body);
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.types .type,
+.switch .side {
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--weight-medium) var(--scale-sm) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.types strong {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.types .joined {
+  display: flex;
+  overflow: clip;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+
+.types .joined .type {
+  border: 0;
+  border-radius: 0;
+}
+
+.types .joined .type + .type {
+  border-left: 1px solid var(--color-border);
+}
+
+.types .type[aria-pressed="true"],
+.switch .side[aria-pressed="true"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.types .type:focus-visible {
+  outline-color: var(--color-focus);
+  outline-offset: -3px;
+}
+
+.types .type[aria-pressed="true"]:focus-visible {
+  outline-color: var(--color-on-primary);
+}
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.list-head p {
+  order: -1;
+  margin: 0;
+}
+
+.switch {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.switch .side {
+  border-radius: 0;
+}
+
+.switch .side:first-child {
+  border-radius: var(--radius-medium) 0 0 var(--radius-medium);
+}
+
+.switch .side:last-child {
+  border-left: 0;
+  border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
+}
+
+.convos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convo {
+  position: relative;
   border-top: 1px solid var(--color-border);
 }
 
-.who-menu h3 {
+.convo > :is(a, button:not(.play), .convo-still) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: var(--weight-regular) var(--scale-base) / var(--lh-snug) var(--font-body);
+  text-align: left;
+  text-decoration: none;
+}
+
+.convo > button:not(.play) {
+  cursor: pointer;
+}
+
+.convo > :is(a, button:not(.play)):hover {
+  background: var(--color-raised);
+}
+
+.convo > :is(a, button:not(.play)):focus-visible {
+  outline-offset: -3px;
+}
+
+/* Play on a recorded call stands beside the row's link, in a column every row keeps free once one has it */
+.convos:has(.convo > .play) .convo > a {
+  width: calc(100% - var(--touch) - var(--space-2));
+}
+
+.convo > .play {
+  position: absolute;
+  inset: var(--space-2) var(--space-1) auto auto;
+}
+
+.convo > .status {
   margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  font: var(--weight-medium) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.recording-heard {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.recording-facts {
+  margin: var(--space-3) 0;
+}
+
+.recording-facts dt {
+  font-weight: var(--weight-medium);
+}
+
+.recording-facts dd {
+  margin: 0 0 var(--space-3);
   color: var(--color-muted);
 }
 
-.who-menu button.who-add {
+/* never the colour alone: the row says "Missed" and has its sign too */
+.convo[data-missed]::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-2) auto var(--space-2) 0;
+  width: 4px;
+  border-radius: var(--radius-small);
+  background: var(--color-warn);
+}
+
+.convo-who,
+.convo-about {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.convo-listed {
+  display: block;
+}
+
+.convo-number {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.convo-about {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.convo-about:empty {
+  display: none;
+}
+
+.convo-end {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--scale-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* one going on now stands out from the finished ones, by more than its colour: a dot, a word and a running clock */
+.convos.live-now {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+}
+
+.live-now .convo:first-child {
+  border-top: 0;
+}
+
+.convo-end.live-state {
+  color: var(--color-text);
+}
+
+.convo-end svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.convo-end.ok {
+  color: var(--color-success);
+}
+
+.convo-end.info {
+  color: var(--color-info);
+}
+
+.convo-end.warn {
+  color: var(--color-warn);
+}
+
+.convo-end.plain {
+  color: var(--color-muted);
+}
+
+.convo-time {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.convo-time > span:not(.sr-only) {
+  display: block;
+}
+
+.reached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.said-lines {
+  margin-bottom: var(--space-6);
+}
+
+.said-lines h2 {
+  margin: 0 0 var(--space-1);
+}
+
+.people-withheld {
+  margin: 0;
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.call-by {
+  margin: 0 0 var(--space-3);
+}
+
+.who-called + .call-outcome {
+  margin-top: var(--space-4);
+}
+
+.people .convo-end {
+  grid-column: 2;
+  justify-self: end;
+}
+
+@media (max-width: 899px) {
+  .types {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 2px var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .types > * {
+    flex: none;
+  }
+
+  .calls-screen .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  }
+
+  .calls-screen .filter-search {
+    grid-column: 1 / -1;
+  }
+}
+
+/* the list as lines of a table on a wide screen */
+@media (min-width: 1100px) {
+  .convo > :is(a, button:not(.play), .convo-still) {
+    grid-template-columns: minmax(150px, 1.15fr) minmax(0, 2.6fr) 150px 116px;
+  }
+
+  .convos[data-several] .convo > :is(a, button:not(.play), .convo-still) {
+    grid-template-columns: minmax(150px, 1.15fr) minmax(0, 2.3fr) 130px 150px 116px;
+  }
+
+  .convos .convo-about {
+    display: -webkit-box;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .convos .convo-time {
+    grid-column: -2;
+  }
+
+  .convos .convo-end {
+    grid-column: -3;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .convos .convo-who {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .convos :is(.handled-by, .reached) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .convos.people[data-several] .convo > :is(a, button:not(.play), .convo-still) {
+    grid-template-columns: minmax(150px, 1.15fr) minmax(0, 1.4fr) minmax(130px, 1.2fr) 90px 116px;
+  }
+}
+
+/* narrowed further from Insights (PANT-3892): what to, and a press takes it off */
+.filters .only {
+  align-self: end;
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: var(--weight-semibold) var(--scale-sm) / var(--lh-snug) var(--font-body);
+  cursor: pointer;
+}
+
+/* Insights (PANT-3892): four large numbers, a bar and a line for each receptionist, then the calls over time */
+.insights > h1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+}
+
+.insights .filters {
+  max-width: 34rem;
+}
+
+.insights-body[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.insights-body section {
+  margin-top: var(--space-8);
+}
+
+.figure-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.figure-tiles a {
+  display: grid;
+  height: 100%;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.figure-tiles a:hover {
+  border-color: var(--color-primary);
+}
+
+.figure-tiles strong {
+  font: var(--weight-semibold) var(--scale-3xl) / var(--lh-snug) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.compared {
+  margin: 0;
+}
+
+/* one colour and one pattern for each kind, the same in every picture */
+.insights [data-kind] {
+  border: 1px solid var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.insights [data-kind="missed"] {
+  border-color: var(--color-warn);
+  background: repeating-linear-gradient(135deg, var(--color-accent) 0 4px, var(--color-surface) 4px 7px);
+}
+
+.insights [data-kind="meetings"] {
+  border-color: var(--color-secondary);
+  background: var(--color-raised);
+}
+
+.insights [data-kind="typed"] {
+  border-color: var(--color-border-strong);
+  background: radial-gradient(var(--color-border-strong) 1px, var(--color-surface) 1.5px) 0 0 / 6px 6px;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.chart-key i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-2);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.who-did {
+  margin-bottom: var(--space-4);
+}
+
+.who-did-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.who-did-name,
+.figures tbody th a {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.who-did-name small,
+.figures tbody th small {
+  display: block;
+  font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-body);
+}
+
+.who-did-bar {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 28px;
+  padding-right: var(--space-8);
+}
+
+.who-did-bar a {
+  display: grid;
+  height: 100%;
+  min-width: 4px;
+  place-items: center;
+  border-radius: var(--radius-small);
+  text-decoration: none;
+}
+
+.who-did-bar b {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--weight-semibold) var(--scale-xs) / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.who-did-bar [data-kind="answered"] b {
+  background: none;
+  color: var(--color-on-primary);
+}
+
+.who-did-all {
+  flex: none;
+  margin-left: var(--space-1);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.figures-scroll {
+  overflow-x: auto;
+}
+
+.figures {
   width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: normal;
+  text-align: right;
+}
+
+.figures :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.figures thead th {
+  vertical-align: middle;
+  color: var(--color-muted);
+  font: var(--weight-semibold) var(--scale-xs) / var(--lh-snug) var(--font-body);
+}
+
+.shell-main .figures thead button {
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.figures thead button:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+/* outside the line, so the words of the head stand over their numbers */
+.sort-mark {
+  position: absolute;
+  margin-left: 1px;
+}
+
+.figures tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.figures tbody th a {
+  min-height: var(--touch);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.figures tbody th a:hover {
+  text-decoration: underline;
+}
+
+.figures td a {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.3em;
+  align-items: baseline;
+  align-content: center;
+  min-width: 32px;
+  min-height: var(--touch);
+  justify-content: end;
+  white-space: nowrap;
+}
+
+.insights .none {
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.figures .together :is(th, td) {
+  border-top: 2px solid var(--color-border-strong);
+  border-bottom: 0;
+  font-weight: var(--weight-bold);
+}
+
+.figures-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0 var(--space-6);
+  margin: 0;
+}
+
+.figures-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.figures-list dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figures-list dd a {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.3em;
+  align-content: center;
+  align-items: baseline;
+  min-width: 32px;
+  min-height: var(--touch);
+  justify-content: end;
+}
+
+.charts {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.charts > .chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.chart-columns {
+  display: grid;
+  gap: var(--space-2);
+  height: 180px;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.chart-columns[data-many] {
+  gap: 2px;
+}
+
+.chart-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  padding-top: 20px;
+}
+
+.chart-column b {
+  font: var(--weight-semibold) var(--scale-xs) / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-column a {
+  flex: none;
+  width: min(28px, 90%);
+  min-height: 3px;
+  border-radius: 3px;
+}
+
+.chart-axis {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  line-height: var(--lh-snug);
+  text-align: center;
+}
+
+.chart-axis > span {
+  position: relative;
+  min-width: 0;
+  height: 1.4em;
+}
+
+.chart-axis > span > span {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  font-size: var(--scale-xs);
+}
+
+.chart details {
+  margin-top: var(--space-3);
+}
+
+.chart summary {
+  min-height: var(--touch);
+  align-content: center;
+  cursor: pointer;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table :is(th, td) {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: var(--weight-regular);
+  text-align: right;
+}
+
+.chart-table :is(th, td):first-child {
+  text-align: left;
+}
+
+.chart-table thead th {
+  color: var(--color-muted);
+  font-size: var(--scale-xs);
+}
+
+.chart-table td a {
+  display: inline-grid;
+  place-items: center end;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.not-here dl {
+  margin: 0 0 var(--space-3);
+}
+
+.not-here dl > div {
+  margin-bottom: var(--space-2);
+}
+
+.not-here dt {
+  font-weight: var(--weight-semibold);
+}
+
+.not-here dd {
+  margin: 0;
+}
+
+/* on a phone each receptionist is a card with its figures under their names */
+@media (max-width: 899px) {
+  .who-did-row {
+    grid-template-columns: 7rem minmax(0, 1fr);
+  }
+
+  .figures td .none {
+    display: inline-grid;
+    min-height: var(--touch);
+    align-content: center;
+  }
+
+  .chart-axis [data-spare] {
+    display: none;
+  }
+
+  .figures,
+  .figures tbody {
+    display: block;
+  }
+
+  .figures thead {
+    display: none;
+  }
+
+  .figures tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-surface);
+  }
+
+  .figures tbody :is(th, td),
+  .figures .together :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .figures tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .figures td::before {
+    display: block;
+    color: var(--color-muted);
+    content: attr(data-label);
+    font: var(--weight-regular) var(--scale-xs) / var(--lh-snug) var(--font-body);
+  }
+
+  .figures td a {
+    justify-content: start;
+  }
+}
+
+@media (min-width: 900px) {
+  .figure-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* where the system chooses the colours, what is chosen has a line under it too */
+@media (forced-colors: active) {
+  .who-face[aria-current="true"] :is(b, span),
+  :is(.types, .switch) [aria-pressed="true"],
+  .who-pick:is([aria-current="true"], [aria-pressed="true"]) .who-words {
+    text-decoration: underline;
+  }
+
+  .convo[data-missed]::before,
+  .who-face[aria-current="true"]::after {
+    background: CanvasText;
+  }
+
+  /* the pictures keep their patterns */
+  .insights [data-kind] {
+    forced-color-adjust: none;
+  }
 }
 
 .who-away {
@@ -2928,7 +4304,7 @@ textarea.field {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + 1.5rem);
+  padding: var(--space-1) var(--space-3);
 }
 
 .who-off > .who-made {
@@ -2938,6 +4314,31 @@ textarea.field {
 .who-ask {
   min-width: 0;
   border: 0;
+}
+
+.who-ask > * {
+  margin: 0;
+}
+
+.who-ask > .actions {
+  justify-content: start;
+}
+
+/* the companies of one address (s51), in the chooser and on the page of one that is away */
+.company-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-away .company-rows {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.company-away h2 {
+  margin-top: var(--space-6);
 }
 
 .who-note,
@@ -3378,11 +4779,6 @@ h1 + .btn,
   align-items: baseline;
   width: 100%;
   min-width: 0;
-}
-
-.call-row.live-row > a {
-  display: flex;
-  align-items: center;
 }
 
 .call-row time {
@@ -5068,6 +6464,11 @@ h1 + .btn,
   min-width: 0;
 }
 
+.greeting-use {
+  flex: none;
+  width: auto;
+}
+
 .greeting-own {
   display: flex;
   align-items: center;
@@ -5382,15 +6783,6 @@ details.card:not([open]) {
   font-weight: 700;
 }
 
-/* the name of the one on screen stays on its line */
-.who .who-org,
-.who .shell-who {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .then-connect strong {
   display: inline-block;
 }
@@ -5408,30 +6800,9 @@ details.card:not([open]) {
   height: var(--space-6);
 }
 
-/* the call list as lines of a table on a wide screen */
 @media (min-width: 1200px) {
-  .shell.wide .calls-screen {
+  .shell.wide :is(.calls-screen, .insights) {
     max-width: 78rem;
-  }
-
-  .calls-screen .call-row:not(.live-row) > a {
-    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) max-content 11rem;
-  }
-
-  .calls-screen .call-row:not(.live-row) time {
-    grid-column: 4;
-    grid-row: 1;
-    text-align: right;
-  }
-
-  .calls-screen .call-row:not(.live-row) .call-about {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .calls-screen .call-row:not(.live-row) .call-meta {
-    grid-column: 3;
-    grid-row: 1;
   }
 }
 
@@ -5527,7 +6898,7 @@ dialog.go-to {
 
 /* on a phone the top bar is one line (PANT-3645): the receptionist's name alone, cut short with its full name in the
    menu it opens; the business stays for a screen reader */
-.shell:not(.wide) .who-org {
+.shell:not(.wide) .who-org:not(.who-place) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -5800,6 +7171,14 @@ details.card[open] > summary::before {
   .live-row .dot {
     animation: motion-live 1.6s ease-in-out infinite;
   }
+
+  .face[data-live] {
+    animation: motion-ring 1.6s ease-in-out infinite;
+  }
+
+  .live-now .convo {
+    animation: motion-lit 600ms ease-out;
+  }
 }
 
 .plain-set {
@@ -6038,28 +7417,6 @@ details.card[open] > summary::before {
   margin-bottom: var(--space-1);
 }
 
-/* how the conversations ended: a count each, pressed to see only those */
-.how-ended {
-  margin: 0 0 var(--space-3);
-}
-
-.how-ended button {
-  min-height: var(--touch);
-  padding: 0 var(--space-4);
-  color: var(--color-text);
-  font: var(--weight-medium) var(--scale-sm) / 1 var(--font-body);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-full);
-  cursor: pointer;
-}
-
-.how-ended button[aria-pressed="true"] {
-  color: var(--color-bg);
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
 /* the button that ends a long form stays in reach */
 .stay-bar {
   position: sticky;
@@ -6249,4 +7606,88 @@ details.card[open] > summary::before {
 
 .messages-said:empty {
   margin: 0;
+}
+
+/* background sound (PANT-4293): each sound with its play button at the end of its line */
+.sound-row,
+.own-sounds li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--touch) + 2 * var(--space-1));
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sound-row > .choice,
+.own-sounds li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.own-sounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sound-row,
+.own-sounds li {
+  flex-wrap: wrap;
+}
+
+/* the question before a delete has a line of its own */
+.sound-row > .confirm-here,
+.own-sounds li > .confirm-here {
+  flex: 0 0 100%;
+}
+
+.sound-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.sound-field input[type="range"] {
+  width: 100%;
+  max-width: 28rem;
+  min-height: var(--touch);
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.sound-state[data-state="playing"],
+.sound-state[data-state="making"],
+.sound-state[data-state="needed"] {
+  font-weight: 600;
+}
+
+.own-sound > summary {
+  min-height: var(--touch);
+  align-content: center;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.own-sound-form,
+.own-sound-keep {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.own-sound-form > p {
+  margin: 0;
+}
+
+.own-sound-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.own-sound-clock {
+  font-variant-numeric: tabular-nums;
 }

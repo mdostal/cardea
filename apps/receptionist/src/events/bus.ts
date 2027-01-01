@@ -64,6 +64,8 @@ export interface ConversationEventBus {
    * can address their events.
    */
   session(sessionId: string): SessionRef | undefined;
+  /** The highest `seq` given out for a receptionist in this run; 0 before its first event. */
+  lastSeq(scopeId: string): number;
   /**
    * Publishes a `meeting.state` (j3-meeting-join-contract): numbered in the receptionist's one
    * sequence, stamped and validated, then sent only to `subscribeMeetings` listeners of that
@@ -355,6 +357,7 @@ export function createEventBus(opts: { clock: Clock; characterHoldMs?: number })
       };
     },
     session: (sessionId) => sessions.get(sessionId),
+    lastSeq: (scopeId) => seqs.get(scopeId) ?? 0,
     stats: () => ({ ...counters }),
   };
   return bus;

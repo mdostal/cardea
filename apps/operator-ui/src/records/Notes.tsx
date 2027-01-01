@@ -9,9 +9,12 @@ import { OperationError } from '../api/client';
 import { type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
 import { useServices } from '../app/services';
 import { UntrustedCard, UntrustedText } from '../components/UntrustedText';
-import { KINDS, notesAsText, OWNERS } from './notes-text';
+import { KINDS, notesAsText, ownerText, saidByText } from './notes-text';
 
 type Result = { data: OperationOutput<'calls.notes'>; untrusted: Untrusted };
+
+/** How often notes still being written are asked for again. */
+const WAITING_MS = 5000;
 
 export interface NotesCopy {
   /** The first line of what is copied, for example the meeting's time. */
@@ -23,12 +26,15 @@ export function NotesPanel({
   id,
   title = 'Notes',
   copy,
+  meeting = false,
 }: {
   slug: string;
   id: string;
   title?: string;
   /** Offers Copy: the notes as plain text, ticks as they are now, without a link to this install (PANT-3659). */
   copy?: NotesCopy;
+  /** These are a meeting's notes: the others in it are not callers. */
+  meeting?: boolean;
 }) {
   const { client } = useServices();
   const [result, setResult] = useState<Result>();
@@ -44,7 +50,7 @@ export function NotesPanel({
         const response = await client.call('calls.notes', { slug, id });
         if (!live || response.kind !== 'done') return;
         setResult(response);
-        if (response.data.state === 'waiting') timer = setTimeout(load, 60000);
+        if (response.data.state === 'waiting') timer = setTimeout(load, WAITING_MS);
       } catch {
         // Older services and tokens without sensitive access have no notes.
       }
@@ -61,6 +67,12 @@ export function NotesPanel({
   const text = (path: string, label: string) => {
     const value = untrustedAt(untrusted, path);
     return value?.text ? <UntrustedText {...value} label={label} inline bare /> : null;
+  };
+  const saidBy = (path: string) => {
+    const value = untrustedAt(untrusted, path);
+    return value?.text ? (
+      <UntrustedText {...value} text={saidByText(value.text, meeting)} label="Said by" inline bare />
+    ) : null;
   };
   const topics = data.topics ?? [];
   const actions = data.actions ?? [];
@@ -86,7 +98,7 @@ export function NotesPanel({
   // Puts the notes on the clipboard as plain text; the page says whether that worked.
   async function copyNotes() {
     if (!copy || !result) return;
-    const text = notesAsText(data, untrusted, { heading: copy.heading, origin: window.location.origin });
+    const text = notesAsText(data, untrusted, { heading: copy.heading, origin: window.location.origin, meeting });
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
       await navigator.clipboard.writeText(text);
@@ -137,7 +149,7 @@ export function NotesPanel({
                     <blockquote className="small">
                       {text(`decisions[${d}].words`, 'Their words')}
                       {untrustedAt(untrusted, `decisions[${d}].said_by`)?.text ? (
-                        <> ({text(`decisions[${d}].said_by`, 'Said by')})</>
+                        <> ({saidBy(`decisions[${d}].said_by`)})</>
                       ) : null}
                     </blockquote>
                   </li>
@@ -145,6 +157,7 @@ export function NotesPanel({
               </ul>
             </>
           ) : null}
+          {data.left_out ? <p className="small muted">{data.left_out}</p> : null}
           <h3>Action items</h3>
           {actions.length === 0 ? (
             <p>No action items were noted.</p>
@@ -171,7 +184,9 @@ export function NotesPanel({
                   {text(`actions[${a}].text`, 'Action item')}{' '}
                   <span className="small muted">
                     Owner:{' '}
-                    {action.owner === 'someone' ? text(`actions[${a}].owner_name`, 'Owner') : OWNERS[action.owner]}
+                    {action.owner === 'someone'
+                      ? text(`actions[${a}].owner_name`, 'Owner')
+                      : ownerText(action.owner, meeting)}
                     {action.from === 'circleback' ? ' · found by Circleback only' : null}
                     {action.due ? <> · Due {action.due}</> : null}
                   </span>
@@ -179,7 +194,7 @@ export function NotesPanel({
                     <blockquote className="small">
                       {text(`actions[${a}].words`, 'Their words')}
                       {untrustedAt(untrusted, `actions[${a}].said_by`)?.text ? (
-                        <> ({text(`actions[${a}].said_by`, 'Said by')})</>
+                        <> ({saidBy(`actions[${a}].said_by`)})</>
                       ) : null}
                     </blockquote>
                   ) : null}

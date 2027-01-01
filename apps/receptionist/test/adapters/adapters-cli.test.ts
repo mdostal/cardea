@@ -74,7 +74,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(23);
+    expect(capabilities).toHaveLength(25);
     expect(capabilities).toEqual(CAPABILITY_IDS);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -97,6 +97,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'channel.phone-twilio': 'cardea settings wizard <slug> channel',
       'channel.meet-browser': 'cardea meetings joiners add <slug> channel.meet-browser',
       'channel.meet-hosted': 'cardea meetings joiners add <slug> channel.meet-hosted',
+      'meeting_transcript.google-meet': 'cardea meetings joiners add <slug> meeting_transcript.google-meet',
       'channel.slack': 'cardea channels connect <slug> channel.slack',
       'channel.a2a': 'cardea channels connect <slug> channel.a2a',
     });
@@ -154,7 +155,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, storage, character, outreach_check, contacts_sink, crm, lookup, phone_agent, host$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, room_sound, embeddings, notes_source, meeting_transcript, storage, character, outreach_check, contacts_sink, crm, lookup, phone_agent, send_approvals, host$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active(\s+-)+$/m);
     expect(plain.out).toMatch(/^email\s+-\s+-\s+not available in this version(\s+-)+$/m);
@@ -165,7 +166,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     // With `secrets.local` alone, as the mechanism first shipped: every other capability has nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
     // Planned entries are listed whatever the build holds (PANT-3021); they are no adapter of the build.
-    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(23);
+    expect(only.adapters.filter((r) => r.state !== PLANNED)).toHaveLength(25);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -208,6 +209,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'room_sound',
       'embeddings',
       'notes_source',
+      'meeting_transcript',
       'storage',
       'character',
       'outreach_check',
@@ -215,6 +217,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'crm',
       'lookup',
       'phone_agent',
+      'send_approvals',
       'host',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
@@ -234,6 +237,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'room_sound',
       'embeddings',
       'notes_source',
+      'meeting_transcript',
       'storage',
       'character',
       'outreach_check',
@@ -241,9 +245,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'crm',
       'lookup',
       'phone_agent',
+      'send_approvals',
       'host',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(23);
+    expect(new Set(CAPABILITY_IDS).size).toBe(25);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

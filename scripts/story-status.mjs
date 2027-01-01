@@ -7,7 +7,11 @@
 // It fails when
 // - an epic says done while one of its stories is not done (or dropped), or an epic says planned
 //   while a story is done;
-// - a story whose ticket has merged still says pending, in_progress or in_review;
+// - a story whose ticket has merged still says pending, in_progress or in_review. One exception: a story
+//   that is built but waits for a live check says `status: in_review` and `waits_for: <id>`, the id of
+//   a check in docs/live-checks.yaml that names the story's ticket and was not run yet. Each such story
+//   is printed. Once the check has passed the story has to say done, and it cannot say done before. A
+//   check that failed is no longer waited for: repair it and set the check back to not_run;
 // - a merged ticket has no story file (`ticket: PANT-<n>`) and is not listed in `.pHive/tickets.yaml`
 //   as a ticket that adds no behaviour of its own (an epic, a plan, a decision, a study, a fix, a test
 //   or a chore);
@@ -24,6 +28,7 @@ import { existsSync, globSync, readdirSync, readFileSync, realpathSync } from 'n
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { LEDGER_FILE as LIVE_CHECKS_FILE, loadLedger as loadLiveChecks } from './live-checks.mjs';
 
 export const EPICS_DIR = '.pHive/epics';
 export const LEDGER_FILE = '.pHive/tickets.yaml';
@@ -66,7 +71,8 @@ export function mergedTickets(root) {
   for (const subject of log.stdout.split('\n')) {
     const pr = subject.match(/^Merge pull request #\d+ from [^/\s]+\/(\S+)/);
     if (pr) for (const [, n] of pr[1].matchAll(/pant-(\d+)(?!\d)/gi)) merged.add(`PANT-${n}`);
-    const scope = subject.match(/^[a-z]+\(([^)]*)\)!?:/);
+    // A docs or plan commit may only plan the ticket it names.
+    const scope = subject.match(/^(?!(?:docs|plan)\()[a-z]+\(([^)]*)\)!?:/);
     if (scope) for (const [, n] of scope[1].matchAll(/PANT-(\d+)(?!\d)/g)) merged.add(`PANT-${n}`);
   }
   const branch = spawnSync('git', ['-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD'], { encoding: 'utf8' });
@@ -138,14 +144,20 @@ export function loadLedger(root) {
 
 /**
  * Returns one problem per place where the `.pHive` record and what merged disagree. `merged` is the
- * set of merged ticket ids; when undefined (no git history), the checks that need it are skipped.
+ * set of merged ticket ids, and every story that waits for a live check is added to `waitingStories`; when undefined (no git history), the checks that need it are skipped.
  */
-export function checkStories(root, merged = mergedTickets(root)) {
+export function checkStories(root, merged = mergedTickets(root), waitingStories = []) {
   const problems = [];
   const files = testFiles(root);
   const ledger = loadLedger(root);
   problems.push(...ledger.problems);
   const withStory = new Map();
+  let liveChecks;
+  /** What the live check a story waits for says; undefined when there is no such check. */
+  const liveCheck = (id) => {
+    liveChecks ??= loadLiveChecks(root)?.checks ?? [];
+    return liveChecks.find((check) => check?.id === id);
+  };
 
   for (const { epic, stories } of loadEpics(root)) {
     const statuses = [];
@@ -159,6 +171,25 @@ export function checkStories(root, merged = mergedTickets(root)) {
       if (!STORY_STATUSES.includes(status)) {
         problems.push(`${file}: status "${status}" is not one of ${STORY_STATUSES.join(', ')}`);
       }
+      const waitsFor = story?.waits_for;
+      const check = waitsFor === undefined ? undefined : liveCheck(waitsFor);
+      const live = check?.status;
+      const about = storyTickets(story ?? {}).some((ticket) => check?.tickets?.includes(ticket));
+      if (waitsFor !== undefined) {
+        if (live === undefined) problems.push(`${file}: waits for "${waitsFor}", which is not in ${LIVE_CHECKS_FILE}`);
+        else if (!about) problems.push(`${file}: waits for ${waitsFor}, which does not name its ticket`);
+        else if (live === 'passed' && !FINISHED.has(status))
+          problems.push(`${file}: says ${status} but waits for ${waitsFor}, which has passed`);
+        else if (live !== 'passed' && status === 'done')
+          problems.push(`${file}: says done but waits for ${waitsFor}, which has not passed`);
+      }
+      const waiting = status === 'in_review' && about && (live === 'not_run' || live === 'failed');
+      if (waiting)
+        waitingStories.push(
+          live === 'failed'
+            ? `${file}: its live check ${waitsFor} FAILED; repair it and run the check again`
+            : `${file} waits for the live check ${waitsFor}, which nobody has run yet`,
+        );
       const tickets = storyTickets(story);
       for (const ticket of tickets) {
         if (typeof ticket !== 'string' || !TICKET.test(ticket)) {
@@ -167,7 +198,7 @@ export function checkStories(root, merged = mergedTickets(root)) {
         }
         if (withStory.has(ticket)) problems.push(`${file}: ${ticket} is also the ticket of ${withStory.get(ticket)}`);
         withStory.set(ticket, file);
-        if (merged?.has(ticket) && !FINISHED.has(status)) {
+        if (merged?.has(ticket) && !FINISHED.has(status) && !waiting) {
           problems.push(`${file}: says ${status} although ${ticket} has merged`);
         }
       }
@@ -225,7 +256,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const merged = mergedTickets(root);
   if (merged === undefined)
     process.stdout.write('story-status: not the top of a git repository; merged tickets not checked\n');
-  const problems = checkStories(root, merged);
+  const waiting = [];
+  const problems = checkStories(root, merged, waiting);
+  for (const story of waiting) process.stdout.write(`story-status: open: ${story}\n`);
   for (const problem of problems) process.stderr.write(`story-status: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
   process.stdout.write(`story-status: ok${merged ? `, ${merged.size} merged ticket(s) accounted for` : ''}\n`);

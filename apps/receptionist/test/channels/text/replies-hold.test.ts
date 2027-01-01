@@ -16,6 +16,7 @@ import { defaultRepliesHold, effectiveRepliesHold } from '../../../src/settings/
 import type { Slug } from '../../../src/store/slug.js';
 import { bearer, captureLogger, TOKEN } from '../../http/support.js';
 import { settingsHome } from '../../settings/helpers.js';
+import { openGate } from '../../support/permits.js';
 import { fakeTime } from '../../support/takeover-rig.js';
 
 const SLUG = 'studio' as Slug;
@@ -65,6 +66,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     const channel = runTextChannel(scripted.parts, {
       salt: 'salt-s6-10',
       audience: () => 'guests',
+      gate: openGate,
       repliesHold: () => true,
       onHoldReply: async (draft) => {
         await replies.hold(home, SLUG, {

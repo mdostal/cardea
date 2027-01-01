@@ -11,11 +11,12 @@
 //
 // Nested mappings are a shorthand for dotted keys: `adapters: { memory: memory.builtin }` is the field
 // `adapters.memory`, and `numbers.twilio: { country: US }` is `numbers.twilio.country`.
-import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { type Answers, type Registry, Secret } from '@cardea/conversation';
 import { isMap, isScalar, isSeq, LineCounter, type Node, Parser, parseDocument, type YAMLMap } from 'yaml';
 import { STACK_CAPABILITIES } from '../adapters/stack.js';
+import { type AccessHost, checkAccess, defaultAccessHost, icaclsFix, openNoFollow } from '../home/access.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
@@ -199,7 +200,14 @@ export function loadAnswersFile(path: string, registry: Registry): LoadedAnswers
 /** `loadAnswersFile` over text already read. `source` names the file in messages. */
 export function parseAnswers(
   text: string,
-  opts: { source: string; baseDir: string; registry: Registry; mnemosyneSpaces?: boolean },
+  opts: {
+    source: string;
+    baseDir: string;
+    registry: Registry;
+    mnemosyneSpaces?: boolean;
+    /** Who may open a `*_FILE` target, on Windows; tests inject it (PANT-3727). */
+    access?: AccessHost;
+  },
 ): LoadedAnswers {
   const { source } = opts;
   const entries = readEntries(text, source);
@@ -259,7 +267,7 @@ export function parseAnswers(
       throw new AnswersFileError(source, `${key} must be the path of a file.`, { field: key, position });
     }
     const target = isAbsolute(value) ? value : resolve(opts.baseDir, value);
-    secrets.set(name, readSecretFile(source, key, target, position));
+    secrets.set(name, readSecretFile(source, key, target, position, opts.access));
   }
 
   checkRequired(source, opts.registry, answers, secrets, {
@@ -366,7 +374,13 @@ function scalarAnswer(value: unknown): AnswerValue {
 }
 
 /** Opens the file a `*_FILE` reference names, refusing it unless it is fit to hold a protected value. */
-function readSecretFile(source: string, key: string, path: string, position: Position): Secret {
+function readSecretFile(
+  source: string,
+  key: string,
+  path: string,
+  position: Position,
+  access: AccessHost = defaultAccessHost(),
+): Secret {
   const refuse = (reason: string) =>
     new AnswersFileError(source, `${key}: ${path} ${reason}`, { field: key, position });
   let link: ReturnType<typeof lstatSync>;
@@ -380,14 +394,26 @@ function readSecretFile(source: string, key: string, path: string, position: Pos
   // Opened without following a link that replaced the file since the check, and checked again on the open file.
   let fd: number;
   try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    fd = openNoFollow(path, constants.O_RDONLY);
   } catch (error) {
     throw refuse(`cannot be read (${(error as NodeJS.ErrnoException).code ?? 'error'}).`);
   }
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.ino !== link.ino || stat.dev !== link.dev) throw refuse('changed while it was read.');
-    if ((stat.mode & 0o077) !== 0) {
+    if (access.platform === 'win32') {
+      // Windows reports every file as 0666; who may open it is its access list (PANT-3727).
+      let verdict: ReturnType<typeof checkAccess>[number] | undefined;
+      try {
+        [verdict] = checkAccess([path], access);
+      } catch (error) {
+        throw refuse(`cannot be checked for who may open it (${(error as Error).message}).`);
+      }
+      if (verdict === undefined || !verdict.ok) {
+        const why = verdict?.why ?? 'Windows did not report who may open it';
+        throw refuse(`is not private (${why}); run ${icaclsFix(path, access.currentUserSid(), 'file')}.`);
+      }
+    } else if ((stat.mode & 0o077) !== 0) {
       const mode = (stat.mode & 0o777).toString(8).padStart(4, '0');
       throw refuse(`is readable by group or others (mode ${mode}); run chmod 600 on it.`);
     }

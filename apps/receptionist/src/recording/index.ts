@@ -21,7 +21,7 @@ export {
   decideRecording,
   type HostRecording,
   type HostRecordingDeps,
-  RECORDING_ANNOUNCEMENT,
+  RECORDING_NOW,
   type RecordingAudio,
   RecordingNotChosenError,
   type SessionRecording,
@@ -37,6 +37,8 @@ export {
 } from './operator-start.js';
 export {
   AUDIO_CAPABLE_CHANNELS,
+  type CallRecording,
+  callRecordingOf,
   RECORDING_PATH_STATEMENTS,
   RECORDING_PATHS_TEXT,
   type RecordingPath,
@@ -45,11 +47,31 @@ export {
   RECORDING_QUESTION,
   type RecordingPolicy,
 } from './policy.js';
+export { BYTE_RANGE } from './range.js';
 export {
   readRecordingPolicy,
   recordingDoctorFindings,
   recordingFinding,
   recordingPolicyOf,
 } from './reader.js';
+export { CallRecorderError } from './recorder-error.js';
 export { detectStopRequest } from './stop-detector.js';
-export { BYTE_RANGE, CallRecorderError, createTwilioRecorder } from './twilio-recorder.js';
+export { createTwilioRecorder } from './twilio-recorder.js';
+export {
+  type AnnouncedOpening,
+  announceRecording,
+  deniesRecording,
+  LONG_WORDING,
+  longIsAdded,
+  OWN_WORDING_MAX,
+  ownWordingProblem,
+  parseWording,
+  RECORDING_ANNOUNCEMENT,
+  type RecordingWording,
+  SHORT_ANNOUNCEMENT,
+  SHORT_WORDING,
+  saysRecorded,
+  spokenOpening,
+  standaloneAnnouncement,
+  wordingKind,
+} from './wording.js';

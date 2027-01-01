@@ -124,6 +124,26 @@ it.each(['Admit', 'Deny'])('renders a knock as text and confirms %s for this mee
   expect(within(bar()).queryByText(name)).toBeNull();
 });
 
+it('warns while the others see no picture of it, and stops when they do (PANT-4774)', async () => {
+  const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting', platform: 'google_meet' })]);
+  const { services } = panel(server);
+  push(services, [meetingState('m-1', 'in_meeting'), meetingState('m-1', 'camera_lost')]);
+  expect(within(bar()).getByRole('alert').textContent).toContain('The others cannot see its picture');
+  expect(bar().dataset.state).toBe('in_meeting');
+  // A move to another room does not bring the picture back by itself.
+  push(services, [meetingState('m-1', 'in_room')]);
+  expect(within(bar()).getByRole('alert')).toBeTruthy();
+  push(services, [meetingState('m-1', 'camera_restored')]);
+  expect(within(bar()).queryByRole('alert')).toBeNull();
+  // Lost again, then in anew after a dropped connection: the new session tells for itself.
+  push(services, [
+    meetingState('m-1', 'camera_lost'),
+    meetingState('m-1', 'rejoining'),
+    meetingState('m-1', 'in_meeting'),
+  ]);
+  expect(within(bar()).queryByRole('alert')).toBeNull();
+});
+
 describe('PANT-2804 a meeting the receptionist cannot hear', () => {
   it('raises a banner on hearing_lost, keeps it over other states, and drops it on hearing_restored', async () => {
     const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting', platform: 'google_meet' })]);
@@ -133,8 +153,8 @@ describe('PANT-2804 a meeting the receptionist cannot hear', () => {
 
     push(services, [meetingState('m-1', 'hearing_lost', { reason: 'speech_not_captioned' })]);
     const banner = within(bar()).getByRole('alert');
-    expect(banner.textContent).toBe(
-      'Cannot hear the meeting: somebody is speaking but none of their words reach it. Open the meeting to check its captions and sound.',
+    expect(banner.textContent).toMatch(
+      /^Cannot hear the meeting since .*\d\d.*: somebody is speaking but none of their words reach it\. Nothing is being written down\. Take notes yourself, or open the meeting to check its captions and sound\.$/,
     );
     // The state stays what it was: the banner is told on top of it.
     expect(bar().dataset.state).toBe('in_meeting');

@@ -7,11 +7,16 @@ import { createFaceDriver, createFrameBudget } from './driver.js';
 import { layeredFace } from './layered.js';
 import { readFaceModel } from './model.js';
 import { faceModelPayload, type LiveFacePayload } from './payload.js';
+import { createPictureRenderer } from './picture.js';
+import type { PictureFacePayload } from './picture-format.js';
+import { createPictureMoves } from './picture-moves.js';
+import { hasPictureFace, readPictureFace } from './picture-payload.js';
 import { createFaceRenderer } from './renderer.js';
 import { createVoiceAnalyser } from './voice.js';
 
 export { type LayeredFrame, type LayeredParts, type LayeredPose, layeredFace } from './layered.js';
 export type { LiveFacePayload } from './payload.js';
+export type { PictureFacePayload } from './picture-format.js';
 export { createVoiceAnalyser, phonemeVisemes, type VoiceAnalyser, type VoiceFrame } from './voice.js';
 
 export const LIVE_FACE_ID = 'character.live-face';
@@ -67,11 +72,28 @@ export function loadLiveFace(
   return { ok: true, payload: faceModelPayload(read.model, notice), source: LIVE_FACE_TEST_MODEL_ENV };
 }
 
+/**
+ * The character's picture face (PANT-4773), or undefined when it brings none. One that is there but cannot be
+ * used says why.
+ */
+export function loadPictureFace(
+  home: Parameters<typeof readCharacter>[0],
+  slug: string,
+): { ok: true; payload: PictureFacePayload } | { ok: false; reason: string } | undefined {
+  const character = readCharacter(home, slug);
+  if (!character || !hasPictureFace(character.dir)) return undefined;
+  const read = readPictureFace(character.dir);
+  return read.ok ? read : { ok: false, reason: `the picture face cannot be drawn: ${read.reason}` };
+}
+
 export interface LiveFaceKit {
   createFaceDriver: typeof createFaceDriver;
   createFrameBudget: typeof createFrameBudget;
   createFaceRenderer: typeof createFaceRenderer;
   createVoiceAnalyser: typeof createVoiceAnalyser;
+  /** Draw and move a picture face (PANT-4773). */
+  createPictureRenderer: typeof createPictureRenderer;
+  createPictureMoves: typeof createPictureMoves;
   /** Picks the 2D face's layers for a pose (PANT-3430). */
   layeredFace: typeof layeredFace;
 }
@@ -85,6 +107,8 @@ export function liveFaceKitScript(): string {
     `    createFrameBudget: ${createFrameBudget.toString()},`,
     `    createFaceRenderer: ${createFaceRenderer.toString()},`,
     `    createVoiceAnalyser: ${createVoiceAnalyser.toString()},`,
+    `    createPictureRenderer: ${createPictureRenderer.toString()},`,
+    `    createPictureMoves: ${createPictureMoves.toString()},`,
     `    layeredFace: ${layeredFace.toString()},`,
     '  };',
     '}',

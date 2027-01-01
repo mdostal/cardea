@@ -9,6 +9,7 @@ import {
   createRealtimeGovernor,
   defaultLimits,
   type RealtimeGovernor,
+  type RealtimeGovernorConfig,
   type ReplyEvent,
   type ScriptedLines,
   type Turn,
@@ -58,6 +59,7 @@ export interface LiveRigOptions {
   gate?: GateMode;
   monitor?: (inner: ConversationMonitor) => ConversationMonitor;
   limits?: ConversationLimits;
+  onLeaving?: RealtimeGovernorConfig['onLeaving'];
   openingLine?: string;
   listen?: CallerListen;
   setupDelayMs?: number;
@@ -83,6 +85,8 @@ export interface LiveRig {
   now(): number;
   /** Moves the fake clock in steps of `STEP_MS`, letting due work run after each. */
   advance(ms: number): Promise<void>;
+  /** Lets a long quiet time go by in one step. */
+  wait(ms: number): void;
 }
 
 export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
@@ -110,6 +114,7 @@ export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
       },
       monitor: opts.monitor?.(inner) ?? inner,
       costMapping: GEMINI_LIVE_COST_MAPPING,
+      ...(opts.onLeaving === undefined ? {} : { onLeaving: opts.onLeaving }),
     },
     { sessionId: LIVE_SESSION, contact: LIVE_CONTACT },
   );
@@ -187,6 +192,7 @@ export async function liveRig(opts: LiveRigOptions = {}): Promise<LiveRig> {
     events,
     ttsLines,
     now: () => time.clock.now(),
+    wait: (ms) => time.elapse(ms),
     async advance(ms) {
       await settle();
       for (let gone = 0; gone < ms; gone += STEP_MS) {

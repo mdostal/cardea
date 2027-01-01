@@ -1,9 +1,13 @@
 // Moving a whole install and back (PANT-2886): everything but keys travels, and two copies never both answer.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Secret } from '@cardea/conversation';
+import { INSTALL_SCOPE, Secret, secretKey } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { GOOGLE_INSTALL } from '../../src/adapters/calendar/google/install.js';
+import { createLocalSecretBackend } from '../../src/adapters/secrets-local.js';
 import { withRegistry } from '../../src/assistants/store.js';
+import { writeMeetingBotEnvFile } from '../../src/character/voice.js';
+import { secretHeld } from '../../src/core/adapters.js';
 import { receptionistStatus } from '../../src/core/status.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { LOCAL_SETTING, registryTables, STAYS } from '../../src/lifecycle/install-pack.js';
@@ -54,6 +58,8 @@ async function furnished() {
   await system.close();
   mkdirSync(join(h.home, 'characters', 'chr_0123456789abcdef'), { recursive: true });
   writeFileSync(join(h.home, 'characters', 'chr_0123456789abcdef', 'note.txt'), 'library');
+  mkdirSync(join(h.home, 'room-sound', 'own'), { recursive: true });
+  writeFileSync(join(h.home, 'room-sound', 'own', 'kitchen.wav'), 'a sound of the operator');
   return { ...h, where };
 }
 
@@ -112,6 +118,7 @@ describe('PANT-2886 moving a whole install', () => {
       n: 'Front desk',
     });
     expect(existsSync(join(server.home, 'characters', 'chr_0123456789abcdef', 'note.txt'))).toBe(true);
+    expect(readFileSync(join(server.home, 'room-sound', 'own', 'kitchen.wav'), 'utf8')).toBe('a sound of the operator');
     expect((await server.whole.standing(server.home)).keys).toEqual(pack.keys);
 
     // And back: the old home takes the newer copy, keeps its own address, and answers again.
@@ -122,6 +129,25 @@ describe('PANT-2886 moving a whole install', () => {
     expect(movedAway(again.settings)).toBeUndefined();
     expect(again.settings.public_base_url).toBe('https://laptop.example');
     expect(movedAway((await facts(server.home)).settings)).toBeDefined();
+  });
+
+  it('leaves the key file of the meeting bot behind, and names the sign-ins of the whole install (PANT-4235)', async () => {
+    const h = await furnished();
+    writeMeetingBotEnvFile(h.home, 'studio', Secret.of(KEY));
+    const secrets = createLocalSecretBackend({ home: h.home, env: {} });
+    await secrets.write(secretKey(INSTALL_SCOPE, GOOGLE_INSTALL, 'REFRESH_TOKEN'), 'grant-that-stays-here');
+
+    const holdsKey = (home: HomePath, key: Parameters<typeof secretHeld>[2]) => secretHeld(home, {}, key);
+    const here = createWholeInstall({ local: fakeHost(), holdsKey, running: () => false });
+    const { folder, pack } = await here.pack(h.home, { to: join(testHomeRoot(), 'signed-in'), keep: false }, BY);
+    expect(everything(folder)).not.toContain(KEY);
+    expect(everything(folder)).not.toContain('grant-that-stays-here');
+    const grant = { receptionist: INSTALL_SCOPE, adapter: GOOGLE_INSTALL, name: 'REFRESH_TOKEN' };
+    expect(pack.keys).toContainEqual(grant);
+
+    const server = elsewhere('signed-in-server');
+    await server.whole.unpack(server.home, { from: folder }, BY);
+    expect((await server.whole.standing(server.home)).keys).toContainEqual(grant);
   });
 
   it('a copy of an install that goes on answering leaves the numbers alone until a person says so', async () => {
@@ -171,5 +197,56 @@ describe('PANT-2886 moving a whole install', () => {
     const after = await facts(h.home);
     expect(movedAway(after.settings)).toBeUndefined();
     expect(after.rows[0]?.state).toBe('ready');
+  });
+
+  describe('PANT-4262 packing never leaves Cardea stopped', () => {
+    const serving = () => {
+      const local = fakeHost();
+      local.files.set('systemd/user/cardea.service', '');
+      local.active.add('cardea.service');
+      return { local, running: () => local.active.has('cardea.service') };
+    };
+    const lines = (local: ReturnType<typeof fakeHost>) => local.calls.map((call) => call.argv.join(' '));
+
+    it('makes the helper that starts it again before it stops it, and parks it only once the copy is whole', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
+      const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
+      const ran = lines(local);
+      const helper = ran.findIndex((line) => line.startsWith('systemd-run --user'));
+      const stop = ran.indexOf('systemctl --user stop cardea.service');
+      expect(helper).toBeGreaterThan(-1);
+      expect(helper).toBeLessThan(stop);
+      expect(ran[helper]).toContain(`kill -0 ${process.pid} `);
+      expect(ran[helper]).toMatch(/exec systemctl --user start cardea\.service$/);
+      expect(ran.lastIndexOf('systemctl --user start cardea.service')).toBeGreaterThan(stop);
+      expect(movedAway((await facts(h.home)).settings)).toBeDefined();
+      const server = elsewhere('moved');
+      expect((await server.whole.unpack(server.home, { from: folder }, BY)).answers).toBe(true);
+      expect(movedAway((await facts(server.home)).settings)).toBeUndefined();
+    });
+
+    it('stops nothing when the helper cannot be made', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const run = local.run;
+      local.run = async (argv, opts) =>
+        argv[0] === 'systemd-run' ? { code: 1, stdout: '', stderr: 'no' } : run(argv, opts);
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
+      const move = whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
+      await expect(move).rejects.toThrow('Nothing was stopped');
+      expect(lines(local)).not.toContain('systemctl --user stop cardea.service');
+      expect(movedAway((await facts(h.home)).settings)).toBeUndefined();
+    });
+
+    it('a copy with keep stops nothing, also while a call is live', async () => {
+      const h = await furnished();
+      const { local, running } = serving();
+      const whole = createWholeInstall({ local, running, liveCalls: async () => 1 });
+      const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'copy'), keep: true }, BY);
+      expect(existsSync(join(folder, 'install.json'))).toBe(true);
+      expect(lines(local).filter((line) => /systemd-run|stop|start/.test(line))).toEqual([]);
+    });
   });
 });

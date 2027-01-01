@@ -22,6 +22,7 @@ import {
   type EarlyCall,
   type LlmAdapter,
   type LlmRequest,
+  saysGoodbye,
   startsEarly,
 } from '@cardea/conversation';
 import { z } from 'zod';
@@ -83,10 +84,19 @@ const DROPPED_ON_PITCH = new Set(['select', 'forward', 'booking_reschedule', 'se
 
 const EMAIL = /[^\s@<>]+@[^\s@<>]+\.[^\s@<>,;]*[^\s@<>,;.]/;
 
-/** They gave a number or an email address, or were asked for one. */
+/** They say goodbye on this turn: nothing is asked of them any more (PANT-4295). */
+const isLeaving = (request: LlmRequest<unknown>): boolean =>
+  saysGoodbye(
+    (request.input.context ?? [])
+      .map((part) => (part.origin === 'party' && part.type === 'text' ? part.text : ''))
+      .join(' '),
+  );
+
+/** They gave a number or an email address, or were asked for one; or they are leaving, and nobody asks. */
 const waysToReach = (request: LlmRequest<unknown>): boolean => {
   const said = saidIn(request);
   return (
+    isLeaving(request) ||
     EMAIL.test(said) ||
     /(?:\d[\s().-]*){7,}/.test(said) ||
     request.history.some(
@@ -102,6 +112,8 @@ export interface SellerTurnOptions {
   live?: boolean;
   /** The partner rule of this conversation, when it is on (screening/partner-turn.ts, which wraps this). */
   partner?: { state: PartnerTurnState; referral: NonNullable<FrontDesk['referral']> };
+  /** Matched public knowledge entries for the current turn, whose grounded figures may be stated. */
+  sayable?: () => readonly string[];
 }
 
 /** Wraps the turn model with the seller limits; answers that are not turn decisions pass through. */
@@ -109,7 +121,7 @@ export function sellerTurn(
   model: LlmAdapter,
   config: SellersConfig,
   state: SellerTurnState,
-  { active = () => true, live = false, partner }: SellerTurnOptions = {},
+  { active = () => true, live = false, partner, sayable }: SellerTurnOptions = {},
 ): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
@@ -134,16 +146,19 @@ export function sellerTurn(
         },
       }
     : {};
-  /** What a heard-out person may be told in figures: the standing offer, and a partner's own direction. */
+  /** What a heard-out person may be told in figures: the standing offer, matched public knowledge, and a partner's own direction. */
   const termsFor = (answer: Record<string, unknown>): string => {
-    const offer = config.standingOffer ?? '';
-    if (partner === undefined || state.kind !== 'partner') return offer;
+    const parts: string[] = [];
+    if (config.standingOffer) parts.push(config.standingOffer);
+    const entries = sayable?.() ?? [];
+    if (entries.length > 0) parts.push(...entries);
+    if (partner === undefined || state.kind !== 'partner') return parts.join(' ');
     const named = answer.partner_direction;
     const direction =
       partner.state.direction ?? (named === 'brings_work' || named === 'wants_work' ? named : undefined);
     // Not known yet: the partner rule around this one asks, or leaves the terms to the team.
     const known: readonly PartnerDirection[] = direction === undefined ? ['brings_work', 'wants_work'] : [direction];
-    return [offer, ...known.map((way) => directionTerms(partner.referral, way))].join(' ');
+    return [...parts, ...known.map((way) => directionTerms(partner.referral, way))].join(' ');
   };
   /** Asks once what an unclear caller brings: the model's own question stands, a fixed one is the last resort. */
   const askWhich = (answer: Record<string, unknown>, say: string, said: string, turn: number): void => {
@@ -154,7 +169,8 @@ export function sellerTurn(
       if (known || asked.direction !== undefined || (asked.askedAt !== undefined && asked.askedAt !== turn)) return;
     }
     state.askedWhichAt = turn;
-    const breaks = extraNumbersInPitchReply(withoutTheirFigures(say, said), config.standingOffer).length > 0;
+    const allowed = [config.standingOffer ?? '', ...(sayable?.() ?? [])].join(' ');
+    const breaks = extraNumbersInPitchReply(withoutTheirFigures(say, said), allowed).length > 0;
     if (!say.includes('?') || breaks)
       answer.say = asked === undefined ? HEAR_OUT_WHICH_QUESTION : PARTNER_DIRECTION_QUESTION;
     if (asked !== undefined && asksDirection(answer.say as string)) asked.askedAt = turn;
@@ -168,7 +184,7 @@ export function sellerTurn(
     if (typeof answer.say !== 'string') return;
     const said = saidIn(request);
     if (!state.pitch) {
-      if (brings === 'unclear') askWhich(answer, answer.say, said, turn);
+      if (brings === 'unclear' && !isLeaving(request)) askWhich(answer, answer.say, said, turn);
       return;
     }
     const full = state.kept >= Math.max(config.keepLimit, HEAR_OUT_KEEP_MIN);
@@ -205,6 +221,7 @@ export function sellerTurn(
   };
   return {
     id: model.id,
+    ...(model.streams === undefined ? {} : { streams: model.streams }),
     ...early,
     async generate<T>(request: LlmRequest<T>) {
       const pitched = withPitch(request);
@@ -243,7 +260,13 @@ export function sellerTurn(
           const action = ActionSchema.safeParse(answer.action);
           if (action.success && DROPPED_ON_PITCH.has(action.data.type)) answer.action = null;
           // They were just asked what to pass on: the conversation is not closed over their answer.
-          if (first && config.standingOffer === undefined && action.success && action.data.type === 'take_message') {
+          if (
+            first &&
+            !isLeaving(request) &&
+            config.standingOffer === undefined &&
+            action.success &&
+            action.data.type === 'take_message'
+          ) {
             answer.action = null;
           }
           // Turning them down, or having their message, is no reason to hang up before anybody knows how to reach

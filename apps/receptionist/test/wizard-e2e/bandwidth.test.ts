@@ -215,7 +215,7 @@ it.each([
   const lines = [
     'Hello, my name is Riley Sample.',
     'I am calling from Example Publishing.',
-    'We have a book design project starting next month.',
+    'We have another phase of our current book design project, starting next month.',
   ];
   vi.spyOn(speech, 'deepgram').mockImplementation(() => ({
     listen(receive) {
@@ -358,7 +358,9 @@ it.each([
     const leg = { callId: legId, to: FORWARD_NUMBER, ...(parent ? { parentCallId: id } : {}) };
     const prompt = await post('confirm', PASSWORD, leg);
     expect(prompt.body).toContain('<Gather gatherUrl=');
-    expect(prompt.body).toContain('A call from Riley Sample about book design project next month; press 1 to take it.');
+    expect(prompt.body).toContain(
+      'A call from Riley Sample with Example Publishing about book design project next month; press 1 to take it.',
+    );
     expect((await post('confirm', PASSWORD, leg)).body).toContain('<Hangup');
     const otherLeg = { ...leg, callId: `c-${randomBytes(4).toString('hex')}-${randomUUID()}`, digits: '1' };
     expect((await post('accept', PASSWORD, otherLeg)).body).toContain('<Hangup');

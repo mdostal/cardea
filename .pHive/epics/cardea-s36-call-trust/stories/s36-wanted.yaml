@@ -1,0 +1,17 @@
+id: s36-wanted
+epic: cardea-s36-call-trust
+title: "Did you want this call?"
+status: pending
+ticket: PANT-4179
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "One press on a call: yes, no or spam. A mark of the caller, apart from calls.review, which marks the receptionist."
+acceptance_criteria:
+- "Given a finished call, when the operator presses Yes, No or Spam, then it is kept and can be changed or taken back."
+- "Given a mark set by an AI client, then it is kept as such."
+- "conversations.list filters by it, on CLI, API and MCP."
+- "No mark changes how a later call is handled."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

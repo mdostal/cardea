@@ -31,6 +31,8 @@ export interface LiveJournal {
   since(scopeId: string, sessionId: string, afterSeq: number): JournalRead | undefined;
   /** The receptionist's sessions that have not ended. */
   liveSessions(scopeId: string): LiveSessionSummary[];
+  /** The ids of every session still held: those that have not ended, and those that did within the grace time. */
+  heldSessions(scopeId: string): string[];
   /** Whether recording was stopped when the event with `seq` was published; text is then not kept. */
   stoppedAt(sessionId: string, seq: number): boolean;
   /** The events to persist at call end. The session stays readable until its grace time passes. */
@@ -121,6 +123,10 @@ export function createLiveJournal(bus: ConversationEventBus, opts: LiveJournalOp
       return [...entries.values()]
         .filter((e) => e.ref.scopeId === scopeId && e.endedAt === undefined)
         .map((e) => ({ ...e.ref, startedAt: e.startedAt, lastSeq: e.events.at(-1)?.seq ?? e.lastEvictedSeq }));
+    },
+    heldSessions(scopeId) {
+      prune();
+      return [...entries.values()].filter((e) => e.ref.scopeId === scopeId).map((e) => e.ref.sessionId);
     },
     stoppedAt(sessionId, seq) {
       const entry = entries.get(sessionId);

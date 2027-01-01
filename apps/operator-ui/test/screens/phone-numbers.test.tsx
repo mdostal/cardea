@@ -29,6 +29,7 @@ const role = (slug: string, over: Partial<RolePairing> = {}): RolePairing => ({
   ...over,
 });
 const entry = (over: Partial<PhoneEntry> = {}): PhoneEntry => ({
+  id: 'ln_1',
   number: NUMBER,
   account: 'studio',
   receptionist: 'studio',

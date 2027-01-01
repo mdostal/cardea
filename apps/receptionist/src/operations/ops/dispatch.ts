@@ -312,6 +312,8 @@ const person = z.strictObject({
   drafted_at: z.string().nullable(),
   sent_at: z.string().nullable(),
   follow_up_due_at: z.string().nullable(),
+  /** Why the check before sending holds this person back for now (s46-gate). */
+  wait_reason: z.string().nullable(),
 });
 
 const showInput = z.strictObject({ slug: slugField, id: dispatchId });
@@ -377,6 +379,7 @@ export const dispatchShowOperation: Operation<typeof showInput, typeof showOutpu
           drafted_at: i.draftedAt,
           sent_at: i.sentAt,
           follow_up_due_at: i.followUpDueAt,
+          wait_reason: i.waitReason,
         })),
       };
     }),

@@ -1,6 +1,6 @@
 // The public address the phone company sends calls to (PANT-2886, D45), asked for on the page: type a name you own,
 // approve it here, make the DNS record it shows, and check. Calls use the address only once it answers. This page
-// itself is never on it.
+// itself is never on it. Without a domain there is a free address that stays the same, through Tailscale (PANT-4118).
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { PendingApproval } from '../api/client';
 import type { PublicAddressView } from '../api/operations';
@@ -13,6 +13,7 @@ import { useStep, words } from './step';
 
 export const ADDRESS_LABEL = 'Name for the public address';
 export const USE_NAME = 'Use this name';
+export const USE_FIXED = 'Use the fixed free address';
 export const CHECK_ADDRESS = 'Check again';
 
 /** What the install answers calls on, loaded once and again after each step. */
@@ -90,13 +91,19 @@ export function PublicAddress({
       if (result.kind === 'pending_approval') setApproval(result.approval);
     });
   };
+  const askFixed = () =>
+    run(async () => {
+      const result = await client.call('public_address.fixed', {});
+      if (result.kind === 'pending_approval') setApproval(result.approval);
+    });
   const check = () =>
     run(async () => {
       const result = await client.call('public_address.check', {});
       if (result.kind === 'done') onAddress(result.data);
     });
   const answers = address.state === 'answers';
-  const checked = address.wanted !== null || (address.url !== null && address.state !== 'quick_tunnel');
+  const underWay = address.state === 'open_link' || address.state === 'not_ready';
+  const checked = underWay || address.wanted !== null || (address.url !== null && address.state !== 'quick_tunnel');
   return (
     <div className="stack">
       {address.lines.map((line) => (
@@ -104,6 +111,14 @@ export function PublicAddress({
           {line}
         </StatusLine>
       ))}
+      {address.link ? (
+        <p>
+          <a href={address.link} target="_blank" rel="noreferrer noopener">
+            Open Tailscale
+          </a>{' '}
+          and follow it, then press {CHECK_ADDRESS}.
+        </p>
+      ) : null}
       {answers ? null : <Record address={address} />}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       {checked ? (
@@ -139,6 +154,19 @@ export function PublicAddress({
             {USE_NAME}
           </Button>
         </form>
+      )}
+      {approval || checked ? null : (
+        <div className="stack">
+          <p>
+            <strong>No domain?</strong> Use a free address that stays the same. It goes through Tailscale and needs a
+            free account there once.
+          </p>
+          <div className="actions">
+            <Button variant="secondary" disabled={busy} onClick={() => void askFixed()}>
+              {USE_FIXED}
+            </Button>
+          </div>
+        </div>
       )}
       <p className="small muted">
         Any name under a domain you own works, such as <code>calls.</code> in front of it. Only the phone company's

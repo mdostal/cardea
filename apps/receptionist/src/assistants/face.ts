@@ -1,5 +1,5 @@
 // How an assistant's face is drawn on the Talk page and the meeting camera (PANT-3429): the worn character's
-// still picture, its layered 2D art or its 3D model. One choice per assistant, the same on both surfaces.
+// still picture, its layered 2D art or picture face (PANT-4773), or its 3D model. One choice per assistant, the same on both surfaces.
 //
 // A choice the character has no files for cannot be made, and says why. A face that cannot be drawn when it is
 // shown (or drops below the frame limit) falls back without holding up the call: 3D to 2D when there is 2D art,
@@ -21,14 +21,14 @@ export interface FaceOption {
 
 /** Which faces `character` has files for, in `FACES` order. The picture is always there. */
 export function faceOptions(
-  character: Pick<InstalledCharacter, 'manifest' | 'images' | 'models'> | null,
+  character: Pick<InstalledCharacter, 'manifest' | 'images' | 'models' | 'pictureFace'> | null,
 ): FaceOption[] {
   const body = character?.manifest.layers?.body;
   const layered = body !== undefined && character?.images.some((i) => i.path === body) === true;
   const modelled = character !== null && character.models.length > 0;
   return [
     { face: 'picture', available: true },
-    layered
+    layered || character?.pictureFace !== undefined
       ? { face: '2d', available: true }
       : { face: '2d', available: false, reason: noFiles(character, 'has no layered 2D art') },
     modelled

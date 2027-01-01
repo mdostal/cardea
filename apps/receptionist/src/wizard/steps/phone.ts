@@ -9,6 +9,7 @@
 //
 // Public address. The carrier must reach this machine over https. `cloudflared` is a quick tunnel
 // Cardea starts with the service (its address changes on every start, and the number is re-bound);
+// `tailscale` is a free address that stays the same (Tailscale Funnel, PANT-4118);
 // `own_url` is an https address of the operator's that already forwards here.
 import type { Answers } from '@cardea/conversation';
 import type { CountryCode } from 'libphonenumber-js';
@@ -156,7 +157,8 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
     'Your phone company has to reach Cardea over the internet, so this computer needs a link.',
     'The free link changes each time Cardea starts. Cardea points your number at the new link each time it starts.',
     'Cloudflare does not promise it is always up. Not sure? Keep the free link.',
-    'If calls must never be missed, move later to your own web address. Whoever runs your network can set one up.',
+    'The fixed address is free too and stays the same. It needs a free Tailscale account.',
+    'If calls must never be missed, take the fixed address now, or move later to your own web address.',
   ].join('\n'),
   fields: [
     {

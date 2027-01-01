@@ -24,12 +24,22 @@ tracks:
     stories:
     - s7-warm-never-pushover
     - s7-room-sound
+    - s7-soft-room
   N:
     name: Notes like a note taker (PANT-3308)
     stories:
     - s7-call-notes
     - s7-turn-times
     - s7-recording-playback
+  C:
+    name: A call never ends for no reason (PANT-4143)
+    stories:
+    - s7-quiet-and-names
+    - s7-listening-again
+  R:
+    name: A real talk before the put-through (PANT-4292)
+    stories:
+    - s7-real-talk
 critical_path:
 - s7-circleback-compare
 grill:

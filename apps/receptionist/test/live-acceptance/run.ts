@@ -307,7 +307,7 @@ describe(`scripts/live-acceptance (${MODE})`, () => {
       fixtures['fit-forward'] = sanitise(proxy.recorded.slice(fit.from), numbers, date);
       expect(fit.record.callerHeard[0] ?? '').toMatch(/welcome to our studio/i);
       expect(fit.record.callerSaid.at(-1)).toBe(GOODBYE_LINE);
-      expect(fit.record.operatorFrom, 'the operator sees the caller’s number').toBe(digits(net.numbers.caller));
+      expect(fit.record.operatorFrom, 'the operator sees the line’s own number').toBe(installNumber);
       expect(fit.record.whisper.join(' ')).toMatch(/press\s*(1|one)\b/i);
       expect(fit.record.pressed).toBe(true);
       expect(fit.record.connected, `the caller heard: ${fit.record.callerHeard.join(' | ')}`).toBe(true);
@@ -333,7 +333,7 @@ describe(`scripts/live-acceptance (${MODE})`, () => {
       proved.unansweredMessage = false;
       const unanswered = await call('fit-forward.convo.yaml', 3, { operatorAnswers: false });
       fixtures['fit-unanswered'] = sanitise(proxy.recorded.slice(unanswered.from), numbers, date);
-      expect(unanswered.record.operatorFrom, 'the operator was rung').toBe(digits(net.numbers.caller));
+      expect(unanswered.record.operatorFrom, 'the operator was rung').toBe(installNumber);
       expect(unanswered.record.pressed).toBe(false);
       expect(unanswered.record.connected).toBe(false);
       const kinds = (await outcomes(env)).sort();

@@ -91,6 +91,11 @@ export interface CliRuntime {
   openTryVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
+  /**
+   * Asks the service running on `home` to stop and resolves with what to print once it has (`cardea stop`,
+   * PANT-3724); cli/main.ts supplies it. It refuses on a computer where the service stops on a signal.
+   */
+  stopService?(home: HomePath): Promise<string>;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
   ask?(question: string): Promise<string>;
   /** Asks for one protected value at the terminal, masked; undefined when nothing was typed. */
@@ -585,7 +590,8 @@ async function confirmation(
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';
   if (yes || runtime.confirm === undefined) {
-    if (!yes && !scriptable && runtime.isTerminal === true && runtime.ask) {
+    // A change a script may confirm is still asked of the person who is there (PANT-3749).
+    if (!yes && runtime.isTerminal === true && runtime.ask) {
       const answer = await runtime.ask(`${description} Type yes to confirm.`);
       if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');
       return 'prompt';

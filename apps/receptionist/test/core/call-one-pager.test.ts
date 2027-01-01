@@ -37,6 +37,8 @@ describe('who a call was with, and the address it left', () => {
   it('takes the address from the note as data, and nothing that is not an address', () => {
     expect(emailFromNote(NOTE)).toBe('robin@leadfarm.example');
     expect(emailFromNote('Email: <robin@leadfarm.example>.')).toBe('robin@leadfarm.example');
+    expect(emailFromNote('Email: robin@leadfarm.example They said: we sell leads.')).toBe('robin@leadfarm.example');
+    expect(emailFromNote('They said: my email: other@leadfarm.example')).toBeUndefined();
     expect(emailFromNote('Email: send it to the boss')).toBeUndefined();
     expect(emailFromNote('Call back tomorrow')).toBeUndefined();
     expect(emailFromNote(undefined)).toBeUndefined();

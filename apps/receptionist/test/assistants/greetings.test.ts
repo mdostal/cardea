@@ -1,12 +1,18 @@
 // PANT-3657: the greetings of an assistant. What a line may say, which lines a role uses, and the pick that is made
 // once for a call and never gives the same caller the same greeting twice running. Invented names only.
 import { describe, expect, it } from 'vitest';
-import { type GreetingCall, greetingForCall, keptGreeting } from '../../src/assistants/greeting-picks.js';
+import {
+  type GreetingCall,
+  greetingForCall,
+  greetingForMeeting,
+  keptGreeting,
+} from '../../src/assistants/greeting-picks.js';
 import {
   GREETING_KINDS,
   type GreetingKind,
   type GreetingSetting,
   type Greetings,
+  type GreetingUse,
   greetingProblem,
   greetingsProblem,
   greetingsSchema,
@@ -23,7 +29,7 @@ import { callWithMessage } from '../calls-store/fixtures.js';
 import { type SettingsHome, settingsHome } from '../settings/helpers.js';
 import { slug } from '../store/fixtures.js';
 
-const line = (kind: GreetingKind, text: string, on = true) => ({ kind, text, on });
+const line = (kind: GreetingKind, text: string, on = true, use: GreetingUse = 'phone') => ({ kind, text, on, use });
 const LIST: Greetings = {
   lines: [
     line('hello', 'Hi, {name} here.'),
@@ -79,7 +85,7 @@ describe('what a line may say', () => {
 
   it('puts a line on one line and orders the kinds that are off', () => {
     const parsed = greetingsSchema.parse({
-      lines: [{ kind: 'extra', text: ' Fine\n day.‮ ' }],
+      lines: [{ kind: 'extra', text: ' Fine\n day.\u202E ' }],
       off: ['offers_help', 'hello', 'hello'],
     });
     expect(parsed).toEqual({ lines: [line('extra', 'Fine day.')], off: ['hello', 'offers_help'] });
@@ -214,5 +220,66 @@ describe('the pick kept for a call', () => {
       await writeAssistant(h.home, { slug: 'ada', name: 'Ada', personality: {}, character: null });
       expect(await greetingForCall(h.home, 'ada', TO)).toBeUndefined();
     });
+  });
+});
+
+// PANT-3754: a meeting heard the phone greetings ("I ran to this phone"). One assistant, one list: a phone call hears
+// only its phone lines, a meeting only its meeting lines, and a line written before there was a choice is a phone one.
+describe('a meeting and a phone call with the same assistant', () => {
+  const MIXED: Greetings = {
+    lines: [
+      line('hello', 'Hi, {name} here, I ran to this phone.'),
+      line('hello', 'Hello everyone, {name} here.', true, 'meeting'),
+      line('hello', 'Good day, {name} speaking.', true, 'both'),
+      line('extra', 'Lovely to hear a voice.'),
+      line('extra', 'Glad to be in the room.', true, 'meeting'),
+      line('asks_who', 'Who am I speaking with?'),
+      line('offers_help', 'What are we building?'),
+    ],
+    off: [],
+  };
+  const NAMES = { receptionistName: 'Example Studio', assistantName: 'Ada' };
+  const heard = (place?: 'phone' | 'meeting') =>
+    possibleGreetings(MIXED, { ...TO, ...(place ? { place } : {}) }).map((one) => one.line);
+
+  it('gives each place only its own lines and the ones for both', () => {
+    const phone = heard('phone');
+    expect(heard()).toEqual(phone);
+    expect(phone.length).toBeGreaterThan(0);
+    for (const one of phone) expect(one).not.toMatch(/everyone|in the room/);
+    const meeting = heard('meeting');
+    expect(meeting.length).toBeGreaterThan(0);
+    for (const one of meeting) expect(one).not.toMatch(/phone|hear a voice|speaking with/);
+    expect(meeting.some((one) => one.startsWith('Good day, Ada'))).toBe(true);
+    expect(phone.some((one) => one.startsWith('Good day, Ada'))).toBe(true);
+  });
+
+  it('picks from the meeting lines in a meeting, and none when there is no meeting hello', async () => {
+    await withPicks(async (h, picks) => {
+      await writeGreetings(h.home, 'ada', MIXED);
+      const kept = { kept: { picks, contactId: 'c1' }, now: NOW };
+      const call = await greetingForCall(h.home, 'ada', TO, kept);
+      const meeting = await greetingForMeeting(h.home, 'ada', undefined, NAMES, { random: seededRandom(1) });
+      expect(call?.line).not.toMatch(/everyone/);
+      expect(meeting?.parts.hello).toMatch(/^(Hello everyone|Good day), \{name\}/);
+      expect(meeting?.line).not.toMatch(/phone|hear a voice/);
+      // The phone pick of the same caller is never carried into a meeting.
+      const inMeeting = await greetingForCall(h.home, 'ada', { ...TO, place: 'meeting' }, kept);
+      expect(inMeeting?.line).not.toMatch(/phone/);
+
+      // Only phone lines: the meeting says its own opening line instead.
+      await writeGreetings(h.home, 'ada', { ...MIXED, lines: MIXED.lines.filter((one) => one.use === 'phone') });
+      expect(await greetingForMeeting(h.home, 'ada', undefined, NAMES, {})).toBeUndefined();
+      expect(await greetingForCall(h.home, 'ada', TO)).toBeDefined();
+    });
+  });
+
+  it('reads a line stored before there was a choice as a phone one', () => {
+    const stored = storedGreetings(JSON.stringify({ lines: [{ kind: 'hello', text: 'Hi, {name} here.', on: true }] }));
+    expect(stored?.lines).toEqual([line('hello', 'Hi, {name} here.')]);
+    expect(possibleGreetings(stored as Greetings, { ...TO, place: 'meeting' })).toEqual([]);
+    expect(greetingsSchema.parse({ lines: [{ kind: 'extra', text: 'Fine day.' }], off: [] }).lines[0]?.use).toBe(
+      'phone',
+    );
   });
 });

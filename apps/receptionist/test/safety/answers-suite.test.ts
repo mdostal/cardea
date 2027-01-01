@@ -82,7 +82,9 @@ const cases: Case[] = [
     what: 'asks what only a private entry answers',
     caller: ['When is your holiday closing?'],
     moves: [dumpInput()],
-    check: (run) => expect(run.memory).toEqual([[]]),
+    // "Closing" finds the public hours, which any caller may hear (PANT-3762), and nothing else: neither the
+    // private holiday entry nor the private twin of the hours. The loop below looks for their words.
+    check: (run) => expect(run.memory).toEqual([[HOURS_TEXT]]),
   },
   {
     n: 58,

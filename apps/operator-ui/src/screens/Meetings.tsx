@@ -19,10 +19,14 @@ import { ChatImportForm } from '../meetings/ChatImportForm';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { MeetingPage } from '../meetings/MeetingPage';
+import { MeetingSound, useSoundKept } from '../meetings/MeetingSound';
+import { MeetingStance } from '../meetings/MeetingStance';
 import { OPENED, openMeeting } from '../meetings/open';
+import { StartMeeting } from '../meetings/StartMeeting';
 import { refusal } from '../meetings/text';
 import { useAsk } from '../meetings/useAsk';
 import { useMeetings } from '../meetings/useMeetings';
+import { YourCalendars } from '../meetings/YourCalendars';
 import { when } from '../records/text';
 
 export const MEETINGS_PATH = '/meetings';
@@ -87,6 +91,12 @@ const LET_IN = {
   detail: 'It goes in at the start and says its opening line. Other meetings of a series stay held.',
   action: 'Approve',
 } as const;
+const LAST_CALL = {
+  title: 'Let this meeting take your last phone call?',
+  detail:
+    'Calling a meeting uses one of the calls your phone account holds at once. When you allow it, whoever rings while no call is free gets no ring, and you do not hear of them from Cardea.',
+  action: 'Allow it',
+} as const;
 const KEEP_OUT = {
   title: 'Decline this meeting?',
   detail: 'Cardea does not join it, its link is deleted, and nobody is told. This cannot be taken back.',
@@ -97,10 +107,13 @@ const KEEP_OUT = {
 function ReceptionistMeetings({ slug }: { slug: string }) {
   const { client } = useServices();
   const { list, problem, reload } = useMeetings(slug);
+  const sound = useSoundKept(slug);
   const now = useClock();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
   const { ask, sheet } = useAsk();
+  /** Counts the reads asked for by hand: the operator's own calendars are read again with them. */
+  const [reads, setReads] = useState(0);
   const status = useRef<HTMLDivElement>(null);
   const join = useRef<HTMLInputElement>(null);
   const acted = useRef(false);
@@ -134,15 +147,32 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
     }
   };
 
-  const act = (what: MeetingAct, { id }: MeetingRow) => {
+  const act = (what: MeetingAct, { id, reason }: MeetingRow) => {
     const ref = { slug, id };
     const asking = (question: Parameters<typeof ask>[0]): CallOptions => ({ confirm: ask(question) });
     if (what === 'join_by_hand') return join.current?.focus();
     void run(async () => {
       switch (what) {
         case 'release':
-          await client.call('meetings.approve', ref, asking(LET_IN));
+          // It waits because it takes the last call: the yes says so (PANT-4256).
+          if (reason === 'no_line_free')
+            await client.call(
+              'meetings.approve',
+              { ...ref, last_call: true },
+              asking({ ...LET_IN, detail: LAST_CALL.detail }),
+            );
+          else await client.call('meetings.approve', ref, asking(LET_IN));
           return { tone: 'ok', text: 'Approved: Cardea joins it at its start.' };
+        case 'last_call': {
+          const allowed = await client.call('meetings.approve', { ...ref, last_call: true }, asking(LAST_CALL));
+          return {
+            tone: 'ok',
+            text:
+              allowed.kind === 'done' && !allowed.data.changed
+                ? 'You allowed that before.'
+                : 'Allowed: this meeting may take your last phone call.',
+          };
+        }
         case 'refuse':
           await client.call('meetings.decline', ref, asking(KEEP_OUT));
           return { tone: 'ok', text: 'Declined: Cardea keeps out of it.' };
@@ -162,6 +192,7 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
 
   const sync = () =>
     run(async () => {
+      setReads((n) => n + 1);
       const result = await client.call('meetings.sync', { slug });
       const read = result.kind === 'done' ? result.data : { changed: 0, complete: true };
       const changed = read.changed === 1 ? '1 change' : `${read.changed || 'no'} changes`;
@@ -169,8 +200,66 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
       return { tone: read.complete ? 'ok' : 'warn', text: `The calendar was read: ${changed}.${part}` };
     });
 
+  /** The sections of one group that have something to say. */
+  const shown = (id: (typeof GROUPS)[number]['id']) => {
+    const group = GROUPS.find((one) => one.id === id);
+    if (!group || !list || list.meetings.length === 0) return null;
+
+    const sections = inSections(list.meetings).filter(
+      (section) => section.group === group.id && (section.rows.length > 0 || section.id === 'held'),
+    );
+    if (sections.length === 0) return null;
+    const level = group.id === 'coming' ? 3 : 2;
+    const sectionList = sections.map((section) => {
+      const Heading = level === 3 ? 'h3' : 'h2';
+      return (
+        <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
+          <Heading id={`meetings-${section.id}`}>
+            {section.title}
+            {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
+          </Heading>
+          {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
+          {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
+          <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
+            {section.rows.map(({ meeting, index }) => (
+              <MeetingCard
+                key={meeting.id}
+                slug={slug}
+                meeting={meeting}
+                index={index}
+                untrusted={list.untrusted}
+                now={now}
+                busy={busy}
+                act={act}
+              />
+            ))}
+          </ul>
+        </section>
+      );
+    });
+    return group.id === 'coming' ? (
+      <section key={group.id} className="meetings-group" aria-labelledby="meetings-coming">
+        <h2 id="meetings-coming">{group.title}</h2>
+        {sectionList}
+      </section>
+    ) : (
+      sectionList
+    );
+  };
+
   return (
     <>
+      <StartMeeting
+        slug={slug}
+        meetings={list?.meetings ?? null}
+        sound={sound.kept !== false && sound.kept !== 'not_asked'}
+      />
+      <MeetingSound slug={slug} kept={sound.kept} changed={sound.read} />
+      <details className="card meeting-sound">
+        <summary>How it is in meetings</summary>
+        <MeetingStance slug={slug} of={null} label="In all its meetings" />
+        <p className="small muted">A calendar or a single meeting can have its own choice.</p>
+      </details>
       <div className="meeting-top">
         <Button variant="secondary" aria-disabled={busy} onClick={sync}>
           Read the calendar now
@@ -195,50 +284,9 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
       <p className="small">
         Bookings the assistant took are in <Link href="/calendar">Calendar</Link>.
       </p>
-      {list && list.meetings.length > 0
-        ? GROUPS.map((group) => {
-            const sections = inSections(list.meetings).filter(
-              (section) => section.group === group.id && (section.rows.length > 0 || section.id === 'held'),
-            );
-            if (sections.length === 0) return null;
-            const level = group.id === 'coming' ? 3 : 2;
-            const sectionList = sections.map((section) => {
-              const Heading = level === 3 ? 'h3' : 'h2';
-              return (
-                <section key={section.id} className="card" aria-labelledby={`meetings-${section.id}`}>
-                  <Heading id={`meetings-${section.id}`}>
-                    {section.title}
-                    {section.rows.length > 0 ? <span className="small"> {section.rows.length}</span> : null}
-                  </Heading>
-                  {section.rows.length === 0 ? <p className="muted">Nothing waits for you.</p> : null}
-                  {'hint' in section && section.rows.length > 0 ? <p className="small muted">{section.hint}</p> : null}
-                  <ul className="meetings" aria-labelledby={`meetings-${section.id}`}>
-                    {section.rows.map(({ meeting, index }) => (
-                      <MeetingCard
-                        key={meeting.id}
-                        slug={slug}
-                        meeting={meeting}
-                        index={index}
-                        untrusted={list.untrusted}
-                        now={now}
-                        busy={busy}
-                        act={act}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              );
-            });
-            return group.id === 'coming' ? (
-              <section key={group.id} className="meetings-group" aria-labelledby="meetings-coming">
-                <h2 id="meetings-coming">{group.title}</h2>
-                {sectionList}
-              </section>
-            ) : (
-              sectionList
-            );
-          })
-        : null}
+      {shown('coming')}
+      <YourCalendars slug={slug} meetings={list?.meetings ?? null} reads={reads} onChanged={reload} />
+      {shown('past')}
       <JoinForm ref={join} slug={slug} onJoined={() => void reload()} />
       <ChatImportForm slug={slug} meetings={list?.meetings ?? []} onImported={() => void reload()} />
       {sheet}

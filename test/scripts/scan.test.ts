@@ -476,4 +476,28 @@ describe('scripts/scan.mjs', () => {
     expect(dirty.status).toBe(1);
     expect(hits(dirty.stdout)).toEqual([{ path: 'sub/leak.txt', line: 1, rule: 'email' }]);
   });
+
+  it('catches raw invisible/BiDi/BOM Unicode characters while allowing escaped forms', () => {
+    const raw = [
+      `bidi override: a${'\u202e'}b`,
+      `bidi isolate: a${'\u2066'}b${'\u2069'}`,
+      `rtl mark: a${'\u200f'}b`,
+      `arabic letter mark: a${'\u061c'}b`,
+      `zero-width space: a${'\u200b'}b`,
+      `bom: ${'\ufeff'}hello`,
+    ];
+    const escaped = [
+      String.raw`const STRIPPED = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;`,
+      String.raw`const bom = '\uFEFFplaceholder';`,
+      String.raw`const zwsp = 'inter\u200Bnal';`,
+    ];
+    const dir = repo({ 'raw.ts': `${raw.join('\n')}\n`, 'escaped.ts': `${escaped.join('\n')}\n` });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual(
+      raw.map((_, index) => ({ path: 'raw.ts', line: index + 1, rule: 'invisible-unicode' })),
+    );
+  });
 });

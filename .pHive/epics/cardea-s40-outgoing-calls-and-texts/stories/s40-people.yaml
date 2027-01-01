@@ -1,0 +1,17 @@
+id: s40-people
+epic: cardea-s40-outgoing-calls-and-texts
+title: "Calls to people who asked or agreed"
+status: pending
+ticket: PANT-4232
+complexity: high
+methodology: bdd
+depends_on: ["s40-the-call"]
+description: "Call beside a contact. Waits until the operator has heard three calls of the step before and has had the rules looked at."
+acceptance_criteria:
+- "Given all locks open and a press on Call, then one call goes out and its result and next step are on the page."
+- "Given a call back, then the assistant keeps to the topic asked for."
+- "Given three tries or the day's limit, then no more."
+- "Given somebody else answers, then no reason is told."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

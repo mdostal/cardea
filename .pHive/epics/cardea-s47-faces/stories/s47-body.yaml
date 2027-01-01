@@ -1,0 +1,24 @@
+id: s47-body
+epic: cardea-s47-faces
+title: "The whole 3D body moves"
+status: in_review   # built: body, neck, head, wings, ears and tail in the page and the meeting, tests of movement per second
+waits_for: live-face-3d-meet
+# Still to build: bone names from the character file, a "calm" setting, arms of a person in the meeting
+ticket: PANT-4483
+complexity: high
+methodology: bdd
+depends_on: ["s47-look"]
+description: "One motion script gives poses for body, neck, head, wings or arms and tail, to the page and to the meeting. The meeting's drawing gets true bone weights. Breathing, sway and following parts make it alive."
+acceptance_criteria:
+- "Given a model with body, neck, head, wing and tail bones, then each moves in the page and in the meeting, and for the same time and seed both use the same pose."
+- "Given a model that lacks any of them, or a VRM person, then the rest moves and nothing breaks."
+- "Given four seconds of listening, then the map of movement shows breathing in the body, and wings and tail settling; given a still picture, nothing."
+- "Given any state and any moment of a long run, then no joint goes beyond its limit."
+- "Given a character file names its bones itself, then those names are used."
+- "Given 'reduce motion' on the page or 'calm' in the settings, then expressions stay and sway goes."
+- "Given the chip, then frames and cores stay within a tenth of today's."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.

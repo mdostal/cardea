@@ -1,6 +1,8 @@
 // M5.70 and what goes with it: one person is erased everywhere Cardea stores them, and nobody else is.
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withApprovalsStore } from '../../src/control/approvals/store.js';
+import { addressIds, recordHeard, recordTie } from '../../src/outgoing/record.js';
 import {
   bytesUnder,
   call,
@@ -115,11 +117,31 @@ describe('contacts.forget (M5.70)', () => {
     ]);
     await call(r, 1, PHONE);
     await call(r, 2, OTHER_PHONE);
+    // What was heard and what left is kept under the address itself, which for mail is an id of its own (PANT-4338).
+    for (const [i, contactId] of addressIds(r.salt, { email: EMAIL }).entries())
+      await recordHeard(r.store, r.salt, {
+        contactId,
+        channelId: 'channel.gmail',
+        ref: `m${i}`,
+        at: '2026-01-01T00:00:00Z',
+      });
+    await recordTie(r.store, r.salt, r.contactId(PHONE), { email: EMAIL }, '2026-01-01T00:00:00Z');
+    // What a search of the mailbox found of them before a message was sent (s46-gmail).
+    const [mail] = addressIds(r.salt, { email: EMAIL });
+    await r.store.run(
+      "insert into mail_seen values ('channel.gmail', ?, 'g1', 'g1', 't1', 'left', '2026-01-01T00:00:00Z', 'Hello')",
+      [mail],
+    );
+    await r.store.run("insert into mail_looks values ('channel.gmail', ?, '2026-01-01T00:00:00Z', 0)", [mail]);
     const data = await r.open();
     const result = await data.forget({ email: 'Jordan@Example.com' }, { actor: 'operator', via: 'cli' });
     await data.close();
     expect(result.erased).toMatchObject({ people: 1, calls: 2 });
     expect(await rows(r, 'calls')).toBe(0);
+    expect(await rows(r, 'message_record')).toBe(0);
+    expect(await rows(r, 'address_ties')).toBe(0);
+    expect(await rows(r, 'mail_seen')).toBe(0);
+    expect(await rows(r, 'mail_looks')).toBe(0);
   });
 
   it('nothing changes when the person at the terminal does not confirm', async () => {
@@ -183,5 +205,61 @@ describe('contacts.forget (M5.70)', () => {
     expect(await rows(r, 'calls')).toBe(0);
     // Not in the instance database either, nor in any other file of the home.
     for (const file of bytesUnder(r.home)) expect(file.text.includes(PHONE), file.path).toBe(false);
+  });
+
+  it('a second request that names them goes too; the one being carried out ends as applied (PANT-4339)', async () => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    const { createTerminalApprovals } = await import('../../src/control/approvals/terminal.js');
+    const { operations } = await import('../../src/operations/index.js');
+    const port = createTerminalApprovals({ home: r.home, ops: operations, services: r.services });
+    const ask = (named: Record<string, string>) =>
+      port.request({
+        operation: 'contacts.forget',
+        receptionistSlug: 'studio',
+        input: { slug: 'studio', ...named },
+        summary: `Erase ${Object.values(named)[0]}`,
+        surface: 'api',
+      });
+    const contact = r.contactId(PHONE);
+    const [first, second] = [await ask({ phone: PHONE }), await ask({ contact })];
+    const { out, code } = await r.cli(['approve', first.id], 'approve');
+    expect(code).toBe(0);
+    expect(out).toContain('1 change(s) that waited');
+    const statuses = await Promise.all(
+      [first, second].map(async ({ id }) => (await withApprovalsStore(r.home, (store) => store.get(id)))?.status),
+    );
+    expect(statuses).toEqual(['applied', 'expired']);
+    for (const file of bytesUnder(r.home).filter(({ path }) => path.includes('instance.db')))
+      for (const theirs of [PHONE, contact]) expect(file.text.includes(theirs), file.path).toBe(false);
+  });
+
+  it.each([
+    ['their number', { phone: PHONE }],
+    ['their mail address', { email: EMAIL }],
+  ])('named by %s, a waiting change that has any address of their card goes (PANT-4339)', async (_what, named) => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    const { createTerminalApprovals } = await import('../../src/control/approvals/terminal.js');
+    const { operations } = await import('../../src/operations/index.js');
+    const port = createTerminalApprovals({ home: r.home, ops: operations, services: r.services });
+    const ask = (operation: string, input: Record<string, unknown>) =>
+      port.request({ operation, receptionistSlug: 'studio', input, summary: 'Asked', surface: 'api' });
+    const spaced = `${PHONE.slice(0, 2)} ${PHONE.slice(2, 5)} ${PHONE.slice(5, 8)} ${PHONE.slice(8)}`;
+    const theirs = [
+      await ask('contacts.forget', { slug: 'studio', phone: PHONE }),
+      await ask('contacts.forget', { slug: 'studio', email: EMAIL }),
+      ...(await Promise.all(
+        [EMAIL, spaced].map((address) => ask('dispatch.submit', { slug: 'studio', people: [{ address, note: 'Hi' }] })),
+      )),
+    ];
+    const other = await ask('dispatch.submit', { slug: 'studio', people: [{ address: OTHER_PHONE }] });
+    const data = await r.open();
+    await data.forget(named, { actor: 'operator', via: 'cli' });
+    await data.close();
+    const status = async ({ id }: { id: string }) =>
+      (await withApprovalsStore(r.home, (store) => store.get(id)))?.status;
+    expect(await Promise.all(theirs.map(status))).toEqual(theirs.map(() => 'expired'));
+    expect(await status(other)).toBe('pending');
   });
 });

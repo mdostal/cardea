@@ -60,7 +60,7 @@ async function signIn(): Promise<Page> {
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.locator('.shell-top .shell-who').waitFor();
+  await page.locator('.who-open').first().waitFor();
   return page;
 }
 
@@ -143,7 +143,7 @@ it('Home: one line on top, one thing to do, the menu as a rail on a tablet, and 
       expect.soft(layout, where).toBe('one-column');
       const top = await page.evaluate(() => {
         const bar = document.querySelector('.shell-top') as HTMLElement;
-        const name = document.querySelector('.shell-top .shell-who') as HTMLElement;
+        const name = document.querySelector('.who-open .shell-who') as HTMLElement;
         const line = Number.parseFloat(getComputedStyle(name).lineHeight);
         return { height: bar.getBoundingClientRect().height, name: name.getBoundingClientRect().height, line };
       });

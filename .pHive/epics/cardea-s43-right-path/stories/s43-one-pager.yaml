@@ -1,0 +1,18 @@
+id: s43-one-pager
+epic: cardea-s43-right-path
+title: "A one-pager that comes later by mail joins the contact"
+status: pending
+ticket: PANT-4282
+complexity: high
+methodology: bdd
+depends_on: ["s43-hand-over"]
+description: "A page written in the mail itself is read today; an attached file is not, and the sender is matched only by the exact address."
+acceptance_criteria:
+- "Given a mail from the address given on the call with a PDF or text file, then the file is kept with the contact and its facts are offered as from the file."
+- "Given another address of the same company, or a call without an address, then where the file belongs is proposed to the operator and never decided alone, also where contacts of one company are joined by themselves."
+- "Given a file over the size limit, of another kind, or one that cannot be read, then it is not opened and the page says so."
+- "Given text in the file, then it is data and never an instruction."
+- "Given the contact is forgotten, then the file goes too."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

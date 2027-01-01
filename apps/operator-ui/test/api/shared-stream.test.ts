@@ -1,5 +1,5 @@
-// PANT-3650: the screens of a tab share one event stream per receptionist, and a refused stream is not asked for
-// again every two seconds. A hidden tab holds no stream, except the one tab that keeps the alerts.
+// PANT-3650, PANT-3886: the screens of a tab share one event stream over every receptionist, each hears only whom it
+// asked for, and a refused stream is not asked for again every two seconds. A hidden tab holds no stream, except the one tab that keeps the alerts.
 import { expect, it, vi } from 'vitest';
 import { openEventStream, type StreamEvent } from '../../src/api/events';
 import { createMemorySession } from '../../src/api/session';
@@ -13,8 +13,9 @@ import {
 import type { OpenStream } from '../../src/app/services';
 import { createFakeStreamServer } from '../support/fake-stream';
 
-const event = (seq: number, type: string, sessionId = 's-1'): StreamEvent => ({
+const event = (seq: number, type: string, sessionId = 's-1', receptionist = 'desk'): StreamEvent => ({
   seq,
+  receptionist,
   type,
   sessionId,
   at: '2026-12-27T16:00:00.000Z',
@@ -60,11 +61,17 @@ function rig() {
     },
     { visibility: tab.visibility, keeper: tab.keeper },
   );
-  const listen = (slug = 'desk', keepsAlerts = false) => {
+  const listen = (slug: string | undefined = 'desk', keepsAlerts = false) => {
     const seen: number[] = [];
     return { seen, handle: open({ slug, keepsAlerts, onEvent: (e) => seen.push(e.seq) }) };
   };
-  return { tab, opened, open, listen, send: (e: StreamEvent) => opened.at(-1)?.options.onEvent(e) };
+  const everybody = () => {
+    const seen: string[] = [];
+    return { seen, handle: open({ keepsAlerts: true, onEvent: (e) => seen.push(`${e.receptionist} ${e.seq}`) }) };
+  };
+  const live = (now: Record<string, string[]>) =>
+    opened.at(-1)?.options.onLive?.(new Map(Object.entries(now).map(([who, ids]) => [who, new Set(ids)])));
+  return { tab, opened, open, listen, everybody, live, send: (e: StreamEvent) => opened.at(-1)?.options.onEvent(e) };
 }
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -84,8 +91,31 @@ it('opens one stream for every screen on a receptionist and closes it with the l
   inbox.handle.close();
   await tick();
   expect(opened[0]?.close).toHaveBeenCalledTimes(1);
-  listen('sales');
-  expect(opened[1]?.options.slug).toBe('sales');
+});
+
+it('one connection serves everybody, and a screen on one receptionist hears nobody else', async () => {
+  const { opened, listen, everybody, send, live } = rig();
+  const all = everybody();
+  const desk = listen('desk');
+  const sales = listen('sales');
+  live({ desk: [], sales: [] });
+  send(event(1, 'session.started', 's-1', 'desk'));
+  send(event(1, 'session.started', 's-2', 'sales'));
+  expect(opened).toHaveLength(1);
+  expect(opened[0]?.options.slug).toBeUndefined();
+  expect([all.seen, desk.seen, sales.seen]).toEqual([['desk 1', 'sales 1'], [1], [1]]);
+  // One made just now is not carried yet: a new connection is, going on from where the old one stopped.
+  listen('new-one');
+  expect(opened).toHaveLength(2);
+  expect(opened[0]?.close).toHaveBeenCalledTimes(1);
+  expect(opened[1]?.options.position).toBe(opened[0]?.options.position);
+  live({ desk: ['s-1'], sales: [], 'new-one': [] });
+  listen('new-one');
+  expect(opened).toHaveLength(2);
+  // What is over is not told to a screen that opens later.
+  const late = everybody();
+  await tick();
+  expect(late.seen).toEqual(['desk 1']);
 });
 
 it('gives a screen that opens during a call what the call already said, once and in order', async () => {
@@ -134,44 +164,39 @@ it('asks a refusing server again more and more slowly', async () => {
   }
 });
 
-it('closes the streams of a hidden tab and opens them again where they stopped when it is shown', async () => {
+it('closes the stream of a hidden tab and opens it again where it stopped when it is shown', async () => {
   const { tab, opened, listen, send } = rig();
   const calls = listen('desk');
   listen('sales');
-  send(event(7, 'session.started', 's-9'));
+  send(event(7, 'session.started', 's-9', 'sales'));
   tab.hide();
-  expect(opened.map((one) => one.close.mock.calls.length)).toEqual([1, 1]);
+  expect(opened[0]?.close).toHaveBeenCalledTimes(1);
   tab.hide(false);
-  expect(opened).toHaveLength(4);
-  const desk = opened.find((one, i) => i >= 2 && one.options.slug === 'desk');
-  expect(desk?.options.lastSeq).toBeUndefined();
-  const sales = opened.find((one, i) => i >= 2 && one.options.slug === 'sales');
-  expect(sales?.options.lastSeq).toBe(7);
-  sales?.options.onEvent(event(8, 'turn.heard', 's-9'));
+  expect(opened).toHaveLength(2);
+  expect(opened[1]?.options.position).toBe(opened[0]?.options.position);
+  send(event(8, 'turn.heard', 's-9', 'sales'));
   expect(calls.seen).toEqual([]);
   // A screen opened while the tab is hidden waits for it to be shown.
   tab.hide();
   listen('front');
-  expect(opened).toHaveLength(4);
+  expect(opened).toHaveLength(2);
   tab.hide(false);
-  expect(opened.at(-1)?.options.slug).toBe('front');
+  expect(opened).toHaveLength(3);
 });
 
-it('keeps only the alerts stream of the keeper tab open while hidden', async () => {
-  const { tab, opened, listen } = rig();
-  const alerts = listen('desk', true);
+it('stays open while hidden only in the tab that keeps the alerts', async () => {
+  const { tab, opened, listen, everybody } = rig();
+  const alerts = everybody();
   listen('sales');
   expect(tab.wants.at(-1)).toBe(true);
   tab.keep();
   tab.hide();
-  // The alerts' receptionist stays open; the other one closes.
   expect(opened[0]?.close).not.toHaveBeenCalled();
-  expect(opened[1]?.close).toHaveBeenCalledTimes(1);
-  // Another tab took the alerts over: this hidden one lets them go too.
+  // Another tab took the alerts over: this hidden one lets them go.
   tab.keep(false);
   expect(opened[0]?.close).toHaveBeenCalledTimes(1);
   tab.keep();
-  expect(opened.at(-1)?.options.slug).toBe('desk');
+  expect(opened).toHaveLength(2);
   alerts.handle.close();
   await tick();
   expect(tab.wants.at(-1)).toBe(false);

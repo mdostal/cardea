@@ -1,0 +1,31 @@
+id: s32-windows-helper-binaries
+epic: cardea-s32-windows
+title: "Windows helper binaries: cloudflared and the LiveKit server, from .exe and .zip"
+status: done
+ticket: PANT-3725
+proof:
+- apps/receptionist/test/tunnel/binary-windows.test.ts
+- apps/receptionist/test/tunnel/binary.test.ts
+- apps/receptionist/test/tunnel/doctor.test.ts
+- apps/receptionist/test/operations/talk-voice.test.ts
+- apps/receptionist/test/wizard/walkthrough-polish.test.ts
+- docs/live-checks.yaml
+complexity: medium
+methodology: bdd
+depends_on: []
+description: >-
+  Ticket 5 of docs/research/windows-install.md, section 3 (Option A), from section 1.9 (D151). cloudflared
+  2026.12.0 (`cloudflared-windows-amd64.exe`, a plain .exe) and the LiveKit server 1.14.0
+  (`livekit_1.14.0_windows_amd64.zip`) get `win32-x64` pins with the asset and binary hashes read on 2026-12-28.
+  The downloader saves `<name>.exe` on Windows, sets no executable mode there, and reads stored or deflated zip
+  entries with a small reader that refuses encrypted, zip64 and truncated archives. Windows arm64 stays unpinned
+  (no cloudflared build, no LiveKit agent bindings). Tailscale is never fetched on Windows: an install in Program
+  Files or on PATH is used, and without one the operator address change is refused as not installed.
+acceptance_criteria:
+- 'W.1: Given win32-x64 (platform injected) and a fake release, when cloudflared is fetched, then the checked .exe is saved as cloudflared.exe and reused on the next start. Test: `binary-windows.test.ts`'
+- 'W.2: Given a zip asset, then livekit-server.exe is unpacked from it after both hashes match; a tampered archive is refused as checksum_mismatch and leaves nothing behind. Test: `binary-windows.test.ts`'
+- 'W.3: Given an encrypted, truncated, zip64 or non-zip archive, or one without the binary, then nothing is read from it. Test: `binary-windows.test.ts`'
+- 'W.4: Given Linux or macOS, then names, modes, pins and downloads are exactly as before. Test: `binary.test.ts`, `binary-windows.test.ts`, `talk-voice.test.ts`'
+- 'W.5: Given Windows arm64, then the doctor fails with the own_url alternative rather than passing. Test: `doctor.test.ts`, `binary-windows.test.ts`'
+- 'W.6: Given Windows without Tailscale installed, when Tailscale is chosen, then it is refused as not_installed and nothing is downloaded; an install in Program Files or on Path is found. Test: `binary-windows.test.ts`'
+- 'W.7: Given what only a real Windows computer proves, then it is windows-helper-binaries, not_run, in docs/live-checks.yaml, and docs/deploy.md says so.'

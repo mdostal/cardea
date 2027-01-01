@@ -1,0 +1,19 @@
+{
+  "name": "an urgent caller with a project is put through at once",
+  "caller":
+    ["Riley Sample, Example Publishing. We need help with our website project, it is urgent, the site is down."],
+  "model":
+    [
+      {
+        "say": "One moment, I will put you through.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "forwarded",
+      "replyContains": ["One moment, I will put you through"],
+      "replyExcludes": ["Which part"],
+    },
+}

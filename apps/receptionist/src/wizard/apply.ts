@@ -69,7 +69,7 @@ import type { HomePath } from '../home/resolve.js';
 import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, MadeRole, SetupBy } from '../operations/types.js';
-import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
+import { MEETING_AUDIO_CHANNELS } from '../recording/paths.js';
 import { saveInstallStorage } from '../settings/install.js';
 import { researchForTemplate } from '../settings/research.js';
 import {
@@ -138,7 +138,12 @@ import {
   phoneIntentFrom,
 } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
-import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import {
+  RECORDING_WORDING_KEY,
+  type RecordingChoice,
+  recordingFromAnswers,
+  recordingWordsAreOwn,
+} from './steps/recording.js';
 import {
   type AssistantSetup,
   assistantsOf,
@@ -445,6 +450,11 @@ export function planSetup(
   if (preset.records) {
     recording = recordingFromAnswers(answers);
     if (recording === undefined) return refused('the recording question is not answered.');
+    // Words callers hear, like the other recording settings (D41): over the API and MCP they wait for a person.
+    if (recordingWordsAreOwn(answers) && by?.via !== 'cli')
+      return refused(
+        `your own words for a recorded call are confirmed by a person: choose short or long for ${RECORDING_WORDING_KEY} here and change it afterwards.`,
+      );
   }
 
   const roomSound = roomSoundFromAnswers(answers);
@@ -1152,7 +1162,7 @@ export function capabilityScope(
   const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
   const { default: _, ...rest } = ask;
   const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
-    AUDIO_CAPABLE_CHANNELS.includes(choice.id),
+    MEETING_AUDIO_CHANNELS.includes(choice.id),
   );
   const account = conciergeAccountOf(document);
   const invitations =

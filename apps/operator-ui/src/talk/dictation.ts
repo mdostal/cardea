@@ -6,6 +6,7 @@
 // As with Talk by voice, the signed-in session's token goes in the socket's first message, never in
 // its address.
 
+import { socketAddress } from '../api/place';
 import { toPcm16 } from './voice';
 
 export const DICTATION_PATH = '/api/v1/ui/dictation';
@@ -37,7 +38,7 @@ export interface DictationHandle {
 }
 
 export function dictationSocketUrl(location: Pick<Location, 'protocol' | 'host'>): string {
-  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${DICTATION_PATH}`;
+  return socketAddress(DICTATION_PATH, location);
 }
 
 export function startDictation({ slug, token, onNotice }: DictationOptions): DictationHandle {

@@ -10,6 +10,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
+import { signalTree, TREE_SPAWN, type TreeHost, type TreeSignal } from '../../../process/tree.js';
 
 export const DEFAULT_SERVER_READY_TIMEOUT_MS = 30_000;
 const DEFAULT_STOP_GRACE_MS = 5_000;
@@ -38,6 +39,8 @@ export interface SupervisorOptions {
   probe?: (port: number) => Promise<boolean>;
   /** One line a child wrote to stdout or stderr. */
   log?: (child: PairChild, line: string) => void;
+  /** How a child's tree is stopped; tests inject the platform. */
+  tree?: TreeHost;
 }
 
 export type SupervisorErrorCode = 'port_busy' | 'server_not_ready' | 'spawn_failed';
@@ -104,7 +107,7 @@ function launch(name: PairChild, spec: ChildSpec, log: SupervisorOptions['log'])
   const child = spawn(spec.command, [...spec.args], {
     env: { ...spec.env },
     cwd: spec.cwd,
-    detached: true,
+    ...TREE_SPAWN,
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -123,17 +126,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function endGroup(run: Running, graceMs: number): Promise<void> {
+async function endGroup(run: Running, graceMs: number, tree?: TreeHost): Promise<void> {
   const { child } = run;
   if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
-  const signalGroup = (signal: NodeJS.Signals) => {
-    try {
-      // A negative pid signals the whole process group the detached child leads.
-      process.kill(-(child.pid as number), signal);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-    }
-  };
+  // The whole tree the detached child leads: its process group, or taskkill /T on Windows.
+  const signalGroup = (signal: TreeSignal) => signalTree(child.pid as number, signal, tree);
   signalGroup('SIGTERM');
   let timer: NodeJS.Timeout | undefined;
   const ended = await Promise.race([
@@ -180,7 +177,7 @@ export async function startVoicePair(opts: SupervisorOptions): Promise<PairHandl
     }
     if (await probe(opts.serverPort)) break;
     if (Date.now() >= deadline) {
-      await endGroup(server, graceMs);
+      await endGroup(server, graceMs, opts.tree);
       throw new SupervisorError('server_not_ready', 'The LiveKit dev server did not become ready in time.');
     }
     await sleep(PROBE_INTERVAL_MS);
@@ -195,8 +192,8 @@ export async function startVoicePair(opts: SupervisorOptions): Promise<PairHandl
 
   // Reverse order: the worker leaves its rooms before the server goes.
   const shutdown = async () => {
-    await endGroup(worker, graceMs);
-    await endGroup(server, graceMs);
+    await endGroup(worker, graceMs, opts.tree);
+    await endGroup(server, graceMs, opts.tree);
   };
 
   for (const run of [server, worker]) {

@@ -14,6 +14,27 @@ const WRITTEN_BY_ANYONE =
   'an invitation is written by whoever sends it, and the MCP server hands out the confirmation text; a misled AI client could';
 
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
+  // s46-gate (D181): the operator's word on a message whose end is unknown.
+  {
+    name: 'outgoing.settle',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator looks in the service and says what became of the message. Over the API, saying that it did not go out waits for approval.',
+    why_not_mcp:
+      'Only a person can look whether the message went out. A misled client saying it did not would clear the way for a second one.',
+  },
+  // PANT-4293: the page sends a recording as bytes; the other surfaces name a file.
+  {
+    name: 'room_sound.upload',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'A terminal has the file: cardea room_sound add <file> does the same from its path.',
+    why_not_mcp:
+      'Megabytes of sound do not belong in a tool call, and a recording of a room is made by a person. An MCP client names a file with room_sound.add, which a person approves.',
+  },
   {
     name: 'dm.intake',
     cli: false,
@@ -305,6 +326,16 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api: 'Not excluded there: the operator ends a live meeting from the operator API and the CLI.',
     why_not_mcp:
       'A live meeting is steered by a person: an AI client can be misled by what is said in it. It may send a receptionist in, never take it out (D50).',
+  },
+  {
+    name: 'meetings.yours.unsend',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'Not excluded there: the operator takes an assistant back out from the operator API and the CLI.',
+    why_not_mcp:
+      'Text in an invitation could talk an AI client into it. Only the operator takes a receptionist out of a meeting (D50).',
   },
   {
     name: 'meetings.open',

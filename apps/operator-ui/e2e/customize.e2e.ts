@@ -16,6 +16,7 @@ import type { StreamingStt } from '../../receptionist/src/contracts/meeting.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { MODEL_KEY, SLUG, SPEECH_KEY } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
+import { sayWhy } from './say-why';
 
 const GOOGLE_KEY = 'google-test-key-not-real';
 const OPENAI_KEY = ['sk', 'test-key-not-real-0000000000000000000000'].join('-');
@@ -132,11 +133,14 @@ afterAll(async () => {
 async function signIn(): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
+  sayWhy(page);
   page.setDefaultTimeout(30_000);
   page.on('pageerror', (error) => process.stdout.write(`    page error: ${error.message}\n`));
   await page.goto(`${new URL(phone.operatorUrl).origin}/ui/`);
   await page.getByLabel('Pairing code').fill(await pairingCode(phone.h.home));
   await page.getByRole('button', { name: 'Sign in' }).click();
+  // A page opened before the sign-in is through would be the sign-in again.
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor({ state: 'detached' });
   return page;
 }
 
@@ -283,7 +287,7 @@ it('change provider and voice, hear it, pick a persona, and talk in the chosen v
   const kept = async () => (await phone.api('assistants.greetings.show', { assistant: SLUG })).body;
   expect((await kept()).data.lines).toEqual([]);
   await greetings.getByRole('button', { name: 'Approve: greetings' }).click();
-  await greetings.getByText('Saved. The next caller hears one of these.').waitFor();
+  await greetings.getByText('Saved. The next call or meeting hears one of these.').waitFor();
   expect((await kept()).data.lines).toMatchObject([
     { kind: 'hello', on: false },
     { kind: 'hello', on: true },

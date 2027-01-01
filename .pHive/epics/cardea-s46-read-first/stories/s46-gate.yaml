@@ -1,0 +1,38 @@
+id: s46-gate
+epic: cardea-s46-read-first
+title: "No message leaves without the check"
+status: done
+ticket: PANT-4339
+complexity: high
+methodology: bdd
+depends_on: ["s46-record"]
+description: "One entry in front of every way out; adapters send only with its permit."
+acceptance_criteria:
+- "Given our last message has no answer, on this or another channel, when anything sends (command, API, MCP, page, automatic, follow-up), then nothing leaves and the answer names that message, its channel and its day."
+- "Given two sends to one person at the same moment, also from two receptionists, then one leaves and the other is held; a live answer waits up to 20 seconds first."
+- "Given the service times out after the send was handed over, then it counts as sent, nothing is sent again, and the operator can say it left or it did not; the same after a crash."
+- "Given one message heard, then its reply, fixed lines and closing line go; a further message waits."
+- "Given a booking in a running call, a move or a cancel, then the gate never holds it, and it is on record."
+- "Given any registered channel, when its sending function is called without a permit, with a used one, or with one for another text, recipient or thread, then it refuses; a new channel without this fails the conformance test, and a source test fails when a file outside the list calls a sending function."
+- "Given the service is not running, when a command would send, then it says so and sends nothing."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/gate.test.ts
+- apps/receptionist/test/outgoing/seen.test.ts
+- apps/receptionist/test/replies/stopped.test.ts
+- apps/receptionist/test/data-handling/forget-everywhere.test.ts
+- apps/receptionist/test/data-handling/retention-contacts.test.ts
+- apps/receptionist/test/channels/text/half-sent.test.ts
+- apps/receptionist/test/control/outgoing-settle.test.ts
+- apps/receptionist/test/store/migration-0043.test.ts
+- apps/receptionist/test/adapters/channel/slack/real-client.test.ts
+- apps/receptionist/test/adapters/channel/discord/real-client.test.ts
+- apps/receptionist/test/boundary/outgoing-gate.test.ts
+- apps/receptionist/test/conformance/message-channel.test.ts
+- apps/receptionist/test/conformance/booking.test.ts
+- apps/receptionist/test/channels/runner-joined.test.ts
+- apps/operator-ui/test/screens/held-reasons.test.tsx

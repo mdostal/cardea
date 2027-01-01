@@ -1,0 +1,23 @@
+id: s35-pack-whole
+epic: cardea-s35-own-machines
+title: "Everything in a home is on a list: it travels, stays or is fetched again"
+status: pending
+ticket: PANT-4195
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "One list for a whole home: each table, install setting and kind of file travels with a move, stays with the machine, or is fetched again there, with a reason. A pack and a backup read the same list and say what they leave out on top. A move does not use the pack, which takes out links of coming meetings, keys and approvals."
+acceptance_criteria:
+- "Given a new table, a new install setting or a new kind of file in a home, when it is not on the list, then a test fails and names it."
+- "Given the list for a move, then keys, waiting approvals, links of coming meetings, tokens, signed-in browsers and receptionists that are not finished travel."
+- "Given the list for a move, then ports, the operator address, files about the running service, tools and Chrome for one processor and what Chrome downloads again stay."
+- "Given the list of what may go into a test copy (s35-test-copy), then both lists are one table with a column each."
+- "Given an update source that is a folder of the old machine, then it does not travel, and one that is a repository does."
+- "Given a pack or a backup, then it still holds no key and no meeting link, and its answer names each thing it left out."
+context:
+  notes: "lifecycle/install-pack.ts (STAYS, LOCAL_SETTING), lifecycle/paths.ts, lifecycle/backup-restore.ts (deleteAllTargets, clearMail). PANT-4498 repairs what backups leave out by mistake; whoever is second uses the list of the first."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: documentation
+  action: docs/restore-drill.md and docs/where-it-runs.md say what a pack leaves out.

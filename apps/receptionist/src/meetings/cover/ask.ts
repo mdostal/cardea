@@ -115,6 +115,11 @@ export interface CoverAsk {
    * operator's name makes it hand back too; the real operator can `carry_on`.
    */
   handBack(by: HandBackBy): boolean;
+  /**
+   * The operator chose that it only listens in this meeting (PANT-4301): it neither asks nor stands in any more, and
+   * stops hosting where it did. The operator's latest word, so nothing said ahead of time brings it back.
+   */
+  listenOnly(): void;
   /** Whether it handed back and may carry on. */
   handedBack(): boolean;
   close(): void;
@@ -297,6 +302,10 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
       if (phase !== 'hosting') return false;
       notes('room_stop');
       return true;
+    },
+    listenOnly() {
+      handedBack = false;
+      if (open() || phase === 'hosting') notes('notes_only');
     },
     handBack,
     handedBack: () => handedBack,

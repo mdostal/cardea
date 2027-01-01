@@ -33,6 +33,8 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
+/** The run of the service the event ids name. */
+const RUN = '0a1b2c3d';
 const SESSION_ID = 'ui_0123456789abcdef';
 
 /** A sample call per receptionist; `studio` is on a channel that cannot speak a line of the operator's. */
@@ -43,8 +45,15 @@ function liveCalls() {
     const state = { slug, sessionId, controls, mode: 'model', events, listeners };
     state.publish = (type, data, untrusted) => {
       const seq = events.length + 1;
-      const body = { data, untrusted, at: new Date().toISOString(), sessionId, channel: { id: 'phone', kind: 'live' } };
-      const frame = `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify(body)}\n\n`;
+      const body = {
+        receptionist: slug,
+        data,
+        untrusted,
+        at: new Date().toISOString(),
+        sessionId,
+        channel: { id: 'phone', kind: 'live' },
+      };
+      const frame = `id: ${RUN}:${slug}:${seq}\nevent: ${type}\ndata: ${JSON.stringify(body)}\n\n`;
       events.push(frame);
       for (const listener of listeners) listener(frame);
     };
@@ -181,16 +190,15 @@ const RECEPTIONISTS = [
   ['studio-team', 'Example Studio', 'Grace, team assistant'],
   ['garden', 'Example Garden', 'Front desk'],
 ];
-/** The operator's own names, by short name. */
-const ownNames = new Map();
 const operatorText = (text) => ({ text, source: 'operator', truncated: false });
 
-const OPERATIONS = {
+/** @param {string[][]} receptionists short name, business, usual name */
+const operationsOf = (receptionists, /** The operator's own names, by short name. */ ownNames = new Map()) => ({
   'channels.list': () => ({ data: { channels: [] }, untrusted: {} }),
   'receptionist.list': () => ({
-    data: { receptionists: RECEPTIONISTS.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
+    data: { receptionists: receptionists.map(([slug]) => ({ slug, named: ownNames.has(slug), state: 'ready' })) },
     untrusted: Object.fromEntries(
-      RECEPTIONISTS.flatMap(([slug, brand, usual], index) => [
+      receptionists.flatMap(([slug, brand, usual], index) => [
         [`receptionists[${index}].brand`, operatorText(brand)],
         [`receptionists[${index}].name`, operatorText(ownNames.get(slug) ?? usual)],
       ]),
@@ -201,7 +209,7 @@ const OPERATIONS = {
     else ownNames.delete(slug);
     return { data: { slug, named: ownNames.has(slug) }, untrusted: {} };
   },
-};
+});
 
 function send(response, status, body, headers = {}) {
   response.writeHead(status, { 'cache-control': 'no-store', 'content-security-policy': CSP, ...headers });
@@ -211,7 +219,7 @@ function send(response, status, body, headers = {}) {
 const json = (response, status, body) =>
   send(response, status, JSON.stringify(body), { 'content-type': 'application/json' });
 
-/** @param {{ dist?: string }} [options] */
+/** @param {{ dist?: string, receptionists?: string[][] }} [options] */
 export async function startFakeServer(options = {}) {
   const dist = options.dist ?? fileURLToPath(new URL('../dist', import.meta.url));
   /** @type {{ method: string; url: string; authorization: string | undefined }[]} */
@@ -219,6 +227,7 @@ export async function startFakeServer(options = {}) {
   /** What the live controls sent, in order. @type {{ name: string; input: Record<string, unknown> }[]} */
   const live = [];
   const calls = liveCalls();
+  const operations = operationsOf(options.receptionists ?? RECEPTIONISTS);
   const meetings = sampleMeetings();
 
   const server = createServer(async (request, response) => {
@@ -250,13 +259,27 @@ export async function startFakeServer(options = {}) {
         return json(response, 401, { error: { code: 'unauthorized', message: 'Sign in again.' } });
       }
       if (url.pathname === '/api/v1/events/stream') {
-        const call = calls.find((c) => c.slug === url.searchParams.get('slug'));
+        // One stream for every receptionist, as the page opens it (PANT-3886).
+        if (url.searchParams.get('receptionists') !== 'all')
+          return json(response, 400, { error: { code: 'invalid_input', message: 'Pass receptionists=all.' } });
+        const last = String(request.headers['last-event-id'] ?? '').replace(`${RUN}:`, '');
+        const after = new Map(last.split(',').map((one) => [one.split(':')[0], Number(one.split(':')[1])]));
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-        const after = Number(request.headers['last-event-id'] ?? 0);
-        response.write(`: open\n\n${(call?.events ?? []).slice(after).join('')}`);
         const listener = (frame) => response.write(frame);
-        call?.listeners.add(listener);
-        request.on('close', () => call?.listeners.delete(listener));
+        for (const call of calls) {
+          response.write(call.events.slice(after.get(call.slug) ?? 0).join('') || ': open\n\n');
+          call.listeners.add(listener);
+        }
+        const now = calls.map((call) => [
+          call.slug,
+          { seq: call.events.length, sessions: call.mode === 'ended' ? [] : [call.sessionId] },
+        ]);
+        response.write(
+          `event: live\ndata: ${JSON.stringify({ run: RUN, receptionists: Object.fromEntries(now) })}\n\n`,
+        );
+        request.on('close', () => {
+          for (const call of calls) call.listeners.delete(listener);
+        });
         return;
       }
       const name = url.pathname.slice('/api/v1/operations/'.length);
@@ -272,7 +295,7 @@ export async function startFakeServer(options = {}) {
         for await (const chunk of request) body += chunk;
         return json(response, ...meetingOperation(meetings, name, JSON.parse(body)));
       }
-      const operation = request.method === 'POST' ? OPERATIONS[name] : undefined;
+      const operation = request.method === 'POST' ? operations[name] : undefined;
       if (!operation) return json(response, 404, { error: { code: 'not_found', message: 'Unknown operation.' } });
       let body = '';
       for await (const chunk of request) body += chunk;

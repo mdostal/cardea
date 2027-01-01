@@ -17,6 +17,8 @@ import {
 import type { HomePath } from '../../src/home/resolve.js';
 import { cardea } from '../cli/helpers.js';
 import { memoryBackend } from '../support/adapter-home.js';
+import { fakeAccess, USER_SID } from '../support/fake-access.js';
+import { freePort } from '../support/free-port.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
 
@@ -41,14 +43,6 @@ async function holdPort(): Promise<number> {
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('no port');
   return address.port;
-}
-
-/** A loopback port nothing listens on. */
-async function freePort(): Promise<number> {
-  const port = await holdPort();
-  const server = servers.pop();
-  await new Promise((resolve) => server?.close(resolve));
-  return port;
 }
 
 /** A home that does not exist yet, inside the per-test scratch directory. */
@@ -111,13 +105,13 @@ function finding(findings: DoctorFinding[], level: DoctorFinding['level'], patte
 }
 
 describe('meeting seats (PANT-2888)', () => {
-  // The service, its reserve, and two meetings in a browser at 1300 MB each.
-  const sizedForTwo = (350 + 512 + 2 * 1300) * MB;
+  // The service, its reserve, and two meetings in a browser at 800 MB each.
+  const sizedForTwo = (350 + 512 + 2 * 800) * MB;
 
   it('reports the headroom of a machine with room to spare', async () => {
     const found = finding(await doctor(await initialisedHome()), 'ok', /^Meeting seats/);
     expect(found.message).toBe(
-      'Meeting seats: memory for 11 meetings in a browser, 9 fit now (12288 MB free of 16384 MB; a seat needs 1300 MB)',
+      'Meeting seats: memory for 19 meetings in a browser, 14 fit now (12288 MB free of 16384 MB; a seat needs 800 MB)',
     );
   });
 
@@ -215,6 +209,40 @@ describe('runDoctor', () => {
     const home = await initialisedHome();
     chmodSync(join(home, 'secrets.env'), 0o640);
     finding(await doctor(home), 'fail', /mode 0640/);
+  });
+
+  describe('on Windows, by access list instead of mode (PANT-3727)', () => {
+    it('reports the files private when only the user, SYSTEM and Administrators may open them', async () => {
+      const home = await initialisedHome();
+      // A loose mode says nothing on Windows; the access list decides.
+      chmodSync(join(home, 'secrets.env'), 0o644);
+      const access = fakeAccess();
+      const findings = await doctor(home, {}, { access });
+      finding(findings, 'ok', /files are private \(only you, SYSTEM and Administrators may open them\)$/);
+      expect(at(findings, 'fail').filter((f) => /mode|private/.test(f.message))).toEqual([]);
+      expect(access.reads).toBe(1);
+    });
+
+    it('fails a file anyone else may open, with the icacls command that fixes it', async () => {
+      const home = await initialisedHome();
+      const path = join(home, 'receptionists', 'studio', 'secrets.env');
+      const access = fakeAccess({ sddl: { [path]: `O:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;BU)` } });
+      const open = finding(await doctor(home, {}, { access }), 'fail', /is not private/);
+      expect(open.message).toBe(`${path} is not private: Users may open it.`);
+      expect(open.fix).toBe(`Run icacls "${path}" /inheritance:r /grant:r *${USER_SID}:F *S-1-5-18:F *S-1-5-32-544:F`);
+    });
+
+    it('fails, never passes, when Windows cannot report who may open the files', async () => {
+      const home = await initialisedHome();
+      const access = fakeAccess({
+        readSddl: () => {
+          throw new Error('Windows did not report who may open them (no answer)');
+        },
+      });
+      const blind = finding(await doctor(home, {}, { access }), 'fail', /^Could not check who may open/);
+      expect(blind.message).toMatch(/no answer/);
+      expect(blind.fix).toMatch(/icacls, whoami and PowerShell/);
+    });
   });
 
   it('fails when the operator port is in use', async () => {

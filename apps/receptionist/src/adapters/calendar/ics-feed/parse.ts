@@ -112,14 +112,16 @@ function extractOrganiser(vevent: ICAL.Component): { address: string } | undefin
   return address ? { address } : undefined;
 }
 
-function extractAttendees(vevent: ICAL.Component): Array<{ address: string }> {
+function extractAttendees(vevent: ICAL.Component): CalendarEvent['attendees'] {
   const props = vevent.getAllProperties('attendee');
-  const out: Array<{ address: string }> = [];
+  const out: CalendarEvent['attendees'] = [];
   for (const prop of props) {
     const val = prop.getFirstValue();
     if (typeof val !== 'string') continue;
     const address = stripMailto(val);
-    if (address) out.push({ address });
+    const said = prop.getParameter('partstat');
+    const declined = typeof said === 'string' && said.toUpperCase() === 'DECLINED';
+    if (address) out.push(declined ? { address, declined } : { address });
   }
   return out;
 }
@@ -139,6 +141,12 @@ function extractString(vevent: ICAL.Component, name: string): string {
   return typeof raw === 'string' ? raw : '';
 }
 
+/** The CLASS of an event. One it does not know counts as private (RFC 5545); a feed that says nothing is not guessed. */
+function extractPrivate(vevent: ICAL.Component): boolean | undefined {
+  const mark = extractString(vevent, 'class').trim().toUpperCase();
+  return mark === '' ? undefined : mark !== 'PUBLIC';
+}
+
 function buildCalendarEvent(
   vevent: ICAL.Component,
   startIso: string,
@@ -156,6 +164,8 @@ function buildCalendarEvent(
     description: extractString(vevent, 'description'),
     location: extractString(vevent, 'location'),
   };
+  const hidden = extractPrivate(vevent);
+  // A feed lists what each guest answered, but not whose calendar it is, so `answer` stays unset (PANT-4248).
   const candidate: CalendarEvent = {
     uid,
     originalStart: originalStartIso,
@@ -166,6 +176,7 @@ function buildCalendarEvent(
     ...(organiser ? { organiser } : {}),
     attendees,
     text,
+    ...(hidden === undefined ? {} : { private: hidden }),
   };
   return CalendarEventSchema.parse(candidate);
 }

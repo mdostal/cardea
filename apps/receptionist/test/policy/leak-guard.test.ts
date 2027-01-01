@@ -34,7 +34,7 @@ describe('S13.5 leak guard', () => {
     ['with www and capitals', 'https://WWW.Example.com/Book/Internal'],
     ['with a trailing slash and a query', 'https://example.com/book/internal/?week=next'],
     ['a page under it', 'https://example.com/book/internal/30min'],
-    ['with a zero-width space inside', 'https://example.com/book/inter​nal'],
+    ['with a zero-width space inside', 'https://example.com/book/inter\u200Bnal'],
     ['its provider address', INSIDERS_PROVIDER_LINK],
     ['in angle brackets', `<${INSIDERS_LINK}>`],
   ])('finds the insiders page %s', (_how, written) => {

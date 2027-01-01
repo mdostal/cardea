@@ -1,0 +1,18 @@
+id: s47-chip
+epic: cardea-s47-faces
+title: "The hidden display uses the graphics chip, also on a small device"
+status: pending
+ticket: PANT-4488
+complexity: high
+methodology: bdd
+depends_on: ["s47-measure"]
+description: "A display adapter `weston-headless` gives an ordinary Chrome window the graphics chip where gamescope is not there."
+acceptance_criteria:
+- "Given a render device that the service may open and weston with Xwayland, then `auto` uses it when gamescope is not there; without a device nothing changes."
+- "Given a display that starts and draws in software, then the graphics name shows it, the next adapter is tried, and it is never reported as the chip."
+- "Given a crash or a restart of the display, then it starts again and nothing is left running; no variable of the desktop reaches it."
+- "Given Chrome's command line, then a graphics switch is there only where the default missed the chip, and it is on the written list of allowed ones."
+- "Given emulated Arm in our own tests, then the adapter starts and falls back in software; given the small device, then a try by hand with its numbers is written down before the story is done."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

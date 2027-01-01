@@ -4,13 +4,17 @@
 // process they are sent to it over the operator API. With no service running the command says so, and
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { MEET_BROWSER_ID } from '../adapters/index.js';
+import { pairedPresence } from '../assistants/presence.js';
 import { NO_PICTURE_NOTE } from '../character/meeting-name.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
+import type { MeetingPlatform } from '../contracts/meeting.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { guestConfirmation } from '../meetings/admission.js';
+import { QUIET_NOW_MS } from '../meetings/behaviour/commands.js';
 import { confirmation } from '../meetings/call-tools.js';
 import { replyText } from '../meetings/companion/replies.js';
 import { companionOf, createMeetingCompanionStore, isCompanionRoom } from '../meetings/companion/store.js';
@@ -18,8 +22,19 @@ import { createMeetingCoverSayStore } from '../meetings/cover/say-store.js';
 import { coverRefusal, effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore, type MeetingCoverOverride } from '../meetings/cover/store.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
-import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import { type JoinerKinds, linkJoiner, transcriptChoices, usableWays } from '../meetings/joiners.js';
+import { runQuiet } from '../meetings/live-transcript.js';
 import { createMeetingNetworkingStore, type MeetingMode } from '../meetings/networking/store.js';
+import { allowLastCall, lastCallAllowed } from '../meetings/phone-line.js';
+import {
+  effectiveStance,
+  readStanceChoice,
+  type StanceChoice,
+  type StanceOwner,
+  type StanceRole,
+  sentForNotes,
+  writeStanceChoice,
+} from '../meetings/stance-choice.js';
 import {
   createMeetingStore,
   MEETING_STORE_STATES,
@@ -28,7 +43,11 @@ import {
 } from '../meetings/store.js';
 import type { SyncOutcome } from '../meetings/sync.js';
 import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
+import { askForTranscript, SWITCH_SAYS, SWITCHED, transcriptStatus } from '../meetings/transcripts/status.js';
+import { objectionTo, triesNow, triesOf } from '../meetings/way-claims.js';
+import { hasWayIn, type WayIn, wayInOf } from '../meetings/way-in.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { servicesWays } from '../meetings/ways-list.js';
 import {
   CompanionReplyAnswerSchema,
   CompanionRoomLineAnswerSchema,
@@ -39,19 +58,30 @@ import type {
   ChangeBy,
   JoinerSettings,
   MeetingActionResult,
+  MeetingStanceView,
   MeetingSyncResult,
   MeetingsServices,
   SettingsChangeResult,
 } from '../operations/types.js';
-import { meetingsOf } from '../settings/schema.js';
+import { type MeetingSettings, meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { type ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ReadReadiness } from './meeting-readiness.js';
-import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import { openTranscripts } from './meeting-transcripts.js';
+import {
+  assertJoinable,
+  auditMeeting,
+  LAST_CALL_NEEDED,
+  MeetingRefusal,
+  NO_CALL_TO_TAKE,
+  storeQuiet,
+  withReceptionistFile,
+} from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
 export interface MeetingsServicesDeps {
@@ -107,6 +137,10 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
   return findings;
 }
 
+/** A meeting that is ahead: its service can be asked to write a transcript of it by itself (PANT-4313). */
+const SWITCH_STATES: readonly MeetingStoreState[] = ['held', 'scheduled'];
+const SWITCH_MS = 30_000;
+
 /**
  * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
  * joiner has no check or does not take these settings, which the settings service refuses by itself.
@@ -128,12 +162,14 @@ export async function withJoinerCheck<T>(
 }
 
 /** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor` (PANT-2801). */
-export function pictureFinding(home: HomePath, slug: string): DoctorFinding {
+export async function pictureFinding(home: HomePath, slug: string): Promise<DoctorFinding> {
   let character: ReturnType<typeof readInstalledCharacter> = null;
   try {
-    character = readInstalledCharacter(home, slug);
+    // The assistant that answers for it brings its own look (PANT-3338).
+    const paired = await pairedPresence(home, slug);
+    character = paired === undefined ? readInstalledCharacter(home, slug) : paired.character;
   } catch {
-    // A character that cannot be read shows no picture either.
+    // A character that cannot be read is replaced by the default picture too.
   }
   if (character === null) {
     return {
@@ -161,7 +197,7 @@ export async function joinerDoctorFindings(
       } catch {
         // A receptionist that cannot open is reported by its own check.
       }
-      if (joiners.length > 0) findings.push(pictureFinding(home, slug));
+      if (joiners.some(({ id }) => deps.kinds(id) !== 'afterwards')) findings.push(await pictureFinding(home, slug));
       for (const { id, settings } of joiners) {
         const adapter = linkJoiner(deps.registry, deps.kinds, id);
         if (adapter === undefined) {
@@ -201,6 +237,31 @@ export async function joinerDoctorFindings(
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
+/** How it is for whom the choice was asked, and where each part comes from (PANT-4301). */
+async function stanceView(
+  db: Store,
+  role: StanceRole,
+  owner: StanceOwner | undefined,
+  now: number,
+): Promise<MeetingStanceView> {
+  if (owner === undefined) return effectiveStance(db, role);
+  if ('meetingId' in owner) {
+    const { meetingId: id } = owner;
+    return {
+      id,
+      ...(await effectiveStance(db, role, { id, notes: await sentForNotes(db, id) })),
+      ...(await runQuiet(db, id, now)),
+    };
+  }
+  const own = await readStanceChoice(db, owner);
+  const usual = await effectiveStance(db, role);
+  return {
+    ...usual,
+    ...(own.stance === undefined ? {} : { stance: own.stance, stanceFrom: 'calendar' as const }),
+    ...(own.answersToName === undefined ? {} : { answersToName: own.answersToName, answersFrom: 'calendar' as const }),
+  };
+}
+
 /** The states in which a meeting's mode can be set: before it, and while it runs. */
 const MODE_STATES: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
@@ -208,8 +269,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
   const { registry, kinds } = deps;
   const now = deps.now ?? Date.now;
 
-  const reading = <T>(home: HomePath, slug: Slug, read: (meetings: MeetingStore) => Promise<T>): Promise<T> =>
-    withReceptionistFile(home, slug, (store) => read(createMeetingStore(store, now)));
+  const reading = <T>(
+    home: HomePath,
+    slug: Slug,
+    read: (meetings: MeetingStore, store: ReceptionistStore) => Promise<T>,
+  ): Promise<T> => withReceptionistFile(home, slug, (store) => read(createMeetingStore(store, now), store));
 
   /** Runs one decision of the operator; a refusal leaves everything as it was. */
   const deciding = async (
@@ -298,29 +362,168 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     list: (home, slug, limit) => reading(home, slug, (meetings) => meetings.list(limit)),
 
     show: (home, slug, id) =>
-      reading(home, slug, async (meetings) => {
+      reading(home, slug, async (meetings, store) => {
         const meeting = await meetings.get(id);
         if (meeting === undefined) return undefined;
-        return { meeting, history: await meetings.history(id), target: await meetings.target(id) };
+        const objection = await objectionTo(store, id);
+        return {
+          meeting,
+          history: await meetings.history(id),
+          target: await meetings.target(id),
+          lastCall: await lastCallAllowed(store, id),
+          tries: await triesOf(store, id),
+          ...(objection === undefined ? {} : { objection }),
+        };
       }),
 
-    approve: (home, slug, id, by) =>
+    ways: (home, slug) =>
+      reading(home, slug, async (_meetings, store) =>
+        servicesWays(slug, (await readSettings(store)).document, kinds, deps.registry),
+      ),
+
+    transcript: {
+      status: (home, slug, id) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          return meeting === undefined ? undefined : transcriptStatus(store, meeting, now());
+        }),
+      lookFor: (home, slug, id, by) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          if (meeting === undefined) return undefined;
+          const asked = await askForTranscript(store, meeting, now());
+          if (asked.ok) await auditMeeting(store, store.receptionistId, 'transcript_fetch', id, by);
+          return asked.ok ? { ok: true, status: await transcriptStatus(store, meeting, now()) } : asked;
+        }),
+      canSwitch: (home, slug, id) =>
+        reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          if (meeting === undefined || !SWITCH_STATES.includes(meeting.state)) return false;
+          const { document } = await readSettings(store);
+          return transcriptChoices(document, kinds, meeting.platform).length > 0;
+        }),
+      async switchOn(home, slug, { id, on }, by) {
+        const about = await reading(home, slug, async (meetings, store) => {
+          const meeting = await meetings.get(id);
+          return (
+            meeting && { meeting, target: await meetings.target(id), document: (await readSettings(store)).document }
+          );
+        });
+        if (about === undefined) return undefined;
+        const { meeting, target, document } = about;
+        const link = target?.link;
+        if (!SWITCH_STATES.includes(meeting.state) || link === undefined)
+          return { ok: false, reason: 'Only a meeting that is still ahead, and that has a link, can be set to it.' };
+        const deadline = AbortSignal.timeout(SWITCH_MS);
+        const runtime = deps.open(home);
+        const { opened, close } = await openTranscripts(
+          { registry, joinerKinds: kinds, runtime, slug },
+          document,
+          meeting.platform,
+        );
+        try {
+          const one = opened.find(({ transcripts }) => transcripts.switchOn !== undefined);
+          if (one === undefined)
+            return { ok: false, reason: 'No service that can do this is set up for this receptionist and meeting.' };
+          const answer = await one.transcripts.switchOn?.({ link, on, signal: deadline });
+          if (answer !== 'done') {
+            const why = SWITCH_SAYS[answer ?? 'unreachable'];
+            return { ok: false, reason: on || answer === 'still_on' ? why : `${SWITCH_SAYS.still_on} ${why}` };
+          }
+        } finally {
+          await close();
+        }
+        await reading(home, slug, (_meetings, store) =>
+          auditMeeting(store, store.receptionistId, on ? 'transcript_auto_on' : 'transcript_auto_off', id, by),
+        );
+        return { ok: true, says: SWITCHED[on ? 'on' : 'off'] };
+      },
+    },
+
+    waysIn: (home, slug, listed) =>
+      reading(home, slug, async (meetings, store) => {
+        const { document } = await readSettings(store);
+        const ways = new Map<string, WayIn>();
+        for (const meeting of listed) {
+          if (!hasWayIn(meeting, now())) continue;
+          const { id } = meeting;
+          const how = await effectiveStance(store, meetingsOf(document), { id, notes: await sentForNotes(store, id) });
+          const facts = {
+            document,
+            kinds,
+            meeting,
+            onlyNotes: how.stance === 'notes' && how.stanceFrom !== 'operator',
+          };
+          const way = wayInOf({ ...facts, target: await meetings.target(id), tries: await triesNow(store, id) });
+          // Left out for want of a way that is there now: the next look at the calendar decides it anew.
+          if (meeting.state !== 'skipped' || way.way === null) ways.set(id, way);
+        }
+        return ways;
+      }),
+
+    canTakeLastCall: (home, slug, listed) =>
+      reading(home, slug, async (_meetings, store) => {
+        const { document } = await readSettings(store);
+        const waysOf = (platform: MeetingPlatform) => usableWays(document, kinds, platform);
+        const can = new Set<string>();
+        if (document.adapters.channel?.id !== PLIVO || !usableWays(document, kinds).dialIn) return can;
+        for (const { id, state, wayIn, platform } of listed) {
+          const ways = waysOf(platform);
+          if (!ways.dialIn) continue;
+          // Google Meet is called only where no browser joins it.
+          const called = wayIn === 'dial_in' || (wayIn === 'both' && !(platform === 'google_meet' && ways.link));
+          if (state === 'scheduled' && called && !(await lastCallAllowed(store, id))) can.add(id);
+        }
+        return can;
+      }),
+
+    // The audit names who had it joined; a panel's caller id is the id of its pass.
+    fromPanel: (home, slug) =>
+      reading(home, slug, async (_meetings, store) => {
+        const rows = await store.all<{ subject_id: string }>(
+          "select subject_id from audit_log where kind = 'meeting_action' and reason = 'join' and token_id glob 'panel_*'",
+        );
+        return new Set(rows.map(({ subject_id }) => subject_id));
+      }),
+
+    approve: (home, slug, id, by, lastCall = false) =>
       deciding(
         home,
         slug,
         async (meetings, store) => {
           const meeting = await found(meetings, slug, id);
-          if (meeting.state === 'scheduled') return { state: meeting.state, changed: false };
-          if (meeting.state !== 'held') {
+          if (meeting.state === 'scheduled' && !lastCall) return { state: meeting.state, changed: false };
+          if (meeting.state !== 'held' && meeting.state !== 'scheduled') {
             throw new MeetingRefusal(`Only a held meeting can be approved; this one is ${meeting.state}.`);
           }
+          // It waits because it takes the last call: a yes that did not say so is no yes to that.
+          if (meeting.reason === 'no_line_free' && meeting.state === 'held' && !lastCall)
+            throw new MeetingRefusal(LAST_CALL_NEEDED);
           const { document } = await readSettings(store);
           const way = { platform: meeting.platform, ...(await meetings.target(id)) };
+          if (
+            lastCall &&
+            !(
+              document.adapters.channel?.id === PLIVO &&
+              way.dialIn &&
+              usableWays(document, kinds, meeting.platform).dialIn
+            )
+          )
+            throw new MeetingRefusal(NO_CALL_TO_TAKE);
+          if (meeting.state === 'scheduled') {
+            if (await lastCallAllowed(store, id)) return { state: meeting.state, changed: false };
+            await store.transaction(async (tx) => {
+              await allowLastCall(tx, id, now());
+              await auditMeeting(tx, store.receptionistId, 'last_call', id, by);
+            });
+            return { state: meeting.state, changed: true };
+          }
           const approved = await meetings.move(id, 'scheduled', { reason: 'operator' }, async (tx) => {
             // Read in the same transaction, so two approvals cannot both take the last place of a day.
             const day = await createMeetingStore(tx, now).day(meeting);
             const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
-            assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
+            assertJoinable({ ...times, way }, document, usableWays(document, kinds, meeting.platform), day, now());
+            if (lastCall) await allowLastCall(tx, id, now());
             await auditMeeting(tx, store.receptionistId, 'approve', id, by);
           });
           return { state: approved.state, changed: true };
@@ -353,12 +556,14 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const live = liveOf(home);
       if (live !== undefined) return live.join(slug, wanted, by);
       // The service asks for the confirmation the operator gave here, in the same words.
-      const confirm = handJoinConfirmation(slug, wanted.way);
+      const confirm = handJoinConfirmation(slug, wanted.way, wanted.lastCall);
       return forwarded(home, 'meetings.join', {
         slug,
         way_in: wanted.text,
         ...(wanted.intake === undefined ? {} : { intake: wanted.intake }),
         ...(wanted.notes === true ? { notes: true } : {}),
+        ...(wanted.lastCall === true ? { last_call: true } : {}),
+        ...(wanted.operatorThere === undefined ? {} : { operator_there: wanted.operatorThere }),
         confirm,
       });
     },
@@ -377,10 +582,10 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       if (live) return live.admit(slug, decision, by);
       return forwarded(home, 'meetings.admit', { slug, ...decision, confirm: guestConfirmation(slug, decision) });
     },
-    async here(home, slug, id, by) {
+    async here(home, slug, { id, name }, by) {
       const live = liveOf(home);
-      if (live) return live.here?.(slug, id, by) ?? UNKNOWN_ANSWER;
-      return forwarded(home, 'meetings.here', { slug, id });
+      if (live) return live.here?.(slug, { id, name }, by) ?? UNKNOWN_ANSWER;
+      return forwarded(home, 'meetings.here', { slug, id, ...(name === undefined ? {} : { name }) });
     },
     async leave(home, slug, meeting, by) {
       const live = liveOf(home);
@@ -504,6 +709,90 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             );
             return { ok: true as const, cover, changed: true };
           });
+        });
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async stance(home, slug, { owner, stance, answersToName, quiet }, by) {
+      try {
+        const result = await withReceptionistFile(home, slug, async (store) => {
+          if ('meetingId' in owner) {
+            const meeting = await found(createMeetingStore(store, now), slug, owner.meetingId);
+            if (quiet !== undefined && !['joining', 'in_meeting'].includes(meeting.state)) {
+              throw new MeetingRefusal(`Only in a running meeting can it be quiet; this one is ${meeting.state}.`);
+            }
+            if (!MODE_STATES.includes(meeting.state)) {
+              throw new MeetingRefusal(
+                `Only for a coming or running meeting can you choose how it is there; this one is ${meeting.state}.`,
+              );
+            }
+            if (stance === 'screen' && ['joining', 'in_meeting'].includes(meeting.state)) {
+              throw new MeetingRefusal('Screening can only be chosen before the meeting; this one is running.');
+            }
+          }
+          const role = meetingsOf((await readSettings(store)).document);
+          return store.transaction(async (tx) => {
+            const was = await readStanceChoice(tx, owner);
+            const next: StanceChoice = { ...was };
+            if (stance === 'unset') delete next.stance;
+            else if (stance !== undefined) next.stance = stance;
+            if (answersToName === 'unset') delete next.answersToName;
+            else if (answersToName !== undefined) next.answersToName = answersToName === 'on';
+            const chose = next.stance !== was.stance || next.answersToName !== was.answersToName;
+            // Told to be quiet, it speaks again only by the operator's word (PANT-4524): that it may, or that it
+            // takes part or runs this meeting.
+            const at = now();
+            const lifts = quiet === 'off' || (quiet === undefined && (stance === 'meeting' || stance === 'host'));
+            const hushed =
+              quiet === 'rest'
+                ? { kind: quiet, by: 'page' as const }
+                : quiet === 'now'
+                  ? { kind: quiet, until: at + QUIET_NOW_MS, by: 'page' as const }
+                  : undefined;
+            const quieted =
+              'meetingId' in owner &&
+              (lifts || hushed !== undefined) &&
+              (await storeQuiet(
+                tx,
+                { receptionistId: store.receptionistId, meetingId: owner.meetingId },
+                hushed,
+                by,
+                at,
+              ));
+            const changed = chose || quieted;
+            if (chose) {
+              await writeStanceChoice(tx, owner, next, now());
+              // The running service reads it again within seconds. An audit row never names a calendar, whose id is
+              // often an address: a choice for one is a row about the receptionist itself.
+              const subject = 'meetingId' in owner ? owner.meetingId : store.receptionistId;
+              const audit = (action: Parameters<typeof auditMeeting>[2]) =>
+                auditMeeting(tx, store.receptionistId, action, subject, by);
+              if (stance !== undefined) await audit(`stance_${stance}`);
+              if (answersToName !== undefined) await audit(`answers_name_${answersToName}`);
+            }
+            return { ok: true as const, view: await stanceView(tx, role, owner, now()), changed };
+          });
+        });
+        // At once where the meeting runs in this process; another process reads it within seconds.
+        if ('meetingId' in owner) liveOf(home)?.follow?.(slug, owner.meetingId);
+        return result;
+      } catch (error) {
+        if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+        throw error;
+      }
+    },
+
+    async stanceStatus(home, slug, owner) {
+      try {
+        return await withReceptionistFile(home, slug, async (store) => {
+          if (owner !== undefined && 'meetingId' in owner) {
+            await found(createMeetingStore(store, now), slug, owner.meetingId);
+          }
+          const role = meetingsOf((await readSettings(store)).document);
+          return { ok: true as const, view: await stanceView(store, role, owner, now()) };
         });
       } catch (error) {
         if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };

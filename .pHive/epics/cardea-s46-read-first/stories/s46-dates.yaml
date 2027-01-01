@@ -1,0 +1,36 @@
+id: s46-dates
+epic: cardea-s46-read-first
+title: "No date that does not fit"
+status: done
+ticket: PANT-4343
+complexity: high
+methodology: bdd
+depends_on: ["s46-record"]
+description: "Dates in the finished text are checked against the conversation and every connected calendar."
+acceptance_criteria:
+- "Given an agreed date ahead and nobody asked to change it, when a text names another, then it is stopped with both dates."
+- "Given a date outside the days they gave, a weekday that does not match its date, a time already past or a busy time, then it is stopped with the reason."
+- "Given the text confirms the time on record with this person, then it is not stopped as busy."
+- "Given a long thread, then at least the last 10 messages are read, and an older line with a date still ahead is found, or the draft says it was not checked."
+- "Given one calendar does not answer, then nothing with a date leaves and that calendar is named; given none is connected, then the draft says so and automatic sending holds."
+- "Given a language the date reader does not know and digits that look like a date or time, then it is held."
+- "Given a text or subject that names a day or a time, or may name one, in any language, when a setting would send it by itself, then it waits for a yes, whatever the date is."
+- "Given a person is asked, then they see beside it what does not fit, apart from what is only not sure, and nothing beside a date that fits."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.
+- concern: trust-boundary
+  action: Everything read from a conversation is data; the checks run in code on the finished text.
+proof:
+- apps/receptionist/test/outgoing/date-words.test.ts
+- apps/receptionist/test/outgoing/own-labels.test.ts
+- apps/receptionist/test/outgoing/date-check.test.ts
+- apps/receptionist/test/outgoing/date-judge.test.ts
+- apps/receptionist/test/outgoing/date-marks.test.ts
+- apps/receptionist/test/outgoing/date-cases-eighty-wrong.test.ts
+- apps/receptionist/test/outgoing/date-cases-eighty-right.test.ts
+- apps/receptionist/test/outgoing/date-cases-more.test.ts
+- apps/receptionist/test/outgoing/date-sentences-agreed.test.ts
+- apps/receptionist/test/outgoing/date-sentences-plain.test.ts
+- apps/receptionist/test/outgoing/date-sentences-theirs.test.ts
+- apps/receptionist/test/core/diary.test.ts

@@ -13,6 +13,7 @@ import { accountLabel, connectionKey } from '../channels/connection.js';
 import { HANDOVER_RINGS, type HandoverRing, type PushKind } from '../contracts/push.js';
 import { validRules } from '../meetings/call-tools.js';
 import { machineTimeZone } from '../meetings/chat/time.js';
+import { OWN_WORDING_MAX } from '../recording/wording.js';
 import { houseRulesBlock } from './house-rules.js';
 
 export {
@@ -40,12 +41,21 @@ import {
 import { grants } from '../knowledge/catalogue.js';
 import { STANCE_SETTINGS } from '../meetings/behaviour/stance.js';
 import {
+  OLD_ROOM_SOUND_NAMES,
   ROOM_SOUND_CHOICES,
   ROOM_SOUND_DEFAULTS,
   ROOM_SOUND_KINDS,
   ROOM_SOUND_LEVEL,
   type RoomSoundSettings,
+  roomSoundNameNow,
 } from '../room-sound/kinds.js';
+import {
+  RING_SECONDS,
+  THROUGH_CHOICES,
+  type ThroughChoice,
+  UNANSWERED_CHOICES,
+  type UnansweredChoice,
+} from '../screening/through-choice.js';
 import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
@@ -146,6 +156,12 @@ const recording = z
     audio_default: z.boolean({ error: () => 'recording.audio_default must be true, false or not chosen' }).nullable(),
     per_call_override: flag('recording.per_call_override'),
     announce: flag('recording.announce'),
+    // How callers are told (PANT-4294): short, long or an own sentence. Left out, long. What is said is checked as it
+    // is said (recording/wording.ts), so a sentence a later check no longer knows is never a broken document.
+    wording: z
+      .string({ error: () => 'recording.wording must be text' })
+      .max(OWN_WORDING_MAX)
+      .optional(),
   })
   .superRefine((block, ctx) => {
     if (block.audio_default === true && block.announce === false) {
@@ -176,6 +192,9 @@ const days = (name: string) =>
     .max(RETENTION_DAYS_MAX)
     .nullable()
     .default(null);
+
+/** How long a receptionist set up from now on keeps the sound of phone calls (PANT-3736). */
+export const NEW_RECORDINGS_DAYS = 30;
 
 /** How long what is stored about callers is kept, in days; null keeps it. */
 const retention = z.strictObject({
@@ -241,6 +260,15 @@ const replies = z.strictObject({
       `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
     )
     .optional(),
+});
+
+/**
+ * What waits for an approval in Human Review before it goes out in the owner's name (PANT-3807), per kind of
+ * message: `reply` answers a message that came in; `new_message` is one Cardea starts. Absent or off: as before.
+ */
+const humanReview = z.strictObject({
+  reply: flag('human_review.reply').optional(),
+  new_message: flag('human_review.new_message').optional(),
 });
 
 const channels = z
@@ -324,7 +352,20 @@ const push = z.strictObject({
 /** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
+const RING_SECONDS_RULE = `handover.ring_seconds must be a whole number from ${RING_SECONDS.min} to ${RING_SECONDS.max}`;
 const handover = z.strictObject({
+  through: z
+    .enum(THROUGH_CHOICES, { error: () => `handover.through must be one of ${THROUGH_CHOICES.join(', ')}` })
+    .optional(),
+  ring_seconds: z
+    .number({ error: () => RING_SECONDS_RULE })
+    .int(RING_SECONDS_RULE)
+    .min(RING_SECONDS.min, RING_SECONDS_RULE)
+    .max(RING_SECONDS.max, RING_SECONDS_RULE)
+    .optional(),
+  unanswered: z
+    .enum(UNANSWERED_CHOICES, { error: () => `handover.unanswered must be one of ${UNANSWERED_CHOICES.join(', ')}` })
+    .optional(),
   ring: z.enum(HANDOVER_RINGS, { error: () => `handover.ring must be one of ${HANDOVER_RINGS.join(', ')}` }).optional(),
   wait_seconds: z
     .number({ error: () => HANDOVER_WAIT_RULE })
@@ -435,6 +476,15 @@ export const MEETING_SELECT = ['attendee', 'every_event'] as const;
 /** The ways into a meeting, in the order they are tried by default (D33). */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
+/** The meeting services that have an order of their own (PANT-4311, D182); any other link goes by `meetings.order`. */
+export const MEETING_SERVICES = ['google_meet', 'zoom', 'teams', 'webex'] as const;
+export type MeetingService = (typeof MEETING_SERVICES)[number];
+/**
+ * Every way to a meeting's words. Live in it: `browser`, `dial_in`, `hosted`. Live beside it, hearing only: `feed`, and
+ * `this_computer`, which never starts by itself and only asks. `afterwards`: the service's own transcript.
+ */
+export const WAY_KINDS = ['browser', 'dial_in', 'hosted', 'feed', 'this_computer', 'afterwards'] as const;
+export type WayKind = (typeof WAY_KINDS)[number];
 export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] as const;
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
@@ -444,6 +494,15 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
  * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
  */
 export const MEETING_STANCE = STANCE_SETTINGS;
+/**
+ * How it is in a meeting the operator is in, or expected in (PANT-4525): `polite` answers its name and seldom adds
+ * something, `listen` only answers its name, and `take_part` is as in any other meeting. The operator speaks for
+ * themselves there.
+ */
+export const MEETING_WITH_OPERATOR = ['polite', 'listen', 'take_part'] as const;
+export type MeetingWithOperator = (typeof MEETING_WITH_OPERATOR)[number];
+/** The one place that says which it is where nobody chose. */
+export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'polite';
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
@@ -452,6 +511,10 @@ export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
+/** The operator's own calendars listed on the Meetings page (PANT-3758). */
+export const YOUR_CALENDARS_MAX = 20;
+/** A calendar's id as its account names it: one word, and never shown as text of ours. */
+export const CALENDAR_ID = /^[^\s/?#]{1,254}$/;
 export const DIAL_IN_COUNTRIES_MAX = 20;
 export const MEETING_OPENING_LINE_MAX = 300;
 export const MEETING_DISPLAY_NAME_MAX = 120;
@@ -520,7 +583,8 @@ export const MEETING_NUMBERS = {
   max_minutes: { default: 60, min: 1, max: 240 },
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
-  keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+  /** Null keeps meetings, with their title and page, until the operator sets a period (PANT-4255). */
+  keep_days: { default: null, min: 1, max: RETENTION_DAYS_MAX },
   /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
   /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
@@ -572,6 +636,33 @@ const companionLine = (key: string) =>
     .optional();
 
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
+export const WAY_ORDER_RULE = `one or more of ${WAY_KINDS.join(', ')}, each at most once; this_computer only asks, so nothing but afterwards comes after it, and afterwards is last`;
+/**
+ * The order each service gets by default (PANT-4311, D183): what a person in the meeting sees least of a stranger's
+ * browser for, and what costs least, first; a hosted bot last of the live ones. Written into a receptionist when it is
+ * made; one made before goes on as it did, and the operator is offered these.
+ */
+export const RECOMMENDED_ORDERS: Readonly<Record<MeetingService, readonly WayKind[]>> = Object.freeze({
+  google_meet: ['browser', 'dial_in', 'hosted', 'afterwards'],
+  zoom: ['dial_in', 'hosted', 'this_computer', 'afterwards'],
+  teams: ['dial_in', 'browser', 'hosted', 'this_computer', 'afterwards'],
+  webex: ['dial_in', 'hosted', 'this_computer'],
+});
+/** Whether every way in an order can have its turn. */
+export const isWayOrder = (order: readonly WayKind[]): boolean => {
+  const after = order.indexOf('afterwards');
+  const here = order.indexOf('this_computer');
+  return (
+    order.length > 0 &&
+    noRepeats(order) &&
+    (after < 0 || after === order.length - 1) &&
+    (here < 0 || order.slice(here + 1).every((kind) => kind === 'afterwards'))
+  );
+};
+const wayOrder = z
+  .array(z.enum(WAY_KINDS, { error: () => `meetings.orders must hold ${WAY_ORDER_RULE}` }))
+  .refine(isWayOrder, `meetings.orders must hold ${WAY_ORDER_RULE}`)
+  .optional();
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
 
 /**
@@ -594,10 +685,27 @@ const meetings = z.strictObject({
     .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
     .refine((entries) => noRepeats(entries.map((entry) => entry.id)), 'meetings.joiners must name each adapter once')
     .optional(),
+  /** Written by `meetings.yours.choose` only (PANT-3758). */
+  your_calendars: z
+    .array(z.string().regex(CALENDAR_ID, 'meetings.your_calendars must hold calendar ids'))
+    .max(YOUR_CALENDARS_MAX, `meetings.your_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
+    .refine(noRepeats, 'meetings.your_calendars must hold each calendar once')
+    .optional(),
+  /** Written by `meetings.yours.notes` only (PANT-4248). */
+  notes_calendars: z
+    .array(z.string().regex(CALENDAR_ID, 'meetings.notes_calendars must hold calendar ids'))
+    .max(YOUR_CALENDARS_MAX, `meetings.notes_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
+    .refine(noRepeats, 'meetings.notes_calendars must hold each calendar once')
+    .optional(),
   order: z
     .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
     .min(1, joinOrder)
     .refine(noRepeats, joinOrder)
+    .optional(),
+  orders: z.strictObject({ google_meet: wayOrder, zoom: wayOrder, teams: wayOrder, webex: wayOrder }).optional(),
+  notes_services: z
+    .array(z.enum(MEETING_SERVICES))
+    .refine(noRepeats, 'meetings.notes_services must name each service once')
     .optional(),
   record_audio: flag('meetings.record_audio').optional(),
   hearing: meetingChoice('hearing', MEETING_STT),
@@ -606,6 +714,8 @@ const meetings = z.strictObject({
   stance: meetingChoice('stance', MEETING_STANCE),
   dial_in: z
     .strictObject({
+      allowed: flag('meetings.dial_in.allowed').optional(),
+      notes: flag('meetings.dial_in.notes').optional(),
       allowed_countries: z
         .array(z.string().refine((code): boolean => isSupportedCountry(code), countries))
         .max(DIAL_IN_COUNTRIES_MAX, countries)
@@ -647,6 +757,8 @@ const meetings = z.strictObject({
   say_title: flag('meetings.say_title').optional(),
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
+  answer_to_name: flag('meetings.answer_to_name').optional(),
+  with_operator: meetingChoice('with_operator', MEETING_WITH_OPERATOR),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
   room_picture: meetingChoice('room_picture', ROOM_PICTURE),
@@ -837,21 +949,35 @@ const speech = z.strictObject({
     .optional(),
 });
 
-/** The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). */
+/**
+ * The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). What an
+ * install stored before PANT-4293 is read as what it is now: an old name as the nearest bed, a level that was
+ * louder than is allowed today as the loudest one. The document changes with the next setting that is saved.
+ */
+const roomSoundKind = z.enum([...ROOM_SOUND_KINDS, ...OLD_ROOM_SOUND_NAMES]).transform(roomSoundNameNow);
 const roomSound = z.strictObject({
-  choice: z.enum(ROOM_SOUND_CHOICES).optional(),
+  choice: z
+    .enum([...ROOM_SOUND_CHOICES, ...OLD_ROOM_SOUND_NAMES])
+    .transform(roomSoundNameNow)
+    .optional(),
   /** The kinds `random` picks from, one per call. */
   kinds: z
-    .array(z.enum(ROOM_SOUND_KINDS))
+    .array(roomSoundKind)
     .min(1, 'room_sound.kinds must name at least one kind')
-    .max(ROOM_SOUND_KINDS.length)
-    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .max(ROOM_SOUND_KINDS.length + OLD_ROOM_SOUND_NAMES.length)
+    .transform((kinds) => ROOM_SOUND_KINDS.filter((kind) => kinds.includes(kind)))
     .optional(),
   level_dbfs: z
     .number()
     .int()
     .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
-    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .max(ROOM_SOUND_LEVEL.oldMax, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .transform((level) => Math.min(level, ROOM_SOUND_LEVEL.max))
+    .optional(),
+  /** The one sound `own` plays; not stored for any of them, which is also what it meant before there was a name. */
+  own: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,48}\.wav$/, 'room_sound.own must be the name of a sound')
     .optional(),
 });
 
@@ -892,6 +1018,7 @@ export const settingsDocument = z.strictObject({
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),
+  human_review: humanReview.optional(),
   sellers: sellers.optional(),
   /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
   house_rules: houseRulesBlock.optional(),
@@ -970,6 +1097,19 @@ export function handoverRingOf(document: object): HandoverRing {
   const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
   return handover?.ring ?? 'phone';
 }
+/** Who is put through, how long a phone rings and what follows when nobody answers (PANT-3738), defaults filled in. */
+export function putThroughOf(document: object): {
+  through: ThroughChoice;
+  ring_seconds: number;
+  unanswered: UnansweredChoice;
+} {
+  const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
+  return {
+    through: handover?.through ?? 'fit',
+    ring_seconds: handover?.ring_seconds ?? RING_SECONDS.default,
+    unanswered: handover?.unanswered ?? 'message',
+  };
+}
 /** How long a handover waits for a paired device before the phone rings or a message is taken, in seconds. */
 export function handoverWaitSecondsOf(document: object): number {
   const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
@@ -1032,8 +1172,24 @@ export interface MeetingSettings {
   /** Lower case: the operator's own, so that nobody phones them about a meeting they are invited to. */
   operator_address?: string;
   joiners: readonly AdapterChoice[];
+  /** Ids of the operator's own calendars whose meetings are offered to them (PANT-3758); none are read otherwise. */
+  your_calendars: readonly string[];
+  /**
+   * Ids of the operator's own calendars whose meetings it takes notes in by itself (PANT-4248): only those they
+   * organised or accepted. Empty: "Take notes in my meetings" is off.
+   */
+  notes_calendars: readonly string[];
   order: readonly JoinKind[];
+  /** The services whose order the operator chose; one that is not in here goes by `order` (PANT-4311). */
+  orders: Readonly<Partial<Record<MeetingService, readonly WayKind[]>>>;
+  /**
+   * The services whose meetings "Take notes in my meetings" is for, each approved by itself. Undefined where nobody
+   * chose: Google Meet, and what `dial_in.notes` allows by phone.
+   */
+  notes_services?: readonly MeetingService[];
   record_audio: boolean;
+  /** Whether anybody has answered that question; until then no sound is kept (PANT-4250). */
+  record_audio_chosen: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /**
@@ -1043,6 +1199,10 @@ export interface MeetingSettings {
   tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
+    /** Whether it may call a meeting's phone number (PANT-4256). Not chosen: joiners.ts says it per phone company. */
+    allowed?: boolean;
+    /** "Take notes in my meetings" also takes meetings that have only a number. */
+    notes: boolean;
     /** Empty means the country of the receptionist's own number and no other, never any country. */
     allowed_countries: readonly string[];
     settle_seconds: number;
@@ -1055,7 +1215,8 @@ export interface MeetingSettings {
   max_minutes: number;
   max_joins_per_day: number;
   max_concurrent_meetings: number;
-  keep_days: number;
+  /** Days a past meeting is kept; null, the default, keeps it. */
+  keep_days: number | null;
   /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
   deaf_notice_seconds: number;
   /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
@@ -1072,6 +1233,10 @@ export interface MeetingSettings {
   when_not_ready: (typeof WHEN_NOT_READY)[number];
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
+  /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name (PANT-4301). */
+  answer_to_name: boolean;
+  /** How it is in a meeting the operator is in, or expected in (PANT-4525). */
+  with_operator: MeetingWithOperator;
   greet_arrivals: boolean;
   wait_for_people: boolean;
   /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
@@ -1139,7 +1304,7 @@ export function isIntroLink(value: string): boolean {
 /** The meeting settings of a document, each stored value or its default. */
 export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
   const stored = document.meetings ?? {};
-  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds'>) =>
+  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days'>) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
     auto_join: stored.auto_join ?? 'anyone',
@@ -1148,13 +1313,20 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
     ...(stored.operator_address === undefined ? {} : { operator_address: stored.operator_address }),
     joiners: stored.joiners ?? [],
+    your_calendars: stored.your_calendars ?? [],
+    notes_calendars: stored.notes_calendars ?? [],
     order: stored.order ?? JOIN_KINDS,
+    orders: Object.fromEntries(Object.entries(stored.orders ?? {}).filter(([, order]) => order !== undefined)),
+    ...(stored.notes_services === undefined ? {} : { notes_services: stored.notes_services }),
     record_audio: stored.record_audio ?? false,
+    record_audio_chosen: stored.record_audio !== undefined,
     hearing: stored.hearing ?? 'captions',
     listen: stored.listen ?? 'conversation',
     ...(stored.tools ? { tools: stored.tools } : {}),
     stance: stored.stance ?? 'auto',
     dial_in: {
+      ...(stored.dial_in?.allowed === undefined ? {} : { allowed: stored.dial_in.allowed }),
+      notes: stored.dial_in?.notes ?? false,
       allowed_countries: stored.dial_in?.allowed_countries ?? [],
       settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
     },
@@ -1166,7 +1338,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_minutes: number('max_minutes'),
     max_joins_per_day: number('max_joins_per_day'),
     max_concurrent_meetings: number('max_concurrent_meetings'),
-    keep_days: number('keep_days'),
+    keep_days: stored.keep_days ?? null,
     deaf_notice_seconds: number('deaf_notice_seconds'),
     rejoin_seconds: number('rejoin_seconds'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
@@ -1175,6 +1347,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     say_title: stored.say_title ?? true,
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
+    answer_to_name: stored.answer_to_name ?? true,
+    with_operator: stored.with_operator ?? WITH_OPERATOR_DEFAULT,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
     room_picture: stored.room_picture ?? 'off',
@@ -1303,6 +1477,7 @@ export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }
     choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
     kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
     level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+    ...(stored.own === undefined ? {} : { own: stored.own }),
   };
 }
 

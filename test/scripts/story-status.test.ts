@@ -107,11 +107,15 @@ describe('story-status', () => {
     write(repo, 'notes.md', 'a fix\n');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'fix(PANT-4): a fix');
+    // A docs commit only plans it.
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'docs(PANT-6): a plan');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'plan(PANT-6): the same plan, changed');
 
     const result = run(repo);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('PANT-3 has merged but has no story file');
     expect(result.stderr).toContain('PANT-4 has merged but has no story file');
+    expect(result.stderr).not.toContain('PANT-6');
 
     write(
       repo,
@@ -160,6 +164,46 @@ describe('story-status', () => {
     const result = run(repo);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('x-greeting.yaml: says pending although PANT-1 has merged');
+  });
+
+  it('lets a merged story stay open for a live check nobody has passed yet, and no longer than that', () => {
+    const repo = repository();
+    const open = (fields: string) =>
+      write(repo, '.pHive/epics/cardea-x/stories/x-greeting.yaml', story('x-greeting', `ticket: PANT-1\n${fields}`));
+    const check = (status: string, ticket = 'PANT-1') =>
+      write(
+        repo,
+        'docs/live-checks.yaml',
+        `checks:\n  - id: greeting-live\n    tickets: [${ticket}]\n    status: ${status}\n`,
+      );
+    check('not_run');
+    open('status: in_review\nwaits_for: greeting-live\n');
+    const waiting = run(repo);
+    expect(waiting).toMatchObject({ status: 0, stderr: '' });
+    expect(waiting.stdout).toContain(
+      'x-greeting.yaml waits for the live check greeting-live, which nobody has run yet',
+    );
+    // An honest failure can be written down, and is said loudly. A check of another ticket proves nothing here.
+    check('failed');
+    const failed = run(repo);
+    expect(failed).toMatchObject({ status: 0, stderr: '' });
+    expect(failed.stdout).toContain('x-greeting.yaml: its live check greeting-live FAILED');
+    check('not_run', 'PANT-2');
+    expect(run(repo).stderr).toContain('waits for greeting-live, which does not name its ticket');
+    check('not_run');
+    // Only a story that is built can wait for its check.
+    open('status: pending\nwaits_for: greeting-live\n');
+    expect(run(repo).stderr).toContain('x-greeting.yaml: says pending although PANT-1 has merged');
+    open('status: in_review\nwaits_for: another-check\n');
+    expect(run(repo).stderr).toContain('waits for "another-check", which is not in docs/live-checks.yaml');
+    open('status: in_review\nwaits_for: greeting-live\n');
+    check('passed');
+    expect(run(repo).stderr).toContain('waits for greeting-live, which has passed');
+    open('status: done\nwaits_for: greeting-live\nproof:\n- test/greeting.test.ts\n');
+    check('not_run');
+    expect(run(repo).stderr).toContain('says done but waits for greeting-live, which has not passed');
+    check('failed');
+    expect(run(repo).stderr).toContain('says done but waits for greeting-live, which has not passed');
   });
 
   it('fails when a done story names a test file that does not exist', () => {

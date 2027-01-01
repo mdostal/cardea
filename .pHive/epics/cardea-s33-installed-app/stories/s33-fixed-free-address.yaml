@@ -1,0 +1,43 @@
+id: s33-fixed-free-address
+epic: cardea-s33-installed-app
+title: "A free public address that stays the same, as a choice in setup"
+status: done
+ticket: PANT-4118
+complexity: medium
+methodology: bdd
+depends_on: []
+description: |
+  On 29 December 2026 new quick tunnel names did not resolve, and a phone line was down after a restart. Tailscale
+  Funnel gives a fixed https address with no domain. It becomes a choice beside the quick tunnel and an own address,
+  and a quick tunnel whose name is not in DNS is named as such, with the fixed address offered.
+
+  Grilled: what is exposed (the public listener only, never the operator's page; the port is checked again after
+  publishing); what else the computer publishes (never replaced); who may turn it on (a person, D41); what happens at a
+  restart (Funnel stays on in Tailscale's service; the start asks for the same address again); a name that is new (calls
+  move only once it is in public DNS and answers); the page's own Tailscale address on the same name (a port of its own).
+acceptance_criteria:
+- "Given a person approved the fixed address, when Tailscale needs a sign-in or Funnel is not allowed yet, then the page and the terminal give the link, and each check goes on from there."
+- "Given the address is published, when its name is not known or it does not answer, then calls stay where they were; when it answers, the numbers are pointed at it."
+- "Given another program publishes at a port, then it is never replaced and the next allowed port is used; with none left, that is said."
+- "Given Cardea starts again, then the address is the same."
+- "Given a quick tunnel whose name does not resolve for three minutes, then the number says so plainly and offers the fixed address."
+- "Given Funnel leads to the operator's page, then the private address is refused, as before."
+test_plan:
+- "apps/receptionist/test/tunnel/tailscale-funnel.test.ts over a stand-in for the Tailscale client."
+- "apps/operator-ui/test/screens/public-address.test.tsx: the button, the link and the check."
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/tunnel/tailscale-funnel.ts
+    purpose: "The address through Funnel"
+  - path: apps/receptionist/src/public-address/service.ts
+    purpose: "Approved, waiting, in use"
+files_to_modify:
+- file: apps/receptionist/src/phone/line-keeper.ts
+  change: "Say when the name of the free link is not known"
+- file: apps/receptionist/src/operator-address/tailscale.ts
+  change: "Funnel for something else is allowed beside the private address"
+proof:
+- "apps/receptionist/test/tunnel/tailscale-funnel.test.ts"
+- "apps/receptionist/test/phone/line-keeper.test.ts"
+- "apps/operator-ui/test/screens/public-address.test.tsx"

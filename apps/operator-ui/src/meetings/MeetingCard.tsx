@@ -17,7 +17,10 @@ import { MeetingCompanion } from './MeetingCompanion';
 import { MeetingCover } from './MeetingCover';
 import { MeetingFollowUp } from './MeetingFollowUp';
 import { meetingPagePath } from './MeetingPage';
+import { MeetingRecords } from './MeetingRecords';
+import { MeetingStance } from './MeetingStance';
 import { MeetingText } from './MeetingText';
+import { MeetingWayIn } from './MeetingWayIn';
 import {
   fixCommand,
   fixText,
@@ -33,7 +36,7 @@ import {
 } from './text';
 
 /** What can be pressed on a meeting; the screen does it. */
-export type MeetingAct = 'release' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
+export type MeetingAct = 'release' | 'last_call' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
 
 const TONES: Record<MeetingRow['state'], Tone> = {
   held: 'warn',
@@ -60,6 +63,7 @@ const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining
 
 const LABELS: Record<MeetingAct, string> = {
   release: 'Approve',
+  last_call: 'Let it take my last phone call',
   refuse: 'Decline',
   leave: 'Leave',
   hand_over: 'I am in it, leave',
@@ -113,6 +117,10 @@ function Details({ slug, id }: { slug: string; id: string }) {
               Way in:{' '}
               {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
             </p>
+            {shown.meeting.last_call ? (
+              <p className="small">It may take the last call your phone account holds.</p>
+            ) : null}
+            <MeetingRecords slug={slug} meeting={shown.meeting} />
             <MeetingCapture slug={slug} id={id} />
             <MeetingChat slug={slug} id={id} />
             <MeetingFollowUp slug={slug} id={id} />
@@ -149,7 +157,9 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
   const reason = reasonText(meeting.state, meeting.reason);
   const fix = fixText(meeting.reason, slug);
   const missedButOn = stillRunning(meeting, now);
-  const acts = missedButOn ? (['join_by_hand'] as const) : (ACTS[meeting.state] ?? []);
+  const acts = missedButOn
+    ? (['join_by_hand'] as const)
+    : [...(ACTS[meeting.state] ?? []), ...(meeting.can_take_last_call ? (['last_call'] as const) : [])];
   return (
     <li className="meeting" data-meeting={meeting.id} data-state={meeting.state} aria-labelledby={title}>
       <p className="meeting-h" id={title}>
@@ -169,6 +179,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
         </p>
       ) : null}
       {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
+      {meeting.goes_in ? <MeetingWayIn goesIn={meeting.goes_in} /> : null}
       {meeting.missing !== undefined && meeting.missing.length > 0 ? (
         <div className="small" data-missing>
           <p>The receptionist is not ready for it:</p>
@@ -186,10 +197,14 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
       ) : null}
       {meeting.reason === 'imported' ? (
         <p className="small muted">You made it for a chat you imported; Cardea was not in it.</p>
+      ) : meeting.reason === 'started_here' ? (
+        <p className="small muted">You started it on this computer; nobody joined the call for you.</p>
+      ) : meeting.from_panel ? (
+        <p className="small muted">It was sent in from a Google Meet panel.</p>
       ) : meeting.origin === 'operator' ? (
         <p className="small muted">You had it joined by hand.</p>
       ) : null}
-      <MeetingText untrusted={untrusted} at={`meetings[${index}]`} />
+      <MeetingText untrusted={untrusted} at={`meetings[${index}]`} own={meeting.reason === 'started_here'} />
       {meeting.state === 'held' ? <p className="small">{timeLeft(meeting.starts_at, now)}.</p> : null}
       {missedButOn ? (
         <p className="small">It is still going on. Its link was deleted when it was missed, so paste it to join.</p>
@@ -207,6 +222,9 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           </Link>
         </p>
       )}
+      {COVERABLE.includes(meeting.state) ? (
+        <MeetingStance slug={slug} of={{ id: meeting.id }} label="In this meeting" />
+      ) : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCover slug={slug} id={meeting.id} /> : null}
       {COVERABLE.includes(meeting.state) ? <MeetingCompanion slug={slug} id={meeting.id} /> : null}
       <div className="meeting-actions">

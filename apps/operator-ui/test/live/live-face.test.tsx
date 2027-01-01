@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { faceModelBytes } from '../../../receptionist/test/support/face-model.ts';
 import { ServicesProvider } from '../../src/app/services';
 import { CharacterPanel } from '../../src/live/CharacterPanel';
-import { listeningNod, mouthFor, pretendVoice } from '../../src/live/face-motion';
+import { mouthFor, pretendVoice } from '../../src/live/face-motion';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { fakeServices, renderApp } from '../support/render';
 
@@ -48,14 +48,7 @@ function services() {
   return { asked, services: fakeServices({ client }) };
 }
 
-describe('the face’s own small movements', () => {
-  it('nods only while listening, now and then', () => {
-    const nods = Array.from({ length: 1000 }, (_, i) => listeningNod('listening', i * 10));
-    expect(Math.min(...nods)).toBeLessThan(-2);
-    expect(nods.filter((nod) => nod !== 0).length).toBeLessThan(200);
-    expect(listeningNod('speaking', 200)).toBe(0);
-  });
-
+describe('a voice for a page that cannot hear', () => {
   it('makes a voice of several vowels with pauses in it', () => {
     const frames = Array.from({ length: 400 }, (_, i) => pretendVoice(i * 33));
     for (const vowel of ['aa', 'ih', 'ou', 'ee', 'oh'] as const) {

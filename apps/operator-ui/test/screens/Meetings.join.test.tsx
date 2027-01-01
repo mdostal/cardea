@@ -40,7 +40,10 @@ describe('J3.114 the join form', () => {
     expect(byLink).toContain('by a Zoom link');
     expect(byLink).not.toContain(MARKER);
     await waitFor(() => expect(rowsOf('Now')).toEqual(['m-hand']));
-    expect(actions(server)).toEqual([{ name: 'meetings.join', input: { slug: SLUG, way_in: LINK, confirm: byLink } }]);
+    // "I will be there myself" is chosen until it is taken away (PANT-4525).
+    expect(actions(server)).toEqual([
+      { name: 'meetings.join', input: { slug: SLUG, way_in: LINK, operator_there: 'yes', confirm: byLink } },
+    ]);
     expectNothingKept(location.history);
 
     // By number and digits.
@@ -78,6 +81,29 @@ describe('J3.114 the join form', () => {
     await join(LINK, 'Cancel');
     expect(actions(server)).toEqual([]);
     expect(field().value).toBe(LINK);
+  });
+
+  it('only take notes (PANT-4249): chosen for one meeting, said before it goes, and off again after', async () => {
+    const server = meetingsServer();
+    await renderMeetings(server);
+    const only = () => within(form()).getByRole<HTMLInputElement>('checkbox', { name: 'Only take notes' });
+    expect(only().checked).toBe(false);
+    // The label is the whole line that is pressed: it has the page's height for a finger.
+    expect(only().closest('label')?.classList.contains('row')).toBe(true);
+    await userEvent.click(within(form()).getByText('Only take notes'));
+    expect(only().checked).toBe(true);
+    await userEvent.type(field(), LINK);
+    await userEvent.click(within(form()).getByRole('button', { name: 'Join' }));
+    const sheet = await screen.findByRole('alertdialog', { name: 'Join this meeting now?' });
+    expect(sheet.textContent).toContain('stays quiet until the others have left');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Join' }));
+    await waitFor(() => expect(actions(server)).toHaveLength(1));
+    expect(actions(server)[0]?.input).toMatchObject({ slug: SLUG, way_in: LINK, notes: true });
+    await waitFor(() => expect(only().checked).toBe(false));
+
+    await join(WAY_BY_NUMBER);
+    await waitFor(() => expect(actions(server)).toHaveLength(2));
+    expect(actions(server)[1]?.input).not.toHaveProperty('notes');
   });
 
   it('a missed meeting that still goes on leads to the form', async () => {

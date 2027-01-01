@@ -8,7 +8,7 @@
 // takes no arguments, because code searches with the caller's own latest words. A declaration is
 // plain JSON schema, so a runtime hands it to its model as it is.
 import { z } from 'zod';
-import { DECISION_CAPS } from '../loop/actions.js';
+import { DECISION_CAPS, URGENT_MEANS } from '../loop/actions.js';
 
 /** The names a speech-to-speech model may call. A closed list: anything else ends the conversation. */
 export const REALTIME_FUNCTION_NAMES = Object.freeze([
@@ -53,7 +53,10 @@ export const REALTIME_FUNCTIONS: readonly RealtimeFunctionDeclaration[] = deepFr
     name: 'forward',
     description: 'Put the caller through to one of the configured forward targets, by its id. Never a phone number.',
     parameters: params(
-      { targetId: { type: 'string', description: 'A configured forward target id.', pattern: '^[a-z0-9-]{1,32}$' } },
+      {
+        targetId: { type: 'string', description: 'A configured forward target id.', pattern: '^[a-z0-9-]{1,32}$' },
+        urgent: { type: 'boolean', description: URGENT_MEANS },
+      },
       ['targetId'],
     ),
   },
@@ -116,8 +119,9 @@ export const REALTIME_FUNCTIONS: readonly RealtimeFunctionDeclaration[] = deepFr
   },
 ]);
 
-/** The strict argument schema of each function. `forward` is checked against the targets separately. */
+/** The strict argument schema of each function. The target of a `forward` is checked against the configured ones. */
 export const REALTIME_ARGUMENTS = Object.freeze({
+  forward: z.strictObject({ targetId: z.string().regex(/^[a-z0-9-]{1,32}$/), urgent: z.boolean().optional() }),
   select: z.strictObject({ optionId: z.string().regex(/^[a-z0-9-]{1,32}$/) }),
   booking_reschedule: z.strictObject({ optionId: z.string().regex(/^[a-z0-9-]{1,32}$/) }),
   send_link: z.strictObject({}),

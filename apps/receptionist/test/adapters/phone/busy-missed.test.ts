@@ -1,10 +1,11 @@
 // PANT-3654: a new call answered busy never reaches a conversation, so the channel hands it to `missed` to be
-// kept as a missed call: the call id and the caller's contact id, never the number. A call already under way
+// kept as a missed call: the call id, the caller's contact id and the two numbers. A call already under way
 // that gets a busy answer again is no new missed call. Fictional numbers only.
 import { createHmac, randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { plivoChannel, settingsSchema } from '../../../src/adapters/channel/phone-plivo/adapter.js';
 import { createCarrierSpeechRuntime } from '../../../src/adapters/voice-runtime/carrier-speech/runtime.js';
+import type { PhoneEnds } from '../../../src/contracts/caller-number.js';
 import type { ConversationHost } from '../../../src/contracts/index.js';
 import { eventually, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
 import { CARRIER_TOKEN } from '../../support/fake-providers.js';
@@ -15,10 +16,10 @@ import { phoneRig } from './helpers.js';
 const OWN = '+14155550103';
 const CALLER = '+14155550123';
 
-type Missed = { callId: string; contactId: string };
+type Missed = { callId: string; contactId: string; ends?: PhoneEnds };
 
 describe('a busy answer is a missed call (PANT-3654)', () => {
-  it('Twilio: the call over the cap is handed on as missed, by ids only', async () => {
+  it('Twilio: the call over the cap is handed on as missed, with the numbers to store', async () => {
     const missed: Missed[] = [];
     const { carrier, stop } = phoneRig({
       host: createStubHost({ replies: [] }),
@@ -28,15 +29,20 @@ describe('a busy answer is a missed call (PANT-3654)', () => {
       },
     });
     expect((await carrier.call()).busy).toBe(false);
-    const refused = await carrier.call();
+    const refused = await carrier.call({ from: CALLER, to: OWN });
     expect(refused.busy).toBe(true);
     await eventually(() => missed.length === 1);
-    expect(missed).toEqual([{ callId: refused.callSid, contactId: expect.stringMatching(/^ct_/) }]);
-    expect(JSON.stringify(missed)).not.toContain('555');
+    expect(missed).toEqual([
+      {
+        callId: refused.callSid,
+        contactId: expect.stringMatching(/^ct_/),
+        ends: { from: CALLER, to: OWN },
+      },
+    ]);
     await stop();
   });
 
-  it('Plivo: a call refused busy is handed on as missed, by ids only', async () => {
+  it('Plivo: a call refused busy is handed on as missed, with the numbers to store', async () => {
     const { clock, timers } = fakeClock();
     const missed: Missed[] = [];
     const channel = plivoChannel(
@@ -51,7 +57,7 @@ describe('a busy answer is a missed call (PANT-3654)', () => {
         forwardTargets: { resolve: async () => undefined },
         openingLine: async () => 'Welcome to our studio.',
         // A Plivo line cannot say the recording notice yet: a recorded call is refused busy.
-        recordingAnnouncement: async () => 'This call is recorded.',
+        recordingAnnouncement: async () => ({ announcement: 'This call is recorded.' }),
         resolveLine: async () => undefined,
         missed: async (call: Missed) => {
           missed.push(call);
@@ -79,7 +85,6 @@ describe('a busy answer is a missed call (PANT-3654)', () => {
     });
     expect(String(response?.body)).toContain('reason="busy"');
     await eventually(() => missed.length === 1);
-    expect(missed).toEqual([{ callId: id, contactId: expect.stringMatching(/^ct_/) }]);
-    expect(JSON.stringify(missed)).not.toContain('555');
+    expect(missed).toEqual([{ callId: id, contactId: expect.stringMatching(/^ct_/), ends: { from: CALLER, to: OWN } }]);
   });
 });

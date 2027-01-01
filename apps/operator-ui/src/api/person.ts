@@ -2,8 +2,10 @@
 // install's model its key, give a receptionist's other keys (PANT-3412), and link the install's Flayr account (s20-flayr-link). The routes take the browser
 // session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
 // request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
+
 import { OperationError } from './client';
 import type { Untrusted } from './operations';
+import { address } from './place';
 import type { Session } from './session';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
@@ -14,6 +16,8 @@ export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
 export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
+/** Approves the code a Google Meet side panel shows (PANT-4315). */
+export const PANEL_ROUTE = '/api/v1/ui/panel';
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
 export const INSTALLS_ROUTE = '/api/v1/ui/installs';
 
@@ -55,7 +59,16 @@ export interface GoogleState {
   problem: string | null;
   /** The quick way instead: Cal.com. */
   quick: string;
-  receptionists: { slug: string; reading: boolean; booking: boolean }[];
+  /** Google Meet's own transcripts, each a right of its own (PANT-4313): reading them, and having Google write them. */
+  transcripts: { read: boolean; auto: boolean; steps: { text: string; url?: string }[] };
+  receptionists: {
+    slug: string;
+    reading: boolean;
+    booking: boolean;
+    /** It reads those transcripts, and its order for Google Meet asks for them. */
+    transcripts: boolean;
+    transcripts_in_order: boolean;
+  }[];
   /** The account name came from Google. */
   untrusted: { account: string | null };
 }
@@ -224,6 +237,8 @@ export interface WaitingChange {
   terminal_only: boolean;
   /** Why it can no longer be approved, in Cardea's words; it can only be removed. */
   outdated?: string;
+  /** Cannot be approved through the shared page of several companies (s51); says where it is done. */
+  not_here?: string;
   /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
   keys?: KeyField[];
   /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
@@ -265,6 +280,8 @@ export interface GoogleConsent {
   ready: boolean;
   /** What to register in Google Cloud first, in plain words; null when ready. */
   register: string | null;
+  /** Google cannot come back to the page of several companies; `register` says where it works (s51). */
+  not_here?: boolean;
   /** The terminal command that approves it instead. */
   terminal: string;
   /** What the person allows at Google, in plain words. */
@@ -363,6 +380,8 @@ export interface PersonClient {
   ): Promise<string[]>;
   /** A one-time code for another device, with the page it opens. */
   addDevice(): Promise<NewDevice>;
+  /** Gives the browser whose Google Meet panel shows this code a pass for one receptionist's panel. */
+  approvePanel(receptionist: string, code: string): Promise<void>;
   /** The other Cardeas of this computer, for the company menu. */
   installs(): Promise<Installs>;
   /** Makes a new, empty Cardea for another organisation on this computer. */
@@ -409,6 +428,9 @@ export interface PersonClient {
   connectGoogle(receptionists: readonly string[], registered?: boolean): Promise<GoogleConnected>;
   /** Gives the grant up at Google and takes Google away from every receptionist. */
   removeGoogle(): Promise<{ removed: string[] }>;
+  /** Asks Google for the right to read Google Meet's transcripts, or to have it write them by itself. */
+  askMeetRight(right: { read: readonly string[] } | 'auto', registered?: boolean): Promise<{ consent_url: string }>;
+  removeMeetTranscripts(): Promise<{ removed: string[] }>;
   phoneLine(receptionist: string): Promise<PhoneLine>;
   /** The operator's own phone: as it stands, or after one change or call. */
   operatorPhone(ask?: OperatorPhoneAsk): Promise<OperatorPhone>;
@@ -453,7 +475,7 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
     const token = options.session.token();
     let response: Response;
     try {
-      response = await doFetch(route, {
+      response = await doFetch(address(route), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${token ?? ''}`,
@@ -474,9 +496,13 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       | (T & { error?: { code?: string; message?: string } })
       | undefined;
     if (!response.ok || answer === undefined) {
+      const code = answer?.error?.code ?? (response.status === 413 ? 'too_large' : 'bad_response');
       throw new OperationError(
-        answer?.error?.code ?? 'bad_response',
-        answer?.error?.message || 'That did not work. Try again.',
+        code,
+        answer?.error?.message ||
+          (code === 'too_large'
+            ? 'The company did not take all of this. It may be too large.'
+            : 'That did not work. Try again.'),
         response.status,
       );
     }
@@ -485,13 +511,13 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
 
   return {
     addDevice: () => post<NewDevice>(DEVICE_ROUTE, {}),
+    approvePanel: async (receptionist, code) => void (await post(PANEL_ROUTE, { receptionist, code })),
     installs: () => post<Installs>(INSTALLS_ROUTE, {}),
     addOrganisation: async (name) => {
       const answer = await post<{ shown: false } | { shown: true; added: NewOrganisation }>(INSTALLS_ROUTE, {
         add: name,
       });
-      if (!answer.shown)
-        throw new OperationError('elsewhere', 'Add an organisation on the computer Cardea runs on.', 200);
+      if (!answer.shown) throw new OperationError('elsewhere', 'Add a company on the computer Cardea runs on.', 200);
       return answer.added;
     },
     checkInstalls: async () => {
@@ -553,6 +579,12 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
         ...(registered === true ? { registered: true } : {}),
       }),
     removeGoogle: () => post<{ removed: string[] }>(GOOGLE_ROUTE, { remove: true }),
+    askMeetRight: (right, registered) =>
+      post<{ consent_url: string }>(GOOGLE_ROUTE, {
+        ...(right === 'auto' ? { transcripts_auto: true } : { transcripts: [...right.read] }),
+        ...(registered === true ? { registered: true } : {}),
+      }),
+    removeMeetTranscripts: () => post<{ removed: string[] }>(GOOGLE_ROUTE, { transcripts_remove: true }),
     phoneLine: (receptionist) => post<PhoneLine>(PHONE_ROUTE, { receptionist }),
     connectPhone: (receptionist, company, keys) => post<PhoneLine>(PHONE_ROUTE, { receptionist, company, keys }),
     phoneNumbers: (receptionist, look) => post<PhoneNumbers>(PHONE_ROUTE, { receptionist, look }),

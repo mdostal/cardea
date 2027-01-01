@@ -21,6 +21,7 @@ import {
   meetingsCaptureStartOperation,
   meetingsCaptureStatusOperation,
   meetingsCaptureStopOperation,
+  meetingsStartOperation,
 } from '../../../receptionist/src/operations/ops/meetings-capture.ts';
 import {
   meetingsChatImportOperation,
@@ -45,10 +46,22 @@ import {
   meetingsFallbackReportOperation,
   meetingsFallbackStatusOperation,
 } from '../../../receptionist/src/operations/ops/meetings-fallback.ts';
+import {
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
+} from '../../../receptionist/src/operations/ops/meetings-stance.ts';
 import { meetingsSyncOperation } from '../../../receptionist/src/operations/ops/meetings-sync.ts';
+import {
+  meetingsYoursCalendarsOperation,
+  meetingsYoursChooseOperation,
+  meetingsYoursListOperation,
+  meetingsYoursNotesOperation,
+  meetingsYoursSendOperation,
+  meetingsYoursUnsendOperation,
+} from '../../../receptionist/src/operations/ops/meetings-yours.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
-import type { MeetingRow, Untrusted } from '../../src/api/operations';
+import type { CalendarsProblem, MeetingRow, StanceView, Untrusted, YourMeetingRow } from '../../src/api/operations';
 import { createMemorySession } from '../../src/api/session';
 import type { Ran } from './takeover';
 
@@ -63,9 +76,16 @@ export const MEETING_OPERATIONS = {
   meetingsLeaveOperation,
   meetingsOpenOperation,
   meetingsSyncOperation,
+  meetingsYoursCalendarsOperation,
+  meetingsYoursListOperation,
+  meetingsYoursSendOperation,
+  meetingsYoursUnsendOperation,
+  meetingsYoursChooseOperation,
+  meetingsYoursNotesOperation,
   meetingsChatImportOperation,
   meetingsChatListOperation,
   followUpShow,
+  meetingsStartOperation,
   meetingsCaptureStartOperation,
   meetingsCaptureStopOperation,
   meetingsCaptureStatusOperation,
@@ -75,6 +95,8 @@ export const MEETING_OPERATIONS = {
   meetingsCoverOperation,
   meetingsCoverReplyOperation,
   meetingsCoverStatusOperation,
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
   meetingsCompanionOperation,
   meetingsCompanionStatusOperation,
   meetingsCompanionReplyOperation,
@@ -147,6 +169,27 @@ export interface FakeFollowUp {
   draft?: string;
 }
 
+/** The operator's own calendars as the fake listener keeps them (PANT-3758). */
+export interface FakeYours {
+  calendars: { id: string; name: string | null; shown: boolean; busy: boolean; notes?: true; own?: true }[];
+  /** On a shown calendar in the next week; `planned` is the id in `meetings` once somebody was sent. */
+  coming: {
+    id: string;
+    inMinutes: number;
+    title: string;
+    calendar: string;
+    planned?: string;
+    zoom?: true;
+    notes?: YourMeetingRow['notes'];
+  }[];
+  problem: CalendarsProblem | null;
+  unread: number;
+  /** `meetings.max_joins_per_day`. */
+  perDay: number;
+  /** Set: one more calendar to take notes for waits for a person. */
+  waits?: true;
+}
+
 export type Says = Record<string, { title?: string; organiser?: string }>;
 
 export interface MeetingsServer {
@@ -159,6 +202,8 @@ export interface MeetingsServer {
   sent: Ran[];
   /** The next call of `name` is refused with this sentence. */
   refuse(name: string, message: string): void;
+  /** The meetings that were given the last call of the phone account. */
+  lastCall: string[];
   /** While true nothing answers. */
   offline: boolean;
   /** While true the list answers with an error. */
@@ -175,10 +220,16 @@ export interface MeetingsServer {
   fallbacks: Record<string, FakeFallback>;
   /** The role's `meetings.cover` settings (s19). */
   cover: { mode: 'notes' | 'cover'; after_minutes: number; operator_names: string[] };
+  /** How it is in each meeting or calendar that has a choice of its own (PANT-4301); the receptionist decides. */
+  stances: Record<string, StanceView>;
   /** Each meeting's own cover, by meeting id. */
   covers: Record<string, MeetingCoverOverride>;
   /** Each meeting's own companion switch (s18-sit-in), by meeting id; off by default. */
   companions: Record<string, 'on' | 'off'>;
+  /** The name of the assistant that answers as the receptionist, once one is there. */
+  assistant: string | null;
+  /** The operator's own calendars; none chosen and none listed by default. */
+  yours: FakeYours;
 }
 
 const json = (status: number, body: unknown) =>
@@ -217,10 +268,17 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       }
       case 'meetings.show': {
         const history = [{ state: row?.state, reason: row?.reason ?? null, at: minutes(-60) }];
-        const shown = { ...row, link: 'Zoom link', number: null, history };
+        const shown = {
+          ...row,
+          link: 'Zoom link',
+          number: null,
+          last_call: server.lastCall.includes(String(input.id)),
+          history,
+        };
         return { data: { meeting: shown }, untrusted: textOf(String(input.id), 'meeting') };
       }
       case 'meetings.approve':
+        if (input.last_call === true) server.lastCall.push(String(input.id));
         return moved(input.id, 'scheduled');
       case 'meetings.decline':
         return moved(input.id, 'declined');
@@ -324,6 +382,16 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         });
         return { data: { built_at: all.length ? minutes(-30) : null, people }, untrusted };
       }
+      case 'meetings.start': {
+        const row = meeting('m-here', 0, {
+          origin: 'operator',
+          state: 'ended',
+          reason: 'started_here',
+          way_in: 'none',
+        });
+        server.meetings = [...server.meetings, { ...row, platform: 'unknown' }];
+        return { data: { id: 'm-here', starts_at: row.starts_at }, untrusted: {} };
+      }
       case 'meetings.capture.start': {
         const tracks = input.tracks === 'mic' ? 'mic' : 'room_and_mic';
         const was = server.captures[String(input.id)];
@@ -341,7 +409,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           notice,
           notice_at: notice === null ? null : minutes(0),
           transcribing: true,
-          audio_kept: false,
+          audio_kept: input.sound === true,
         };
         return { data, untrusted: {} };
       }
@@ -386,6 +454,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
           samples: null,
           transcribing: null,
           audio_kept: false,
+          keeps_sound: server.settings.some((one) => one.setting === 'meetings.record_audio' && one.value === true),
           segments: heard.length,
           notice_line: NOTICE_LINE,
           recent,
@@ -410,6 +479,25 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         if (held !== undefined && held.answer === null) held.answer = 'dismissed';
         return { data: fallbackOf(String(input.id), false), untrusted: {} };
       }
+      case 'meetings.transcript.status':
+      case 'meetings.transcript.fetch':
+        return {
+          data: {
+            receptionist: 'studio',
+            meeting: input.id,
+            state: 'none',
+            says: 'Nothing was set up for it.',
+            stays: null,
+            tries: 0,
+            next_at: null,
+            until: null,
+            lines: null,
+            call_id: null,
+            can_ask: false,
+            can_switch: false,
+          },
+          untrusted: {},
+        };
       case 'meetings.fallback.status':
         return { data: fallbackOf(String(input.id), false), untrusted: {} };
       case 'meetings.cover': {
@@ -421,6 +509,25 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         }
         server.covers[at] = next;
         return { data: { cover: { id: at, ...effectiveCover(server.cover, next) }, changed: true }, untrusted: {} };
+      }
+      case 'meetings.stance':
+      case 'meetings.stance.status': {
+        const at = String(input.id ?? input.calendar ?? '');
+        const usual: StanceView = {
+          stance: 'auto',
+          stance_from: 'receptionist',
+          answer_to_name: true,
+          answer_to_name_from: 'receptionist',
+        };
+        const now = { ...(server.stances[at] ?? usual) };
+        const from = input.id === undefined ? 'calendar' : 'meeting';
+        if (input.stance === 'unset') Object.assign(now, usual);
+        else if (input.stance !== undefined) Object.assign(now, { stance: input.stance, stance_from: from });
+        if (input.answer_to_name !== undefined)
+          Object.assign(now, { answer_to_name: input.answer_to_name === 'on', answer_to_name_from: from });
+        const changed = name === 'meetings.stance';
+        if (changed) server.stances[at] = now;
+        return { data: { meeting: now, ...(changed ? { changed } : {}) }, untrusted: {} };
       }
       case 'meetings.cover.status': {
         const at = String(input.id);
@@ -450,6 +557,83 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         const data = { id: String(input.id), phase, starts_at: minutes(0), waits_left: 3 };
         return { data: input.answer === 'wait_5' ? { ...data, phase: 'waiting' } : data, untrusted: {} };
       }
+      case 'meetings.yours.calendars': {
+        const { calendars, problem } = server.yours;
+        const untrusted: Untrusted = {};
+        calendars.forEach((one, i) => {
+          if (one.name !== null) untrusted[`calendars[${i}].name`] = outside(one.name);
+        });
+        const rows = calendars.map(({ name: _name, notes, own, ...one }) => ({
+          ...one,
+          notes: notes === true,
+          can_note: own === true,
+        }));
+        const joins_per_day = server.yours.perDay;
+        return { data: { receptionist: input.slug, problem, calendars: rows, joins_per_day }, untrusted };
+      }
+      case 'meetings.yours.list': {
+        const { calendars, coming, problem, unread } = server.yours;
+        const chosen = calendars.filter((one) => one.shown || one.notes).length;
+        const notes_calendars = calendars.filter((one) => one.notes).length;
+        const rows = chosen === 0 || problem !== null ? [] : coming;
+        const untrusted: Untrusted = {};
+        rows.forEach((one, i) => {
+          if (one.title !== '') untrusted[`meetings[${i}].title`] = outside(one.title);
+          untrusted[`meetings[${i}].calendar`] = outside(one.calendar);
+        });
+        const list = rows.map(({ id, inMinutes, planned, zoom, notes = null }) => {
+          const known = server.meetings.find((one) => one.id === planned);
+          return {
+            id,
+            starts_at: minutes(inMinutes),
+            ends_at: minutes(inMinutes + 30),
+            platform: zoom ? 'zoom' : 'google_meet',
+            blocked: zoom ? 'The assistant cannot go into Zoom yet.' : null,
+            planned: known === undefined ? null : { id: known.id, state: known.state },
+            notes,
+          };
+        });
+        const data = { receptionist: input.slug, chosen, notes_calendars, unread, problem, meetings: list };
+        return { data, untrusted };
+      }
+      case 'meetings.yours.send': {
+        const wanted = server.yours.coming.find(({ id }) => id === input.id);
+        if (wanted && input.instead === true) {
+          for (const one of server.yours.coming) {
+            if (one.notes !== 'goes') continue;
+            one.notes = 'busy';
+            if (one.planned) moved(one.planned, 'skipped');
+          }
+          wanted.notes = 'goes';
+        }
+        const planned = wanted?.planned ?? `m-sent-${server.meetings.length + 1}`;
+        if (wanted?.planned === undefined) {
+          server.meetings = [...server.meetings, meeting(planned, wanted?.inMinutes ?? 0)];
+          if (wanted) wanted.planned = planned;
+        }
+        return moved(planned, 'scheduled');
+      }
+      case 'meetings.yours.unsend':
+        return moved(input.id, 'cancelled');
+      case 'meetings.yours.choose': {
+        const show = input.show as string[];
+        const busy = input.busy as string[] | undefined;
+        server.yours.calendars = server.yours.calendars.map((one) => ({
+          ...one,
+          shown: show.includes(one.id),
+          busy: busy === undefined ? one.busy : busy.includes(one.id),
+        }));
+        return { data: { receptionist: input.slug, changed: true, shown: show.length }, untrusted: {} };
+      }
+      case 'meetings.yours.notes': {
+        const on = input.calendars as string[];
+        server.yours.calendars = server.yours.calendars.map(({ notes: _was, ...one }) => ({
+          ...one,
+          ...(on.includes(one.id) ? { notes: true as const } : {}),
+        }));
+        if (typeof input.per_day === 'number') server.yours.perDay = input.per_day;
+        return { data: { receptionist: input.slug, changed: true, calendars: on.length }, untrusted: {} };
+      }
       case 'meetings.open':
         return row?.way_in === 'dial_in'
           ? { data: { id: input.id }, untrusted: { number: outside(NUMBER), digits: outside(DIGITS) } }
@@ -466,6 +650,7 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     says,
     ran: [],
     sent: [],
+    lastCall: [],
     offline: false,
     broken: false,
     settings: [{ setting: 'meetings.max_minutes', value: 60 }],
@@ -474,8 +659,11 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
     captures: {},
     fallbacks: {},
     cover: { mode: 'notes', after_minutes: 5, operator_names: [] },
+    stances: {},
     covers: {},
     companions: {},
+    assistant: null,
+    yours: { calendars: [], coming: [], problem: null, unread: 0, perDay: 8 },
     refuse: (name, message) => refusals.set(name, message),
     fetch: (async (url: string, init: RequestInit) => {
       if (server.offline) throw new TypeError('fetch failed');
@@ -492,6 +680,10 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         });
       }
       if (name === 'calls.list') return json(200, { data: { calls: [] }, untrusted: {} });
+      if (name === 'assistants.list' && server.assistant !== null) {
+        const assistants = [{ id: 'one', roles: [{ role: input.slug ?? 'front-desk', default: true }] }];
+        return json(200, { data: { assistants }, untrusted: { 'assistants[0].name': outside(server.assistant) } });
+      }
       const op = byName.get(name);
       if (op === undefined) return json(404, { error: { code: 'unsupported_surface', message: 'no such operation' } });
       if (server.broken) return json(500, { error: { code: 'internal_error', message: 'internal error' } });
@@ -515,6 +707,16 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
         return json(400, { error: { code: 'invalid_input', message: refusal } });
       }
       server.ran.push({ name, input });
+      if (name === 'meetings.yours.notes' && server.yours.waits) {
+        const pending_approval = {
+          id: 'appr-1',
+          operation: name,
+          summary: 'Take notes in your meetings.',
+          state: 'pending',
+          expires_at: minutes(60),
+        };
+        return json(202, { data: { pending_approval }, untrusted: {} });
+      }
       return json(200, answer(name, input));
     }) as typeof fetch,
   };
@@ -536,8 +738,12 @@ export const actions = (server: MeetingsServer): Ran[] =>
         'meetings.followup.show',
         'meetings.capture.status',
         'meetings.fallback.status',
+        'meetings.transcript.status',
         'meetings.cover.status',
+        'meetings.stance.status',
         'meetings.companion.status',
+        'meetings.yours.list',
+        'meetings.yours.calendars',
       ].includes(name),
   );
 

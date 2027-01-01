@@ -4,6 +4,7 @@
 // what code answers itself (a question about recording), and what is not said again (a question it
 // asked in its last two turns, a request for a name it already has, a goodbye when it is not leaving).
 // English, like the other fixed phrases. What is said is outside text: it is only ever compared here.
+import { detectStopRequest } from '../../recording/stop-detector.js';
 import { isDirectQuestion, namesReceptionist } from './addressed.js';
 import { clauses, plain } from './text.js';
 
@@ -135,18 +136,54 @@ const STOP_OR_NOT =
 const RECORD_QUESTION =
   /^(?:(?:and|so|but|ok|okay|well|sorry|then|hey) )*(?:are|is|will|would|can|could|do|does|did|have|has|were|was)\b.*\b(?:you|this|meeting|call|us|our|conversation|being)\b/;
 
+/** The finished recording changing hands: "did you send me the recording?", "can we get a copy of the recording?". */
+const THE_RECORDING = String.raw`\b(?:(?:the|that|this|your|our|a|any) (?:\w+ )?recording|recordings|(?:what|everything|whatever) (?:\w+ ){0,2}record(?:ed)?)\b`;
+const RECORDING_HANDED_OVER = new RegExp(
+  String.raw`\b(?:send|sending|sent|share|sharing|shared|email|emailed|mail|mailed|forward|forwarded|get|getting|got|receive|received|give|gave|download|copy|link|(?:i|we) have|see|watch|hear|listen to)\b.*${THE_RECORDING}|${THE_RECORDING}.*\b(?:sent|send|shared|share|emailed|email|mailed|forwarded|available|ready|link|copy)\b`,
+);
+const RECORDED_WHAT =
+  '(?:i|you|we|they|this|that|it|everything|everyone|somebody|someone|anybody|anyone|the (?:call|meeting|conversation|audio|sound|video)|(?:this|our|my) (?!(?:last|previous|earlier)\\b)\\w+)';
+const RECORDS =
+  '(?: (?:all|already|also|still|now|currently|actually|really|even|going to|be|being|get|getting))* (?:record|recorded|recording|taped|taping)\\b(?! (?:be|being|going|sent|shared|uploaded|available|ready|out))';
+/** Whether it records, asked in so many words. It wins over anything else said beside it. */
+const RECORDS_NOW = new RegExp(
+  `\\b(?:are|is|am|were|was|will|do|does) ${RECORDED_WHAT}${RECORDS}|\\brecording (?:is |already )*(?:running|on|active|going)\\b`,
+);
+/** The same told and then asked: "this is being recorded, right?", "you're recording this, aren't you?". */
+const RECORDS_TOLD = new RegExp(
+  `\\b(?:youre|were|theyre|its|thats|${RECORDED_WHAT} (?:is|are|am|will|gets?|was|were))${RECORDS}(?! (?:in (?:our|my|your)|(?:a|an|the|our|my|your|some) (?!(?:call|meeting|conversation|session|audio|sound|video)\\b)\\w+)\\b)`,
+);
+const TAG =
+  /^(?:(?:so|or|and) )?(?:right|correct|yes|yeah|no|not|or not|ok|okay|huh|true|(?:is|isnt|are|arent|am|will|wont|does|doesnt|do|dont) (?:it|you|we|they|i|this|that)(?: not)?|(?:is|isnt) (?:that|this|it) (?:right|correct|so|true)|am i right)$/;
+
+/** "I think the recording is on": told, not asked. */
+const TELLS = /^(?:\w+ )?(?:i|we) (?:think|see|know|believe|guess|noticed|heard)\b/;
+/** Another meeting, or where the finished recording is: not whether this one is recorded. */
+const OTHER_RECORDING =
+  /^(?:(?:and|so|but|ok|okay) )*where\b|\b(?:last|previous|earlier|yesterdays?) (?:\w+ )?(?:meeting|call|one|time|conversation)\b|\b(?:upload|uploaded|saved|stored|delete|deleted)\b|\b(?:did|have|has)\b.*\b(?:save|store)\b/;
+
 /**
- * True when somebody asks the receptionist to record, or whether it records. Code answers it from the
+ * True when somebody asks the receptionist to record, or whether it records. Asking for the finished
+ * recording is another question: a fixed "yes, it is being recorded" would say that it was sent. Code answers it from the
  * setting. The asking part must be about recording: "I think the recording has started, can you hear me?"
  * is not.
  */
 export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
-  if (!RECORD.test(said) || STOP_OR_NOT.test(said)) return false;
-  const parts = clauses(text).filter((part) => RECORD.test(part));
+  if (!RECORD.test(said) || STOP_OR_NOT.test(said) || detectStopRequest(text)) return false;
+  const all = clauses(text);
+  const asking = /[?？]/.test(text);
+  const asked = all.some(
+    (part, i) =>
+      (RECORDS_NOW.test(part) && (asking || RECORD_QUESTION.test(part)) && !TELLS.test(part)) ||
+      (asking && RECORDS_TOLD.test(part) && TAG.test(all[i + 1] ?? '')),
+  );
+  if (asked) return true;
+  const about = all.filter((part) => RECORD.test(part) && !OTHER_RECORDING.test(part));
+  const parts = about.filter((part) => !RECORDING_HANDED_OVER.test(part));
   if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
   // "Recording?" alone, or a last part about recording that ends with a question mark.
-  return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
+  return /[?？]\s*$/.test(text.trim()) && parts.includes(all.at(-1) ?? '');
 }
 
 /** The sentences of a reply, each with its own punctuation. */
@@ -315,4 +352,46 @@ export function saysGoodbye(text: string): boolean {
   const parts = clauses(text);
   if (parts.length === 0 || !parts.some((part) => FAREWELL_WORD.test(part))) return false;
   return parts.every((part) => GOODBYE_PART.test(part));
+}
+
+const CONTACT_WANTED =
+  /\b(?:(?:phone|callback|contact|mobile|cell|best) (?:phone )?number|number (?:to|for|where)|(?:e ?mail|email) address|contact details|(?:reach|call|contact) you)\b/;
+const TAKES_MESSAGE = String.raw`(?:leave|take|pass|relay|write|give)(?: (?:down|on|along|him|her|them))?(?: (?:a|any|your|the|this|that|some))?(?: (?:short|quick|specific|\w+ing))? messages?\b`;
+const PASSES_ON = String.raw`(?:pass|relay)(?: (?!you\b)\w+){0,3} (?:along|on)\b|note(?: (?:that|this|it|anything|something|any \w+))?(?: down)?(?: for \w+)?$`;
+const MESSAGE_OFFER = new RegExp(
+  String.raw`\b(?:youd?(?: (?:would|also|still|just|may|might))* (?:like|want|care|wish) (?:me )?to|(?:shall|should|can|could|may) i|i (?:can|could|should|may)|me to) (?:${TAKES_MESSAGE}|${PASSES_ON})|\bmessages?\b.* (?:i can|i could|me to|like to|want to) (?:pass|take|leave|relay)\b`,
+);
+
+const offersMessage = (sentence: string): boolean => isQuestion(sentence) && MESSAGE_OFFER.test(plain(sentence));
+
+/** True when a line the receptionist said asked how to reach somebody, or offered to take a message. */
+export const askedForContact = (line: string): boolean =>
+  sentencesOf(line).some((one) => offersMessage(one) || (isQuestion(one) && CONTACT_WANTED.test(plain(one))));
+
+/** What the model is told once it asked: in a meeting nobody is asked for their number after every answer (PANT-4802). */
+export const CONTACT_ASKED_NOTICE =
+  'You already asked how to reach them, or offered to take a message. Do not do either again, whatever they answered, unless they say that they need to be called today and gave no number. After you say no to something, stop there or go on to what is still open.';
+
+/** What a sentence asks or says before its offer: "What do you charge, and would you like to leave a message?". */
+function besideOffer(sentence: string): string[] {
+  const at = sentence.search(
+    /,? (?:and|but|or|so),? (?=(?:would|do|shall|should|can|could|may|is) (?:you|i|there)\b)/i,
+  );
+  const before = at > 0 ? sentence.slice(0, at) : '';
+  if (before === '') return [];
+  const asks =
+    /^(?:\w+, )?(?:what|which|who|whose|how|when|where|why|do|does|did|is|are|can|could|would|will|have|has)\b/i;
+  const one = `${before}${asks.test(before) ? '?' : '.'}`;
+  return offersMessage(one) ? [] : [one];
+}
+
+/**
+ * A meeting's reply without the offer to take a message, once that was offered (PANT-4802): the model adds it to every
+ * refusal. A reply that is nothing else stays as it is.
+ */
+export function withoutRepeatedOffer(text: string, said: readonly string[]): string {
+  if (!said.some((line) => sentencesOf(line).some(offersMessage))) return text;
+  const all = text.split(/(?<=[.!?？])\s+/);
+  const kept = all.flatMap((sentence) => (offersMessage(sentence) ? besideOffer(sentence) : [sentence]));
+  return kept.length === 0 || !all.some(offersMessage) ? text : kept.join(' ');
 }

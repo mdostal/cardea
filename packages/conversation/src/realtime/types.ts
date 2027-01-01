@@ -54,13 +54,14 @@ export type RealtimeInput =
  *   or the conversation is over.
  * - `cut`: the application holds back what the response goes on to say (`checkReply`, PANT-3009).
  *   Release nothing more of it and say nothing instead: the turn ends there. The runtime then reports
- *   what the caller heard of it with `interrupted`, as for a barge-in.
+ *   what the caller heard of it with `interrupted`, as for a barge-in. With `instead`, and only when the
+ *   caller heard next to nothing, it speaks that line word for word and reports it with `said` (PANT-4274).
  */
 export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
   | { readonly verdict: 'refuse' | 'end' | 'handoff'; readonly reason: GuardReasonCode; readonly line: string }
   | { readonly verdict: 'drop' }
-  | { readonly verdict: 'cut' };
+  | { readonly verdict: 'cut'; readonly instead?: string };
 
 /** A function call as the model made it. `arguments` is an object, or the JSON text of one. */
 export interface RealtimeFunctionCall {
@@ -78,7 +79,7 @@ export type RealtimeResultCode =
   | 'not_allowed'
   /** Something the application does not offer now: an option id not offered, a link it cannot send. */
   | 'not_offered'
-  /** The gate needs an answer first; `line` asks for it. */
+  /** The gate needs an answer first; `line` asks for it, or `note` tells the model what to ask about. */
   | 'ask_first'
   | 'invalid_arguments'
   /** More function calls in one caller turn than the governor allows, or the same call again. */
@@ -95,6 +96,8 @@ export interface RealtimeFunctionResult {
   readonly data?: readonly ContentPart[];
   /** A fixed line the runtime speaks word for word, through its TTS voice. */
   readonly line?: string;
+  /** What the model is told instead of a fixed line: the application's own words, nothing the caller said (PANT-4292). */
+  readonly note?: string;
   /** Set when the call closed the conversation: the runtime ends the session after `line`. */
   readonly ended?: true;
   /** The verdict that closed the conversation, when a guard, monitor or limit did. */
@@ -122,16 +125,21 @@ export interface RealtimeGovernorConfig
     | 'allowedTargets'
     | 'allowedOptions'
     | 'onSelect'
+    | 'onInvalidSelect'
+    | 'resolveOption'
     | 'onBookingReschedule'
     | 'onSendLink'
     | 'gate'
     | 'factKeys'
     | 'acceptFact'
+    | 'heardFacts'
     | 'askBeforeForward'
     | 'askBeforeMessage'
+    | 'onLeaving'
     | 'progressNotice'
     | 'context'
     | 'scriptedLines'
+    | 'quiet'
     | 'onSignal'
   > {
   /** The output guard's options; its refusal line is `scriptedLines.refusal`. */
@@ -146,9 +154,14 @@ export interface RealtimeGovernorConfig
    * speech-to-speech counterpart of `shapeReply`, which cannot take words out of audio already made.
    * It gets the reply's text so far and returns how many of its characters may be released now, or
    * `cut` when the reply goes on to say something the application holds back (a question it may not
-   * ask again). It never adds words. A hook that throws holds nothing back.
+   * ask again). With `instead` it names the fixed line for a caller who would otherwise hear nothing. A hook that
+   * throws holds nothing back. `done`: the reply ends here, so its last sentence is whole without a full stop.
    */
-  checkReply?: (text: string, state: Readonly<ConversationState>) => number | 'cut';
+  checkReply?: (
+    text: string,
+    state: Readonly<ConversationState>,
+    done?: boolean,
+  ) => number | 'cut' | { instead: string };
   /**
    * Told each line the other party heard from the model, or from the governor on the application's
    * behalf: a reply that passed, the part of one heard before a cut or an interruption, and an
@@ -172,6 +185,8 @@ export interface RealtimeGovernor {
   call(call: RealtimeFunctionCall): Promise<RealtimeFunctionResult>;
   /** Checks silence and duration; the runtime polls it. Returns the closing verdict, once. */
   tick(): RealtimeVerdict | undefined;
+  /** As `Conversation.quietLine`: the line the runtime says now, in its own voice, to a caller who went quiet. */
+  quietLine(): string | undefined;
   /**
    * A person answers in place of the model (`true`), or the model again (`false`). While a person
    * holds the conversation, silence is not counted and a heard turn counts toward neither the turn

@@ -18,6 +18,10 @@ export interface LiveMeeting {
    * `hearing_restored`, a move to another room, or the end. It never replaces the state.
    */
   deaf?: string;
+  /** When that was told (PANT-4301). */
+  deafAt?: string;
+  /** The others in the meeting see no picture of it (`camera_lost`, PANT-4774); gone at `camera_restored` or the end. */
+  unseen?: true;
   /**
    * The internal assistant sitting in stopped listening (`listening_stopped`, s18-sit-in), and why; told on top
    * of the state, and kept for the rest of the meeting.
@@ -40,6 +44,8 @@ const UNDER_WAY: readonly string[] = [
 const OVER: readonly string[] = ['left', 'failed'];
 /** Whether it can hear the meeting: told on top of the state, not instead of it. */
 const HEARING: readonly string[] = ['hearing_lost', 'hearing_restored'];
+/** It joins again: what the session before could not show says nothing about this one. */
+const NEW_SESSION: readonly string[] = ['joining', 'rejoining'];
 const NEW_ROOM: readonly string[] = ['changing_room', 'in_room'];
 
 /** What the events say: the meeting that was under way last, or null when they tell of none. */
@@ -50,11 +56,17 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
     if (type !== 'meeting.state' || !id || typeof data.state !== 'string') continue;
     if (HEARING.includes(data.state)) {
       if (current?.id !== id || current.over) continue;
-      const { deaf: _was, ...rest } = current;
+      const { deaf: _was, deafAt: _at, ...rest } = current;
       current =
         data.state === 'hearing_lost'
-          ? { ...rest, deaf: typeof data.reason === 'string' ? data.reason : 'unknown' }
+          ? { ...rest, deaf: typeof data.reason === 'string' ? data.reason : 'unknown', deafAt: event.at }
           : rest;
+      continue;
+    }
+    if (data.state === 'camera_lost' || data.state === 'camera_restored') {
+      if (current?.id !== id || current.over) continue;
+      const { unseen: _was, ...rest } = current;
+      current = data.state === 'camera_lost' ? { ...rest, unseen: true } : rest;
       continue;
     }
     if (data.state === 'listening_stopped') {
@@ -69,10 +81,14 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
     // Still deaf in the same room; a new room, or the end, starts over.
     const kept =
       current?.id === id && current.deaf !== undefined && !over && !NEW_ROOM.includes(data.state)
-        ? { deaf: current.deaf }
+        ? { deaf: current.deaf, ...(current.deafAt === undefined ? {} : { deafAt: current.deafAt }) }
         : {};
     const stopped = current?.id === id && current.stopped !== undefined && !over ? { stopped: current.stopped } : {};
-    current = { id, state: data.state, over, ...reason, ...kept, ...stopped };
+    const unseen =
+      current?.id === id && current.unseen && !over && !NEW_SESSION.includes(data.state)
+        ? { unseen: true as const }
+        : {};
+    current = { id, state: data.state, over, ...reason, ...kept, ...stopped, ...unseen };
   }
   return current;
 }

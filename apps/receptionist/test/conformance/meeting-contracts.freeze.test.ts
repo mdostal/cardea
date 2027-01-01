@@ -74,6 +74,7 @@ describe('the contracts of the meetings epic (J3.122)', () => {
         'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
+        'meetings.yours.unsend',
         'meetings.open',
       ].map((name) => ({
         name,

@@ -200,13 +200,15 @@ describe('R0.16 wizard: rollback', { timeout: 120_000 }, () => {
       expect.objectContaining({ level: 'fail', message: 'numbers.alpha: required secret missing: ACCOUNT_KEY' }),
     );
     const list = await h.run(['receptionist', 'list', '--json']);
-    expect(JSON.parse(list.out).receptionists).toContainEqual({
-      slug: 'personal',
-      brand: 'Example Studio',
-      name: 'Front desk (personal)',
-      named: false,
-      state: 'blocked',
-    });
+    expect(JSON.parse(list.out).receptionists).toContainEqual(
+      expect.objectContaining({
+        slug: 'personal',
+        brand: 'Example Studio',
+        name: 'Front desk (personal)',
+        named: false,
+        state: 'blocked',
+      }),
+    );
     // Loading the receptionists at start does not make it ready either.
     const registry = await openSystemStore(h.home);
     const stores = new ReceptionistStores(h.home, registry);

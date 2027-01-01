@@ -156,7 +156,8 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   h.clock.elapse(299999);
   expect(h.close).not.toHaveBeenCalled();
   h.clock.elapse(1);
-  expect(await result).toEqual({ state: 'refused', reason: 'not_admitted' });
+  // Nobody answered: that is no refusal, and the next way may be tried (PANT-4311).
+  expect(await result).toEqual({ state: 'refused', reason: 'waited_out' });
   expect(h.close).toHaveBeenCalledTimes(1);
 });
 

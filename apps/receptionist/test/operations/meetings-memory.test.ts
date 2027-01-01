@@ -24,7 +24,12 @@ describe('meetings held for memory (PANT-2888)', () => {
     // The receptionist may be in three meetings at once and the install in five: memory is the limit here.
     await h.must(['settings', 'set', SLUG, 'meetings.max_concurrent_meetings', '3'], person);
     const service = await h.start();
-    const join = () => service.confirmed('meetings.join', { slug: SLUG, way_in: LINK });
+    // Each a meeting of its own: two ways into the same one are never live at once (PANT-4311).
+    let room = 0;
+    const join = () => {
+      room += 1;
+      return service.confirmed('meetings.join', { slug: SLUG, way_in: LINK.replace('/j/0', `/j/${room}`) });
+    };
 
     const ids: string[] = [];
     for (const _ of [1, 2]) {
@@ -42,7 +47,7 @@ describe('meetings held for memory (PANT-2888)', () => {
     const third = await join();
     expect(third.status, JSON.stringify(third.body)).toBe(400);
     expect(third.body.error.message).toMatch(
-      /this machine has memory for 2 meetings in a browser, and 2 are running \(a seat needs 1300 MB; install setting meeting_seat_mb\)/,
+      /this machine has memory for 2 meetings in a browser, and 2 are running \(a seat needs 800 MB; install setting meeting_seat_mb\)/,
     );
     // Nothing was stored for it and no third browser was started.
     expect(await h.states()).toEqual([

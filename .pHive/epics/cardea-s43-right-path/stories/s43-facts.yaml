@@ -1,0 +1,21 @@
+id: s43-facts
+epic: cardea-s43-right-path
+title: "What was collected is kept as fields"
+status: pending
+ticket: PANT-4279
+complexity: high
+methodology: bdd
+depends_on: []
+description: "Facts live only during the call today; after it there is one summary and a message. A table of facts per call and contact with their source."
+acceptance_criteria:
+- "Given a fact is heard, then it is written at once under the call's id with field, value, who said it and, where known, the line it came from; one without a line says so."
+- "Given the service is killed in mid-call, then the facts so far are there after the start, though the call itself has no record."
+- "Given a call without a path, then its facts are stored all the same; the path is an empty field until the path story fills it."
+- "Given a fact is said twice and differs, then the later one counts and the earlier one can be seen."
+- "Given the operator corrects a field, then theirs counts, is marked as theirs, and no later call overwrites it silently."
+- "Given a person is forgotten or a period has passed, then their facts go with the words."
+- "Given an API or MCP client, then the values come back under untrusted."
+- "Given a role without the level for them, then it does not read them."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

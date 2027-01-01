@@ -1,5 +1,7 @@
 // Local capture (PANT-2762, D97): hear a meeting from the operator's own machine, with no bot in it.
 //
+// - `meetings.start` makes a meeting that starts now, with no calendar (PANT-3740). It opens no audio and joins
+//   nothing; a capture is then started on it.
 // - `meetings.capture.start` always needs the operator's confirmation. Room audio also needs the notice:
 //   the operator says how they told the meeting (`notice`: chat or aloud), and without it the start is
 //   refused with the line to give. `tracks: mic` is the operator's own voice notes, with no room audio.
@@ -13,13 +15,13 @@ import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import type { MeetingCaptureServices } from '../../core/meetings-capture.js';
 import {
-  CAPTURE_NOTICE_LINE,
   CAPTURE_NOTICES,
   CAPTURE_SOURCE_IDS,
   CAPTURE_STOP_REASONS,
   CAPTURE_TRACK_SETS,
   CAPTURE_TRACKS,
   captureConfirmation,
+  captureNoticeLine,
   OPERATOR_STOP_REASONS,
 } from '../../meetings/capture/types.js';
 import { RefusedOperationError } from '../registry.js';
@@ -35,6 +37,32 @@ const captureOf = (ctx: OperationContext): MeetingCaptureServices => {
   return ctx.services.meetingCapture;
 };
 
+const beginInput = z.strictObject({
+  slug: slugField,
+  /** What to call it, for yourself. */
+  title: z.string().trim().max(200).default(''),
+});
+
+const beginOutput = z.strictObject({ id: z.string(), starts_at: z.string() });
+
+/** Makes a meeting that starts now, to be heard from this machine. */
+export const meetingsStartOperation: Operation<typeof beginInput, typeof beginOutput> = {
+  name: 'meetings.start',
+  description:
+    'Make a meeting that starts now, without a calendar or a link, and return its id. It opens no audio and joins nothing: hear it from this machine with meetings.capture.start on that id, and its notes are written when the capture stops.',
+  input: beginInput,
+  output: beginOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, title }) {
+    const { typedConfirmation: _none, ...by } = changedBy(ctx);
+    const made = await captureOf(ctx).begin(ctx.home, slug, title, by);
+    return { id: made.id, starts_at: made.startsAt };
+  },
+};
+
 const startInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
@@ -42,6 +70,8 @@ const startInput = z.strictObject({
   /** How you told everyone in the meeting: in its chat from your own account, or aloud. */
   notice: z.enum(CAPTURE_NOTICES).optional(),
   source: z.enum(['auto', ...CAPTURE_SOURCE_IDS]).default('auto'),
+  /** False keeps no sound of this one: what everyone was told. True keeps none either while meetings.record_audio is off. */
+  sound: z.boolean().optional(),
 });
 
 const startOutput = z.strictObject({
@@ -54,7 +84,7 @@ const startOutput = z.strictObject({
   notice_at: z.string().nullable(),
   /** False when the receptionist has no streaming speech adapter: the tracks are open, nothing is written. */
   transcribing: z.boolean(),
-  /** Local capture keeps a transcript only. */
+  /** Whether the sound is kept too: meetings.record_audio is on, and it was not left out of this one. */
   audio_kept: z.boolean(),
 });
 
@@ -62,7 +92,7 @@ const startOutput = z.strictObject({
 export const meetingsCaptureStartOperation: Operation<typeof startInput, typeof startOutput> = {
   name: 'meetings.capture.start',
   description:
-    'Hear one meeting from this machine, with no bot in it: what the meeting app plays (everyone else) and your microphone (you) are transcribed. Tell everyone first, then pass notice chat or aloud; without it the start is refused with the line to post or say (also in meetings.capture.status as notice_line). After an objection, or once the receptionist was removed from the meeting, only tracks mic (your own voice notes, no room audio) starts. Linux with PipeWire or PulseAudio; it needs the running service. Not on MCP.',
+    'Hear one meeting from this machine, with no bot in it: what the meeting app plays (everyone else) and your microphone (you) are transcribed. Tell everyone first, then pass notice chat or aloud (with meetings.record_audio on the sound is kept too, and the line says so; sound false leaves it out); without it the start is refused with the line to post or say (also in meetings.capture.status as notice_line). After an objection, or once the receptionist was removed from the meeting, only tracks mic (your own voice notes, no room audio) starts. Linux with PipeWire or PulseAudio; it needs the running service. Not on MCP.',
   input: startInput,
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: false },
@@ -71,14 +101,14 @@ export const meetingsCaptureStartOperation: Operation<typeof startInput, typeof 
   mutates: true,
   confirm: {
     required: () => true,
-    describe: ({ slug, id, tracks }) => captureConfirmation(slug, id, tracks),
+    describe: ({ slug, id, tracks, sound }) => captureConfirmation(slug, id, tracks, sound),
     scriptable: true,
   },
-  async handler(ctx, { slug, id, tracks, notice, source }) {
+  async handler(ctx, { slug, id, tracks, notice, source, sound }) {
     const result = await captureOf(ctx).start(
       ctx.home,
       slug,
-      { id, tracks, source, ...(notice === undefined ? {} : { notice }) },
+      { id, tracks, source, ...(notice === undefined ? {} : { notice }), ...(sound === undefined ? {} : { sound }) },
       changedBy(ctx),
     );
     if (!result.ok) throw new RefusedOperationError(result.reason);
@@ -113,7 +143,7 @@ const stopOutput = z.strictObject({
 export const meetingsCaptureStopOperation: Operation<typeof stopInput, typeof stopOutput> = {
   name: 'meetings.capture.stop',
   description:
-    'Stop hearing one meeting from this machine: both tracks close and nothing more is transcribed. Give reason objection when someone objected, or removed when you or the receptionist were removed: room audio of that meeting is then never captured again.',
+    'Stop hearing one meeting from this machine: both tracks close and nothing more is transcribed. Somebody heard asking to stop recording counts as an objection. Give reason objection when someone objected, or removed when you or the receptionist were removed: room audio of that meeting is then never captured again, and its sound is deleted.',
   input: stopInput,
   output: stopOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -153,6 +183,8 @@ const statusOutput = z.strictObject({
   transcribing: z.boolean().nullable(),
   audio_kept: z.boolean(),
   segments: z.number().int().nonnegative(),
+  /** Whether a start keeps the sound too (meetings.record_audio); the line to give says so. */
+  keeps_sound: z.boolean(),
   /** The line to post in the chat or say before room audio is opened. */
   notice_line: z.string(),
   /** The latest segments, oldest first. `operator` is your microphone; `unknown` a remote speaker. */
@@ -200,13 +232,15 @@ export const meetingsCaptureStatusOperation: Operation<typeof statusInput, typeo
       transcribing: live?.transcribing ?? null,
       audio_kept: latest?.audioKept ?? false,
       segments: result.segments,
-      notice_line: CAPTURE_NOTICE_LINE,
+      keeps_sound: result.keepsSound,
+      notice_line: captureNoticeLine(result.keepsSound),
       recent: result.recent.map(({ seq, track, speaker, name, at, text }) => ({ seq, track, speaker, name, at, text })),
     };
   },
 };
 
 export const MEETINGS_CAPTURE_OPERATIONS = [
+  meetingsStartOperation,
   meetingsCaptureStartOperation,
   meetingsCaptureStopOperation,
   meetingsCaptureStatusOperation,

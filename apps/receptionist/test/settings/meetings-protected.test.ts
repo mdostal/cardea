@@ -6,7 +6,12 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
-import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import {
+  meetingsOf,
+  RECOMMENDED_ORDERS,
+  type SettingsDocument,
+  WITH_OPERATOR_DEFAULT,
+} from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
 
@@ -18,8 +23,12 @@ const DEFAULTS = {
   trusted_organisers: [],
   select: 'attendee',
   joiners: [],
+  your_calendars: [],
+  notes_calendars: [],
   order: ['dial_in', 'browser', 'hosted'],
+  orders: RECOMMENDED_ORDERS,
   record_audio: false,
+  record_audio_chosen: false,
   say_title: true,
   when_not_ready: 'join',
   few_entries_ok: false,
@@ -29,7 +38,9 @@ const DEFAULTS = {
   hearing: 'captions',
   listen: 'conversation',
   stance: 'auto',
-  dial_in: { allowed_countries: [], settle_seconds: 8 },
+  answer_to_name: true,
+  with_operator: WITH_OPERATOR_DEFAULT,
+  dial_in: { notes: false, allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
   late_join_minutes: 10,
@@ -38,7 +49,7 @@ const DEFAULTS = {
   max_minutes: 60,
   max_joins_per_day: 8,
   max_concurrent_meetings: 1,
-  keep_days: 30,
+  keep_days: null,
   deaf_notice_seconds: 90,
   rejoin_seconds: 30,
   ai_clients_may_join: true,
@@ -73,8 +84,8 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.invite_address', 'none', {}],
   ['meetings.hearing', 'stt.google', { hearing: 'stt.google' }],
   ['meetings.hearing', 'captions', { hearing: 'captions' }],
-  ['meetings.record_audio', 'true', { record_audio: true }],
-  ['meetings.record_audio', 'false', { record_audio: false }],
+  ['meetings.record_audio', 'true', { record_audio: true, record_audio_chosen: true }],
+  ['meetings.record_audio', 'false', { record_audio: false, record_audio_chosen: true }],
   ['meetings.say_title', 'false', { say_title: false }],
   ['meetings.greet_arrivals', 'false', { greet_arrivals: false }],
   ['meetings.wait_for_people', 'false', { wait_for_people: false }],
@@ -87,10 +98,52 @@ const CHANGES: readonly (readonly [key: string, value: string, stored: Record<st
   ['meetings.wait_for_people', 'true', { wait_for_people: true }],
   ['meetings.room_picture', 'ask', { room_picture: 'ask' }],
   ['meetings.room_picture', 'off', { room_picture: 'off' }],
-  ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
-  ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
+  // Calling a meeting's number, and doing so by itself for the operator's own meetings (PANT-4256).
+  [
+    'meetings.dial_in.allowed',
+    'true',
+    { dial_in: { allowed: true, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.notes',
+    'true',
+    { dial_in: { allowed: true, notes: true, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.notes',
+    'false',
+    { dial_in: { allowed: true, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed',
+    'false',
+    { dial_in: { allowed: false, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed_countries',
+    'us, GB',
+    { dial_in: { allowed: false, notes: false, allowed_countries: ['US', 'GB'], settle_seconds: 8 } },
+  ],
+  [
+    'meetings.dial_in.allowed_countries',
+    'own',
+    { dial_in: { allowed: false, notes: false, allowed_countries: [], settle_seconds: 8 } },
+  ],
   ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
   ['meetings.order', 'dial_in', { order: ['dial_in'] }],
+  // The order for one service, and the services notes are taken in (PANT-4311).
+  [
+    'meetings.orders.zoom',
+    'dial_in,this_computer',
+    { orders: { ...RECOMMENDED_ORDERS, zoom: ['dial_in', 'this_computer'] } },
+  ],
+  [
+    'meetings.orders.zoom',
+    'default',
+    { orders: Object.fromEntries(Object.entries(RECOMMENDED_ORDERS).filter(([service]) => service !== 'zoom')) },
+  ],
+  ['meetings.notes_services', 'google_meet, zoom', { notes_services: ['google_meet', 'zoom'] }],
+  ['meetings.notes_services', 'none', { notes_services: [] }],
   ['meetings.max_minutes', '240', { max_minutes: 240 }],
   ['meetings.max_minutes', '5', { max_minutes: 5 }],
   ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],

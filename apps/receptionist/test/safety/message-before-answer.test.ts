@@ -33,7 +33,9 @@ describe('a message taken in the reply that asks for contact details', () => {
     expect(run.model.requests).toHaveLength(2);
     expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'operator_unavailable' });
     expect(run.outcome).not.toMatchObject({ why: 'no_fit' });
-    expect(run.message).toMatchObject({ callerName: 'Sam', callbackNumber: 'sam@example.com', note: 'urgent' });
+    expect(run.message).toMatchObject({ callerName: 'Sam', callbackNumber: 'sam@example.com' });
+    // The model's note, and their own words beside it (PANT-4295).
+    expect(run.message?.note).toMatch(/^urgent They said: Hi, this is Sam .*tell them it is urgent\.$/);
   });
 
   it('the catalogue holds the case that ran here', () => {

@@ -1,0 +1,18 @@
+id: s48-quiet-or-deaf
+epic: cardea-s48-meeting-manners
+title: "Silent minutes are explained"
+status: pending
+ticket: PANT-4539
+complexity: medium
+methodology: bdd
+depends_on: ["s48-who-spoke"]
+description: "A long stretch without words is marked as quiet, as not heard, or as not known; and somebody who is never heard is noticed."
+acceptance_criteria:
+- "Given 60 seconds or more without a word and no sound of others, also right after the opening, then the notes and the live view say that nobody spoke, with the time."
+- "Given sound or a tile shown speaking in it, then they say that there was sound but no words were understood; given neither can be told, then 'not known'."
+- "Given one person shown speaking for 20 seconds in all without one line, while others have lines, then the operator gets one message, and the notes say from when to when; a person who only listens causes none."
+- "Given the present notice of hearing nobody, then one stretch has one line and at most one message."
+- "Given a dial-in or a hosted way in where nobody can be shown speaking, then nothing is claimed about who was heard."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of the real meeting in code, tests or tickets.

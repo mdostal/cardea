@@ -9,9 +9,9 @@
 // answers as it will once a person switched answering on, which turns on all three (PANT-3553).
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
-import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
+import type { PublicEntry, PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
-import { byRelevance } from '../knowledge/relevance.js';
+import { bestMatches, byRelevance } from '../knowledge/relevance.js';
 import { ANSWERS_BLOCK, type AnswerRules, answerRulesOf, DEFAULT_ANSWER_RULES, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
@@ -27,7 +27,7 @@ export interface AnswerSettings {
 
 export interface AnswersDeps {
   levelSearch?: LevelSearch;
-  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'list' | 'search'>;
+  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'list'>;
   /** The settings as stored now. A read that fails answers nothing. */
   settings(): Promise<AnswerSettings>;
 }
@@ -58,6 +58,8 @@ export interface AnswersProvider {
    * only more of it, and it never goes to the front model.
    */
   everything?(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
+  /** Every public entry, for code to look a name up in (PANT-4274). Never given to a model from here. */
+  publicTexts?(): Promise<readonly string[]>;
 }
 
 /** The most knowledge the deep thinker reads at once. */
@@ -95,6 +97,67 @@ const COMMON_WORDS: ReadonlySet<string> = new Set(
 const FILLER_WORDS: ReadonlySet<string> = new Set(
   'actually basically exactly folks guys hey really uh um well'.split(' '),
 );
+
+/** Generic words that can appear in an elliptical follow-up without naming a new topic. */
+const FOLLOW_UP_WORDS: ReadonlySet<string> = new Set(
+  (
+    'also anything available cool cost costs detail details else explain find free give great include included info ' +
+    'information interesting long more much nice offer option options possible share show something sound sounds ' +
+    'start started sure thing things too try use work works'
+  ).split(' '),
+);
+
+const FOLLOW_UP_MAX_WORDS = 12;
+
+const ACKNOWLEDGEMENT_ONLY =
+  /^(?:(?:mm+|uh+|um+|oh|ah|well|yeah|yep|yes|no|nope|nah|ok|okay|alright|all right|sure|great|nice|cool|awesome|perfect|got it|sounds good|fair enough|understood|makes sense|thank you|thanks|appreciate it|talk soon|take care|bye|goodbye|see you|have a (?:good|great|nice) (?:day|one)|that(?:'s| is) (?:all|it|great|good|helpful))[\s,.!?-]*)+$/i;
+
+const NEGATIVE_DECLINE =
+  /^(?:no|nope|nah)\b|\b(?:do not|does not|would not|will not|cannot)\s+(?:want|need|like|think|use|try|get)\b|\bnot interested\b|\bno thanks?\b/i;
+
+const FOLLOW_UP_CUE =
+  /\b(?:can|could|may|would)\s+(?:i|we|you)\b|\b(?:how|what|where|when|is|are|does|do)\s+(?:does|do|is|are|can|could|would|did|it|that|this|they|those|else|much|long|to)\b|\b(?:tell|explain|show|share|give)\s+(?:me|us)\s+(?:more|about)\b|\b(?:more|else)\s+(?:about|on|details?|info|information)\b|\b(?:get|try|use|have|want|need|would\s+like)\s+(?:one|it|that|this|them|those)\b|\bwhat\s+else\b/i;
+
+const CONTRACTIONS: readonly (readonly [RegExp, string])[] = [
+  [/\b(what|how|where|when|who|that|it|there)'s\b/gi, '$1 is'],
+  [/\b(i|we|you|they)'d\b/gi, '$1 would'],
+  [/\b(i|we|you|they)'ll\b/gi, '$1 will'],
+  [/\b(we|you|they)'re\b/gi, '$1 are'],
+  [/\b(i|we|you|they)'ve\b/gi, '$1 have'],
+  [/\bi'm\b/gi, 'i am'],
+  [/\bcan't\b/gi, 'cannot'],
+  [/\bwon't\b/gi, 'will not'],
+  [/\b(do|does|did|would|could|should|is|are)n't\b/gi, '$1 not'],
+];
+
+function expandContractions(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of CONTRACTIONS) out = out.replace(pattern, replacement);
+  return out;
+}
+
+/**
+ * True for a short elliptical follow-up question or request ("Can I get one?", "How does that work?",
+ * "What's included?", "I'd like one.") whose content words are empty or only generic follow-up words,
+ * and strictly false for bare acknowledgements, closings, polite rejections or unrelated topics.
+ */
+export function isShortFollowUp(text: string): boolean {
+  const clean = text.normalize('NFKC').replace(/’/g, "'").trim();
+  if (clean === '') return false;
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > FOLLOW_UP_MAX_WORDS) return false;
+  if (ACKNOWLEDGEMENT_ONLY.test(clean)) return false;
+  const expanded = expandContractions(clean);
+  if (NEGATIVE_DECLINE.test(expanded)) return false;
+  if (!FOLLOW_UP_CUE.test(expanded)) return false;
+  const words = (expanded.slice(0, QUERY_MAX_CHARS).match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+    (word) => !COMMON_WORDS.has(word.toLowerCase()),
+  );
+  return words.every((word) => {
+    const lower = word.toLowerCase();
+    return FILLER_WORDS.has(lower) || FOLLOW_UP_WORDS.has(lower);
+  });
+}
 
 /** Which kinds say most about the operator as a whole, first. */
 const OVERVIEW_ORDER: readonly string[] = ['info', 'offer', 'faq'];
@@ -195,15 +258,17 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       const words = searchWords(turn);
       if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
-      // entries that answer the question (PANT-2678).
-      const open: readonly PublicEntry[] = overview
-        ? await deps.publicKnowledge.list()
-        : await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
+      // entries that answer the question (PANT-2678). The whole list is matched, not a word search over it:
+      // callers use their own words for what an entry says (PANT-3762).
+      const open: readonly PublicEntry[] = await deps.publicKnowledge.list();
       const found: readonly AnswerEntry[] = overview
         ? overviewOrder(open)
-        : byRelevance(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
+        : bestMatches<AnswerEntry>(words, [...open, ...((await deps.levelSearch?.(words, turn.contact)) ?? [])]);
       const most = { entries: rules.max_entries_per_turn, chars: ANSWERS_MAX_CHARS };
       return partsOf(found, open, rules, most, protect, mode?.release);
+    },
+    async publicTexts() {
+      return (await deps.publicKnowledge.list()).map((entry) => `${entry.title}. ${entry.body}`);
     },
     async everything(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode) {
       const rules = activeRules(await stored(), mode);

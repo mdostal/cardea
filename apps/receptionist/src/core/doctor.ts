@@ -23,7 +23,10 @@ import {
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
 import {
   checkResticRepository,
+  findProgram,
   findResticBinary,
+  RCLONE_FIX,
+  RCLONE_MISSING,
   RESTIC_BIN_ENV,
   RESTIC_SECRETS,
   STORAGE_RESTIC_ID,
@@ -31,6 +34,8 @@ import {
 } from '../adapters/storage/restic.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
+import { doorDoctorFindings } from '../door/doctor.js';
+import { type AccessHost, checkAccess, defaultAccessHost, icaclsFix } from '../home/access.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
@@ -245,6 +250,8 @@ export interface DoctorProbes {
   hooksInstalled?: () => boolean | undefined;
   /** The memory of the machine, `hostMemory` by default. */
   memory?: MemoryProbe;
+  /** The platform and Windows commands for the private-files check, the machine's own by default. */
+  access?: AccessHost;
 }
 
 export interface DoctorRunContext {
@@ -390,8 +397,10 @@ function receptionistDirs(home: HomePath): string[] {
 const privateFiles = (dir: string, database: string): string[] =>
   [database, `${database}-wal`, `${database}-shm`, SECRETS_FILE_NAME].map((name) => join(dir, name));
 
-const modesCheck: Check = ({ home }) => {
+const modesCheck: Check = ({ home, probes }) => {
   if (statOrUndefined(home)?.isDirectory() !== true) return [];
+  const access = probes?.access ?? defaultAccessHost();
+  if (access.platform === 'win32') return accessListCheck(home, access);
   const findings: DoctorFinding[] = [];
   let checked = 0;
   const files = [
@@ -421,6 +430,60 @@ const modesCheck: Check = ({ home }) => {
   }
   return findings;
 };
+
+/**
+ * The private-files check on Windows, where a mode says nothing: each database and secrets file must be open to
+ * no one but the current user, SYSTEM and Administrators by its access list. When Windows cannot report the
+ * lists, the check fails; it never passes without having looked (PANT-3727).
+ */
+function accessListCheck(home: HomePath, access: AccessHost): DoctorFinding[] {
+  const findings: DoctorFinding[] = [];
+  const files: string[] = [];
+  for (const path of [
+    ...privateFiles(home, INSTANCE_DB),
+    ...receptionistDirs(home).flatMap((dir) => privateFiles(dir, RECEPTIONIST_DB)),
+  ]) {
+    const stat = statOrUndefined(path);
+    if (stat === undefined) continue;
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      findings.push({
+        level: 'fail',
+        message: `${path} is not a regular file.`,
+        fix: 'Replace it with the real file; Cardea refuses symlinks for its databases and secrets.',
+      });
+    } else files.push(path);
+  }
+  if (files.length === 0) return findings;
+  let verdicts: ReturnType<typeof checkAccess>;
+  let userSid: string;
+  try {
+    userSid = access.currentUserSid();
+    verdicts = checkAccess(files, access);
+  } catch (error) {
+    findings.push({
+      level: 'fail',
+      message: `Could not check who may open the database and secrets files: ${(error as Error).message}`,
+      fix: 'Run cardea doctor again as the user Cardea runs as; Windows must be able to run icacls, whoami and PowerShell.',
+    });
+    return findings;
+  }
+  for (const [i, verdict] of verdicts.entries()) {
+    const path = files[i] as string;
+    if (verdict.ok) continue;
+    findings.push({
+      level: 'fail',
+      message: `${path} is not private: ${verdict.why}.`,
+      fix: `Run ${icaclsFix(path, userSid, 'file')}`,
+    });
+  }
+  if (findings.length === 0) {
+    findings.push({
+      level: 'ok',
+      message: `${files.length} database and secrets files are private (only you, SYSTEM and Administrators may open them)`,
+    });
+  }
+  return findings;
+}
 
 /** Binds `host:port` for a moment; resolves the error code when it cannot. */
 function bindError(host: string, port: number): Promise<string | undefined> {
@@ -773,6 +836,9 @@ const storageCheck: Check = async ({ home, env }) => {
           },
         ];
       }
+      if (check.kind === 'rclone' && findProgram('rclone', env.PATH) === undefined) {
+        return [{ level: 'fail', message: RCLONE_MISSING, fix: RCLONE_FIX }];
+      }
       const secrets = installStorageSecrets(home, env, storageRestic);
       if ((await secrets.get(RESTIC_SECRETS.password)) === undefined) {
         return [
@@ -841,6 +907,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'storage', run: storageCheck },
   { name: 'meeting seats', run: seatsCheck },
   { name: 'registry', run: registryCheck },
+  { name: 'shared page', run: (ctx) => doorDoctorFindings(ctx.env) },
   { name: 'repository hooks', run: hooksCheck },
   { name: 'MCP client', run: mcpClientCheck },
 ];

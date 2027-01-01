@@ -1,9 +1,10 @@
 // The stored calls and messages of one receptionist as its readers see them (s1-call-records-ops).
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
+
 import type { ContactRef } from '@cardea/conversation';
 import type { NumberCheck } from '../contracts/channel.js';
-import type { LeaveReason } from '../contracts/meeting.js';
+import type { LeaveReason, MeetingPlatform } from '../contracts/meeting.js';
 import type { ComparisonRow } from '../contracts/notes-source.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
@@ -51,6 +52,8 @@ export interface StoredCall {
   moreAudioRecordingIds: readonly string[];
   /** How long after the call started the first audio recording began, in ms; null without audio or for an older call. */
   audioLeadMs: number | null;
+  /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
+  audioEndMs: number | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;
@@ -64,6 +67,14 @@ export interface StoredCall {
   numberCheck?: NumberCheck | null;
   /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
   listedName?: string | null;
+  /** The number that called, in E.164 (PANT-3747, D157): outside data, for `read_sensitive` only. */
+  callerNumber?: string | null;
+  /** True when the caller's number was withheld; null off the phone or for an older call. */
+  numberWithheld?: boolean | null;
+  /** The id of the line that was dialled; null off the phone or for an older call. */
+  lineId?: string | null;
+  /** The assistant that answered; null when none was stored. */
+  assistant?: string | null;
   /** The kind of missed call it was (PANT-3654): a phone caller who got nobody and left no word; null otherwise. */
   missed?: MissedKind | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
@@ -120,6 +131,8 @@ export interface StoredTurn {
   speaker?: string;
   /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
   atMs?: number;
+  /** The adapter whose transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+  source?: string;
 }
 
 /** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */
@@ -161,6 +174,10 @@ export interface StoredCallScore {
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
+  /** The stretches Cardea was out of a meeting's call (PANT-4247); none for a call that ran through. */
+  gaps?(id: string): Promise<import('./gaps.js').CallGap[]>;
+  /** The meeting service whose own transcript lines of this call are from (PANT-4312); undefined when none are. */
+  linesFrom?(id: string): Promise<{ platform: MeetingPlatform } | undefined>;
   companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
   getMessage(id: string): Promise<StoredMessage | undefined>;
@@ -177,6 +194,8 @@ export interface CallRecordsAccess {
     people: StoredPerson[];
     total: number;
   }>;
+  /** What the lists across receptionists read of this one file (PANT-3747). */
+  conversations?: import('./conversations.js').ConversationReads;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
   /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;

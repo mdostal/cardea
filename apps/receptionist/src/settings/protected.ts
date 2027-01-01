@@ -18,6 +18,7 @@ export type ProtectedBlock =
   | 'booking_settings'
   | 'sellers'
   | 'house_rules'
+  | 'handover'
   | 'speech'
   | 'manner'
   | 'persona'
@@ -31,6 +32,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'recording.audio_default': 'recording',
   'recording.per_call_override': 'recording',
   'recording.announce': 'recording',
+  'recording.wording': 'recording',
   'safety.rules_version': 'safety',
   'safety.operator_segments.add': 'safety',
   'safety.operator_segments.remove': 'safety',
@@ -54,8 +56,16 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.select': 'meetings',
   'meetings.invite_address': 'meetings',
   'meetings.record_audio': 'meetings',
+  // Calling a meeting's phone number: it costs money and takes one of the account's calls (PANT-4256).
+  'meetings.dial_in.allowed': 'meetings',
+  'meetings.dial_in.notes': 'meetings',
   'meetings.dial_in.allowed_countries': 'meetings',
   'meetings.order': 'meetings',
+  'meetings.orders.google_meet': 'meetings',
+  'meetings.orders.zoom': 'meetings',
+  'meetings.orders.teams': 'meetings',
+  'meetings.orders.webex': 'meetings',
+  'meetings.notes_services': 'meetings',
   'meetings.max_minutes': 'meetings',
   'meetings.max_joins_per_day': 'meetings',
   'meetings.max_concurrent_meetings': 'meetings',
@@ -66,6 +76,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
   'meetings.tools': 'meetings',
   'meetings.stance': 'meetings',
+  'meetings.answer_to_name': 'meetings',
+  // Whether it speaks in a meeting the operator is in themselves (PANT-4525).
+  'meetings.with_operator': 'meetings',
   // Says this meeting's invitation title aloud in the opening (PANT-3003).
   'meetings.say_title': 'meetings',
   // Whether a receptionist that is not ready joins all the same, and what counts as ready (PANT-3284).
@@ -126,6 +139,10 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'house_rules.one_pager_auto_send': 'house_rules',
   'house_rules.partner_direction': 'house_rules',
   'house_rules.always_through.add': 'house_rules',
+  // Who reaches the operator's phone, how long it rings and who is rung next (PANT-3738, D152).
+  'handover.through': 'handover',
+  'handover.ring_seconds': 'handover',
+  'handover.unanswered': 'handover',
   'speech.pronunciations.set': 'speech',
   'speech.pronunciations.remove': 'speech',
   // Picks the small-talk line of the fixed rules text, so the rules hash changes (D41, PANT-2720).
@@ -178,6 +195,15 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'research.drive': 'research',
 });
 
+/**
+ * The one value of a protected meeting key that only makes it quieter in every meeting (PANT-4301): it goes straight
+ * through, as the same choice for one meeting or calendar does (`meetings.stance`). Everything else waits.
+ */
+export const isQuieter = (key: string, value: string): boolean =>
+  (key === 'meetings.stance' && value === 'notes') ||
+  (key === 'meetings.answer_to_name' && value === 'false') ||
+  (key === 'meetings.with_operator' && value === 'listen');
+
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
   Object.hasOwn(PROTECTED_SETTINGS, key) ? PROTECTED_SETTINGS[key] : undefined;
@@ -193,6 +219,24 @@ export const isRepliesHoldKey = (key: string): boolean => key === 'replies.hold'
 /** Turning `replies.hold` off widens what the receptionist sends on its own and needs a person in the terminal (D41). */
 export const isRepliesHoldOff = (key: string, value: string): boolean => {
   if (!isRepliesHoldKey(key)) return false;
+  const v = value.trim().toLowerCase();
+  return v === 'off' || v === 'false';
+};
+
+/** The kinds of message that can wait for an approval in Human Review (PANT-3807). */
+export const HUMAN_REVIEW_KINDS = ['reply', 'new_message'] as const;
+export type HumanReviewKind = (typeof HUMAN_REVIEW_KINDS)[number];
+
+/** True for a `human_review.<kind>` key. */
+export const isHumanReviewKey = (key: string): boolean =>
+  (HUMAN_REVIEW_KINDS as readonly string[]).some((kind) => key === `human_review.${kind}`);
+
+/**
+ * Turning `human_review.<kind>` off lets that kind go out without an approval in Human Review, so it needs a
+ * person in the terminal (D41), like turning `replies.hold` off.
+ */
+export const isHumanReviewOff = (key: string, value: string): boolean => {
+  if (!isHumanReviewKey(key)) return false;
   const v = value.trim().toLowerCase();
   return v === 'off' || v === 'false';
 };
@@ -214,3 +258,9 @@ export const roomVoiceUp = (key: string, value: string): 'ask' | 'auto' | undefi
   const to = value.trim().toLowerCase();
   return to === 'ask' || to === 'auto' ? to : undefined;
 };
+
+/** Whether a change of "Take notes in my meetings" joins or keeps more than before: that waits for a person (PANT-4248). */
+export const widensNotes = (
+  before: { calendars: readonly string[]; perDay: number },
+  next: { calendars: readonly string[]; perDay: number },
+): boolean => next.perDay > before.perDay || next.calendars.some((id) => !before.calendars.includes(id));

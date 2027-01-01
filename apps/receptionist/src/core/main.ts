@@ -25,10 +25,8 @@ import {
   bandwidthUnwired,
   installChrome,
   livekitUnwired,
-  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
-  meetCameraFace,
   meetHostedUnwired,
   openSignInView,
   phoneTwilioUnwired,
@@ -58,14 +56,13 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
-import { readFace } from '../assistants/store.js';
 import { triedVoice } from '../assistants/tried.js';
 import { homepageReader } from '../booking/brief.js';
 import { startDailyBrief } from '../brief/daily.js';
 import { notesNotice } from '../calls/notes.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { respondingOf } from '../channels/autonomy.js';
-import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
+import { createNoticeDispatcher, type NoticeDispatcher, onceStored } from '../channels/notices.js';
 import type { CharacterVoice } from '../character/format.js';
 import { LIVE_FACE_ID } from '../character/live-face/index.js';
 import { followCharacterState } from '../character/states.js';
@@ -92,12 +89,13 @@ import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
+import { CALL_TEXT } from '../dispatch/service.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
 import { installName, localAddress, openInstallsList } from '../home/installs-list.js';
-import { removeRunFile, writeRunFile } from '../home/run-file.js';
+import { removeRunFile, runningService, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { characterModelMount } from '../http/character-model.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
@@ -115,6 +113,7 @@ import { slackOperatorReplies } from '../meetings/companion/slack-replies.js';
 import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { harvestLine } from '../meetings/networking/live.js';
+import { startNotesTo } from '../meetings/notes-to.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { publicGet } from '../net/public-get.js';
 import { dispatchSettings } from '../operations/dispatch-settings.js';
@@ -129,19 +128,18 @@ import type {
 } from '../operations/types.js';
 import { addressCheckMount } from '../operator-address/check.js';
 import { createOperatorHosts } from '../operator-address/hosts.js';
-import { createOperatorAddressService } from '../operator-address/service.js';
+import { createOperatorAddressService, tailscaleHere } from '../operator-address/service.js';
 import { settleOperatorCalls } from '../operator-call/store.js';
+import { serveDiary } from '../outgoing/diary.js';
+import { handOver } from '../outgoing/permit.js';
+import { recoverSends } from '../outgoing/settle.js';
+import { type AccountCalls, createAccountCalls } from '../phone/account-calls.js';
 import { byNumber, calledNumber, clearBound, importLines, lines, routeOfCalled } from '../phone/lines.js';
-import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
+import { meetingDialDoctorFindings, plivoMeetingDial } from '../phone/meeting-dial.js';
+import { storedRecorders } from '../phone/recorders.js';
 import { createPhoneSetup, type PhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import {
-  PUBLIC_BASE_URL_KEY,
-  readInstallSetting,
-  speechRoleOf,
-  storedPhoneWiring,
-  storedRecorder,
-} from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf, storedPhoneWiring } from '../phone/stored.js';
 import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
@@ -155,6 +153,7 @@ import { readVapidKeys } from '../push/vapid.js';
 import { playRecording } from '../recording/playback.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
+import { openHoldMusic } from '../room-sound/clips.js';
 import { writeWav } from '../room-sound/pcm.js';
 import type { ScreenRoom } from '../screen/room.js';
 import { saveAdapterKeys } from '../settings/adapter-keys.js';
@@ -166,6 +165,7 @@ import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf }
 import {
   createSettingsChooser,
   createSettingsServices,
+  keepOperatorName,
   readSettings,
   receptionistSettings,
   storedMailConnections,
@@ -176,7 +176,10 @@ import { openReceptionistFile, readReceptionistFile } from '../store/receptionis
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
+import type { Fetcher } from '../tunnel/check.js';
+import { listenerAt } from '../tunnel/port.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
@@ -206,6 +209,7 @@ import { openCallImprover } from './call-improve.js';
 import { openCallJudge } from './call-judge.js';
 import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
+import { phoneCallsAtOnce } from './calls-at-once.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
@@ -214,7 +218,10 @@ import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { deskService } from './desk.js';
+import { installDiary } from './diary.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
+import { startFindIndex } from './find-index.js';
+import { approvedReply, workHumanReview } from './human-review.js';
 import {
   closeCoreStores,
   coreServices,
@@ -232,9 +239,11 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { lookupOf } from './lookup.js';
+import { meetCameraOf } from './meet-camera.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
+import { startTranscriptWatch } from './meeting-transcripts.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createMeetingCaptureServices } from './meetings-capture.js';
 import { createMeetingChatServices } from './meetings-chat.js';
@@ -247,6 +256,8 @@ import { openOwnModel } from './own-model.js';
 import { createPairingSide } from './pairing-side.js';
 import { phoneAgentReceptionist } from './phone-agent-wiring.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { readRecordingWords } from './recording-words.js';
+import { collectRecordings, localRecordingsOf, startRecordingsCollection } from './recordings.js';
 import { scopeFor } from './scopes.js';
 import type { MemoryProbe } from './seat-memory.js';
 import { channelFindings } from './service-view.js';
@@ -274,6 +285,7 @@ import { startValue } from './value.js';
 import { version } from './version.js';
 import { resolveVoicePorts } from './voice-ports.js';
 import { openAccountVoices, openSampleSpeaker, openTalkVoice } from './voice-sample.js';
+import { createYourCalendars } from './your-calendars.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -439,6 +451,7 @@ export function instanceServices(
   const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
   const { showAnswerRules, previewAnswerRules, setAnswerRules, previewAccountRules, setAccountRules } =
     settingsServices;
+  const { showForwardTargets, setForwardTargets, setAnswersFor } = settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -484,6 +497,12 @@ export function instanceServices(
     store: publicAddressStore,
     server: () => where.server(),
     repoint: (home, which) => repointNumbers(home, phone, which),
+    fixed: async (home) => tailscaleFunnelProvider(await tailscaleHere(home, env)),
+    listener(home) {
+      const url = runningService(home)?.publicUrl;
+      return url === undefined ? undefined : listenerAt(url);
+    },
+    ...(mechanism.addressFetch === undefined ? {} : { fetcher: mechanism.addressFetch }),
   });
   // Cardea checking for, verifying and installing its own releases (PANT-3318).
   const update = createUpdateServices({ version, env });
@@ -570,11 +589,14 @@ export function instanceServices(
       playRecording(
         {
           callRecords: coreServices.callRecords,
-          async recorder(h, s) {
+          local: (h, s) => localRecordingsOf(h, s),
+          async recorder(h, s, channelId) {
             const runtime = mechanism.open(h);
             try {
               return {
-                recorder: await storedRecorder({ slug: s, runtime, registry: mechanism.registry }),
+                recorder: (await storedRecorders({ home: h, slug: s, runtime, registry: mechanism.registry }))(
+                  channelId,
+                ),
                 close: () => runtime.close(),
               };
             } catch (error) {
@@ -596,6 +618,7 @@ export function instanceServices(
     callJudge: (home, slug) => openCallJudge(mechanism, home, slug, logger),
     ownModel: (home, slug) => openOwnModel(mechanism, home, slug),
     thinking: (home, slug) => readThinking(mechanism, home, slug),
+    recordingWords: readRecordingWords,
     callImprover: (home, slug, scored) => openCallImprover(mechanism, home, slug, scored, logger),
     ...mechanism.services,
     showSettings,
@@ -603,6 +626,9 @@ export function instanceServices(
     setAdapter,
     showInstallSettings,
     setInstallSetting,
+    showForwardTargets,
+    setForwardTargets,
+    setAnswersFor,
     showAnswerRules,
     previewAnswerRules,
     setAnswerRules,
@@ -626,6 +652,12 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
       readiness: readinessWith(mechanism),
     }),
+    yourCalendars: createYourCalendars({
+      registry: mechanism.registry,
+      open: (home) => mechanism.open(home),
+      kinds: mechanism.joinerKinds,
+      settings: settingsServices,
+    }),
     meetingChat: createMeetingChatServices(),
     meetingCapture: createMeetingCaptureServices(),
     meetingFallback: createMeetingFallbackServices(),
@@ -641,9 +673,15 @@ export function instanceServices(
         throw new Error('The receptionist service must be running to send an approved reply.');
       },
       mailConnections: storedMailConnections,
-      // A Gmail draft is sent by the running service, which has the connection (PANT-2940).
-      async forward(home, slug, id) {
-        const answer = await askService(home, 'replies.approve', { slug, id }, SEND_ANSWER_MS);
+      // An approved reply is sent by the running service, which has the connections (PANT-2940, s46-gate).
+      async forward(home, slug, id, text, seen) {
+        const input = {
+          slug,
+          id,
+          ...(text === undefined ? {} : { text }),
+          ...(seen === undefined ? {} : { seen }),
+        };
+        const answer = await askService(home, 'replies.approve', input, SEND_ANSWER_MS);
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
@@ -825,6 +863,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
     handover: (slug) => pushing?.handover(slug),
     missed: (slug, callId) => void pushing?.notifier.notify('missed', callId, slug),
+    // The caller hears the truth and leaves a message; the operator hears why nobody's phone rang (PANT-4256).
+    noLine: (slug) =>
+      void notices
+        ?.tell(
+          slug,
+          'A caller could not be put through to you: your phone account had no call left to ring you with. A meeting joined by phone takes one too. They are asked for a message.',
+        )
+        .catch((error: unknown) => logger.warn({ err: error, receptionist: slug }, 'a full phone line was not told')),
     media,
     operatorCall: () => operatorCalls,
   });
@@ -939,6 +985,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               channels: document.channels ?? [],
               text: textLimitsOf(document),
               expireDays: repliesExpireDaysOf(document),
+              ...(document.replies?.hold === undefined ? {} : { repliesHoldDefault: document.replies.hold }),
+              humanReviewReply: document.human_review?.reply === true,
               responding: respondingOf(document),
             };
           },
@@ -959,8 +1007,42 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               confirm: (to, text) => noteDelivery?.tell(to, text) ?? Promise.resolve(false),
               ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
             })(slug, message),
+          // Late-bound, as above: the replies are made below.
+          async holdReply(slug, channelId, draft) {
+            const { document } = await readReceptionistFile(home, slug, readSettings);
+            const held = await runningReplies.hold(home, slug, {
+              sessionId: draft.sessionId,
+              channelId,
+              thread: draft.thread,
+              inReplyTo: draft.inReplyTo,
+              contactId: draft.contactId,
+              draftText: draft.text,
+              expireDays: repliesExpireDaysOf(document),
+              stopReason: draft.stopped,
+              keepWords: draft.keep,
+              partsLeft: draft.partsLeft,
+            });
+            if (!held.ok) throw new Error(held.reason);
+          },
+          tell: async (slug, text) => {
+            await notices?.tell(slug, text);
+          },
           warn: warnFor,
         });
+  // Dates in outgoing messages are checked against the calendars connected here (s46-dates).
+  const closeDiary =
+    mechanism.stored === undefined
+      ? undefined
+      : serveDiary(
+          home,
+          installDiary({
+            home,
+            runtime: openedHome,
+            slugs: async () =>
+              (await coreServices.listReceptionists(home)).filter((r) => r.state === 'ready').map((r) => r.slug),
+            warn: warnFor,
+          }),
+        );
   // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
   const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
@@ -973,6 +1055,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     // The call screen's points step (s24-points) runs under the room's gate, wall and spend.
     screen: live.screenRoom,
     kinds: mechanism.joinerKinds,
+    keepName: keepOperatorName,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
@@ -1020,12 +1103,41 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         const id = pickCaptureSource(wanted);
         return id === undefined ? undefined : createProcessCaptureSource(id);
       },
-      speech: (slug) => mechanism.captureSpeech(openedHome(), slug),
+      // The voice pair's own speech first; without one, the Google key the receptionist already has (PANT-3740).
+      speech: async (slug) => (await mechanism.captureSpeech(openedHome(), slug)) ?? talkGoogle?.listening(slug),
       // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
       // The call screen's steps may run on a capture with its notice (s24-listening-gate).
       listening: (slug, meetingId, running, reason) => live.screenGate.capture(slug, meetingId, running, reason),
+      notify: async (slug, text) => notices?.tell(slug, text),
     },
+  });
+  const runningReplies = createRepliesService({
+    deliver: async (slug, reply, text, how) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.sendReply === undefined) {
+        throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+      }
+      await instance.sendReply(approvedReply(reply, text, how));
+    },
+    mailConnections: storedMailConnections,
+    sendHeld: async (slug, reply, how) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.sendHeld === undefined) {
+        throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+      }
+      return instance.sendHeld(reply.id, how);
+    },
+    writeHeld: async (slug, reply, how) => {
+      const instance = connected?.get(slug)?.instance(reply.channelId);
+      if (instance?.writeHeld === undefined)
+        throw new Error(`Channel ${reply.channelId} is not running, so nothing was written.`);
+      await instance.writeHeld(reply.id, how);
+    },
+    resume: (slug, channelId, sessionId) => {
+      connected?.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
+    },
+    notify: async (slug, text) => notices?.tell(slug, text),
   });
   const baseServices = instanceServices(env, mechanism, logger);
   const liveLinkedin = linkedinService(mechanism, linkedinPolicy, live);
@@ -1051,6 +1163,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       live: meetings,
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
+    yourCalendars: createYourCalendars({
+      registry: mechanism.registry,
+      open: (h) => mechanism.open(h),
+      kinds: mechanism.joinerKinds,
+      settings: createSettingsServices({ registry: mechanism.registry }),
+      ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
+    }),
     // The daily morning brief (PANT-3340) sends through the connections this service holds.
     ...(connected === undefined
       ? {}
@@ -1060,7 +1179,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
-            async dial(slug, from, to) {
+            async dial(slug, from, to, permit) {
               const row = await bindingStore?.getReceptionist(slug);
               const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
               if (!bindingStore || row?.state !== 'ready' || !base?.startsWith('https://'))
@@ -1071,6 +1190,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               if (!numbers.ok || numbers.adapterId !== 'numbers.plivo' || !channel.ok || channel.adapterId !== PLIVO)
                 throw new Error('Plivo unavailable');
               const { routeId } = await createRouteBindings(bindingStore).bindRoute({ receptionistId: row.id }, PLIVO);
+              await handOver(permit, { thread: '', text: CALL_TEXT, recipients: [to] });
               return (numbers.instance as PlivoNumbers).dial(
                 from.slice(1),
                 to.slice(1),
@@ -1088,27 +1208,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               },
             },
           },
-          replies: createRepliesService({
-            deliver: async (slug, reply, text) => {
-              const instance = connected.get(slug)?.instance(reply.channelId);
-              if (instance?.deliver === undefined) {
-                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
-              }
-              await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
-            },
-            mailConnections: storedMailConnections,
-            sendHeld: async (slug, reply) => {
-              const instance = connected.get(slug)?.instance(reply.channelId);
-              if (instance?.sendHeld === undefined) {
-                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
-              }
-              return instance.sendHeld(reply.id);
-            },
-            resume: (slug, channelId, sessionId) => {
-              connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
-            },
-            notify: async (slug, text) => notices?.tell(slug, text),
-          }),
+          replies: runningReplies,
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),
@@ -1171,7 +1271,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           async summary(slug, messageId) {
             const parsed = parseSlug(slug);
             if (!parsed.ok) return undefined;
-            return (await (await records.callRecords(home, parsed.slug)).getMessage(messageId))?.summary;
+            const { slug: file } = parsed;
+            return (await onceStored(async () => (await records.callRecords(home, file)).getMessage(messageId)))
+              ?.summary;
+          },
+          async callSummary(slug, callId) {
+            const parsed = parseSlug(slug);
+            if (!parsed.ok) return undefined;
+            const { slug: file } = parsed;
+            return (
+              (await onceStored(async () => (await records.callRecords(home, file)).getCall(callId)))?.call.summary ??
+              undefined
+            );
           },
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
@@ -1181,6 +1292,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     connected === undefined
       ? undefined
       : startDailyBrief({
+          home,
+          now: () => Date.now(),
+          channelsOf: (slug) => connected.get(slug),
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
+  // The full notes of a meeting (PANT-4251): off until the operator chooses where they go.
+  const notesTo =
+    connected === undefined
+      ? undefined
+      : startNotesTo({
           home,
           now: () => Date.now(),
           channelsOf: (slug) => connected.get(slug),
@@ -1235,8 +1357,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
+    // What an earlier run left half sent, before anything new can go out (s46-gate).
+    const installed = await openSystemStore(home);
+    try {
+      await recoverSends(home, installed.outgoing, ready, Date.now, (slug, error) =>
+        logger.warn({ receptionist: slug, err: error }, 'what an earlier run was sending could not be sorted out'),
+      );
+    } finally {
+      await installed.close();
+    }
     await connected?.start(ready);
     await meetings.start(ready);
+    await capture.recover(home, ready, (slug, error) =>
+      logger.warn({ receptionist: slug, err: error }, 'what an earlier run captured could not be stored'),
+    );
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
       const open = openedHome();
@@ -1480,9 +1614,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     await tryIt?.dispose().catch(() => undefined);
     notices?.close();
     dailyBrief?.close();
+    notesTo?.close();
     push.close();
     await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
+    closeDiary?.();
     live.close();
     journal.close();
     await closePublicSide().catch(() => undefined);
@@ -1497,7 +1633,30 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),
     expires: (slug) => hasSomethingToExpire(home, slug),
-    open: (slug) => openDataHandling(mechanism, home, slug),
+    async open(slug) {
+      // By the replies themselves, which tell the operator; the sweep would drop them without a word.
+      await runningReplies.expire(home, slug);
+      return openDataHandling(mechanism, home, slug);
+    },
+    log: logger,
+  });
+  // What was said becomes findable a moment after a conversation ends, and once for all earlier ones (PANT-4255).
+  const findIndex = startFindIndex({
+    home,
+    receptionists: () => receptionistStatus(home),
+    live: async (slug) => (await live.services.liveCalls(home, slug)).list().length > 0,
+    log: logger,
+  });
+  // Recordings still at the phone company are brought here now and every ten minutes (PANT-3736).
+  const recordings = startRecordingsCollection({
+    round: async () =>
+      collectRecordings({
+        home,
+        slugs: (await receptionistStatus(home)).filter((r) => r.state === 'ready').map((r) => r.slug),
+        open: (opened) => mechanism.open(opened),
+        registry: mechanism.registry,
+        log: logger,
+      }),
     log: logger,
   });
   // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
@@ -1529,13 +1688,29 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
         // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
-        const { replies } = services;
-        if (replies !== undefined)
-          await autoSendCallOnePagers(store, (id) => replies.approve(home, slug as Slug, id)).catch((error: unknown) =>
-            logger.warn({ err: error }, 'a one-pager email was not sent by itself'),
-          );
+        if (connected !== undefined)
+          await autoSendCallOnePagers(store, (id) =>
+            runningReplies.approve(home, slug as Slug, id, undefined, { automatic: true }),
+          ).catch((error: unknown) => logger.warn({ err: error }, 'a one-pager email was not sent by itself'));
       }),
     log: logger,
+  });
+  // Messages in the owner's name that wait for an approval in Human Review (PANT-3807): filed, followed and
+  // sent once approved. Idle while no `human_review` kind is on.
+  const humanReviews = startDispatchTicker({
+    receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
+    work: (slug) =>
+      workHumanReview({
+        home,
+        slug: slug as Slug,
+        open: () => mechanism.open(home),
+        instance: (channelId) => connected?.get(slug)?.instance(channelId),
+        mailConnections: storedMailConnections,
+        notify: async (text) => notices?.tell(slug, text),
+        now: () => new Date(),
+      }),
+    log: logger,
+    everyMs: 15_000,
   });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const comparisons = startComparisons(
@@ -1604,6 +1779,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       return { source: resolved.instance as NotesSource, close: () => runtime.close() };
     },
   });
+  // The transcript a meeting service made itself (PANT-4312), for meetings Cardea lacks words of.
+  const transcripts = startTranscriptWatch({
+    mechanism,
+    home,
+    slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+  });
   const cardRetries = startCardRetries({
     receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
     waiting: (slug) => hasWaitingMemory(home, slug),
@@ -1638,12 +1819,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([
           phoneAgentRefresh.stop(),
           retention.stop(),
+          findIndex.stop(),
+          recordings.stop(),
           cardRetries.stop(),
           comparisons.stop(),
           notetakers.stop(),
+          transcripts.stop(),
           briefs.stop(),
           value.stop(),
           dispatches.stop(),
+          humanReviews.stop(),
         ]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
@@ -1659,9 +1844,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await notices?.settled();
         notices?.close();
         dailyBrief?.close();
+        notesTo?.close();
         await push.notifier.settled();
         push.close();
         await connected?.close();
+        closeDiary?.();
         await closePublicSide();
         journal.close();
         await Promise.all([records.close(home), closeCoreStores(home)]);
@@ -1754,6 +1941,8 @@ export interface AdapterMechanismOptions {
   stored?: StoredSettingsAccess;
   /** Test seam: how a phone agent adapter reaches its provider, in place of the network (PANT-3646). */
   phoneAgentFetch?: typeof fetch;
+  /** Test seam: how the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  addressFetch?: Fetcher;
 }
 
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
@@ -1763,6 +1952,8 @@ export interface AdapterMechanism {
   readonly joinerKinds: JoinerKinds;
   /** How receptionists' stored settings are read; absent in a process built without them. */
   readonly stored?: StoredSettingsAccess;
+  /** How the public address is asked; the network when absent. */
+  readonly addressFetch?: Fetcher;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
   readonly services: AdapterServices & { wizard: WizardServices };
   /**
@@ -1818,7 +2009,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (settings.choice === 'none') return undefined;
       const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
       const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
-      return adapter.open({ home, settings, sampleRate });
+      const bed = adapter.open({ home, settings, sampleRate });
+      if (bed?.missing !== undefined) {
+        opts.logger?.warn(
+          { receptionist: slug, sound: bed.missing, instead: bed.clip.name },
+          'A background sound is gone or cannot be read; another one plays in its place.',
+        );
+      }
+      return bed;
     } catch {
       return undefined;
     }
@@ -1848,18 +2046,53 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
+  /** Per open home: the calls of all its Plivo lines, for the limit of the phone account (PANT-4256). */
+  const accountCalls = new WeakMap<HomeRuntime, AccountCalls>();
+  const callsOf = (home: HomePath, runtime: HomeRuntime): AccountCalls => {
+    const calls =
+      accountCalls.get(runtime) ?? createAccountCalls({ limit: () => phoneCallsAtOnce(home), now: Date.now });
+    accountCalls.set(runtime, calls);
+    return calls;
+  };
   const wiredPlivo = plivoDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');
     const wiring = await wirePhone(scope);
+    // The account the line's number belongs to: people are rung from the same number (PANT-4151).
+    const numbers = async () => {
+      const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
+      return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
+    };
+    const calls = callsOf(origin.home, origin.runtime);
+    const { document } = await readReceptionistFile(origin.home, scope.id as Slug, readSettings);
+    // A meeting is called from the receptionist's own number, never from one it only answers.
+    const dialsMeetings =
+      origin.line === undefined
+        ? plivoMeetingDial({
+            home: origin.home,
+            slug: scope.id as Slug,
+            runtime: origin.runtime,
+            document,
+            numbers,
+            async lineFree(lastCall) {
+              const account = await numbers();
+              return calls.lineFree(lastCall, account && (() => account.liveCalls()));
+            },
+          })
+        : undefined;
     return {
       ...wiring,
+      ...(dialsMeetings === undefined ? {} : { dialsMeetings }),
+      countCalls: calls.count,
+      noLine: () => origin.live?.noLine?.(scope.id as Slug),
       ...(origin.live?.operatorCall === undefined ? {} : { operatorCall: origin.live.operatorCall() }),
       outbound: (event) =>
         withDispatch(origin.home, scope.id as Slug, {}, dispatchSettings, (engine, store) =>
           onCall(engine, store, event),
         ),
       roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
+      holdSound: async () => openHoldMusic(8000),
+      numbers,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
@@ -1953,18 +2186,22 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     async camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
-      const paired = await pairedPresence(origin.home, scope.id);
-      const wearer = paired === undefined ? scope.id : paired.characterId;
-      if (wearer === null) return undefined;
-      // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
-      const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
-      return loadMeetCamera(origin.home, wearer, face, (reason) =>
+      return meetCameraOf(origin.home, scope.id, mode, (reason, instead) =>
         opts.logger?.warn(
-          { receptionist: scope.id, reason },
-          `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`,
+          { receptionist: scope.id, reason, instead },
+          instead === 'picture face'
+            ? `${LIVE_FACE_ID}: there is no 3D face to draw, so the camera draws the picture face`
+            : `${LIVE_FACE_ID}: the live face cannot be drawn, so the camera shows the character's pictures`,
         ),
       );
+    },
+    onFace(scope, { shown, reason }) {
+      if (shown === 'live') opts.logger?.info({ receptionist: scope.id }, `${LIVE_FACE_ID}: the live face is back`);
+      else
+        opts.logger?.warn(
+          { receptionist: scope.id, reason },
+          `${LIVE_FACE_ID}: the camera shows the still picture instead of the live face`,
+        );
     },
     onJoinError(scope, { errorClass, message }) {
       opts.logger?.warn(
@@ -2206,6 +2443,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   return {
     registry,
     joinerKinds: opts.joinerKinds ?? buildJoinerKinds,
+    ...(opts.addressFetch === undefined ? {} : { addressFetch: opts.addressFetch }),
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,

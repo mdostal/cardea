@@ -1,0 +1,23 @@
+id: s47-states
+epic: cardea-s47-faces
+title: "Each state looks different, with a greeting and a surprise"
+status: pending
+ticket: PANT-4484
+complexity: high
+methodology: bdd
+depends_on: ["s47-body"]
+description: "Two optional states, `greeting` and `surprised`, and two typed signals, `farewell` and `slot_gone`. Expressions are stronger, brows softer at rest, each state has a bearing and a hold time of its own, in 3D and in 2D."
+acceptance_criteria:
+- "Given a character file of today, then it is still valid and shows a fitting state in place of the two new ones; given a file with them, then an older Cardea refuses it with a plain reason, and docs/character-format.md says so."
+- "Given a session begins, then the assistant's first words, an announcement included, are shown as a greeting until that turn ends."
+- "Given the closing line begins, in a meeting or a call, then goodbye shows from its first word to the end."
+- "Given a time just agreed turns out taken, then a surprise shows for a second and a half; given an interruption, then listening shows."
+- "Given the code, then a state is chosen from typed events only, and no rule reads the other party's words for it."
+- "Given shuffled clips of a played conversation at 320 wide without a sign, then a reviewer who did not build it names at least 8 of 10 in 3D, and every one of greeting, listening, thinking, speaking and goodbye."
+- "Given a state change, then it blends and never jumps; states that change quickly do not flicker."
+- "Given the voice speaks, then the lips follow within 120 ms in every state."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.
+- concern: conversation-safety
+  action: States come from typed events only, never from the other party's words.

@@ -21,6 +21,9 @@ async function readBody(req: IncomingMessage): Promise<string> {
 
 async function listen(handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>): Promise<LoopbackServer> {
   const server: Server = createServer((req, res) => {
+    // No connection is reused (PANT-4166): on a loaded machine a client could send on a kept-alive socket the
+    // moment this server closes it as idle, and the call fails as unreachable.
+    res.setHeader('connection', 'close');
     handler(req, res).catch((error: unknown) => {
       res.writeHead(500, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: String(error) }));

@@ -216,6 +216,8 @@ Prices and paid items say who sells them. Cardea takes no payment and has no pai
 
 The operator stream carries `character.state` with `data.state` for each live session. Caller speech or interruption gives listening, a received turn gives thinking, and a reply or agent audio gives speaking. Silence returns to idle. Forwarding or a completed booking gives pleased, a refusal or no-fit gives sorry, and asking again gives confused. The last state is goodbye before the session closes. Only typed signals count. Transcripts never select a state.
 
+**At rest a face is neutral; a smile is an action.** Between sentences, while listening and while waiting, the mouth is closed and relaxed with level corners, friendly but not smiling. A smile belongs to the first appearance (not when the face appears already listening or thinking), to `pleased` and `goodbye`, and now and then to something that is said. When the main picture of a character smiles, draw a neutral one for `idle`. The live driver follows this (PANT-4681): a smile that is on fades out as soon as a state without one begins.
+
 An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations (D27). It is fixed when the shared event bus starts.
 
 Open **Character** in the operator UI to preview an imported image for any state. Request a change and approve it beside the image. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
@@ -241,6 +243,7 @@ A character package may include a full open-character profile alongside `states`
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel, moved by the same driver as the 3D face (see [operator-ui.md](operator-ui.md#the-2d-face-from-layers)).
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
   The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions, eyes and natural arms.
+- `picture-face/`: an optional folder beside `character.yaml`, not named in it (PANT-4773): one accepted portrait made to move, see [the picture face](#the-picture-face).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
 
@@ -289,6 +292,30 @@ In the operator block these fields render as `Greeting style`, `How you say no`,
 
 When a character has a 3D model and the assistant wearing it has chosen the `3d` face (see [assistants-and-roles.md](assistants-and-roles.md#voice-meeting-name-and-look)), the operator app draws it moving on Talk and in the live view; with `2d` it draws the layered art, and with `picture` (the default) the still picture. The character's own page always previews the model, with a button for each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
 
+The same movements play in the app and in a meeting (PANT-4483). A model moves in every part it has: the bones are found by name, in any case, and a missing one is left out.
+
+| Part | Bone names |
+| --- | --- |
+| Body | `chest`, otherwise `body` or `spine` |
+| Neck, head | `neck`, `head` |
+| Wings | `wing_l` and `wing_r`, also `wing_left` or `leftWing` |
+| Ears | `ear_l` and `ear_r`, also `ear_left` or `leftEar` |
+| Tail | `tail_1` to `tail_4`, from the body outwards |
+
+A face shape named `breathIn`, `breatheIn` or `chestExpand` is used for breathing. A model without a head bone turns as a whole. In a meeting the arms of a VRM person do not move yet.
+
 The still picture shows until the first frame is drawn, and the 2D art (when the character has it) or the still picture comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 
 The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).
+
+## The picture face
+
+A picture face is one accepted portrait, cut into layers and moved live in a meeting (PANT-4773). Nothing in it is a finished clip: every frame is drawn when it is shown, from the voice and the state of the conversation. Cardea reads and draws it; it does not make one (D66).
+
+`picture-face/face.json` holds the settings, `format: "cardea-picture-face"` and `version: 1`; `apps/receptionist/src/character/live-face/picture-format.ts` describes each field. Beside it lie one binary with the meshes and how each mouth shape, the lids, the brows and the smile move them, and up to 12 WebP or PNG pictures of at most 4096 points a side and 16 million points together. A value in the binary that is not a number, or lies far outside the picture, is refused. All files together are at most 16 MiB. Places are given in the points of a 2752×1536 portrait; `moves` is this person's own measure for each movement, so a portrait that only bears a small turn of the head is never turned further.
+
+Import checks everything first and says what is wrong: a missing file, a link, a path that leaves the folder, a picture of another size, a mesh that was not copied whole, or a version this Cardea does not draw. Only the files `face.json` names are copied. One that breaks later leaves the still picture on the camera, and the service log says why.
+
+It counts as the character's `2d` face, and stands in for `3d` when there is no 3D model. The shared face driver moves it; the frame budget and the fall back to the stills are those of the 3D face. Its head is held to about two points of the camera picture a frame, a blink takes at least two frames down and three up, and each time it appears it begins from the still. The Talk page still shows the still picture for it. What it cannot do: turn far to the side, frown, or close the lips on every M, because the mouth is read from the sound alone (B and P, and an M that is a clear hum, do shut them).
+
+Make `idle` for such a character a PNG of 16:9 with a clear background, framed as the live face is (the face at rest, drawn alone). The camera then draws it edge to edge where the live face stands, with the same small sign, so the change between the two is hardly seen. A still of another shape is shown smaller in the middle, with the name bar, as for every other character. Why the still is shown instead of the live face is in the log.

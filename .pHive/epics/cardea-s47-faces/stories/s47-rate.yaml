@@ -1,0 +1,21 @@
+id: s47-rate
+epic: cardea-s47-faces
+title: "The real frame rate, and stepping down when it drops"
+status: pending
+ticket: PANT-4486
+complexity: high
+methodology: bdd
+depends_on: ["s47-frame"]
+description: "Counted are the frames the machine makes, not those Meet sends on. Each step has a wish and a limit of four fifths of it: 3D at 15, 3D at 10, the same look in 2D at 15 and 10, its still picture. The live view and the assistant's face say which step is in use and why."
+acceptance_criteria:
+- "Given fewer frames than the step's limit are made for ten seconds, then the face goes one step down without a black frame; a test with drawing slowed outside the page's own script proves it."
+- "Given Meet sends fewer frames than were made, or nothing takes the camera, then the face does not step down."
+- "Given the step at 10 frames holds 8 or more, then it stays there."
+- "Given a step down, then it does not go up again in that session, and never shows another character."
+- "Given three gaps in the assistant's own sound within ten seconds, then the face steps down."
+- "Given WebGL is missing or the model cannot be loaded, then the next step is used and the reason is said, never silence."
+- "Given a face is on, then the live view and the assistant's page say the kind, what draws it and the rate, in plain words."
+- "Given a test on 4 and on 2 limited cores, then the first sound of an answer comes at most 50 ms later at the median with the step in use than without a face."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

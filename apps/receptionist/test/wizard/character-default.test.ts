@@ -73,10 +73,13 @@ describe('PANT-2801 the default character for a receptionist that joins meetings
       '--no-record-audio',
     ]);
     expect(init.err).toBe('');
-    // No character chosen and no meetings: nothing is imported, and doctor would say there is no picture.
+    // No character chosen and no meetings: nothing is imported, and doctor says that the default picture stands in.
     expect(readInstalledCharacter(h.home, 'studio')).toBeNull();
-    expect(pictureFinding(h.home, 'studio')).toMatchObject({ level: 'warn', message: `studio: ${NO_PICTURE_NOTE}` });
-    expect(pictureFinding(h.home, 'studio').fix).toContain('cardea character import studio --default');
+    expect(await pictureFinding(h.home, 'studio')).toMatchObject({
+      level: 'warn',
+      message: `studio: ${NO_PICTURE_NOTE}`,
+    });
+    expect((await pictureFinding(h.home, 'studio')).fix).toContain('cardea character import studio --default');
 
     const terminal = createOperationContext({ home: h.home, via: 'cli', services: h.services });
     const answers = { ...plainAnswers('team'), [CHARACTER_MODE_KEY]: 'default' };
@@ -85,7 +88,7 @@ describe('PANT-2801 the default character for a receptionist that joins meetings
       problems: [],
     });
     expect(readInstalledCharacter(h.home, 'team')?.manifest.name).toBe('Doorway');
-    expect(pictureFinding(h.home, 'team')).toEqual({
+    expect(await pictureFinding(h.home, 'team')).toEqual({
       level: 'ok',
       message: 'team: joins meetings as Doorway on camera.',
     });

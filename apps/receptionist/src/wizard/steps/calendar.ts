@@ -4,12 +4,8 @@
 // settings: on an existing receptionist only a person at the prompt changes them.
 import type { Answers } from '@cardea/conversation';
 import { plusTagAddress } from '../../adapters/calendar/google/plus-tags.js';
-import {
-  CALENDAR_GOOGLE_ID,
-  GOOGLE_CALENDAR_FIELD,
-  isCalendarId,
-  PRIMARY_CALENDAR,
-} from '../../adapters/calendar/google/settings.js';
+import { CALENDAR_GOOGLE_ID, GOOGLE_CALENDAR_FIELD } from '../../adapters/calendar/google/settings.js';
+import { googleAccountOf } from '../../calendar/google-account.js';
 import { DEFAULT_MEETING_OPENING_LINE, renderOpeningLine } from '../../meetings/behaviour/lines.js';
 import {
   type InvitationsChoice,
@@ -19,6 +15,7 @@ import {
   MEETING_STT,
   type MeetingSettings,
 } from '../../settings/schema.js';
+import { spokenName } from '../../store/answers-for.js';
 import type { CoreWizardStep } from '../plan.js';
 import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
@@ -63,16 +60,6 @@ export const asksForAddress = (answers: Answers): boolean => answers[INVITATIONS
  */
 export const hasAddressStep = (answers: Answers): boolean =>
   asksForAddress(answers) || (typeof answers[INVITE_ADDRESS_KEY] === 'string' && answers[INVITE_ADDRESS_KEY] !== '');
-
-/**
- * The account a Google calendar id names: an account's own calendar is known by the account's address;
- * `primary`, and the calendars Google names itself (secondary, imported, holidays), name none.
- */
-export function googleAccountOf(calendar: unknown): string | undefined {
-  const id = typeof calendar === 'string' ? calendar.trim().toLowerCase() : '';
-  if (id === PRIMARY_CALENDAR || !isCalendarId(id) || /calendar\.google\.com$/.test(id)) return undefined;
-  return id;
-}
 
 /**
  * The address proposed for invitations (PANT-3220, D69): the receptionist's own plus address in the
@@ -133,7 +120,7 @@ export function answersMeetings(answers: Answers): boolean {
  * start, as a meeting fills them in when the receptionist has no character. Left as written without one.
  */
 export function openingLinePreview(line: string, brand: string | undefined): string {
-  const name = brand?.trim() ?? '';
+  const name = spokenName(brand?.trim() ?? '');
   return name === '' ? line : renderOpeningLine(line, { receptionistName: name, answersFor: name });
 }
 

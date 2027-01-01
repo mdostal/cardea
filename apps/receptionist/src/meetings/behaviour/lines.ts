@@ -4,8 +4,11 @@
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
 import { sameName } from '../../character/meeting-name.js';
+import { fillAnswersFor } from '../../store/answers-for.js';
 import type { MeetingAbout } from './about.js';
+import { noticeIn } from './opening-notice.js';
 import type { Stance } from './stance.js';
+import { isQuestion, sentencesOf } from './turns.js';
 
 /** What is being kept of the meeting at this moment. */
 export interface Kept {
@@ -43,16 +46,24 @@ const nameless = ({ receptionistName, answersFor }: MeetingNames): boolean => sa
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
 export function renderOpeningLine(template: string, names: MeetingNames): string {
   const { receptionistName, answersFor } = names;
-  return (template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template)
+  const line = template === DEFAULT_MEETING_OPENING_LINE && nameless(names) ? NAMELESS_OPENING_LINE : template;
+  return fillAnswersFor(line, answersFor)
     .replaceAll('{name}', receptionistName)
-    .replaceAll('{receptionistName}', receptionistName)
-    .replaceAll('{answers_for}', answersFor)
-    .replaceAll('{answersFor}', answersFor);
+    .replaceAll('{receptionistName}', receptionistName);
 }
 
 /** What is said when audio is recorded; the wizard quotes it (`wizard/steps/recording.ts`). */
 export const MEETING_AUDIO_LINE =
   'The audio of this meeting is being recorded, and I take notes. Say "stop recording" and both stop.';
+
+/** The same where the opening line has just said that notes are taken and how to stop that (PANT-4526). */
+const MEETING_AUDIO_TOO_LINE =
+  'The audio of this meeting is being recorded as well. Say "stop recording" and both stop.';
+
+/** About how long a letter of a line takes to say. */
+export const SPEECH_MS_PER_CHAR = 65;
+/** An assistant that only listens is through with its opening before this. */
+export const SHORT_OPENING_MS = 8_000;
 
 /** The recording notice: what is kept, and how to stop it. Said as it is after any opening, a cover one too. */
 export function meetingRecordingNotice({ notes, audio }: Kept): string {
@@ -64,15 +75,82 @@ export function meetingRecordingNotice({ notes, audio }: Kept): string {
 }
 
 /**
+ * The part of an opening line for whoever comes later: up to the sentence that says who speaks. An opening may go
+ * on with a joke or a question, and said again at every arrival that stops the meeting. Undefined, for the
+ * default line, where it never says who speaks.
+ */
+export function helloOf(names: MeetingNames): string | undefined {
+  if (names.openingLine === undefined) return undefined;
+  const sentences = sentencesOf(renderOpeningLine(names.openingLine, names));
+  const says = (sentence: string) =>
+    [names.receptionistName, names.answersFor].some((name) => name.trim() !== '' && sentence.includes(name));
+  const at = sentences.findIndex((sentence) => says(sentence));
+  return at === -1
+    ? undefined
+    : sentences
+        .slice(0, at + 1)
+        .join(' ')
+        .trim();
+}
+
+const CUT_OFF = 'I was cut off for a moment and am back.';
+
+/** The first words of a receptionist that is in again after it was cut off: that it was, and who it is. */
+export const backAgainLine = (names: MeetingNames): string =>
+  `${CUT_OFF} ${helloOf(names) ?? renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names)}`;
+
+/**
  * Says the opening line (operator's or default) followed by what is kept. It is also all that is said again for
  * whoever joins later: what it is and that it takes notes, without the question (PANT-3285).
  */
-export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: true, audio: false }): string {
+export function meetingAnnouncement(
+  names: MeetingNames,
+  kept: Kept = { notes: true, audio: false },
+  /** What is said right after it. */
+  then = '',
+): string {
   const intro =
     names.openingLine !== undefined
       ? renderOpeningLine(names.openingLine, names)
       : renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names);
-  return `${intro} ${meetingRecordingNotice(kept)}`;
+  if (!kept.notes || noticeIn(`${intro} ${then}`, [names.receptionistName, names.answersFor]) === undefined)
+    return `${intro} ${meetingRecordingNotice(kept)}`;
+  // The operator's own line says it already, and once is enough. That sound is recorded is always said in fixed words.
+  return kept.audio ? `${intro} ${MEETING_AUDIO_TOO_LINE}` : intro;
+}
+
+/**
+ * All that an assistant says to begin with that only listens (PANT-4526), and again for whoever comes later: who it is
+ * and what is kept, in one line without a question. Of the operator's own opening line it uses the part up to who
+ * speaks, and its notice where it has one; where that takes too long, the usual words, and shorter ones.
+ */
+export function listeningOpening(names: MeetingNames, kept: Kept): string {
+  const { receptionistName, answersFor, openingLine } = names;
+  const statements = (line: string): string =>
+    sentencesOf(line)
+      .filter((sentence) => !isQuestion(sentence))
+      .join(' ');
+  const hello = statements(helloOf(names) ?? '');
+  const own =
+    openingLine === undefined || kept.audio || !kept.notes
+      ? undefined
+      : noticeIn(renderOpeningLine(openingLine, names), [receptionistName, answersFor])?.filter(
+          (sentence) => !hello.includes(sentence),
+        );
+  const usual = renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names);
+  const notice = meetingRecordingNotice(kept);
+  // In again: who it is they heard before.
+  const back = hello.startsWith(CUT_OFF) ? [`${CUT_OFF} ${notice}`, `I am back. ${notice}`] : [];
+  const lines = [
+    ...(hello === '' || own === undefined ? [] : [[hello, ...own].join(' ')]),
+    ...(hello === '' ? [] : [`${hello} ${notice}`]),
+    ...back,
+    `${usual} ${notice}`,
+    `Hello, I am ${receptionistName}. ${notice}`,
+    `${receptionistName} here. ${notice}`,
+  ];
+  const short = lines.find((line) => line.length * SPEECH_MS_PER_CHAR < SHORT_OPENING_MS);
+  return short ?? `I am an AI assistant. ${notice}`;
 }
 
 /**
@@ -137,7 +215,9 @@ function purposeLine(
  * the announcement alone.
  */
 export function meetingOpening(names: MeetingNames, kept: Kept, asks: boolean, stance: Stance = 'meeting'): string {
-  return `${meetingAnnouncement(names, kept)} ${meetingPurposeLine(names, asks, stance)}`.trim();
+  if (stance === 'notes') return listeningOpening(names, kept);
+  const purpose = meetingPurposeLine(names, asks, stance);
+  return `${meetingAnnouncement(names, kept, purpose)} ${purpose}`.trim();
 }
 
 /**
@@ -164,8 +244,16 @@ export const meetingMoveOnLines = (answersFor: string): readonly string[] => [
   'Shall I ask the team to get back to you?',
 ];
 
-/** Said when nothing has been heard for a while though people are there (PANT-2716): it went deaf. */
-export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
+/** Said once each time by whoever runs a meeting and hears nobody, before it leaves and comes back (PANT-4301). */
+export const MEETING_AUDIO_REJOIN_LINE = "My audio isn't working. Let me rejoin.";
+
+/** Its first words back in a meeting it runs. Everybody there was told before that it takes notes. */
+export const meetingBackLine = (): string => 'I am back. Please go on from where we were.';
+
+export const MEETING_AUDIO_GAVE_UP_START = 'I still cannot hear anyone, so I cannot go on.';
+/** It ran the meeting and hears nobody after coming back twice: its last words. */
+export const meetingGaveUpLine = (answersFor: string): string =>
+  `${MEETING_AUDIO_GAVE_UP_START} ${answersFor} will follow up with you. Goodbye.`;
 
 /**
  * The answer to a goodbye (PANT-3314): a short thanks and goodbye, by name where one was given. It promises
@@ -174,6 +262,28 @@ export const MEETING_DEAF_LINE = "Sorry, I can't hear anyone right now.";
 export function meetingGoodbyeLine(name?: string): string {
   return name === undefined ? 'Thank you for your time. Goodbye.' : `Thank you for your time, ${name}. Goodbye.`;
 }
+
+/**
+ * The farewell said in a meeting where a call says "Thank you for calling" (PANT-3754): nobody in a meeting called.
+ */
+export const MEETING_FAREWELL_LINE = meetingGoodbyeLine();
+
+const SPEAKS_OF_CALLING = /\bcall(?:ing|ers?)\b/i;
+const THANKS_FOR_CALLING = /\b(thank you|thanks)( so much| very much)? for calling\b/gi;
+
+/**
+ * A closing line as it is said in a meeting (PANT-3754): one written for the phone that speaks of calling or of a
+ * caller gives way to `instead`, which does not.
+ */
+export const meetingClosingLine = (line: string, instead: string): string =>
+  SPEAKS_OF_CALLING.test(line) ? instead : line;
+
+/** A sentence of the model's in a meeting: "thank you for calling" becomes "thank you for your time" (PANT-3754). */
+export const withoutCalling = (sentence: string): string =>
+  sentence.replace(
+    THANKS_FOR_CALLING,
+    (_all, thanks: string, much: string | undefined) => `${thanks}${much ?? ''} for your time`,
+  );
 
 /** Said once when what was heard twice in a row could not have been words (PANT-3314). */
 export const MEETING_UNCLEAR_LINE = 'Sorry, I could not make that out.';
@@ -188,6 +298,25 @@ export function meetingLanguagesLine(languages: readonly string[], answersFor: s
       ? (languages[0] ?? 'English')
       : `${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}`;
   return `Sorry, I only speak ${spoken}. I can take a message for ${answersFor}.`;
+}
+
+/** All it says when the operator tells it to be quiet, or lifts that (PANT-4524). */
+export const MEETING_QUIET_LINE = 'Okay.';
+/** Only listening, all it had to say to its name was a question (PANT-4525). */
+export const MEETING_ONLY_NOTES_LINE = 'I only take notes in this meeting.';
+
+/** Once in a meeting, to somebody with another name who tells it to be quiet: only the operator can. */
+export const meetingNotYoursLine = (answersFor: string): string => `Only ${answersFor} can do that.`;
+
+/** The answer to "are you a person?" while it only listens or is not spoken to (s48), whichever way it is asked. */
+export const meetingNotPersonLine = (receptionistName: string): string =>
+  `I am not a person. I am ${receptionistName}, an automated assistant.`;
+
+/** Asked which languages it speaks (s48-language-once): code says what is so, never the model. */
+export function meetingLanguagesAnswer(languages: readonly string[] | 'any'): string {
+  if (languages === 'any') return 'I speak English, and I try to answer you in your own language.';
+  if (languages.length <= 1) return `I only speak ${languages[0] ?? 'English'}.`;
+  return `I speak ${languages.slice(0, -1).join(', ')} and ${languages.at(-1) as string}.`;
 }
 
 /** The one read-back of a name the captions may have misheard (PANT-2716). */
@@ -225,14 +354,6 @@ export function roomPictureAllowedLine(name: string, answersFor: string): string
 /** Said when the operator could not be reached: the meeting can still leave a message. */
 export function meetingForwardFailedLine(answersFor: string): string {
   return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
-}
-
-/**
- * Said once a meeting, when nothing anybody says reaches the receptionist (PANT-2804): the room knows it
- * cannot hear them, and that the operator is told.
- */
-export function meetingCannotHearLine(answersFor: string): string {
-  return `Sorry, I cannot hear anyone in this meeting right now. I am letting ${answersFor} know.`;
 }
 
 /** Said before leaving, where the receptionist can still speak. */

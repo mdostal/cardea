@@ -17,6 +17,7 @@ import { VALUE_OPERATIONS } from './ops/value.js';
 
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
+import { receptionistAnswersForOperation } from './ops/answers-for.js';
 import { approvalsListOperation, approvalsRanOutOperation } from './ops/approvals.js';
 import { ASSISTANT_GREETINGS_OPERATIONS } from './ops/assistant-greetings.js';
 import { ASSISTANTS_OPERATIONS } from './ops/assistants.js';
@@ -62,6 +63,7 @@ import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsListOperation } from './ops/contacts-list.js';
 import { CONTACTS_OUTBOX_OPERATIONS } from './ops/contacts-outbox.js';
 import { CONTACTS_SINK_OPERATIONS } from './ops/contacts-sink.js';
+import { CONVERSATIONS_OPERATIONS } from './ops/conversations.js';
 import { CUSTOMIZE_OPERATIONS } from './ops/customize.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { DESK_OPERATIONS } from './ops/desk.js';
@@ -72,8 +74,10 @@ import {
   existingNumbersRetireOperation,
   existingNumbersVerifyOperation,
 } from './ops/existing-numbers.js';
+import { FORWARD_OPERATIONS } from './ops/forward.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
+import { insightsShowOperation } from './ops/insights.js';
 import {
   intakeApplyOperation,
   intakeDraftOperation,
@@ -105,9 +109,14 @@ import { MEETINGS_COMPANION_SLACK_OPERATIONS } from './ops/meetings-companion-sl
 import { MEETINGS_COVER_OPERATIONS } from './ops/meetings-cover.js';
 import { MEETINGS_FALLBACK_OPERATIONS } from './ops/meetings-fallback.js';
 import { MEETINGS_NETWORKING_OPERATIONS } from './ops/meetings-networking.js';
+import { MEETING_NOTES_TO_OPERATIONS } from './ops/meetings-notes-to.js';
+import { MEETINGS_PANEL_OPERATIONS } from './ops/meetings-panel.js';
 import { meetingsResearchOperation } from './ops/meetings-research.js';
+import { meetingsStanceOperation, meetingsStanceStatusOperation } from './ops/meetings-stance.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEETINGS_TEST_CALL_OPERATIONS } from './ops/meetings-test-call.js';
+import { MEETINGS_TRANSCRIPT_OPERATIONS } from './ops/meetings-transcript.js';
+import { MEETINGS_YOURS_OPERATIONS } from './ops/meetings-yours.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
 import { MEMORY_MOVE_OPERATIONS } from './ops/memory-move.js';
@@ -120,6 +129,7 @@ import {
 } from './ops/numbers.js';
 import { OPERATOR_ADDRESS_OPERATIONS } from './ops/operator-address.js';
 import { OPERATOR_CALL_OPERATIONS } from './ops/operator-call.js';
+import { OUTGOING_OPERATIONS } from './ops/outgoing.js';
 import { PHONE_AGENT_OPERATIONS } from './ops/phone-agent.js';
 import { POLICY_OPERATIONS } from './ops/policy.js';
 import { PUBLIC_ADDRESS_OPERATIONS } from './ops/public-address.js';
@@ -137,6 +147,7 @@ import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
   settingsInstallShowOperation,
+  settingsRecordingOperation,
   settingsSetOperation,
   settingsShowOperation,
   settingsThinkingOperation,
@@ -171,6 +182,7 @@ export const ALL_OPERATIONS = [
   setupTalkStartOperation,
   receptionistListOperation,
   receptionistRenameOperation,
+  receptionistAnswersForOperation,
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
@@ -180,6 +192,7 @@ export const ALL_OPERATIONS = [
   adaptersCheckOperation,
   settingsShowOperation,
   settingsThinkingOperation,
+  settingsRecordingOperation,
   settingsSetOperation,
   settingsAdapterOperation,
   settingsWizardOperation,
@@ -280,6 +293,8 @@ export const ALL_OPERATIONS = [
   ...KNOWLEDGE_SCAN_OPERATIONS,
   ...CONTACTS_OPERATIONS,
   contactsListOperation,
+  ...CONVERSATIONS_OPERATIONS,
+  insightsShowOperation,
   ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_SINK_OPERATIONS,
   ...CONTACTS_OUTBOX_OPERATIONS,
@@ -289,6 +304,7 @@ export const ALL_OPERATIONS = [
   ...OPERATOR_CALL_OPERATIONS,
   contactsImportOperation,
   ...RULES_OPERATIONS,
+  ...FORWARD_OPERATIONS,
   ...MEMORY_ACCOUNT_OPERATIONS,
   ...MEMORY_CARDS_OPERATIONS,
   ...MEMORY_MOVE_OPERATIONS,
@@ -297,20 +313,26 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_CHAT_OPERATIONS,
   ...MEETINGS_NETWORKING_OPERATIONS,
   ...MEETINGS_COVER_OPERATIONS,
+  meetingsStanceOperation,
+  meetingsStanceStatusOperation,
   ...MEETINGS_COMPANION_OPERATIONS,
   ...SCREEN_OPERATIONS,
   ...MEETINGS_COMPANION_SLACK_OPERATIONS,
   ...MEETINGS_COMPANION_REPLY_OPERATIONS,
   ...MEETINGS_CAPTURE_OPERATIONS,
   ...MEETINGS_FALLBACK_OPERATIONS,
+  ...MEETINGS_TRANSCRIPT_OPERATIONS,
+  ...MEETINGS_PANEL_OPERATIONS,
   ...MEETING_CONTACT_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...BRIEF_OPERATIONS,
+  ...MEETING_NOTES_TO_OPERATIONS,
   ...CHARACTER_OPERATIONS,
   ...CHARACTER_FLAYR_OPERATIONS,
   ...ROOM_SOUND_OPERATIONS,
   ...POLICY_OPERATIONS,
   ...REPLIES_OPERATIONS,
+  ...OUTGOING_OPERATIONS,
   outreachMark,
   outreachUnmark,
   ...THREADS_OPERATIONS,
@@ -327,6 +349,7 @@ export const ALL_OPERATIONS = [
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,
+  ...MEETINGS_YOURS_OPERATIONS,
   ...HANDOVER_OPERATIONS,
   ...WHERE_OPERATIONS,
   ...UPDATE_OPERATIONS,

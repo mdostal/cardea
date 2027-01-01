@@ -3,6 +3,7 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { forgetInRegistry, type PersonInRegistry } from '../data-handling/registry-person.js';
 import {
   type AuditActor,
   type AuditSurface,
@@ -14,6 +15,9 @@ import {
   UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
+import { type NoteClaims, noteClaims } from '../meetings/notes-claims.js';
+import { type WaysLive, waysLive } from '../meetings/ways-live.js';
+import { type OutgoingSends, outgoingSends } from '../outgoing/sends.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
 import { type HomePath, parseSlug, type Slug } from './slug.js';
@@ -123,6 +127,8 @@ export interface SystemStore {
     receptionist: Store,
     input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
   ): Promise<void>;
+  /** Changes the company or person a receptionist answers for (PANT-4260); its own file is changed first. */
+  setBrand(id: string, brand: string): Promise<void>;
   /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
   recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
@@ -167,6 +173,14 @@ export interface SystemStore {
   deleteRouteBinding(receptionistId: string, adapterId: string): Promise<number>;
   /** Lists all route bindings belonging to `receptionistId`. */
   listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
+  /** Which receptionist takes notes in which of the operator's own meetings (PANT-4248). */
+  readonly noteClaims: NoteClaims;
+  /** Who is being written to right now, by any receptionist (s46-gate). */
+  readonly outgoing: OutgoingSends;
+  /** Which receptionist is in which meeting now, and by which way (s45-order). */
+  readonly waysLive: WaysLive;
+  /** Takes one person out of the install's own file; returns how many waiting changes went with them. */
+  forgetPerson(person: PersonInRegistry): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -283,6 +297,9 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     );
   return {
     publicEntries,
+    async setBrand(id, brand) {
+      await store.run('update receptionists set brand = ? where id = ?', [brand, id]);
+    },
     async syncPublic(owner, rows) {
       if (JSON.stringify(await publicEntries(owner)) === JSON.stringify(rows)) return;
       await store.transaction(async (tx) => {
@@ -479,6 +496,10 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       (await store.all<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ?`, [receptionistId])).map((raw) =>
         toBinding(raw),
       ),
+    noteClaims: noteClaims(store),
+    outgoing: outgoingSends(store),
+    waysLive: waysLive(store),
+    forgetPerson: (person) => forgetInRegistry(store, person),
     close: () => store.close(),
   };
 }

@@ -71,8 +71,8 @@ export interface ChatImportReport {
   authors: number;
   firstAt: string;
   lastAt: string;
-  /** When the meeting, and its chat with it, is deleted: its end plus `meetings.keep_days`. */
-  keptUntil: string;
+  /** When the meeting, and its chat with it, is deleted: its end plus `meetings.keep_days`; null while no period is set. */
+  keptUntil: string | null;
   preview: { author: string; at: string; text: string }[];
 }
 
@@ -238,7 +238,8 @@ export function createMeetingChatServices(
           const lastMs = sorted.at(-1) ?? base.startMs;
           const startsAt = new Date(givenStart || existing !== undefined ? base.startMs : firstMs).toISOString();
           const endsMs = existing === undefined ? Math.max(lastMs, Date.parse(startsAt)) : Date.parse(existing.endsAt);
-          const keptUntil = new Date(endsMs + meetingsOf(document).keep_days * DAY_MS).toISOString();
+          const { keep_days } = meetingsOf(document);
+          const keptUntil = keep_days === null ? null : new Date(endsMs + keep_days * DAY_MS).toISOString();
           const report = {
             dryRun: request.dryRun,
             layout: chat.layout,

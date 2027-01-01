@@ -59,7 +59,7 @@ describe('D79 room sound on a Plivo call', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  const mixer = (levelDbfs = -30) =>
+  const mixer = (levelDbfs = -46) =>
     createRoomSoundMixer({ clip: tone(2, 220, 8000), sampleRate: RATE, levelDbfs, random: () => 0.25 });
 
   it('sends nothing but speech when there is no room sound', async () => {
@@ -83,15 +83,15 @@ describe('D79 room sound on a Plivo call', () => {
     expect(sent.length).toBeGreaterThanOrEqual(RATE);
     expect(sent.length).toBeLessThanOrEqual(RATE * 1.3);
     // Past the fade-in, the bed sits at its set level (mu-law costs a fraction of a dB).
-    expect(rmsDbfs(sent.subarray(RATE / 2))).toBeGreaterThan(-31.5);
-    expect(rmsDbfs(sent.subarray(RATE / 2))).toBeLessThan(-28.5);
+    expect(rmsDbfs(sent.subarray(RATE / 2))).toBeGreaterThan(-47.5);
+    expect(rmsDbfs(sent.subarray(RATE / 2))).toBeLessThan(-44.5);
   });
 
   it('mixes the bed under a spoken line without clipping or covering it', async () => {
     const { socket, audio, sent } = fakeSocket();
     const voice = tone(0.5, 440, 30000);
     const bridge = mediaBridge(socket, 's1', 'c1', fakeSpeech(voice));
-    bridge.roomSound(mixer(-20));
+    bridge.roomSound(mixer(-36));
     bridge.relay.onMessage(() => undefined);
     const before = audio().length;
     bridge.relay.send(JSON.stringify({ type: 'text', token: 'Hello.' }));

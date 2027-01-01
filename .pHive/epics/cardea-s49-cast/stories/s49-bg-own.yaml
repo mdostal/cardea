@@ -1,0 +1,25 @@
+id: s49-bg-own
+epic: cardea-s49-cast
+title: "An own picture as background"
+status: pending
+ticket: PANT-4622
+complexity: high
+methodology: bdd
+depends_on: ["s49-bg-assistant", "s47-bring"]
+description: "A picture is dropped on the page or taken from a linked Flayr. It comes by the upload route and the waiting folder of s47-bring and stays in the operator's own storage. The server removes hidden details from the file itself, without decoding it, so every surface is safe."
+acceptance_criteria:
+- "Given a JPEG, PNG or WebP within the format's limits, then the page shows it behind the face before it is sent, with a point the operator can move; the point is stored, the picture is not cut."
+- "Given 'Add', then one approval is asked, showing the picture; without one within a day, or with a no, the file is deleted."
+- "Given a picture from the page, the command line, the API or MCP, then the server drops place, camera, thumbnail and text blocks from the file, and a photo taken sideways still stands upright; a test reads the stored bytes."
+- "Given a linked Flayr, then its approved background pictures can be chosen the same way, and nothing in Flayr is changed or spent."
+- "Given the public listener, then no address gives out the picture or says it exists; the page says that people in a meeting see it."
+- "Given the backup of one receptionist, then the picture its assistant shows is in it; given a move of the whole install, then all are."
+- "Given a picture in use is removed, then the assistants that show it are named first, and get the standard after."
+- "Given a file that is too large, broken, or not what it says, or SVG, then nothing is kept and the reason is said."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: operation-parity
+  action: Each new setting or action is one operation on every surface.
+- concern: trust-boundary
+  action: Files and text from outside are data; limits and checks before anything is kept, and no text in them is an instruction.

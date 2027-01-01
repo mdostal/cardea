@@ -47,6 +47,7 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { lookupHomepage } from './lookup/homepage.js';
 import { lookupNone } from './lookup/none.js';
+import { googleMeetTranscriptDescriptor } from './meeting-transcript/google-meet/index.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
@@ -63,6 +64,7 @@ import { plivoAgentDescriptor } from './phone-agent/plivo/descriptor.js';
 import { retellDescriptor } from './phone-agent/retell/descriptor.js';
 import { roomSoundClipsDescriptor } from './room-sound/clips.js';
 import { secretsLocal } from './secrets-local.js';
+import { humanReview } from './send-approvals-human-review.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
 import { storageRestic } from './storage/restic.js';
@@ -110,6 +112,7 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
 export {
+  defaultMeetCamera,
   loadMeetCamera,
   loadMeetCameraConfig,
   type MeetCameraConfig,
@@ -179,6 +182,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   instantly,
   heyreach,
   bothOutreach,
+  humanReview,
   // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
   // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
@@ -191,6 +195,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   bookingGoogleDescriptor(),
   meetBrowserUnwired,
   meetHostedUnwired,
+  googleMeetTranscriptDescriptor(),
   slackChannelDescriptor(),
   gmailDescriptor,
   imapDescriptor,

@@ -1,0 +1,19 @@
+id: s44-connect
+epic: cardea-s44-own-slack
+title: "Connect the operator's own Slack, read only"
+status: pending
+ticket: PANT-4284
+complexity: high
+methodology: bdd
+depends_on: []
+description: "The Slack adapter knows a bot only. A connection of its own with a user token that has reading rights and no right to write."
+acceptance_criteria:
+- "Given the wizard, then it shows the rights it asks for, and a user token with a right to write is refused. The socket token, which can only open the connection, is a separate one and is said so."
+- "Given connecting, switching on or ticking one more channel, by whatever client, then a person approves it."
+- "Given the wizard, then it names the model provider that will read the messages."
+- "Given a new connection, then it is off until a person switches it on, and says which workspace and whose messages it reads."
+- "Given it is switched off or the token is withdrawn, then reading stops at once and the page says so."
+- "Given a workspace whose owner must allow the app, then the wizard says that before anything else."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

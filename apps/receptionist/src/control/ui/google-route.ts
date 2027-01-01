@@ -41,13 +41,25 @@ import {
   isClientId,
 } from '../../adapters/calendar/google/settings.js';
 import type { GoogleLimits } from '../../adapters/calendar/google/tokens.js';
+import {
+  MEET_RIGHTS,
+  MEET_TRANSCRIPTS,
+  type MeetRight,
+  meetGrants,
+  meetRights,
+  removeMeetRights,
+  renewMeetClient,
+  storeMeetRight,
+} from '../../adapters/meeting-transcript/google-meet/index.js';
 import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
 import type { HomePath } from '../../home/resolve.js';
+import { orderFor } from '../../meetings/joiners.js';
 import { slugField } from '../../operations/ops/fields.js';
 import type { ChangeBy, OperationServices } from '../../operations/types.js';
+import { meetingsOf } from '../../settings/schema.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
 import { heldInMemory } from '../../wizard/booking-event.js';
@@ -55,8 +67,9 @@ import { adapterChoiceKey, adapterFieldKey } from '../../wizard/plan.js';
 import { CALENDAR_CAPABILITY } from '../../wizard/steps/core.js';
 import { apiError } from '../api/errors.js';
 import type { OriginPolicy } from '../guards.js';
-import { type Consents, returnAddressOf } from './google-consent.js';
+import { type Consents, GOOGLE_ELSEWHERE, returnAddressOf, type StartedConsent } from './google-consent.js';
 import { keyValue, signedInPerson } from './person-route.js';
+import { cameThroughDoor } from './this-computer.js';
 
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
 
@@ -74,6 +87,14 @@ const body = z.union([
     registered: z.literal(true).optional(),
   }),
   z.strictObject({ remove: z.literal(true) }),
+  /** The receptionists that read Google Meet's own transcripts, with a right of its own (PANT-4313). */
+  z.strictObject({
+    transcripts: z.array(slugField).min(1).max(CONNECT_MOST),
+    registered: z.literal(true).optional(),
+  }),
+  /** The right to have Google write a transcript by itself, asked for apart. */
+  z.strictObject({ transcripts_auto: z.literal(true), registered: z.literal(true).optional() }),
+  z.strictObject({ transcripts_remove: z.literal(true) }),
 ]);
 
 export interface GoogleRouteDeps {
@@ -86,7 +107,14 @@ export interface GoogleRouteDeps {
   fetch?: typeof globalThis.fetch;
 }
 
-class GoogleRefusal extends Error {}
+class GoogleRefusal extends Error {
+  constructor(
+    message: string,
+    readonly code: 'invalid_input' | 'not_through_door' = 'invalid_input',
+  ) {
+    super(message);
+  }
+}
 
 /** What one receptionist reads and books with, as far as the install's Google client goes. */
 interface Using {
@@ -127,12 +155,46 @@ export function googleClientSteps(back: { redirectUri: string; ready: boolean } 
   ];
 }
 
+/** What reading Google Meet's own transcripts needs, and what it is good for (PANT-4313). */
+const MEET_STEPS = [
+  {
+    text: 'In Google Cloud, in the project of the same client, enable "Google Meet REST API".',
+    url: 'https://console.developers.google.com/apis/library/meet.googleapis.com',
+  },
+  { text: 'Press the button below and sign in with the same Google account as for the calendar.' },
+  { text: 'Google asks for one right: to read your meetings. Say no, and the calendar goes on as before.' },
+];
+
 export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps): void {
   const { home, services, consents } = deps;
   /** Receptionists being connected or removed now: a second click applies nothing twice. */
   const busy = new Set<string>();
+  /** One change of the install's Google at a time, so that a late answer is not stored beside a removal. */
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = last.then(run);
+    last = next.catch(() => {});
+    return next;
+  };
+  // Counted up when the client is changed or the right is taken away: a consent is for what was so when it began.
+  const since = { google: 0, meet: 0 };
+  const unlessChanged =
+    (right: keyof typeof since, finish: NonNullable<StartedConsent['finish']>, began = since[right]) =>
+    (grant: Secret) =>
+      inTurn(async () =>
+        since[right] === began
+          ? finish(grant)
+          : {
+              ok: false,
+              lines: [
+                'Nothing was stored: while you were at Google, this was removed in Cardea or the Google client was changed.',
+                'Your Google account may still list the permission. If you want it after all, go back to Cardea and ask for it again.',
+              ],
+            },
+      );
   const limits = (): GoogleLimits => (deps.fetch === undefined ? {} : { fetchImpl: deps.fetch });
   const approvalOf = (callerId: string) => `google-install-${callerId}`;
+  const meetApprovalOf = (callerId: string) => `google-meet-${callerId}`;
   const backend = () => createLocalSecretBackend({ home, env: {} });
   // The person at the signed-in browser confirms this, as an approval there does (D110).
   const by: ChangeBy = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' };
@@ -157,16 +219,34 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
     };
   }
 
+  /** Whether a receptionist reads Google Meet's transcripts, and whether its order for Google Meet asks for them. */
+  async function transcriptsOf(slug: Slug) {
+    const read = await receptionistSettings(home, slug);
+    if (!read.ok) return { transcripts: false, transcripts_in_order: false };
+    const { document } = read.settings;
+    return {
+      transcripts: meetingsOf(document).joiners.some(({ id }) => id === MEET_TRANSCRIPTS),
+      transcripts_in_order: orderFor(document, 'google_meet').includes('afterwards'),
+    };
+  }
+
   async function view(request: FastifyRequest, caller: { id: string; receptionists: readonly string[] }) {
     const install = await installGoogle(home);
-    const back = returnAddressOf(request, deps.policy);
+    const elsewhere = cameThroughDoor(request);
+    const back = elsewhere ? undefined : returnAddressOf(request, deps.policy);
     const slugs = (await services.listReceptionists(home)).map((row) => String(row.slug));
     const receptionists = [];
     for (const slug of slugs) {
       if (!caller.receptionists.includes(slug)) continue;
       const using = await usingOf(slug as Slug, install.clientId);
-      receptionists.push({ slug, reading: using.reading, booking: using.booking });
+      receptionists.push({
+        slug,
+        reading: using.reading,
+        booking: using.booking,
+        ...(await transcriptsOf(slug as Slug)),
+      });
     }
+    const rights = await meetRights(backend(), install.clientId);
     return {
       client: install.client,
       client_id: install.clientId,
@@ -174,14 +254,16 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       may_change: slugs.every((slug) => caller.receptionists.includes(slug)),
       redirect_uri: back?.redirectUri ?? null,
       ready: back?.ready === true,
-      register: back?.ready === true ? null : registerWords(back?.redirectUri),
+      register: elsewhere ? GOOGLE_ELSEWHERE : back?.ready === true ? null : registerWords(back?.redirectUri),
       steps: install.client ? [] : googleClientSteps(back),
       // Started here and not come back: Google most likely refused the return address and showed its own error.
-      problem: consents.waiting(approvalOf(caller.id))
-        ? `Google did not send you back yet. If Google said redirect_uri_mismatch or "invalid request", it did not take the return address: ${registerWords(back?.redirectUri)}`
-        : null,
+      problem:
+        consents.waiting(approvalOf(caller.id)) || consents.waiting(meetApprovalOf(caller.id))
+          ? `Google did not send you back yet. If Google said redirect_uri_mismatch or "invalid request", it did not take the return address: ${registerWords(back?.redirectUri)}`
+          : null,
       quick:
         'No Google Cloud project? Cal.com is the quick way: one key, and it books on the calendars you link there.',
+      transcripts: { read: rights.read, auto: rights.switch, steps: MEET_STEPS },
       receptionists,
       untrusted: { account: install.account },
     };
@@ -286,6 +368,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
 
   async function connect(request: FastifyRequest, callerId: string, slugs: Slug[], registered: boolean) {
     const keys = await installGoogleKeys(home);
+    if (keys?.grant === undefined && cameThroughDoor(request))
+      throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     if (keys === undefined) throw new GoogleRefusal('Give the Google client first.');
     const { grant } = keys;
     if (grant !== undefined) {
@@ -308,7 +392,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       // Seeing and editing calendars covers both reading events and booking on a calendar of its own.
       scopes: [GOOGLE_CONCIERGE_SCOPE],
       exact: true,
-      finish: async (given) => {
+      finish: unlessChanged('google', async (given) => {
         let account: string | null = null;
         try {
           account = await googleAccount({
@@ -324,9 +408,82 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
         await storeInstallGrant(home, given, account);
         const out = await applyAll(slugs, { ...keys, grant: given }, account);
         return { ok: out.connected.length > 0, lines: doneLines(account, out) };
-      },
+      }),
     });
     return { consent_url: url };
+  }
+
+  /** Adds what reads the transcripts to each receptionist chosen: one that fails is named, the others go ahead. */
+  async function addTranscripts(slugs: readonly Slug[]) {
+    const lines: string[] = [];
+    let ok = true;
+    for (const slug of slugs) {
+      const now = await transcriptsOf(slug);
+      const added = now.transcripts
+        ? { ok: true as const }
+        : await services.meetings?.addJoiner(
+            home,
+            { slug, adapter: MEET_TRANSCRIPTS, settings: {}, secrets: new Map() },
+            by,
+          );
+      if (added?.ok !== true) {
+        ok = false;
+        lines.push(`Not ${slug}: ${added?.reason ?? 'meetings are not part of this Cardea.'}`);
+      } else if (now.transcripts_in_order) lines.push(`${slug} reads them after a meeting it could not hear.`);
+      else
+        lines.push(
+          `One step is left for ${slug}: in Settings, under the ways into your meetings, put "The service's own transcript, afterwards" into the order of Google Meet. Until then it reads none.`,
+        );
+    }
+    return { ok, lines };
+  }
+
+  /** Google's page for one right more. The calendar's grant is another one, so a no there leaves it alone. */
+  async function askRight(
+    request: FastifyRequest,
+    callerId: string,
+    right: MeetRight,
+    registered: boolean,
+    after: () => Promise<{ ok: boolean; lines: string[] }>,
+  ) {
+    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
+    const keys = await installGoogleKeys(home);
+    if (keys === undefined) throw new GoogleRefusal('Give the Google client first.');
+    const back = returnAddressOf(request, deps.policy);
+    if (back === undefined) throw new GoogleRefusal('This page was not opened from an address Cardea knows.');
+    if (!back.ready && !registered) throw new GoogleRefusal(registerWords(back.redirectUri));
+    const { clientId, clientSecret } = keys;
+    const url = consents.start({
+      kind: 'meet',
+      approvalId: meetApprovalOf(callerId),
+      callerId,
+      clientId,
+      clientSecret,
+      typed: new Map(),
+      redirectUri: back.redirectUri,
+      host: back.host,
+      scopes: [MEET_RIGHTS[right].scope],
+      exact: true,
+      finish: unlessChanged('meet', async (grant) => {
+        await storeMeetRight(backend(), right, { clientId, clientSecret, grant });
+        return after();
+      }),
+    });
+    return { consent_url: url };
+  }
+
+  /** Takes the transcripts away again. Giving a grant up at Google ends all of the client's, the calendar's too. */
+  async function removeTranscripts() {
+    since.meet += 1;
+    const removed: string[] = [];
+    for (const { slug } of await services.listReceptionists(home)) {
+      if (!(await transcriptsOf(slug as Slug)).transcripts) continue;
+      const gone = await services.meetings?.removeJoiner(home, { slug: slug as Slug, adapter: MEET_TRANSCRIPTS }, by);
+      if (gone?.ok !== true) throw new GoogleRefusal(`${slug} still reads them: ${gone?.reason ?? 'try again.'}`);
+      removed.push(slug);
+    }
+    await removeMeetRights(backend());
+    return { removed };
   }
 
   /** Gives the grant up at Google, then takes Google away from every receptionist on the install's client. */
@@ -346,6 +503,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
     // Every grant held for this client: the install's and any a receptionist was given on its own before.
     const grants = new Set<string>();
     if (install.grant !== undefined) grants.add(install.grant.reveal());
+    for (const grant of await meetGrants(store)) grants.add(grant);
     for (const { slug, using } of affected) {
       for (const [on, adapterId] of [
         [using.reading, CALENDAR_GOOGLE_ID],
@@ -362,6 +520,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
         );
       }
     }
+    since.google += 1;
+    since.meet += 1;
     const removed: string[] = [];
     for (const { slug } of affected) busy.add(slug);
     try {
@@ -381,8 +541,9 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
     } finally {
       for (const { slug } of affected) busy.delete(slug);
     }
+    const others = (await removeTranscripts()).removed;
     await removeInstallGrant(home);
-    return { removed };
+    return { removed: [...new Set([...removed, ...others])] };
   }
 
   app.post(GOOGLE_ROUTE, { bodyLimit: 16 * 1024 }, async (request, reply) => {
@@ -402,7 +563,12 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
             'That client id does not look right: copy it again from Google Cloud. It ends in .apps.googleusercontent.com.',
           );
         }
-        await storeInstallClient(home, ask.client_id, Secret.of(ask.client_secret));
+        await inTurn(async () => {
+          since.google += 1;
+          since.meet += 1;
+          await storeInstallClient(home, ask.client_id, Secret.of(ask.client_secret));
+          await renewMeetClient(backend(), ask.client_id, Secret.of(ask.client_secret));
+        });
         return await view(request, caller);
       }
       if ('connect' in ask) {
@@ -412,13 +578,36 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
         }
         return await connect(request, caller.id, chosen, ask.registered === true);
       }
+      if ('transcripts' in ask) {
+        // The right is the install's, whoever's meetings it then reads.
+        if (!reachesAll) return apiError(reply, 'forbidden');
+        const chosen = [...new Set(ask.transcripts)] as Slug[];
+        if (!chosen.every((slug) => slugs.includes(slug))) return apiError(reply, 'forbidden');
+        return await askRight(request, caller.id, 'read', ask.registered === true, async () => {
+          const { ok, lines } = await addTranscripts(chosen);
+          return { ok, lines: ["Cardea may read Google Meet's own transcripts now.", ...lines] };
+        });
+      }
+      if ('transcripts_auto' in ask) {
+        if (!reachesAll) return apiError(reply, 'forbidden');
+        return await askRight(request, caller.id, 'switch', ask.registered === true, async () => ({
+          ok: true,
+          lines: [
+            'Cardea may have Google write a transcript by itself now. It does so for a meeting only after you approve it there.',
+          ],
+        }));
+      }
+      if ('transcripts_remove' in ask) {
+        if (!reachesAll) return apiError(reply, 'forbidden');
+        return await inTurn(removeTranscripts);
+      }
       if ('remove' in ask) {
         if (!reachesAll) return apiError(reply, 'forbidden');
-        return await remove();
+        return await inTurn(remove);
       }
       return await view(request, caller);
     } catch (error) {
-      if (error instanceof GoogleRefusal) return apiError(reply, 'invalid_input', error.message);
+      if (error instanceof GoogleRefusal) return apiError(reply, error.code, error.message);
       throw error;
     }
   });

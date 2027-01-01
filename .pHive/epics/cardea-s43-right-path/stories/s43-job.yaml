@@ -1,0 +1,18 @@
+id: s43-job
+epic: cardea-s43-right-path
+title: "Somebody offers a job or a contract"
+status: pending
+ticket: PANT-4278
+complexity: high
+methodology: bdd
+depends_on: ["s43-path"]
+description: "A screen in the manner of an interview: role, client, length, pay, place, contract terms, next step."
+acceptance_criteria:
+- "Given a recruiter, then the open facts are asked one at a time, one that was already said is not asked again, and one refused is noted as refused and not pressed."
+- "Given pay is named, then it is written down with its unit and kind of contract; the receptionist gives no figure of the operator's unless a public one is set."
+- "Given a next step is asked for, then a booking is held for the operator as everywhere, unless an earlier path of the call closed booking; nothing is accepted."
+- "Given a caller in a hurry, then name, company, role and how to reach them come first."
+- "Given the path is switched off, then such a call goes as today."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

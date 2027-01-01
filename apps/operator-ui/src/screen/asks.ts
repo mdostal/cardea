@@ -74,7 +74,7 @@ export function asksOf(events: readonly StreamEvent[], meetingId: string, shown:
   return [...asks.values()];
 }
 
-const ENTRY_KINDS: Record<string, string> = { b: 'brief', n: 'note', o: 'your note', k: 'knowledge' };
+const ENTRY_KINDS: Record<string, string> = { b: 'brief', n: 'note', o: 'your note', k: 'knowledge', p: 'point' };
 
 /** "brief 1", "your note", "knowledge": where an answer came from besides the call's lines. */
 export function entriesText(names: readonly string[]): string {

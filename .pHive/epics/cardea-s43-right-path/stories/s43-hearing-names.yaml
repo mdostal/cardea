@@ -1,0 +1,16 @@
+id: s43-hearing-names
+epic: cardea-s43-right-path
+title: "Measure: do names given to the speech recognition help or harm"
+status: pending
+ticket: PANT-4276
+complexity: medium
+methodology: bdd
+depends_on: ["s43-heard-as"]
+description: "Names were taken out of the recognition on purpose: they pulled a caller's similar name towards ours (PANT-3522). Recorded lines with made-up names decide, not a guess."
+acceptance_criteria:
+- "Given recorded lines with our names, similar names and neither, through the real phone sound, then the share heard right is written down with and without the list, per speech service."
+- "Given the list makes a similar caller's name wrong more often than before, then it stays off for that service."
+- "Given it is switched on for a service, then the same lines are kept as a test."
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address or company.

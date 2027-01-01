@@ -1,6 +1,6 @@
 import type { Page } from 'playwright-core';
 import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
-import type { FaceDriver, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
+import type { FaceDriver, FacePose, FrameBudget, FrameBudgetStats } from '../../../character/live-face/driver.js';
 import {
   LIVE_FACE_BUDGET_MS,
   LIVE_FACE_COOLDOWN_MS,
@@ -8,12 +8,16 @@ import {
   type LiveFaceKit,
   type LiveFacePayload,
   liveFaceKitScript,
+  type PictureFacePayload,
 } from '../../../character/live-face/index.js';
-import type { FaceDocument, FaceRenderer } from '../../../character/live-face/renderer.js';
+import type { LayeredFrame } from '../../../character/live-face/layered.js';
+import type { PictureCanvas, PictureDocument } from '../../../character/live-face/picture.js';
+import type { FaceDocument } from '../../../character/live-face/renderer.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import { closeRoom } from '../../../meetings/call-tools.js';
 import type { MeetCameraConfig } from './camera.js';
 import { words } from './ears.js';
+import { installPageSound } from './page-sound.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
 import { installRoomPicture, roomPictureBytes } from './room-picture.js';
 import { readRooms } from './rooms.js';
@@ -49,7 +53,8 @@ interface PageStream {
   getTracks?(): unknown[];
 }
 interface PageNode {
-  connect(destination: unknown): void;
+  connect(target: unknown, output?: number): void;
+  readonly numberOfOutputs?: number;
   disconnect(): void;
 }
 interface PageDelay extends PageNode {
@@ -77,8 +82,11 @@ interface LiveKitClient {
   RoomEvent: { TrackSubscribed: string; TrackUnsubscribed: string };
   Track: { Kind: { Audio: string }; Source: { Microphone: string } };
 }
+interface PageGradient {
+  addColorStop(at: number, colour: string): void;
+}
 interface PageCanvasContext {
-  fillStyle: string;
+  fillStyle: string | PageGradient;
   strokeStyle: string;
   lineWidth: number;
   fillRect(x: number, y: number, w: number, h: number): void;
@@ -89,6 +97,9 @@ interface PageCanvasContext {
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
+  measureText?(text: string): { width: number };
+  roundRect?(x: number, y: number, w: number, h: number, radius: number): void;
+  createRadialGradient?(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): PageGradient;
   ellipse?(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
   fill(): void;
   stroke(): void;
@@ -103,6 +114,16 @@ interface PageCanvas {
   getContext(type: '2d', opts?: { alpha?: boolean }): PageCanvasContext | null;
   captureStream?(fps?: number): PageStream;
   toDataURL(type: string, quality?: number): string;
+}
+/** What draws the live face, whichever kind it is. */
+interface PageFace {
+  readonly canvas: PictureCanvas;
+  ready?(): boolean;
+  refused?(): boolean;
+  behind?(): boolean;
+  /** Begins again from the still picture's own pose. */
+  settle?(): void;
+  draw(pose: FacePose, nowMs: number): boolean;
 }
 interface PageImage {
   src: string;
@@ -140,7 +161,10 @@ declare const MediaRecorder:
     ) => PageRecorder) & { isTypeSupported(type: string): boolean })
   | undefined;
 declare const navigator: {
-  mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
+  mediaDevices: {
+    getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown>;
+    enumerateDevices?(): Promise<{ kind: string }[]>;
+  };
 };
 declare const location: { origin: string };
 declare const window: MeetWindow;
@@ -152,6 +176,7 @@ interface CaptionElement {
 declare const document: CaptionElement & {
   querySelectorAll(selector: string): ArrayLike<CaptionElement>;
   createElement?(tag: string): PageCanvas;
+  getElementById(id: string): CaptionElement | null;
 };
 
 /** What the page script receives: the camera without the live-face model, which follows once Meet is open. */
@@ -161,6 +186,23 @@ export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings). */
   liveKit?: boolean;
 };
+
+/** Why the camera shows the still picture in place of the live face, in words for the log. */
+const FACE_REASONS = {
+  slow: 'this computer could not draw it in time; it is tried again after a rest',
+  failed: 'the graphics were lost or drawing failed; the still picture stays for this meeting',
+  pictures: 'the page could not read one of its pictures',
+  no_graphics: 'the page has no graphics to draw it with',
+  not_taken: 'the page did not take it',
+} as const;
+export type MeetFaceNews = { shown: 'live'; reason?: undefined } | { shown: 'still'; reason: string };
+
+/** What the page says about its face, or undefined when it is none of the words it may say. */
+export function faceNews(said: unknown): MeetFaceNews | undefined {
+  if (said === 'live') return { shown: 'live' };
+  if (typeof said !== 'string' || !Object.hasOwn(FACE_REASONS, said)) return undefined;
+  return { shown: 'still', reason: FACE_REASONS[said as keyof typeof FACE_REASONS] };
+}
 
 /** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
 export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
@@ -232,7 +274,7 @@ export function installVoice(camera?: MeetCameraBoot) {
   let copyTimer: ReturnType<typeof setInterval> | undefined;
   const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
   let currentState = 'idle';
-  let loadFace: ((payload: LiveFacePayload) => boolean) | undefined;
+  let loadFace: ((payload: LiveFacePayload | PictureFacePayload) => boolean) | undefined;
   let loadPictures: ((pictures: MeetCameraPictures) => void) | undefined;
   let faceStats: (() => FrameBudgetStats | undefined) | undefined;
 
@@ -281,14 +323,32 @@ export function installVoice(camera?: MeetCameraBoot) {
             h,
           );
         };
+        /** A still made for the live face's own frame; an older one, cut square, is shown as any other picture. */
+        const framed = (img: PageImage | undefined): img is PageImage =>
+          Boolean(
+            camera.framed && drawn(img) && Math.abs((img.naturalWidth * 9) / (img.naturalHeight * 16) - 1) < 0.02,
+          );
         const drawn = (img: PageImage | undefined): img is PageImage => Boolean(img?.complete && img.naturalWidth > 0);
 
-        const [name, ...parts] = (camera.displayName ?? '').split('·');
+        const [name, ...parts] = camera.asWritten ? [camera.displayName] : (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
         // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
-        let face: { renderer: FaceRenderer; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
+        let face: { renderer: PageFace; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
+        /** The live face's last picture, faded out over the still, and how much of it is left. */
+        let leaving: PictureCanvas | undefined;
+        let left = 0;
+        let said = 'live';
+        const say = (news: string) => {
+          if (news === said) return;
+          said = news;
+          try {
+            void Promise.resolve(window.cardeaFaceNews?.(news)).catch(() => {});
+          } catch {
+            /* Only a line in the log is lost. */
+          }
+        };
         // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
         // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
         let driver: FaceDriver | undefined;
@@ -320,12 +380,25 @@ export function installVoice(camera?: MeetCameraBoot) {
           const kit = window.cardeaLiveFaceKit;
           const faceBudget = camera.faceBudget;
           if (!kit || !faceBudget) return false;
-          const renderer = kit.createFaceRenderer(
-            document as unknown as FaceDocument,
-            payload,
-            canvas.width,
-            canvas.height,
-          );
+          const page = document as unknown as FaceDocument & PictureDocument;
+          let renderer: PageFace | undefined;
+          if ('kind' in payload) {
+            // A picture face (PANT-4773): the same driver, brought down to what a portrait can do.
+            const picture = kit.createPictureRenderer(page, payload, canvas.width, canvas.height);
+            const start = () => kit.createPictureMoves(payload.moves, payload.picture.view[2]);
+            let moves = start();
+            if (picture)
+              renderer = {
+                canvas: picture.canvas,
+                ready: () => picture.ready(),
+                refused: () => picture.refused(),
+                behind: () => picture.behind(),
+                settle: () => {
+                  moves = start();
+                },
+                draw: (pose, at) => picture.draw(moves(pose, at)),
+              };
+          } else renderer = kit.createFaceRenderer(page, payload, canvas.width, canvas.height);
           const shared = renderer ? faceDriver() : undefined;
           if (!renderer || !shared) return false;
           budget = kit.createFrameBudget(faceBudget);
@@ -333,19 +406,148 @@ export function installVoice(camera?: MeetCameraBoot) {
             renderer,
             driver: shared,
             budget,
-            ...(payload.notice ? { notice: payload.notice } : {}),
+            ...('notice' in payload && payload.notice ? { notice: payload.notice } : {}),
           };
           return true;
         };
-        faceStats = () => budget?.stats();
+        faceStats = () => {
+          const stats = budget?.stats();
+          // A face that could not be drawn is gone for the rest of the meeting, whatever its times were.
+          return stats && !face ? { ...stats, onStills: true, permanent: true } : stats;
+        };
+
+        const textWidth = (text: string, fallback: number) => ctx.measureText?.(text).width ?? text.length * fallback;
+        /**
+         * The largest font that keeps `text` within `room`. One still too long in the smallest font may grow to
+         * `most`; what is longer ends in an ellipsis, never in squeezed letters. "(AI assistant)" is not cut off.
+         */
+        const fitText = (text: string, weight: string, from: number, to: number, room: number, most = room) => {
+          let size = from + 1;
+          do {
+            size -= 1;
+            ctx.font = `${weight}${size}px sans-serif`;
+          } while (size > to && textWidth(text, size * 0.55) > room);
+          const wide = (shown: string) => Math.ceil(textWidth(shown, size * 0.55));
+          if (!text || wide(text) <= most) return { text, size, wide: text ? wide(text) : 0 };
+          const tail = /\s*\(AI assistant\)$/.exec(text)?.[0] ?? '';
+          const letters = Array.from(text.slice(0, text.length - tail.length));
+          const cut = (count: number) => `${letters.slice(0, count).join('').trimEnd()}…${tail}`;
+          let keep = 0;
+          let over = letters.length;
+          while (over - keep > 1) {
+            const middle = (keep + over) >> 1;
+            if (wide(cut(middle)) <= most) keep = middle;
+            else over = middle;
+          }
+          const shown = cut(keep);
+          return { text: shown, size, wide: Math.min(wide(shown), most) };
+        };
+
+        // Behind a 3D face a plain colour is lit like a wall: lighter behind the head, darker to the edges.
+        let wall: PageGradient | undefined;
+        const backdrop = (colour: string) => {
+          if (wall || typeof ctx.createRadialGradient !== 'function') return wall;
+          const parts = (colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? []).slice(1);
+          if (parts.length < 3) return undefined;
+          const shade = (by: number, to: number) =>
+            `rgb(${parts.map((part) => Math.round(Number.parseInt(part, 16) * (1 - by) + to * by)).join(', ')})`;
+          wall = ctx.createRadialGradient(
+            canvas.width * 0.46,
+            canvas.height * 0.36,
+            40,
+            canvas.width / 2,
+            canvas.height * 0.5,
+            820,
+          );
+          wall.addColorStop(0, shade(0.45, 255));
+          wall.addColorStop(0.5, shade(0.02, 0));
+          wall.addColorStop(1, shade(0.2, 0));
+          return wall;
+        };
+        // One quiet sign in the lower left corner for a 3D face (PANT-4485): the state's colour and word, the
+        // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
+        const quietSign = (cue: { label: string; colour: string } | undefined) => {
+          const pill = (x: number, y: number, w: number, h: number, round: number) => {
+            if (typeof ctx.roundRect !== 'function') return ctx.fillRect(x, y, w, h);
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, round);
+            ctx.fill();
+          };
+          ctx.textAlign = 'left';
+          const dot = (x: number, y: number) => {
+            ctx.beginPath();
+            ctx.fillStyle = cue ? '#7dd3a8' : '#94a3b8';
+            if (cue && currentState === 'thinking') ctx.fillStyle = '#fbbf24';
+            if (cue && currentState === 'speaking') ctx.fillStyle = '#fb923c';
+            ctx.arc(x, y, 7 + Math.round(Math.min(1, voice) * 4), 0, Math.PI * 2);
+            ctx.fill();
+          };
+          if (camera.asWritten) {
+            // The operator's own words, on one line and nothing beside them but the dot.
+            const own = (camera.displayName ?? '').trim();
+            const { text, size, wide } = fitText(own, 'bold ', 29, 20, 410, canvas.width - 92);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            pill(18, canvas.height - 62, wide + 56, 46, 18);
+            dot(38, canvas.height - 39);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(text, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
+            return;
+          }
+          // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin (PANT-4485).
+          // The usual name ends in "(AI assistant)", which goes to the second line and leaves the first to the name.
+          const usual = /^(.*\S)\s*\((AI assistant)\)$/.exec(persona ?? '');
+          const who = usual?.[1] ?? persona ?? '';
+          const what = [usual?.[2], title].filter(Boolean).join(' · ');
+          const smallFont = '25px sans-serif';
+          const label = cue?.label ?? '';
+          ctx.font = smallFont;
+          // Room for the longest word at all times, so the sign does not jump with the state.
+          const words = Object.values(camera.cues ?? {}).map((c) => (c ? Math.ceil(textWidth(c.label, 13)) : 0));
+          const labelWide = Math.max(0, ...words);
+          const beside = labelWide > 0 ? 34 + (who ? 14 : 0) + labelWide : 0;
+          const LIMIT = 400;
+          // The longest it may get, so that it stays left of the middle, where the chin is.
+          const most = 478;
+          const name = fitText(who, 'bold ', 34, 22, LIMIT - beside, most - beside);
+          const second = fitText(what, '', 25, 20, LIMIT, most);
+          const first = name.wide + beside;
+          if (first <= 0 && second.wide <= 0) return;
+          const high = second.wide > 0 && first > 0 ? 88 : 54;
+          const top = canvas.height - high - 22;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          pill(22, top, Math.max(first, second.wide) + 40, high, 20);
+          if (who) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${name.size}px sans-serif`;
+            ctx.fillText(name.text, 42, top + 29 + Math.round(name.size * 0.3), name.wide);
+          }
+          if (labelWide > 0) {
+            const x = 42 + name.wide + (who ? 14 : 0);
+            dot(x + 11, top + 29);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = smallFont;
+            if (label) ctx.fillText(label, x + 34, top + 38, labelWide);
+          }
+          if (what) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `${second.size}px sans-serif`;
+            ctx.fillText(second.text, 42, top + (first > 0 ? 73 : 36), second.wide);
+          }
+        };
 
         let tick = 0;
         let voice = 0;
+        /** Set when the 2D layers could not be moved: the still picture for the rest of the meeting. */
+        let layersFailed = false;
         const ripples: { r: number; alpha: number; out: boolean }[] = [];
         const draw = () => {
           tick++;
           const now = performance.now();
           face?.budget.tick(now);
+          // Until the pictures of its face have arrived the camera keeps the still, and what is behind it.
+          const drawsFace = face?.budget.live(now) && face.renderer.ready?.() !== false;
+          const trying = face?.budget.trying() === true;
+          if (face?.renderer.refused?.()) say('pictures');
           // The analyser hears the voice only (clips and streamed speech, never room sound).
           let level = 0;
           if ((current || agentVoice || queued.size > 0) && analyser && samples) {
@@ -362,31 +564,60 @@ export function installVoice(camera?: MeetCameraBoot) {
           voice = level > voice ? voice + (level - voice) * 0.7 : voice * 0.72;
           const talking = voice > VOICE_FLOOR;
 
-          const bgImg = images.get('__bg__');
-          if (bgImg?.complete && bgImg.naturalWidth > 0) {
-            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-          } else {
-            ctx.fillStyle = camera.background.startsWith('#') ? camera.background : '#111827';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+          const sprite = images.get(currentState) ?? images.get('idle');
+          const inFrame = framed(sprite);
+          const paintBack = () => {
+            const bgImg = images.get('__bg__');
+            if (bgImg?.complete && bgImg.naturalWidth > 0) {
+              ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+            } else {
+              const colour = camera.background.startsWith('#') ? camera.background : '#111827';
+              ctx.fillStyle = ((drawsFace && !trying) || inFrame ? backdrop(colour) : undefined) ?? colour;
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          };
+          paintBack();
 
           let drewFace = false;
-          if (face?.budget.live(now)) {
-            const start = performance.now();
-            face.driver.setState(currentState);
-            face.driver.setLoudness(level);
-            if (face.renderer.draw(face.driver.update(now))) {
-              ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
-              drewFace = true;
-              face.budget.record(now, performance.now() - start);
-            } else {
-              // The GL context is gone: stills for the rest of the meeting.
+          if (face && drawsFace) {
+            try {
+              const start = performance.now();
+              face.driver.setState(currentState);
+              face.driver.setLoudness(level);
+              if (face.renderer.draw(face.driver.update(now), now)) {
+                ctx.drawImage(face.renderer.canvas, 0, 0, canvas.width, canvas.height);
+                // A chip that cannot keep up counts as a missed frame, however quickly it took the work.
+                const late = face.renderer.behind?.() === true;
+                face.budget.record(now, Math.max(performance.now() - start, late ? 400 : 0));
+                drewFace = !trying;
+                if (!trying) {
+                  leaving = face.renderer.canvas;
+                  left = 1;
+                  say('live');
+                } else {
+                  // Out of sight: the still picture is painted over it.
+                  paintBack();
+                  if (!face.budget.trying()) face.renderer.settle?.();
+                }
+                if (face.budget.trying()) say('slow');
+              } else face = undefined;
+            } catch {
               face = undefined;
+            }
+            // The GL context is gone or drawing failed: stills for the rest of the meeting.
+            if (!face) {
+              paintBack();
+              drewFace = false;
+              leaving = undefined;
+              say('failed');
             }
           }
 
           const bounce = drewFace ? 0 : Math.round(level * 12);
-          if (level > 0.04 && !drewFace) {
+          const bodyLayer = images.get('__layer_body__');
+          // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
+          const standsIn = !drewFace && (!drawn(bodyLayer) || layersFailed) && inFrame;
+          if (level > 0.04 && !drewFace && !standsIn) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -394,7 +625,21 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.stroke();
           }
 
-          const bodyLayer = images.get('__layer_body__');
+          const kit = window.cardeaLiveFaceKit;
+          let frame: LayeredFrame | undefined;
+          if (!drewFace && !layersFailed && drawn(bodyLayer) && kit && typeof kit.layeredFace === 'function') {
+            // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
+            // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
+            try {
+              const layered = faceDriver();
+              layered?.setState(currentState);
+              layered?.setLoudness(level);
+              if (layered) frame = kit.layeredFace(layered.update(now), layerParts);
+            } catch {
+              // It may be what stopped the 3D face too: the still picture, with the name.
+              layersFailed = true;
+            }
+          }
           if (drewFace) {
             // Say on the camera when the face is a stand-in test model, not the character's own.
             if (face?.notice) {
@@ -405,16 +650,18 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.textAlign = 'right';
               ctx.fillText(face.notice, 1232, 64, 584);
             }
-          } else if (drawn(bodyLayer)) {
+          } else if (standsIn && sprite) {
+            ctx.drawImage(sprite, 0, 0, canvas.width, canvas.height);
+            left = Math.max(0, left - 0.34);
+            if (leaving && left > 0) {
+              // The live face stood a little to one side of the still: it goes over in a few frames.
+              ctx.globalAlpha = left;
+              ctx.drawImage(leaving, 0, 0, canvas.width, canvas.height);
+              ctx.globalAlpha = 1;
+            }
+          } else if (drawn(bodyLayer) && !layersFailed) {
             // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
-            const kit = window.cardeaLiveFaceKit;
-            const layered = kit && typeof kit.layeredFace === 'function' ? faceDriver() : undefined;
-            if (kit && layered) {
-              // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
-              // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
-              layered.setState(currentState);
-              layered.setLoudness(level);
-              const frame = kit.layeredFace(layered.update(now), layerParts);
+            if (frame) {
               const tilt =
                 frame.head.roll !== 0 &&
                 typeof ctx.save === 'function' &&
@@ -472,7 +719,6 @@ export function installVoice(camera?: MeetCameraBoot) {
               if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
             }
           } else {
-            const sprite = images.get(currentState) ?? images.get('idle');
             if (sprite?.complete && sprite.naturalWidth > 0) {
               drawCentered(sprite, bounce);
             } else {
@@ -510,7 +756,11 @@ export function installVoice(camera?: MeetCameraBoot) {
           // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
           // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
-          // thinking turns a bright arc round the ring.
+          // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
+          if (drewFace || standsIn) {
+            quietSign(camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>]);
+            return;
+          }
           const cx = canvas.width / 2;
           const cy = canvas.height / 2 - bounce;
           const cue = camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>];
@@ -565,10 +815,14 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.arc(cx, cy, RING_RADIUS, turn + Math.PI, turn + Math.PI * 1.55);
             ctx.stroke();
           }
-          if (cue) {
+          if (cue && !camera.asWritten) {
             ctx.fillStyle = cue.colour;
             ctx.fillRect(32, 32, 440, 104);
-            ctx.fillStyle = '#0f172a';
+            // Dark words on a light badge, light ones on a dark badge.
+            const [r = 255, g = 255, b = 255] = (cue.colour.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i) ?? [])
+              .slice(1)
+              .map((part) => Number.parseInt(part, 16));
+            ctx.fillStyle = r * 0.299 + g * 0.587 + b * 0.114 < 128 ? '#f8fafc' : '#0f172a';
             ctx.font = 'bold 60px sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(cue.label, 56, 106, 300);
@@ -594,11 +848,12 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.fillRect(0, 590, canvas.width, 130);
             ctx.textAlign = 'center';
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 50px sans-serif';
-            ctx.fillText(persona, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
+            // `fitText` leaves its font set.
+            const name = fitText(persona, 'bold ', 50, 28, canvas.width - 80);
+            ctx.fillText(name.text, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
             if (title) {
-              ctx.font = '36px sans-serif';
-              ctx.fillText(title, canvas.width / 2, 694, canvas.width - 80);
+              const second = fitText(title, '', 36, 24, canvas.width - 80);
+              ctx.fillText(second.text, canvas.width / 2, 694, canvas.width - 80);
             }
           }
         };
@@ -636,10 +891,19 @@ export function installVoice(camera?: MeetCameraBoot) {
     }
   }
 
+  /** The camera tracks Meet was given: while one runs, the others in the meeting can see the picture. */
+  const handedOut: { readyState?: unknown; enabled?: unknown }[] = [];
   const own = (stream: PageStream) => {
     for (const track of stream.getTracks?.() ?? []) {
+      // Ended ones make room: a long meeting turns its camera on again more often than any fixed number.
+      for (let i = handedOut.length - 1; i >= 0; i -= 1)
+        if (handedOut[i]?.readyState === 'ended') handedOut.splice(i, 1);
+      handedOut.push(track as { readyState?: unknown; enabled?: unknown });
       const id = (track as { id?: unknown }).id;
-      if (typeof id === 'string' && ownTracks.size < 64) ownTracks.add(id);
+      if (typeof id !== 'string') continue;
+      // The newest are the ones shown: the oldest make room.
+      if (ownTracks.size >= 64) ownTracks.delete([...ownTracks][0] ?? '');
+      ownTracks.add(id);
     }
     return stream;
   };
@@ -657,6 +921,25 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (wantVideo && cameraStream) return own(cameraStream.clone());
     if (wantAudio) return output.stream.clone();
     throw new DOMException('No camera', 'NotFoundError');
+  };
+  // Meet looks at the list of devices first and asks for a picture only when a camera is on it. A server has none
+  // (or has video parts that are no camera, such as a decoder), so the list names Cardea's own and no other
+  // (PANT-4774). The voice has its own entry for the same reason, and no real device's name goes to the page.
+  const listed = navigator.mediaDevices.enumerateDevices?.bind(navigator.mediaDevices);
+  const entry = (kind: string, deviceId: string, label: string) => ({
+    kind,
+    deviceId,
+    groupId: 'cardea',
+    label,
+    getCapabilities: () => ({}),
+    toJSON: () => ({ kind, deviceId, groupId: 'cardea', label }),
+  });
+  navigator.mediaDevices.enumerateDevices = async () => {
+    const real = (await listed?.().catch(() => [])) ?? [];
+    const devices = [entry('audioinput', 'cardea-voice', 'Cardea voice')];
+    if (real.some(({ kind }) => kind === 'audiooutput')) devices.push(entry('audiooutput', 'default', 'Default'));
+    if (cameraStream) devices.push(entry('videoinput', 'cardea-camera', 'Cardea camera'));
+    return devices;
   };
 
   // Start once after navigation, when Playwright has installed the bridge. This Opus encoder
@@ -793,10 +1076,13 @@ export function installVoice(camera?: MeetCameraBoot) {
           const node = Reflect.construct(target, args, newTarget);
           if (args[1] === 'neteq-processor')
             try {
-              const out = args[0].createMediaStreamDestination();
-              node.connect(out);
-              peerTracks.gain.value = 0;
-              hear(out.stream, heard);
+              // One output for each voice heard at once: the first alone is one person.
+              for (let i = 0; i < (node.numberOfOutputs ?? 1); i++) {
+                const out = args[0].createMediaStreamDestination();
+                node.connect(out, i);
+                peerTracks.gain.value = 0;
+                hear(out.stream, heard);
+              }
             } catch {}
           return node;
         },
@@ -878,6 +1164,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     if (!heard || !client) throw new Error('LiveKit is not loaded on this page');
     // From here on a new peer connection is LiveKit's: what it receives is the agent, never the meeting.
     meetPeers = false;
+    window.cardeaSound?.peersDone();
     await context.resume();
     const lk = new client.Room();
     lk.on(client.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -918,6 +1205,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     cardeaVoice: {
       startVoiceCopy,
       stopVoiceCopy: () => stopVoiceCopy(),
+      own: () => output.stream,
       stop,
       stopRoomSound,
       liveKit: joinLiveKit,
@@ -1008,12 +1296,13 @@ export function installVoice(camera?: MeetCameraBoot) {
             },
             state: () => currentState,
             stop: stopCamera,
-            loadFace: (payload: LiveFacePayload) => loadFace?.(payload) ?? false,
+            loadFace: (payload: LiveFacePayload | PictureFacePayload) => loadFace?.(payload) ?? false,
             loadPictures: (pictures: MeetCameraPictures) => loadPictures?.(pictures),
             liveFace: () => faceStats?.(),
             copies: () => ({ ...copyStats }),
             picture: cameraCanvas,
             ownTracks: () => [...ownTracks],
+            sending: () => handedOut.some((track) => track.readyState === 'live' && track.enabled !== false),
           },
         }
       : {}),
@@ -1037,6 +1326,8 @@ interface MeetWindow {
   cardeaVoice: {
     startVoiceCopy(): void;
     stopVoiceCopy(): void;
+    /** What the meeting hears of Cardea: its voice and the room sound. */
+    own(): PageStream;
     pcm(encoded: string): Promise<void>;
     drained(): Promise<number | undefined>;
     play(encoded: string): Promise<number | undefined>;
@@ -1048,13 +1339,17 @@ interface MeetWindow {
     leaveLiveKit(): Promise<void>;
   };
   LivekitClient?: LiveKitClient;
+  /** The meeting's sound for its recording (page-sound.ts). */
+  cardeaSound?: { start(): Promise<void>; stop(): void; peersDone(): void };
   cardeaCamera?: {
     setState(state: string): void;
     state(): string;
     stop(): void;
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
-    loadFace(payload: LiveFacePayload): boolean;
+    loadFace(payload: LiveFacePayload | PictureFacePayload): boolean;
     loadPictures(pictures: MeetCameraPictures): void;
+    /** Whether Meet took the camera and its picture still runs (PANT-4774). */
+    sending?(): boolean;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
     /** How many operator copies were made and what they cost the page, in milliseconds. */
@@ -1070,6 +1365,8 @@ interface MeetWindow {
   cardeaVoiceCopy?: (chunk: string) => Promise<void> | void;
   /** The room picture's allowed list, from `installRoomPicture`. */
   cardeaRoom?: { allow(ids: unknown): void };
+  /** The page bridge for what became of the live face: one of a few fixed words. */
+  cardeaFaceNews?: (news: string) => Promise<void> | void;
   cardeaLiveFaceKit?: LiveFaceKit;
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
@@ -1095,6 +1392,7 @@ interface Tile {
 export function others(): { name: string; recorder: boolean }[] {
   const bots =
     /\b(?:note ?-?taker|recorder|circleback|otter(?:\.ai| ?pilot)|fireflies|fathom|read\.ai|tl;?dv|avoma|granola|meetgeek|sembly|krisp)\b/i;
+  const share = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/i;
   const names = new Map<string, boolean>();
   for (const more of Array.from(document.querySelectorAll('button[aria-label^="More options for "]'))) {
     const name = (more.getAttribute('aria-label') ?? '').slice('More options for '.length).trim().slice(0, 120);
@@ -1105,7 +1403,18 @@ export function others(): { name: string; recorder: boolean }[] {
       tile = tile.parentElement;
     }
     const own = tile?.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]');
-    if (name && !own) names.set(name, bots.test(name));
+    if (name && !own && !share.test(name)) names.set(name, bots.test(name));
+  }
+  // A tile of somebody else has no such button until it is pointed at; its name label is always there.
+  for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
+    if (tile.closest('[role="list"]') || tile.getAttribute('data-self') === 'true') continue;
+    if (tile.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]')) continue;
+    const labels = new Set(
+      Array.from(tile.querySelectorAll('span.notranslate'), (label) => (label.textContent ?? '').trim()),
+    );
+    labels.delete('');
+    const [name] = labels;
+    if (name && labels.size === 1 && !share.test(name)) names.set(name.slice(0, 120), bots.test(name));
   }
   return Array.from(names, ([name, recorder]) => ({ name, recorder }));
 }
@@ -1126,7 +1435,15 @@ export function snapshot() {
       text: row.querySelector('.ygicle, [data-caption-text]')?.textContent?.trim().slice(0, 4000) ?? '',
     };
   });
-  const count = document.querySelector('.uGOf1d')?.textContent?.trim();
+  // The number on the People button, by the button's name: the class of the number changes with Meet's releases.
+  const badge = Array.from(
+    document.querySelectorAll('[role="button"][aria-labelledby]') as ArrayLike<TileElement>,
+  ).find((button) =>
+    /^people$/i.test(document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? ''),
+  );
+  const shown = Array.from(badge?.querySelectorAll('*') ?? [], (part) => part.textContent?.trim() ?? '');
+  const count =
+    document.querySelector('.uGOf1d')?.textContent?.trim() ?? shown.find((text) => /^\d{1,4}$/.test(text)) ?? '';
   const rows = document.querySelectorAll('[role="list"][aria-label="Participants"] [role="listitem"]');
   const roster = Array.from(rows, (row) =>
     (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
@@ -1139,20 +1456,27 @@ export function snapshot() {
       re.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()),
     );
   const region = document.querySelector('[role="region"][aria-label="Captions"], [data-captions-region]');
-  const captionsOn = region !== null || labelled(/^turn off captions/i);
+  const captionsOn = region !== null || labelled(/^turn off (?:live )?captions/i);
   const othersSpeaking = Array.from(document.querySelectorAll('[data-participant-id][data-speaking="true"]')).some(
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
   const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
   // Who is in the meeting by participant id and the one name each tile shows (s20-guest-allow), read as
   // the room picture reads them. A tile with no id or not exactly one name is left out: it is never allowed.
+  const share = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/i;
   const tiles: { id: string; name: string }[] = [];
+  let others = 0;
+  let ownTile = false;
   for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
     if (tile.closest('[role="list"]') || tile.parentElement?.closest('[data-participant-id]')) continue;
     const own = 'button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]';
-    if (tile.getAttribute('data-self') === 'true' || tile.querySelector(own)) continue;
+    if (tile.getAttribute('data-self') === 'true' || tile.querySelector(own)) {
+      ownTile = true;
+      continue;
+    }
     const labels = new Set<string>();
-    for (const label of Array.from(tile.querySelectorAll('[data-participant-name], [data-self-name]'))) {
+    const named = '[data-participant-name], [data-self-name], span.notranslate';
+    for (const label of Array.from(tile.querySelectorAll(named))) {
       const text = (label.textContent ?? '').trim();
       if (text) labels.add(text.slice(0, 120));
     }
@@ -1162,6 +1486,7 @@ export function snapshot() {
     }
     const id = (tile.getAttribute('data-participant-id') ?? '').trim().slice(0, 256);
     const name = labels.size === 1 ? [...labels][0] : undefined;
+    if (!(name && share.test(name))) others += 1;
     if (id && name) tiles.push({ id, name });
   }
   return {
@@ -1170,7 +1495,9 @@ export function snapshot() {
     tiles,
     captionsOn,
     othersSpeaking,
-    count: Number(count) || (complete ? roster.length : undefined),
+    cameraSending: window.cardeaCamera?.sending?.() === true,
+    // With no number to read, the tiles say who is there; alone only when its own tile is seen by itself.
+    count: Number(count) || (complete ? roster.length : others > 0 || ownTile ? others + 1 : undefined),
     roster: complete ? roster : undefined,
   };
 }
@@ -1178,6 +1505,9 @@ export function snapshot() {
 /** A caption still for this long is finished. A number is often said in parts, so one is given longer. */
 const SETTLED_MS = 600;
 const NUMBER_SETTLED_MS = 1800;
+
+/** How long after somebody starts to speak Meet shows the first words. */
+const CAPTION_LAG_MS = 1000;
 
 /**
  * What `text` adds to what was already passed on. Meet goes back over a caption: a full stop becomes a comma,
@@ -1191,20 +1521,28 @@ function added(sent: string, text: string): string {
 }
 
 export function captionReader() {
-  const rows = new Map<number, { text: string; sent: string; since: number }>();
+  const rows = new Map<number, { speaker: string; text: string; sent: string; since: number; began: number }>();
   return (captions: ReturnType<typeof snapshot>['captions'], now: number): MeetingUtterance[] => {
     const fresh: MeetingUtterance[] = [];
     const visible = new Set(captions.map((row) => row.id));
-    for (const id of rows.keys()) if (!visible.has(id)) rows.delete(id);
+    // Gone before it stood still: Meet shows a few lines, and on a busy computer the looks at it are far apart.
+    for (const [id, { speaker, text, sent, began }] of rows) {
+      if (visible.has(id)) continue;
+      const delta = sent === text ? '' : added(sent, text);
+      if (delta) fresh.push({ speaker, text: delta, saidAt: began - CAPTION_LAG_MS });
+      rows.delete(id);
+    }
     for (const { id, text, speaker } of captions) {
       if (!text || !speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
       const last = rows.get(id);
       if (!last || last.text !== text) {
-        rows.set(id, { text, sent: last?.sent ?? '', since: now });
+        // Its time is that of its first words: it is passed on only once it stands still, many seconds later.
+        const began = last && last.sent !== last.text ? last.began : now;
+        rows.set(id, { speaker, text, sent: last?.sent ?? '', since: now, began });
       } else if (last.sent !== text && now - last.since >= (/\d\W*$/.test(text) ? NUMBER_SETTLED_MS : SETTLED_MS)) {
         const delta = added(last.sent, text);
         last.sent = text;
-        if (delta) fresh.push({ speaker, text: delta });
+        if (delta) fresh.push({ speaker, text: delta, saidAt: last.began - CAPTION_LAG_MS });
       }
     }
     return fresh;
@@ -1214,7 +1552,7 @@ export function captionReader() {
 /** The longest it spends on removing others before it leaves anyway. */
 const CLEAR_ROOM_MS = 15_000;
 
-export function meetPage(page: Page, capture = false) {
+export function meetPage(page: Page, capture = false, keepSound = false) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
   const hangup = button(/^leave call/i);
   // "Switch here" shows when a stopped service is still counted as in the call.
@@ -1256,15 +1594,24 @@ export function meetPage(page: Page, capture = false) {
 
   let admitted = false;
   let receive: ((packet: unknown) => void) | undefined;
+  let soundTo: ((packet: unknown) => void) | undefined;
   let installed = false;
+  /** Puts a pop-up of Meet's away by the answer that decides nothing (PANT-4301). */
+  const putAway = async () => {
+    const no = page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^(?:got it|dismiss|not now|no,? thanks|maybe later|skip)$/i })
+      .first();
+    if (await no.isVisible()) await no.click({ timeout: 1000 }).catch(() => {});
+  };
   /** Captions are per call: on after joining, and again in every room. */
   const ensureCaptions = async () => {
     const item = (name: RegExp) => page.getByRole('menuitem', { name }).first();
-    const on = button(/^turn off captions/i)
-      .or(item(/^turn off captions/i))
+    const on = button(/^turn off (?:live )?captions/i)
+      .or(item(/^turn off (?:live )?captions/i))
       .first();
-    const off = button(/^turn on captions/i)
-      .or(item(/^turn on captions/i))
+    const off = button(/^turn on (?:live )?captions/i)
+      .or(item(/^turn on (?:live )?captions/i))
       .first();
     // Meet's newer layout keeps the switch in its "Captions and translation" menu, on the bar or under "More options".
     const menu = button(/^captions and translation/i)
@@ -1282,7 +1629,7 @@ export function meetPage(page: Page, capture = false) {
       await off.or(on).first().waitFor({ timeout: 5000 });
       if (await off.isVisible()) await off.click({ timeout: 3000 });
     } finally {
-      if (await page.getByRole('dialog', { name: /^captions and translation/i }).count())
+      if ((await page.getByRole('dialog', { name: /^captions and translation/i }).count()) || (await on.isVisible()))
         await page.keyboard.press('Escape');
     }
   };
@@ -1304,6 +1651,8 @@ export function meetPage(page: Page, capture = false) {
        * `ask` (s20-room-picture). Without it the composer is not installed at all.
        */
       onRoomPicture?: (jpeg: Uint8Array) => void,
+      /** Hears why the still picture is shown in place of the live face, and when the face is back. */
+      onFace?: (news: MeetFaceNews) => void,
     ): Promise<JoinRefusal | undefined> {
       const { liveFace, states, layers, background, ...small } = camera ?? {
         background: CHARACTER_DEFAULT_BACKGROUND,
@@ -1328,6 +1677,19 @@ export function meetPage(page: Page, capture = false) {
             }
           : {}),
       });
+      const tellFace = (said: unknown) => {
+        const news = faceNews(said);
+        if (news) onFace?.(news);
+      };
+      if (liveFace && onFace) {
+        await page
+          .exposeBinding('cardeaFaceNews', ({ frame }, said: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com') tellFace(said);
+          })
+          .catch(() => {
+            /* The meeting goes on without these lines in the log. */
+          });
+      }
       if (camera && onCameraCopy) {
         // Only Meet's own top frame may hand over a copy, and only a small JPEG data URL is decoded.
         await page
@@ -1377,6 +1739,17 @@ export function meetPage(page: Page, capture = false) {
           /* Captions remain available. */
         }
       }
+      if (keepSound) {
+        try {
+          await page.exposeBinding('cardeaSoundFrame', ({ frame }, packet: unknown) => {
+            if (frame === page.mainFrame() && new URL(frame.url()).origin === 'https://meet.google.com')
+              soundTo?.(packet);
+          });
+          await page.addInitScript(installPageSound);
+        } catch {
+          /* The meeting goes on without its sound being kept; starting it says so. */
+        }
+      }
       // A busy machine or a slow line gets one more try; a closed tab fails the second one at once.
       const load = async () => page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await load().catch(load);
@@ -1387,8 +1760,12 @@ export function meetPage(page: Page, capture = false) {
       await page
         .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
         .catch(() => undefined);
-      if (liveFace)
-        await page.evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace).catch(() => false);
+      if (liveFace) {
+        const taken = await page
+          .evaluate((payload) => window.cardeaCamera?.loadFace(payload), liveFace)
+          .catch(() => undefined);
+        if (taken !== true) tellFace(taken === false ? 'no_graphics' : 'not_taken');
+      }
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
       if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
@@ -1409,7 +1786,9 @@ export function meetPage(page: Page, capture = false) {
       if (await lobby.isVisible()) {
         if (!/ask to join/i.test(knock)) waiting();
         await lobby.waitFor({ state: 'hidden', timeout: 300000 });
-        if ((await denied.isVisible()) || !(await hangup.isVisible())) return 'not_admitted';
+        if (await denied.isVisible()) return 'not_admitted';
+        // Neither in nor told no: Meet lets a wait at the door run out like this too.
+        if (!(await hangup.isVisible())) return 'waited_out';
       }
       admitted = true;
       await recoverMic();
@@ -1420,7 +1799,23 @@ export function meetPage(page: Page, capture = false) {
       receive = cb;
       return installed && page.evaluate<boolean, boolean | 'pause'>(toggleCapture, cb ? true : 'pause');
     },
+    /** Hands over the meeting's sound for its recording until the returned function is called. */
+    async sound(cb: (packet: unknown) => void) {
+      if (!(await page.evaluate(() => Boolean(window.cardeaSound)))) throw new Error('This tab hands over no sound');
+      soundTo = cb;
+      await page.evaluate(() => window.cardeaSound?.start());
+      return () => {
+        if (soundTo !== cb) return;
+        soundTo = undefined;
+        void page.evaluate(() => window.cardeaSound?.stop()).catch(() => {});
+      };
+    },
     ensureCaptions,
+    /** Turns the camera on when Meet offers that; nothing when it is on or there is no such button. */
+    async ensureCamera() {
+      const off = button(/^turn on camera/i);
+      if (await off.isVisible()) await off.click({ timeout: 3000 });
+    },
     /** What the tab shows about breakout rooms; with `act`, presses that prompt's button. */
     rooms: (act?: 'join' | 'return') => page.evaluate(readRooms, act ?? ''),
     async read() {
@@ -1428,8 +1823,13 @@ export function meetPage(page: Page, capture = false) {
         const heading = (name: RegExp) => page.getByRole('heading', { name }).first().isVisible();
         if (await heading(/^you(?:.ve| have| were) (?:been )?removed from the meeting$/i)) return 'removed' as const;
         if (await heading(/^the meeting has ended$/i)) return 'ended' as const;
-        if (await page.getByRole('dialog').first().isVisible()) return 'overlay' as const;
-        return 'lost' as const;
+        const dialog = page.getByRole('dialog');
+        if (!(await dialog.first().isVisible())) return 'lost' as const;
+        // A hint of Meet's lies over the call, which hides the whole bar from a lookup by role. It is still in the
+        // call while the button is there: it goes on hearing, and puts a hint with nothing to decide away.
+        await putAway();
+        const there = page.locator('button[aria-label="Leave call" i]').first();
+        if (!(await there.isVisible())) return 'overlay' as const;
       }
       return page.evaluate(snapshot);
     },

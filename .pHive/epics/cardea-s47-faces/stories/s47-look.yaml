@@ -1,0 +1,21 @@
+id: s47-look
+epic: cardea-s47-faces
+title: "See and measure a face as the other guest does"
+status: in_review   # built: the recorder (video, sheet, numbers, movement per second)
+waits_for: live-face-3d-meet
+# Still to build: a clip per state, shuffled small clips with a key, a run in the full check, a slowed page
+ticket: PANT-4482
+complexity: medium
+methodology: bdd
+depends_on: []
+description: "A script sends the camera page over a local connection to a second page, records what arrives, and writes a video, a sheet per state, the frame rate, the cores and a map of what moved. Every later story of the epic is judged with it."
+acceptance_criteria:
+- "Given a character folder and a kind of face, when the script runs, then it writes a video with sound, a three-second clip per state, a sheet, and one file of numbers: frames that arrived, size, cores, graphics name."
+- "Given a flag, then sign, ring and name are left out and the clips are shuffled at 320 wide, with the key in a separate file."
+- "Given a played conversation with its typed events, then the clips are cut from it, and not from states set by hand."
+- "Given the test figure of the repository, which gets body, neck, wing and tail bones, then a short run in the full check proves that the script sees movement where there is some and none in a still picture."
+- "Given a slowed-down page, then the frame rate reported is the one that arrived, not the one wished."
+- "Given a run, then nothing opens on the desktop and nothing is heard."
+cross_cutting:
+- concern: generic-core
+  action: Test figures only; no private character, name or account in the repository.

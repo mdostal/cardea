@@ -16,14 +16,31 @@ import type { LiveConversation } from './channel.js';
 export const MeetingPlatformSchema = z.enum(['zoom', 'google_meet', 'teams', 'webex', 'unknown']);
 export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
 
-/** The meeting said no: final, never a reason to try another joiner. */
-export const JoinRefusalSchema = z.enum(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed']);
+/**
+ * It was not let in this way. `not_admitted` and `locked` are a person's no and end every way into the meeting for
+ * good. After the others the next way is tried (PANT-4311): `waited_out`, nobody answered at the door in time, which
+ * a way that cannot tell it from a no says too; `sign_in_required`, its sign-in is gone; `number_not_allowed`.
+ */
+export const JoinRefusalSchema = z.enum([
+  'not_admitted',
+  'locked',
+  'waited_out',
+  'sign_in_required',
+  'number_not_allowed',
+]);
 export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
 
+/** A person's no. */
+export const PERSON_REFUSALS: readonly JoinRefusal[] = Object.freeze(['not_admitted', 'locked']);
+
 /**
- * The way in is broken. Every failure but `bad_target` lets the next joiner try. The four after
+ * The way in is broken, and the next one is tried. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
- * no Chrome found, no hidden display, the profile open in another Chrome, no voice set.
+ * no Chrome found, no hidden display, the profile open in another Chrome, no voice set. `no_line_free`: a call
+ * to the meeting would leave the phone account no call for a caller (PANT-4256). `already_there`: another way into
+ * this meeting is live, on this computer or in another Cardea; `kept_out`: somebody said no to another entry for it;
+ * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner
+ * (PANT-4311).
  */
 export const JoinFailureSchema = z.enum([
   'unreachable',
@@ -33,6 +50,10 @@ export const JoinFailureSchema = z.enum([
   'no_display',
   'profile_in_use',
   'no_voice',
+  'no_line_free',
+  'already_there',
+  'kept_out',
+  'not_checked',
 ]);
 export type JoinFailure = z.infer<typeof JoinFailureSchema>;
 
@@ -52,6 +73,7 @@ export const LeaveReasonSchema = z.enum([
   'operator',
   'handed_over',
   'not_admitted',
+  'waited_out',
   'cancelled',
   'drain',
   /** It was sent to a breakout room, or back to the main room, and did not get there. */
@@ -60,7 +82,7 @@ export const LeaveReasonSchema = z.enum([
 ]);
 export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
 
-/** The failures after which the runner tries the next joiner, once. */
+/** The failures after which a way that was in the meeting is tried again: a wrong link does not get right. */
 export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
   'unreachable',
   'provider_error',
@@ -68,6 +90,7 @@ export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze([
   'no_display',
   'profile_in_use',
   'no_voice',
+  'no_line_free',
 ]);
 
 /** The suffix every display name ends with; the runner builds the name, a caller never passes one. */
@@ -91,6 +114,8 @@ export const MeetingJoinTargetSchema = z.strictObject({
     })
     .optional(),
   displayName: z.string().min(1).max(120),
+  /** The operator wrote `displayName` as a whole: it is shown as written, with no state word beside it. */
+  asWritten: z.literal(true).optional(),
 });
 export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 
@@ -112,6 +137,8 @@ export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 export interface MeetingUtterance {
   /** Local page clock only. Never part of a model turn. */
   speechEnd?: number;
+  /** When it was begun to be said, in the joiner's clock (ms), where the way of hearing knows. Never part of a model turn. */
+  saidAt?: number;
   text: string;
   speaker?: string;
   kind?: 'speech' | 'chat';
@@ -161,6 +188,11 @@ const mediaBase = {
    * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
    */
   onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
+  /**
+   * The captions as they stand, each time they are read, also while one is still being written (PANT-4524): so that
+   * a voice whose words came without a name can be named a moment later. Outside text, read by code and never kept.
+   */
+  onCaptions: fn<(cb: (rows: readonly { speaker?: string; text: string }[]) => void) => void>().optional(),
   removePerson: fn<(name: string) => Promise<void>>().optional(),
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
@@ -176,6 +208,11 @@ const mediaBase = {
    * in cannot count them.
    */
   onPeople: fn<(cb: (others: number) => void) => void>().optional(),
+  /**
+   * Whether the others can see its picture, told at each change (PANT-4774). Absent where the way in shows none
+   * or cannot tell.
+   */
+  onCamera: fn<(cb: (sending: boolean) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
   /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),
@@ -231,13 +268,21 @@ export const RuntimeMeetingMediaSchema = z.object({
   /**
    * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
    * the conversation is over and the way in closes once the line was said. Rejects when it cannot be said.
+   * A way in with `interrupt` asks `stands` right before the line is heard: told no, it is not said.
    */
-  speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+  speak: fn<(text: string, opts?: { last?: boolean; stands?: () => boolean }) => Promise<void>>().optional(),
   /**
    * Brings the operator into the meeting on this way in, by a configured target's id (never a number).
    * Called once the conversation's outcome is that forward. Absent where the way in cannot.
    */
   forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
+  /**
+   * Cuts off what the conversation is saying now; a line given to `speak`, and the opening, are said to their end first
+   * (PANT-4301). Absent where a line that was handed over cannot be taken back.
+   */
+  interrupt: fn<() => void>().optional(),
+  /** Settles once the opening line was spoken: true when it was heard to its end. Absent where that is not known. */
+  announced: fn<() => Promise<boolean>>().optional(),
 });
 
 /** What was said and what happens in the meeting, once joined. */
@@ -259,6 +304,8 @@ export const JoinerAbilitiesSchema = z.strictObject({
   can_wait: z.boolean(),
   labels_speakers: z.boolean(),
   reports_participants: z.boolean(),
+  /** It hears the meeting and cannot say a word in it: used only where the receptionist takes notes (PANT-4311). */
+  listens_only: z.boolean().optional(),
 });
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
 
@@ -272,6 +319,14 @@ export interface JoinRequest {
   signal: AbortSignal;
   /** Called while `join` is open when the meeting makes the receptionist wait. */
   onWaiting: () => void;
+  /** The sound of this meeting may be kept (PANT-4250): a way in with `sound` gets ready to hand it over. */
+  keepSound?: boolean;
+  /** The longest it may stay, in minutes: a phone company is told to end the call after it, and not before. */
+  stayMinutes?: number;
+  /** The operator allowed this meeting the phone account's last call (PANT-4256). */
+  lastCall?: boolean;
+  /** The phone company's id of the call into the meeting, so that a start after a crash can end it. */
+  onCall?: (callId: string) => void;
 }
 
 /**
@@ -281,6 +336,17 @@ export interface JoinRequest {
 export interface MeetingRecorder {
   start(meetingId: string): Promise<{ recordingId: string }>;
   stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+/**
+ * The sound of a meeting for a recording Cardea makes itself (PANT-4250): everybody in it and Cardea's own voice, mixed,
+ * 16-bit mono at 24 kHz. It has nothing to do with how the meeting is heard.
+ */
+export interface MeetingSound {
+  /** Whether it can be had in this kind of meeting. Makes no call. */
+  possible(target: MeetingJoinTarget): boolean;
+  /** Hands it over until the returned function is called; rejects when it cannot be had. `atMs`: when it was heard. */
+  open(meetingId: string, heard: (samples: Int16Array, atMs: number) => void): Promise<() => void>;
 }
 
 export const MeetingJoinerSchema = z.object({
@@ -293,6 +359,15 @@ export const MeetingJoinerSchema = z.object({
   leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
   /** Absent where audio cannot be recorded: the meeting then has notes only, whatever is set. */
   recorder: z.custom<MeetingRecorder>((value) => typeof value === 'object' && value !== null).optional(),
+  /** Absent where the sound does not come to this computer. */
+  sound: z.custom<MeetingSound>((value) => typeof value === 'object' && value !== null).optional(),
+  /**
+   * How often it goes back in after a dropped connection, and how long each try may take. Left out, once, within
+   * `meetings.rejoin_seconds`.
+   */
+  rejoins: z.object({ times: z.number().int().min(1).max(5), waitSeconds: z.number().positive() }).optional(),
+  /** Ends a call an earlier run of Cardea left in a meeting, by its id. One that is over is no failure. */
+  endCall: fn<(callId: string) => Promise<void>>().optional(),
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
 
@@ -303,6 +378,8 @@ export const POLICY_REASONS = [
   'auto_join_off',
   'no_way_in',
   'number_not_allowed',
+  'dial_in_off',
+  'no_line_free',
   'daily_cap',
   'busy',
   'too_late',

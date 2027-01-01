@@ -126,7 +126,7 @@ There are two addresses, and they are kept apart on purpose.
 **Your own screen (the operator UI)** listens on `127.0.0.1:8752` on the server and is never opened to the internet. Reach it in one of three ways:
 
 - An SSH tunnel, nothing to set up: `ssh -N -L 18752:127.0.0.1:8752 <host>`, then open `http://127.0.0.1:18752/ui/`.
-- Tailscale, for your phone too: `cardea operator-address set --provider tailscale`. Turn on HTTPS certificates in Tailscale when it asks; keep Funnel off. Tailscale supplies the certificate.
+- Tailscale, for your phone too: `cardea operator-address set --provider tailscale`. Turn on HTTPS certificates in Tailscale when it asks; Funnel must not lead to this port. Tailscale supplies the certificate.
 - An https name of your own in front of the operator port, reachable only by you: `cardea operator-address set --provider own_url --url https://desk.example.org`.
 
 Each change is approved at the terminal; `cardea operator-address show` shows the result and `cardea doctor` checks it. Then `cardea ui pair` prints the address and a sign-in code.
@@ -134,9 +134,12 @@ Each change is approved at the terminal; `cardea operator-address show` shows th
 **The public address (for the phone carrier)** is the https address the carrier sends calls to. It only exists for a receptionist with a phone number, and it serves only the call routes.
 
 - **Quick tunnel** (`cloudflared`, the wizard's default): nothing to buy and no certificate to manage, but the address changes on every start. Cardea points your number at the new one each time, so it works, with no uptime promise.
+- **A free fixed address** (`tailscale`): a Tailscale name that stays the same at every start, with no domain and no certificate to manage. `cardea public-address fixed`, or the button on the page; see [phone.md](phone.md#a-free-address-that-stays-the-same).
 - **Your own https address** (`own_url`): for a number people rely on. On a server set up with [install-server.md](install-server.md) the page asks for the name, says which DNS record to make and checks it; the certificate comes by itself. `cardea public-address set <address>`, `check` and `show` do the same at the terminal. Anywhere else, put a web server with a certificate in front of `127.0.0.1:8753` that forwards only `/hooks/*`, `/ws/*` and `/_cardea/ping`, and choose `own_url` with that address.
 
 `cardea tunnel status` shows the public address in use; `cardea doctor` warns when it is not plain https.
+
+**On Windows (x64)** Cardea fetches its own `cloudflared.exe` for the quick tunnel and `livekit-server.exe` for browser voice, from pinned releases whose checksums it checks before anything is saved, and keeps them in the Cardea home. Tailscale is never fetched there: install it from tailscale.com first, and Cardea uses that install (in `Program Files` or on `PATH`); without one, `cardea operator-address set --provider tailscale` says Tailscale is not installed and changes nothing. Windows on ARM has no pinned release of either; use `own_url` and a LiveKit server of your own. Running these on a real Windows computer is not proven live yet (`docs/live-checks.yaml`, `windows-helper-binaries`).
 
 ## 4. Check it answers
 

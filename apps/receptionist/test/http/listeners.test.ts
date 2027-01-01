@@ -13,6 +13,7 @@ import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
 import { CHANNEL, fakeInstance, routedDescriptor } from '../public/support.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
+import { freePort } from '../support/free-port.js';
 import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from './support.js';
 
 const LOOPBACK = '127.0.0.1';
@@ -37,13 +38,9 @@ function portOf(server: FastifyInstance | undefined): number {
   return (server.server.address() as AddressInfo).port;
 }
 
-/** Two ports that were free a moment ago, on loopback. */
+/** Two ports nothing listens on, on loopback. */
 async function freePorts(): Promise<[number, number]> {
-  const probe = await start({ audit: async () => {} });
-  const ports: [number, number] = [portOf(probe.operator), portOf(probe.public)];
-  await probe.operator.close();
-  await probe.public?.close();
-  return ports;
+  return [await freePort(), await freePort()];
 }
 
 /** True when something accepts a connection on the loopback port. */
@@ -376,6 +373,31 @@ describe('R0.7 listeners and trust boundary', () => {
           new RegExp(`^${variable} must be an IP address or a host name`),
         );
       }
+    }
+  });
+
+  it('closes promptly even when a client holds a kept socket or open stream', async () => {
+    const { createConnection } = await import('node:net');
+    const { createOperatorServer } = await import('../../src/http/operator.js');
+    for (const kind of ['preconnected', 'kept-stream'] as const) {
+      const app = createOperatorServer({ host: '127.0.0.1', port: 0, version: '0.1.0', logger: captureLogger().log });
+      app.get('/kept', (_req, reply) => {
+        reply.hijack();
+        reply.raw.writeHead(200, { 'content-type': 'text/event-stream' });
+        reply.raw.write(': open\n\n');
+      });
+      await app.listen({ host: LOOPBACK, port: 0 });
+      const sock = createConnection(portOf(app), LOOPBACK);
+      await new Promise<void>((resolve) => sock.once('connect', resolve));
+      if (kind === 'kept-stream') {
+        sock.write('GET /kept HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n');
+        await new Promise((resolve) => sock.once('data', resolve));
+      }
+      const started = performance.now();
+      await app.close();
+      const elapsed = performance.now() - started;
+      sock.destroy();
+      expect(elapsed, kind).toBeLessThan(1000);
     }
   });
 });

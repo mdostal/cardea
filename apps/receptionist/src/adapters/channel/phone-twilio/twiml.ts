@@ -22,7 +22,7 @@ export interface ConnectRelayInput {
   /** Spoken by the carrier as soon as the session opens; omitted when absent. */
   greeting?: string;
   /**
-   * Spoken before the greeting when audio recording is on (s1-recording-minimum supplies it). With
+   * Everything up to the words that the call is recorded, when it is; `greeting` is then what follows. With
    * it the welcome cannot be talked over, so the caller hears the whole announcement before a turn.
    */
   recordingAnnouncement?: string;

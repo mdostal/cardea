@@ -20,6 +20,8 @@ import { assistantNames, receptionistNames } from './plain-words.js';
 const listInput = z.strictObject({});
 const lineOutput = z.strictObject({
   number: z.string(),
+  /** The line's own id, as calls name it by `line_id` (PANT-3747); the same when the number moves. */
+  id: z.string(),
   label: untrusted(z.string(), { source: 'operator' }),
   /** The receptionist whose phone company account holds the number; it stays that one when the number moves. */
   account: z.string(),
@@ -36,6 +38,8 @@ const lineOutput = z.strictObject({
   last_call_at: z.string().nullable(),
   /** The phone company looks up each caller's registered name (CNAM) and bills each call for it (PANT-3641). */
   name_lookup: z.boolean(),
+  /** When Cardea found that changed at the phone company, not here, and took it over; null for a change made here. */
+  name_lookup_changed_at: z.string().nullable(),
 });
 export type PhoneNumberView = z.infer<typeof lineOutput>;
 
@@ -54,6 +58,7 @@ export async function phoneNumbersOf(home: HomePath, can: (slug: string) => bool
     const problem = inside ? `${target} works for your team only, so it takes no calls.` : line.problem;
     found.push({
       number: line.number,
+      id: line.line_id,
       label: line.label,
       account,
       receptionist: target,
@@ -64,6 +69,8 @@ export async function phoneNumbersOf(home: HomePath, can: (slug: string) => bool
       problem,
       last_call_at: line.last_call === null ? null : new Date(line.last_call).toISOString(),
       name_lookup: line.name_lookup === 1,
+      name_lookup_changed_at:
+        line.name_lookup_changed_at === null ? null : new Date(line.name_lookup_changed_at).toISOString(),
     });
   }
   return found;

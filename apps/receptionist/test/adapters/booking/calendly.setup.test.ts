@@ -13,6 +13,20 @@ import {
 import { calendlyBookingAdapter, fakeCalendlyBooking } from '../../support/fake-calendly-booking.js';
 
 describe('booking.calendly setup validation (D4.21)', () => {
+  it('lists and accepts a meeting type made as a shared link, which has no slug', async () => {
+    const server = await fakeCalendlyBooking();
+    const uri = `${server.url}/event_types/et_shared`;
+    server.state.eventTypes.push({ uri, name: 'Shared link', slug: null, duration: 30, active: true });
+    try {
+      const adapter = calendlyBookingAdapter(server);
+      const listed = await adapter.eventTypes(AbortSignal.timeout(5_000));
+      expect(listed.map((one) => one.slug)).toEqual(['intro-30m', 'et_shared']);
+      expect(await adapter.checkEventType(uri, AbortSignal.timeout(5_000))).toMatchObject({ ok: true });
+    } finally {
+      await server.close();
+    }
+  });
+
   it('refuses an event type with a payment in setup with a clear reason', async () => {
     const server = await fakeCalendlyBooking();
     const paidUri = `${server.url}/event_types/et_paid_consult`;

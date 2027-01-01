@@ -78,11 +78,11 @@ describe('what is not an invitation (J3.74)', () => {
     }
   });
 
-  it('a calendar of its own: every event is an invitation', async () => {
+  it('a calendar of its own: what its account accepted is an invitation', async () => {
     h = await calendarHome();
     await h.set('meetings.select', 'every_event');
     await h.open();
-    h.calendar.events = [invite(h.in(60), { attendees: [] })];
+    h.calendar.events = [invite(h.in(60), { attendees: [], answer: 'accepted' })];
     await h.pass(6 * MINUTE);
     expect(await h.states()).toEqual([['scheduled', 'trusted_organiser']]);
   });

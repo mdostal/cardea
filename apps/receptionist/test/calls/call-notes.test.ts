@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInMemoryStorage, createTestMemory } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type CallNotes, NOTES_RULES_TEXT, notesNotice } from '../../src/calls/notes.js';
+import { type CallNotes, NOTES_RULES_TEXT, notesNotice, onNamedWeekday } from '../../src/calls/notes.js';
 import { type CallFacts, createCallRecordsAccess, recordCall } from '../../src/calls/sqlite-store.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
 import { writeWaitingNotes } from '../../src/core/call-notes.js';
@@ -282,6 +282,34 @@ describe('call notes (s7-call-notes)', () => {
     );
   });
 
+  it('PANT-4313 a line goes or comes while the model writes: those notes are not kept, and are made again', async () => {
+    const t = await rig();
+    await t.record('call-1');
+    const model = fakeLlm(ANSWER);
+    const told: string[] = [];
+    const signal = new AbortController().signal;
+    const round = (meanwhile: () => Promise<unknown>) =>
+      writeWaitingNotes(t.store, {
+        signal,
+        written: (id) => told.push(id),
+        model: async () => {
+          await meanwhile();
+          return model;
+        },
+      });
+    await round(() => t.store.run('delete from call_turns where idx = (select min(idx) from call_turns)'));
+    expect(await t.store.get('select state, result, failures from call_notes')).toEqual({
+      state: 'waiting',
+      result: null,
+      failures: 0,
+    });
+    expect(await t.store.all('select idx from call_action_items')).toEqual([]);
+    expect(told).toEqual([]);
+    await round(async () => {});
+    expect(await t.read('call-1')).toMatchObject({ state: 'written' });
+    expect(told).toEqual(['call-1']);
+  });
+
   it('S7.23 retention past the transcript period removes the notes and their items', async () => {
     const t = await rig();
     await t.record('call-1');
@@ -305,5 +333,17 @@ describe('call notes (s7-call-notes)', () => {
     expect(await t.store.all('select * from call_notes')).toEqual([]);
     expect(await t.store.all('select * from call_action_items')).toEqual([]);
     expect(await t.read('call-1')).toEqual({ state: 'unavailable' });
+  });
+});
+
+describe('the day an action is due (PANT-3740)', () => {
+  it('is the weekday the words name, however the model counted', () => {
+    // 2026-12-28 is a Monday.
+    expect(onNamedWeekday('2027-01-01', 'by Thursday')).toBe('2026-12-31');
+    expect(onNamedWeekday('2027-01-02', 'the proof on Friday')).toBe('2027-01-01');
+    expect(onNamedWeekday('2026-12-31', 'by Thursday')).toBe('2026-12-31');
+    expect(onNamedWeekday('2027-01-06', 'next Thursday')).toBe('2027-01-07');
+    expect(onNamedWeekday('2026-12-29', 'tomorrow')).toBe('2026-12-29');
+    expect(onNamedWeekday('2026-12-30', 'Thursday or Friday')).toBe('2026-12-30');
   });
 });

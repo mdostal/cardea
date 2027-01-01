@@ -12,10 +12,12 @@ import {
   type ConversationOutcome,
   defaultLimits,
   type GuardReasonCode,
+  mayBeLeaving,
   runTurnWithSession,
   type Turn,
 } from '@cardea/conversation';
 import {
+  closingWords,
   type LiveConversation,
   NEVER_SILENT_LINES,
   type RuntimeEvent,
@@ -36,10 +38,13 @@ import { speechMs } from './speech-time.js';
 /** The socket the channel hands the runtime: one carrier connection, text frames only. */
 export interface RelaySocket {
   onMessage(cb: (text: string) => void): void;
-  onClose(cb: () => void): void;
+  /** `broke`: we closed it because listening or speaking failed, not the other party (PANT-4160). */
+  onClose(cb: (broke?: boolean) => void): void;
   send(text: string): void;
   close(code: number): void;
   isOpen(): boolean;
+  /** Starts making the sound of words that are probably said next, and plays nothing (PANT-4120). */
+  prepare?(words: string): void;
 }
 
 /** Interval timers, injected so tests drive them with a fake clock. */
@@ -103,6 +108,8 @@ export const TICK_MS = 1000;
 
 const DTMF_WINDOW_MS = 60_000;
 const NORMAL_CLOSE = 1000;
+/** Sound holds the line after a goodbye for this long at most, so a radio does not keep a call open. */
+const SOUND_HOLDS_MS = 10_000;
 
 const quietLog: RelayLog = { warn: () => {} };
 
@@ -146,6 +153,10 @@ export function createRelaySession(
 
   let speaking = Boolean(conversation.openingLine);
   let listening = false;
+  /** They were asked whether they are still there, and said nothing since. */
+  let askedStillThere = false;
+  /** When they last said something, once a word of parting was heard: the line may be about to close (PANT-4295). */
+  let partedAt: number | undefined;
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
     resolveDone = resolve;
@@ -172,6 +183,7 @@ export function createRelaySession(
   const finish = (end: RelayEnd, closing: readonly string[] = []): void => {
     if (ended) return;
     ended = true;
+    for (const text of [...waitingTurns.values(), unfinished]) if (text !== '') conversation.lastWords?.(text);
     timers.clear();
     inFlight?.abort();
     if (end.handoff) {
@@ -206,9 +218,17 @@ export function createRelaySession(
     );
   };
 
+  conversation.onWordsAhead?.((words) => {
+    if (!ended && inFlight?.signal.aborted === false && socket.isOpen()) socket.prepare?.(words);
+  });
+
   const waits = waitLines();
+  /** What was heard and is in no turn yet: whole turns waiting for the one before, and words still being said (PANT-4295). */
+  const waitingTurns = new Map<Turn, string>();
+  let unfinished = '';
   const runTurn = async (turn: Turn): Promise<void> => {
     if (ended) return;
+    waitingTurns.delete(turn);
     const abort = new AbortController();
     inFlight = abort;
     const lines: string[] = [];
@@ -244,7 +264,11 @@ export function createRelaySession(
     // An interrupted turn says nothing more; the caller has moved on.
     if (ended || abort.signal.aborted) return;
     if (engineEnded || conversation.signal.aborted) {
-      endFromEngine(lines.length > 0 ? lines : [conversation.outcome()?.finalLine ?? NEVER_SILENT_LINES.farewell]);
+      endFromEngine(
+        lines.length > 0
+          ? lines
+          : [conversation.outcome()?.finalLine ?? conversation.farewell ?? NEVER_SILENT_LINES.farewell],
+      );
       return;
     }
     // A reply with no words in it still answers (PANT-2780). A turn with no reply at all stays quiet: the
@@ -256,6 +280,7 @@ export function createRelaySession(
   };
 
   const enqueue = (turn: Turn): void => {
+    waitingTurns.set(turn, spokenText(turn.parts) ?? '');
     queue = queue.then(() => runTurn(turn));
   };
 
@@ -269,7 +294,9 @@ export function createRelaySession(
         return;
       case 'prompt':
         if (message.voicePrompt.trim() === '') return;
+        askedStillThere = false;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
+        unfinished = message.last ? '' : message.voicePrompt;
         if (!message.last) {
           // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
           if (message.quiet === true) {
@@ -286,6 +313,7 @@ export function createRelaySession(
         speaking = false;
         listening = false;
         speakingUntil = opts.clock.now();
+        if (partedAt !== undefined || mayBeLeaving(message.voicePrompt)) partedAt = speakingUntil;
         enqueue(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
         return;
       case 'dtmf': {
@@ -310,6 +338,15 @@ export function createRelaySession(
       case 'error':
         log.warn({ description: message.description }, 'carrier reported an error');
         return;
+      case 'sound':
+        // Hold music, or a voice no words were made of: they are asked once whether they are there, and not left.
+        // After a goodbye it may be the start of what they still want to say; that holds the line for a while only.
+        if (
+          askedStillThere ||
+          (partedAt !== undefined && opts.clock.now() < Math.max(partedAt, speakingUntil) + SOUND_HOLDS_MS)
+        )
+          conversation.noteActivity?.();
+        return;
       case 'info':
         return;
     }
@@ -325,8 +362,13 @@ export function createRelaySession(
       }
       const verdict = conversation.tick();
       if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) {
-        const line = conversation.outcome()?.finalLine;
-        endForLimit(verdict.reason, verdict.verdict, line === undefined ? [] : [line]);
+        endForLimit(verdict.reason, verdict.verdict, closingWords(conversation.outcome(), conversation.farewell));
+        return;
+      }
+      const quiet = conversation.quietLine?.();
+      if (quiet !== undefined) {
+        askedStillThere = true;
+        say(quiet, true);
       }
     }, TICK_MS);
     let cleared = false;
@@ -347,8 +389,10 @@ export function createRelaySession(
     else log.warn({ reason: decoded.reason }, 'relay message rejected');
   });
 
-  socket.onClose(() => {
-    finish({ by: 'caller', reasonCode: 'caller_hung_up' });
+  socket.onClose((broke) => {
+    finish(
+      broke === true ? { by: 'error', reasonCode: 'speech_failed' } : { by: 'caller', reasonCode: 'caller_hung_up' },
+    );
   });
 
   conversation.signal.addEventListener(
@@ -358,8 +402,7 @@ export function createRelaySession(
       queue = queue.then(() => {
         if (ended) return;
         // Ended outside a turn and a tick: the line to close with is in the outcome.
-        const line = conversation.outcome()?.finalLine;
-        endFromEngine(line === undefined ? [] : [line]);
+        endFromEngine(closingWords(conversation.outcome(), conversation.farewell));
       });
     },
     { once: true },

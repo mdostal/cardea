@@ -1,0 +1,29 @@
+id: s33-linux-arm64
+epic: cardea-s33-installed-app
+title: "Cardea on a small arm64 server, a Raspberry Pi 5 among them"
+status: done
+ticket: PANT-4117
+complexity: low
+methodology: bdd
+depends_on: []
+description: |
+  The release was installed, built and started on Debian 13 for arm64. Google now publishes Chrome Stable for Linux on
+  arm64, so `cardea setup chrome` installs it there too.
+acceptance_criteria:
+- "Given Linux on arm64, when Chrome is set up, then Google's arm64 package is downloaded."
+- "Given a processor Google makes no Linux package for, then Chrome setup is refused and says which are supported."
+- "docs/install-server.md says what was tried on arm64 and what was not."
+test_plan:
+- "apps/receptionist/test/core/meeting-doctor.test.ts: the package per processor."
+- "The installer run in an emulated arm64 Debian 13, by hand."
+context:
+  key_files:
+  - path: apps/receptionist/src/adapters/channel/meet-browser/install.ts
+    purpose: "Chrome's package per processor"
+files_to_modify:
+- file: apps/receptionist/src/adapters/channel/meet-browser/install.ts
+  change: "The arm64 package"
+- file: docs/install-server.md
+  change: "A Raspberry Pi"
+proof:
+- "apps/receptionist/test/core/meeting-doctor.test.ts"

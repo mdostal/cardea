@@ -131,6 +131,8 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     loggerInstance,
     logController: new LogController({ disableRequestLogging: true }),
     exposeHeadRoutes: false,
+    // Otherwise one kept connection or open stream holds up a stop or restart for more than a minute.
+    forceCloseConnections: true,
     frameworkErrors: (_error, _request, reply) => notFound(reply),
   });
 
@@ -197,6 +199,7 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
       registerEventsStreamRoute(server, {
         streams: opts.events.streams,
         authorize: opts.events.authorize ?? bearerAuthorizer(tokens, opts.api.listReceptionists),
+        ...(opts.api.listReceptionists === undefined ? {} : { receptionists: opts.api.listReceptionists }),
         ...(opts.events.recheckMs === undefined ? {} : { recheckMs: opts.events.recheckMs }),
       });
     }

@@ -3,8 +3,9 @@
 // and every read-modify-write runs under a lock file, so the service and a CLI command changing the
 // same file at once cannot lose each other's change.
 import { randomBytes } from 'node:crypto';
-import { closeSync, constants, fsyncSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
+import { closeSync, constants, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import { syncToDisk } from './durable.js';
 import { openPrivate } from './guards.js';
 import type { HomePath } from './resolve.js';
 
@@ -21,7 +22,7 @@ export function writePrivateFile(home: HomePath, name: string, text: string): vo
   try {
     try {
       writeSync(fd, text);
-      fsyncSync(fd);
+      syncToDisk(fd);
     } finally {
       closeSync(fd);
     }

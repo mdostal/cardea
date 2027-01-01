@@ -34,6 +34,8 @@ const PLAN = [
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
   ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
+  // The ways into each service's meetings (PANT-4311): a new order is the protected setting.
+  ['meetings.ways', 'read', 'read', true, { slug: 'studio' }],
   // Test calls with a brief (PANT-3288): an AI client cannot go ahead, and what it books is held.
   ['meetings.test_call', 'plain', 'write', true, { slug: 'studio', start: '2026-01-05T10:00:00Z' }],
   ['meetings.test_calls', 'read', 'read', true, { slug: 'studio' }],
@@ -52,6 +54,9 @@ const PLAN = [
   // Cover for me, ask first (s19-ask-first): the operator's answer, and late or wait ahead of time.
   ['meetings.cover.reply', 'plain', 'write', true, { ...ONE, answer: 'start_now' }],
   ['meetings.cover.say', 'plain', 'write', true, { ...ONE, say: 'late' }],
+  // Listen only, take part or run the meeting (PANT-4301): what lets it speak more waits for a person.
+  ['meetings.stance', 'conditional', 'write', true, { ...ONE, stance: 'host' }],
+  ['meetings.stance.status', 'read', 'read', true, ONE],
   // The internal assistant sitting in (s18-sit-in): switching it on is confirmed, off is not.
   ['meetings.companion', 'confirmed', 'write', true, { ...ONE, companion: 'on' }],
   ['meetings.companion.status', 'read', 'read', true, ONE],
@@ -66,6 +71,7 @@ const PLAN = [
   ['meetings.companion.reply.say', 'plain', 'write', false, { ...ONE, line: 'One moment, please.' }],
   // The yes to a room line (s18-speak-up): the operator's word, never an AI client's.
   ['meetings.companion.room_line.approve', 'plain', 'write', false, { ...ONE, line_id: 'r1' }],
+  ['meetings.start', 'plain', 'write', true, { slug: 'studio', title: 'Standup' }],
   // Local capture (PANT-2762): starting it is the operator's, never an AI client's (D97).
   ['meetings.capture.start', 'confirmed', 'write', false, { ...ONE, notice: 'chat' }],
   ['meetings.capture.stop', 'plain', 'write', true, ONE],
@@ -74,6 +80,14 @@ const PLAN = [
   ['meetings.fallback.report', 'plain', 'write', true, ONE],
   ['meetings.fallback.dismiss', 'plain', 'write', true, ONE],
   ['meetings.fallback.status', 'read', 'read', true, ONE],
+  // The meeting service's own transcript (PANT-4312).
+  ['meetings.transcript.status', 'read', 'read', true, ONE],
+  ['meetings.transcript.fetch', 'plain', 'write', true, ONE],
+  // Having the service write one by itself changes a meeting there (PANT-4313).
+  ['meetings.transcript.auto', 'approval_required', 'write', true, { ...ONE, state: 'on' }],
+  // The browsers with a pass for the Google Meet side panel (PANT-4315).
+  ['meetings.panel.show', 'read', 'read', true, { slug: 'studio' }],
+  ['meetings.panel.withdraw', 'plain', 'write', true, { slug: 'studio', pass: 'panel_0123456789abcdef' }],
   ['meetings.contacts.extract', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.list', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.contacts.approve', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1', contact: 'draft-1' }],
@@ -89,6 +103,14 @@ const PLAN = [
   ['meetings.followup.build', 'confirmed', 'write', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.followup.show', 'read', 'read_sensitive', true, { slug: 'studio', id: 'meeting-1' }],
   ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
+  // The operator's own calendars (PANT-3758): sending is confirmed as joining is, taking back is not an MCP tool.
+  ['meetings.yours.calendars', 'read', 'read_sensitive', true, { slug: 'studio' }],
+  ['meetings.yours.list', 'read', 'read_sensitive', true, { slug: 'studio' }],
+  ['meetings.yours.send', 'confirmed', 'write', true, { slug: 'studio', id: 'a'.repeat(32) }],
+  ['meetings.yours.unsend', 'plain', 'write', false, ONE],
+  ['meetings.yours.choose', 'conditional', 'write', true, { slug: 'studio', show: [], busy: [] }],
+  // "Take notes in my meetings" (PANT-4248): one more calendar, or more meetings a day, waits for a person.
+  ['meetings.yours.notes', 'conditional', 'write', true, { slug: 'studio', calendars: ['work@example.com'] }],
   // The assistant a meeting names (PANT-3337).
   ['meetings.assistant', 'confirmed', 'admin', true, { slug: 'studio', id: 'meeting-1', assistant: 'bo' }],
   // One meeting's research override (PANT-3342): raising it waits for a person.
@@ -104,9 +126,13 @@ const classOf = (name: string, input: Record<string, unknown>): string => {
   return op.mutates ? 'plain' : 'read';
 };
 
+/** Where the full notes go is one choice for the install (PANT-4251): test/meetings/notes-to.test.ts has it. */
+const ofOneReceptionist = (op: { name: string; installWide?: boolean }) =>
+  op.name.startsWith('meetings.') && op.installWide !== true;
+
 describe('meetings operations (J3.38)', () => {
   it('every operation on every surface it belongs to', async () => {
-    const mine = operations.operations.filter((op) => op.name.startsWith('meetings.'));
+    const mine = operations.operations.filter(ofOneReceptionist);
     expect(mine.map((op) => op.name)).toEqual(PLAN.map(([name]) => name));
     for (const [name, kind, scope, onMcp, input] of PLAN) {
       const op = operations.get(name);
@@ -122,21 +148,24 @@ describe('meetings operations (J3.38)', () => {
     const services = {} as OperationServices;
     const full = createMcpServer(operations, { home: makeHome(), services }, { scope: 'full' });
     const reading = createMcpServer(operations, { home: makeHome(), services });
-    const names = (server: typeof full) =>
-      server.operations.map((op) => op.name).filter((name) => name.startsWith('meetings.'));
+    const names = (server: typeof full) => server.operations.filter(ofOneReceptionist).map((op) => op.name);
     try {
       expect(names(full)).toEqual(PLAN.filter(([, , , onMcp]) => onMcp).map(([name]) => name));
       expect(names(reading)).toEqual([
         'meetings.list',
         'meetings.show',
         'meetings.joiners.status',
+        'meetings.ways',
         'meetings.test_calls',
         'meetings.chat.list',
         'meetings.cover.status',
+        'meetings.stance.status',
         'meetings.companion.status',
         'meetings.companion.slack.status',
         'meetings.capture.status',
         'meetings.fallback.status',
+        'meetings.transcript.status',
+        'meetings.panel.show',
       ]);
     } finally {
       await full.close();
@@ -154,6 +183,7 @@ describe('meetings operations (J3.38)', () => {
         'meetings.companion.room_line.approve',
         'meetings.capture.start',
         'meetings.leave',
+        'meetings.yours.unsend',
         'meetings.open',
       ].map((name) => ({
         name,

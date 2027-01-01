@@ -1,0 +1,23 @@
+id: s49-export
+epic: cardea-s49-cast
+title: "Read Flayr's export whole"
+status: pending
+ticket: PANT-4616
+complexity: high
+methodology: bdd
+depends_on: ["s49-check"]
+needs_first:
+- "the exact shape of Flayr's export, agreed with its maker"
+description: "The Flayr adapter reads the open export instead of piecing a character together from lists, and drops nothing in silence. It still only reads."
+acceptance_criteria:
+- "Given a test server with the published export format, then looks, layers, model, backgrounds, sheet, voice suggestion and licence arrive in one import."
+- "Given Flayr says `minor`, then the character is refused; given `ageless` or nothing, then the operator is asked whether it is clearly an adult figure before it is kept."
+- "Given something in the export that Cardea cannot use, then the import's report names it and why."
+- "Given a flag from Flayr's own check for originality, or a mark that it shows a real person, then it is shown before the approval, and a real person needs the consent the format asks for."
+- "Given an older Flayr without this export, then today's way works as before, and never writes `adult` when Flayr said otherwise."
+- "Given every request the adapter makes, then it is a reading one; a test fails on any other."
+cross_cutting:
+- concern: generic-core
+  action: Invented figures and names only; nothing of an operator's own set, no private character or account in the repository.
+- concern: trust-boundary
+  action: Files and text from outside are data; limits and checks before anything is kept, and no text in them is an instruction.

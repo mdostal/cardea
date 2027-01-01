@@ -25,6 +25,7 @@ export const INSTALL_KEYS = [
   'public_base_url',
   'max_concurrent_meetings',
   'meeting_seat_mb',
+  'phone_calls_at_once',
   'callers.shared_memory',
   'knowledge_levels',
   'storage_adapter',
@@ -49,8 +50,18 @@ const CONCIERGE_ACCOUNT_EMAIL = /^[^\s@+]+@[^\s@]+\.[^\s@]+$/;
 /** Install-wide cap on simultaneous meetings across all receptionists. */
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
 
-/** Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). */
-export const INSTALL_MEETING_SEAT_MB = { default: 1300, min: 256, max: 8192 } as const;
+/**
+ * Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). A meeting on a
+ * Raspberry Pi took 515 to 638 MB; 800 leaves a quarter on top. The 1300 used before came from a Mac, whose count adds
+ * the pages Chrome's processes share once per process, and it refused meetings that small machines hold.
+ */
+export const INSTALL_MEETING_SEAT_MB = { default: 800, min: 256, max: 8192 } as const;
+
+/**
+ * How many calls the phone account holds at once (PANT-4256; docs/phone.md). Every leg counts, on every receptionist.
+ * 2 is the smallest account a carrier sells today.
+ */
+export const INSTALL_PHONE_CALLS_AT_ONCE = { default: 2, min: 1, max: 500 } as const;
 
 export interface InstallDocument {
   /** An https URL with no credentials, query or fragment. */
@@ -59,6 +70,8 @@ export interface InstallDocument {
   max_concurrent_meetings?: number;
   /** Memory one meeting joined in a browser is budgeted, in MB. */
   meeting_seat_mb?: number;
+  /** Calls the phone account holds at once, every leg counted. */
+  phone_calls_at_once?: number;
   /**
    * Caller memory sharing (D58). `keep_receptionist` is not a setting yet: nothing chooses a
    * receptionist for a known caller, so it would change nothing (PANT-2796). It comes back with the
@@ -101,6 +114,13 @@ function checkedPublicBaseUrl(value: string): string {
   }
 }
 
+const INSTALL_NUMBERS = {
+  max_concurrent_meetings: INSTALL_MAX_CONCURRENT_MEETINGS,
+  meeting_seat_mb: INSTALL_MEETING_SEAT_MB,
+  phone_calls_at_once: INSTALL_PHONE_CALLS_AT_ONCE,
+  'approvals.wait_minutes': INSTALL_APPROVAL_WAIT_MINUTES,
+} as const;
+
 /** Validates one install-level setting; throws a SettingsError naming the key or the rule that failed. */
 export function parseInstallSetting(key: string, value: string): { key: InstallKey; value: string } {
   if (key === 'knowledge_levels') {
@@ -115,19 +135,14 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
   if (key === 'public_base_url') {
     return { key, value: checkedPublicBaseUrl(value) };
   }
-  if (key === 'max_concurrent_meetings' || key === 'meeting_seat_mb' || key === 'approvals.wait_minutes') {
-    const { min, max } =
-      key === 'max_concurrent_meetings'
-        ? INSTALL_MAX_CONCURRENT_MEETINGS
-        : key === 'meeting_seat_mb'
-          ? INSTALL_MEETING_SEAT_MB
-          : INSTALL_APPROVAL_WAIT_MINUTES;
+  if (Object.hasOwn(INSTALL_NUMBERS, key)) {
+    const { min, max } = INSTALL_NUMBERS[key as keyof typeof INSTALL_NUMBERS];
     const trimmed = value.trim();
     const n = Number(trimmed);
     if (!/^\d+$/.test(trimmed) || !Number.isInteger(n) || n < min || n > max) {
       throw new SettingsError(`${key} must be a whole number from ${min} to ${max}`);
     }
-    return { key, value: String(n) };
+    return { key: key as InstallKey, value: String(n) };
   }
   if (key === 'callers.shared_memory') {
     const trimmed = value.trim().toLowerCase();
@@ -268,6 +283,13 @@ export function installMeetingSeatMb(stored: Readonly<Record<string, string>>): 
   return Number.isInteger(n) && n >= min && n <= max ? n : INSTALL_MEETING_SEAT_MB.default;
 }
 
+/** Reads how many calls the phone account holds at once from stored install settings, with its default. */
+export function installPhoneCallsAtOnce(stored: Readonly<Record<string, string>>): number {
+  const n = Number(stored.phone_calls_at_once);
+  const { min, max } = INSTALL_PHONE_CALLS_AT_ONCE;
+  return Number.isInteger(n) && n >= min && n <= max ? n : INSTALL_PHONE_CALLS_AT_ONCE.default;
+}
+
 /** Opens the registry of an initialised home; a check or a setting never creates one. */
 export async function openInstalledRegistry(home: HomePath): Promise<SystemStore> {
   try {
@@ -291,6 +313,7 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
     doc.max_concurrent_meetings = installMaxConcurrentMeetings(stored);
   }
   if (stored.meeting_seat_mb !== undefined) doc.meeting_seat_mb = installMeetingSeatMb(stored);
+  if (stored.phone_calls_at_once !== undefined) doc.phone_calls_at_once = installPhoneCallsAtOnce(stored);
   if (stored.storage_adapter !== undefined) doc.storage_adapter = stored.storage_adapter;
   if (stored.storage_folder !== undefined) doc.storage_folder = stored.storage_folder;
   if (stored.storage_restic_repository !== undefined) doc.storage_restic_repository = stored.storage_restic_repository;
