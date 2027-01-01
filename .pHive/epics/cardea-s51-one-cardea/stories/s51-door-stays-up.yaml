@@ -28,4 +28,4 @@ proof:
 - apps/receptionist/test/door/doctor.test.ts
 - apps/receptionist/test/update/two-homes.test.ts
 - apps/receptionist/test/http/listeners.test.ts
-- scripts/measure-door.mjs
+- cardea-ops:scripts/measure-door.mjs

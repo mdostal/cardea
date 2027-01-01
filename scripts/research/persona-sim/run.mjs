@@ -1196,8 +1196,16 @@ async function main(argv) {
         `${summary.personas} personas, ${summary.stopped} stopped, ${summary.cost_unclear} could not say the price, ${summary.voice_not_found} did not find the voice talk; ${summary.calls} calls, ${summary.tokens} tokens, ${summary.model}`,
       );
     } else if (argument(argv, 'journey') === 'site') {
-      // PANT-3698: the personas of a finding (default f04) go from the website to the setup page.
-      const { newcomerCheck, loadTexts, siteJourney } = await import('./newcomer.mjs');
+      // PANT-3698: the personas of a finding (default f04) go from the website to the setup page. The
+      // newcomer check reads the Mac app's packaging, so it lives with that in the cardea-ops repository.
+      const ops = process.env.CARDEA_OPS_DIR;
+      if (!ops)
+        throw new Error(
+          '--journey site needs the newcomer check from the cardea-ops repository: set CARDEA_OPS_DIR to a checkout of it',
+        );
+      const { newcomerCheck, loadTexts, siteJourney } = await import(
+        pathToFileURL(join(resolve(ops), 'scripts/research/persona-sim/newcomer.mjs')).href
+      );
       const finding = argument(argv, 'finding') ?? 'f04';
       const first = JSON.parse(readFileSync(join(root, 'docs/research/persona-sim/first/findings.json'), 'utf8'));
       const ids = new Set(first.findings.find((f) => f.id === finding)?.personas ?? []);

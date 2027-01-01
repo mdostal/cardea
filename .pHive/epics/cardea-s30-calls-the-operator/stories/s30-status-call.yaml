@@ -7,7 +7,7 @@ ticket: PANT-3665
 proof:
 - apps/receptionist/test/operator-call/call.test.ts
 - apps/receptionist/test/operator-call/service.test.ts
-- apps/receptionist/test/operator-call/live-script.test.ts
+- cardea-ops:test/operator-call/live-script.test.ts
 - apps/receptionist/test/boundary/operator-dial.test.ts
 - apps/operator-ui/test/screens/your-own-phone.test.tsx
 - apps/operator-ui/e2e/own-phone.e2e.ts

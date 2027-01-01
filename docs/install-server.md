@@ -67,14 +67,14 @@ Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64
 
 #### How much a small device carries
 
-`scripts/load-test.mjs` finds out on the device itself: how many quiet installs fit, how many calls at once before the first reply gets clearly slower, what a meeting costs beside calls, and what gives way first. It has run on a desktop computer only. **On a Raspberry Pi it is not proven live.**
+`../cardea-ops/scripts/load-test.mjs` finds out on the device itself: how many quiet installs fit, how many calls at once before the first reply gets clearly slower, what a meeting costs beside calls, and what gives way first. It has run on a desktop computer only. **On a Raspberry Pi it is not proven live.**
 
 Run it at night, from the program folder (it has to be built), as the account Cardea runs under:
 
 ```sh
-node scripts/load-test.mjs --list                                      # the parts, in their order
-node scripts/load-test.mjs --live-home <the Cardea home> --only idle,calls-1
-node scripts/load-test.mjs --live-home <the Cardea home>               # everything, a quarter of an hour or more
+node ../cardea-ops/scripts/load-test.mjs --list                                      # the parts, in their order
+node ../cardea-ops/scripts/load-test.mjs --live-home <the Cardea home> --only idle,calls-1
+node ../cardea-ops/scripts/load-test.mjs --live-home <the Cardea home>               # everything, a quarter of an hour or more
 ```
 
 `<the Cardea home>` is the home of the install that answers your real calls. The meeting parts use the Chrome that `cardea setup chrome` put into a Cardea home of this account, or one on the `PATH`; name another with `--chrome`. On a machine without one, say `--no-live-home`. Closing the terminal ends the test, so start it inside `tmux` when you want to leave.
@@ -103,7 +103,7 @@ node scripts/load-test.mjs --live-home <the Cardea home>               # everyth
 | written | everything written to the disk or card that holds the test's folder |
 | verdict | `fine`, `slower` or `too much`, with the reasons below the table |
 
-Below it stand how many more idle installs fit, what one meeting takes (memory, and processor in percent of one core), and what gave way first. All limits are in `scripts/load/limits.mjs`. The figures go to a JSON file whose path is printed last; it also has the processor time and memory of each group of programs, swap, slowing down from heat, and how busy the disk was.
+Below it stand how many more idle installs fit, what one meeting takes (memory, and processor in percent of one core), and what gave way first. All limits are in `../cardea-ops/scripts/load/limits.mjs`. The figures go to a JSON file whose path is printed last; it also has the processor time and memory of each group of programs, swap, slowing down from heat, and how busy the disk was.
 
 **What it does not show**
 
@@ -168,7 +168,7 @@ Your phone number keeps pointing at the server until you move the install or let
 - From outside, only the phone company's routes and one fixed check answer. The page, the API, MCP and health details do not, whatever Host or `X-Forwarded-*` header is sent. Certificates are made for the one name you approved and no other.
 - An existing `ufw` or `firewalld` is left alone; the installer then says which ports to open in it.
 
-`node scripts/server-rehearsal.mjs --storage <folder>` repeats all of this in rootless Podman containers: an empty server, a call, a move, a restart, an update, the move back and the uninstall. It needs about 12 GB in that folder, rents nothing, and is not part of `scripts/verify`. It uses a certificate authority and a phone company of its own, so it cannot show a real certificate, a real provider's firewall or a real call.
+`node ../cardea-ops/scripts/server-rehearsal.mjs --storage <folder>` repeats all of this in rootless Podman containers: an empty server, a call, a move, a restart, an update, the move back and the uninstall. It needs about 12 GB in that folder, rents nothing, and is not part of `scripts/verify`. It uses a certificate authority and a phone company of its own, so it cannot show a real certificate, a real provider's firewall or a real call.
 
 ## Sizing
 
@@ -247,15 +247,15 @@ cardea settings install show
 
 ### Measuring on your server
 
-`scripts/measure-seat.mjs` samples a process tree once a second and prints one JSON line with the median and peak memory and the CPU used. Run it from the checkout after `npm run build`:
+`../cardea-ops/scripts/measure-seat.mjs` samples a process tree once a second and prints one JSON line with the median and peak memory and the CPU used. Run it from the checkout after `npm run build`:
 
 ```sh
 # A seat: Chrome with this build's camera code, over a WebRTC loopback. It reaches no network.
-node scripts/measure-seat.mjs meet --seconds 60                 # headful; under Xvfb on a server
-node scripts/measure-seat.mjs meet --seconds 60 --headless      # the proxy, on a machine with no display
+node ../cardea-ops/scripts/measure-seat.mjs meet --seconds 60                 # headful; under Xvfb on a server
+node ../cardea-ops/scripts/measure-seat.mjs meet --seconds 60 --headless      # the proxy, on a machine with no display
 
 # The service: once idle, then again while a phone call is up.
-node scripts/measure-seat.mjs pid "$(pgrep -f 'cardea start' | head -1)" --seconds 60
+node ../cardea-ops/scripts/measure-seat.mjs pid "$(pgrep -f 'cardea start' | head -1)" --seconds 60
 ```
 
 The phone-call figure is the second `pid` run less the first. Add the rows you measure to the table above.

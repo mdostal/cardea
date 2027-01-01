@@ -37,7 +37,7 @@ context:
     purpose: "systemd and Podman units"
   - path: scripts/install
     purpose: "launchd agent on the Mac, the install"
-  - path: packaging/mac
+  - path: cardea-ops:packaging/mac
     purpose: "Install Cardea.app"
   - path: apps/operator-ui/public/manifest.webmanifest
     purpose: "standalone, scope /ui/"
@@ -48,7 +48,7 @@ context:
 files_to_modify:
 - file: scripts/install
   change: "Install the launcher, icon and .desktop file; the Mac opens Cardea.app at the end"
-- file: packaging/mac
+- file: cardea-ops:packaging/mac
   change: "Cardea.app beside the installer"
 files_to_create:
 - "packaging/linux/cardea.desktop"

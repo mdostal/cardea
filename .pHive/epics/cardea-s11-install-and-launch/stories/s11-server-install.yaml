@@ -4,7 +4,7 @@ title: "From an empty Debian server to a receptionist that answers a call"
 ticket: PANT-2886
 status: done
 proof:
-- scripts/server-rehearsal.mjs
+- cardea-ops:scripts/server-rehearsal.mjs
 - apps/receptionist/test/public/outside.test.ts
 - apps/receptionist/test/public-address/service.test.ts
 - apps/receptionist/test/public-address/install-server.test.ts
@@ -24,9 +24,9 @@ description: |
   and a phone company of their own.
   PROCESS (D43, D44). One pull request to `dev`. No GitHub Actions.
 acceptance_criteria:
-- "A.1: One command turns an empty Debian 12 or 13 server into one that answers a call; running it again changes nothing; an uninstall keeps the data unless told otherwise. Proof: `scripts/server-rehearsal.mjs` (opt-in)."
-- "A.2: Downloads are pinned and checked, and an unsigned release installs nothing. Test: `install-server.test.ts`; `scripts/server-rehearsal.mjs`."
-- "A.3: From outside only the phone company's routes answer, also with forged Host and X-Forwarded headers. Test: `outside.test.ts`; `scripts/server-rehearsal.mjs`."
+- "A.1: One command turns an empty Debian 12 or 13 server into one that answers a call; running it again changes nothing; an uninstall keeps the data unless told otherwise. Proof: `cardea-ops:scripts/server-rehearsal.mjs` (opt-in)."
+- "A.2: Downloads are pinned and checked, and an unsigned release installs nothing. Test: `install-server.test.ts`; `cardea-ops:scripts/server-rehearsal.mjs`."
+- "A.3: From outside only the phone company's routes answer, also with forged Host and X-Forwarded headers. Test: `outside.test.ts`; `cardea-ops:scripts/server-rehearsal.mjs`."
 - "A.4: The page asks for the public address, names the DNS record, checks it, and shows whether it answers. Test: `service.test.ts`, `public-address.test.tsx`."
-- "A.5: A whole install moves to another machine and back without a key in the folder, the page names the keys to paste, and only one copy answers a number. Test: `install-pack.test.ts`; `scripts/server-rehearsal.mjs`."
-- "A.6: A server updates from the signed feed like a computer. Proof: `scripts/server-rehearsal.mjs`."
+- "A.5: A whole install moves to another machine and back without a key in the folder, the page names the keys to paste, and only one copy answers a number. Test: `install-pack.test.ts`; `cardea-ops:scripts/server-rehearsal.mjs`."
+- "A.6: A server updates from the signed feed like a computer. Proof: `cardea-ops:scripts/server-rehearsal.mjs`."

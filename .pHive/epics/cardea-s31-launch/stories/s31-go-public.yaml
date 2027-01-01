@@ -5,9 +5,9 @@ status: done
 ticket: PANT-3699
 proof:
 - docs/launch.md
-- test/scripts/release-files.test.ts
+- cardea-ops:test/scripts/release-files.test.ts
 - test/scripts/install.test.ts
-- test/scripts/mac-app.test.ts
+- cardea-ops:test/scripts/mac-app.test.ts
 complexity: medium
 methodology: bdd
 depends_on:

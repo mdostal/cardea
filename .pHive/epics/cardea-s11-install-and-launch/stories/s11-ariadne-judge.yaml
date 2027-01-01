@@ -18,7 +18,7 @@ description: |
   WHY. D76: hard numbers on the UI before launch, independent of any model's opinion; the same map later feeds in-app help.
 
   IN SCOPE.
-  - A script `scripts/research/ariadne-judge` that starts a test install, signs in as the operator, and runs Ariadne with a Cardea config (roles, viewports, flows).
+  - A script `cardea-ops:scripts/research/ariadne-judge` that starts a test install, signs in as the operator, and runs Ariadne with a Cardea config (roles, viewports, flows).
   - `docs/research/ariadne-judge.md` with the flow table (steps, clicks, typing, screens) and the worst screens; the map files under `docs/research/ariadne/`.
   - Fixes for flows over ten steps, dead ends and contrast failures, each with a test.
 
@@ -28,7 +28,7 @@ description: |
 
   PROCESS (D43, D44). Branch `pant-2703-s11-ariadne-judge` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the flow table before and after. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
 acceptance_criteria:
-- "S11.22 \u2014 Given a test install, When `scripts/research/ariadne-judge` runs, Then a map of all operator UI screens at desktop and phone sizes is produced with the five main flows measured. Test: run output in the PR + `docs/research/ariadne-judge.md`"
+- "S11.22 \u2014 Given a test install, When `cardea-ops:scripts/research/ariadne-judge` runs, Then a map of all operator UI screens at desktop and phone sizes is produced with the five main flows measured. Test: run output in the PR + `docs/research/ariadne-judge.md`"
 - "S11.23 \u2014 Given the measured flows, When fixes land, Then no main flow is over ten steps, there are no dead ends, and no contrast failures remain in light or dark. Test: rerun in the PR + `apps/operator-ui/test/` for each fix"
 context:
   key_files:

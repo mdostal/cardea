@@ -25,7 +25,7 @@ Every flow starts on the live panel, the screen the operator UI opens on. A step
 - **No dead ends.** The few Ariadne flagged are screens it found once and could not reach again, not screens without a way out (section 4).
 - **No contrast failures remain in light or dark.** Before the fix, the Dismiss button on the call banner failed at both sizes and in both themes (section 5).
 
-The numbers came from `scripts/research/ariadne-judge` (section 7), run on this branch after merging `dev`. "Before" is the same code with this story's three UI fixes taken out. The before and after runs differ only in those fixes.
+The numbers came from `../cardea-ops/scripts/research/ariadne-judge` (section 7), run on this branch after merging `dev`. "Before" is the same code with this story's three UI fixes taken out. The before and after runs differ only in those fixes.
 
 ## 2. How each flow was measured
 
@@ -82,7 +82,7 @@ Ariadne itself was not changed (out of scope); each gap below is for its own boa
 5. **Typing counts required fields only when the flow ends on a form submit.** If the last press is classed by an action pattern (Create meeting matches `create`), the form's required fields are not counted: Ariadne reports 0 for Book a meeting, against 3.
 6. **On the phone-size live crawl, presses inside the modal Take over sheet time out** (5 s each, Cancel included). At the same size, with touch, a Playwright press on the same buttons works, and nothing covers them. Desktop is fine.
 7. **A screen's share of presses (`maxActionsPerState`) is cut in page order.** Links at the end of a long screen are never followed. This is how the Settings problem in section 3 showed up, as "not reachable". The judge maps the 55 per-setting edit buttons (`^change `) so the links fit.
-8. **A list in the config replaces Ariadne's default instead of adding to it.** To add one action pattern, the judge repeats all of Ariadne's defaults (`ACTION_PATTERNS` in `scripts/research/ariadne-judge-lib.mjs`).
+8. **A list in the config replaces Ariadne's default instead of adding to it.** To add one action pattern, the judge repeats all of Ariadne's defaults (`ACTION_PATTERNS` in `../cardea-ops/scripts/research/ariadne-judge-lib.mjs`).
 9. **Visibility does not account for content scrolled out of a container.** At 390 px the bottom navigation was 725 px wide, and Ariadne reported all twelve links "visible" (section 8). Since PANT-2739 the judge measures each flow's first press itself (section 10).
 10. **A control whose name changes after the page loads stops a replay.** For example, "Messages" becomes "Messages, 1 unread" when the count arrives. The judge leaves the navigation out of the screen signature.
 
@@ -92,7 +92,7 @@ Ariadne allows one crawl per lock by design (its decision D4), so the judge give
 
 ```sh
 npm run build
-scripts/research/ariadne-judge --ariadne "$ARIADNE_DIR" --scratch "$SCRATCH/ariadne-judge" --out docs/research/ariadne
+../cardea-ops/scripts/research/ariadne-judge --ariadne "$ARIADNE_DIR" --scratch "$SCRATCH/ariadne-judge" --out docs/research/ariadne
 ```
 
 It starts a test install over the repository's fakes (fake carrier, tunnel and scripted model), with the network held to loopback. It seeds invented data: a call that left a message, a change waiting for approval, a booking, and an event type set at the terminal. It signs in through the real sign-in screen with a pairing code and runs Ariadne at both sizes. A short crawl of the live panel follows, during one invented call per size. The run takes about 25 minutes. `--hold` starts and seeds the install, then waits with an invented call in progress, so Ariadne can be run against it by hand.

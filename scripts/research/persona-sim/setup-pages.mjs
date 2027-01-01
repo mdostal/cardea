@@ -15,7 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markFinding } from './newcomer.mjs';
+import { markFinding } from './register.mjs';
 import { cleanNotes, cleanText, endedRuns, MAX_CALLS_PER_PERSONA, notesOf, Stuck, VOICE_ANSWERS } from './run.mjs';
 
 const root = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
