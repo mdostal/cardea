@@ -32,6 +32,8 @@ import { type Company, type Device, type DoorStore, endOf } from './store.js';
 
 /** Streams and sockets one device may have open. */
 export const MOST_OPEN = 32;
+/** Non-stream requests one device may have in flight at once. */
+export const MOST_IN_FLIGHT = 32;
 /** How often the service looks whether a command took a device or a company away, and tells companies that were down. */
 const WATCH_MS = 1000;
 const SETTLE_MS = 30_000;
@@ -44,6 +46,7 @@ const ERRORS = {
   company_unknown: [404, 'There is no such company here.'],
   company_removed_device: [403, "This device was removed on this company's own page."],
   too_large: [413, 'The company did not take all of this. It may be too large.'],
+  request_timeout: [408, 'The request body took too long to arrive.'],
   not_through_door: [403, "Open this company's own page for this."],
   forbidden: [403, 'forbidden'],
   not_found: [404, 'not found'],
@@ -55,6 +58,7 @@ type DoorError = keyof typeof ERRORS;
 
 function refuse(reply: FastifyReply, code: DoorError, message?: string): FastifyReply {
   const [status, text] = ERRORS[code];
+  if (code === 'request_timeout' || code === 'too_large') reply.header('connection', 'close');
   return reply
     .code(status)
     .header('cache-control', 'no-store')
@@ -80,6 +84,8 @@ export interface DoorOptions {
   companies?: Companies;
   helloMs?: number;
   watchMs?: number;
+  bodyTimeoutMs?: number;
+  mostUnknownPerIp?: number;
 }
 
 /** What Tailscale writes into a request that came from the internet (Funnel). */
@@ -88,7 +94,7 @@ const FROM_THE_INTERNET = 'tailscale-funnel-request';
 export function createDoorServer(opts: DoorOptions): FastifyInstance {
   const { store } = opts;
   const clock = opts.clock ?? Date.now;
-  const companies = opts.companies ?? createCompanies(store, clock);
+  const relClock = opts.clock ?? (() => performance.now());
   const loggerInstance: FastifyBaseLogger = opts.logger;
   const app = Fastify({
     loggerInstance,
@@ -111,7 +117,14 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
     const one = request as FastifyRequest;
     if (request.headers[FROM_THE_INTERNET] !== undefined || validatedHost(one, policy) === undefined)
       return 'forbidden';
-    if (String(request.headers['sec-fetch-site'] ?? '').toLowerCase() === 'cross-site') return 'forbidden';
+    const fetchSite = request.headers['sec-fetch-site'];
+    if (fetchSite !== undefined) {
+      const sites = (Array.isArray(fetchSite) ? fetchSite : [fetchSite])
+        .flatMap((value) => value.split(','))
+        .map((value) => value.trim().toLowerCase())
+        .filter((value) => value !== '');
+      if (sites.some((value) => value === 'cross-site')) return 'forbidden';
+    }
     if ((change || request.headers.origin !== undefined) && !isSameOrigin(one, policy)) return 'forbidden';
     return undefined;
   }
@@ -121,18 +134,36 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
     device: string;
     tag: string;
     counted: boolean;
+    active(): boolean;
     close(): void;
   }
   const open = new Set<Open>();
-  function enter(device: Device, company: Company, close: () => void, counted: boolean): (() => void) | undefined {
-    if (counted && [...open].filter((one) => one.counted && one.device === device.id).length >= MOST_OPEN)
+  function enter(
+    device: Device,
+    company: Company,
+    close: () => void,
+    counted: boolean,
+    active: () => boolean = () => true,
+  ): (() => void) | undefined {
+    const limit = counted ? MOST_OPEN : MOST_IN_FLIGHT;
+    if ([...open].filter((one) => one.counted === counted && one.device === device.id).length >= limit)
       return undefined;
-    const one = { device: device.id, tag: company.tag, counted, close };
+    const one = { device: device.id, tag: company.tag, counted, active, close };
     open.add(one);
     return () => void open.delete(one);
   }
   function closeAll(gone: (one: Open) => boolean): void {
     for (const one of [...open]) if (gone(one)) one.close();
+  }
+  const companies =
+    opts.companies ??
+    createCompanies(store, {
+      ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      onDeviceRemoved: (company, device) => removedFromCompany(company.tag, device.id),
+    });
+  function removedFromCompany(tag: string, deviceId: string): void {
+    closeAll((one) => one.device === deviceId && one.tag === tag && one.active());
+    companies.forgetFor?.(tag, deviceId);
   }
   async function remove(id: string): Promise<{ owed: string[] } | undefined> {
     if (store.removeDevice(id) === undefined) return undefined;
@@ -184,15 +215,18 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
   app.get('/health', async () => ({ status: 'ok', version }));
 
   // Signing in, and the devices.
-  const attempts = createAttemptLimiter({ onLock: () => app.log.warn('five wrong codes; locked for a minute'), clock });
+  const attempts = createAttemptLimiter({
+    onLock: () => app.log.warn('five wrong codes; locked for a minute'),
+    ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+  });
   let tries: number[] = [];
   app.post('/door/v1/session', { bodyLimit: 1024 }, async (request, reply) => {
-    const now = clock();
-    tries = [...tries.filter((at) => now - at < ATTEMPT_WINDOW_MS), now];
+    const elapsed = relClock();
+    tries = [...tries.filter((at) => at <= elapsed && elapsed - at < ATTEMPT_WINDOW_MS), elapsed];
     if (tries.length > MOST_CODES || attempts.locked()) return refuse(reply, 'rate_limited');
     const body = signInBody.safeParse(request.body);
     if (!body.success) return refuse(reply, 'invalid_input');
-    const pending = redeemPairing(store.folder, body.data.code, new Date(now));
+    const pending = redeemPairing(store.folder, body.data.code, new Date(clock()));
     if (pending === undefined) {
       await attempts.failed();
       return refuse(reply, attempts.locked() ? 'rate_limited' : 'unauthorized');
@@ -274,12 +308,31 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
       if (!(await companies.up(company))) return refuse(reply, 'company_down');
       return reply.header('cache-control', 'no-store').send({ status: 'ok', version });
     }
-    const leave = enter(device, company, () => reply.raw.destroy(), stream === true);
+    const leave = enter(
+      device,
+      company,
+      () => reply.raw.destroy(),
+      stream === true,
+      () => reply.raw.headersSent,
+    );
     if (leave === undefined) return refuse(reply, 'rate_limited', 'Too many of these are open on this device.');
     try {
       companies.renewSoon(device);
-      await forward({ companies, company, device, method, path: asked.path, request, reply });
+      await forward({
+        companies,
+        company,
+        device,
+        method,
+        path: asked.path,
+        request,
+        reply,
+        ...(opts.bodyTimeoutMs === undefined ? {} : { bodyTimeoutMs: opts.bodyTimeoutMs }),
+      });
       return reply;
+    } catch (error) {
+      if (error instanceof CompanyRefused && error.code === 'company_removed_device')
+        removedFromCompany(company.tag, device.id);
+      throw error;
     } finally {
       leave();
     }
@@ -290,21 +343,37 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
     companies,
     signedIn: store.signedIn,
     company: store.company,
-    enter: (device, company, close) => enter(device, company, close, true),
+    enter: (device, company, close, active) => enter(device, company, close, true, active),
+    onCompanyRemoved: removedFromCompany,
     ...(opts.helloMs === undefined ? {} : { helloMs: opts.helloMs }),
+    ...(opts.mostUnknownPerIp === undefined ? {} : { mostUnknownPerIp: opts.mostUnknownPerIp }),
   });
   app.server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     socket.on('error', () => socket.destroy());
-    const answer = (status: string) =>
-      void socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const answer = (statusLine: string) =>
+      void socket.end(`HTTP/1.1 ${statusLine}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const method = request.method ?? 'GET';
     const found = targetOf(request.url ?? '');
     const decision = found && decide('GET', found.path);
     const taken = decision !== undefined && 'pass' in decision && decision.pass.socket === true;
+    const validUpgrade =
+      String(request.headers.upgrade ?? '').toLowerCase() === 'websocket' &&
+      typeof request.headers['sec-websocket-key'] === 'string' &&
+      request.headers['sec-websocket-key'].trim() !== '' &&
+      request.headers['sec-websocket-version'] === '13';
     let status = 403;
-    if (checked(request as unknown as FastifyRequest, true) !== undefined) answer('403 Forbidden');
-    else if (found === undefined || !taken) {
+    if (method !== 'GET') {
+      status = 405;
+      answer('405 Method Not Allowed');
+    } else if (checked(request as unknown as FastifyRequest, true) !== undefined) {
+      status = 403;
+      answer('403 Forbidden');
+    } else if (found === undefined || !taken || store.company(found.tag) === undefined) {
       status = 404;
       answer('404 Not Found');
+    } else if (!validUpgrade) {
+      status = 400;
+      answer('400 Bad Request');
     } else if (sockets.accept(request, socket, head, { tag: found.tag, path: `${found.path}${found.query}` })) {
       status = 101;
     } else {
@@ -312,7 +381,7 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
       answer('503 Service Unavailable');
     }
     app.log.info(
-      { method: 'GET', company: found?.tag ?? null, route: decision?.name ?? null, statusCode: status },
+      { method, company: found?.tag ?? null, route: decision?.name ?? null, statusCode: status },
       'socket asked for',
     );
   });
@@ -323,7 +392,11 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
       store.dropExpired();
       const devices = new Set(store.devices().map(({ id }) => id));
       const tags = new Set(store.companies().map(({ tag }) => tag));
+      const vanishedDevices = new Set<string>();
+      for (const one of open) if (!devices.has(one.device)) vanishedDevices.add(one.device);
       closeAll((one) => !devices.has(one.device) || !tags.has(one.tag));
+      for (const id of vanishedDevices) companies.forget({ id });
+      companies.prune?.(devices, tags);
     } catch (error) {
       app.log.error({ err: error }, 'the files of the shared page could not be read');
     }

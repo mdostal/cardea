@@ -27,6 +27,8 @@ export const VOICE_ROUTE = '/api/v1/ui/voice';
 /** The longest the first message may take, and a voice conversation may last. */
 export const VOICE_HELLO_MS = 5000;
 export const VOICE_MAX_MS = 30 * 60_000;
+/** How often the token of an open voice socket is looked up again, so a revoked device ends promptly. */
+export const VOICE_RECHECK_MS = 1_000;
 /** How long the worker may take to pick up the room. */
 export const VOICE_PICKUP_MS = 20_000;
 /** One microphone message: at most 200 ms of 16 kHz PCM16. */
@@ -65,7 +67,7 @@ export interface VoiceRouteDeps {
   /** A new voice leg for the receptionist: while its voice runs, and in the voice of an unsaved assistant if named. */
   leg(slug: string, opts: VoiceLegOptions): TalkLeg | undefined | Promise<TalkLeg | undefined>;
   /** Test seams. */
-  limits?: { helloMs?: number; maxMs?: number; pickupMs?: number };
+  limits?: { helloMs?: number; maxMs?: number; pickupMs?: number; recheckMs?: number };
 }
 
 const SLUG = /^[a-z0-9-]{1,32}$/;
@@ -95,6 +97,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
   const helloMs = deps.limits?.helloMs ?? VOICE_HELLO_MS;
   const maxMs = deps.limits?.maxMs ?? VOICE_MAX_MS;
   const pickupMs = deps.limits?.pickupMs ?? VOICE_PICKUP_MS;
+  const recheckMs = deps.limits?.recheckMs ?? VOICE_RECHECK_MS;
   /** Browser sessions with a voice conversation now. */
   const talking = new Set<string>();
   const sockets = new Set<WebSocket>();
@@ -128,6 +131,7 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
     const controller = new AbortController();
     const { signal } = controller;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let recheck: ReturnType<typeof setInterval> | undefined;
     let timing: ReturnType<typeof replyDelay> | undefined;
     let leg: TalkLeg | undefined;
     let sessionId: string | undefined;
@@ -138,6 +142,10 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       if (signal.aborted) return;
       controller.abort();
       for (const timer of timers) clearTimeout(timer);
+      if (recheck !== undefined) {
+        clearInterval(recheck);
+        recheck = undefined;
+      }
       leg?.cancel();
       if (sessionId !== undefined) talking.delete(sessionId);
       if (notice) notify(notice);
@@ -209,6 +217,23 @@ export function registerVoiceRoute(app: FastifyInstance, deps: VoiceRouteDeps): 
       if (talking.has(session.id)) return stop({ t: 'busy' }, 1008);
       sessionId = session.id;
       talking.add(session.id);
+      recheck = setInterval(() => {
+        void deps
+          .readSession(hello.token)
+          .catch(() => undefined)
+          .then((current) => {
+            if (signal.aborted) return;
+            if (
+              !current ||
+              current.id !== session.id ||
+              !current.scopes.includes('write') ||
+              !current.receptionists.includes(hello.receptionist)
+            ) {
+              stop({ t: 'refused' }, 1008);
+            }
+          });
+      }, recheckMs);
+      recheck.unref();
       const opened = await deps.leg(hello.receptionist, {
         ...(hello.interview === undefined ? {} : { interview: hello.interview }),
         ...(hello.trying === undefined ? {} : { trying: hello.trying }),

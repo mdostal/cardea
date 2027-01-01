@@ -264,6 +264,15 @@ describe("Google's consent through the shared page", () => {
     const { key, app } = await joined();
     const { token } = (await open(app, key)).json();
     const google = (body: object) => asPage(app, token, '/api/v1/ui/google', body);
+    // Even before any Google client is saved, read-only status succeeds and every consent-starting action is refused.
+    const initial = await google({});
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json()).toMatchObject({ ready: false, register: expect.stringContaining('own page') });
+    for (const body of [{ connect: ['studio'] }, { transcripts: ['studio'] }, { transcripts_auto: true }]) {
+      const refused = await google(body);
+      expect(refused.statusCode, JSON.stringify(body)).toBe(403);
+      expect(refused.json().error.code).toBe('not_through_door');
+    }
     const client = {
       client_id: '1234-example.apps.googleusercontent.com',
       client_secret: 'GOCSPX-EXAMPLE000000000000',
@@ -273,6 +282,7 @@ describe("Google's consent through the shared page", () => {
     for (const body of [
       { connect: ['studio'], registered: true },
       { transcripts: ['studio'], registered: true },
+      { transcripts_auto: true, registered: true },
     ]) {
       const refused = await google(body);
       expect(refused.statusCode, refused.body).toBe(403);
@@ -282,10 +292,11 @@ describe("Google's consent through the shared page", () => {
 });
 
 describe('refused machine operations through the shared page', () => {
-  it('refuses approving a waiting operator_address.set or other machine operation with the usual sentence', async () => {
+  it('refuses show, approve, approve_all (even mixed with allowed ops) and ask_again for refused machine operations', async () => {
     const { home, key, app } = await joined();
     const { token } = (await open(app, key)).json();
-    const port = createTerminalApprovals({ home, ops: operations, services: cliServices() });
+    const now = Date.now();
+    const port = createTerminalApprovals({ home, ops: operations, services: cliServices(), now: () => now });
     const address = await port.request({
       operation: 'operator_address.set',
       input: { provider: 'tailscale' },
@@ -300,6 +311,13 @@ describe('refused machine operations through the shared page', () => {
       surface: 'mcp',
       requester: 'setup-helper',
     });
+    const allowed = await port.request({
+      operation: 'knowledge.add',
+      input: { slug: 'studio', kind: 'info', title: 'Hours', body: 'Open nine to five.' },
+      summary: 'Add hours note.',
+      surface: 'mcp',
+      requester: 'setup-helper',
+    });
     const usual = "Open this company's own page on the computer Cardea runs on for this.";
 
     const shown = (await asPage(app, token, '/api/v1/ui/approval', { id: address.id, decision: 'show' })).json();
@@ -311,14 +329,40 @@ describe('refused machine operations through the shared page', () => {
       expect(refused.json().error).toMatchObject({ code: 'not_through_door', message: usual });
     }
 
-    const batch = await asPage(app, token, '/api/v1/ui/approval', {
-      ids: [address.id],
+    // Batch approval mixing an allowed operation and a refused machine operation must refuse the whole batch.
+    const mixedBatch = await asPage(app, token, '/api/v1/ui/approval', {
+      ids: [allowed.id, address.id],
       decision: 'approve_all',
     });
-    expect(batch.statusCode).toBe(403);
-    expect(batch.json().error).toMatchObject({ code: 'not_through_door', message: usual });
+    expect(mixedBatch.statusCode).toBe(403);
+    expect(mixedBatch.json().error).toMatchObject({ code: 'not_through_door', message: usual });
 
-    expect((await port.list()).map(({ id }) => id)).toEqual(expect.arrayContaining([address.id, update.id]));
+    expect((await port.list()).map(({ id }) => id)).toEqual(
+      expect.arrayContaining([address.id, update.id, allowed.id]),
+    );
+
+    // Timed-out refused machine op cannot be re-asked through the door either.
+    const expiredPort = createTerminalApprovals({
+      home,
+      ops: operations,
+      services: cliServices(),
+      now: () => now - 25 * 60 * 60 * 1000,
+    });
+    const oldAddress = await expiredPort.request({
+      operation: 'operator_address.set',
+      input: { provider: 'none' },
+      summary: 'Old operator address change.',
+      surface: 'mcp',
+      requester: 'setup-helper',
+    });
+    // Listing sweeps expired pending approvals into Ran out so ask_again finds it.
+    await port.list();
+    const askAgain = await asPage(app, token, '/api/v1/ui/approval', {
+      id: oldAddress.id,
+      decision: 'ask_again',
+    });
+    expect(askAgain.statusCode).toBe(403);
+    expect(askAgain.json().error).toMatchObject({ code: 'not_through_door', message: usual });
 
     // A direct browser on the company's own page still sees no not_here restriction.
     const own = await signIn(app, home);

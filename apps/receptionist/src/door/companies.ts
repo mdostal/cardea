@@ -13,14 +13,14 @@ import type { Company, Device, DoorStore, Owed } from './store.js';
 /** A session is renewed when it ends within this time. */
 const RENEW_MS = 7 * 24 * 60 * 60 * 1000;
 /** How long a company may take to say hello or to end a session. */
-const ASK_MS = 3000;
+export const ASK_MS = 3000;
 /** A company that answered this recently, or has had this long since the start, is starting again rather than down. */
 const STARTING_MS = 60_000;
 /** An answer to "are you there" counts this long, so that a page and its neighbours do not all ask again. */
 const HELLO_MS = 1000;
 const LONGEST_ANSWER = 64 * 1024;
 
-export type Refusal = 'company_down' | 'company_removed_device' | 'too_large';
+export type Refusal = 'company_down' | 'company_removed_device' | 'too_large' | 'request_timeout';
 export class CompanyRefused extends Error {
   constructor(readonly code: Refusal) {
     super(code);
@@ -39,10 +39,22 @@ interface Answer {
 
 export type Companies = ReturnType<typeof createCompanies>;
 
-export function createCompanies(store: DoorStore, clock: () => number = Date.now) {
-  const started = clock();
+export interface CompaniesOptions {
+  clock?: () => number;
+  /** Called immediately when a company reports that it removed a device. */
+  onDeviceRemoved?(company: Company, device: Pick<Device, 'id'>): void;
+}
+
+export function createCompanies(store: DoorStore, opts: (() => number) | CompaniesOptions = {}) {
+  const customClock = typeof opts === 'function' ? opts : opts.clock;
+  const onDeviceRemoved = typeof opts === 'function' ? undefined : opts.onDeviceRemoved;
+  const wallClock = customClock ?? Date.now;
+  // Monotonic in production so NTP adjustments never pin cooldowns or state; tests can still advance a custom clock.
+  const relClock = customClock ?? (() => performance.now());
+  const started = relClock();
   const sessions = new Map<string, CompanySession>();
   const opening = new Map<string, Promise<CompanySession>>();
+  const pinned = new Map<string, number>();
   const lastUp = new Map<string, number>();
   const hellos = new Map<string, { at: number; up: Promise<boolean> }>();
   const keyOf = (company: Company, device: Pick<Device, 'id'>) => `${company.tag} ${device.id}`;
@@ -96,7 +108,7 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
     try {
       const { status, body } = await ask(company, 'GET', 'hello');
       if (status !== 200) return false;
-      lastUp.set(company.tag, clock());
+      lastUp.set(company.tag, relClock());
       if (typeof body.name === 'string' && body.name !== '') store.renameCompany(company.tag, body.name);
       return true;
     } catch {
@@ -106,24 +118,31 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
 
   /** Whether the company's own service answers. */
   function up(company: Company): Promise<boolean> {
+    const now = relClock();
     const before = hellos.get(company.tag);
-    if (before !== undefined && clock() - before.at < HELLO_MS) return before.up;
-    const asked = { at: clock(), up: sayHello(company) };
+    if (before !== undefined) {
+      const age = now - before.at;
+      if (age >= 0 && age < HELLO_MS) return before.up;
+    }
+    const asked = { at: now, up: sayHello(company) };
     hellos.set(company.tag, asked);
     return asked.up;
   }
 
   async function open(company: Company, device: Device): Promise<CompanySession> {
     const { status, body } = await ask(company, 'POST', 'session', { device: device.id, label: device.label });
-    if (status === 403 && (body.error as { code?: unknown } | undefined)?.code === 'device_removed')
+    if (status === 403 && (body.error as { code?: unknown } | undefined)?.code === 'device_removed') {
+      sessions.delete(keyOf(company, device));
+      onDeviceRemoved?.(company, device);
       throw new CompanyRefused('company_removed_device');
+    }
     if (status !== 200 || typeof body.token !== 'string' || typeof body.expires_at !== 'string')
       throw new CompanyRefused('company_down');
     if (!store.devices().some(({ id }) => id === device.id)) {
       store.owe({ device: device.id, label: device.label, tag: company.tag });
       throw new CompanyRefused('company_removed_device');
     }
-    lastUp.set(company.tag, clock());
+    lastUp.set(company.tag, relClock());
     const session = { token: body.token, expiresAt: Date.parse(body.expires_at) };
     sessions.set(keyOf(company, device), session);
     return session;
@@ -162,7 +181,7 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
     /** The session of `device` in `company`, opened when there is none. */
     async session(company: Company, device: Device): Promise<CompanySession> {
       const kept = sessions.get(keyOf(company, device));
-      return kept !== undefined && kept.expiresAt > clock() ? kept : renew(company, device);
+      return kept !== undefined && kept.expiresAt > wallClock() ? kept : renew(company, device);
     },
 
     /** A session in place of `refused`, which the company did not take; one opened meanwhile counts. */
@@ -171,12 +190,28 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
       return kept !== undefined && kept !== refused ? kept : renew(company, device);
     },
 
+    /** Pins a `(company, device)` session while an unretryable handshake or large body is in flight. */
+    pin(company: Company, device: Pick<Device, 'id'>): () => void {
+      const key = keyOf(company, device);
+      pinned.set(key, (pinned.get(key) ?? 0) + 1);
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        const left = (pinned.get(key) ?? 1) - 1;
+        if (left <= 0) pinned.delete(key);
+        else pinned.set(key, left);
+      };
+    },
+
     /** Renews every session of `device` that ends within a week, in every company it used, so none runs out unused. */
     renewSoon(device: Device): void {
+      const now = wallClock();
       for (const company of store.companies()) {
-        const kept = sessions.get(keyOf(company, device));
-        if (kept !== undefined && kept.expiresAt - clock() < RENEW_MS)
-          void renew(company, device).catch(() => undefined);
+        const key = keyOf(company, device);
+        if ((pinned.get(key) ?? 0) > 0) continue;
+        const kept = sessions.get(key);
+        if (kept !== undefined && kept.expiresAt - now < RENEW_MS) void renew(company, device).catch(() => undefined);
       }
     },
 
@@ -184,7 +219,8 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
       return Promise.all(
         store.companies().map(async (company) => {
           const isUp = await up(company);
-          const recent = clock() - (lastUp.get(company.tag) ?? started) < STARTING_MS;
+          const age = relClock() - (lastUp.get(company.tag) ?? started);
+          const recent = age >= 0 && age < STARTING_MS;
           const { name } = store.company(company.tag) ?? company;
           return {
             tag: company.tag,
@@ -198,6 +234,19 @@ export function createCompanies(store: DoorStore, clock: () => number = Date.now
     /** Forgets the sessions of a device that is gone. */
     forget(device: Pick<Device, 'id'>): void {
       for (const key of [...sessions.keys()]) if (key.endsWith(` ${device.id}`)) sessions.delete(key);
+    },
+
+    /** Forgets the cached session of one `(company, device)` pair. */
+    forgetFor(tag: string, deviceId: string): void {
+      sessions.delete(`${tag} ${deviceId}`);
+    },
+
+    /** Drops cached sessions for devices or companies that are no longer live. */
+    prune(liveDevices: ReadonlySet<string>, liveTags: ReadonlySet<string>): void {
+      for (const key of [...sessions.keys()]) {
+        const [tag = '', id = ''] = key.split(' ', 2);
+        if (!liveTags.has(tag) || !liveDevices.has(id)) sessions.delete(key);
+      }
     },
 
     /** Tells every company what it still has to hear. The names of those that do not answer. */

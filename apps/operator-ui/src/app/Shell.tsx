@@ -25,6 +25,7 @@ import { ConversationTabs } from './ConversationTabs';
 import { useCompanies } from './companies';
 import { ForHolder } from './ForHolder';
 import { GoTo, SHOW_GO_TO } from './GoTo';
+import { type Held, held } from './holding';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { FULL_MENU, PANES, useMediaQuery } from './media';
@@ -123,19 +124,69 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   );
 }
 
+const SIGN_OUT_ASK: Readonly<Record<Held, string>> = {
+  talk: 'A conversation is open here. Signing out ends your part in it.',
+  words: 'Something you wrote here is not sent or saved yet. Signing out loses it.',
+};
+
 function SignOutButton() {
   const { client, session, door } = useServices();
   const all = useCompanies()?.several === true;
   const [busy, setBusy] = useState(false);
-  // Signing out clears the session, and the app shows the sign-in screen.
-  const onClick = async () => {
+  const [asking, setAsking] = useState<Held | null>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) stay.current?.focus();
+  }, [asking]);
+  const proceed = async () => {
+    setAsking(null);
     setBusy(true);
     await signOut(client, session, door);
   };
+  // Signing out clears the session, and the app shows the sign-in screen.
+  const onClick = () => {
+    const what = held();
+    if (what === null) return void proceed();
+    setAsking(what);
+  };
+  const label = all ? 'Sign out of all companies' : 'Sign out';
   return (
-    <Button variant="secondary" disabled={busy} onClick={onClick}>
-      {all ? 'Sign out of all companies' : 'Sign out'}
-    </Button>
+    <>
+      <Button ref={trigger} variant="secondary" disabled={busy} onClick={onClick}>
+        {label}
+      </Button>
+      {asking ? (
+        <fieldset
+          className="who-made who-ask"
+          aria-label={`${label}?`}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            setAsking(null);
+            trigger.current?.focus();
+          }}
+        >
+          <p className="small">{SIGN_OUT_ASK[asking]}</p>
+          <div className="actions">
+            <Button
+              ref={stay}
+              variant="secondary"
+              onClick={() => {
+                setAsking(null);
+                trigger.current?.focus();
+              }}
+            >
+              Stay here
+            </Button>
+            <Button disabled={busy} onClick={() => void proceed()}>
+              {label}
+            </Button>
+          </div>
+        </fieldset>
+      ) : null}
+    </>
   );
 }
 

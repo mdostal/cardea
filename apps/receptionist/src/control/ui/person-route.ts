@@ -661,10 +661,10 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       return apiError(reply, 'invalid_input', 'It is not in Ran out: it was asked again already, or it is gone.');
     const op = ops.get(ranOut.operation);
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
-    if (throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
-      return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
     const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
     if (!mayDecide(caller, ranOut, op, JSON.parse(ranOut.inputJson), slugs)) return apiError(reply, 'forbidden');
+    if (throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
+      return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
     if (deciding.has(id)) return apiError(reply, 'invalid_input', 'This is being asked again now.');
     deciding.add(id);
     try {
@@ -702,11 +702,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         return apiError(reply, 'invalid_input', `${id} was already decided, or it ran out of time; nothing changed.`);
       const op = ops.get(pending.operation);
       const input: unknown = JSON.parse(pending.inputJson);
-      if (op !== undefined && throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
-        return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
-      if (op === undefined || terminalOnly(op, input, services))
-        return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
+      if (op === undefined) return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
       if (!mayDecide(caller, pending, op, input, slugs)) return apiError(reply, 'forbidden');
+      if (throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
+        return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
+      if (terminalOnly(op, input, services))
+        return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
       if (
         (await approvalKeys(op, input)).length > 0 ||
         isGmailConnect(op, input) ||

@@ -8,11 +8,13 @@
 import { type ClientRequest, request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders } from 'node:http';
 import { pipeline } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { type Companies, CompanyRefused, type CompanySession } from './companies.js';
+import { ASK_MS, type Companies, CompanyRefused, type CompanySession } from './companies.js';
 import type { Company, Device } from './store.js';
 
 /** A body up to this size is read before it is sent, so that it can be sent once more with a new session. */
 export const WHOLE_BODY_BYTES = 256 * 1024;
+/** How long a buffered request body may take to arrive before it is refused with 408. */
+export const WHOLE_BODY_TIMEOUT_MS = 10_000;
 
 const PASSED_HEADERS = [
   'accept',
@@ -51,24 +53,75 @@ export function forwardedHeaders(origin: string, remote: string | undefined, hos
   };
 }
 
-async function wholeBody(request: IncomingMessage): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += (chunk as Buffer).length;
-    // More than it said: Node ends such a request itself, so this is only a second lock.
-    if (size > WHOLE_BODY_BYTES) throw new Error('body too long');
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks);
+function wholeBody(request: IncomingMessage, timeoutMs: number, signal?: AbortSignal): Promise<Buffer> {
+  if (signal?.aborted) return Promise.reject(new CompanyRefused('company_down'));
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    const done = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      request.off('data', onData);
+      request.off('end', onEnd);
+      request.off('error', onError);
+      request.off('close', onClose);
+      fn();
+    };
+    const onData = (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > WHOLE_BODY_BYTES) {
+        request.pause();
+        done(() => reject(new CompanyRefused('too_large')));
+        return;
+      }
+      chunks.push(chunk);
+    };
+    const onEnd = () => done(() => resolve(Buffer.concat(chunks)));
+    const onError = () => done(() => reject(new CompanyRefused('company_down')));
+    const onClose = () => {
+      if (!request.complete) done(() => reject(new CompanyRefused('company_down')));
+    };
+    const onAbort = () => {
+      request.pause();
+      done(() => reject(new CompanyRefused('company_down')));
+    };
+    const timer = setTimeout(() => {
+      request.pause();
+      done(() => reject(new CompanyRefused('request_timeout')));
+    }, timeoutMs);
+    timer.unref();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    request.on('data', onData);
+    request.once('end', onEnd);
+    request.once('error', onError);
+    request.once('close', onClose);
+  });
 }
 
 /** Asks the company whether it still takes `session`: a call that answers at once and changes nothing. */
-function taken(origin: string, session: CompanySession, told: OutgoingHttpHeaders): Promise<boolean> {
+function taken(
+  origin: string,
+  session: CompanySession,
+  told: OutgoingHttpHeaders,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted) return Promise.reject(new CompanyRefused('company_down'));
   return new Promise((resolve, reject) => {
+    const timeout = AbortSignal.timeout(ASK_MS);
+    const combined = signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
+    let settled = false;
+    const finish = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      run();
+    };
     const call = httpRequest(`${origin}/api/v1/ui/here`, {
       method: 'POST',
       agent: false,
+      signal: combined,
       headers: {
         ...told,
         authorization: `Bearer ${session.token}`,
@@ -76,11 +129,11 @@ function taken(origin: string, session: CompanySession, told: OutgoingHttpHeader
         'content-length': 2,
       },
     });
-    call.once('error', () => reject(new CompanyRefused('company_down')));
+    call.once('error', () => finish(() => reject(new CompanyRefused('company_down'))));
     call.once('response', (response) => {
-      response.resume();
       response.once('error', () => undefined);
-      resolve(response.statusCode !== 401);
+      response.resume();
+      finish(() => resolve(response.statusCode !== 401));
     });
     call.end('{}');
   });
@@ -92,10 +145,14 @@ export async function checkedSession(
   company: Company,
   device: Device,
   told: (origin: string) => OutgoingHttpHeaders,
+  signal?: AbortSignal,
 ): Promise<{ origin: string; session: CompanySession }> {
+  if (signal?.aborted) throw new CompanyRefused('company_down');
   const session = await companies.session(company, device);
+  if (signal?.aborted) throw new CompanyRefused('company_down');
   const origin = companies.origin(company);
-  if (await taken(origin, session, told(origin))) return { origin, session };
+  if (await taken(origin, session, told(origin), signal)) return { origin, session };
+  if (signal?.aborted) throw new CompanyRefused('company_down');
   return { origin, session: await companies.again(company, device, session) };
 }
 
@@ -112,6 +169,7 @@ export interface Forwarding {
   path: string;
   request: FastifyRequest;
   reply: FastifyReply;
+  bodyTimeoutMs?: number;
 }
 
 /**
@@ -135,8 +193,10 @@ export async function forward(one: Forwarding): Promise<void> {
 
   let current: ClientRequest | undefined;
   let gone = false;
+  const abort = new AbortController();
   reply.raw.once('close', () => {
     gone = true;
+    abort.abort();
     current?.destroy();
   });
 
@@ -184,13 +244,22 @@ export async function forward(one: Forwarding): Promise<void> {
 
   let answer: IncomingMessage;
   if (large) {
-    const { origin, session } = await checkedSession(companies, company, device, told);
-    answer = await send(origin, session, incoming);
+    const unpin = companies.pin(company, device);
+    try {
+      const { origin, session } = await checkedSession(companies, company, device, told, abort.signal);
+      answer = await send(origin, session, incoming);
+    } finally {
+      unpin();
+    }
   } else {
-    const body = one.method === 'POST' ? await wholeBody(incoming) : undefined;
+    const body =
+      one.method === 'POST'
+        ? await wholeBody(incoming, one.bodyTimeoutMs ?? WHOLE_BODY_TIMEOUT_MS, abort.signal)
+        : undefined;
     const session = await companies.session(company, device);
     answer = await send(companies.origin(company), session, body);
     if (answer.statusCode === 401) {
+      answer.on('error', () => undefined);
       answer.resume();
       const next = await companies.again(company, device, session);
       answer = await send(companies.origin(company), next, body);
@@ -202,9 +271,12 @@ export async function forward(one: Forwarding): Promise<void> {
     throw new CompanyRefused('company_down');
   }
 
-  const headers: OutgoingHttpHeaders = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+  const headers: OutgoingHttpHeaders = {};
   for (const [name, value] of Object.entries(answer.headers))
     if (!KEPT_BACK.has(name) && value !== undefined) headers[name] = value;
+  // Door security headers are authoritative and cannot be overwritten by an upstream company response.
+  headers['x-content-type-options'] = 'nosniff';
+  headers['referrer-policy'] = 'no-referrer';
   // The rest of a body nobody reads any more would hold the connection.
   if (large && !incoming.complete) headers.connection = 'close';
   reply.hijack();

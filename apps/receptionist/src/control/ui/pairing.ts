@@ -103,18 +103,28 @@ export function redeemPairing(home: HomePath, code: string, now: Date = new Date
  * expiring within thirty minutes.
  */
 export function createAttemptLimiter(opts: { onLock(): Promise<void> | void; clock?: () => number }) {
-  const clock = opts.clock ?? Date.now;
+  const clock = opts.clock ?? (() => performance.now());
   let wrong: number[] = [];
-  let lockedUntil = 0;
+  let lockedUntil = -1;
   return {
     /** True while pairing is locked. */
     locked(): boolean {
-      return clock() < lockedUntil;
+      const now = clock();
+      if (lockedUntil >= 0 && now < lockedUntil - ATTEMPT_WINDOW_MS) {
+        lockedUntil = -1;
+        wrong = [];
+        return false;
+      }
+      return now < lockedUntil;
     },
     /** Records a wrong code; resolves once a lock it caused has been recorded. */
     async failed(): Promise<void> {
       const now = clock();
-      wrong = [...wrong.filter((t) => now - t < ATTEMPT_WINDOW_MS), now];
+      if (lockedUntil >= 0 && now < lockedUntil - ATTEMPT_WINDOW_MS) {
+        lockedUntil = -1;
+        wrong = [];
+      }
+      wrong = [...wrong.filter((t) => t <= now && now - t < ATTEMPT_WINDOW_MS), now];
       if (wrong.length >= MAX_WRONG_ATTEMPTS && now >= lockedUntil) {
         lockedUntil = (wrong[0] ?? now) + ATTEMPT_WINDOW_MS;
         wrong = [];

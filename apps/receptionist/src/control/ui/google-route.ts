@@ -368,6 +368,8 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
 
   async function connect(request: FastifyRequest, callerId: string, slugs: Slug[], registered: boolean) {
     const keys = await installGoogleKeys(home);
+    if (keys?.grant === undefined && cameThroughDoor(request))
+      throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     if (keys === undefined) throw new GoogleRefusal('Give the Google client first.');
     const { grant } = keys;
     if (grant !== undefined) {
@@ -375,7 +377,6 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
       const out = await applyAll(slugs, { ...keys, grant }, account);
       return { ...out, untrusted: { account } };
     }
-    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     const back = returnAddressOf(request, deps.policy);
     if (back === undefined) throw new GoogleRefusal('This page was not opened from an address Cardea knows.');
     if (!back.ready && !registered) throw new GoogleRefusal(registerWords(back.redirectUri));
@@ -445,9 +446,9 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
     registered: boolean,
     after: () => Promise<{ ok: boolean; lines: string[] }>,
   ) {
+    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     const keys = await installGoogleKeys(home);
     if (keys === undefined) throw new GoogleRefusal('Give the Google client first.');
-    if (cameThroughDoor(request)) throw new GoogleRefusal(GOOGLE_ELSEWHERE, 'not_through_door');
     const back = returnAddressOf(request, deps.policy);
     if (back === undefined) throw new GoogleRefusal('This page was not opened from an address Cardea knows.');
     if (!back.ready && !registered) throw new GoogleRefusal(registerWords(back.redirectUri));

@@ -403,6 +403,32 @@ describe('PANT-4910 the start, the sign-in and the end of it', () => {
     expect(calls).toEqual([]);
     expect(session.token()).toBeNull();
   });
+
+  it('asks before signing out when words are half written, and Stay keeps them', async () => {
+    const user = userEvent.setup();
+    const at = place();
+    show(at);
+    await user.click(await screen.findByRole('button', { name: 'Rename Example laptop' }));
+    const box = screen.getByRole('textbox', { name: 'New name for Example laptop' });
+    await user.clear(box);
+    await user.type(box, 'Unsaved edit');
+
+    await user.click(screen.getByText('Menu'));
+    await user.click(screen.getByRole('button', { name: 'Sign out of all companies' }));
+    const prompt = screen.getByRole('group', { name: 'Sign out of all companies?' });
+    expect(prompt.textContent).toContain('not sent or saved yet');
+    expect(at.session.token()).toBe('door-token');
+
+    await user.click(within(prompt).getByRole('button', { name: 'Stay here' }));
+    expect(screen.queryByRole('group', { name: 'Sign out of all companies?' })).toBeNull();
+    expect(at.session.token()).toBe('door-token');
+    expect((box as HTMLInputElement).value).toBe('Unsaved edit');
+
+    await user.click(screen.getByRole('button', { name: 'Sign out of all companies' }));
+    const again = screen.getByRole('group', { name: 'Sign out of all companies?' });
+    await user.click(within(again).getByRole('button', { name: 'Sign out of all companies' }));
+    await waitFor(() => expect(at.session.token()).toBeNull());
+  });
 });
 
 describe('PANT-4910 Devices of the address', () => {
@@ -488,6 +514,35 @@ describe('PANT-4910 Google, which cannot come back here', () => {
     expect(await screen.findByText(ELSEWHERE)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+  });
+
+  it('at the shared address hides Meet consent buttons while keeping Stop reading transcripts', async () => {
+    go(`/ui/c/${STUDIO}/`);
+    renderWithServices(
+      <GoogleConnect slug="studio" onDone={() => {}} onQuick={() => {}} />,
+      fakeServices({
+        person: {
+          google: async () =>
+            fakeGoogle({
+              client: true,
+              granted: true,
+              may_change: true,
+              redirect_uri: null,
+              ready: false,
+              register: ELSEWHERE,
+              receptionists: [
+                { slug: 'studio', reading: true, booking: true, transcripts: true, transcripts_in_order: true },
+              ],
+              transcripts: { read: true, auto: false, steps: [] },
+            }),
+        },
+      }),
+    );
+    expect(await screen.findByRole('button', { name: 'Stop reading transcripts' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Give the right again|Let Cardea read meeting transcripts/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /write them by itself/ })).toBeNull();
   });
 
   it('shows the usual sentence instead of Approve when a waiting change is refused at the shared address', async () => {

@@ -6,7 +6,7 @@
 // - removing a device and writing down who still has to hear of it are one write, so neither is lost without the other;
 // - the service and a command at the terminal change the same files, each change under a lock and read again for each
 //   request, so a removal counts at once in both.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -74,6 +74,12 @@ export function doorFolder(env: Readonly<Record<string, string | undefined>>): H
 }
 
 export const tokenHash = (token: string): string => createHash('sha256').update(token, 'utf8').digest('hex');
+
+function sameHash(a: string, b: string): boolean {
+  const left = Buffer.from(a, 'hex');
+  const right = Buffer.from(b, 'hex');
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 function newTag(): string {
   // Bytes from 252 on are thrown away, so every letter is as likely as any other.
@@ -184,7 +190,10 @@ export function openDoorStore(folder: HomePath, clock: () => number = Date.now) 
     signedIn(token: string): Device | undefined {
       const hash = tokenHash(token);
       const now = clock();
-      const found = kept().devices.find((one) => one.hash === hash);
+      let found: Device | undefined;
+      for (const one of kept().devices) {
+        if (sameHash(one.hash, hash)) found = one;
+      }
       if (found === undefined || endOf(found) <= now) return undefined;
       if (now - Date.parse(found.lastUsedAt) > TOUCH_MS) {
         const lastUsedAt = new Date(now).toISOString();
