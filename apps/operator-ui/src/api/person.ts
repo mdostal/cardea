@@ -237,6 +237,8 @@ export interface WaitingChange {
   terminal_only: boolean;
   /** Why it can no longer be approved, in Cardea's words; it can only be removed. */
   outdated?: string;
+  /** Cannot be approved through the shared page of several companies (s51); says where it is done. */
+  not_here?: string;
   /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
   keys?: KeyField[];
   /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
@@ -494,9 +496,13 @@ export function createPersonClient(options: PersonClientOptions): PersonClient {
       | (T & { error?: { code?: string; message?: string } })
       | undefined;
     if (!response.ok || answer === undefined) {
+      const code = answer?.error?.code ?? (response.status === 413 ? 'too_large' : 'bad_response');
       throw new OperationError(
-        answer?.error?.code ?? 'bad_response',
-        answer?.error?.message || 'That did not work. Try again.',
+        code,
+        answer?.error?.message ||
+          (code === 'too_large'
+            ? 'The company did not take all of this. It may be too large.'
+            : 'That did not work. Try again.'),
         response.status,
       );
     }

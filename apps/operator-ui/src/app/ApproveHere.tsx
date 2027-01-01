@@ -186,7 +186,9 @@ export function ApproveHere({
               {keyNote === undefined ? <p className="small muted">{KEY_KEPT}</p> : null}
             </div>
           ) : null}
-          {google?.not_here ? (
+          {change.not_here ? (
+            <StatusLine tone="info">{change.not_here}</StatusLine>
+          ) : google?.not_here ? (
             <StatusLine tone="info">{google.register}</StatusLine>
           ) : google ? (
             <div className="google-consent">
@@ -210,7 +212,7 @@ export function ApproveHere({
               )}
             </div>
           ) : null}
-          {google?.not_here ? null : (
+          {change.not_here || google?.not_here ? null : (
             <Button type="submit" disabled={state === 'busy'} aria-label={named.yes} rowKey={ROW_KEYS.approve}>
               {state === 'busy' ? 'Working...' : google ? 'Approve and go to Google' : 'Approve'}
             </Button>

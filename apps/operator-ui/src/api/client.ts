@@ -32,6 +32,7 @@ export type ErrorCode =
   | 'invalid_input'
   | 'gone'
   | 'rate_limited'
+  | 'too_large'
   | 'unsupported_surface'
   | 'internal_error'
   | 'confirm_declined'
@@ -113,6 +114,7 @@ const MESSAGES: Record<string, string> = {
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',
   bad_response: 'The operator listener sent an answer the UI does not understand.',
+  too_large: 'The company did not take all of this. It may be too large.',
   no_model: 'This face has no 3D model.',
   model_refused: 'The 3D model was refused: it names a file or address outside itself, or it is not glTF 2.0.',
   no_audio: 'This call has no recording: only its transcript was kept.',
@@ -198,7 +200,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
 
     const error = isObject(body) ? (body as ErrorBody).error : undefined;
-    const code = typeof error?.code === 'string' ? error.code : 'bad_response';
+    const code = typeof error?.code === 'string' ? error.code : response.status === 413 ? 'too_large' : 'bad_response';
     const serverMessage = typeof error?.message === 'string' ? error.message : '';
 
     if (code === 'confirm_required' && !confirmed) {

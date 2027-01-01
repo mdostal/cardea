@@ -443,7 +443,7 @@ export function Chooser({ onClose }: { onClose(): void }) {
               </ul>
             </section>
           ))}
-          {found.length === 0 ? <p>Nobody by that name.</p> : null}
+          {found.length === 0 && words !== '' ? <p>Nobody by that name.</p> : null}
           {words === '' ? (
             <Link
               href={addAnotherPath(open?.name ? open.receptionists[0]?.slug : undefined)}

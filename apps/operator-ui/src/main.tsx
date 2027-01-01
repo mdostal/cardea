@@ -29,7 +29,7 @@ const base = pageBase();
 // The offline screen: shown while the install does not answer (S12.02). The app asks once at start
 // (an installed app opens from the service worker even away from its network), and again whenever a
 // call gets no answer at all.
-const reachability = createReachability();
+const reachability = createReachability({ session });
 void reachability.check();
 
 const onNetworkError = () => void reachability.check();

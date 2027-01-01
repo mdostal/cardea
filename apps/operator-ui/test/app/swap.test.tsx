@@ -489,4 +489,122 @@ describe('PANT-4910 Google, which cannot come back here', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
   });
+
+  it('shows the usual sentence instead of Approve when a waiting change is refused at the shared address', async () => {
+    const USUAL = "Open this company's own page on the computer Cardea runs on for this.";
+    renderWithServices(
+      <ApproveHere id="approval-2" />,
+      fakeServices({
+        person: {
+          look: async () => ({
+            summary: 'Set operator address.',
+            details: [],
+            terminal_only: false,
+            keys: [],
+            not_here: USUAL,
+          }),
+        },
+      }),
+    );
+    expect(await screen.findByText(USUAL)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Turn it down' })).toBeTruthy();
+  });
+});
+
+describe('too_large (413) from the shared address', () => {
+  it('passes through the door client without marking the company away, and surfaces a plain message', async () => {
+    const { createOperationsClient, OperationError } = await import('../../src/api/client');
+    const { createPersonClient } = await import('../../src/api/person');
+    const { refusal } = await import('../../src/meetings/text');
+    const session = createMemorySession('tok_413');
+    const away: string[] = [];
+    const door = createDoor({
+      session,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 'too_large', message: 'The company did not take all of this. It may be too large.' },
+          }),
+          { status: 413, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    door.onAway((why) => away.push(why));
+    const client = createOperationsClient({ session, fetch: door.fetch });
+    let caught: unknown;
+    try {
+      await client.call('meetings.chat.import', {
+        slug: 'studio',
+        chat: { name: 'chat.txt', text: 'x' },
+        dry_run: true,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(OperationError);
+    expect((caught as InstanceType<typeof OperationError>).code).toBe('too_large');
+    expect((caught as InstanceType<typeof OperationError>).status).toBe(413);
+    expect((caught as InstanceType<typeof OperationError>).message).toContain('too large');
+    expect(refusal(caught)).toContain('too large');
+    expect(away).toEqual([]);
+    expect(session.token()).toBe('tok_413');
+
+    // Bare 413 without JSON body is still classified as too_large.
+    const bareClient = createOperationsClient({
+      session,
+      fetch: async () => new Response('', { status: 413 }),
+    });
+    await expect(bareClient.call('receptionist.list', {})).rejects.toMatchObject({ code: 'too_large', status: 413 });
+    const barePerson = createPersonClient({
+      session,
+      fetch: async () => new Response('', { status: 413 }),
+    });
+    await expect(barePerson.look('approval_0123456789abcdef')).rejects.toMatchObject({
+      code: 'too_large',
+      status: 413,
+    });
+  });
+});
+
+describe('reachability probe at the shared address', () => {
+  it('sends the bearer token on /ui/c/<tag>/health when signed in, and probes /health when signed out', async () => {
+    const { createReachability } = await import('../../src/app/reachability');
+    const seen: { url: string; auth: string | undefined }[] = [];
+    const fetchStub = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      seen.push({ url: String(input), auth: headers.get('authorization') ?? undefined });
+      return new Response('{"status":"ok"}', { status: 200 });
+    }) as typeof fetch;
+
+    go(`/ui/c/${STUDIO}/home`);
+    const session = createMemorySession('tok_health');
+    const signedIn = createReachability({ fetch: fetchStub, session });
+    await signedIn.check();
+    signedIn.stop();
+
+    const signedOut = createReachability({ fetch: fetchStub, session: createMemorySession(null) });
+    await signedOut.check();
+    signedOut.stop();
+
+    expect(seen).toEqual([
+      { url: `/ui/c/${STUDIO}/health`, auth: 'Bearer tok_health' },
+      { url: '/health', auth: undefined },
+    ]);
+  });
+
+  it('does not show "Nobody by that name." in the company menu while receptionists have not loaded yet', async () => {
+    const user = userEvent.setup();
+    const at = place();
+    const inner = at.services.client;
+    at.services.client = {
+      ...inner,
+      call: ((name: string, input: unknown, opts?: unknown) =>
+        name === 'receptionist.list'
+          ? new Promise(() => {})
+          : inner.call(name as never, input as never, opts as never)) as typeof inner.call,
+    };
+    show(at);
+    await menu(user);
+    expect(screen.queryByText('Nobody by that name.')).toBeNull();
+  });
 });

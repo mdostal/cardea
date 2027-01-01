@@ -281,6 +281,53 @@ describe("Google's consent through the shared page", () => {
   });
 });
 
+describe('refused machine operations through the shared page', () => {
+  it('refuses approving a waiting operator_address.set or other machine operation with the usual sentence', async () => {
+    const { home, key, app } = await joined();
+    const { token } = (await open(app, key)).json();
+    const port = createTerminalApprovals({ home, ops: operations, services: cliServices() });
+    const address = await port.request({
+      operation: 'operator_address.set',
+      input: { provider: 'tailscale' },
+      summary: 'Set operator address.',
+      surface: 'mcp',
+      requester: 'setup-helper',
+    });
+    const update = await port.request({
+      operation: 'update.apply',
+      input: {},
+      summary: 'Install the newest Cardea release.',
+      surface: 'mcp',
+      requester: 'setup-helper',
+    });
+    const usual = "Open this company's own page on the computer Cardea runs on for this.";
+
+    const shown = (await asPage(app, token, '/api/v1/ui/approval', { id: address.id, decision: 'show' })).json();
+    expect(shown).toMatchObject({ keys: [], terminal_only: false, not_here: usual });
+
+    for (const pending of [address, update]) {
+      const refused = await asPage(app, token, '/api/v1/ui/approval', { id: pending.id, decision: 'approve' });
+      expect(refused.statusCode, pending.operation).toBe(403);
+      expect(refused.json().error).toMatchObject({ code: 'not_through_door', message: usual });
+    }
+
+    const batch = await asPage(app, token, '/api/v1/ui/approval', {
+      ids: [address.id],
+      decision: 'approve_all',
+    });
+    expect(batch.statusCode).toBe(403);
+    expect(batch.json().error).toMatchObject({ code: 'not_through_door', message: usual });
+
+    expect((await port.list()).map(({ id }) => id)).toEqual(expect.arrayContaining([address.id, update.id]));
+
+    // A direct browser on the company's own page still sees no not_here restriction.
+    const own = await signIn(app, home);
+    const direct = (await asPage(app, own.token, '/api/v1/ui/approval', { id: address.id, decision: 'show' })).json();
+    expect(direct).not.toHaveProperty('not_here');
+    expect(direct.terminal_only).toBe(false);
+  });
+});
+
 describe('the record', () => {
   it('names the device for each step and never holds a key or a token', async () => {
     const { home, key, app, lines } = await joined();
