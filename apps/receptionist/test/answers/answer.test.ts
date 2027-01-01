@@ -90,6 +90,8 @@ describe('M5.39 answering', () => {
       "What's included?",
       "How's that work?",
       "I'd like one.",
+      "I'd like to try it.",
+      "I'll try one.",
       "What's the cost?",
     ]) {
       expect(isShortFollowUp(followUp), followUp).toBe(true);
@@ -103,6 +105,11 @@ describe('M5.39 answering', () => {
       'Bye!',
       'I like it, thanks.',
       'No, I do not want that.',
+      "I wouldn't use it.",
+      "I won't get one.",
+      "I wouldn't try that.",
+      "We don't use that.",
+      "I can't use it.",
     ]) {
       expect(isShortFollowUp(closing), closing).toBe(false);
     }
@@ -209,6 +216,13 @@ describe('M5.39 answering', () => {
     );
     expect(overviewFirst.memory[0]?.[0]).toContain('About Northwind');
     expect(overviewFirst.memory[1]).toEqual(overviewFirst.memory[0]);
+
+    const fillerOverview = await a.ask(
+      ['So what do you guys actually do?', 'Can I get one?'],
+      [say('Northwind builds software and offers Audit Suite.'), say('Yes, at audit.example.com.')],
+    );
+    expect(fillerOverview.memory[0]?.[0]).toContain('About Northwind');
+    expect(fillerOverview.memory[1]).toEqual(fillerOverview.memory[0]);
 
     const replaced = await a.ask(
       [

@@ -38,7 +38,7 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
-import { type AnswersProvider, isShortFollowUp, searchWords } from '../answers/provider.js';
+import { type AnswersProvider, asksForOverview, isShortFollowUp, searchWords } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
 import { BOOKED } from '../calls/finish.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
@@ -740,7 +740,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
                 });
                 if (found.length > 0) {
                   if (!early) {
-                    const query = words !== '' ? words : party.trim();
+                    const query = asksForOverview(scopedTurn) ? party.trim() : words !== '' ? words : party.trim();
                     if (query !== '') recentQuery = { query, age: 0, lastTurnKey: turnKey };
                   }
                 } else if (recentQuery !== undefined) {

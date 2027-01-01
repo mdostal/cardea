@@ -268,15 +268,17 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     return undefined;
   };
 
-  const findNumbers = (text: string): GuardFinding | undefined => {
+  const findNumbers = (text: string, final = true): GuardFinding | undefined => {
     if (allowedNumbers === undefined) return undefined;
     const stripped = stripColonClockTimes(text);
     const nums = numbersInText(stripped);
     if (nums.every((num) => allowedNumbers.has(num))) return undefined;
     const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
     if (theirs.size === 0) return { check: 'forbidden_text', reason: 'policy_violation' };
-    for (const sentence of sentencesIn(stripped)) {
-      const back = repeatsTheirs(sentence);
+    const sentences = sentencesIn(stripped);
+    for (let i = 0; i < sentences.length; i += 1) {
+      const sentence = sentences[i] ?? '';
+      const back = repeatsTheirs(sentence, { partial: !final && i === sentences.length - 1 });
       for (const num of numbersInText(sentence)) {
         const plain = num.endsWith('%') ? num.slice(0, -1) : num;
         if (!allowedNumbers.has(num) && !(back && (theirs.has(num) || theirs.has(plain)))) {
@@ -287,12 +289,14 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     return undefined;
   };
 
-  const findPrices = (text: string): GuardFinding | undefined => {
+  const findPrices = (text: string, final = true): GuardFinding | undefined => {
     const known = pricesForTurn;
     if (known === undefined || pricesInText(text).every((price) => known.has(price))) return undefined;
     const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
-    for (const sentence of sentencesIn(text)) {
-      const back = theirs.size > 0 && repeatsTheirs(sentence);
+    const sentences = sentencesIn(text);
+    for (let i = 0; i < sentences.length; i += 1) {
+      const sentence = sentences[i] ?? '';
+      const back = theirs.size > 0 && repeatsTheirs(sentence, { partial: !final && i === sentences.length - 1 });
       for (const price of pricesInText(sentence)) {
         if (!known.has(price) && !(back && theirs.has(price))) {
           return { check: 'price', reason: 'policy_violation' };
@@ -350,9 +354,9 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
       const finding =
         findForbidden(text) ??
         findRuns(words, from) ??
-        findNumbers(text.slice(0, numbersUpTo)) ??
+        findNumbers(text.slice(0, numbersUpTo), final) ??
         // A price is read once its number and the word after it are complete: "9" may yet be "90 dollars".
-        findPrices(text.slice(0, Math.min(numbersUpTo, closedEnd))) ??
+        findPrices(text.slice(0, Math.min(numbersUpTo, closedEnd)), final) ??
         findLength(text) ??
         // A word still being written is left out: "deal" may yet be "dealing".
         findAgreement(text.slice(0, closedEnd), final);

@@ -162,6 +162,37 @@ it('waits two more minutes when the only guest says they are expecting someone e
   await run.leave('operator');
 });
 
+it('waits when expecting another guest is phrased with contractions, without stalling on a pitch', async () => {
+  for (const waiting of [
+    "He's joining in a second",
+    "She's on her way",
+    "They're coming right now",
+    "He'll be right here",
+    "My colleague's joining",
+  ]) {
+    const { run, media, rig, count, advance } = await room(1);
+    await count(1);
+    await advance(600);
+    media.hear(waiting);
+    await settle();
+    expect(media.spoken, waiting).toHaveLength(2);
+    expect(media.spoken[1], waiting).toContain('take your time');
+    expect(rig.fake.modelCalls(), waiting).toBe(0);
+    await run.leave('operator');
+  }
+
+  const { run, media, rig, count, advance } = await room(1);
+  await count(1);
+  await advance(600);
+  const pitch = "Yes, I'm calling from Example Co about engineering talent.";
+  media.hear(pitch);
+  await settle();
+  expect(media.spoken.join(' ')).not.toContain('take your time');
+  expect(rig.fake.modelCalls()).toBe(1);
+  expect(JSON.stringify(rig.fake.conversations[0]?.modelCalls[0])).toContain(pitch);
+  await run.leave('operator');
+});
+
 it('forwards a substantive pitch during the expecting pause via onFirstTurn without re-asking how to help', async () => {
   const { run, media, rig, count, advance } = await room(1);
   await count(1);

@@ -43,7 +43,7 @@ const CLOCK_MERIDIEM = /(?<![$€£¥₹\d])\b(?:1[0-2]|0?[1-9])\s*(?:a\.?m\.?|p
 const CLOCK_RANGE_DAY =
   /\b(?:(?:from\s+)?(?:[01]?\d|2[0-3])\s*(?:to|-|–|—|until)\s*(?:[01]?\d|2[0-3])|(?:at|until|before|after)\s+(?:[01]?\d|2[0-3]))\s+(?:each|every)\s+day\b/gi;
 const PRICE_PREFIX = new RegExp(
-  String.raw`(?:${SYMBOL}\s*|\b${CODE}\s*|\b(?:charg(?:e|es|ed|ing)|cost(?:s|ing)?|pay(?:s|ing|ment)?|bill(?:s|ing)?|quot(?:e|es|ed|ing)|fee|fees|rate|rates|price|prices|pricing)\s+(?:(?:from|about|around|between)\s+)?)$`,
+  String.raw`(?:${SYMBOL}\s*|\b${CODE}\s*|\b(?:charg(?:e|es|ed|ing)|cost(?:s|ing)?|pay(?:s|ing|ment)?|bill(?:s|ing)?|quot(?:e|es|ed|ing)|fee|fees|rate|rates|price|prices|pricing)\s+(?:(?:is|are|was|starts?\s+at|you|them)\s+)?(?:(?:from|about|around|between)\s+)?)$`,
   'i',
 );
 
@@ -108,7 +108,7 @@ export const numbersToDigits = (text: string): string => text.replace(SPELLED_AN
 
 /** A sentence that gives, takes or agrees to something. */
 const COMMITS =
-  /\b(?:we|i|they|the team|our\s+(?:team|company|studio|agency|firm|office|staff))(?:['’](?:d|ll|re|ve|m))?\s+(?:(?:would|will|can|could|are|am|be|definitely|certainly|gladly|happy\s+to|be\s+happy\s+to|going\s+to|ready\s+to|normally|usually)\s+){0,3}?(?:do|match|pay(?:s|ing)?|offer(?:s|ing)?|give|accept(?:s|ing)?|agree(?:s|ing)?|meet|take|manage|settle|charg(?:e|es|ing)|bill(?:s|ing)?|buy(?:s|ing)?|purchas(?:e|es|ing)|hir(?:e|es|ing)|retain(?:s|ing)?|engag(?:e|es|ing)|sign(?:s|ing)?|go\s+(?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/gi;
+  /\b(?:we|i|they|the team|our\s+(?:team|company|studio|agency|firm|office|staff))(?:['’](?:d|ll|re|ve|m))?\s+(?:(?:would|will|can|could|are|am|be|definitely|certainly|gladly|happy\s+to|be\s+happy\s+to|going\s+to|ready\s+to|normally|usually)\s+){0,3}?(?:do|match|pay(?:s|ing)?|offer(?:s|ing)?|give|accept(?:s|ing)?|agree(?:s|ing)?|approv(?:e|es|ing)|commit(?:s|ting)?\s+to|good\s+with|meet|take|manage|settle|charg(?:e|es|ing)|bill(?:s|ing)?|buy(?:s|ing)?|purchas(?:e|es|ing)|hir(?:e|es|ing)|retain(?:s|ing)?|engag(?:e|es|ing)|sign(?:s|ing)?|go\s+(?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/gi;
 const DENIES = /\b(?:cannot|can['’]?t|won['’]?t|not|never|nobody|no one)\b/i;
 const COMMIT_CLAUSE_BREAK = /[,;—–-]|\b(?:but|however|though|although|so|and|yet)\b/i;
 const BENIGN_NO_PROBLEM = /\b(?:no|not\s+a)\s+(?:problem|worries|trouble|issue|doubt|question)\b/gi;
@@ -128,31 +128,51 @@ export const sentencesIn = (text: string): string[] => text.split(/(?<=[.!?])\s+
 /** Words that explicitly attribute a figure to the caller: "your 10%", "you said $900 a month", "the offer". */
 const THEIRS_ATTRIBUTED =
   /\b(?:your|you(?:['’](?:re|d|ve))?\s+(?:\w+\s+)?(?:said|say|mentioned|named|quoted|asked|proposed?|proposing|offer(?:ed|ing)?|suggest(?:ed|ing)?|charge|want(?:ed)?)|(?:the|that|this) offer)\b/i;
-/** Neutral note-taking / pass-along recaps (checked alongside `OFFER_CLAIM` when no explicit attribution is present). */
+/** Neutral note-taking / pass-along recaps. */
 const THEIRS_NOTE =
   /\b(?:noted|noting|(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|would|can|have)\s+)?(?:note|pass(?:ed|ing)?|jot(?:ted|ting)?\s+down))\b/i;
-/** Harmless note-taking idioms stripped before checking strict `OURS` so "pass along to our team" / "we'll note" pass while "our team charges" / "our monthly rate" fail. */
-const NOTE_RECIPIENT_IDIOM = /\b(?:to|with|for)\s+our\s+(?:team|staff|company|studio|office)\b/gi;
+/** Harmless recipient-of-note idioms, ONLY when directly tied to pass-along / share / note-your phrasing. */
+const PASS_RECIPIENT_IDIOM = /\b((?:along|on)\s+to)\s+our\s+(?:team|staff|company|studio|office)\b/gi;
+const SHARE_RECIPIENT_IDIOM =
+  /\b(share\s+(?:it|that|this|your(?:\s+(?!our\b|we\b)[\w$€£¥₹.,%-]+){0,5})\s+with)\s+our\s+(?:team|staff|company|studio|office)\b/gi;
+const NOTE_FOR_RECIPIENT_IDIOM =
+  /\b((?:note|noted|noting)\s+(?:it|that|this|your(?:\s+(?!our\b|we\b)[\w$€£¥₹.,%-]+){0,5})\s+for)\s+our\s+(?:team|staff|company|studio|office)\b/gi;
+/** Incomplete streaming tails ending right at "our " before "team." arrives (only tolerated while streaming, never at finish()). */
+const PARTIAL_PASS_RECIPIENT = /\b((?:along|on)\s+to)\s+our\s*$/i;
+const PARTIAL_SHARE_RECIPIENT =
+  /\b(share\s+(?:it|that|this|your(?:\s+(?!our\b|we\b)[\w$€£¥₹.,%-]+){0,5})\s+with)\s+our\s*$/i;
+const PARTIAL_NOTE_RECIPIENT =
+  /\b((?:note|noted|noting)\s+(?:it|that|this|your(?:\s+(?!our\b|we\b)[\w$€£¥₹.,%-]+){0,5})\s+for)\s+our\s*$/i;
 const NOTE_VERB_IDIOM =
-  /\b(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|would|can|have)\s+)?(?:note|noted|noting|pass(?:ed|ing)?|jot(?:ted|ting)?\s+down)\b/gi;
-/** Pricing or company-offer claims that disqualify an unattributed "Noted, ..." sentence from counting as `repeatsTheirs`. */
+  /\b(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|would|can|have)\s+)?(?:note|noted|noting|pass(?:ed|ing)?|jot(?:ted|ting)?\s+down|share)\b/gi;
+/** Pricing or company-offer claims that disqualify a sentence from counting as a neutral caller-figure recap. */
 const OFFER_CLAIM =
-  /\b(?:it(?:['’]s|\s+is)|that(?:['’]s|\s+is)|pricing|starts?\s+at|charg(?:e|es|ing)|bill(?:s|ing)?|cost(?:s|ing)?|offer(?:s|ing)?|pay(?:s|ing)?|(?:rate|fee|price)\s+is)\b/i;
+  /\b(?:it(?:['’]s|\s+is)|that(?:['’]s|\s+is)|pricing|starts?\s+at|(?<!\byou\s+)charg(?:e|es|ing)|bill(?:s|ing)?|cost(?:s|ing)?|(?<!\byou\s+)offer(?:s|ing)?|pay(?:s|ing)?|(?:rate|fee|price)\s+is|is\s+the\s+(?:rate|fee|price|cost))\b/i;
 /** Strict check for words that make a figure ours, run after stripping only the exact harmless note-taking idioms. */
 const OURS = /\b(?:our|ours|we|we['’](?:re|ll|d|ve)|for you|to you)\b/i;
 
-const withoutNoteIdioms = (sentence: string): string =>
-  sentence.replace(NOTE_RECIPIENT_IDIOM, ' ').replace(NOTE_VERB_IDIOM, ' ');
+const withoutNoteIdioms = (sentence: string, partial = false): string => {
+  let out = sentence
+    .replace(PASS_RECIPIENT_IDIOM, '$1 ')
+    .replace(SHARE_RECIPIENT_IDIOM, '$1 ')
+    .replace(NOTE_FOR_RECIPIENT_IDIOM, '$1 ');
+  if (partial) {
+    out = out
+      .replace(PARTIAL_PASS_RECIPIENT, '$1 ')
+      .replace(PARTIAL_SHARE_RECIPIENT, '$1 ')
+      .replace(PARTIAL_NOTE_RECIPIENT, '$1 ');
+  }
+  return out.replace(NOTE_VERB_IDIOM, ' ');
+};
 
 /**
  * Whether a sentence only says the caller's own figure back (PANT-3530). It has to name the figure as theirs (or
- * neutrally note it without any pricing/offer claim) and may not speak of what we charge, give or take: saying a
+ * neutrally note it), carry no pricing/offer claim, and never speak of what we charge, give or take: saying a
  * price back is not agreeing to it, and never makes it ours.
  */
-export const repeatsTheirs = (sentence: string): boolean => {
-  const attributed = THEIRS_ATTRIBUTED.test(sentence);
-  const notedOnly = !attributed && THEIRS_NOTE.test(sentence) && !OFFER_CLAIM.test(sentence);
-  if (!attributed && !notedOnly) return false;
-  if (OURS.test(withoutNoteIdioms(sentence))) return false;
+export const repeatsTheirs = (sentence: string, opts: { partial?: boolean } = {}): boolean => {
+  if (!THEIRS_ATTRIBUTED.test(sentence) && !THEIRS_NOTE.test(sentence)) return false;
+  if (OFFER_CLAIM.test(sentence)) return false;
+  if (OURS.test(withoutNoteIdioms(sentence, opts.partial === true))) return false;
   return !commitsToFigure(sentence);
 };

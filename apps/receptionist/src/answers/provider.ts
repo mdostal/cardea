@@ -113,7 +113,7 @@ const ACKNOWLEDGEMENT_ONLY =
   /^(?:(?:mm+|uh+|um+|oh|ah|well|yeah|yep|yes|no|nope|nah|ok|okay|alright|all right|sure|great|nice|cool|awesome|perfect|got it|sounds good|fair enough|understood|makes sense|thank you|thanks|appreciate it|talk soon|take care|bye|goodbye|see you|have a (?:good|great|nice) (?:day|one)|that(?:'s| is) (?:all|it|great|good|helpful))[\s,.!?-]*)+$/i;
 
 const NEGATIVE_DECLINE =
-  /^(?:no|nope|nah)\b|\b(?:do not|does not|would not|will not)\s+(?:want|need|like|think)\b|\bnot interested\b|\bno thanks?\b/i;
+  /^(?:no|nope|nah)\b|\b(?:do not|does not|would not|will not|cannot)\s+(?:want|need|like|think|use|try|get)\b|\bnot interested\b|\bno thanks?\b/i;
 
 const FOLLOW_UP_CUE =
   /\b(?:can|could|may|would)\s+(?:i|we|you)\b|\b(?:how|what|where|when|is|are|does|do)\s+(?:does|do|is|are|can|could|would|did|it|that|this|they|those|else|much|long|to)\b|\b(?:tell|explain|show|share|give)\s+(?:me|us)\s+(?:more|about)\b|\b(?:more|else)\s+(?:about|on|details?|info|information)\b|\b(?:get|try|use|have|want|need|would\s+like)\s+(?:one|it|that|this|them|those)\b|\bwhat\s+else\b/i;

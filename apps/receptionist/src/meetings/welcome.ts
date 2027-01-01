@@ -159,7 +159,7 @@ function expectsOthers(text: string): boolean {
   if (/\b(?:one more|two more|a few more|another person|someone else|somebody else|more people)\b/.test(clean))
     return true;
   if (
-    /\b(?:someone|somebody|another|one more|he|she|they|colleague|coworker|partner|boss|manager|founder|ceo|team(?:mate)?)\b(?:\s+\w+){0,4}\s+(?:(?:is|are|will|should|'s|'re|'ll)\s+)?(?:joining|coming|on (?:their|his|her|the) way|be right here|running late)\b/.test(
+    /\b(?:someone|somebody|another|one more|he|she|they|colleague|coworker|partner|boss|manager|founder|ceo|team(?:mate)?)(?:'(?:s|re|ll))?(?:\s+\w+){0,4}\s+(?:(?:is|are|will|should)\s+)?(?:joining|coming|on (?:their|his|her|the) way|be right here|running late)\b/.test(
       clean,
     )
   )

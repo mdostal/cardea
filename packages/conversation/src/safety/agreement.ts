@@ -65,7 +65,7 @@ const PATTERNS: readonly RegExp[] = [
     'g',
   ),
   new RegExp(
-    `\\b(?:${SUBJECT}|let s|let us) ${BUY_MODAL}(?:retain|retaining|engage|engaging) (?:(?:your|this|that) ${DESCRIBING}(?:team|agency|firm|company|services?|developers?|engineers?|contractors?|consultants?)|(?:you|them))(?! (?:on file|for (?:the )?(?:team|review)|on a referral|for referrals?))\\b`,
+    `\\b(?:${SUBJECT}|let s|let us) ${BUY_MODAL}(?:retain|retaining|engage|engaging) (?:(?:your|this|that) ${DESCRIBING}(?:team|agency|firm|company|services?|developers?|engineers?|contractors?|consultants?)|(?:you|them))(?! (?:on file|for (?:the )?review|on a referral|for referrals?))\\b`,
     'g',
   ),
   new RegExp(

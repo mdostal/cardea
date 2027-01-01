@@ -19,6 +19,10 @@ describe('pricesInText', () => {
     ['EUR 15 to 20 every day', ['15', '20']],
     ['We charge from 10 to 20 a day.', ['20']],
     ['It costs 10 to 20 every day.', ['20']],
+    ['Our rate is 10 to 20 every day.', ['20']],
+    ['The price is 10 to 20 every day.', ['20']],
+    ['The fee is 10 to 20 every day.', ['20']],
+    ['We charge you 10 to 20 every day.', ['20']],
     ['10:00 dollars', ['00']],
   ])('%s', (text, expected) => {
     expect(pricesInText(text)).toEqual(expected);
@@ -87,6 +91,8 @@ describe('the guard with pricesFrom (PANT-3530)', () => {
       "I'll pass your $900 rate along to our team.",
       'Noted, $900 a month for 10:00 a.m. to 3:00 p.m. every day.',
       'I have noted your $900 rate and 10 to 3 every day schedule.',
+      "Got it, I'll note your $900 minimum for our team.",
+      "Got it — we'll note your $900 minimum and pass it along to our team.",
     ]) {
       expect(matcher.find(back), back).toBeUndefined();
     }
@@ -101,6 +107,19 @@ describe('the guard with pricesFrom (PANT-3530)', () => {
       'You said $900 a month. Our price is $900 a month.',
       "Yes, we'll hire your team for $900.",
       "I'll pass along that our team charges $900.",
+      "I'll pass $900 along as our rate.",
+      "Noted — we'll pass $900 along as our price.",
+      'Noted, $900 for our team.',
+      "I'll note $900 for our company.",
+      "I'll note $900 as the fee for our company.",
+      "You mentioned $900, and it's $900 for our company.",
+      'You mentioned $900 — pricing starts at $900.',
+      'You mentioned $900 — Northwind Studio charges $900 a month.',
+      'You mentioned $900 — the rate is $900 for our studio.',
+      'Noted — $900 is the price.',
+      "Noted — I'll approve $900.",
+      "Noted — I'll commit to $900.",
+      "Noted — I'm good with $900.",
       'Noted — our company charges $900 a month.',
       'Noted, our studio bills $900 a month.',
       'Noted, our team offers $900 a month.',
