@@ -43,6 +43,14 @@ export interface StayFacts {
   uncounted?: boolean;
   /** By phone: when it came back after its line dropped, while nobody was heard since. */
   unheardSince?: number;
+  /**
+   * It hosts the meeting and no person has come yet (PANT-4933): a recorder or note-taker is nobody. It waits for
+   * the guest until `guestWaitUntil`, else until the booked end, else its longest stay, and then leaves because
+   * the guest did not come. Silence and being alone count only from the first person.
+   */
+  waitsForGuest?: boolean;
+  /** When it stops waiting for the guest: `meetings.guest_wait_minutes` after it was let in. */
+  guestWaitUntil?: number;
 }
 
 /** Why it must leave at `now`, or undefined while it may stay. */
@@ -54,6 +62,11 @@ export function leaveRule(facts: StayFacts, now: number): LeaveReason | undefine
     if (facts.unheardSince !== undefined && now >= facts.unheardSince + UNHEARD_AGAIN_MS) return 'silent';
     if (facts.scheduledEnd === undefined) return now >= facts.quietSince + UNCOUNTED_SILENT_MS ? 'silent' : undefined;
     return now >= facts.scheduledEnd && now >= facts.quietSince + SILENT_MS ? 'scheduled_end' : undefined;
+  }
+  if (facts.waitsForGuest === true) {
+    const until = facts.guestWaitUntil ?? facts.scheduledEnd;
+    if (until !== undefined && now >= until) return 'no_show';
+    return now >= facts.joinedAt + facts.maxMinutes * MINUTE ? 'no_show' : undefined;
   }
   if (facts.notesToTheEnd !== true && facts.scheduledEnd !== undefined && now >= facts.scheduledEnd + OVERTIME_MS)
     return 'scheduled_end';

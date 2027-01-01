@@ -141,4 +141,19 @@ describe('the leave rules (J3.84)', () => {
     expect(leaveRule({ ...facts, quietSince: 0 }, SILENT_MS)).toBe('silent');
     expect(leaveRule({ ...facts, quietSince: SILENT_MS, aloneSince: 0 }, SILENT_MS)).toBe('silent');
   });
+
+  it('a host waits for the first person: until the booked end, the set time or its longest stay (PANT-4933)', () => {
+    const waiting = { joinedAt: 0, maxMinutes: 60, quietSince: 0, aloneSince: 0, waitsForGuest: true };
+    // Nobody but a note-taker: five quiet minutes are no reason to go.
+    expect(leaveRule(waiting, SILENT_MS)).toBeUndefined();
+    expect(leaveRule({ ...waiting, scheduledEnd: 30 * MINUTE }, 30 * MINUTE - 1)).toBeUndefined();
+    expect(leaveRule({ ...waiting, scheduledEnd: 30 * MINUTE }, 30 * MINUTE)).toBe('no_show');
+    expect(leaveRule({ ...waiting, scheduledEnd: 30 * MINUTE, guestWaitUntil: 10 * MINUTE }, 10 * MINUTE)).toBe(
+      'no_show',
+    );
+    expect(leaveRule(waiting, 60 * MINUTE - 1)).toBeUndefined();
+    expect(leaveRule(waiting, 60 * MINUTE)).toBe('no_show');
+    // Once somebody came, the usual rules are back.
+    expect(leaveRule({ ...waiting, waitsForGuest: false }, SILENT_MS)).toBe('silent');
+  });
 });
