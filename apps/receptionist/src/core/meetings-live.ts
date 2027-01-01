@@ -67,7 +67,6 @@ import { effectiveCover } from '../meetings/cover/settings.js';
 import { createMeetingCoverStore } from '../meetings/cover/store.js';
 import { coverSummary } from '../meetings/cover/summary.js';
 import { deafNotice } from '../meetings/deaf.js';
-import { noGuestNotice } from '../meetings/no-guest.js';
 import { type CallResearch, meetingResearch } from '../meetings/findings.js';
 import {
   dialInCountries,
@@ -93,6 +92,7 @@ import {
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { noGuestNotice } from '../meetings/no-guest.js';
 import { isForNotes } from '../meetings/notes-marks.js';
 import { uncoveredText } from '../meetings/notes-told.js';
 import {
