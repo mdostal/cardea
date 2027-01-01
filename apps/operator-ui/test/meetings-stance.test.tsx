@@ -22,17 +22,27 @@ const PENDING = {
   untrusted: {},
 };
 
-function choice(of: StanceOf, start: StanceView = USUAL) {
+function choice(of: StanceOf, start: StanceView = USUAL, follow = false) {
   let now = start;
   const asked: [string, unknown][] = [];
   const { client } = createFakeClient({
     'meetings.stance.status': () => done({ meeting: now }),
-    'meetings.stance': (input: { stance?: StanceView['stance']; answer_to_name?: string }) => {
+    'meetings.stance': (input: { stance?: StanceView['stance']; answer_to_name?: string; quiet?: string }) => {
       asked.push(['meetings.stance', input]);
       if (input.stance === 'host') return PENDING;
       if (input.stance !== undefined) now = { ...now, stance: input.stance, stance_from: 'meeting' };
+      if (input.quiet === 'rest') now = { ...now, quiet: { kind: 'rest', by: 'page' } };
+      if (input.quiet === 'off') {
+        const { quiet: _over, ...rest } = now;
+        now = rest;
+      }
       if (input.answer_to_name !== undefined) now = { ...now, answer_to_name: input.answer_to_name === 'on' };
       return done({ meeting: now, changed: true });
+    },
+    'meetings.here': (input: unknown) => {
+      asked.push(['meetings.here', input]);
+      now = { ...now, stance: 'notes', stance_from: 'operator', operator: 'seen' };
+      return done({ id: 'm-1', state: 'in_meeting', changed: true });
     },
     'settings.set': (input: { key: string; value: string }) => {
       asked.push(['settings.set', input]);
@@ -42,7 +52,7 @@ function choice(of: StanceOf, start: StanceView = USUAL) {
       return done({ receptionist: 'studio', setting: input.key, changed: true, revision: 2, next: '' });
     },
   } as unknown as Handlers);
-  renderScreen(<MeetingStance slug="studio" of={of} label="In this meeting" />, {
+  renderScreen(<MeetingStance slug="studio" of={of} label="In this meeting" follow={follow} />, {
     services: fakeServices({ client }),
   });
   return asked;
@@ -72,6 +82,66 @@ describe('how it is in a meeting', () => {
       ['meetings.stance', { slug: 'studio', id: 'm-1', stance: 'notes' }],
       ['meetings.stance', { slug: 'studio', id: 'm-1', answer_to_name: 'off' }],
     ]);
+  });
+
+  it('one tap makes it quiet, and one tap lets it speak again, both without a question (PANT-4524)', async () => {
+    const asked = choice({ id: 'm-1' }, { ...USUAL, stance: 'meeting', stance_from: 'meeting' }, true);
+    const user = userEvent.setup();
+    const quiet = await screen.findByRole('button', { name: 'Quiet' });
+    expect(screen.getByRole('button', { name: 'Speak again' }).getAttribute('aria-disabled')).toBe('true');
+    await user.click(quiet);
+    expect(await screen.findByText(/It is quiet for the rest of the meeting\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Speak again' }));
+    await waitFor(() => expect(screen.queryByText(/It is quiet for the rest/)).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/after your yes/)).toBeNull();
+    expect(asked).toEqual([
+      ['meetings.stance', { slug: 'studio', id: 'm-1', quiet: 'rest' }],
+      ['meetings.stance', { slug: 'studio', id: 'm-1', quiet: 'off' }],
+    ]);
+  });
+
+  it('with the operator there it says that it holds back, and why (PANT-4528)', async () => {
+    choice({ id: 'm-1' }, { ...USUAL, stance: 'meeting', stance_from: 'operator', operator: 'expected' });
+    expect(
+      await screen.findByText(
+        /because you are expected\. It answers when somebody calls it by name, and seldom adds something by itself\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('quiet for a few minutes, it says until when', async () => {
+    const until = '2031-05-06T10:03:00.000Z';
+    choice(
+      { id: 'm-1' },
+      { ...USUAL, stance: 'meeting', stance_from: 'meeting', quiet: { kind: 'now', until, by: 'voice' } },
+    );
+    expect(await screen.findByText(/It is quiet until \d/)).toBeTruthy();
+  });
+
+  it('says who let it speak again in the room, and when (PANT-4524)', async () => {
+    const at = '2031-05-06T10:03:00.000Z';
+    choice({ id: 'm-1' }, { ...USUAL, quiet_lifted: { at, sign: 'likely' } }, true);
+    expect(
+      await screen.findByText(/Told to speak again in the meeting at \d.*, by a person shown with your name\./),
+    ).toBeTruthy();
+  });
+
+  it('says that it only listens because of you, and why (PANT-4525)', async () => {
+    const start: StanceView = { ...USUAL, stance: 'notes', stance_from: 'operator', operator: 'expected' };
+    choice({ id: 'm-1' }, start);
+    expect(await screen.findByText(/Listen only, because you are expected\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I am here' })).toBeNull();
+  });
+
+  it('while it runs it says that it does not know whether you are there, and one tap tells it', async () => {
+    const asked = choice({ id: 'm-1' }, USUAL, true);
+    expect(await screen.findByText('I do not know whether you are there.')).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'I am here' }));
+    expect(await screen.findByText(/Listen only, because you are there\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I am here' })).toBeNull();
+    expect(asked).toEqual([['meetings.here', { slug: 'studio', id: 'm-1' }]]);
   });
 
   it('running the meeting waits for a yes, and nothing changed until then', async () => {

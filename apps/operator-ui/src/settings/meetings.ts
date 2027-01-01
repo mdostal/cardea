@@ -34,6 +34,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.tools': '<comma-separated tool permissions or default>',
   'meetings.stance': 'auto|host|meeting|screen|notes',
   'meetings.answer_to_name': 'true|false',
+  'meetings.with_operator': 'polite|listen|take_part',
   'meetings.say_title': 'true|false',
   'meetings.when_not_ready': 'join|hold',
   'meetings.few_entries_ok': 'true|false',

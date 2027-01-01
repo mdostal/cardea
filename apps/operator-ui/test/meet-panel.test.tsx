@@ -81,6 +81,20 @@ describe('the panel in Google Meet', () => {
   const shown = (id: string) => document.getElementById(id)?.closest('[hidden]') === null;
   const text = (id: string) => document.getElementById(id)?.textContent ?? '';
 
+  it.each([
+    ['quiet', 'Cardea was told to be quiet. It still listens and takes notes.'],
+    ['only_listens', 'Cardea only listens and takes notes.'],
+    ['may_speak', 'Cardea is listening and takes notes.'],
+  ])('says how it is there: %s (PANT-4524)', async (how, says) => {
+    open({
+      code: () => [200, { code: 'ABCD-EFGH', secret: 'the-secret', minutes: 10 }],
+      pass: () => [200, { state: 'ready', pass: 'the-pass' }],
+      meeting: () => [200, { ...MEETING, data: { ...MEETING.data, how } }],
+    });
+    await waitFor(() => expect(text('says')).toBe(says));
+    expect([shown('stop'), shown('notes')]).toEqual([true, false]);
+  });
+
   it('outside Google Meet it loads nothing and asks nothing', async () => {
     const { asked, loadKit } = open({}, { framed: false });
     await waitFor(() => expect(text('says')).toContain('Open it there'));

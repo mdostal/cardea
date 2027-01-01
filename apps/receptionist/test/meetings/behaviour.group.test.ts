@@ -50,6 +50,8 @@ describe('several people in a meeting (J3.140)', () => {
     const { caller, decisions } = await fitCaller();
     h.script(decisions);
     await h.set('meetings.stance', 'screen');
+    // Where the operator is there it holds back unless it is told to take part (PANT-4525).
+    await h.set('meetings.with_operator', 'take_part');
     const heldBefore = h.conversation.length;
     await h.inviteAgain({
       uid: 'event-0003@example.com',

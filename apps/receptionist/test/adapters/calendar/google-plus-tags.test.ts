@@ -35,6 +35,7 @@ const rulesFor = (inviteAddress: string): JoinRules => ({
   takesLastCall: () => false,
   notesPossible: false,
   forNotes: () => undefined,
+  operatorAddresses: [],
 });
 
 describe('S10.12: shared concierge plus-tag routing', () => {

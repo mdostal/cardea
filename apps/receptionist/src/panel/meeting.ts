@@ -33,6 +33,11 @@ export const panelViewSchema = z.strictObject({
   state: z.enum(['not_here', 'joining', 'listening', 'stopped']),
   /** How it hears the meeting; null while it does not. */
   from: z.enum(['in_the_meeting', 'this_computer']).nullable(),
+  /**
+   * How it is while it is in the meeting (PANT-4524): told to be quiet, only listening, or it may speak. The same state
+   * as on the operator's own page; absent while it is not in it.
+   */
+  how: z.enum(['quiet', 'only_listens', 'may_speak']).optional(),
   /** The newest lines, the oldest first. */
   lines: z.array(
     z.strictObject({
@@ -137,9 +142,12 @@ export function panelMeeting({ home, ops, services }: PanelDeps, pass: PanelPass
         };
       }
       const state = found.state === 'joining' ? 'joining' : found.silenced === null ? 'listening' : 'stopped';
+      const { meeting } = await invoke('meetings.stance.status', { id });
+      const how = meeting.quiet !== undefined ? 'quiet' : meeting.stance === 'notes' ? 'only_listens' : 'may_speak';
       return {
         state,
         from: state === 'joining' ? null : 'in_the_meeting',
+        ...(state === 'joining' ? {} : { how }),
         lines: found.lines.map(({ role, text, speaker }) => ({
           by: role === 'assistant' ? 'cardea' : role === 'operator' ? 'you' : 'guest',
           name: speaker,

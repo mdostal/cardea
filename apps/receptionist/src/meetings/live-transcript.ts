@@ -11,6 +11,8 @@
 import type { StoredTurn } from '../calls/records.js';
 import type { RecordingSink } from '../recording/control.js';
 import type { Store } from '../store/sqlite.js';
+import type { Quiet } from './behaviour/behaviour.js';
+import type { CommandSource } from './behaviour/commands.js';
 
 /** How long a line may wait for the ones after it: the most a killed service loses. */
 export const LIVE_WRITE_MS = 500;
@@ -237,6 +239,75 @@ export async function beginRun(
 /** It was told to only listen while the meeting runs (PANT-4301): it stays by those rules, also after a restart. */
 export async function noteRunListened(db: Store, meetingId: string, at: string): Promise<void> {
   await db.run('update meeting_runs set listened = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
+}
+
+/** A row of `meeting_runs`, as far as it says whether it was told to be quiet (PANT-4524). */
+export interface QuietRow {
+  quiet: 'rest' | 'now' | null;
+  quiet_until: string | null;
+  quiet_by: CommandSource | null;
+}
+
+/** A voice in the room lifted the quiet: when, and how sure it was that this was the operator. */
+export interface QuietLifted {
+  at: string;
+  sign: 'confirmed' | 'likely';
+}
+
+/** For how long it is quiet; one that is over is none. */
+export function quietOf(row: QuietRow | undefined, now: number): Quiet | undefined {
+  const by = row?.quiet_by ?? 'page';
+  if (row?.quiet === 'rest') return { kind: 'rest', by };
+  const until = Date.parse(row?.quiet_until ?? '');
+  return row?.quiet === 'now' && until > now ? { kind: 'now', until, by } : undefined;
+}
+
+/** It was told to be quiet, or that was lifted (undefined): known also after a restart. Whether that was a change. */
+export async function noteRunQuiet(
+  db: Store,
+  meetingId: string,
+  quiet: Quiet | undefined,
+  at: number,
+  lifted?: QuietLifted['sign'],
+): Promise<boolean> {
+  const stamp = new Date(at).toISOString();
+  const { changes } =
+    quiet === undefined
+      ? await db.run(
+          `update meeting_runs set quiet = null, quiet_until = null, quiet_by = null, updated_at = ?1,
+               lifted_at = case when ?2 is null then null else ?1 end, lifted_sign = ?2
+             where meeting_id = ?3 and (quiet = 'rest' or quiet_until > ?1)`,
+          [stamp, lifted ?? null, meetingId],
+        )
+      : await db.run(
+          `update meeting_runs set quiet = ?1, quiet_until = ?2, quiet_by = ?3, updated_at = ?4, lifted_at = null,
+               lifted_sign = null
+             where meeting_id = ?5 and (quiet is not ?1 or quiet_until is not ?2 or quiet_by is not ?3)`,
+          [quiet.kind, quiet.kind === 'now' ? new Date(quiet.until).toISOString() : null, quiet.by, stamp, meetingId],
+        );
+  return changes > 0;
+}
+
+/** For how long it is quiet in this meeting now, and the last time a voice lifted that. */
+export async function runQuiet(
+  db: Pick<Store, 'get'>,
+  meetingId: string,
+  now: number,
+): Promise<{ quiet?: Quiet; lifted?: QuietLifted }> {
+  const row = await db.get<QuietRow & { lifted_at: string | null; lifted_sign: QuietLifted['sign'] | null }>(
+    'select quiet, quiet_until, quiet_by, lifted_at, lifted_sign from meeting_runs where meeting_id = ?',
+    [meetingId],
+  );
+  const quiet = quietOf(row, now);
+  return {
+    ...(quiet === undefined ? {} : { quiet }),
+    ...(row?.lifted_at && row.lifted_sign ? { lifted: { at: row.lifted_at, sign: row.lifted_sign } } : {}),
+  };
+}
+
+/** Somebody who may not tell it to be quiet was told so: once in a meeting. */
+export async function noteRunSentOn(db: Store, meetingId: string, at: string): Promise<void> {
+  await db.run('update meeting_runs set sent_on = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }
 
 /** The people there were told that the sound is recorded (PANT-4311): known also after a restart. */

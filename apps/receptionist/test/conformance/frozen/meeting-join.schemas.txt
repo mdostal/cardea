@@ -55,6 +55,7 @@
                 "properties": {
                   "guests": {},
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -91,6 +92,7 @@
                 "type": "object",
                 "properties": {
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -383,6 +385,7 @@
         "properties": {
           "guests": {},
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -419,6 +422,7 @@
         "type": "object",
         "properties": {
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -493,6 +497,7 @@
     "type": "object",
     "properties": {
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
@@ -526,6 +531,7 @@
     "properties": {
       "guests": {},
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},

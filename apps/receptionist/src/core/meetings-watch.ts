@@ -30,7 +30,7 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { applyBookingAssignment } from '../value/suggest.js';
 import type { HomeRuntime } from './adapters.js';
-import { callsAtOnceOf } from './calls-at-once.js';
+import { joinFactsOf } from './calls-at-once.js';
 import type { ReadyGate } from './meeting-readiness.js';
 
 /** How often the loop looks at its meetings. Reading the calendar has its own interval. */
@@ -71,7 +71,7 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
   const publish = meetingPublisher(slug, deps.bus);
   const rules = async () => {
     const { document } = await readSettings(store);
-    return joinRulesOf(document, deps.kinds, await callsAtOnceOf(home, document));
+    return joinRulesOf(document, deps.kinds, await joinFactsOf(home, document));
   };
   let stopping: Promise<void> | undefined;
 
