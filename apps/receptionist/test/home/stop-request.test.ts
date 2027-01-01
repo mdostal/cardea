@@ -13,6 +13,7 @@ import {
   stopOnRequest,
   writeStopRequest,
 } from '../../src/home/stop-request.js';
+import { FIRST_SERVICE_UNIT, macAgent, stopByHand } from '../../src/service-manager/index.js';
 import { cardeaWith } from '../cli/helpers.js';
 
 let home: HomePath;
@@ -81,11 +82,9 @@ describe('cardea stop', () => {
     writeRunFile(home, service);
     await expect(requestStop(home, { platform: 'linux' })).rejects.toThrow(
       'cardea stop is for Windows. On this computer Cardea stops on a signal: press Ctrl+C in the window it runs in, ' +
-        'or, when it runs as a systemd user service, run `systemctl --user stop cardea.service`.',
+        `or, when it runs as a systemd user service, run \`${stopByHand(FIRST_SERVICE_UNIT)}\`.`,
     );
-    await expect(requestStop(home, { platform: 'darwin' })).rejects.toThrow(
-      'launchctl bootout gui/$(id -u)/local.cardea',
-    );
+    await expect(requestStop(home, { platform: 'darwin' })).rejects.toThrow(macAgent.stopByHand());
     expect(existsSync(join(home, STOP_REQUEST_FILE))).toBe(false);
   });
 
@@ -134,6 +133,6 @@ describe('cardea stop', () => {
     expect(run.exitCode).toBe(1);
     expect(run.err).toContain('cardea stop is for Windows.');
     expect(run.out).toBe('');
-    expect(stopElsewhereMessage('linux')).toContain('systemctl --user stop cardea.service');
+    expect(stopElsewhereMessage('linux')).toContain(stopByHand(FIRST_SERVICE_UNIT));
   });
 });

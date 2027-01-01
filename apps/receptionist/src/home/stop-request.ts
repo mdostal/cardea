@@ -6,6 +6,7 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { FIRST_SERVICE_UNIT, macAgent, stopByHand } from '../service-manager/index.js';
 import { readPrivateFile, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
 import { runningService } from './run-file.js';
@@ -79,8 +80,8 @@ const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resol
 export function stopElsewhereMessage(platform: NodeJS.Platform): string {
   const how =
     platform === 'darwin'
-      ? 'press Ctrl+C in the window it runs in, or, when it runs as a launchd agent, run `launchctl bootout gui/$(id -u)/local.cardea`'
-      : 'press Ctrl+C in the window it runs in, or, when it runs as a systemd user service, run `systemctl --user stop cardea.service`';
+      ? `press Ctrl+C in the window it runs in, or, when it runs as a launchd agent, run \`${macAgent.stopByHand()}\``
+      : `press Ctrl+C in the window it runs in, or, when it runs as a systemd user service, run \`${stopByHand(FIRST_SERVICE_UNIT)}\``;
   return `cardea stop is for Windows. On this computer Cardea stops on a signal: ${how}.`;
 }
 

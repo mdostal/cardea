@@ -1,18 +1,19 @@
 // `cardea door …` (PANT-4909, D250, D255): companies join and leave at the terminal, the address is private and chosen
 // once, a code is shown at a terminal only, and the service is written like an install's under a name of its own. No
-// test runs systemctl or Tailscale: a stand-in answers for each.
+// test reaches the service manager or Tailscale: a stand-in answers for each.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cliServices } from '../../src/cli/services.js';
-import { DOOR_UNIT } from '../../src/door/service.js';
+import { DOOR_UNIT, DOOR_UNIT_FILE, doorUnitCli } from '../../src/door/service.js';
 import { type DoorStore, openDoorStore } from '../../src/door/store.js';
 import { readDoorKey } from '../../src/home/door-key.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { runningService } from '../../src/home/run-file.js';
 import { createUiSession, listUiSessions } from '../../src/home/token.js';
 import * as doors from '../../src/operations/interactive/door.js';
+import { userService } from '../../src/service-manager/index.js';
 import { otherHomes } from '../../src/update/services.js';
 import type { HostShell } from '../../src/where/host.js';
 import { cardeaUnitFiles, DEFAULT_SERVICE_NAMES, namesAmong, unitHome } from '../../src/where/service.js';
@@ -20,13 +21,14 @@ import { cardeaWith } from '../cli/helpers.js';
 import { captureLogger } from '../http/support.js';
 import { onCleanup } from '../store/fixtures.js';
 import { freePorts } from '../support/free-port.js';
+import { asksLinger, asLine, namesServiceManager, toServiceManager, UNIT_FOLDER } from '../support/service-words.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { ask, company, signIn } from './support.js';
 
 // Built at runtime so the personal-data scan sees no tailnet host name.
 const NAME = ['desk', 'example', 'ts', 'net'].join('.');
 
-/** Runs only the shell lines that read and write below the test's own config folder; systemctl is written down. */
+/** Runs only the shell lines that read and write below the test's own config folder; commands to the service manager are written down. */
 function shell(config: string, linger = 'yes'): { shell: HostShell; calls: string[] } {
   const calls: string[] = [];
   const answer = (stdout = '', code = 0) => ({ code, stdout, stderr: '' });
@@ -36,11 +38,11 @@ function shell(config: string, linger = 'yes'): { shell: HostShell; calls: strin
       where: 'this machine',
       async run(argv, opts = {}) {
         calls.push(argv.join(' '));
-        if (argv[0] === 'systemctl') return answer();
-        if (argv.join(' ').includes('loginctl')) return answer(`${linger}\n`);
+        if (toServiceManager(argv)) return answer();
+        if (asksLinger(argv)) return answer(`${linger}\n`);
         const file = argv.at(-1) ?? '';
         if (argv[2]?.includes('cat > "$f"')) {
-          mkdirSync(join(config, 'systemd/user'), { recursive: true });
+          mkdirSync(join(config, UNIT_FOLDER), { recursive: true });
           writeFileSync(join(config, file), opts.input ?? '');
           return answer();
         }
@@ -166,7 +168,7 @@ describe('the private address', () => {
     t.publish({ 443: { target: `http://127.0.0.1:${t.port}`, funnel: true } });
     await expect(doors.runDoorStart(t.io)).rejects.toThrow('Funnel is on');
     await expect(doors.runDoorServe(t.io)).rejects.toThrow('Funnel is on');
-    expect(t.calls.some((call) => call.includes('systemctl'))).toBe(false);
+    expect(t.calls.some((call) => namesServiceManager(call))).toBe(false);
     // Leading here from any other port counts too, and so does an address that leads somewhere else.
     t.publish({
       443: { target: `http://127.0.0.1:${t.port}`, funnel: false },
@@ -214,27 +216,29 @@ describe('the service', () => {
     await doors.runDoorAdd(one.home, t.io);
     // Nothing really starts here, so the command says that nothing answers.
     await expect(doors.runDoorStart(t.io)).rejects.toThrow('does not answer');
-    expect(t.calls.filter((call) => call.startsWith('systemctl'))).toEqual([
-      'systemctl --user show-environment',
-      'systemctl --user daemon-reload',
-      `systemctl --user enable ${DOOR_UNIT}`,
-      `systemctl --user restart ${DOOR_UNIT}`,
-    ]);
-    const unit = readFileSync(join(t.config, 'systemd/user', DOOR_UNIT), 'utf8');
-    expect(unit).toMatch(/^ExecStart=\/\S+ \/\S+\/cli\/main\.js door serve$/m);
+    expect(t.calls.filter((call) => toServiceManager(call))).toEqual(
+      [
+        userService.showEnvironment(),
+        userService.reload(),
+        userService.enable(DOOR_UNIT),
+        userService.restart(DOOR_UNIT),
+      ].map(asLine),
+    );
+    const unit = readFileSync(join(t.config, DOOR_UNIT_FILE), 'utf8');
+    expect(doorUnitCli(unit)).toMatch(/^\/\S+\/cli\/main\.js$/);
     expect(unit).toContain('Restart=on-failure');
     expect(unit).toContain('UMask=0077');
     expect(unit).not.toContain(t.store().companies()[0]?.key);
     expect(unitHome(unit)).toBeUndefined();
     // The listing takes `cardea*.service` files; even handed this one, no company is made of it.
     expect(DOOR_UNIT.startsWith('cardea')).toBe(false);
-    const files = [{ path: `systemd/user/${DOOR_UNIT}`, text: unit }];
+    const files = [{ path: DOOR_UNIT_FILE, text: unit }];
     expect(namesAmong(files, one.home)).toEqual(DEFAULT_SERVICE_NAMES);
     expect(otherHomes(files, one.home, DEFAULT_SERVICE_NAMES, '/opt/example')).toEqual([]);
     const { localShell } = await import('../../src/where/host.js');
     expect(await cardeaUnitFiles(localShell({ PATH: process.env.PATH, XDG_CONFIG_HOME: t.config }))).toEqual([]);
     await doors.runDoorStop(t.io);
-    expect(t.calls.at(-1)).toBe(`systemctl --user disable --now ${DOOR_UNIT}`);
+    expect(t.calls.at(-1)).toBe(asLine(userService.disableNow(DOOR_UNIT)));
   });
 
   it('a code is printed at a terminal only', async () => {
@@ -261,8 +265,8 @@ describe('the service', () => {
     await doors.runDoorAdd(two.home, t.io);
     await doors.runDoorAddress({ yes: true }, t.io);
     // Write the unit file as door start would.
-    mkdirSync(join(t.config, 'systemd/user'), { recursive: true });
-    writeFileSync(join(t.config, 'systemd/user', DOOR_UNIT), '[Unit]\nDescription=door\n');
+    mkdirSync(join(t.config, UNIT_FOLDER), { recursive: true });
+    writeFileSync(join(t.config, DOOR_UNIT_FILE), '[Unit]\nDescription=door\n');
 
     const running = await doors.runDoorServe(t.io);
     onCleanup(() => running.close());
@@ -294,9 +298,9 @@ describe('the service', () => {
     expect(out).toContain('work as before');
 
     // Service disabled, stopped, unit file deleted, daemon reloaded.
-    expect(t.calls).toContain(`systemctl --user disable --now ${DOOR_UNIT}`);
-    expect(t.calls).toContain('systemctl --user daemon-reload');
-    expect(existsSync(join(t.config, 'systemd/user', DOOR_UNIT))).toBe(false);
+    expect(t.calls).toContain(asLine(userService.disableNow(DOOR_UNIT)));
+    expect(t.calls).toContain(asLine(userService.reload()));
+    expect(existsSync(join(t.config, DOOR_UNIT_FILE))).toBe(false);
 
     // Tailscale address was given back.
     expect(t.tailscale()).toContain('serve --https=443 off');

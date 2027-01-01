@@ -20,6 +20,7 @@ import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { mkdirPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { backupReceptionist } from '../lifecycle/backup-restore.js';
+import { userServiceLine } from '../service-manager/index.js';
 import type { Slug } from '../store/slug.js';
 import { HEAL_APP } from '../update/target.js';
 import { type HostResult, type HostShell, SSH_CONNECT_FAILED, shQuote } from './host.js';
@@ -100,7 +101,7 @@ export const PROBE = [
   'printf "node_version=%s\\n" "$(node --version 2>/dev/null)"',
   'printf "npm=%s\\n" "$(command -v npm 2>/dev/null)"',
   'printf "podman=%s\\n" "$(podman --version 2>/dev/null)"',
-  'if systemctl --user show-environment >/dev/null 2>&1; then echo systemd=yes; else echo systemd=no; fi',
+  userServiceLine.probe(),
 ].join('\n');
 
 /** Reads the probe's `key=value` lines. */
