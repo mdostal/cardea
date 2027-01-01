@@ -184,10 +184,7 @@ export function createSockets(deps: SocketDeps) {
       company = socket;
       const onAbort = () => socket.terminate();
       abort.signal.addEventListener('abort', onAbort, { once: true });
-      socket.on('message', (data, isBinary) => {
-        releasePin();
-        pass(socket, page, data, isBinary);
-      });
+      socket.on('message', (data, isBinary) => pass(socket, page, data, isBinary));
       const opened = new Promise<void>((resolve, reject) => {
         socket.once('open', resolve);
         socket.on('error', () => reject(new CompanyRefused('company_down')));

@@ -356,6 +356,38 @@ describe('door security regressions', () => {
     wssA.close();
   });
 
+  it('#6b: renewSoon() does not rotate a real company session while a voice WS stays open past recheck', async () => {
+    let now = Date.now();
+    const [one, two] = [await company('sec6b-one', 'Marigold'), await company('sec6b-two', 'Juniper')];
+    const store = doorStore(() => now);
+    const c1 = await join2(store, one);
+    const c2 = await join2(store, two);
+    const gate = await door(store, { clock: () => now, watchMs: 3_600_000 });
+    const { token } = await signIn(gate, 'Phone', true, new Date(now));
+
+    const talk = await socket(gate.url, `/ui/c/${c1.tag}/api/v1/ui/voice`);
+    talk.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+    await expect.poll(() => talk.notices.length).toBe(1);
+    const opensBefore = one.seen.filter(({ url }) => url === '/api/v1/door/session').length;
+
+    // Advance wall clock into the 7-day RENEW_MS window and hit Company 2 so renewSoon() runs.
+    now += 25 * 86_400_000;
+    expect((await ask(gate.url, `/ui/c/${c2.tag}${STATUS}`, { token })).status).toBe(200);
+    // Wait past voice-route's 1 s periodic session recheck: the live call must stay open without rotation.
+    await new Promise((r) => setTimeout(r, 1250));
+    expect(talk.ws.readyState).toBe(1);
+    expect(talk.notices).toHaveLength(1);
+    expect(one.seen.filter(({ url }) => url === '/api/v1/door/session').length).toBe(opensBefore);
+
+    // Once the WS closes, the pin is released and renewSoon() rotates cleanly on the next request.
+    talk.ws.close();
+    await talk.closed;
+    expect((await ask(gate.url, `/ui/c/${c2.tag}${STATUS}`, { token })).status).toBe(200);
+    await expect
+      .poll(() => one.seen.filter(({ url }) => url === '/api/v1/door/session').length)
+      .toBeGreaterThan(opensBefore);
+  });
+
   it('#7: caps concurrent non-stream POSTs per device and times out slowloris wholeBody() with 408', async () => {
     const one = await company('sec7-one', 'Marigold');
     const store = doorStore();
@@ -530,6 +562,12 @@ describe('door security regressions', () => {
     );
     expect(badUpg.split('\r\n')[0]).toContain('400');
 
+    const badKeyUpg = await rawHttp(
+      port,
+      `GET /ui/c/${c1.tag}/api/v1/ui/voice HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: http://127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: bogus\r\n\r\n`,
+    );
+    expect(badKeyUpg.split('\r\n')[0]).toContain('400');
+
     const logs = gate
       .log()
       .trim()
@@ -537,7 +575,8 @@ describe('door security regressions', () => {
       .map((line) => JSON.parse(line) as { msg?: string; method?: string; statusCode?: number })
       .filter((entry) => entry.msg === 'socket asked for');
     expect(logs).toContainEqual(expect.objectContaining({ method: 'POST', statusCode: 405 }));
-    expect(logs).toContainEqual(expect.objectContaining({ method: 'GET', statusCode: 400 }));
+    expect(logs.filter((entry) => entry.method === 'GET' && entry.statusCode === 400)).toHaveLength(2);
+    expect(logs.some((entry) => entry.statusCode === 101)).toBe(false);
 
     // Cache a company session, remove the device externally, wait for watch(), then check session was pruned.
     expect((await ask(gate.url, `/ui/c/${c1.tag}${STATUS}`, { token })).status).toBe(200);

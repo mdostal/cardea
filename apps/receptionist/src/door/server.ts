@@ -359,7 +359,7 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
     const validUpgrade =
       String(request.headers.upgrade ?? '').toLowerCase() === 'websocket' &&
       typeof request.headers['sec-websocket-key'] === 'string' &&
-      request.headers['sec-websocket-key'].trim() !== '' &&
+      /^[+/0-9A-Za-z]{22}==$/.test(request.headers['sec-websocket-key']) &&
       request.headers['sec-websocket-version'] === '13';
     let status = 403;
     if (method !== 'GET') {
