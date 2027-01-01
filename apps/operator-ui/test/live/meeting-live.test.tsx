@@ -3,7 +3,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { push, renderPanel } from '../support/live';
+import type { StreamEvent } from '../../src/api/events';
+import { push, renderPanel, transcript } from '../support/live';
 import { actions, clientOf, meeting, meetingState, meetingsServer, sessionStarted } from '../support/meetings';
 import { fakeServices } from '../support/render';
 
@@ -191,4 +192,38 @@ it('shows the silent room fallback and lets the operator confirm without leaving
   await waitFor(() =>
     expect(actions(server)).toEqual([{ name: 'meetings.here', input: { slug: 'front-desk', id: 'm-1' } }]),
   );
+});
+
+it('says it waits for the guest, marks the opening as not said, and tells when the guest is late (PANT-4933)', async () => {
+  const server = meetingsServer([meeting('m-1', -1, { state: 'in_meeting', platform: 'google_meet' })]);
+  const { services } = panel(server);
+  const opening: StreamEvent = {
+    seq: 0,
+    type: 'reply.spoken',
+    sessionId: 's-1',
+    at: new Date().toISOString(),
+    data: { turn: 0, by: 'model' },
+    untrusted: { text: { text: 'Hello, I take the notes today.', source: 'assistant', truncated: false } },
+  };
+  push(services, [meetingState('m-1', 'in_meeting'), sessionStarted('s-1')]);
+  push(services, [{ ...opening, seq: 10_000 }, meetingState('m-1', 'waiting_for_guest')]);
+  const waiting = () => bar().querySelector('[data-guest]') as HTMLElement | null;
+  expect(waiting()?.dataset.guest).toBe('waiting');
+  expect(waiting()?.textContent).toContain('Waiting for the guest');
+  const line = () => within(transcript()).getByText('Hello, I take the notes today.').closest('li') as HTMLElement;
+  await waitFor(() => expect(line().hasAttribute('data-prepared')).toBe(true));
+  expect(line().textContent).toContain('prepared, not said yet');
+
+  // Another state on top keeps the wait; the owner was told that the guest is late.
+  push(services, [meetingState('m-1', 'in_room'), meetingState('m-1', 'waiting_for_guest', { reason: 'no_show' })]);
+  expect(waiting()?.dataset.guest).toBe('late');
+
+  // The guest came: the banner goes and the opening is a line like any other.
+  push(services, [meetingState('m-1', 'guest_arrived')]);
+  expect(waiting()).toBeNull();
+  await waitFor(() => expect(line().hasAttribute('data-prepared')).toBe(false));
+  expect(line().textContent).not.toContain('prepared');
+
+  push(services, [meetingState('m-1', 'left', { reason: 'no_show' })]);
+  expect(bar().textContent).toContain('the guest did not come');
 });
