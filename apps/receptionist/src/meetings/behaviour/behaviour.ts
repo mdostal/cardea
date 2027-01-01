@@ -36,6 +36,7 @@ import {
 } from './addressed.js';
 import { type CaptionRow, createCaptionWatch } from './caption-watch.js';
 import {
+  bareName,
   type CommandSource,
   decideCommand,
   isOperator,
@@ -89,7 +90,7 @@ import {
   withoutCalling,
 } from './lines.js';
 import { callsSomebodyElse, nameSetRight } from './not-mine.js';
-import { captionOf, commandIn, QUIET_AFTER_MS, type SaidCommand } from './quiet-phrase.js';
+import { captionOf, commandIn, liveOrderIn, orderLeadIn, QUIET_AFTER_MS, type SaidCommand } from './quiet-phrase.js';
 import { createRemarkWatch, REMARK_NOTICE, REMARKS_MAX, remarkOf } from './remark.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
 import { holds, plain } from './text.js';
@@ -156,6 +157,21 @@ const TALK_MAX_CHARS = 200_000;
 const NAMED_MAX = 20;
 /** The same words of the same person so soon after each other are one order that came by two paths. */
 const SAME_ORDER_MS = 8_000;
+/** How long an unfinished lead-in ("Desk,", "Ember, can you please") waits for the rest of the order. */
+const LEAD_IN_MS = 6_000;
+/** How long a live-caption order is remembered so the finalized caption does not double-fire it. */
+const LIVE_ORDER_MS = 60_000;
+
+/** The suffix of `text` after skipping `skip` plain words. */
+function sliceAfterWords(text: string, skip: number): string {
+  if (skip <= 0) return text;
+  let seen = 0;
+  for (const match of text.matchAll(/[\p{L}\p{N}]+(?:['’‘`][\p{L}\p{N}]+)*/gu)) {
+    seen += 1;
+    if (seen === skip) return text.slice((match.index ?? 0) + match[0].length).replace(/^[\s.,;:!?]+/, '');
+  }
+  return '';
+}
 /** The most sentences of the recap before that. */
 const RECAP_SENTENCES = 3;
 const BACK_NOTICE =
@@ -241,6 +257,8 @@ export interface MeetingBehaviourDeps {
   operator?: Pick<OperatorVoice, 'roster' | 'who'> & Partial<Pick<OperatorVoice, 'present' | 'stay'>>;
   /** A command given in the room was carried out. */
   told?(told: ToldInRoom): void;
+  /** A voice with the operator's name asked it to speak again and was refused because it could not be sure. */
+  onLiftRefused?(): void;
   /** Somebody who may not tell it to be quiet was told whom to ask, before a restart too: once in a meeting. */
   sentOn?: boolean;
   onSentOn?(): void;
@@ -485,9 +503,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   };
   /** Told to be quiet (PANT-4524): beside the stance, which holds again afterwards. */
   let hush: Quiet | undefined = deps.interview === true ? undefined : deps.quiet;
+  /** Quiet inherited from before a restart: only a confirmed operator may lift it. */
+  let quietFromRestart = deps.interview !== true && deps.quiet !== undefined;
   const quiet = (): Quiet | undefined => {
     if (hush?.kind === 'now' && clock.now() >= hush.until) {
       hush = undefined;
+      quietSince = undefined;
+      quietFromRestart = false;
       wentQuiet = true;
     }
     return hush;
@@ -507,6 +529,18 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let freerOrders = 0;
   /** The operator's tile when it was made quiet: a guest who takes that name afterwards does not lift it. */
   let quietSince: number | undefined;
+  /** An unfinished named lead-in ("Desk,", "Ember, can you please") waiting briefly for the rest of the order. */
+  let pendingLead: { at: number; speaker?: string; text: string; key: string } | undefined;
+  /** Live caption rows tracked for early complete named quieting orders, and orders already acted on from them. */
+  let liveRows: { speaker?: string; words: string[]; actedWords: number }[] = [];
+  const liveOrders: {
+    at: number;
+    speaker: string;
+    order: string;
+    undone(): boolean;
+    reply: Promise<string | undefined> | string | undefined;
+    taken: boolean;
+  }[] = [];
   /** Since when the operator is not there any more, as far as anybody can say. */
   let goneSince: number | undefined;
   let sentOn = deps.sentOn === true;
@@ -568,12 +602,24 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** Quieted, the operator may still ask it something by its name. */
   const operatorAsks = (text: string, label: string | undefined): boolean =>
     isNamed(text) && isOperator(roleOf(nameOnTile(label) ?? nameNear(text)));
-  /** What it is, and whether it records: said truthfully to whoever asks it that, also while it is quiet (D51). */
-  const truth = (heard: string): string | undefined => {
+  /** "Are you a person?", which it answers to anybody; "is that a person?" may be about somebody in a picture. */
+  const asksIt = (text: string, label?: string): boolean =>
+    (asksWhatItIs(text, names.receptionistName, false) ||
+      (/\bare (?:you|u)\b/.test(plain(text)) && asksIfPerson(text, names.receptionistName))) &&
+    !callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label));
+  /** What it is, and whether it records: said truthfully to whoever asks it that, in every state (D51). */
+  const truth = (heard: string, label?: string): string | undefined => {
     const text = nameRight(heard);
-    if (asksWhatItIs(text, names.receptionistName, onlyOneThere())) return meetingNotPersonLine(names.receptionistName);
-    const asksIt = isNamed(text) || isAboutIt(text) || onlyOneThere();
-    if (!asksIt || !asksAboutRecording(text) || !isDirectQuestion(text)) return undefined;
+    if (asksIt(text, label) || (onlyOneThere() && asksWhatItIs(text, names.receptionistName, true)))
+      return meetingNotPersonLine(names.receptionistName);
+    if (!asksAboutRecording(text) || !isDirectQuestion(text)) return undefined;
+    if (callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label))) return undefined;
+    const asks =
+      isNamed(text) ||
+      isAboutIt(text) ||
+      onlyOneThere() ||
+      /\b(?:are (?:you|u)|is (?:this|it|the (?:meeting|call|session|conversation)))\b/.test(plain(text));
+    if (!asks) return undefined;
     return meetingRecordingAnswer(keptNow(), names.answersFor);
   };
   /**
@@ -587,15 +633,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     goneSince !== undefined &&
     clock.now() >= goneSince + OPERATOR_GONE_MS;
   /** Quieted, the only words of anybody else that get an answer, a fixed one. */
-  const fixedAnswer = (text: string): boolean =>
-    truth(text) !== undefined ||
+  const fixedAnswer = (text: string, label?: string): boolean =>
+    truth(text, label) !== undefined ||
     detectStopRequest(text) ||
     asksToLeave(nameRight(text), { receptionistName: names.receptionistName, group: true });
   const answerRight = (text: string, label?: string): (() => boolean) => {
     const from = hushes;
     const isCommand = commands.has(commandKey(text, label));
     // Asked again when it is said: the name may have come after the words.
-    const fixed = (): boolean => isCommand || fixedAnswer(text) || operatorAsks(text, label);
+    const fixed = (): boolean => isCommand || fixedAnswer(text, label) || operatorAsks(text, label);
     const asked = isNamed(text) || asksIfPerson(nameRight(text), names.receptionistName) || detectStopRequest(text);
     return () => !listens() || (!silent() && (quieted() || isCommand ? fixed() : from === hushes || asked));
   };
@@ -788,6 +834,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     said: SaidCommand & { stopsHosting?: true },
     role: VoiceRole,
     before: { listened: boolean },
+    namedSpeaker = false,
   ): string | undefined => {
     const was = quiet();
     const does = decideCommand(role, said.command, was?.by);
@@ -796,6 +843,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     // Nothing has to be said where it was not called and only listens anyway: it just stops.
     const speaks = !silent() && (said.named || !before.listened);
     if (does === undefined) {
+      if (said.command === 'speak_again' && (role === 'likely' || (role === 'unsure' && namedSpeaker)))
+        deps.onLiftRefused?.();
       // Not theirs to say: nothing of it lasts, and once they hear whose it is.
       if (!speaks || was !== undefined || sentOn || said.command === 'speak_again') return undefined;
       sentOn = true;
@@ -803,17 +852,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return meetingNotYoursLine(names.answersFor);
     }
     if (does === 'speak_again') {
-      // A guest with their name gets no word about it either.
-      if (!mayLift(role)) return undefined;
+      // A guest with their name gets no word about it either; tell the operator on the page why it stayed quiet.
+      if (!mayLift(role)) {
+        if (role === 'likely') deps.onLiftRefused?.();
+        return undefined;
+      }
       freerOrders += 1;
       wentQuiet = true;
       waits.clear();
       hush = undefined;
+      quietSince = undefined;
+      quietFromRestart = false;
       toldQuiet = false;
       if (beforeNotes !== undefined) chosen = beforeNotes;
       beforeNotes = undefined;
     } else if (does === 'only_notes') {
       quieterOrders += 1;
+      if (isOperator(role) && quietSince === undefined && !quietFromRestart) quietSince = deps.operator?.stay?.();
       // Stopped from the room (s19-step-in): notes only for the rest of the meeting. Leaving still works.
       if (said.stopsHosting) {
         covering = false;
@@ -825,6 +880,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       onlyNotes();
     } else {
       quieterOrders += 1;
+      if (isOperator(role) && quietSince === undefined && !quietFromRestart) quietSince = deps.operator?.stay?.();
       const until = clock.now() + (isOperator(role) ? (said.forMs ?? QUIET_NOW_MS) : QUIET_NOW_MS);
       const next: Quiet = does === 'quiet_rest' ? { kind: 'rest', by: 'voice' } : { kind: 'now', until, by: 'voice' };
       // "Give us a minute" never shortens a quiet that lasts longer.
@@ -838,6 +894,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return MEETING_QUIET_LINE;
   };
 
+  const sameSpeaker = (a: string | undefined, b: string | undefined): boolean =>
+    a === undefined || b === undefined ? a === b : bareName(a) === bareName(b);
+
   /** `arrives`: these words were just heard; otherwise they are the turn that is answered now. */
   const takeCommand = (heard: string, label: string | undefined, arrives: boolean): boolean => {
     const text = heard.trim();
@@ -847,27 +906,77 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     // The same words by another path, not answered yet.
     if (known !== undefined && (!arrives || (clock.now() < known.at + SAME_ORDER_MS && !known.undone()))) return true;
     if (arrives) hearWords(text);
-    const said: (SaidCommand & { stopsHosting?: true }) | undefined =
+    // Already acted on while the caption was still growing: transfer its reply once without double-firing.
+    const speakerBare = bareName(nameOnTile(label) ?? '');
+    const liveMatch =
+      speakerBare === ''
+        ? undefined
+        : liveOrders.find(
+            (one) =>
+              clock.now() < one.at + LIVE_ORDER_MS &&
+              !one.undone() &&
+              one.speaker === speakerBare &&
+              holds(plain(nameRight(text)), one.order),
+          );
+    if (liveMatch !== undefined) {
+      if (!liveMatch.taken) {
+        liveMatch.taken = true;
+        commands.set(key, { at: clock.now(), undone: liveMatch.undone, reply: liveMatch.reply });
+      }
+      return true;
+    }
+    const ctx = {
+      receptionistName: names.receptionistName,
+      justSpoke: clock.now() <= spokeUntil + QUIET_AFTER_MS,
+      people: peopleThere(),
+    };
+    let fromLead: typeof pendingLead;
+    let said: (SaidCommand & { stopsHosting?: true }) | undefined =
       covering && asksToStopHosting(nameRight(text))
         ? { command: 'only_notes', named: true, stopsHosting: true }
-        : commandIn(nameRight(text), {
-            receptionistName: names.receptionistName,
-            justSpoke: clock.now() <= spokeUntil + QUIET_AFTER_MS,
-            people: peopleThere(),
-          });
-    if (said === undefined) return false;
+        : commandIn(nameRight(text), ctx);
+    if (
+      (said === undefined || !said.named) &&
+      pendingLead !== undefined &&
+      pendingLead.key !== key &&
+      clock.now() <= pendingLead.at + LEAD_IN_MS &&
+      sameSpeaker(pendingLead.speaker, nameOnTile(label))
+    ) {
+      const combined = commandIn(nameRight(`${pendingLead.text} ${text}`), ctx);
+      if (combined !== undefined) {
+        said = combined;
+        fromLead = pendingLead;
+      }
+    }
+    if (said === undefined) {
+      if (pendingLead?.key !== key) {
+        const lead = orderLeadIn(nameRight(text), { receptionistName: names.receptionistName, people: peopleThere() });
+        pendingLead = lead === undefined ? undefined : { at: clock.now(), speaker: nameOnTile(label), text: lead, key };
+      }
+      return false;
+    }
     const before = { listened: listens() };
     const free = !quieted() && beforeNotes === undefined && !toldQuiet;
     // Said to an assistant that is not quiet, "you can speak again" is a turn like any other.
-    if (said.command === 'speak_again' && free) return false;
-    if (free) quietSince = deps.operator?.stay?.();
+    if (said.command === 'speak_again' && free) {
+      if (fromLead !== undefined) pendingLead = undefined;
+      return false;
+    }
+    pendingLead = undefined;
     const name = nameOf(text, label);
     const lifts = said.command === 'speak_again';
     const [quieter, freer] = [quieterOrders, freerOrders];
     // The opposite was said since: the same words now are a new order.
     const undone = () => (lifts ? quieter !== quieterOrders : freer !== freerOrders);
+    // If the lead-in turn has not been answered yet, mark it as part of this command so the model does not reply to it.
+    if (fromLead !== undefined && !commands.has(fromLead.key))
+      commands.set(fromLead.key, { at: clock.now(), undone, reply: undefined });
     if (!(name instanceof Promise)) {
-      commands.set(key, { at: clock.now(), undone, reply: carryOut(said, roleOf(name), before) });
+      commands.set(key, {
+        at: clock.now(),
+        undone,
+        reply: carryOut(said, roleOf(name), before, name !== undefined),
+      });
       return true;
     }
     // It stops at once, and says nothing before it is known whose words these were.
@@ -880,14 +989,15 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const waited = waits.delete(wait);
       // Somebody said otherwise since then, in the room or on the page: that holds.
       const late = freer !== freerOrders || undone();
-      const answer = late ? undefined : carryOut(said, roleOf(found), before);
+      const answer = late ? undefined : carryOut(said, roleOf(found), before, found !== undefined);
       if (waited && !quieted()) wentQuiet = true;
       return answer;
     });
     commands.set(key, { at: clock.now(), undone, reply });
     return true;
   };
-  const hearCommand = (heard: string, label?: string): boolean => takeCommand(heard, label, true);
+  const hearCommand = (heard: string, label?: string): boolean =>
+    takeCommand(heard, label, true) || (!interview && !goesAway() && !silent() && truth(heard, label) !== undefined);
 
   const again = (): string => {
     announcedAt = clock.now();
@@ -1037,12 +1147,6 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     const words = plain(text);
     return peopleThere().some((one) => holds(words, plain(one)) || holds(words, plain(one).split(' ')[0] ?? ''));
   };
-
-  /** "Are you a person?", which it answers to anybody; "is that a person?" may be about somebody in a picture. */
-  const asksIt = (text: string, label?: string): boolean =>
-    (asksWhatItIs(text, names.receptionistName, false) ||
-      (/\bare (?:you|u)\b/.test(plain(text)) && asksIfPerson(text, names.receptionistName))) &&
-    !callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label));
 
   /**
    * Is this meant for it (PANT-4527)? Decided on the words, before anything is said. A turn that calls somebody else by
@@ -1255,11 +1359,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (!takeCommand(words, label, false) && leftAlone() && isNamed(words)) {
           freerOrders += 1;
           hush = undefined;
+          quietSince = undefined;
+          quietFromRestart = false;
           toldQuiet = false;
           wentQuiet = true;
           deps.told?.({ command: 'speak_again', role: 'other', operatorLeft: true });
           // One that speaks by itself is linked again in a moment, and has not heard this.
-          linksAgain = inner.realtime !== undefined && truth(words) === undefined;
+          linksAgain = inner.realtime !== undefined && truth(words, label) === undefined;
         }
         right = answerRight(words, label);
         stands = right;
@@ -1355,7 +1461,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // Quieted, it says what it is when that is asked, and answers the operator who calls it by name. Nobody else.
       if (quieted() && isNamed(text)) await nameOf(raw, from);
       if (quieted() && !operatorAsks(raw, from)) {
-        yield* fixedReply(turn, truth(text));
+        yield* fixedReply(turn, truth(raw, from));
         return;
       }
       if (linksAgain) {
@@ -1426,16 +1532,20 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       unclear = 0;
       otherScript = undefined;
-      // Only listening, it answers its name and nothing after that; and always what it is, when that is asked.
-      const what = listens() ? truth(text) : undefined;
-      if (what !== undefined || (listens() && !namesReceptionist(text, names.receptionistName))) {
+      // What it is, and whether it records: answered truthfully in every state (D51).
+      const what = truth(raw, from);
+      if (what !== undefined) {
         yield* fixedReply(turn, what);
+        return;
+      }
+      // Only listening, it answers its name and nothing after that.
+      if (listens() && !namesReceptionist(text, names.receptionistName)) {
+        yield* fixedReply(turn, undefined);
         return;
       }
       const forIt = takesTurn(text, from);
       if (!forIt) {
-        // What it is, it says to anybody who asks that, also in a group (PANT-4527).
-        yield* fixedReply(turn, asksIt(text, from) ? meetingNotPersonLine(names.receptionistName) : undefined);
+        yield* fixedReply(turn, undefined);
         return;
       }
       // Asked to record, or whether it records: the setting answers, truthfully (D51), not the model.
@@ -1698,12 +1808,62 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         toldQuiet = false;
       } else quieterOrders += 1;
       hush = next;
+      quietSince = undefined;
+      quietFromRestart = false;
       if (quiet() !== undefined) hushNow();
     },
     captions(next) {
       showsNames = true;
       written.look(next);
       for (const look of [...waiting]) look();
+      if (interview || goesAway() || silent()) return;
+      const before = [...liveRows];
+      liveRows = next.map(({ speaker, text }) => {
+        const words = plain(text).split(' ').filter(Boolean);
+        const from = before.findIndex(
+          (row) =>
+            row.speaker === speaker &&
+            (row.words.join(' ') === words.join(' ') ||
+              (row.words.length >= 2 && row.words.slice(0, 2).join(' ') === words.slice(0, 2).join(' '))),
+        );
+        const [prev] = from < 0 ? [] : before.splice(from, 1);
+        return { ...(speaker === undefined ? {} : { speaker }), words, actedWords: prev?.actedWords ?? 0 };
+      });
+      for (let i = 0; i < next.length; i += 1) {
+        const row = next[i];
+        const state = liveRows[i];
+        if (!row || !state) continue;
+        if (!row.speaker || /^you(?:\s*\(.*\))?$/i.test(row.speaker)) continue;
+        const suffix = sliceAfterWords(row.text, state.actedWords);
+        if (suffix === '') continue;
+        const found = liveOrderIn(nameRight(suffix), {
+          receptionistName: names.receptionistName,
+          people: peopleThere(),
+        });
+        if (found === undefined) continue;
+        state.actedWords += found.endWordCount;
+        // Skip if STT already heard this exact order recently.
+        const alreadySpoken = [...spoken.entries()].some(
+          ([heardText, info]) =>
+            clock.now() - info.at < SAME_ORDER_MS && captionOf([row], heardText, names.receptionistName) !== undefined,
+        );
+        if (alreadySpoken) continue;
+        const key = commandKey(found.order, row.speaker);
+        if (takeCommand(found.order, row.speaker, true)) {
+          const entry = commands.get(key);
+          if (entry !== undefined) {
+            liveOrders.push({
+              at: clock.now(),
+              speaker: bareName(row.speaker),
+              order: plain(nameRight(found.order)),
+              undone: entry.undone,
+              reply: entry.reply,
+              taken: false,
+            });
+            if (liveOrders.length > NAMED_MAX) liveOrders.shift();
+          }
+        }
+      }
     },
     talk: () => talked.map(({ seen: _, linked: __, ...line }) => line),
     missed: () =>
@@ -1812,7 +1972,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         text !== undefined &&
         (meant(text, speaker) ||
           detectStopRequest(text) ||
-          asksIt(text, speaker) ||
+          truth(text, speaker) !== undefined ||
           asksToLeave(text, { receptionistName: names.receptionistName, group: true }) ||
           asksToEnd(text, { receptionistName: names.receptionistName, group: true }))
       );

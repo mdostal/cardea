@@ -69,8 +69,9 @@ export type MeetingDuplex = (input: {
   /**
    * A line the captions brought: `answer` when the model gets the words and answers them; `stop` when somebody asked it
    * to be quiet who may not, which only cuts its line; otherwise nothing is left to do for the model.
+   * `audioSent`: whether the speaker's sound actually reached the model for this line (false when it was blocked).
    */
-  words(line: MeetingUtterance): 'answer' | 'stop' | 'none';
+  words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none';
   /** What was said since the model was last given words, for it to know. */
   missed(): readonly string[];
   /** It only listens now (PANT-4301): not a sound of the model is played. */
@@ -257,14 +258,15 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
    * A caption while the model is linked (PANT-4527). Once: the model answers it, or it is a turn here, which is kept
    * and gets a fixed answer at most.
    */
-  function words(line: MeetingUtterance): 'answer' | 'stop' | 'none' {
+  function words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none' {
     const text = line.text.trim();
     if (text === '' || stopper.signal.aborted) return 'none';
-    const hears = mayAnswer();
+    const holding = deps.held?.() === true;
+    const hears = !holding && mayAnswer();
     const command = deps.hearCommand?.(text, line.speaker) === true;
-    if (!command && !hears && mayAnswer(text, line.speaker)) return 'answer';
-    // The model hears the sound itself, and what it hears is written down there.
-    if (hears && !(command && deps.onlyListens?.() === true)) return command ? 'stop' : 'none';
+    if (!holding && !command && !hears && mayAnswer(text, line.speaker)) return 'answer';
+    // The model hears the sound itself (and writes it down), unless no sound was sent for this line.
+    if (!command && (audioSent === true || (hears && audioSent !== false))) return 'none';
     deps.onSpeech?.(current.sessionId, 'caller');
     deps.heard?.();
     take(text, line);

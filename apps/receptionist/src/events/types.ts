@@ -1007,6 +1007,7 @@ export const MeetingPeopleEventSchema = z.strictObject({
           .max(MEETING_PEOPLE_MAX - 1)
           .optional(),
         named: z.boolean(),
+        liftRefused: z.boolean().optional(),
       })
       .optional(),
   }),

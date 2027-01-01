@@ -377,4 +377,105 @@ describe('a tile that is not quite the name of the operator', () => {
     expect(await say(REST, tile)).toEqual(says);
     expect(behaviour.quiet()?.kind).toBe(kind);
   });
+
+  it('recognises the operator when tile and caption differ by suffix or a presentation tile is shown', async () => {
+    const a = await room();
+    a.behaviour.roster([`${OPERATOR} (they/them)`, GUEST], true);
+    expect(await a.say(QUIET, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(a.behaviour.quiet()?.kind).toBe('rest');
+
+    const b = await room();
+    b.behaviour.roster([OPERATOR, GUEST], true);
+    expect(await b.say(QUIET, `${OPERATOR} (Example Studio)`)).toEqual([MEETING_QUIET_LINE]);
+    expect(b.behaviour.quiet()?.kind).toBe('rest');
+
+    const c = await room();
+    c.behaviour.roster([OPERATOR, `${OPERATOR} (Presentation)`, GUEST], true);
+    expect(await c.say(QUIET, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(c.behaviour.quiet()?.kind).toBe('rest');
+    expect(await c.say(SPEAK, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(c.behaviour.quieted()).toBe(false);
+  });
+});
+
+describe('review s48b behaviour fixes', () => {
+  it('combines a short pause after the name or unfinished lead-in into one named order', async () => {
+    // Before the model answers: lead-in turn is suppressed and the order quiets immediately for the rest.
+    const beforeAnswer = await room({ polite: true, operatorExpected: () => true });
+    expect(beforeAnswer.hear('Robin.', OPERATOR)).toBe(false);
+    expect(beforeAnswer.hear('be quiet.', OPERATOR)).toBe(true);
+    expect(beforeAnswer.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(await beforeAnswer.say('Robin.', OPERATOR)).toEqual([]);
+    expect(await beforeAnswer.say('be quiet.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+
+    // After the model answers the lead-in: still combines as a named order ("rest", not a 3-minute pause).
+    const afterAnswer = await room({ polite: true, operatorExpected: () => true });
+    expect(await afterAnswer.say('Robin.', OPERATOR)).toEqual([HELPS]);
+    expect(await afterAnswer.say('be quiet.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(afterAnswer.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+
+    // Unfinished phrase lead-in.
+    const unfinished = await room({ polite: true, operatorExpected: () => true });
+    await unfinished.say('Robin, can you please', OPERATOR);
+    expect(await unfinished.say('be quiet?', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(unfinished.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+
+    // Never combines across two different speakers.
+    const different = await room({ polite: true, operatorExpected: () => true });
+    different.hear('Robin.', OPERATOR);
+    expect(different.hear('be quiet.', GUEST)).toBe(false);
+  });
+
+  it('acts immediately on a complete named order in a growing caption without double-firing later', async () => {
+    const { behaviour, told, captions, say } = await room({ polite: true, operatorExpected: () => true });
+    captions({ speaker: OPERATOR, text: 'Robin, be quiet. Riley, word0' });
+    expect(behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(told).toHaveLength(1);
+    captions({ speaker: OPERATOR, text: 'Robin, be quiet. Riley, word0 word1 word2' });
+    expect(told).toHaveLength(1);
+    // Finalized caption arrives seconds later: replies once and does not fire `told` a second time.
+    expect(await say('Robin, be quiet. Riley, done.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(told).toHaveLength(1);
+  });
+
+  it('lets an operator present throughout lift their own quiet after roster becomes complete, and notifies on refusal', async () => {
+    const refused: number[] = [];
+    const { behaviour, say } = await room({ onLiftRefused: () => void refused.push(1) });
+    behaviour.roster([OPERATOR, GUEST], false);
+    await say(REST, OPERATOR);
+    expect(behaviour.quiet()?.kind).toBe('now');
+    behaviour.roster([OPERATOR, GUEST], true);
+    await say(REST, OPERATOR);
+    expect(behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(await say(SPEAK, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(behaviour.quieted()).toBe(false);
+    expect(refused).toHaveLength(0);
+
+    // Refused lift for a voice with the operator's name notifies the page; a guest does not.
+    behaviour.setQuiet({ kind: 'rest', by: 'page' });
+    expect(await say(SPEAK, GUEST)).toEqual([]);
+    expect(refused).toHaveLength(0);
+    expect(await say(SPEAK, OPERATOR)).toEqual([]);
+    expect(refused).toHaveLength(1);
+  });
+
+  it('answers truth questions about what it is and whether it records in group, polite and quiet states', async () => {
+    const recordingLine = meetingRecordingAnswer({ notes: true, audio: false }, 'Example Studio');
+    const personLine = meetingNotPersonLine('Robin');
+    for (const more of [{}, { polite: true, operatorExpected: () => true }]) {
+      for (const [question, expected] of [
+        ['Is the assistant recording us?', recordingLine],
+        ['Are you recording this?', recordingLine],
+        ['Is this being recorded?', recordingLine],
+        ['Robin, are you recording this?', recordingLine],
+        ['Are you a real person?', personLine],
+        ['Robin, what are you?', personLine],
+      ] as const) {
+        const r = await room(more);
+        expect(await r.say(question, GUEST)).toEqual([expected]);
+        await r.say(QUIET, OPERATOR);
+        expect(await r.say(question, GUEST)).toEqual([expected]);
+      }
+    }
+  });
 });

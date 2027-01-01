@@ -1145,6 +1145,7 @@ interface Tile {
 export function others(): { name: string; recorder: boolean }[] {
   const bots =
     /\b(?:note ?-?taker|recorder|circleback|otter(?:\.ai| ?pilot)|fireflies|fathom|read\.ai|tl;?dv|avoma|granola|meetgeek|sembly|krisp)\b/i;
+  const share = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/i;
   const names = new Map<string, boolean>();
   for (const more of Array.from(document.querySelectorAll('button[aria-label^="More options for "]'))) {
     const name = (more.getAttribute('aria-label') ?? '').slice('More options for '.length).trim().slice(0, 120);
@@ -1155,7 +1156,7 @@ export function others(): { name: string; recorder: boolean }[] {
       tile = tile.parentElement;
     }
     const own = tile?.querySelector('button[aria-label="Backgrounds and effects"], button[aria-label="Reframe"]');
-    if (name && !own) names.set(name, bots.test(name));
+    if (name && !own && !share.test(name)) names.set(name, bots.test(name));
   }
   // A tile of somebody else has no such button until it is pointed at; its name label is always there.
   for (const tile of Array.from(document.querySelectorAll('[data-participant-id]')) as unknown as TileElement[]) {
@@ -1166,7 +1167,7 @@ export function others(): { name: string; recorder: boolean }[] {
     );
     labels.delete('');
     const [name] = labels;
-    if (name && labels.size === 1) names.set(name.slice(0, 120), bots.test(name));
+    if (name && labels.size === 1 && !share.test(name)) names.set(name.slice(0, 120), bots.test(name));
   }
   return Array.from(names, ([name, recorder]) => ({ name, recorder }));
 }
@@ -1215,6 +1216,7 @@ export function snapshot() {
   const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
   // Who is in the meeting by participant id and the one name each tile shows (s20-guest-allow), read as
   // the room picture reads them. A tile with no id or not exactly one name is left out: it is never allowed.
+  const share = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/i;
   const tiles: { id: string; name: string }[] = [];
   let others = 0;
   let ownTile = false;
@@ -1225,7 +1227,6 @@ export function snapshot() {
       ownTile = true;
       continue;
     }
-    others += 1;
     const labels = new Set<string>();
     const named = '[data-participant-name], [data-self-name], span.notranslate';
     for (const label of Array.from(tile.querySelectorAll(named))) {
@@ -1238,6 +1239,7 @@ export function snapshot() {
     }
     const id = (tile.getAttribute('data-participant-id') ?? '').trim().slice(0, 256);
     const name = labels.size === 1 ? [...labels][0] : undefined;
+    if (!(name && share.test(name))) others += 1;
     if (id && name) tiles.push({ id, name });
   }
   return {

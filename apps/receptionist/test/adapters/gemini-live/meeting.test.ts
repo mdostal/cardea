@@ -21,7 +21,7 @@ it('carries 24 to 16 kHz phase across three packets', () => {
 async function meeting(
   addressed = false,
   limits?: ConversationLimits,
-  more: { receptionistName?: string; operatorExpected?: () => boolean; polite?: boolean } = {},
+  more: { receptionistName?: string; operatorExpected?: () => boolean; polite?: boolean; held?: () => boolean } = {},
 ) {
   const rig = await liveRig({ ...(limits ? { limits } : {}), meeting: true, openingLine: 'This is the AI desk.' });
   const media = scriptedTextMedia();
@@ -93,6 +93,7 @@ async function meeting(
     onListens: behaviour.onListens,
     answerRight: behaviour.answerRight,
     heard,
+    ...(more.held === undefined ? {} : { held: more.held }),
   });
   await settle();
   expect(stream).toBeUndefined();
@@ -366,7 +367,12 @@ describe('a runtime that answers by itself, against the table in docs/meetings.m
     expect(await words(room, 'What do you think of the gate?')).toBe(false);
     expect(await words(room, 'Anna, can you close the door?')).toBe(false);
     expect(await words(room, 'Desk, what does the example plan cost?')).toBe(true);
-    expect(await words(room, 'Wait, are you a real person?')).toBe(true);
+    // Truth questions about what it is or whether it records get the fixed truthful answer, never the model.
+    room.media.holdSpeech = false;
+    expect(await words(room, 'Wait, are you a real person?')).toBe(false);
+    expect(room.media.spoken.at(-1)).toContain('not a person');
+    expect(await words(room, 'Desk, are you recording this?')).toBe(false);
+    expect(room.media.spoken.at(-1)).toContain('not recording audio');
     expect(await words(room, 'Please stop recording.')).toBe(true);
     expect(room.play).not.toHaveBeenCalled();
     await room.session.end({ by: 'operator_ended' });
@@ -516,6 +522,80 @@ describe('the words come first, by the captions alone, as the browser brings the
       .received.flatMap((frame) => (frame.realtimeInput as { text?: string } | undefined)?.text ?? []);
     expect(typed.at(-1)).toBe('The price of the gate.');
     expect(heardLines(room)).toContain('She laughed about it.');
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('a short pause after the name combines into one quiet order before the model answers', async () => {
+    const room = await there();
+    await room.says('Desk,', 'A');
+    await room.rig.advance(1_000);
+    await room.says('be quiet.', 'A');
+    expect(room.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(room.rig.fake.latest().closed).toBe(true);
+    expect(room.media.spoken.at(-1)).toBe('Okay.');
+    await room.answers('Yes? How can I help?');
+    expect(room.play).not.toHaveBeenCalled();
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('truth questions about recording get the fixed answer and never go to the model', async () => {
+    const room = await there({});
+    await room.says('Desk, are you recording this?', 'B');
+    expect(got(room, 'recording this')).toBe(false);
+    expect(room.media.spoken.at(-1)).toContain('not recording audio');
+    await room.says('Is the assistant recording us?', 'B');
+    expect(got(room, 'recording us')).toBe(false);
+    expect(room.media.spoken.at(-1)).toContain('not recording audio');
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('captions during takeover are logged and checked for orders without reaching the model', async () => {
+    let held = false;
+    const room = await there({ operatorExpected: () => true, polite: true, held: () => held });
+    await room.says('Line one is said.', 'B');
+    held = true;
+    await room.says('Line two during the takeover.', 'B');
+    await room.says('Desk, be quiet for the rest of the call.', 'A');
+    expect(room.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(room.rig.fake.latest().closed).toBe(true);
+    expect(room.media.spoken.at(-1)).toBe('Okay.');
+    expect(heardLines(room)).toEqual([
+      'Line one is said.',
+      'Line two during the takeover.',
+      'Desk, be quiet for the rest of the call.',
+    ]);
+    expect(got(room, 'during the takeover')).toBe(false);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('when the third person leaves between blocked sound and caption, the caption is still logged', async () => {
+    const room = await meeting();
+    room.behaviour.people(2);
+    room.media.holdSpeech = false;
+    const track = room.stream(vi.fn(), vi.fn());
+    track.push(frame, { name: 'B', voiced: true });
+    await room.rig.advance(100);
+    expect(room.rig.fake.latest().audioFrames()).toBe(0);
+    room.behaviour.people(1);
+    room.caption({ text: 'We take the green one.', speaker: 'B' });
+    await settle();
+    await room.rig.advance(100);
+    expect(heardLines(room)).toEqual(['We take the green one.']);
+    expect(room.behaviour.talk()).toEqual([{ who: 'they', name: 'B', text: 'We take the green one.' }]);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('when a second person joins after the model already heard the line, the caption is not double-logged', async () => {
+    const room = await meeting();
+    room.behaviour.people(1);
+    room.media.holdSpeech = false;
+    room.rig.fake.latest().hear('The gate will be green.');
+    await room.rig.advance(100);
+    room.behaviour.people(2);
+    room.caption({ text: 'The gate will be green.', speaker: 'B' });
+    await settle();
+    await room.rig.advance(100);
+    expect(heardLines(room)).toEqual(['The gate will be green.']);
     await room.session.end({ by: 'operator_ended' });
   });
 });

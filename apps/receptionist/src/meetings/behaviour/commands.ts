@@ -63,6 +63,11 @@ export function decideCommand(
   return BY_VOICE[role].includes(command) ? command : undefined;
 }
 
+/** A screen-share tile ("Avery Example (Presentation)", "Avery Example is presenting"): not a second person. */
+const PRESENTATION = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/iu;
+
+export const isPresentationTile = (tile: string): boolean => PRESENTATION.test(tile);
+
 /** What people put behind their name: "Avery Example (Example Studio)", "Avery Example - Studio", "Avery | Studio". */
 const BEHIND = /\s*(?:[([{][^)\]}]*[)\]}]|\s[-–—|/·]\s.*)\s*$/u;
 
@@ -76,10 +81,10 @@ export function bareName(name: string): string {
   return plain(bare) || plain(name);
 }
 
-/** The names of `tiles` that are one of `names`, whatever stands behind them. */
+/** The names of `tiles` that are one of `names`, whatever stands behind them; screen-share tiles are left out. */
 export function tilesNamed(tiles: readonly string[], names: readonly string[]): string[] {
   const wanted = new Set(names.map(bareName).filter((name) => name !== ''));
-  return tiles.filter((tile) => wanted.has(bareName(tile)));
+  return tiles.filter((tile) => !isPresentationTile(tile) && wanted.has(bareName(tile)));
 }
 
 /**
@@ -115,6 +120,8 @@ export interface OperatorSign {
   n?: number;
   /** Whether any name of the operator is known at all. */
   named: boolean;
+  /** A voice with the operator's name asked it to speak again and was refused because it could not be sure. */
+  liftRefused?: boolean;
 }
 
 export interface OperatorVoice {
@@ -147,6 +154,7 @@ export function createOperatorVoice(deps: {
   /** The tiles the service marks as host. */
   hosts?(): readonly string[];
 }): OperatorVoice {
+  let rawTiles: readonly string[] | undefined;
   let tiles: readonly string[] | undefined;
   /** The tile the operator tapped, for as long as it is there. */
   let mine: string | undefined;
@@ -170,10 +178,15 @@ export function createOperatorVoice(deps: {
     const name = nameOnTile(label);
     if (name === undefined) return 'unsure';
     const found = operator();
-    if (found !== undefined && plain(found.tile) === plain(name)) return found.sign;
+    if (
+      found !== undefined &&
+      (plain(found.tile) === plain(name) ||
+        (bareName(found.tile) === bareName(name) && tilesNamed(tiles ?? [], [name]).length === 1))
+    )
+      return found.sign;
     if (tilesNamed([name], deps.hosts?.() ?? []).length === 1) return 'host';
     // The tapped name on two tiles: one of them is the operator, whatever they had said before.
-    if (mine !== undefined && plain(mine) === plain(name)) return 'unsure';
+    if (mine !== undefined && (plain(mine) === plain(name) || bareName(mine) === bareName(name))) return 'unsure';
     if (deps.staysAway?.() === true) return 'other';
     const names = deps.names().filter((one) => plain(one) !== '');
     // No name to compare with: it could be them, unless they are known by the tap.
@@ -182,23 +195,25 @@ export function createOperatorVoice(deps: {
   };
   return {
     roster(next) {
-      tiles = next;
+      rawTiles = next;
+      const people = next?.filter((tile) => !isPresentationTile(tile));
+      tiles = people;
       const theirs = mine === undefined ? deps.names() : [mine];
       // Two tiles of one name, or somebody not read: who is who shows again with the next whole list.
-      if (next === undefined || tilesNamed(next, theirs).length > 1) {
+      if (people === undefined || tilesNamed(people, theirs).length > 1) {
         gap = true;
         return;
       }
-      const [tile] = tilesNamed(next, theirs);
+      const [tile] = tilesNamed(people, theirs);
       const others = settled.filter((name) => name !== tile);
       // Whose old name is gone after a gap may be the one who has their name now.
       const kept =
-        tile !== undefined && settled.includes(tile) && (!gap || others.every((name) => next.includes(name)));
+        tile !== undefined && settled.includes(tile) && (!gap || others.every((name) => people.includes(name)));
       if (!kept) {
         stays += 1;
         mine = undefined;
       }
-      settled = [...next];
+      settled = [...people];
       gap = false;
     },
     confirm(name) {
@@ -218,7 +233,7 @@ export function createOperatorVoice(deps: {
       const found = operator();
       return {
         sign: found?.sign ?? 'unknown',
-        ...(found === undefined ? {} : { n: (tiles ?? []).indexOf(found.tile) }),
+        ...(found === undefined ? {} : { n: (rawTiles ?? []).indexOf(found.tile) }),
         named: mine !== undefined || deps.names().some((name) => plain(name) !== ''),
       };
     },

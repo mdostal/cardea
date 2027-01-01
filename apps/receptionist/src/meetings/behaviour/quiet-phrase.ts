@@ -19,6 +19,8 @@ const SOFT = '(?:(?:please|just|now|only|also|maybe) )*';
 /** Asks for quiet whatever is said after it: "be quiet, we need to talk". */
 const HUSH =
   '(?:(?:be|stay|keep|remain|go) (?:(?:completely|totally|a bit|very|more|really) )?(?:quiet|silent)|shut up|hush|shush|pipe down|mute yourself|(?:be|stay|go) on mute|go mute)';
+/** "Be quite" is a common recognizer mishearing of "be quiet", only at the end of a request (never "be quite honest"). */
+const QUITE = '(?:be|stay|keep) (?:(?:completely|totally|a bit|very|more|really) )?quite';
 /** Asks for it only when nothing else follows: "stop talking", not "stop talking to the painter". */
 const STILL =
   '(?:quiet|silence|stop (?:talking|speaking|interrupting(?: us| me| people)?|chiming in|butting in|commenting|responding|answering)|no more talking|(?:dont|do not) (?:talk|speak|interrupt(?: us| me)?|say (?:anything|another word|a word|more)|chime in)(?: else)?|say nothing(?: else)?|not another word)';
@@ -29,17 +31,31 @@ const CALLED = `(?:stop|stop it|not now|mute|let (?:me|us|him|her|them) (?:finis
 const NOTES = '(?:(?:just|only) (?:listen|take notes)(?: and (?:listen|take notes))?|listen only|take notes only)';
 const MEETING = '(?:the|this|our) (?:meeting|call|conversation|session)';
 const TIME = `for (?:just )?(?:${COUNT}|the next(?: \\w+)?|half an) (?:more )?(?:moment|minute|second|sec|bit|while|hour)s?`;
-const TAIL = `(?:(?:please|right now|now|from now on|from here on|for now|${TIME}|for (?:the )?(?:rest|remainder) of (?:${MEETING}|the day|the time|it)|(?:for|during|in) ${MEETING}|any ?more|any longer|again|at all|today|will you|would you|thanks|thank you|ok|okay|for (?:us|me)|and (?:just |only )?(?:listen|take notes|keep taking notes)|(?:until|till|while|unless|because) .+)(?: |$))*`;
-const LOOSE = new RegExp(`^${BEFORE}${TOLD}${SOFT}${HUSH}(?! (?:about|on that|as))(?: .*)?$`);
-const STRICT = new RegExp(`^${BEFORE}${TOLD}${SOFT}(?:${HUSH}|${STILL})(?: ${TAIL})?$`);
+const DURATION = `(?:for now|${TIME}|for (?:the )?(?:rest|remainder) of (?:${MEETING}|the day|the time|it)|(?:for|during|in) ${MEETING}|from (?:now|here) on|any ?more|any longer|at all|today)`;
+const TAIL = `(?:(?:please|right now|now|${DURATION}|will you|would you|thanks|thank you|ok|okay|for (?:us|me)|and (?:just |only )?(?:listen|take notes|keep taking notes)|(?:until|till|while|unless|because) .+)(?: |$))*`;
+const LOOSE = new RegExp(
+  `^${BEFORE}${TOLD}${SOFT}${HUSH}(?! (?:about|on that|as|when|if|in a |in meetings|during a |too\\b))(?: .*)?$`,
+);
+const STRICT = new RegExp(`^${BEFORE}${TOLD}${SOFT}(?:${HUSH}|${QUITE}|${STILL})(?: ${TAIL})?$`);
 const WITH_NAME = new RegExp(`^${BEFORE}${TOLD}${SOFT}${CALLED}(?: ${TAIL})?$`);
 const ONLY_NOTES = new RegExp(`^${BEFORE}${TOLD}${NOTES}(?: ${TAIL})?$`);
 /** "Be quiet" and "shut up" ask for the rest of the meeting; "stop talking" for now, unless more is said. */
-const LASTS = new RegExp(`${HUSH}|\\bwould you mind (?:being|staying|keeping)`);
+const LASTS = new RegExp(`${HUSH}|${QUITE}|\\bwould you mind (?:being|staying|keeping)`);
 const FOR_THE_REST = new RegExp(
   `\\b(?:for (?:the )?(?:rest|remainder)|from (?:now|here) on|(?:for|during|in) ${MEETING}|any ?more|any longer|at all|today)\\b`,
 );
 const FOR_NOW = new RegExp(`\\b(?:for now|${TIME})\\b`);
+const ONLY_DURATION = new RegExp(`^${BEFORE}${DURATION}(?: ${FILLER})*$`);
+/** Declarative capability check with a trailing tag question: "Ember, you can go mute, right?". */
+const DECLARATIVE_MODAL = new RegExp(`^${BEFORE}you (?:can|should) `);
+const TAG_QUESTION = /^(?:right|no|isnt it|is that (?:right|true|how it works)|correct|yeah)$/;
+const SOFT_WORD = '(?:please|just|now|only|also|maybe)';
+const LEAD_MODAL =
+  '(?:(?:i|we) (?:really )?(?:want|need|would like|would prefer|have to ask|must ask|am asking|are asking|ask) you(?: to)?|(?:id|wed) (?:like|prefer) you(?: to)?|you (?:must|should|need(?: to)?|have(?: to)?|had better|can)|(?:can|could|would|will) you|would you mind)';
+const LEAD_VERB = '(?:be|stay|keep|remain|go|dont|do not|just|only)';
+const LEAD_PART = new RegExp(
+  `^${BEFORE}(?:${LEAD_MODAL}(?: ${SOFT_WORD})*(?: ${LEAD_VERB})?|(?:${SOFT_WORD} )*${LEAD_VERB})$`,
+);
 const MINUTES: Readonly<Record<string, number>> = {
   five: 5,
   ten: 10,
@@ -101,16 +117,29 @@ export function commandIn(
       : undefined;
   };
   /** The part without the receptionist's name; `named` when the name was in it. */
-  const parts = partsOf(text).map(({ part, goesOn }) => {
+  const parts = partsOf(text).map(({ part, goesOn, question }) => {
     const name = own.find((one) => holds(part, one));
     const near = name ?? misheard(part);
     const words = near === undefined ? part : ` ${part} `.replace(` ${near} `, ' ').trim();
-    return { words, named: near !== undefined, near: name === undefined && near !== undefined, goesOn };
+    return { words, named: near !== undefined, near: name === undefined && near !== undefined, goesOn, question };
   });
   /** What stands right before it says that somebody else said it. */
   const reported = (at: number): boolean => {
     const before = parts[at - 1];
     return before?.goesOn === true && REPORTS.test(before.words) && !OWN_WORDS.test(before.words);
+  };
+  /** "Ember, you can go mute, right?": a question about capability, not an order. */
+  const tagQuestion = (at: number): boolean => {
+    const part = parts[at];
+    const next = parts[at + 1];
+    return (
+      part !== undefined &&
+      next !== undefined &&
+      part.goesOn &&
+      next.question &&
+      DECLARATIVE_MODAL.test(part.words) &&
+      TAG_QUESTION.test(next.words)
+    );
   };
   /** Nothing but its name, with or without a greeting: it is called. */
   const calls = (at: number): boolean => {
@@ -123,70 +152,216 @@ export function commandIn(
     if (part === undefined || part.named || part.words.split(' ').length > 2) return false;
     return !ONLY_FILLER.test(part.words) && !OWN_WORDS.test(part.words);
   };
-  const said = plain(text);
-  const namesAnother = others.some((name) => holds(said, name) || holds(said, name.split(' ')[0] ?? ''));
-  const named = parts.some((part) => part.named);
-  /** `loose`: a part the name is said with may go on with anything: "be quiet, we need to talk". */
-  const asked = (strict: (words: string) => boolean, loose: (words: string) => boolean = strict): boolean =>
-    parts.some(({ words, named: here }, at) => {
-      if (reported(at)) return false;
-      const matches = strict(words) || loose(words);
-      if (here && words !== '') return matches;
-      // "Sam, be quiet! Robin, go on with the list.": the name after it begins something else, said to somebody else.
-      const nextIsNew = callsAnother(at - 1) && parts[at + 2] !== undefined;
-      if (calls(at - 1) || (calls(at + 1) && !nextIsNew)) return matches;
-      if (!strict(words) || callsAnother(at - 1) || callsAnother(at + 1)) return false;
-      // Called somewhere else in the same breath: "Thank you, Robin. That will do. Be quiet now."
-      return parts.some((_, other) => calls(other)) || (justSpoke && !namesAnother);
-    });
-
   /** It is called before this part, with at most "thank you" or the like between them. */
   const calledBefore = (at: number): boolean => {
     let before = at - 1;
     while (parts[before]?.named === false && ONLY_FILLER.test(parts[before]?.words ?? '')) before -= 1;
     return calls(before);
   };
+  const said = plain(text);
+  const namesAnother = others.some((name) => holds(said, name) || holds(said, name.split(' ')[0] ?? ''));
+  const named = parts.some((part) => part.named);
+  /** `loose`: a part the name is said with may go on with anything: "be quiet, we need to talk". */
+  const asked = (
+    strict: (words: string) => boolean,
+    loose: (words: string) => boolean = strict,
+  ): number | undefined => {
+    const index = parts.findIndex(({ words, named: here }, at) => {
+      if (reported(at) || tagQuestion(at)) return false;
+      const matches = strict(words) || loose(words);
+      if (here && words !== '') return matches;
+      // "Sam, be quiet! Robin, go on with the list.": the name after it begins something else, said to somebody else.
+      const nextIsNew = callsAnother(at - 1) && parts[at + 2] !== undefined;
+      if (calledBefore(at) || (calls(at + 1) && !nextIsNew)) return matches;
+      if (!strict(words) || callsAnother(at - 1) || callsAnother(at + 1)) return false;
+      // Called somewhere else in the same breath: "Thank you, Robin. That will do. Be quiet now."
+      return parts.some((_, other) => calls(other)) || (justSpoke && !namesAnother);
+    });
+    return index < 0 ? undefined : index;
+  };
+
   /** One of the parts with its name in it, or right beside its name. */
-  const called = (match: RegExp): boolean =>
-    parts.some(
+  const called = (match: RegExp): number | undefined => {
+    const index = parts.findIndex(
       ({ words, named: here }, at) =>
         words !== '' &&
         !reported(at) &&
+        !tagQuestion(at) &&
         match.test(words) &&
         (here || calledBefore(at) || (calls(at + 1) && !callsAnother(at - 1))),
     );
-  /** How long: as they said, otherwise as such words are meant. */
-  const quiet = (lasts: boolean): SaidCommand => {
-    if (FOR_THE_REST.test(said) || (lasts && !FOR_NOW.test(said))) return { command: 'quiet_rest', named };
-    const [, count = '', unit] = HOW_LONG.exec(said) ?? [];
+    return index < 0 ? undefined : index;
+  };
+  /** Only the part that holds the order, plus any comma-separated pure duration right after it. */
+  const scopeOf = (at: number): string => {
+    const picked = [parts[at]?.words ?? ''];
+    let next = at;
+    while (parts[next]?.goesOn === true && parts[next + 1] !== undefined) {
+      next += 1;
+      const words = parts[next]?.words ?? '';
+      if (ONLY_FILLER.test(words)) continue;
+      if (ONLY_DURATION.test(words)) {
+        picked.push(words);
+        continue;
+      }
+      break;
+    }
+    return picked.join(' ');
+  };
+  /** How long: as they said in that clause, otherwise as such words are meant. */
+  const quiet = (lasts: boolean, scope: string): SaidCommand => {
+    if (FOR_THE_REST.test(scope) || (lasts && !FOR_NOW.test(scope))) return { command: 'quiet_rest', named };
+    const [, count = '', unit] = HOW_LONG.exec(scope) ?? [];
     const minutes = (MINUTES[count] ?? (Number(count) || 1)) * (unit === 'hour' && count !== 'half an' ? 60 : 1);
     return { command: 'quiet_now', named, ...(minutes * 60_000 > QUIET_NOW_MS ? { forMs: minutes * 60_000 } : {}) };
   };
 
-  if (asked((words) => ONLY_NOTES.test(words)))
-    return FOR_NOW.test(said) ? quiet(false) : { command: 'only_notes', named };
-  if (
-    asked(
-      (words) => STRICT.test(words) || MIND.test(words),
-      (words) => LOOSE.test(words),
-    )
-  )
-    return quiet(named && LASTS.test(said));
-  if (called(WITH_NAME)) return quiet(false);
+  const notesAt = asked((words) => ONLY_NOTES.test(words));
+  if (notesAt !== undefined) {
+    const scope = scopeOf(notesAt);
+    return FOR_NOW.test(scope) ? quiet(false, scope) : { command: 'only_notes', named };
+  }
+  const hushAt = asked(
+    (words) => STRICT.test(words) || MIND.test(words),
+    (words) => LOOSE.test(words),
+  );
+  if (hushAt !== undefined) {
+    const scope = scopeOf(hushAt);
+    return quiet(named && LASTS.test(scope), scope);
+  }
+  const calledAt = called(WITH_NAME);
+  if (calledAt !== undefined) return quiet(false, scopeOf(calledAt));
   // Only with its name: "you can speak now" is said to anybody.
-  if (!parts.some(({ near }) => near) && called(AGAIN)) return { command: 'speak_again', named };
+  if (!parts.some(({ near }) => near) && called(AGAIN) !== undefined) return { command: 'speak_again', named };
   return undefined;
 }
 
+/**
+ * The unfinished start of a named order at the end of a turn: only the assistant's name ("Desk,", "Ember."), or the
+ * name followed by an unfinished request ("Ember, can you please", "Ember, be"). When the same speaker finishes the
+ * order in the next breath, the two are read together as one named order.
+ */
+export function orderLeadIn(
+  text: string,
+  { receptionistName, people = [] }: Pick<QuietContext, 'receptionistName' | 'people'>,
+): string | undefined {
+  const own = ownNames(receptionistName);
+  const others = people.map(plain).filter((name) => name !== '' && !own.includes(name));
+  const theirs = new Set(others.flatMap((name) => [name, name.split(' ')[0] ?? '']));
+  const whole = plain(receptionistName);
+  const misheard = (part: string): string | undefined => {
+    const words = part.split(' ');
+    const word = words.find((_, at) => !ONLY_FILLER.test(words.slice(0, at + 1).join(' ')));
+    return word !== undefined &&
+      !theirs.has(word) &&
+      [whole, whole.split(' ')[0] ?? ''].some((name) => nearlyNamed(word, name))
+      ? word
+      : undefined;
+  };
+  const parts = partsOf(text).map(({ part, raw, at }) => {
+    const name = own.find((one) => holds(part, one));
+    const near = name ?? misheard(part);
+    const words = near === undefined ? part : ` ${part} `.replace(` ${near} `, ' ').trim();
+    return { words, named: near !== undefined, raw, at };
+  });
+  let from = -1;
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    if (parts[i]?.named) {
+      from = i;
+      break;
+    }
+  }
+  if (from < 0) return undefined;
+  const tail = parts.slice(from);
+  const ok = tail.every(({ words, named: here }, index) => {
+    if (words === '' || ONLY_FILLER.test(words)) return true;
+    // The unfinished phrasing ("can you please", "be") may appear in the named part or right after it, as the end.
+    return (here || index === tail.length - 1) && LEAD_PART.test(words);
+  });
+  if (!ok) return undefined;
+  const start = tail[0]?.at ?? 0;
+  return text.slice(start, READ_MAX_CHARS).trim() || undefined;
+}
+
+export interface LiveOrder {
+  /** The complete named quieting order found before the rest of the live caption. */
+  order: string;
+  /** How many plain words of `text` the order covers, so a growing row will not fire it again. */
+  endWordCount: number;
+}
+
+/**
+ * A complete named quieting order already finished inside a caption still being written ("Ember, be quiet. Riley, ..."),
+ * where the speaker has moved on to unrelated words without pausing. Never matches `speak_again`.
+ */
+export function liveOrderIn(
+  text: string,
+  ctx: Pick<QuietContext, 'receptionistName' | 'people'>,
+): LiveOrder | undefined {
+  const sliced = text.slice(0, READ_MAX_CHARS);
+  const rawParts = Array.from(sliced.matchAll(/([^.,;:!?\n]+)([.,;:!?\n]*)/g), (match) => ({
+    raw: match[0],
+    part: plain(match[1] ?? ''),
+    goesOn: !/[.!?\n]/.test(match[2] ?? ''),
+    end: (match.index ?? 0) + match[0].length,
+  })).filter(({ part }) => part !== '');
+  const isLiveQuiet = (candidate: string): boolean => {
+    const found = commandIn(candidate, { ...ctx, justSpoke: false });
+    return found !== undefined && found.named && found.command !== 'speak_again';
+  };
+  for (let i = 0; i < rawParts.length - 1; i += 1) {
+    const here = rawParts[i];
+    const next = rawParts[i + 1];
+    if (!here || !next) continue;
+    // Wait while the speaker may still be adding filler or a duration ("for the rest of the call").
+    if (ONLY_FILLER.test(next.part) || ONLY_DURATION.test(next.part)) continue;
+    const rest = rawParts.slice(i + 1);
+    const restWords = rest.reduce((sum, one) => sum + one.part.split(' ').length, 0);
+    // After a comma (no sentence stop), wait until at least two unrelated words follow and not a tag question.
+    if (here.goesOn && (restWords < 2 || TAG_QUESTION.test(next.part))) continue;
+    const prefix = sliced.slice(0, here.end).trim();
+    if (!isLiveQuiet(prefix)) continue;
+    return { order: prefix, endWordCount: plain(prefix).split(' ').filter(Boolean).length };
+  }
+  // Unpunctuated run-on caption ("Ember be quiet Riley we need to talk ..."): only when the whole text already reads as a named quiet order.
+  if (isLiveQuiet(sliced)) {
+    const words = plain(sliced).split(' ').filter(Boolean);
+    for (let k = 2; k <= words.length - 4; k += 1) {
+      const prefix = words.slice(0, k).join(' ');
+      if (isLiveQuiet(prefix)) return { order: prefix, endWordCount: k };
+    }
+  }
+  return undefined;
+}
+
+/** Collapse immediate repeated words ("be be quiet" -> "be quiet"). */
+const collapseRepeats = (words: string): string => words.replace(/\b(\p{L}+)(?: \1)+\b/gu, '$1');
+
 /** What was said, part by part, each plain; `goesOn`: no sentence ends after it. */
-function partsOf(text: string): { part: string; goesOn: boolean }[] {
-  return Array.from(
-    text.slice(0, READ_MAX_CHARS).matchAll(/([^.,;:!?\n]+)([.,;:!?\n]*)/g),
-    ([, words = '', mark = '']) => ({
-      part: plain(words),
-      goesOn: !/[.!?\n]/.test(mark),
-    }),
-  ).filter(({ part }) => part !== '');
+function partsOf(text: string): { part: string; goesOn: boolean; question: boolean; raw: string; at: number }[] {
+  const raw = Array.from(text.slice(0, READ_MAX_CHARS).matchAll(/([^.,;:!?\n]+)([.,;:!?\n]*)/g), (match) => ({
+    part: collapseRepeats(plain(match[1] ?? '')),
+    goesOn: !/[.!?\n]/.test(match[2] ?? ''),
+    question: /\?/.test(match[2] ?? ''),
+    raw: match[0].trim(),
+    at: match.index ?? 0,
+  })).filter(({ part }) => part !== '');
+  const merged: typeof raw = [];
+  for (const item of raw) {
+    const prev = merged.at(-1);
+    // "Ember, Ember, be quiet." or "Ember, please, be, be quiet.": a repeated word across a comma is a stutter.
+    if (
+      prev !== undefined &&
+      prev.goesOn &&
+      !prev.part.includes(' ') &&
+      (item.part === prev.part || item.part.startsWith(`${prev.part} `))
+    ) {
+      merged[merged.length - 1] = item;
+    } else {
+      merged.push(item);
+    }
+  }
+  return merged;
 }
 
 /** How many of `wanted` stand in `words` in their order. */
@@ -218,7 +393,11 @@ export function captionOf(
   const read = (line: string) => {
     const words: string[] = [];
     const names: number[] = [];
-    for (const word of plain(line).split(' ').filter(Boolean))
+    const normalized = collapseRepeats(plain(line)).replace(
+      /\b(be|stay|keep) ((?:(?:completely|totally|a bit|very|more|really) )?)quite\b/g,
+      '$1 $2quiet',
+    );
+    for (const word of normalized.split(' ').filter(Boolean))
       if (isName(word)) names.push(words.length);
       else words.push(word);
     return { words, names };
@@ -235,7 +414,13 @@ export function captionOf(
       lengths.some((length) => {
         const to = from + length;
         if (to > words.length || inOrder(words.slice(from, to), wanted) < enough) return false;
-        if (called.length > 0 && names.some((at) => at >= from && at <= to)) return true;
+        if (
+          called.length > 0 &&
+          names.some(
+            (at) => (at >= from && at <= to) || (at < from && ONLY_FILLER.test(words.slice(at, from).join(' '))),
+          )
+        )
+          return true;
         const ends = to === words.length;
         return called.length === 0 ? ends && (from === 0 || wanted.length >= 3) : ends && wanted.length >= 3 && !lifts;
       }),

@@ -1115,6 +1115,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         });
       }
       if (command === 'only_notes' || behaviour.quiet()?.kind === 'rest') onlyListens();
+      if (command === 'speak_again' && liftRefused) {
+        liftRefused = false;
+        notifyPeople();
+      }
       void write();
       // The operator told it themselves; from anybody else they hear it, once, where it runs the meeting for them.
       if (operatorLeft || isOperator(role) || pauseTold || !ranIt()) return;
@@ -1190,15 +1194,20 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         .catch((error: unknown) => warn(error, 'the operator could not be told that they are waited for'));
     };
     const tapped = new Set<() => void>();
+    const notifyPeople = () => {
+      for (const tell of tapped) tell();
+    };
+    let liftRefused = false;
     /** "This is me" (PANT-4524): that person is the operator here, and the name is kept for the next meeting. */
     const isMe = async (given: string | undefined, by: ChangeBy): Promise<boolean> => {
       const name = operatorVoice.confirm(given);
       if (name === undefined) return false;
+      liftRefused = false;
       operatorNames = await store.transaction(async (tx) => {
         await auditMeeting(tx, store.receptionistId, 'operator_confirmed', id, by);
         return input.keepName(tx, store.receptionistId, name, by);
       });
-      for (const tell of tapped) tell();
+      notifyPeople();
       await operatorSeen();
       return true;
     };
@@ -1219,6 +1228,11 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       ...(again?.sentOn === true ? { sentOn: true } : {}),
       operator: operatorVoice,
       told: toldInRoom,
+      onLiftRefused: () => {
+        if (liftRefused) return;
+        liftRefused = true;
+        notifyPeople();
+      },
       onSentOn: () =>
         void noteRunSentOn(store, id, new Date(clock.now()).toISOString()).catch((error: unknown) =>
           warn(error, 'that somebody was told whom to ask could not be written'),
@@ -1536,7 +1550,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       },
     };
     const run = createMeetingRunner({
-      operatorSign: { now: operatorVoice.sign, onTap: (cb) => void tapped.add(cb) },
+      operatorSign: {
+        now: () => ({ ...operatorVoice.sign(), ...(liftRefused ? { liftRefused: true } : {}) }),
+        onTap: (cb) => void tapped.add(cb),
+      },
       ...(presence ? { presence } : {}),
       // People wait for the operator: the quiet rule does not send it away before it may step in (G7).
       ...(cover === undefined
@@ -1734,6 +1751,10 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           if (from !== orders || unwritten.length > 0) return;
           if (JSON.stringify(quiet) !== JSON.stringify(behaviour.quiet())) {
             behaviour.setQuiet(quiet);
+            if (quiet === undefined && liftRefused) {
+              liftRefused = false;
+              notifyPeople();
+            }
             if (quiet?.kind === 'rest') onlyListens();
           }
           // Chosen here while it runs: from now on it speaks without being called by its name.

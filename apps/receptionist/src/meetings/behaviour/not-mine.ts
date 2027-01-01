@@ -21,19 +21,29 @@ export function soundOf(word: string): string {
     .replace(/ck|c|q/g, 'k')
     .replace(/x/g, 'ks')
     .replace(/z/g, 's')
-    .replace(/(?:ie|ey|ee|ea|y)/g, 'i')
+    .replace(/(?:ie|ye|ey|ee|ea|y)/g, 'i')
     .replace(/ou|oo/g, 'u')
     .replace(/(.)\1+/g, '$1')
     .replace(/(?<=[^aeiou].*[^aeiou])e$/, '');
 }
 
 /**
- * Whether a word is the name with only its vowels heard another way: "Amber" for "Ember". Too loose for a question,
- * where it would answer in somebody's place; enough to fall silent on.
+ * Whether a word is the name with only its vowels heard another way ("Amber" for "Ember"), a possessive/plural
+ * mishearing ("Embers" / "Ember's"), or an exact homophone ("Josey" for "Josie", "Sky" for "Skye"). Too loose for a
+ * question, where it would answer in somebody's place; enough to fall silent on.
  */
 export function nearlyNamed(word: string, name: string): boolean {
-  const [one, two] = [word, name].map((text) => soundOf(text).replace(/[aeiou]+/g, 'a'));
-  return one !== undefined && one === two && (one.match(/[^a]/g)?.length ?? 0) >= 3;
+  const target = soundOf(name);
+  if (target === '') return false;
+  const vowels = target.replace(/[aeiou]+/g, 'a');
+  const raw = plain(word);
+  const candidates = raw.endsWith('s') && raw.length > 3 ? [raw, raw.slice(0, -1)] : [raw];
+  return candidates.some((candidate) => {
+    const sound = soundOf(candidate);
+    if (sound === target && target.length >= 3) return true;
+    const key = sound.replace(/[aeiou]+/g, 'a');
+    return key === vowels && (key.match(/[^a]/g)?.length ?? 0) >= 3;
+  });
 }
 
 /** Words an address starts with, before the name. */

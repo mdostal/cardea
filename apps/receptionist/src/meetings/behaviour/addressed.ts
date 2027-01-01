@@ -71,6 +71,9 @@ const ABOUT_IT = '(?:the|this|that|your|our) (?:ai assistant|assistant|bot|robot
 const IT_IS_ONE = new RegExp(
   `\\bis ${ABOUT_IT}(?: actually| really)? (?:an? )?(?:actual |real |live )?(?:person|human|human being|bot|robot|machine|ai)$`,
 );
+const WHAT_IS_IT = new RegExp(
+  `^(?:(?:so|and|wait|hey|sorry|ok|okay|um|uh|hold on) )*what (?:(?:are|r) (?:you|u)|is ${ABOUT_IT})$`,
+);
 
 /** True when the assistant, the bot or the AI is spoken about: "Is the assistant recording us?" */
 export const isAboutIt = (text: string): boolean => new RegExp(`\\b${ABOUT_IT}\\b`).test(plain(text));
@@ -80,11 +83,16 @@ export const isAboutIt = (text: string): boolean => new RegExp(`\\b${ABOUT_IT}\\
  * AI", or in any words when only one other person is there to ask it.
  */
 export function asksWhatItIs(text: string, receptionistName: string, onlyOneThere: boolean): boolean {
-  if (clauses(text).some((part) => IT_IS_ONE.test(part))) return true;
-  return (
-    asksIfPerson(text, receptionistName) &&
-    (onlyOneThere || namesReceptionist(text, receptionistName) || isAboutIt(text))
-  );
+  const parts = clauses(text);
+  if (parts.some((part) => IT_IS_ONE.test(part))) return true;
+  const addressed = onlyOneThere || namesReceptionist(text, receptionistName) || isAboutIt(text);
+  if (!addressed) return false;
+  if (asksIfPerson(text, receptionistName)) return true;
+  const own = plain(receptionistName);
+  return parts.some((part) => {
+    const bare = own === '' ? part : ` ${part} `.replace(` ${own} `, ' ').trim();
+    return WHAT_IS_IT.test(bare);
+  });
 }
 
 /** The receptionist's last own turn: what it said, and until when an answer to it is expected. */

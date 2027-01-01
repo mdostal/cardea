@@ -16,6 +16,7 @@ import type {
   StreamingStt,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
+import { isPresentationTile } from '../../../meetings/behaviour/commands.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { knockDialog } from './admission.js';
 import { closeOldChrome } from './attach.js';
@@ -109,7 +110,7 @@ const VOICED_READS = 4;
 export const UNSEEN_MS = 15_000;
 
 export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
-  return tiles.filter((tile) => !tile.recorder).map((tile) => tile.name);
+  return tiles.filter((tile) => !tile.recorder && !isPresentationTile(tile.name)).map((tile) => tile.name);
 }
 
 async function humanCount(
@@ -125,9 +126,11 @@ async function humanCount(
   }
   const read: unknown = await page.others().catch(() => undefined);
   const there = Array.isArray(read)
-    ? read.map((one: { name: string; recorder: boolean }) =>
-        machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
-      )
+    ? read
+        .filter((one: { name: string; recorder: boolean }) => !isPresentationTile(one.name))
+        .map((one: { name: string; recorder: boolean }) =>
+          machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
+        )
     : undefined;
   const recorded = (there ?? []).filter(({ recorder }) => recorder).map(({ name }) => name);
   const recorders = recorded.length;

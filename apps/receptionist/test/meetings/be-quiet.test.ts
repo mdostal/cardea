@@ -559,14 +559,18 @@ describe('the operator lifts it', () => {
     await expect.poll(async () => (await status(home, id)).quiet_lifted).toMatchObject({ sign: 'likely' });
   });
 
-  it('what the page set, only the page or a confirmed operator lifts', async () => {
+  it('what the page set, only the page or a confirmed operator lifts, and refusal notifies the page', async () => {
     const home = await inMeeting('meeting');
     const id = await home.meetingId();
+    const signs: (Record<string, unknown> | undefined)[] = [];
+    home.started.at(-1)?.events.bus.subscribePeople({ scopeId: SLUG }, (event) => signs.push(event.data.operator));
     await home.service.call('meetings.stance', { slug: SLUG, id, quiet: 'rest' });
     await home.pass(5_000);
     expect(await home.say(`${NAME}, you can speak again.`, OPERATOR)).toEqual([]);
     expect(await quiet(home)).toBe('rest');
+    await expect.poll(() => signs.at(-1)?.liftRefused).toBe(true);
     await home.api('meetings.here', { slug: SLUG, id, name: OPERATOR });
+    await expect.poll(() => signs.at(-1)?.liftRefused).toBeUndefined();
     expect(await home.say(`${NAME}, you can speak again.`, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
     await expect.poll(() => quiet(home)).toBe(null);
   });

@@ -59,4 +59,10 @@ describe('which of them is you', () => {
     push(services, [people(['Dana Example'])]);
     expect(within(bar()).queryByRole('button', { name: 'This is me' })).toBeNull();
   });
+
+  it('tells the operator when a voice with their name was refused lifting quiet', () => {
+    const { services } = running();
+    push(services, [people(['Dana Example', 'Sam Example'], { sign: 'likely', n: 0, named: true, liftRefused: true })]);
+    expect(within(bar()).getByText(/A voice with your name asked it to speak again/)).toBeTruthy();
+  });
 });

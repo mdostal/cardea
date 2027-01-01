@@ -2,13 +2,14 @@
 // Invented sentences and names.
 import { describe, expect, it } from 'vitest';
 import { UNNAMED_SPEAKER } from '../../src/contracts/meeting.js';
+import { createCaptionWatch } from '../../src/meetings/behaviour/caption-watch.js';
 import {
   createOperatorVoice,
   decideCommand,
   MEETING_COMMANDS,
   type VoiceRole,
 } from '../../src/meetings/behaviour/commands.js';
-import { captionOf, commandIn } from '../../src/meetings/behaviour/quiet-phrase.js';
+import { captionOf, commandIn, liveOrderIn, orderLeadIn } from '../../src/meetings/behaviour/quiet-phrase.js';
 
 const HUSHES = ['quiet_rest', 'quiet_now', 'only_notes'];
 const commandOf = (text: string, justSpoke = false, people: readonly string[] = []) =>
@@ -315,5 +316,172 @@ describe('who spoke', () => {
   it('a name nobody has, or two people have, confirms nobody', () => {
     const operator = voice({ ...room, tiles: ['Sam', 'Sam'], names: [] });
     expect([operator.confirm('Sam'), operator.confirm('Lee')]).toEqual([undefined, undefined]);
+  });
+
+  it('drops presentation tiles before comparing and counting', () => {
+    const operator = voice({
+      ...room,
+      tiles: ['Avery Example', 'Avery Example (Presentation)', 'Riley Example'],
+    });
+    expect(operator.who('Avery Example')).toBe('likely');
+    expect(operator.present()).toBe('there');
+    operator.roster(['Avery Example', 'Avery Example is presenting', 'Riley Example']);
+    expect(operator.who('Avery Example')).toBe('likely');
+    operator.roster(['Avery Example', "Avery Example's presentation", 'Riley Example']);
+    expect(operator.who('Avery Example')).toBe('likely');
+  });
+
+  it('matches tile and caption names by bareName when unique', () => {
+    const withPronouns = voice({
+      ...room,
+      tiles: ['Avery Example (they/them)', 'Riley Example'],
+    });
+    expect(withPronouns.who('Avery Example')).toBe('likely');
+    const withCompanyCaption = voice({
+      ...room,
+      tiles: ['Avery Example', 'Riley Example'],
+    });
+    expect(withCompanyCaption.who('Avery Example (Example Studio)')).toBe('likely');
+    // Ambiguous when two tiles share the bare name: never promotes either to confirmed.
+    const two = voice({
+      ...room,
+      tiles: ['Avery Example (A)', 'Avery Example (B)'],
+    });
+    expect(two.confirm('Avery Example (A)')).toBe('Avery Example (A)');
+    expect(two.who('Avery Example')).toBe('unsure');
+    expect(two.who('Avery Example (B)')).toBe('unsure');
+  });
+});
+
+describe('review s48b phrase, lead-in, live-order, watch and mishearing fixes', () => {
+  it('accepts "be quite" at the end of a request and collapses repeated words', () => {
+    expect(commandIn('Ember, be quite.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Ember be quite please', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(
+      commandIn('Ember, be quite honest with me.', { receptionistName: 'Ember', justSpoke: false }),
+    ).toBeUndefined();
+    expect(commandIn('Ember be be quiet', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Ember, please, be, be quiet.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Ember, Ember, be quiet.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(captionOf([{ speaker: 'Avery Example', text: 'Ember be quite' }], 'Ember, be quiet.', 'Ember')).toBe(
+      'Avery Example',
+    );
+    expect(captionOf([{ speaker: 'Avery Example', text: 'Ember please be quiet' }], 'Ember, be quiet.', 'Ember')).toBe(
+      'Avery Example',
+    );
+  });
+
+  it('reads duration only from the clause that holds the order', () => {
+    for (const text of [
+      "Ember, stop. We don't have time today.",
+      'Ember, give us a minute, we have a lot to do today.',
+      'Ember, stop, we talk about it in the meeting tomorrow.',
+      'Ember, let me finish, we are here for the meeting.',
+      'Ember, not now, I do not want that any more.',
+      'Ember, stop talking. Riley, can we do it from now on by mail?',
+      'Ember, stop. The train takes two hours, so we sit there for two hours.',
+    ]) {
+      expect(commandIn(text, { receptionistName: 'Ember', justSpoke: false })).toEqual({
+        command: 'quiet_now',
+        named: true,
+      });
+    }
+    expect(
+      commandIn('Ember, stop talking, for the rest of the call.', { receptionistName: 'Ember', justSpoke: false }),
+    ).toEqual({ command: 'quiet_rest', named: true });
+    expect(commandIn('Ember, be quiet for five minutes.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_now',
+      named: true,
+      forMs: 5 * 60_000,
+    });
+  });
+
+  it('does not take capability or hypothetical questions as orders', () => {
+    for (const text of [
+      'Ember, will you be quiet when Riley comes?',
+      'Ember, can you stay quiet in a meeting?',
+      'Ember, can you be silent as well?',
+      'Ember, would you be quiet if I asked you?',
+      'Ember, you can go mute, right?',
+      'Ember, you should be quiet when guests talk, is that how it works?',
+    ]) {
+      expect(commandIn(text, { receptionistName: 'Ember', justSpoke: false })).toBeUndefined();
+    }
+  });
+
+  it('detects unfinished named lead-ins and complete live-caption orders', () => {
+    expect(orderLeadIn('Desk,', { receptionistName: 'Desk' })).toBe('Desk,');
+    expect(orderLeadIn('So that is it. Ember,', { receptionistName: 'Ember' })).toBe('Ember,');
+    expect(orderLeadIn('Ember, can you please', { receptionistName: 'Ember' })).toBe('Ember, can you please');
+    expect(orderLeadIn('Ember, be', { receptionistName: 'Ember' })).toBe('Ember, be');
+    expect(orderLeadIn('Ember, what colour is the gate?', { receptionistName: 'Ember' })).toBeUndefined();
+
+    expect(liveOrderIn('Ember, be quiet. Riley, word0', { receptionistName: 'Ember' })).toEqual({
+      order: 'Ember, be quiet.',
+      endWordCount: 3,
+    });
+    expect(liveOrderIn('Ember, be quiet.', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(
+      liveOrderIn('Ember, you can speak again. The gate is green.', { receptionistName: 'Ember' }),
+    ).toBeUndefined();
+    expect(
+      liveOrderIn('Ember, be quiet about the price. Riley, check.', { receptionistName: 'Ember' }),
+    ).toBeUndefined();
+  });
+
+  it('handles repeated words and mid-row edits in CaptionWatch', () => {
+    let now = 0;
+    const watch = createCaptionWatch({ now: () => now });
+    watch.look([]);
+    now = 1_000;
+    watch.look([{ speaker: 'Avery Example', text: 'Ember be quiet' }]);
+    now = 9_000;
+    watch.look([{ speaker: 'Avery Example', text: 'Ember be quiet. Ember be quiet' }]);
+    expect(watch.since(9_500)).toEqual([{ speaker: 'Avery Example', text: 'ember be quiet' }]);
+
+    const edited = createCaptionWatch({ now: () => now });
+    now = 0;
+    edited.look([]);
+    now = 1_000;
+    edited.look([{ speaker: 'Avery Example', text: 'so there the gate is' }]);
+    now = 9_000;
+    edited.look([{ speaker: 'Avery Example', text: 'So their gate is Ember be quiet' }]);
+    expect(edited.since(9_500)).toEqual([{ speaker: 'Avery Example', text: 'ember be quiet' }]);
+  });
+
+  it('handles safe possessive and homophone name mishearings without false positives', () => {
+    expect(commandIn('Embers, be quiet.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn("Ember's be quiet", { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Josey be quiet', { receptionistName: 'Josie', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Sky, be quiet.', { receptionistName: 'Skye', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
+    expect(commandIn('Joseph, be quiet.', { receptionistName: 'Josie', justSpoke: false })).toBeUndefined();
+    expect(commandIn('Hamburg, be quiet', { receptionistName: 'Ember', justSpoke: false })).toBeUndefined();
   });
 });

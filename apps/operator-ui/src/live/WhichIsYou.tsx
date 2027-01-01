@@ -13,6 +13,7 @@ interface Sign {
   sign: 'confirmed' | 'likely' | 'unknown';
   n?: number;
   named: boolean;
+  liftRefused?: boolean;
 }
 
 export interface WhichIsYouProps {
@@ -69,6 +70,12 @@ export function WhichIsYou({ slug, meetingId, events }: WhichIsYouProps) {
           </li>
         ))}
       </ul>
+      {me.liftRefused ? (
+        <StatusLine tone="warn">
+          A voice with your name asked it to speak again, and it stayed quiet because it could not be sure it was you.
+          Tap This is me, or use Speak again above.
+        </StatusLine>
+      ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
     </div>
   );

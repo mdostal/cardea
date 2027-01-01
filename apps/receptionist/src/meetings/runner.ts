@@ -362,7 +362,15 @@ function peoplePublisher(deps: MeetingRunnerDeps, meetingId: string) {
     const now = deps.operatorSign?.now();
     // Somebody the page does not list cannot be pointed at there.
     const listed = now?.n !== undefined && now.n < MEETING_PEOPLE_MAX ? { n: now.n } : {};
-    const me = now === undefined ? undefined : { sign: now.sign, named: now.named, ...listed };
+    const me =
+      now === undefined
+        ? undefined
+        : {
+            sign: now.sign,
+            named: now.named,
+            ...listed,
+            ...(now.liftRefused === true ? { liftRefused: true } : {}),
+          };
     const key = JSON.stringify([shown, complete, recorders, names.length, me]);
     if (key === last) return;
     last = key;
@@ -1186,14 +1194,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const first = live;
         const presence = deps.presence;
         const people = peoplePublisher(deps, meetingId);
+        let lastRoster: { names: readonly string[]; complete: boolean; recorders: number } | undefined;
+        deps.operatorSign?.onTap(() => {
+          if (lastRoster !== undefined) people?.(lastRoster.names, lastRoster.complete, lastRoster.recorders);
+        });
         media.onCaptions?.(behaviour.captions);
         if (media.onRoster)
           media.onRoster((names, complete, recorders) => {
             behaviour.roster(names, complete);
             presence?.roster(names, complete);
-            const tell = () => people?.(names, complete, recorders ?? 0);
-            deps.operatorSign?.onTap(tell);
-            tell();
+            lastRoster = { names, complete, recorders: recorders ?? 0 };
+            people?.(names, complete, recorders ?? 0);
           });
         if (presence) {
           if (!media.onRoster) presence.roster(undefined);
