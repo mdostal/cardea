@@ -1,0 +1,32 @@
+id: s51-door
+epic: cardea-s51-one-cardea
+title: One address and one code for all companies
+status: done
+ticket: PANT-4909
+complexity: high
+methodology: bdd
+depends_on:
+- s51-install-knows-the-door
+description: 'The door: a service of its own with cardea door add, remove, start, stop, address, code, list and devices. It serves the page, signs a device in and passes calls, streams and sockets on.'
+acceptance_criteria:
+- Given one code, then a device has one token for all joined companies, and five wrong codes lock for a minute.
+- Given two installs with the same receptionist name and marked words in each, then on every route, both streams and both sockets no answer holds a word of the other.
+- Given every route of the full listener, then each is on the list of what passes or on the list of what is refused, and the test fails for a new one; given a path with %, //, a backslash, ; or dots as a part, then it is refused.
+- Given a request of each kind, then exactly the checks of the table in the design apply; given headers of a proxy from outside, then they are thrown away.
+- Given a private address, then the page opens from another computer over https; given Funnel on that port, then the door does not start; given the port is taken, then it takes the next free one and says so before.
+- Given a slow reader, then memory at the door stays flat and the install drops as it does today.
+context:
+  notes: new apps/receptionist/src/door/*, http/operator.ts, operator-address/tailscale.ts, control/ui/static.ts, control/ui/pairing.ts, where/service.ts, cli
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.
+proof:
+- apps/receptionist/test/door/door.test.ts
+- apps/receptionist/test/door/mixing.test.ts
+- apps/receptionist/test/door/routes.test.ts
+- apps/receptionist/test/door/command.test.ts
+- apps/receptionist/test/door/slow.test.ts

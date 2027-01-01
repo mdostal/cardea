@@ -18,6 +18,8 @@ import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { DOOR_UNIT, doorUnitCli, doorUnitConfigFolder, doorUnitPort, readDoorUnitFile } from '../door/service.js';
+import { doorFolder } from '../door/store.js';
 import { askService } from '../home/ask-service.js';
 import { LOCAL_ADDRESS, openInstallsList } from '../home/installs-list.js';
 import type { HomePath } from '../home/resolve.js';
@@ -493,7 +495,59 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       }
     }
     notes.push(...byHand(home, files));
-    return withNotes(groupTarget({ home, target: first }, others), notes);
+    const door = await localDoorTarget(base);
+    return withNotes(groupTarget({ home, target: first }, others, door), notes);
+  }
+
+  /**
+   * The shared page (`one-cardea.service`) when it runs this program folder `base` (PANT-4911):
+   * stopped first, before any company, and started last with the new page (and put back last on rollback).
+   */
+  async function localDoorTarget(base: string): Promise<GroupHome | undefined> {
+    const text = await readDoorUnitFile(local);
+    if (text === undefined) return undefined;
+    const unitCli = doorUnitCli(text);
+    const app = `${posix.resolve(base)}/app/`;
+    if (unitCli === undefined || !posix.resolve(unitCli).startsWith(app)) return undefined;
+    const port = doorUnitPort(text);
+    const configFolder = doorUnitConfigFolder(text);
+    const folder = doorFolder(configFolder === undefined ? env : { ...env, XDG_CONFIG_HOME: configFolder });
+    const before = folder === undefined ? undefined : runningService(folder)?.pid;
+    const doorHealthUrl = `http://127.0.0.1:${port}/health`;
+    const fetchImpl = deps.fetchImpl ?? fetch;
+    const doorAnswers = async (): Promise<boolean> => {
+      try {
+        return (await fetchImpl(doorHealthUrl, { signal: AbortSignal.timeout(2000) })).ok;
+      } catch {
+        return false;
+      }
+    };
+    const doorHealthy = async (): Promise<boolean> => {
+      const end = performance.now() + HEALTH_WAIT_SECONDS * 1000;
+      while (performance.now() < end) {
+        const pid = folder === undefined ? undefined : runningService(folder)?.pid;
+        if (before === undefined || pid !== before) {
+          if (await doorAnswers()) return true;
+        }
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+      return false;
+    };
+    const target = shellTarget({
+      shell: local,
+      base,
+      home: base,
+      copies: '-door',
+      ownsCode: false,
+      build: 'true',
+      migrate: 'true',
+      stop: `systemctl --user stop ${DOOR_UNIT}`,
+      start: `systemctl --user start ${DOOR_UNIT}`,
+      runs: `systemctl --user is-active ${DOOR_UNIT} | grep -Eqx 'active|activating|reloading'`,
+      healthy: doorHealthy,
+      answers: doorAnswers,
+    });
+    return { home: DOOR_UNIT, target: { ...target, leftOff: async () => [] } };
   }
 
   /** The steps of one home on this machine's program folder `base`; only the first home's (`ownsCode`) move the folders. */

@@ -6,6 +6,7 @@
 // It is a modal dialog over the app rather than a replacement for it, so a page that was open (a
 // half-typed line, a wizard step) is still there when the install answers again.
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { atDoor } from '../api/place';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import type { Reachability } from './reachability';
@@ -24,12 +25,13 @@ export function OfflineScreen({ host, onRetry, busy = false }: OfflineScreenProp
       <Mark />
       <h1 className="offline-title">Offline</h1>
       <p>
-        This Cardea app belongs to the install at <strong className="mono offline-host">{host}</strong>. It cannot reach
-        that install right now.
+        This Cardea app belongs to the {atDoor() ? 'computer' : 'install'} at{' '}
+        <strong className="mono offline-host">{host}</strong>. It cannot reach
+        {atDoor() ? 'it' : 'that install'} right now.
       </p>
       <p>
-        Calls, messages and approvals are never kept on this device, so there is nothing to show until the install
-        answers.{' '}
+        Calls, messages and approvals are never kept on this device, so there is nothing to show until
+        {atDoor() ? ' it' : ' the install'} answers.{' '}
         {/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host)
           ? 'This address works on this machine only. On a phone, use the private HTTPS address from setup.'
           : 'Reconnect to the private network for this address.'}

@@ -4,8 +4,10 @@
 //
 // PANT-3618: going on to a later place slides the page in from the side it lies on (back slides the other way), and
 // the step just finished gets its check drawn. The first place drawn after opening the page slides nothing.
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Redirect, useRoute } from 'wouter';
+import { own } from '../../api/place';
 import { CheckIcon } from '../../components/icons';
 import { SETUP_PATH } from '../../screens/Settings';
 import { CHAT_PATH, START_STEPS, START_TALK, START_TYPE, TALK_SETUP_PATH } from '../paths';
@@ -31,7 +33,7 @@ export function FirstFive() {
   }, []);
   const place = PLACES.find((one) => one.path === `/start/${page}`);
   useEffect(() => {
-    if (place) localStorage.setItem(LAST_KEY, place.path);
+    if (place) own.set(LAST_KEY, place.path);
   }, [place]);
   const at = place ? PLACES.indexOf(place) : -1;
   const before = useRef(at);
@@ -45,7 +47,7 @@ export function FirstFive() {
   const direction = went && went.to === at ? (went.to > went.from ? 'forward' : 'back') : undefined;
 
   if (!place) {
-    const last = localStorage.getItem(LAST_KEY);
+    const last = own.get(LAST_KEY);
     return <Redirect to={PLACES.find((one) => one.path === last)?.path ?? PLACES[0].path} replace />;
   }
   return (

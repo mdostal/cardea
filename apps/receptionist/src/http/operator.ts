@@ -131,6 +131,8 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     loggerInstance,
     logController: new LogController({ disableRequestLogging: true }),
     exposeHeadRoutes: false,
+    // Otherwise one kept connection or open stream holds up a stop or restart for more than a minute.
+    forceCloseConnections: true,
     frameworkErrors: (_error, _request, reply) => notFound(reply),
   });
 

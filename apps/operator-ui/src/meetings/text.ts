@@ -253,6 +253,8 @@ export function refusal(
       return 'This device is not allowed to do that.';
     case 'rate_limited':
       return 'Too many requests from this device. Wait a moment and try again.';
+    case 'too_large':
+      return error.message || 'The company did not take all of this. It may be too large.';
     case 'network':
       return 'Cardea did not answer. Nothing is known to have changed; look again when it is back.';
     default:

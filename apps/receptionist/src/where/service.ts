@@ -211,7 +211,7 @@ const PRESENT = new Set([...ENABLED, 'disabled', 'static', 'linked', 'linked-run
 
 /** The shell snippet that names the config folder, then the unit file below it. */
 // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
-const CONFIG_FILE = 'f="${XDG_CONFIG_HOME:-$HOME/.config}/$1"';
+export const CONFIG_FILE = 'f="${XDG_CONFIG_HOME:-$HOME/.config}/$1"';
 
 export const NO_USER_MANAGER =
   'has no systemd user manager (systemctl --user does not answer); Cardea runs as a systemd user service or a Podman container started by one';
@@ -231,7 +231,8 @@ export async function serviceProblem(shell: HostShell, kind: ServiceKind): Promi
   return undefined;
 }
 
-async function must(shell: HostShell, argv: readonly string[], what: string, input?: string): Promise<void> {
+/** Runs `argv`, or says what failed. */
+export async function must(shell: HostShell, argv: readonly string[], what: string, input?: string): Promise<void> {
   const result = await shell.run(argv, input === undefined ? {} : { input });
   if (result.code !== 0) {
     const detail = result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400);

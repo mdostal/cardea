@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { StreamingStt } from '../../../src/contracts/meeting.js';
 import { DICTATION_ROUTE } from '../../../src/control/ui/dictation-route.js';
+import { revokeUiSession } from '../../../src/home/token.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, initialised, ORIGIN, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
@@ -133,4 +134,20 @@ it('nobody else starts one, and nothing is heard before the start', async () => 
   await expect(open(app, { ...HEADERS, origin: 'https://outside.invalid' })).rejects.toThrow(/403/);
   const plain = await app.inject({ method: 'GET', url: DICTATION_ROUTE, headers: HEADERS });
   expect(plain.statusCode).toBe(404);
+});
+
+it('closes an open dictation socket promptly when its browser session is revoked', async () => {
+  const home = await initialised();
+  const ears = fakeEars();
+  const app = uiServer(home, { dictation: async () => ears.stt });
+  await app.ready();
+  const { id, token } = await signIn(app, home);
+  const socket = await open(app);
+  socket.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+  await socket.said('listening');
+
+  expect(revokeUiSession(home, id)).toBe(true);
+  await socket.said('refused');
+  expect(await socket.closing).toBe(1008);
+  expect(ears.closed()).toBe(1);
 });

@@ -624,6 +624,9 @@ tickets:
   PANT-4659:
     kind: fix
     why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-3636:
+    kind: epic
+    why: "Epic ticket for one page with every company; its work is in the stories of cardea-s51-one-cardea."
   PANT-4802:
     kind: fix
     why: "A refused answer in a meeting is asked for again and three no longer end it; no repeated question for a number. Proved by packages/conversation/test/loop/reword-refused.test.ts and apps/receptionist/test/meetings/behaviour.turns.test.ts."

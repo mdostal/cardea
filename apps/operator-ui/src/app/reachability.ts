@@ -7,6 +7,9 @@
 // is `GET /health`: the liveness route needs no token and answers the status and the version only.
 // The service worker has no route for it, so the answer always comes from the network.
 
+import { address, atDoor } from '../api/place';
+import type { Session } from '../api/session';
+
 export const PROBE_PATH = '/health';
 /** How often the offline screen tries again by itself. */
 export const RETRY_MS = 15_000;
@@ -25,6 +28,8 @@ export interface ReachabilityOptions {
     navigator: Pick<Navigator, 'onLine'>;
   };
   fetch?: typeof fetch;
+  /** Signed-in session: at the shared address `/ui/c/<tag>/health` carries the bearer token. */
+  session?: Pick<Session, 'token'>;
   retryMs?: number;
 }
 
@@ -48,8 +53,12 @@ export function createReachability(options: ReachabilityOptions = {}): Reachabil
   async function probe(): Promise<void> {
     if (win.navigator.onLine === false) return set(true);
     try {
-      await doFetch(PROBE_PATH, {
+      const token = options.session?.token() ?? null;
+      const door = atDoor();
+      const target = door && options.session !== undefined && token === null ? PROBE_PATH : address(PROBE_PATH);
+      await doFetch(target, {
         method: 'GET',
+        ...(door && token !== null ? { headers: { authorization: `Bearer ${token}` } } : {}),
         cache: 'no-store',
         credentials: 'omit',
         referrerPolicy: 'no-referrer',

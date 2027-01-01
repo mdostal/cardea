@@ -18,6 +18,8 @@ export const DICTATION_ROUTE = '/api/v1/ui/dictation';
 /** The longest the first message may take, and one dictation may last. */
 export const DICTATION_HELLO_MS = 5000;
 export const DICTATION_MAX_MS = 5 * 60_000;
+/** How often the token of an open dictation socket is looked up again, so a revoked device ends promptly. */
+export const DICTATION_RECHECK_MS = 1_000;
 /** One microphone message: at most 100 ms of 24 kHz PCM16, inside the socket's own payload limit. */
 export const DICTATION_FRAME_BYTES = 4800;
 
@@ -36,7 +38,7 @@ export interface DictationRouteDeps {
   /** The receptionist's speech-to-text, as Talk by voice would use it; undefined when it has none. */
   listen(slug: string): Promise<StreamingStt | undefined>;
   /** Test seams. */
-  limits?: { helloMs?: number; maxMs?: number };
+  limits?: { helloMs?: number; maxMs?: number; recheckMs?: number };
 }
 
 const SLUG = /^[a-z0-9-]{1,32}$/;
@@ -53,6 +55,7 @@ function parseHello(data: unknown): { token: string; receptionist: string } | un
 export function registerDictationRoute(app: FastifyInstance, deps: DictationRouteDeps): void {
   const helloMs = deps.limits?.helloMs ?? DICTATION_HELLO_MS;
   const maxMs = deps.limits?.maxMs ?? DICTATION_MAX_MS;
+  const recheckMs = deps.limits?.recheckMs ?? DICTATION_RECHECK_MS;
   /** Browser sessions dictating now. */
   const dictating = new Set<string>();
   const sockets = new Set<WebSocket>();
@@ -81,6 +84,7 @@ export function registerDictationRoute(app: FastifyInstance, deps: DictationRout
     let sessionId: string | undefined;
     let ears: ReturnType<StreamingStt> | undefined;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let recheck: ReturnType<typeof setInterval> | undefined;
     const notify = (notice: DictationNotice) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(notice));
     };
@@ -88,6 +92,10 @@ export function registerDictationRoute(app: FastifyInstance, deps: DictationRout
       if (done) return;
       done = true;
       for (const timer of timers) clearTimeout(timer);
+      if (recheck !== undefined) {
+        clearInterval(recheck);
+        recheck = undefined;
+      }
       ears?.close();
       ears = undefined;
       if (sessionId !== undefined) dictating.delete(sessionId);
@@ -145,6 +153,23 @@ export function registerDictationRoute(app: FastifyInstance, deps: DictationRout
       if (dictating.has(session.id)) return stop({ t: 'busy' }, 1008);
       sessionId = session.id;
       dictating.add(session.id);
+      recheck = setInterval(() => {
+        void deps
+          .readSession(hello.token)
+          .catch(() => undefined)
+          .then((current) => {
+            if (done) return;
+            if (
+              !current ||
+              current.id !== session.id ||
+              !current.scopes.includes('write') ||
+              !current.receptionists.includes(hello.receptionist)
+            ) {
+              stop({ t: 'refused' }, 1008);
+            }
+          });
+      }, recheckMs);
+      recheck.unref();
       for (const timer of timers.splice(0)) clearTimeout(timer);
       timers.push(setTimeout(() => stop({ t: 'ended' }), maxMs));
       const listening = await deps.listen(hello.receptionist);

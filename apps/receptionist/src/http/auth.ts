@@ -38,7 +38,14 @@ export function bearerToken(header: string | string[] | undefined): string | und
 export type BearerCaller =
   | { kind: 'operator'; id?: string }
   | { kind: 'token'; id: string; scopes: readonly OperationScope[]; receptionists: 'all' | readonly string[] }
-  | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
+  | {
+      kind: 'ui';
+      id: string;
+      scopes: readonly string[];
+      receptionists: readonly string[];
+      /** The shared page for several companies opened this session (PANT-4908): its browser may be anywhere. */
+      throughDoor?: boolean;
+    };
 
 const callers = new WeakMap<FastifyRequest, BearerCaller>();
 

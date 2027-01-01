@@ -135,6 +135,47 @@ Home links to the first completed phone call once per receptionist in this brows
 `calls.list` for `include_first_phone` so the link works even when the call is older than the
 recent list. Test talks and meetings do not count. Clearing browser storage resets the notice.
 
+### Several companies at one address (s51, PANT-4907)
+
+The same page is served at two kinds of address. `/ui/` is the page of one install. `/ui/c/<tag>/` is the page of one
+company of several behind one address (12 characters a-z and 0-9 for the tag). Only the path says which company it is
+(D253), and `src/api/place.ts` is the one file that reads it:
+
+- **Every call** goes below the company's path: `address('/api/v1/...')` for calls, the event stream, recordings and
+  pictures, `address('/health')` for the offline question, `socketAddress(...)` for the two sockets.
+- **Every stored name** ends with `@<tag>` through `own`: the receptionist chosen last, the scope, what setting up
+  gathered, put-away cards. So does the lock of the tab that keeps the alerts and the name of the live window
+  (`ownName`). Through `shared` go only the colours, the shortcuts, the tone and the app card, which are the person's.
+- **The sign-in** is one for all companies of the address, kept as `cardea.door.session`.
+- **No service worker** is registered and no notification is offered: the page says "Notifications still come from
+  each company's own app." No page there counts as this computer (D254).
+
+Under `/ui/` and in `vite dev` each of these is what it always was. A call or a stored name written around the helper
+would mix two companies, so `test/build/one-company.test.ts` fails for one, `test/app/one-company.test.tsx` asks every
+method of the clients at both addresses, and `e2e/one-page.e2e.ts` has two companies open in one browser.
+
+### Changing the company there (s51, PANT-4910)
+
+`src/api/door.ts` asks the address itself for its companies and devices; `src/app/companies.tsx` draws from it.
+Without the address's mark, or with one company, none of this is drawn. Not proven live: so far it ran against a
+stand-in of the address (`e2e/fake-door.ts`).
+
+- **The menu.** The company's name opens the chooser, which has the companies of the address on top. A press loads the
+  same part of the page in the other company, in the same window and without a code. The record that was open stays
+  behind, because it belongs to one company. Back returns. The address without a company opens the one used last
+  (`cardea.door.last`), else the first that runs.
+- **Asking first.** With a talk open, a call taken over, or words typed or spoken and not sent, the row asks before it
+  changes (`src/app/holding.ts`). It looks only at whether a box changed, never at what is in it.
+- **A company that is not running** says so in its row and on its page, with the others below it. The page asks again
+  every few seconds and goes on by itself. What was half written stays; otherwise the page is drawn anew. No answer of
+  one company signs the device out of the others: only the address's own `door_signed_out` does.
+- **Signing in and out** is once for all companies. The page there ignores the date kept with the sign-in, because each
+  use makes it last longer.
+- **Devices** is the address's list. Remove ends a device in every company; one that is not running is named and told
+  when it is back. The page says that notifications and links in messages still open a company's own page.
+- **Google** sends nobody back to this address, so an approval that needs it says where it is done instead of offering
+  Approve (`google_consent.not_here`).
+
 ### Whose page it is (PANT-3817)
 
 `src/app/scope.tsx` holds one choice for the whole app: a company, and who of it. **Who** is Everyone, a group
@@ -228,6 +269,8 @@ two it is. The kept cases:
 - `cardea approve <id>`: a change decided at a terminal on purpose (ApproveHere, the Approvals details, Where it
   runs, a setup note that waits for one).
 - `cardea ui pair`: the first device, before any device is signed in to make a code on the Devices page.
+- `door code`, after the name of the program: the one code for all companies of an address, made on the computer itself
+  (Sign in, Devices). It comes with the service for that address (PANT-4909).
 - `cardea mcp`, `claude mcp add`, `command -v cardea`: With your AI; the AI's own program adds the server.
 - `cardea doctor`, `status`, `try`, `start`, `talk`: checks and the service beside the page that does the same.
 - Where it runs: `cardea where answer|pack|unpack|service`, `cardea-server unpack`, `cardea host
@@ -480,6 +523,10 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   and `operator_address.set`. A change needs approval, by a signed-in person or at the terminal. Once an address is set,
   `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
   computer Cardea runs on and is never offered over the API or MCP.
+- **From the shared page of several companies (s51).** `POST /api/v1/door/session` opens a session for a
+  device that signed in at the shared address. It is marked `via: door` in `ui.sessions.list`, never counts as this
+  computer and cannot connect Google, approve machine-level changes or open the Meet panel. See
+  [one-page-for-all-companies.md](one-page-for-all-companies.md).
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
   [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another

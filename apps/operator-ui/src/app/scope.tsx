@@ -2,8 +2,10 @@
 // receptionist. It comes from the address, then from what this browser remembers, then it is everyone. It stands beside
 // `useSelection`, which stays the one receptionist last worked with: Conversations follows the scope, every page not
 // converted yet shows the one worked with. A separate Cardea is never part of a scope: nothing of it can be read here.
+
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
+import { own } from '../api/place';
 import { byOrganisation, type Receptionist, useReceptionists } from './receptionists';
 import { useSelection } from './services';
 
@@ -85,7 +87,7 @@ const KEPT = 'cardea.scope';
 
 function recall(): Remembered {
   try {
-    const value = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Partial<Remembered> | null;
+    const value = JSON.parse(own.get(KEPT) ?? 'null') as Partial<Remembered> | null;
     const who = Object.entries(value?.who ?? {}).filter(([, one]) => typeof one === 'string');
     return { co: typeof value?.co === 'string' ? value.co : null, who: Object.fromEntries(who) };
   } catch {
@@ -185,7 +187,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
       if (old.co === co && (of === null || old.who[co] === to)) return old;
       const next = { co, who: of === null ? old.who : { ...old.who, [co]: to } };
       try {
-        localStorage.setItem(KEPT, JSON.stringify(next));
+        own.set(KEPT, JSON.stringify(next));
       } catch {
         // Without storage a reload begins with everyone.
       }

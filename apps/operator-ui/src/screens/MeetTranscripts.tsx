@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import type { GoogleState } from '../api/person';
+import { atDoor } from '../api/place';
 import { useReceptionists } from '../app/receptionists';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -87,14 +88,18 @@ export function MeetTranscripts({
       ) : null}
       {problem ? <StatusLine tone="bad">{problem}</StatusLine> : null}
       <div className="actions start">
-        <Button variant="secondary" onClick={() => ask({ read: chosen })} disabled={busy || chosen.length === 0}>
-          {read ? 'Give the right again, for the ticked ones' : 'Let Cardea read meeting transcripts'}
-        </Button>
-        {read && !auto ? (
-          <Button variant="secondary" onClick={() => ask('auto')} disabled={busy}>
-            Let Cardea have Google write them by itself
-          </Button>
-        ) : null}
+        {atDoor() ? null : (
+          <>
+            <Button variant="secondary" onClick={() => ask({ read: chosen })} disabled={busy || chosen.length === 0}>
+              {read ? 'Give the right again, for the ticked ones' : 'Let Cardea read meeting transcripts'}
+            </Button>
+            {read && !auto ? (
+              <Button variant="secondary" onClick={() => ask('auto')} disabled={busy}>
+                Let Cardea have Google write them by itself
+              </Button>
+            ) : null}
+          </>
+        )}
         {read || auto ? (
           <Button variant="secondary" onClick={stop} disabled={busy}>
             Stop reading transcripts

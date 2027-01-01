@@ -4316,6 +4316,31 @@ textarea.field {
   border: 0;
 }
 
+.who-ask > * {
+  margin: 0;
+}
+
+.who-ask > .actions {
+  justify-content: start;
+}
+
+/* the companies of one address (s51), in the chooser and on the page of one that is away */
+.company-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-away .company-rows {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.company-away h2 {
+  margin-top: var(--space-6);
+}
+
 .who-note,
 .who-made {
   margin: 0;
@@ -6873,7 +6898,7 @@ dialog.go-to {
 
 /* on a phone the top bar is one line (PANT-3645): the receptionist's name alone, cut short with its full name in the
    menu it opens; the business stays for a screen reader */
-.shell:not(.wide) .who-org {
+.shell:not(.wide) .who-org:not(.who-place) {
   position: absolute;
   width: 1px;
   height: 1px;

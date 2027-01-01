@@ -3,9 +3,11 @@
 // connection comes from a loopback address, the page was opened at a loopback name, nothing says a proxy or
 // a tunnel passed the request on, and on Linux the program at the other end runs as the same account as Cardea
 // (another person on the computer, or a proxy running as a service, gets the code screen).
+// A session the shared page opened (PANT-4908) is never this computer, whatever the headers say.
 // `CARDEA_UI_SIGN_IN=code` asks for a code here too. Same origin is checked by the route before this.
 import { readFile } from 'node:fs/promises';
 import type { FastifyRequest } from 'fastify';
+import { callerOf } from '../../http/auth.js';
 
 /** Set to `code`, every browser needs a one-time code, also on this computer. */
 export const SIGN_IN_ENV = 'CARDEA_UI_SIGN_IN';
@@ -55,6 +57,12 @@ export async function peerOwner(request: FastifyRequest): Promise<PeerOwner> {
   return 'other';
 }
 
+/** True for a session the shared page for several companies opened (PANT-4908). */
+export function cameThroughDoor(request: FastifyRequest): boolean {
+  const caller = callerOf(request);
+  return caller?.kind === 'ui' && caller.throughDoor === true;
+}
+
 /** True when this request may sign in without a code. */
 export async function isThisComputer(
   request: FastifyRequest,
@@ -62,6 +70,7 @@ export async function isThisComputer(
   owner: (request: FastifyRequest) => Promise<PeerOwner> = peerOwner,
 ): Promise<boolean> {
   if (env[SIGN_IN_ENV]?.trim().toLowerCase() === 'code') return false;
+  if (cameThroughDoor(request)) return false;
   if (!LOOPBACK_HOST.test(request.headers.host ?? '')) return false;
   if (!LOOPBACK_PEER.test(request.socket.remoteAddress ?? '')) return false;
   if (Object.keys(request.headers).some((name) => PASSED_ON.test(name))) return false;

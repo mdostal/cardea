@@ -9,6 +9,7 @@ import type { WebSocket } from 'ws';
 import type { TalkLeg } from '../../../src/adapters/voice-runtime/livekit/phone.js';
 import { replyDelay } from '../../../src/control/ui/reply-delay.js';
 import { VOICE_ROUTE } from '../../../src/control/ui/voice-route.js';
+import { revokeUiSession } from '../../../src/home/token.js';
 import { captureLogger } from '../../http/support.js';
 import { exchange, initialised, ORIGIN, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
@@ -183,4 +184,20 @@ it('times only the first sound after each caller turn, including the pause befor
     [1, 9800],
     [2, 200],
   ]);
+});
+
+it('closes an open voice socket promptly when its browser session is revoked', async () => {
+  const home = await initialised();
+  const voice = fakeLeg();
+  const app = uiServer(home, { voice: () => voice.make() });
+  await app.ready();
+  const { id, token } = await signIn(app, home);
+  const socket = await open(app);
+  socket.ws.send(JSON.stringify({ t: 'start', token, receptionist: 'studio' }));
+  await socket.said('session');
+
+  expect(revokeUiSession(home, id)).toBe(true);
+  await socket.said('refused');
+  expect(await socket.closing).toBe(1008);
+  expect(voice.aborted()).toBe(true);
 });
