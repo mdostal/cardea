@@ -2,7 +2,7 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
-## Unreleased
+## 0.1.1 (2027-01-01)
 
 - In a hosted meeting, answering "Are we expecting anyone else?" with a short or clipped negative (such as "Nope, that should be it" or "No, that should be a") now prompts how to help instead of being sent to the model without context, ignores filler words, acknowledges when more guests are coming, and passes a guest's opening pitch straight into the conversation (**not proven live**).
 - Recapping a vendor's own quoted figures or daily schedule hours (such as "10:00 a.m. to 3:00 p.m. every day") no longer triggers a false-positive safety refusal, while ungrounded operator prices and unauthorized buying commitments remain blocked (**not proven live**).
