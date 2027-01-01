@@ -66,7 +66,7 @@ describe('cardea talk --voice', () => {
     const run = runTalkVoice(
       { slug: 'example', config: configFile(dir) },
       {
-        env: { OPENAI_API_KEY: 'sk-test-speech-key' },
+        env: { OPENAI_API_KEY: 'test-key-speech-key' },
         write: (line) => lines.push(line),
         signal: stop.signal,
         llm: scriptedLlm([{ say: 'Thanks. What is the project about?', action: null }]),

@@ -36,6 +36,7 @@ import { fakeServer, SERVER, whereHome } from '../settings/where-harness.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { freePort } from '../support/free-port.js';
 import { conversationFixture } from '../support/scripted-conversation.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { asLine, UNIT_FOLDER } from '../support/service-words.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { type CheckResult, type LiveAcceptanceCheck, writeLedger } from './ledger.js';
@@ -397,7 +398,7 @@ async function fakeMove(): Promise<void> {
     service: { enabled: true, active: true },
   });
   expect(remote.host.everything()).not.toContain(handed);
-  expect(readFileSync(join(remote.home, 'secrets.env'), 'utf8')).not.toContain(handed);
+  expect(readFileSync(join(remote.home, SECRETS_FILE), 'utf8')).not.toContain(handed);
 }
 
 /**

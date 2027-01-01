@@ -275,7 +275,7 @@ describe("Google's consent through the shared page", () => {
     }
     const client = {
       client_id: '1234-example.apps.googleusercontent.com',
-      client_secret: 'GOCSPX-EXAMPLE000000000000',
+      client_secret: 'google-test-secret-EXAMPLE000000000000',
     };
     const view = await google(client);
     expect(view.json()).toMatchObject({ ready: false, register: expect.stringContaining('own page') });

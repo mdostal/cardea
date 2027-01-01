@@ -1,0 +1,44 @@
+# Secret scanning for this repository (gitleaks). `npm run audit:security` runs it over the tracked files.
+#
+# It keeps every one of gitleaks' own default rules and adds two short lists of values that are not secrets:
+# examples published in a standard or in a provider's own client library, which the tests check the code
+# against, and invented stand-ins the tests use where a key or token is needed. Each value is listed by its
+# exact text, so nothing else is ever covered by accident, and each says where it comes from.
+#
+# Add a value here only when it is plainly not a secret and a test needs exactly that text. A stand-in that
+# could be written differently should be written differently instead (no provider's prefix, and the words
+# "test" or "placeholder" in it).
+
+title = "Cardea"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Published examples the tests check the code against"
+regexTarget = "secret"
+regexes = [
+  # The request-signing test vector in OVH's own client library (ovh/python-ovh, tests/test_client.py).
+  '''^9ufkBmLaTQ9nz5yMUlg79taH0GNnzDjk$''',
+  # RFC 8291, appendix A: the example authentication secret of a push subscription.
+  '''^BTBZMqHH6r4Tts7J_aSIgg$''',
+  # RFC 6455, section 1.3: the base64 of "the sample nonce", the example WebSocket key.
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+]
+
+[[allowlists]]
+description = "Invented stand-ins for keys and tokens in tests; no service accepts any of them"
+regexTarget = "secret"
+regexes = [
+  '''^tok_smoke_0123456789$''',
+  '''^door_test_0123456789$''',
+  '''^tok_0123456789abcdef$''',
+  '''^MARKER-calcom-key-8421$''',
+  '''^dg-test-key-1234567890$''',
+  '''^test-voice-key-MARKER-5e1a$''',
+  '''^test-speech-key-MARKER-91c2$''',
+  '''^PlutoniumSentinelBody54321$''',
+  '''^cal-key-PLACEHOLDER-0001$''',
+  '''^caldav-pass-PLACEHOLDER-0003$''',
+  '''^placeholder-calendly-pat-0001$''',
+]

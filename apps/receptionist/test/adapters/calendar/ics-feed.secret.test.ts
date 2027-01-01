@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { expect, it } from 'vitest';
 import { createIcsFeedReader } from '../../../src/adapters/calendar/ics-feed/index.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { CALENDAR_WIZARD, calendarRig, feedReplies, SLUG } from '../../wizard/calendar-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
 
@@ -20,7 +21,7 @@ it('the feed address is a secret', async () => {
     // The marker is in the secret store, and in no other file, output, setting or audit row.
     expect(secretsEnv(setup.home)).toContain(marker);
     expect(files(setup.home).filter((rel) => readFileSync(join(setup.home, rel)).includes(marker))).toEqual([
-      'secrets.env',
+      SECRETS_FILE,
     ]);
     const said = [run.out, run.err, ...run.prompter.shown, ...run.questions].join('\n');
     expect(said).not.toContain(marker);

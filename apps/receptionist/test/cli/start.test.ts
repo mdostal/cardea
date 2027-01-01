@@ -9,6 +9,7 @@ import { NO_CHANNEL_LINE } from '../../src/cli/output.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea, startedServices } from './helpers.js';
 
@@ -63,7 +64,7 @@ describe('cardea start', () => {
   it('start never prints the operator token', async () => {
     const home = await initialised();
     const run = await cardea({ CARDEA_HOME: home }, 'start');
-    const token = readFileSync(join(home, 'secrets.env'), 'utf8').match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
+    const token = readFileSync(join(home, SECRETS_FILE), 'utf8').match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
     expect(token).toBeDefined();
     expect(run.out + run.err).not.toContain(token);
   });
@@ -115,7 +116,7 @@ describe('cardea status', () => {
 
     // The running service answers the same thing on GET /api/v1/status.
     await cardea({ CARDEA_HOME: home }, 'start');
-    const token = readFileSync(join(home, 'secrets.env'), 'utf8').match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
+    const token = readFileSync(join(home, SECRETS_FILE), 'utf8').match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
     const response = await fetch(`${startedServices()[0]?.operatorUrl}/api/v1/status`, {
       headers: { authorization: `Bearer ${token}` },
     });

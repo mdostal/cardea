@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { TEST_HOME_MARKER, TEST_PACK_ENV } from '../../src/testing/pack.js';
 import { responsesModelServer } from '../support/pack-servers.js';
 import { ptyCommand } from '../support/script-pty.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { cleanups, scratchDir, track } from './binary-rig.js';
 
 const cliEntry = resolve(fileURLToPath(new URL('../../dist/cli/main.js', import.meta.url)));
@@ -129,7 +130,7 @@ describe('acceptance:agent (PANT-3396)', () => {
     expect(prepared.data.created).toEqual(['registry', 'operator token']);
     expect((await client.listTools()).tools.length).toBeGreaterThan(100);
     await expect.poll(() => toolsChanged).toBe(1);
-    const token = /TOKEN[A-Z_]*=["']?([^"'\n]+)/.exec(readFileSync(join(home, 'secrets.env'), 'utf8'))?.[1];
+    const token = /TOKEN[A-Z_]*=["']?([^"'\n]+)/.exec(readFileSync(join(home, SECRETS_FILE), 'utf8'))?.[1];
     expect(token?.length).toBeGreaterThan(20);
 
     // 3. The wizard, step by step, from what the person said; everything else takes its suggestion.

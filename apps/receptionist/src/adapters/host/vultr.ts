@@ -2,12 +2,10 @@
 // regions, the Debian image and that monthly price are read from Vultr on every call, never hard-coded.
 // Plans and regions are public, so a quote needs no token; renting, inspecting and releasing use the
 // API key typed at the terminal (D45). The service is the instance ID; Vultr has no order number.
-import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { operatorPublicKey } from '../../where/operator-key.js';
 import { vultrGuide } from '../provider-guides.js';
 
 export const VULTR = 'host.vultr';
@@ -48,8 +46,6 @@ export interface VultrOptions {
   /** The operator's SSH public key, installed for root; by default the Ed25519 one in the SSH folder of the home directory. */
   publicKey?: () => Promise<string>;
 }
-
-const defaultKey = () => readFile(join(homedir(), '.ssh', 'id_ed25519.pub'), 'utf8');
 
 export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): HostAdapter {
   async function request(path: string, token?: Secret, method = 'GET', body?: object): Promise<unknown> {
@@ -126,9 +122,7 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== VULTR || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
-      const key = (await (options.publicKey ?? defaultKey)()).trim();
-      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key))
-        throw new OrderNotPlaced('No Ed25519 public key to install.');
+      const key = await operatorPublicKey(options.publicKey, (message) => new OrderNotPlaced(message));
       // The newest Debian Vultr offers, by its major version in the name ("Debian 13 x64 (trixie)").
       const debian = (await all('/os', 'os', os))
         .filter((o) => o.family === 'debian' && o.arch === 'x64')

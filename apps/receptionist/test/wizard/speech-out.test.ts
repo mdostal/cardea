@@ -10,6 +10,7 @@ import { operations } from '../../src/operations/index.js';
 import { settingsAdapterOperation, settingsWizardOperation } from '../../src/operations/ops/settings.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { fakeSpeech, SPEECH_KEY, saying } from '../support/fake-speech.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { files, plainAnswers, request, type SetupHome, secretsEnv, setupHome } from './setup-support.js';
 import { scriptedPrompter } from './support.js';
 
@@ -81,7 +82,7 @@ it('a model key already stored is copied, and the receptionist speaks with it', 
 
   // The key is in the secret store and in nothing that was shown, stored or audited.
   const holders = files(h.home).filter((file) => readFileSync(join(h.home, file)).includes(SPEECH_KEY));
-  expect(holders).toEqual(['secrets.env']);
+  expect(holders).toEqual([SECRETS_FILE]);
   const audits = JSON.stringify([await h.audit(SLUG), await h.systemAudit()]);
   for (const text of [done.out, prompter.shown.join('\n'), audits]) expect(text).not.toContain(SPEECH_KEY);
 });

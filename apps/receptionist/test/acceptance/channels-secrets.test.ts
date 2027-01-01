@@ -10,6 +10,7 @@ import { operations } from '../../src/operations/index.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { slug as toSlug } from '../store/fixtures.js';
 import { CARRIER_TOKEN, MODEL_KEY } from '../support/fake-providers.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { type ChannelsInstall, channelsInstall, PLATFORM_SECRETS, SLUG, TELEGRAM, TYPED } from './channels-rig.js';
 import { acceptanceRun } from './channels-run.js';
 
@@ -91,7 +92,7 @@ describe('what the channels leave behind (C4.101)', () => {
     expect(files.filter((name) => name.endsWith('.db')).length).toBeGreaterThan(1);
     for (const name of files) {
       const text = readFileSync(join(h.home, name), 'latin1');
-      if (name === 'secrets.env') {
+      if (name === SECRETS_FILE) {
         // Telegram's are still there; Discord's went when it was disconnected.
         expect(text).toContain(TYPED[TELEGRAM].BOT_TOKEN as string);
         expect(text).not.toContain('MARKERdiscord');

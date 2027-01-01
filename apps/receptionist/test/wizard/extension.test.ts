@@ -30,6 +30,7 @@ import { createSetupServices } from '../../src/wizard/setup.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
 import { envName } from '../support/adapter-home.js';
 import { NUMBERS_TEST_ADAPTERS, type NumbersTestAdapter } from '../support/numbers-test-adapters.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { BY, files, OS_USER, secretsEnv } from './setup-support.js';
 import { applySpy, testAdapter } from './support.js';
@@ -202,7 +203,7 @@ describe('R0.16 wizard: a capability extended by adapters alone', { timeout: 180
 
         // The protected value is in secrets.env, under this receptionist and this adapter, and nowhere else.
         expect(secretsEnv(h.home)).toContain(`${envName(`${slug}/${idOf(adapter)}/${adapter.secret}`)}=${value}\n`);
-        expect(holders(h.home, value)).toEqual(['secrets.env']);
+        expect(holders(h.home, value)).toEqual([SECRETS_FILE]);
       }
 
       // The doctor reports each adapter, for its own receptionist, and finds nothing wrong.
@@ -353,6 +354,6 @@ describe('R0.16 wizard: a capability extended by adapters alone', { timeout: 180
       await chooser.close();
     }
     // Each value is stored once, in secrets.env, under its own receptionist and provider.
-    for (const value of values) expect(holders(h.home, value)).toEqual(['secrets.env']);
+    for (const value of values) expect(holders(h.home, value)).toEqual([SECRETS_FILE]);
   });
 });

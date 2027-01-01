@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const script = fileURLToPath(new URL('../../scripts/install', import.meta.url));
+const serverScript = fileURLToPath(new URL('../../scripts/install-server', import.meta.url));
+const testServerImage = fileURLToPath(new URL('../../scripts/live-acceptance-server/Containerfile', import.meta.url));
 const readme = fileURLToPath(new URL('../../README.md', import.meta.url));
 
 /** A source folder whose build writes a `cardea` that prints its version and the arguments it got. */
@@ -82,10 +84,85 @@ describe('scripts/install', () => {
     expect(run.stderr).toContain('WSL');
   });
 
-  it('is the line the README gives operators who are not developers', () => {
+  it('is what the README gives operators who are not developers: download, read, run, then the one line', () => {
+    const steps = 'curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install\nbash install';
     const line = 'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash';
-    expect(readFileSync(readme, 'utf8')).toContain(line);
-    expect(readFileSync(script, 'utf8')).toContain(line);
+    const text = readFileSync(readme, 'utf8');
+    expect(text.indexOf(steps)).toBeGreaterThan(-1);
+    expect(text.indexOf(line)).toBeGreaterThan(text.indexOf(steps));
+    const own = readFileSync(script, 'utf8');
+    expect(own).toContain('#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install\n');
+    expect(own).toContain(line);
+  });
+
+  // PANT-4968: what a person reading the file looks for first.
+  it('says at its top what it changes on the machine and how to undo it', () => {
+    const help = install({ HOME: tmpdir() }, '--help');
+    expect(help.stdout).toContain('What this changes on your machine');
+    expect(help.stdout).toContain('$HOME/.local/share/cardea-app');
+    expect(help.stdout).toContain('$HOME/.local/bin/cardea');
+    expect(help.stdout).toContain('$HOME/Library/LaunchAgents/local.cardea.plist');
+    expect(help.stdout).toContain('Only with --add-to-path');
+    expect(help.stdout).toContain('To undo it');
+    expect(help.stdout).toContain('[--add-to-path]');
+  });
+
+  // PANT-4968: the checksum is in the script, not fetched from where the download comes from.
+  it('pins the Node it downloads with a checksum for each system, the same as install-server', () => {
+    const own = readFileSync(script, 'utf8');
+    const server = readFileSync(serverScript, 'utf8');
+    const pin = (text: string, name: string) => new RegExp(`^${name}=(.+)$`, 'm').exec(text)?.[1];
+    expect(pin(own, 'NODE_VERSION')).toMatch(/^24\.\d+\.\d+$/);
+    expect(pin(own, 'NODE_VERSION')).toBe(pin(server, 'NODE_VERSION'));
+    for (const system of ['linux_x64', 'linux_arm64', 'darwin_x64', 'darwin_arm64']) {
+      expect(pin(own, `NODE_SHA256_${system}`)).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(pin(own, 'NODE_SHA256_linux_x64')).toBe(pin(server, 'NODE_SHA256_x64'));
+    expect(pin(own, 'NODE_SHA256_linux_arm64')).toBe(pin(server, 'NODE_SHA256_arm64'));
+    expect(own).not.toMatch(/curl[^\n]*SHASUMS/);
+    expect(own).not.toContain('latest-v');
+
+    // The test server of the live acceptance run: the same Node, checked before it is unpacked, on a base
+    // image named by its digest.
+    const image = readFileSync(testServerImage, 'utf8');
+    const arg = (name: string) => new RegExp(`^ARG ${name}=(.+)$`, 'm').exec(image)?.[1];
+    expect(arg('NODE_VERSION')).toBe(pin(server, 'NODE_VERSION'));
+    expect(arg('NODE_SHA256_x64')).toBe(pin(server, 'NODE_SHA256_x64'));
+    expect(arg('NODE_SHA256_arm64')).toBe(pin(server, 'NODE_SHA256_arm64'));
+    expect(image).toMatch(/^FROM \S+@sha256:[0-9a-f]{64}$/m);
+    expect(image.indexOf('sha256sum -c')).toBeGreaterThan(-1);
+    expect(image.indexOf('tar -xzf')).toBeGreaterThan(image.indexOf('sha256sum -c'));
+  });
+
+  it('installs nothing when the Node download does not match the pinned checksum', () => {
+    const t = setup();
+    // A node that is too old to use, first on PATH, so the installer goes and downloads one.
+    const oldNode = join(t.root, 'old-node');
+    mkdirSync(oldNode);
+    writeFileSync(join(oldNode, 'node'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    // A mirror, as a folder, whose archive is not the one nodejs.org published.
+    const version = /^NODE_VERSION=(.+)$/m.exec(readFileSync(script, 'utf8'))?.[1] ?? '';
+    const mirror = join(t.root, 'mirror');
+    mkdirSync(join(mirror, `v${version}`), { recursive: true });
+    writeFileSync(join(mirror, `v${version}`, `node-v${version}-linux-x64.tar.gz`), 'not the Node archive');
+    const run = install(
+      {
+        HOME: t.home,
+        PATH: `${oldNode}:/usr/bin:/bin`,
+        CARDEA_INSTALL_DIR: t.dir,
+        CARDEA_INSTALL_BIN: t.bin,
+        CARDEA_INSTALL_UNAME_S: 'Linux',
+        CARDEA_INSTALL_UNAME_M: 'x86_64',
+        CARDEA_INSTALL_NODE_DIST: `file://${mirror}`,
+        CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.0.0'),
+      },
+      '--no-setup',
+    );
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('does not match the checksum in this installer');
+    expect(existsSync(join(t.dir, 'node'))).toBe(false);
+    expect(existsSync(join(t.dir, 'app'))).toBe(false);
+    expect(existsSync(join(t.bin, 'cardea'))).toBe(false);
   });
 
   it('builds the source, writes a cardea command, and replaces the program on a second run', () => {
@@ -97,11 +174,19 @@ describe('scripts/install', () => {
     expect(first.stdout).toContain('cardea setup');
     const run = spawnSync(join(t.bin, 'cardea'), ['status'], { encoding: 'utf8' });
     expect(run.stdout.trim()).toBe('ran status');
+    // PANT-4968: none of the person's own files is edited; the line to add is printed instead.
+    for (const file of ['.zshrc', '.bashrc', '.profile']) expect(existsSync(join(t.home, file))).toBe(false);
+    expect(first.stdout).toContain(`export PATH="${t.bin}:$PATH"  # cardea`);
+    expect(first.stdout).toContain(`add this line to ${join(t.home, '.zshrc')}`);
+    expect(first.stdout).toContain('--add-to-path');
 
-    // The bin folder is added to PATH once, however often the install runs.
-    const second = install({ ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0') }, '--no-setup');
+    // With --add-to-path the bin folder is added to PATH once, however often the install runs.
+    const newer = { ...env, CARDEA_INSTALL_SOURCE: fixtureSource(t.root, '1.1.0') };
+    const second = install(newer, '--no-setup', '--add-to-path');
     expect(second.status).toBe(0);
     expect(second.stdout).toContain('installed: 1.1.0');
+    expect(second.stdout).toContain(`added ${t.bin} to PATH in ${join(t.home, '.zshrc')}`);
+    expect(install(newer, '--no-setup', '--add-to-path').status).toBe(0);
     const rc = readFileSync(join(t.home, '.zshrc'), 'utf8');
     expect(rc.split('\n').filter((line) => line.includes(t.bin))).toHaveLength(1);
     expect(existsSync(join(t.dir, 'app.old'))).toBe(false);

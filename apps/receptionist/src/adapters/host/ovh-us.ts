@@ -63,6 +63,8 @@ export function ovhSignature(
   body: string,
   time: number,
 ): string {
+  // SHA-1 is OVH's own request-signing scheme ("$1$" and the SHA-1 of the joined parts); the provider
+  // accepts no other hash. It signs a request that travels over TLS and protects nothing at rest.
   return `$1$${createHash('sha1')
     .update([secret, consumer, method, url, body, String(time)].join('+'))
     .digest('hex')}`;

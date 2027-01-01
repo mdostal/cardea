@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, readOperatorToken, secretsPath } from '../../src/home/token.js';
 import { createLogger } from '../../src/log/logger.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -47,7 +48,7 @@ describe('operator token', () => {
     expect(fs.renameSync).toHaveBeenCalledWith(temp, secretsPath(home));
     expect(fs.existsSync(temp)).toBe(false);
     expect(fs.statSync(secretsPath(home)).mode & 0o777).toBe(0o600);
-    expect(fs.readdirSync(home)).toEqual(['secrets.env']);
+    expect(fs.readdirSync(home)).toEqual([SECRETS_FILE]);
   });
 
   it('stores 32 random bytes that differ across two calls', () => {
@@ -108,7 +109,7 @@ describe('operator token', () => {
     expect(() => createOperatorToken(home)).toThrow(/already exists.*secrets\.env/);
     expect(fs.openSync).not.toHaveBeenCalled();
     expect(fs.readFileSync(secretsPath(home), 'utf8')).toBe(before);
-    expect(fs.readdirSync(home)).toEqual(['secrets.env']);
+    expect(fs.readdirSync(home)).toEqual([SECRETS_FILE]);
   });
 
   it('keeps other entries already in secrets.env', () => {

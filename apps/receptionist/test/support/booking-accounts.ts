@@ -4,7 +4,7 @@
 import { bookingCalcomDescriptor } from '../../src/adapters/booking/calcom/index.js';
 import { bookingCalendlyDescriptor } from '../../src/adapters/booking/calendly/index.js';
 
-export const CALCOM_KEY = 'cal_live_SENTINEL0BOOKING0000000001';
+export const CALCOM_KEY = 'calcom-test-key-SENTINEL0BOOKING0000000001';
 export const CALENDLY_TOKEN = 'eyJSENTINEL0CALENDLY0TOKEN00000000000001';
 
 const json = (body: unknown, status = 200) =>

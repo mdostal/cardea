@@ -20,7 +20,7 @@ import { type LivePhone, livePhone } from '../../receptionist/test/support/live-
 
 /** Invented values: the fake Google knows these only. */
 const CLIENT_ID = '1234-sentinel.apps.googleusercontent.com';
-const CLIENT_SECRET = 'GOCSPX-SENTINEL0E2E0SECRET000000';
+const CLIENT_SECRET = 'google-test-secret-SENTINEL0E2E0SECRET000000';
 const CODE = '4/SENTINEL0E2E0CODE00000000000000';
 const REFRESH = '1//SENTINEL0E2E0REFRESH0000000000';
 const ACCESS = 'ya29.SENTINEL0E2E0ACCESS000000000';
