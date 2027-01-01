@@ -288,7 +288,8 @@ describe('frame budget (PANT-3170)', () => {
     b.record(0, 80);
     expect(b.live(100)).toBe(false);
     b.tick(100);
-    expect(b.stats()).toMatchObject({ misses: 1, fallbacks: 1, onStills: true, permanent: false });
+    expect(b.stats()).toMatchObject({ misses: 1, fallbacks: 1, onStills: true, strikes: 1 });
+    expect(b.live(4999)).toBe(false);
     expect(b.live(5000)).toBe(true);
   });
 
@@ -319,14 +320,59 @@ describe('frame budget (PANT-3170)', () => {
     expect(b.stats()).toMatchObject({ misses: 1, fallbacks: 1, onStills: true });
   });
 
-  it('stays on stills for good after three falls', () => {
-    const b = budget();
-    for (const t of [0, 6000, 12_000]) {
+  /** Runs the camera from `from` to `to` at 15 frames a second and gives the times the face came or went. */
+  const run = (b: ReturnType<typeof budget>, from: number, to: number, drawMs: (t: number) => number, gap = 67) => {
+    const changes: { at: number; shown: boolean }[] = [];
+    let shown = !b.trying();
+    for (let t = from; t < to; t += gap) {
       b.tick(t);
-      b.record(t, 200);
+      if (b.live(t)) b.record(t, drawMs(t));
+      if (shown === b.trying()) {
+        shown = !shown;
+        changes.push({ at: t, shown });
+      }
     }
-    expect(b.live(60_000)).toBe(false);
-    expect(b.stats()).toMatchObject({ fallbacks: 3, permanent: true, onStills: true, max: 200 });
+    return changes;
+  };
+
+  it('tries the face out of sight before it is shown again', () => {
+    const b = budget();
+    // Slow once, and slow again when it is tried after the rest: the camera shows no face in between.
+    const changes = run(b, 0, 20_000, (t) => (t === 0 || (t >= 5000 && t < 5100) ? 200 : 10));
+    expect(changes.map((c) => c.shown)).toEqual([false, true]);
+    expect(changes[1]?.at).toBeGreaterThan(10_000 + 14 * 67);
+    expect(b.stats()).toMatchObject({ fallbacks: 2, onStills: false });
+  });
+
+  it('comes back after three slow moments, and a good stretch takes them back', () => {
+    const b = budget();
+    const busy = (t: number) => (t < 12_000 ? 200 : 10);
+    const changes = run(b, 0, 80_000, busy);
+    // Three falls make the rest a minute long; then the computer is free again and the face returns for good.
+    expect(changes.map((c) => c.shown)).toEqual([false, true]);
+    expect(b.stats()).toMatchObject({ fallbacks: 3, strikes: 3, onStills: false, max: 200 });
+    run(b, 80_000, 80_000 + 190_000, () => 10);
+    expect(b.stats()).toMatchObject({ fallbacks: 3, strikes: 0 });
+    // A slow moment much later is a first one again: a short rest.
+    b.record(300_000, 200);
+    expect(b.live(304_900)).toBe(false);
+    expect(b.live(305_000)).toBe(true);
+  });
+
+  it('asks a computer that cannot do it ever more seldom, and never shows the face there', () => {
+    const b = budget();
+    const changes = run(b, 0, 3_600_000, () => 200);
+    expect(changes.map((c) => c.shown)).toEqual([false]);
+    expect(b.stats().fallbacks).toBeLessThan(14);
+  });
+
+  it('waits with the trial while the page does not keep time', () => {
+    const b = budget();
+    b.record(0, 200);
+    for (let t = 0; t <= 9000; t += 300) b.tick(t);
+    expect(b.live(9000)).toBe(false);
+    for (let t = 9067; t <= 9500; t += 67) b.tick(t);
+    expect(b.live(9500)).toBe(true);
   });
 });
 

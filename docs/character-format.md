@@ -243,6 +243,7 @@ A character package may include a full open-character profile alongside `states`
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel, moved by the same driver as the 3D face (see [operator-ui.md](operator-ui.md#the-2d-face-from-layers)).
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
   The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions, eyes and natural arms.
+- `picture-face/`: an optional folder beside `character.yaml`, not named in it (PANT-4773): one accepted portrait made to move, see [the picture face](#the-picture-face).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
 
@@ -306,3 +307,15 @@ A face shape named `breathIn`, `breatheIn` or `chestExpand` is used for breathin
 The still picture shows until the first frame is drawn, and the 2D art (when the character has it) or the still picture comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 
 The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).
+
+## The picture face
+
+A picture face is one accepted portrait, cut into layers and moved live in a meeting (PANT-4773). Nothing in it is a finished clip: every frame is drawn when it is shown, from the voice and the state of the conversation. Cardea reads and draws it; it does not make one (D66).
+
+`picture-face/face.json` holds the settings, `format: "cardea-picture-face"` and `version: 1`; `apps/receptionist/src/character/live-face/picture-format.ts` describes each field. Beside it lie one binary with the meshes and how each mouth shape, the lids, the brows and the smile move them, and up to 12 WebP or PNG pictures of at most 4096 points a side and 16 million points together. A value in the binary that is not a number, or lies far outside the picture, is refused. All files together are at most 16 MiB. Places are given in the points of a 2752×1536 portrait; `moves` is this person's own measure for each movement, so a portrait that only bears a small turn of the head is never turned further.
+
+Import checks everything first and says what is wrong: a missing file, a link, a path that leaves the folder, a picture of another size, a mesh that was not copied whole, or a version this Cardea does not draw. Only the files `face.json` names are copied. One that breaks later leaves the still picture on the camera, and the service log says why.
+
+It counts as the character's `2d` face, and stands in for `3d` when there is no 3D model. The shared face driver moves it; the frame budget and the fall back to the stills are those of the 3D face. Its head is held to about two points of the camera picture a frame, a blink takes at least two frames down and three up, and each time it appears it begins from the still. The Talk page still shows the still picture for it. What it cannot do: turn far to the side, frown, or close the lips on every M, because the mouth is read from the sound alone (B and P, and an M that is a clear hum, do shut them).
+
+Make `idle` for such a character a PNG of 16:9 with a clear background, framed as the live face is (the face at rest, drawn alone). The camera then draws it edge to edge where the live face stands, with the same small sign, so the change between the two is hardly seen. A still of another shape is shown smaller in the middle, with the name bar, as for every other character. Why the still is shown instead of the live face is in the log.

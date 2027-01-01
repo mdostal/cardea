@@ -84,6 +84,11 @@ stories:
   complexity: high
   depends_on: ["s47-bring"]
   status: dropped # characters are made elsewhere and brought in (D212)
+- id: s47-picture
+  ticket: PANT-4773
+  title: "A face drawn live from one picture"
+  complexity: high
+  depends_on: ["s47-frame"]
 - id: s47-choose
   ticket: PANT-4493
   title: "Choose and try a face in one place"

@@ -2184,12 +2184,22 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     async camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      return meetCameraOf(origin.home, scope.id, mode, (reason) =>
+      return meetCameraOf(origin.home, scope.id, mode, (reason, instead) =>
         opts.logger?.warn(
-          { receptionist: scope.id, reason },
-          `${LIVE_FACE_ID}: the 3D face cannot be drawn, so the camera falls back`,
+          { receptionist: scope.id, reason, instead },
+          instead === 'picture face'
+            ? `${LIVE_FACE_ID}: there is no 3D face to draw, so the camera draws the picture face`
+            : `${LIVE_FACE_ID}: the live face cannot be drawn, so the camera shows the character's pictures`,
         ),
       );
+    },
+    onFace(scope, { shown, reason }) {
+      if (shown === 'live') opts.logger?.info({ receptionist: scope.id }, `${LIVE_FACE_ID}: the live face is back`);
+      else
+        opts.logger?.warn(
+          { receptionist: scope.id, reason },
+          `${LIVE_FACE_ID}: the camera shows the still picture instead of the live face`,
+        );
     },
     onJoinError(scope, { errorClass, message }) {
       opts.logger?.warn(

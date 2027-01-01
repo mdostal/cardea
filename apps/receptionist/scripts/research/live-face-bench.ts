@@ -339,7 +339,7 @@ try {
 }
 
 const row = (name: string, s: PassResult) =>
-  `| ${name} | ${s.frames} | ${s.p50.toFixed(1)} | ${s.p95.toFixed(1)} | ${s.max.toFixed(1)} | ${s.intervalP50.toFixed(1)} | ${s.intervalP95.toFixed(1)} | ${s.misses} | ${s.fallbacks}${s.permanent ? ' (stays on stills)' : ''} | ${s.analyseMs.toFixed(3)} |`;
+  `| ${name} | ${s.frames} | ${s.p50.toFixed(1)} | ${s.p95.toFixed(1)} | ${s.max.toFixed(1)} | ${s.intervalP50.toFixed(1)} | ${s.intervalP95.toFixed(1)} | ${s.misses} | ${s.fallbacks}${s.strikes > 2 ? ' (rests long)' : ''} | ${s.analyseMs.toFixed(3)} |`;
 console.log(JSON.stringify(results, null, 2));
 console.log(
   [
