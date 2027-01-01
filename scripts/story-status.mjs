@@ -16,7 +16,9 @@
 //   as a ticket that adds no behaviour of its own (an epic, a plan, a decision, a study, a fix, a test
 //   or a chore);
 // - a done story names no proving test under `proof:`, or names a test file (under `proof:` or
-//   anywhere in the story) that does not exist;
+//   anywhere in the story) that does not exist. A proof that lives in the cardea-ops repository, where
+//   the operations tooling moved in 0.1.2 (D259), is written `cardea-ops:<path>`. This check cannot see
+//   that repository and takes such a name as written;
 // - a dropped story gives no reason.
 // A merged ticket is one whose branch was merged by a pull request ("Merge pull request #n from
 // owner/pant-<n>-...") or that a commit on HEAD names in its scope ("feat(PANT-<n>): ..."). The
@@ -41,8 +43,15 @@ export const LEDGER_KINDS = ['epic', 'plan', 'decision', 'study', 'fix', 'test',
 const FINISHED = new Set(['done', 'dropped']);
 const TICKET = /^PANT-\d+$/;
 
-/** Test file names in `text`: paths or bare names ending in `.test.ts` and the like. */
+/** Marks a path in the cardea-ops repository, which this check cannot see. */
+export const OPS_PREFIX = 'cardea-ops:';
+
+/**
+ * Test file names in `text`: paths or bare names ending in `.test.ts` and the like. Names written
+ * `cardea-ops:<path>` are left out: they are in the other repository.
+ */
 export function testNames(text) {
+  text = text.replace(/cardea-ops:[\w@./-]+/g, ' ');
   return [
     ...new Set(text.match(/(?<![\w@./*-])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.(?:test|spec)\.(?:tsx?|mts|mjs)\b/g) ?? []),
   ];
@@ -71,8 +80,8 @@ export function mergedTickets(root) {
   for (const subject of log.stdout.split('\n')) {
     const pr = subject.match(/^Merge pull request #\d+ from [^/\s]+\/(\S+)/);
     if (pr) for (const [, n] of pr[1].matchAll(/pant-(\d+)(?!\d)/gi)) merged.add(`PANT-${n}`);
-    // A docs commit may only plan the ticket it names.
-    const scope = subject.match(/^(?!docs\()[a-z]+\(([^)]*)\)!?:/);
+    // A docs or plan commit may only plan the ticket it names.
+    const scope = subject.match(/^(?!(?:docs|plan)\()[a-z]+\(([^)]*)\)!?:/);
     if (scope) for (const [, n] of scope[1].matchAll(/PANT-(\d+)(?!\d)/g)) merged.add(`PANT-${n}`);
   }
   const branch = spawnSync('git', ['-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD'], { encoding: 'utf8' });
@@ -206,6 +215,7 @@ export function checkStories(root, merged = mergedTickets(root), waitingStories 
         const proof = Array.isArray(story.proof) ? story.proof : [];
         if (proof.length === 0) problems.push(`${file}: done but names no proving test under "proof"`);
         for (const path of proof) {
+          if (typeof path === 'string' && path.startsWith(OPS_PREFIX) && path.length > OPS_PREFIX.length) continue;
           if (typeof path !== 'string' || !existsSync(join(root, path))) {
             problems.push(`${file}: proof "${path}" does not exist`);
           }

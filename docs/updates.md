@@ -44,6 +44,10 @@ The `scripts/install` line installs the newest published release, not a branch. 
 - `--ref <branch or tag>` installs the source of a branch or tag. This is not a checked release: the window says so, and no signature is checked. `--release` and `--ref` cannot be used together.
 - `--release-key <file.pem>` adds one more public key to trust, for example for a test release signed with your own key.
 - `CARDEA_INSTALL_RELEASES` points the installer at another releases page with the same layout (`<base>/latest`, `<base>/download/v<version>/…`).
+- `--add-to-path` adds one line, ending in `# cardea`, to your shell's startup file so that new terminal windows find `cardea`. Without it the installer edits none of your files: it prints the full path of the command and that line.
+- Node comes from nodejs.org as one pinned version, unless a Node 24.15 or newer is already there. The installer holds the SHA-256 of that archive for each system and installs nothing when the download differs. `CARDEA_INSTALL_NODE_DIST` names a mirror; the checksum still has to match.
+
+The top of `scripts/install` lists every file it writes and how to undo it.
 
 Installing again keeps your assistants, keys and data: they live in the Cardea home, and the installer replaces only the program.
 
@@ -86,13 +90,13 @@ node scripts/release-sign.mjs v1.2.0 --key <private-key.pem> --out dist-release
 
 It compiles the tag in a folder of its own first, which takes some minutes, and writes `prebuilt.json` into the archive with a checksum of the sources. An install compiles again only when its sources no longer match that checksum. `--sources-only` leaves the compiled program out.
 
-`scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. When the folder also holds the Windows bundle and its signature (below), they are checked and added too, and `SHA256SUMS` names them. It uploads nothing; attach the files it lists (six, or eight with the Windows bundle) to the GitHub release yourself.
+`../cardea-ops/scripts/release-files <version> --from dist-release --out <empty folder>` then puts everything the release page carries into one folder: the archive, its signature, `install` and `install-server` taken from that archive, `Install-Cardea-<version>.zip` (the Mac app around that `install`, made by `../cardea-ops/scripts/mac-app`; see [install-mac.md](install-mac.md)), and `SHA256SUMS` with their checksums. It checks the signature against `release-keys/*.pem` first and writes nothing if it does not match. Run it on a Mac with a Developer ID certificate to get a signed Mac app; elsewhere the app is built unsigned and the command says so. When the folder also holds the Windows bundle and its signature (below), they are checked and added too, and `SHA256SUMS` names them. It uploads nothing; attach the files it lists (six, or eight with the Windows bundle) to the GitHub release yourself.
 
 ### The Windows bundle
 
 `cardea-<version>-win-x64.zip` is what the Windows installer unpacks into the person's own folder: no administrator, no Ubuntu, no Node of their own. It holds one folder, `Cardea`, with:
 
-- `node`: Node for Windows x64, the version pinned in `packaging/windows/node.json`. Any other file is refused, by its SHA-256.
+- `node`: Node for Windows x64, the version pinned in `../cardea-ops/packaging/windows/node.json`. Any other file is refused, by its SHA-256.
 - `app`: the release, built, with its production dependencies installed for Windows x64. `onnxruntime` keeps only `win32/x64`. Links, `.bin` folders and source maps are left out, so Windows can unpack it without special rights.
 - `cardea.cmd`: the `cardea` command. It runs that Node and no other.
 - `bundle.json`: the version, the system and the SHA-256 of the release archive it was built from.
@@ -100,7 +104,7 @@ It compiles the tag in a folder of its own first, which takes some minutes, and 
 Build it on Linux or macOS, after signing the release, with the same key:
 
 ```sh
-node scripts/windows-bundle.mjs 1.2.0 --from dist-release --key <private-key.pem>
+node ../cardea-ops/scripts/windows-bundle.mjs 1.2.0 --from dist-release --key <private-key.pem>
 ```
 
 It checks the release's signature, downloads the pinned Node from nodejs.org (or takes `--node <zip>`), builds and installs the release, then zips it. It then checks the zip and refuses it if:
@@ -112,7 +116,7 @@ It checks the release's signature, downloads the pinned Node from nodejs.org (or
 - a required file is missing;
 - it is larger than 400 MB.
 
-It signs the zip over its own message, "cardea windows bundle" with the version and the SHA-256 of the zip (the exact text is in `scripts/windows-bundle.mjs`), so the bundle and the release archive can't pass for each other. It writes the zip and its `.sig` next to the release and never replaces them. `node scripts/windows-bundle.mjs --check <zip>` runs the same check on a bundle you already have.
+It signs the zip over its own message, "cardea windows bundle" with the version and the SHA-256 of the zip (the exact text is in `../cardea-ops/scripts/windows-bundle.mjs`), so the bundle and the release archive can't pass for each other. It writes the zip and its `.sig` next to the release and never replaces them. `node ../cardea-ops/scripts/windows-bundle.mjs --check <zip>` runs the same check on a bundle you already have.
 
 It refuses to run on Windows itself. Nothing on Linux starts `node.exe`, loads the native modules or runs `cardea.cmd`, and the command says so after each build. Until it is run on a real Windows computer, the bundle is not proven to work there: `windows-bundle-runs` in [live-checks.yaml](live-checks.yaml) is `not_run`. The first build, of 0.1.0-dev.0 on Linux, was 272 MB zipped (625 MB unpacked), 45,579 files, and its longest name was 182 characters.
 

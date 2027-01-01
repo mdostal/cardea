@@ -58,7 +58,7 @@ export const REASONS: Record<string, string> = {
   bad_target: 'the link or the number does not work',
   provider_error: 'the joining service failed',
   chrome_missing: 'no Google Chrome was found',
-  no_display: 'Chrome has no hidden display to draw on',
+  no_display: 'Chrome has no separate display to draw on',
   profile_in_use: "the receptionist's Chrome profile is open in another window",
   no_voice: 'the receptionist has no voice set',
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
@@ -253,6 +253,8 @@ export function refusal(
       return 'This device is not allowed to do that.';
     case 'rate_limited':
       return 'Too many requests from this device. Wait a moment and try again.';
+    case 'too_large':
+      return error.message || 'The company did not take all of this. It may be too large.';
     case 'network':
       return 'Cardea did not answer. Nothing is known to have changed; look again when it is back.';
     default:

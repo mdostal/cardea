@@ -20,10 +20,12 @@ import { createUpdateServices, nodeBuildScript, type UpdateDeps } from '../../sr
 import { shellTarget } from '../../src/update/target.js';
 import { RELEASE_KEYS_DIR, signedMessage } from '../../src/update/verify.js';
 import { localShell } from '../../src/where/host.js';
+import { DEFAULT_SERVICE_NAMES } from '../../src/where/service.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { whereHome } from '../settings/where-harness.js';
 import { onCleanup } from '../store/fixtures.js';
 import { fakeHost } from '../support/fake-host.js';
+import { HOURLY_TIMER } from '../support/service-words.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
 
 const dirs: string[] = [];
@@ -50,11 +52,18 @@ const UPDATE = [
   'update.auto',
 ];
 
+/** The first home's unit file, and the files of its update check and timer. */
+const FILES = {
+  unit: DEFAULT_SERVICE_NAMES.files.systemd,
+  check: DEFAULT_SERVICE_NAMES.timerFiles.service,
+  timer: DEFAULT_SERVICE_NAMES.timerFiles.timer,
+} as const;
+
 /** A home with the update services over a fake service manager, and its API and MCP server. */
 async function surfaces(deps: Partial<UpdateDeps> = {}) {
   const local = fakeHost();
   // The service the timer sits beside: the fake manager enables a unit only when one is installed.
-  local.files.set('systemd/user/cardea.service', '[Service]\n');
+  local.files.set(FILES.unit, '[Service]\n');
   const update = createUpdateServices({
     version: '1.0.0',
     local,
@@ -106,15 +115,14 @@ describe('turning on automatic updates', () => {
     expect(await approvals.list()).toMatchObject([{ id, operation: 'update.mode' }]);
     // Nothing changed: the mode is still off and no timer was written.
     expect((await update.settings(h.home)).mode).toBe('off');
-    expect([...local.files.keys()]).toEqual(['systemd/user/cardea.service']);
+    expect([...local.files.keys()]).toEqual([FILES.unit]);
 
     // A person approves at the terminal: auto is stored and the hourly timer is installed and enabled.
     const result = await approvals.approve(id, 'operator');
     expect(result.ok).toBe(true);
     expect((await update.settings(h.home)).mode).toBe('auto');
-    const timer = local.files.get('systemd/user/cardea-update.timer') ?? '';
-    expect(timer).toContain('OnCalendar=hourly');
-    expect(local.files.get('systemd/user/cardea-update.service')).toContain('update auto');
+    expect(local.files.get(FILES.timer)).toBe(HOURLY_TIMER);
+    expect(local.files.get(FILES.check)).toContain('update auto');
     expect(local.enabled.has('cardea-update.timer')).toBe(true);
   });
 
@@ -122,21 +130,21 @@ describe('turning on automatic updates', () => {
     const { h, local, update, api } = await surfaces();
     const unconfirmed = await api('update.mode', { mode: 'notify' });
     expect(unconfirmed.status).toBe(409);
-    expect(local.files.has('systemd/user/cardea-update.timer')).toBe(false);
+    expect(local.files.has(FILES.timer)).toBe(false);
     const notify = await api('update.mode', {
       mode: 'notify',
       confirm: updateModeOperation.confirm?.describe({ mode: 'notify' }),
     });
     expect(notify.status).toBe(200);
     expect((await update.settings(h.home)).mode).toBe('notify');
-    expect(local.files.has('systemd/user/cardea-update.timer')).toBe(true);
+    expect(local.files.has(FILES.timer)).toBe(true);
     const off = await api('update.mode', {
       mode: 'off',
       confirm: updateModeOperation.confirm?.describe({ mode: 'off' }),
     });
     expect(off.status).toBe(200);
     expect((await update.settings(h.home)).mode).toBe('off');
-    expect(local.files.has('systemd/user/cardea-update.timer')).toBe(false);
+    expect(local.files.has(FILES.timer)).toBe(false);
   });
 
   it('--yes does not stand in for the person at the terminal', async () => {

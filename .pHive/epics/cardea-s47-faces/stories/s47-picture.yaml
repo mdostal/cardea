@@ -1,0 +1,18 @@
+id: s47-picture
+epic: cardea-s47-faces
+title: "A face drawn live from one picture"
+status: in_review   # built: proven on a local connection only
+waits_for: live-face-picture-meet
+ticket: PANT-4773
+complexity: high
+methodology: tdd
+depends_on: ["s47-frame"]
+description: "A character may bring a picture-face folder: layers cut from one portrait and a mesh that moves them. The meeting camera draws it live with the shared face driver, and a still in the same frame stands in when the machine is too busy."
+acceptance_criteria:
+- "Given a picture face, then it blinks, looks about and turns a little, and its mouth follows the voice and shuts with it."
+- "Given 15 frames a second, then the head moves about two points a frame, also after a late frame, and a blink takes at least two frames down and three up."
+- "Given drawing is too slow, then the still picture stands in its place, the log says why, and the face comes back after it has been drawn in time out of sight; good minutes take back what counted against it."
+- "Given a mesh value that is not a number, or pictures that unpack too large, then the face is refused with the reason."
+cross_cutting:
+- concern: generic-core
+  action: Drawn boxes only in the tests; no person's picture in the repository.

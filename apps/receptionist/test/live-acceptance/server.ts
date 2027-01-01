@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { userService } from '../../src/service-manager/index.js';
 import { freePort } from '../support/free-port.js';
 
 /** The host alias the move is given; it exists only in the run's SSH config. */
@@ -122,7 +123,7 @@ export async function containerServer(scratch: string, repoRoot: string): Promis
     run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', SERVER_ALIAS, command], { env, timeoutMs });
   const deadline = Date.now() + 120_000;
   for (;;) {
-    const up = await ssh('systemctl --user show-environment >/dev/null && node --version', 15_000);
+    const up = await ssh(`${userService.showEnvironment().join(' ')} >/dev/null && node --version`, 15_000);
     if (up.code === 0) break;
     if (Date.now() > deadline) {
       await close();

@@ -36,7 +36,7 @@ export const PERSON_REFUSALS: readonly JoinRefusal[] = Object.freeze(['not_admit
 /**
  * The way in is broken, and the next one is tried. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
- * no Chrome found, no hidden display, the profile open in another Chrome, no voice set. `no_line_free`: a call
+ * no Chrome found, no separate display, the profile open in another Chrome, no voice set. `no_line_free`: a call
  * to the meeting would leave the phone account no call for a caller (PANT-4256). `already_there`: another way into
  * this meeting is live, on this computer or in another Cardea; `kept_out`: somebody said no to another entry for it;
  * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner
@@ -114,6 +114,8 @@ export const MeetingJoinTargetSchema = z.strictObject({
     })
     .optional(),
   displayName: z.string().min(1).max(120),
+  /** The operator wrote `displayName` as a whole: it is shown as written, with no state word beside it. */
+  asWritten: z.literal(true).optional(),
 });
 export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 
@@ -186,6 +188,11 @@ const mediaBase = {
    * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
    */
   onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
+  /**
+   * The captions as they stand, each time they are read, also while one is still being written (PANT-4524): so that
+   * a voice whose words came without a name can be named a moment later. Outside text, read by code and never kept.
+   */
+  onCaptions: fn<(cb: (rows: readonly { speaker?: string; text: string }[]) => void) => void>().optional(),
   removePerson: fn<(name: string) => Promise<void>>().optional(),
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),

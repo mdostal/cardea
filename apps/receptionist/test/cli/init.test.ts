@@ -12,6 +12,7 @@ import { writeAudit } from '../../src/log/audit.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { parseSlug, type Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { cardea } from './helpers.js';
 
@@ -83,7 +84,7 @@ function snapshot(home: string): Record<string, string> {
 }
 
 function operatorToken(home: string): string {
-  const line = readFileSync(join(home, 'secrets.env'), 'utf8')
+  const line = readFileSync(join(home, SECRETS_FILE), 'utf8')
     .split('\n')
     .find((entry) => entry.startsWith('CARDEA_OPERATOR_TOKEN='));
   return line?.slice('CARDEA_OPERATOR_TOKEN='.length) ?? '';
@@ -128,8 +129,8 @@ describe('cardea init', () => {
       join('receptionists', 'studio', 'adapters'),
       join('receptionists', 'studio', 'adapters', 'memory.builtin'),
       join('receptionists', 'studio', 'cardea.db'),
-      join('receptionists', 'studio', 'secrets.env'),
-      'secrets.env',
+      join('receptionists', 'studio', SECRETS_FILE),
+      SECRETS_FILE,
     ]);
 
     // The home and every directory 0700, every file 0600, under umask 022.
@@ -143,7 +144,7 @@ describe('cardea init', () => {
     const token = operatorToken(home);
     expect(Buffer.from(token, 'base64url')).toHaveLength(32);
     expect(Buffer.from(token, 'base64url').toString('base64url')).toBe(token);
-    expect(readFileSync(join(home, 'receptionists', 'studio', 'secrets.env'), 'utf8')).toBe('');
+    expect(readFileSync(join(home, 'receptionists', 'studio', SECRETS_FILE), 'utf8')).toBe('');
 
     const json = await cardea({ CARDEA_HOME: home }, 'init', '--yes', '--json', ...STUDIO);
     const list = await cardea({ CARDEA_HOME: home }, 'receptionist', 'list', '--json');

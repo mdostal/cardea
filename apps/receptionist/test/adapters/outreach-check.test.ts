@@ -10,6 +10,7 @@ import { outreachSkips } from '../../src/replies/outreach.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { slug } from '../store/fixtures.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { files, setupHome } from '../wizard/setup-support.js';
 import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
 import { mailRig } from './channel/gmail/rig.js';
@@ -75,7 +76,7 @@ it('S6.52 wizard keeps both keys only in secrets.env and resolves both providers
   expect(init.code).toBe(0);
   for (const value of [a, b]) {
     expect(JSON.stringify([init, prompter.shown])).not.toContain(value);
-    expect(files(h.home).filter((f) => readFileSync(join(h.home, f)).includes(value))).toEqual(['secrets.env']);
+    expect(files(h.home).filter((f) => readFileSync(join(h.home, f)).includes(value))).toEqual([SECRETS_FILE]);
   }
   const http = vi.fn(async (url: string) =>
     Response.json(url.includes('heyreach') ? { totalCount: 1, items: [{}] } : { items: [] }),

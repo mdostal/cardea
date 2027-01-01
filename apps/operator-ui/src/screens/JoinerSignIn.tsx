@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { address, atDoor } from '../api/place';
 import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 
 export function JoinerSignIn({ slug }: { slug: string }) {
+  if (!atDoor()) return <SignInView slug={slug} />;
+  return (
+    <section className="card settings-group" aria-label="Google sign-in">
+      <h2>Sign in to Google Meet</h2>
+      <p>Do this on this company's own page, on the computer it runs on.</p>
+    </section>
+  );
+}
+
+function SignInView({ slug }: { slug: string }) {
   const { session } = useServices();
   const [approval, setApproval] = useState('');
   const [message, setMessage] = useState('');
@@ -27,7 +38,7 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       return;
     }
     async function post(action: unknown) {
-      const response = await fetch('/api/v1/ui/joiner-sign-in', {
+      const response = await fetch(address('/api/v1/ui/joiner-sign-in'), {
         method: 'POST',
         cache: 'no-store',
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
@@ -54,7 +65,7 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       setMessage(
         id
           ? 'The Google sign-in view ended. Check the joiner account before joining.'
-          : 'Could not open Chrome. Check the hidden display and profile, then request a new code.',
+          : 'Could not open Chrome. Check the separate display and profile, then request a new code.',
       );
     }
     active.current = {
@@ -95,8 +106,8 @@ export function JoinerSignIn({ slug }: { slug: string }) {
       ) : (
         <>
           <p>
-            One hidden browser session for {slug} is approved with a one-time code made on the server, on purpose: no
-            page makes that code. The view closes after ten minutes.
+            One browser session on the server for {slug} is approved with a one-time code made on the server, on
+            purpose: no page makes that code. The view closes after ten minutes.
           </p>
           <AtATerminal command={`cardea ui pair --approve-joiner-sign-in ${slug}`} />
           <label>
@@ -134,7 +145,7 @@ export function JoinerSignIn({ slug }: { slug: string }) {
             if (e.key !== 'Shift') active.current?.send({ key: e.shiftKey && e.key === 'Tab' ? 'Shift+Tab' : e.key });
           }}
         >
-          <img draggable={false} src={`data:image/jpeg;base64,${frame}`} alt="Google sign-in on the hidden display" />
+          <img draggable={false} src={`data:image/jpeg;base64,${frame}`} alt="Google sign-in on the separate display" />
         </button>
       ) : null}
     </section>

@@ -55,6 +55,7 @@
                 "properties": {
                   "guests": {},
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -91,6 +92,7 @@
                 "type": "object",
                 "properties": {
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -304,6 +306,10 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 120
+      },
+      "asWritten": {
+        "type": "boolean",
+        "const": true
       }
     },
     "required": [
@@ -379,6 +385,7 @@
         "properties": {
           "guests": {},
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -415,6 +422,7 @@
         "type": "object",
         "properties": {
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -489,6 +497,7 @@
     "type": "object",
     "properties": {
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
@@ -522,6 +531,7 @@
     "properties": {
       "guests": {},
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},

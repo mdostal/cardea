@@ -26,6 +26,7 @@ export const FACE_CONTROLS = [
   'lookRight',
   'lookUp',
   'lookDown',
+  'breathe',
 ] as const;
 export type FaceControl = (typeof FACE_CONTROLS)[number];
 /** The five VRM mouth shapes. A model that can make them is moved by them instead of jawOpen, mouthRound and mouthWide. */
@@ -74,6 +75,7 @@ const VRM_PRESETS: Record<FaceControl, [string, number][]> = {
   lookRight: [['lookright', 1]],
   lookUp: [['lookup', 1]],
   lookDown: [['lookdown', 1]],
+  breathe: [],
 };
 
 /** Morph names for each control: OpenXR face expressions first, then ARKit blendshapes. */
@@ -261,6 +263,12 @@ const NAMES: Record<FaceControl, [string, number][]> = {
     ['eyelookdownright', 1],
     ['eyelookdownl', 1],
     ['eyelookdownr', 1],
+  ],
+  // The chest filling, where a maker gave the model a shape for it.
+  breathe: [
+    ['breathin', 1],
+    ['breathein', 1],
+    ['chestexpand', 1],
   ],
 };
 

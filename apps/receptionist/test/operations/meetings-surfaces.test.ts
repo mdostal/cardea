@@ -33,7 +33,6 @@ const PLAN = [
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
   ['meetings.joiners.status', 'read', 'read', true, { slug: 'studio' }],
-  ['meetings.joiners.sign_in', 'approval_required', 'admin', true, { slug: 'studio' }],
   // The ways into each service's meetings (PANT-4311): a new order is the protected setting.
   ['meetings.ways', 'read', 'read', true, { slug: 'studio' }],
   // Test calls with a brief (PANT-3288): an AI client cannot go ahead, and what it books is held.

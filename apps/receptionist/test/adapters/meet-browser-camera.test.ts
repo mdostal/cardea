@@ -304,8 +304,8 @@ describe('Google Meet live face camera (PANT-3170)', () => {
     expect(loadMeetCamera(h, 'studio', '2d')?.liveFace).toBeUndefined();
     const camera = loadMeetCamera(h, 'studio', '3d', () => {}, {});
     expect(camera?.states.idle).toMatch(/^data:image\//);
-    expect(camera?.liveFace?.controls.aa).toBeDefined();
-    expect(camera?.liveFace?.notice).toBeUndefined();
+    expect(camera?.liveFace).toMatchObject({ controls: { aa: expect.anything() } });
+    expect(camera?.liveFace).not.toHaveProperty('notice');
   });
 
   it('stays on the stills, saying why, when there is no model to draw', () => {
@@ -320,7 +320,7 @@ describe('Google Meet live face camera (PANT-3170)', () => {
     const test = loadMeetCamera(h, 'studio', '3d', () => {}, {
       [LIVE_FACE_TEST_MODEL_ENV]: join(dir, 'test.glb'),
     });
-    expect(test?.liveFace?.notice).toBe('Test model, not the character');
+    expect(test?.liveFace).toMatchObject({ notice: 'Test model, not the character' });
   });
 
   it('gives the Meet page the face kit, the 15 fps budget and then the model', async () => {

@@ -57,6 +57,22 @@ describe('reading mouth shapes from the voice (PANT-3422)', () => {
     }
   });
 
+  it('tells a hum behind shut lips and a hiss from a vowel (PANT-4773)', () => {
+    for (const rate of [48000, 24000]) {
+      const n = window(rate);
+      const hum = Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * 190 * i) / rate) * 0.08);
+      const loud = vowel(VOWELS.aa, 190, rate, 0.1).subarray(0, n);
+      const analyser = createVoiceAnalyser();
+      expect(analyser.analyse(loud, rate).pressed, `vowel at ${rate}`).toBeLessThan(0.1);
+      expect(analyser.analyse(hum, rate).pressed, `hum after it at ${rate}`).toBeGreaterThan(0.8);
+      // As loud as the voice has been, a hum is a vowel such as "oo".
+      expect(createVoiceAnalyser().analyse(hum, rate).pressed, `hum alone at ${rate}`).toBe(0);
+      expect(analyser.analyse(noise(n, 0.2), rate).hiss, `noise at ${rate}`).toBeGreaterThan(0.8);
+      expect(analyser.analyse(noise(n, 0.01), rate).hiss, `breath at ${rate}`).toBe(0);
+      expect(analyser.analyse(loud, rate).hiss ?? 0).toBe(0);
+    }
+  });
+
   it('closes as soon as the newest samples are silent, though the window still holds the vowel', () => {
     const sound = vowel(VOWELS.aa, 120, 48000, 0.1);
     const tail = new Float32Array(2048);
@@ -104,6 +120,9 @@ function play(driver: ReturnType<typeof createFaceDriver>, sound: Float32Array, 
   return poses;
 }
 
+// How far an eye turns at full weight, as the driver counts it.
+const EYE_DEGREES = 32;
+
 describe('the face driver with the voice (PANT-3422)', () => {
   it('gives each vowel its own mouth, and closes within 80 ms of silence', () => {
     const rate = 48000;
@@ -142,8 +161,115 @@ describe('the face driver with the voice (PANT-3422)', () => {
     expect(smile(1400)).toBeCloseTo(0.85, 5);
   });
 
-  it('keeps a trace of the expression while speaking', () => {
-    const run = (before: string) => {
+  it('smiles once as it appears, then rests neutral in every pause (PANT-4681)', () => {
+    const driver = createFaceDriver(5);
+    const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+    const silent: FaceVoice = { level: 0, voiced: false, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    let opening = 0;
+    for (let at = 0; at <= 1500; at += 33) opening = Math.max(opening, driver.update(at).weights.smile ?? 0);
+    expect(opening).toBeGreaterThan(0.5);
+    expect(driver.update(1500).weights.smile).toBe(0);
+    let at = 1500;
+    for (const state of ['listening', 'thinking', 'speaking', 'idle', 'speaking']) {
+      driver.setState(state);
+      // A second of voice while it speaks, then a pause: no state rests in a smile.
+      for (let i = 0; i < 60; i++) {
+        at += 33;
+        driver.setVoice(state === 'speaking' && i < 30 ? voice : silent, at);
+        const pose = driver.update(at);
+        expect(pose.weights.smile).toBe(0);
+        expect(pose.weights.frown).toBe(0);
+      }
+    }
+    driver.setState('pleased');
+    driver.update(at + 400);
+    expect(driver.update(at + 800).weights.smile).toBeGreaterThan(0.8);
+    driver.setState('listening');
+    driver.update(at + 900);
+    expect(driver.update(at + 1300).weights.smile).toBe(0);
+  });
+
+  it('ends a smile with the normal blend when the state changes under it', () => {
+    const smileAfter = (steps: [string, number][], voice?: FaceVoice) => {
+      const driver = createFaceDriver(5);
+      let at = 0;
+      let before = driver.update(at).weights;
+      for (const [state, ms] of steps) {
+        driver.setState(state);
+        for (const end = at + ms; at < end; ) {
+          at += 10;
+          if (voice) driver.setVoice(voice, at);
+          const { weights } = driver.update(at);
+          for (const control of ['smile', 'frown'])
+            expect(Math.abs((weights[control] ?? 0) - (before[control] ?? 0)), `${state} at ${at}`).toBeLessThan(0.08);
+          before = weights;
+        }
+      }
+      return before.smile ?? 0;
+    };
+    const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
+    for (const next of ['sorry', 'listening', 'thinking', 'confused']) {
+      // The opening smile, at its height.
+      expect(smileAfter([['idle', 500]])).toBeGreaterThan(0.5);
+      expect(
+        smileAfter([
+          ['idle', 500],
+          [next, 310],
+        ]),
+        next,
+      ).toBe(0);
+      // The smile left from a mood, with and without a voice.
+      for (const said of [undefined, voice]) {
+        expect(
+          smileAfter(
+            [
+              ['pleased', 700],
+              ['speaking', 200],
+              [next, 310],
+            ],
+            said,
+          ),
+          next,
+        ).toBe(0);
+      }
+    }
+    // A face that first appears sorry does not smile over it.
+    const sorry = createFaceDriver(5);
+    sorry.setState('sorry');
+    for (let at = 0; at < 1500; at += 33) expect(sorry.update(at).weights.smile).toBe(0);
+  });
+
+  it('eases a mood smile down as it starts to speak, without a dip', () => {
+    for (const mood of ['pleased', 'goodbye']) {
+      const driver = createFaceDriver(5);
+      driver.setState(mood);
+      for (let at = 0; at <= 2000; at += 33) driver.update(at);
+      let before = driver.update(2000).weights.smile ?? 0;
+      expect(before).toBeGreaterThan(0.7);
+      driver.setState('speaking');
+      for (let at = 2020; at <= 4000; at += 20) {
+        const smile = driver.update(at).weights.smile ?? 0;
+        expect(smile, `${mood} at ${at}`).toBeLessThanOrEqual(before);
+        if (at <= 2300) expect(smile).toBeGreaterThan(0.6);
+        before = smile;
+      }
+      expect(before).toBe(0);
+    }
+  });
+
+  it('takes a stress reading that is not a number as none', () => {
+    const driver = createFaceDriver(5);
+    driver.setState('speaking');
+    for (let at = 0; at < 600; at += 33) {
+      driver.setVoice({ level: 0.4, voiced: true, aa: 0.4, ih: 0, ou: 0, ee: 0, oh: 0, stress: Number.NaN }, at);
+      const pose = driver.update(at);
+      for (const value of [pose.yaw, pose.pitch, pose.roll, ...Object.values(pose.weights)])
+        expect(Number.isFinite(value)).toBe(true);
+    }
+  });
+
+  it('keeps a trace of the expression while speaking, and a smile only for a moment', () => {
+    const run = (before: string): Record<string, number> & { smiled: number } => {
       const driver = createFaceDriver(4);
       driver.setState(before);
       driver.update(0);
@@ -151,16 +277,20 @@ describe('the face driver with the voice (PANT-3422)', () => {
       driver.setState('speaking');
       const voice: FaceVoice = { level: 0.4, voiced: true, aa: 0.5, ih: 0, ou: 0, ee: 0, oh: 0 };
       let pose = driver.update(500);
-      for (let at = 533; at < 1500; at += 33) {
+      let smile = 0;
+      for (let at = 533; at < 3000; at += 33) {
         driver.setVoice(voice, at);
         pose = driver.update(at);
+        if (at > 700) smile = Math.max(smile, pose.weights.smile ?? 0);
       }
-      return pose.weights;
+      return { ...pose.weights, smiled: smile };
     };
     const plain = run('idle');
     const pleased = run('pleased');
     const sorry = run('sorry');
-    expect(pleased.smile ?? 0).toBeGreaterThan((plain.smile ?? 0) + 0.1);
+    expect(pleased.smiled).toBeGreaterThan(0.2);
+    expect(pleased.smile).toBe(0);
+    expect(pleased.browUp ?? 0).toBeGreaterThan(plain.browUp ?? 0);
     expect(sorry.frown ?? 0).toBeGreaterThan(0.1);
     expect(plain.frown ?? 0).toBe(0);
     // The trace is a trace: the mouth still speaks.
@@ -231,9 +361,10 @@ describe('the face driver with the voice (PANT-3422)', () => {
         const pose = driver.update(at);
         if (at === 1200) before = pose;
         if (at > 1380 && at <= 1700 && before) {
-          const gaze = ['lookLeft', 'lookRight', 'lookUp', 'lookDown'].some(
-            (k) => Math.abs((pose.weights[k] ?? 0) - (before?.weights[k] ?? 0)) > 0.05,
-          );
+          // Where it looks, not how the eyes sit in the head: they turn against the head to stay on the viewer.
+          const x = (p: FacePose) => (p.weights.lookRight ?? 0) - (p.weights.lookLeft ?? 0) - p.yaw / EYE_DEGREES;
+          const y = (p: FacePose) => (p.weights.lookUp ?? 0) - (p.weights.lookDown ?? 0) + p.pitch / EYE_DEGREES;
+          const gaze = Math.abs(x(pose) - x(before)) > 0.15 || Math.abs(y(pose) - y(before)) > 0.15;
           if ((pose.weights.blink ?? 0) > 0.3 || gaze) changed = true;
         }
       }

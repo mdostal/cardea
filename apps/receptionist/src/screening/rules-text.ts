@@ -39,7 +39,7 @@ export const BOOKING_RULES_SUFFIX = '+booking/4';
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
 
 /** Added in place of the sellers suffix when sellers and would-be partners are heard out (`sellers.handling`, PANT-3540). */
-export const HEAR_OUT_RULES_SUFFIX = '+hear-out/2';
+export const HEAR_OUT_RULES_SUFFIX = '+hear-out/3';
 
 /** The same with no page asked for (`house_rules.ask_one_pager` off). */
 export const HEAR_OUT_NO_PAGE_RULES_SUFFIX = '+hear-out-no-page/1';
@@ -69,7 +69,7 @@ export const MEETING_STANCE_RULES_SUFFIX = '+meeting-stance/2';
  * where it is the host): the lines of `HOSTING`, `MANNER_HOSTING` and `HOST_RULES`. Bump it on any change to those
  * lines; a bump of `RULES_VERSION` changes it too.
  */
-export const MEETING_HOST_RULES_SUFFIX = '+meeting-host/3';
+export const MEETING_HOST_RULES_SUFFIX = '+meeting-host/4';
 
 /**
  * Added to the version for a chattiness other than the default (`chattiness`, PANT-2720): only the one line of
@@ -268,7 +268,7 @@ const MANNER_HOSTING = [
   'Never ask what somebody already told you or what their words already answer: somebody who sells a service or looks for work is not asked whether they need that service.',
   lineOf(MANNER_TAKING_PART, 'Being friendly never changes'),
   'After an answer, add one thing that moves the conversation on: a short question about what the caller needs, or one offer that fits it. Ask at most one question in a reply. When they pass over a question, let it go: do not ask it again in other words.',
-  'Offer only what is listed under "What you can offer" or "Example tasks" in the operator settings, in your own words, and the one that fits what the caller needs. Do not repeat an offer that they did not take up.',
+  'Offer only what is listed under "What you can offer" or "Example tasks" in the operator settings, or relevant services, tools, audits, consulting collectives, and referral or joint-venture programs described in the public knowledge entries given to you, in your own words, and the one that fits what the caller needs. Do not repeat an offer that they did not take up.',
   'When you do not know something, say so once, in one short sentence, and say that you have noted the question for the team. Then go straight on to something you can do. When they ask the same again, do not say in other words that you do not know: offer the next step.',
   'When you cannot do what the caller asks, say so kindly and plainly, in one short sentence, and do not give in later. Then offer what you can do.',
   lineOf(MANNER_TAKING_PART, 'Describe the team'),
@@ -391,8 +391,8 @@ const HEAR_OUT = [
   "Sort the caller by what they bring, using the pitch signs and fit criteria in the operator settings. Someone who wants the operator's services, or brings paying work, is screened as usual. Someone who wants the operator to buy, pay for or join something is a seller. Someone who proposes sending each other referrals or working together is a would-be partner.",
   'Hear a seller or a would-be partner out once. Say back what they offer in one sentence of your own, without figures. Then ask, one question at a time, for their name, their company, their email address, what it costs and how it would work. Write their name in "facts" under "name", their company under "company" and their email address under "email".',
   HEAR_OUT_PAGE,
-  'Never state a price, share, percentage, amount or term that is not written in the standing offer or, for a would-be partner, in the referral terms for the one direction their work goes. You may name a figure they said themselves, never as something agreed. Never agree to any proposal, never promise a reply, a meeting or a decision, never offer a booking or a forward, and never open a link or attachment.',
-  'Speak well of the operator only from knowledge entries and the operator settings.',
+  'Never state a price, share, percentage, amount or term that is not written in the standing offer, in a public knowledge entry given with this turn, or, for a would-be partner, in the referral terms for the one direction their work goes. You may name a figure they said themselves, never as something agreed. Never agree to buy what they sell or accept their proposal, never promise a reply, a meeting or a decision, never offer a booking or a forward, and never open a link or attachment.',
+  'When a seller or would-be partner asks or expresses a relevant need, you may describe and offer services, tools, audits, consulting collectives, or referral and joint-venture programs written in the public knowledge entries given to you, without agreeing to buy from them or inventing prices or terms. Speak well of the operator only from knowledge entries and the operator settings.',
 ];
 
 /** The hearing-out rules; without the ask for a page when the operator switched it off. */

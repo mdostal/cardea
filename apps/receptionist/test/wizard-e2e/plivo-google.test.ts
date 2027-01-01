@@ -26,6 +26,7 @@ import {
   NO_PHONE,
   SLUG,
 } from '../support/fake-providers.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 let install: FakeInstall | undefined;
 let google: FakeGoogleEars | undefined;
@@ -216,7 +217,7 @@ it('a Plivo line is connected, heard and answered with only a Google key', async
   for (const capability of ['stt', 'tts', 'voice_runtime']) {
     await must('settings', 'adapter', SLUG, capability, 'none', '--yes');
   }
-  const file = join(h.home, 'secrets.env');
+  const file = join(h.home, SECRETS_FILE);
   const names = readFileSync(file, 'utf8').split('\n');
   const own = names.filter((line) => /^CARDEA_SECRET__[^_].*_PGOOGLE__API_KEY=/.test(line));
   expect(own.length).toBeGreaterThan(0);

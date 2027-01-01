@@ -1,29 +1,50 @@
 #!/usr/bin/env bash
 # One-command install for an operator who is not a developer (PANT-2745, persona finding f04).
 #
+# Download it, read it, then run it:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
+#   less install
+#   bash install
+#
+# or, as one line:
+#
 #   curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
 #
-# It needs no Node, no git and no npm on the machine: it downloads Node 24 from nodejs.org (checked
-# against the release's SHASUMS256.txt) unless a Node 24.15 or newer is already there, downloads the
-# newest published Cardea release and checks its signature (PANT-3694: Ed25519 over
-# "cardea release <version> sha256:<hex>", the key install-server and `cardea update` trust; a release that
-# does not match is never installed), builds it in its own folder, puts a `cardea` command in $HOME/.local/bin and
+# What this changes on your machine. All of it is in your own account: nothing is installed system-wide and
+# no administrator password is asked for.
+#   - The program folder, $HOME/.local/share/cardea-app (--dir or CARDEA_INSTALL_DIR). Cardea is built there.
+#     A Node 24 is downloaded into it from nodejs.org, and checked against the SHA-256 pinned in this script,
+#     unless a Node 24.15 or newer is already on this computer.
+#   - The `cardea` command, $HOME/.local/bin/cardea (CARDEA_INSTALL_BIN): a three-line launcher script.
+#   - On macOS only: a launchd agent, $HOME/Library/LaunchAgents/local.cardea.plist, that keeps Cardea running
+#     while you are signed in, and its log in $HOME/Library/Logs/Cardea. --no-service leaves both out.
+#   - Only with --add-to-path: one line, ending in "# cardea", in your shell's startup file ($HOME/.zshrc,
+#     $HOME/.bashrc or $HOME/.profile). Without it this script prints the line and edits nothing.
+#   - Your receptionists and keys are not in the program folder. They live in the instance home
+#     ($HOME/.local/share/cardea, or CARDEA_HOME), which the setup makes and an update never touches.
+# To undo it: stop Cardea (`cardea stop`; on macOS `launchctl bootout gui/$(id -u)/local.cardea`, then delete
+# the .plist), delete the program folder and the `cardea` command, and delete the "# cardea" line if you asked
+# for it. Deleting the instance home deletes your receptionists and keys.
+#
+# It needs no Node, no git and no npm on the machine. It downloads the newest published Cardea release and
+# checks its signature (PANT-3694: Ed25519 over "cardea release <version> sha256:<hex>", the key
+# install-server and `cardea update` trust; a release that does not match is never installed), builds it and
 # opens the setup in your browser (PANT-3603; with --terminal: runs the setup wizard in the terminal). Run it
-# again to update; your receptionists and keys are kept, because they live in the instance home, never in the
-# program folder. A Cardea that runs restarts on the new version once no call is live and no meeting is in
-# progress; until then the page says what it waits for (PANT-3605). Cardea keeps running after the window
-# closes: as a user service on Linux, as a launchd agent on macOS. Nothing is installed system-wide and no
-# administrator password is asked for. macOS and Linux; on Windows, run it inside WSL.
+# again to update. A Cardea that runs restarts on the new version once no call is live and no meeting is in
+# progress; until then the page says what it waits for (PANT-3605). macOS and Linux; on Windows, run it
+# inside WSL.
 #
 # Options: --release <x.y.z> (that signed release instead of the newest), --ref <branch or tag> (the source
 # of a branch, for developers: not a checked release), --release-key <file.pem> (trust this key too, for
-# your own releases), --dir <program folder>, --terminal, --no-setup, --no-path, --no-service (on macOS:
+# your own releases), --dir <program folder>, --terminal, --no-setup, --add-to-path, --no-service (on macOS:
 # no launchd agent), --window (macOS, used by Install Cardea.app: there is no terminal, so the setup opens in the
-# browser of the Cardea running in the background, also after an update; PANT-3695), --help. --browser still works
-# and changes nothing.
+# browser of the Cardea running in the background, also after an update; PANT-3695), --help. --browser and
+# --no-path still work and change nothing.
 # Environment: CARDEA_INSTALL_DIR, CARDEA_INSTALL_RELEASE, CARDEA_INSTALL_REF, CARDEA_INSTALL_BIN (where
 # the `cardea` command goes), CARDEA_INSTALL_RELEASES (where releases are published, default the GitHub
-# releases), CARDEA_INSTALL_SOURCE (a local folder or archive URL, used as it is).
+# releases), CARDEA_INSTALL_SOURCE (a local folder or archive URL, used as it is), CARDEA_INSTALL_NODE_DIST
+# (a mirror of nodejs.org/dist; the download must still match the SHA-256 pinned here).
 #
 # Everything runs inside main, called on the last line, so a download cut short runs nothing.
 set -euo pipefail
@@ -36,7 +57,15 @@ REPO_RELEASES=https://github.com/mdostal/cardea/releases
 RELEASE_KEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAUR+hHU5qTR8mP4sIHL/Hkl1oVW/Q9gQWxFJcQM1uVME=
 -----END PUBLIC KEY-----'
-NODE_DIST=https://nodejs.org/dist/latest-v24.x
+# The Node this script downloads, and the SHA-256 of each archive as nodejs.org publishes it in that
+# version's SHASUMS256.txt. Pinned here, so the download is not checked against a list fetched from the same
+# place. scripts/install-server pins the same version for Linux; a test keeps the two equal.
+NODE_VERSION=24.24.0
+NODE_SHA256_linux_x64=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
+NODE_SHA256_linux_arm64=b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8
+NODE_SHA256_darwin_x64=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272
+NODE_SHA256_darwin_arm64=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14
+NODE_DIST=https://nodejs.org/dist
 LAUNCHER_MARK='# cardea launcher written by scripts/install'
 AGENT_LABEL=local.cardea
 # How long a running Cardea has to restart on the new version before the installer stops waiting.
@@ -51,7 +80,7 @@ fail() {
 usage() {
   sed -n '2,/^# Everything runs/p' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null | sed '$d; s/^# \{0,1\}//' ||
     true
-  printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal | --window] [--no-setup] [--no-path] [--no-service]\n'
+  printf 'usage: install [--release <x.y.z> | --ref <branch or tag>] [--release-key <file.pem>] [--dir <folder>] [--terminal | --window] [--no-setup] [--add-to-path] [--no-service]\n'
 }
 
 node_is_new_enough() {
@@ -86,9 +115,9 @@ platform() {
 }
 
 # Prints the bin directory of a Node 24.15+: the one on PATH, one installed here before, or a new
-# download into "$dir/node".
+# download into "$dir/node", which must match the SHA-256 pinned above.
 ensure_node() {
-  local dir=$1 work=$2 plat name want got
+  local dir=$1 work=$2 plat name want got dist=${CARDEA_INSTALL_NODE_DIST:-$NODE_DIST}
   if command -v node >/dev/null 2>&1 && node_is_new_enough node; then
     dirname "$(command -v node)"
     return
@@ -98,16 +127,20 @@ ensure_node() {
     return
   fi
   plat=$(platform)
-  say "downloading Node ${NODE_MIN_MAJOR} for $plat from nodejs.org" >&2
-  curl -fsSL "$NODE_DIST/SHASUMS256.txt" -o "$work/SHASUMS256.txt" ||
-    fail "could not reach nodejs.org; check the internet connection and run the command again"
-  name=$(awk -v suffix="-$plat.tar.gz" '{ n = $2; if (substr(n, length(n) - length(suffix) + 1) == suffix && n ~ /^node-v[0-9.]+-/) print n }' \
-    "$work/SHASUMS256.txt" | head -n 1)
-  [ -n "$name" ] || fail "nodejs.org lists no Node ${NODE_MIN_MAJOR} for $plat"
-  want=$(awk -v n="$name" '$2 == n { print $1 }' "$work/SHASUMS256.txt")
-  curl -fsSL "$NODE_DIST/$name" -o "$work/$name" || fail "could not download $name from nodejs.org"
+  name="node-v$NODE_VERSION-$plat.tar.gz"
+  case "$plat" in
+  linux-x64) want=$NODE_SHA256_linux_x64 ;;
+  linux-arm64) want=$NODE_SHA256_linux_arm64 ;;
+  darwin-x64) want=$NODE_SHA256_darwin_x64 ;;
+  darwin-arm64) want=$NODE_SHA256_darwin_arm64 ;;
+  *) fail "this installer has no checksum for Node on $plat" ;;
+  esac
+  say "downloading Node $NODE_VERSION for $plat from nodejs.org" >&2
+  curl -fsSL "$dist/v$NODE_VERSION/$name" -o "$work/$name" ||
+    fail "could not download $name from nodejs.org; check the internet connection and run the command again"
   got=$(sha256_of "$work/$name")
-  [ "$got" = "$want" ] || fail "the Node download does not match its checksum; nothing was installed, run the command again"
+  [ "$got" = "$want" ] ||
+    fail "the Node download does not match the checksum in this installer; nothing was installed, run the command again"
   rm -rf "$work/node"
   mkdir -p "$work/node"
   tar -xzf "$work/$name" -C "$work/node" --strip-components=1
@@ -217,20 +250,34 @@ write_launcher() {
   mv "$target.tmp" "$target"
 }
 
-# Adds the bin folder to PATH in the shell's startup file, once.
+# The line that puts the bin folder on PATH, and the startup file of the person's shell it belongs in.
+path_line() { printf 'export PATH="%s:$PATH"  # cardea\n' "$1"; }
+startup_file() {
+  case "${SHELL:-}" in
+  */zsh) printf '%s\n' "$HOME/.zshrc" ;;
+  */bash) printf '%s\n' "$HOME/.bashrc" ;;
+  *) printf '%s\n' "$HOME/.profile" ;;
+  esac
+}
+
+# Only with --add-to-path: adds the bin folder to PATH in the shell's startup file, once.
 add_to_path() {
   local bin=$1 file line
   case ":$PATH:" in *":$bin:"*) return 0 ;; esac
-  case "${SHELL:-}" in
-  */zsh) file="$HOME/.zshrc" ;;
-  */bash) file="$HOME/.bashrc" ;;
-  *) file="$HOME/.profile" ;;
-  esac
-  line="export PATH=\"$bin:\$PATH\"  # cardea"
+  file=$(startup_file)
+  line=$(path_line "$bin")
   if ! grep -qF "$line" "$file" 2>/dev/null; then
     printf '\n%s\n' "$line" >>"$file"
     say "added $bin to PATH in $file (new terminal windows pick it up)"
   fi
+}
+
+# Without --add-to-path nothing of the person's is edited: says how to get `cardea` found, when it is not.
+say_path() {
+  local bin=$1
+  case ":$PATH:" in *":$bin:"*) return 0 ;; esac
+  say "to type just \"cardea\" in new terminal windows, add this line to $(startup_file) (or run this install with --add-to-path):"
+  say "  $(path_line "$bin")"
 }
 
 # The instance home, as `cardea` finds it without --home (home/resolve.ts): CARDEA_HOME, the home of the
@@ -241,7 +288,7 @@ instance_home() {
     printf '%s\n' "$CARDEA_HOME"
     return
   fi
-  if [ -f "$unit" ] && head -n 1 "$unit" | grep -q '^# Written by Cardea'; then
+  if [ -f "$unit" ] && grep -q '^# Written by Cardea' <<<"$(head -n 1 "$unit")"; then
     written=$(sed -n 's/^Environment=CARDEA_HOME=\([^[:space:]]*\)$/\1/p' "$unit" | head -n 1)
     if [ -n "$written" ]; then
       written=${written//%%/$'\001'}
@@ -421,7 +468,7 @@ main() {
   local ref=${CARDEA_INSTALL_REF:-} release=${CARDEA_INSTALL_RELEASE:-} release_key='' label
   local dir=${CARDEA_INSTALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cardea-app}
   local bin=${CARDEA_INSTALL_BIN:-$HOME/.local/bin}
-  local setup=browser path=1 service=1 window=0 os home running
+  local setup=browser path=0 service=1 window=0 os home running
   while [ $# -gt 0 ]; do
     case "$1" in
     --ref) [ $# -ge 2 ] || fail '--ref needs a branch or tag'; ref=$2; shift 2 ;;
@@ -431,6 +478,7 @@ main() {
     --browser) setup=browser; shift ;;
     --terminal) setup=terminal; shift ;;
     --no-setup) setup=0; shift ;;
+    --add-to-path) path=1; shift ;;
     --no-path) path=0; shift ;;
     --no-service) service=0; shift ;;
     --window) window=1; setup=browser; shift ;;
@@ -515,6 +563,7 @@ main() {
     say "installed: $("$bin/cardea" --version) (from $label, not a checked release)"
   fi
   say "the cardea command is $bin/cardea"
+  if [ "$path" = 0 ] && [ "$window" = 0 ]; then say_path "$bin"; fi
   if [ "$service" = 1 ]; then write_agent "$bin" "$node_bin"; fi
 
   if [ -n "$running" ]; then

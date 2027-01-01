@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freePort } from '../apps/receptionist/test/support/free-port.ts';
+import { operatorToken } from './lib/operator-token.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const cli = join(root, 'apps/receptionist/dist/cli/main.js');
@@ -131,7 +132,7 @@ async function main() {
     const closed = await get(`${base}/api/v1/status`);
     check(closed.status === 401, `status without the token answered ${closed.status}, expected 401`);
 
-    const token = readFileSync(join(home, 'secrets.env'), 'utf8').match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
+    const token = await operatorToken(home);
     check(token !== undefined, 'the home holds no operator token');
     check(!out.includes(token) && !err.includes(token), 'start printed the operator token');
     const open = await get(`${base}/api/v1/status`, { authorization: `Bearer ${token}` });

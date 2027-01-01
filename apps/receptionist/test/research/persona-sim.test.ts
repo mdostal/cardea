@@ -16,7 +16,6 @@ import {
   makeAsk,
   orderTable,
   type PersonaRun,
-  type RerunResult,
   rerun,
   rerunTable,
   runPersona,
@@ -334,17 +333,14 @@ describe('the runner with a fake model (S11.19)', () => {
   });
 });
 
-/** The findings docs/research/persona-sim.md reports as fixed, confirmed by the rerun. */
-const FIXED = ['f01', 'f07', 'f08', 'f17', 'f34'];
-
-describe('the committed study (S11.19, S11.20)', () => {
+// The reruns of the fixed findings (S11.20) and their run folders are kept in the cardea-ops repository
+// (research/persona-sim/runs); its tests check them against docs/research/persona-sim.md.
+describe('the committed study (S11.19)', () => {
   const dir = 'docs/research/persona-sim/';
   let result = {} as StudyResult;
-  let again = {} as RerunResult;
   let summary = '';
   beforeAll(() => {
     result = JSON.parse(read(`${dir}first/findings.json`)) as StudyResult;
-    again = JSON.parse(read(`${dir}rerun/rerun.json`)) as RerunResult;
     summary = read('docs/research/persona-sim.md');
   });
 
@@ -363,26 +359,12 @@ describe('the committed study (S11.19, S11.20)', () => {
     expect(summary).toContain(orderTable(result.order));
   });
 
-  it('shows the rerun of the affected personas, before and after', () => {
-    expect(again.rows.length).toBeGreaterThan(0);
-    expect(summary).toContain(rerunTable(again.rows));
-    // The findings the summary calls fixed: at most a third of the personas that reported them still do.
-    for (const id of FIXED) {
-      const row = again.rows.find((one) => one.id === id);
-      expect(row, id).toBeDefined();
-      expect((row?.after ?? 0) * 3, id).toBeLessThanOrEqual(row?.before ?? 0);
-      expect(summary).toContain(`| ${id} | fixed |`);
-    }
-  });
-
   it('holds persona output as plain text only (S11.21)', () => {
-    for (const sub of ['first', 'rerun']) {
-      for (const name of readdirSync(new URL(`${dir}${sub}/runs/`, ROOT))) {
-        const run = JSON.parse(read(`${dir}${sub}/runs/${name}`)) as PersonaRun;
-        for (const step of run.steps) {
-          for (const note of step.notes) expect(cleanText(note.text, 300)).toBe(note.text);
-          for (const given of step.given) expect(cleanText(given, 200)).toBe(given);
-        }
+    for (const name of readdirSync(new URL(`${dir}first/runs/`, ROOT))) {
+      const run = JSON.parse(read(`${dir}first/runs/${name}`)) as PersonaRun;
+      for (const step of run.steps) {
+        for (const note of step.notes) expect(cleanText(note.text, 300)).toBe(note.text);
+        for (const given of step.given) expect(cleanText(given, 200)).toBe(given);
       }
     }
   });

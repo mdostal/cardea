@@ -28,7 +28,7 @@ description: 'No test has ever run against a real Meet. `docs/live-checks.yaml` 
 
   3. Start the service, or use the running one.
 
-  4. Open the link on a second hidden display with an independently signed-in Chrome profile. Use the same account
+  4. Open the link on a second separate display with an independently signed-in Chrome profile. Use the same account
   by default or an existing second account (OD3). No anonymous guest or automatic admission is required.
 
   5. The tester''s fake microphone plays three recorded questions in separate turns. Check each turn independently. The tester taps the receptionist''s audio.

@@ -267,6 +267,7 @@ function steered(
       if (phase === 'model' || phase === 'message') current().anticipate?.(turn);
     },
     noteExchange: (line) => current().noteExchange?.(line),
+    aside: async (turn, notice, signal) => (phase === 'model' ? current().aside?.(turn, notice, signal) : undefined),
     finish(how) {
       finished ??= (async () => {
         unregister();

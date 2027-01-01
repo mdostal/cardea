@@ -88,12 +88,17 @@ function pick(root: string, rel: string): string | undefined {
  * the version before an update answers a deep link with its old page, whose files at `/ui/start/assets/` it does not
  * have: a blank page until the new version takes over (PANT-3612).
  */
-async function page(root: string): Promise<string> {
+async function page(root: string, door: boolean): Promise<string> {
   const html = await readFile(resolve(root, 'index.html'), 'utf8');
-  return html.replace(/(\b(?:href|src)=")\.\//g, `$1${UI_PREFIX}`);
+  const own = html.replace(/(\b(?:href|src)=")\.\//g, `$1${UI_PREFIX}`);
+  return door ? own.replace(/<head\b[^>]*>/i, (head) => `${head}${DOOR_MARK}`) : own;
 }
 
-export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = {}): void {
+/** How the page learns that it was served at the shared address of several companies (s51, D250). */
+const DOOR_MARK = '<meta name="cardea-door" content="1">';
+
+/** `door`: the shared address of several companies, whose page is marked and which has no service worker. */
+export function registerUiShell(app: FastifyInstance, opts: { dist?: string; door?: boolean } = {}): void {
   const root = resolve(opts.dist ?? DEFAULT_UI_DIST);
   const built = existsSync(resolve(root, 'index.html'));
   app.register(async (scope) => {
@@ -110,11 +115,17 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = 
         if (!built) return reply.type('text/html; charset=utf-8').send(MISSING_PAGE);
         const rel = (request.params as { '*'?: string })['*'] ?? '';
         const file = pick(root, rel);
-        if (file === undefined) return reply.code(404).type('text/plain; charset=utf-8').send('Not found\n');
+        if (file === undefined || (opts.door === true && file === 'sw.js'))
+          return reply.code(404).type('text/plain; charset=utf-8').send('Not found\n');
+        // `file` is not the text of the request: pick() gives back a path that fileIn() resolved, found inside
+        // `root` and saw to be a regular file, or nothing. `@fastify/static` refuses a path that leaves its root
+        // as well. The rule below is written for Express and does not see either check.
         // `@fastify/static` writes its own `cache-control` unless told not to.
+        // nosemgrep: javascript.express.security.audit.express-res-sendfile.express-res-sendfile
         if (!(UI_REVALIDATE as readonly string[]).includes(file)) return reply.sendFile(file);
         reply.header('cache-control', 'no-cache');
-        if (file === 'index.html') return reply.type('text/html; charset=utf-8').send(await page(root));
+        if (file === 'index.html')
+          return reply.type('text/html; charset=utf-8').send(await page(root, opts.door === true));
         return reply.sendFile(file, { cacheControl: false });
       });
     }

@@ -376,6 +376,13 @@ export interface Conversation {
    */
   noteExchange(line: ExchangedLine): GuardVerdict | undefined;
   /**
+   * Asks the model whether it has something to say that nobody asked for; `turn` is what was said last and `notice`
+   * says what is wanted. Undefined unless the model's own words passed the output guard with no action beside them: a
+   * failure, a refusal or a limit never becomes a fixed line here, and never ends the conversation. Only its cost is
+   * counted. Nothing enters the history: the application adds both lines with `noteExchange` once it was said.
+   */
+  aside(turn: Turn, notice: string, signal: AbortSignal): Promise<string | undefined>;
+  /**
    * A person answers in place of the model (`true`), or the model again (`false`). The silence and
    * turn limits are the model's: while a person holds the conversation, silence is not counted and a
    * party line counts toward neither the turn limit nor the monitor's turn checks. The duration and
@@ -1493,6 +1500,34 @@ export async function createConversation(
       .catch(() => undefined);
   };
 
+  const aside = async (turn: Turn, notice: string, signal: AbortSignal): Promise<string | undefined> => {
+    checkTurn(turn);
+    const free = () => !current && !held && activeTurns === 0 && leavesWith === undefined;
+    if (!free() || counter.totals().costUnits >= limits.maxCostUnits) return undefined;
+    const stop = AbortSignal.any([signal, session.signal]);
+    try {
+      const party = partyLine(turn);
+      const gathered = await gather(turn, party, state(), stop, EARLY);
+      if (gathered === undefined) return undefined;
+      const parts = [...gathered.context, systemNotice(notice)];
+      const result = await abortable(cfg.llm.generate(request(parts, limits.maxTokensPerTurn, stop)), stop);
+      if (result === ABORTED) return undefined;
+      // A breach it causes is reported by the next turn's own count.
+      chargeDropped(result.usage);
+      const parsed = decisionSchema.safeParse(withoutBlankFacts(result.value));
+      if (!parsed.success || parsed.data.action !== null) return undefined;
+      const said = withinLength(parsed.data.say, limits.maxOutputCharsPerTurn);
+      const text = (cfg.groundReply?.(said, party) ?? said).trim();
+      const key = normaliseText(text);
+      if (!key || history.some((line) => line.role === 'assistant' && normaliseText(line.text) === key))
+        return undefined;
+      const guarded = cfg.guard(replyEvent(text), guardContext);
+      return 'verdict' in guarded && guarded.verdict === 'allow' && free() && !stop.aborted ? text : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
     const outcome = finish(
       cause === 'caller_ended'
@@ -1513,6 +1548,7 @@ export async function createConversation(
     noteInterrupted,
     noteActivity,
     noteExchange,
+    aside,
     hold,
     anticipate,
     outcome: () => current,

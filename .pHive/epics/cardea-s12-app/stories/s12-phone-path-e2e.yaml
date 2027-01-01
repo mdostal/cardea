@@ -25,7 +25,7 @@ description: |
 
   IN SCOPE.
   - `apps/operator-ui/e2e/phone-path.e2e.ts`, its helpers (test CA, https proxy, pty runner), and the `ui:e2e:phone` step in `scripts/verify`.
-  - `scripts/live-phone-path.mjs` for the adb run, and the ledger entry's evidence when it is run.
+  - `cardea-ops:scripts/live-phone-path.mjs` for the adb run, and the ledger entry's evidence when it is run.
 
   OUT OF SCOPE. iPhone automation (an iPhone run is recorded by hand in the ledger's evidence and never moves the check alone). Changes to the product code beyond test seams.
 
@@ -35,7 +35,7 @@ description: |
 acceptance_criteria:
 - "S12.13 — Given `cardea start` with the operator address set by the wizard, When the scripted run executes, Then the browser is in a secure context at that address, signs in with the code read from `cardea ui pair` at a real pty, receives one push whose body is only a kind and an id, and opens the screen for that id. Test: `apps/operator-ui/e2e/phone-path.e2e.ts` (step `ui:e2e:phone` in `scripts/verify`)"
 - "S12.14 — Given a handover push that no device opens, When `handover.wait_seconds` passes, Then the caller on the fake carrier hears the message line and the handover ends `message_taken`. Test: `apps/operator-ui/e2e/phone-path.e2e.ts`"
-- "S12.15 — Given an Android phone over adb on the operator's tailnet, When `scripts/live-phone-path.mjs` runs, Then steps 1 to 5 pass with the real push service and the live check `pwa-on-a-phone` is recorded passed with that output. Live check: `docs/live-checks.yaml` (pwa-on-a-phone)"
+- "S12.15 — Given an Android phone over adb on the operator's tailnet, When `cardea-ops:scripts/live-phone-path.mjs` runs, Then steps 1 to 5 pass with the real push service and the live check `pwa-on-a-phone` is recorded passed with that output. Live check: `docs/live-checks.yaml` (pwa-on-a-phone)"
 context:
   key_files:
   - apps/operator-ui/e2e/

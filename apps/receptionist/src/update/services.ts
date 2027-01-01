@@ -10,20 +10,33 @@
 //   update.tries                    a release that could not be made ready, and how often: `<version> <times>`
 // The read-only token of a private repository is the install secret `update.github` TOKEN.
 //
-// notify and auto run from a systemd user timer, cardea-update.timer, beside cardea.service: stopping
-// the service for an update never stops the update itself.
+// notify and auto run from a user timer, cardea-update.timer, beside cardea.service: stopping the
+// service for an update never stops the update itself. The text of the timer and every command to the
+// service manager are in ../service-manager.
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { DOOR_UNIT, doorUnitCli, doorUnitConfigFolder, doorUnitPort, readDoorUnitFile } from '../door/service.js';
+import { doorFolder } from '../door/store.js';
 import { askService } from '../home/ask-service.js';
 import { LOCAL_ADDRESS, openInstallsList } from '../home/installs-list.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { isInsideGitWorkTree } from '../lifecycle/paths.js';
 import type { ChangeBy } from '../operations/types.js';
+import {
+  hasConfigFile,
+  isServiceFile,
+  removeTimerFiles,
+  serviceUnitCli,
+  timerUnits,
+  userService,
+  userServiceLine,
+  writeConfigFile,
+} from '../service-manager/index.js';
 import { storeUpdateSetting } from '../settings/update.js';
 import { openSystemStore } from '../store/system-store.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
@@ -234,50 +247,10 @@ export function serviceCommands(names: ServiceNames): {
   podmanHealth: string;
 } {
   return {
-    stop: `systemctl --user stop ${names.unit}`,
-    start: `systemctl --user start ${names.unit}`,
-    runs: `systemctl --user is-active ${names.unit} | grep -Eqx 'active|activating|reloading'`,
+    stop: userServiceLine.stop(names.unit),
+    start: userServiceLine.start(names.unit),
+    runs: userServiceLine.runs(names.unit),
     podmanHealth: `podman healthcheck run ${names.container} >/dev/null 2>&1`,
-  };
-}
-
-/** A path systemd and sh both take as it is, with no quoting. */
-const PLAIN_PATH = /^\/[A-Za-z0-9._/-]+$/;
-
-function timerUnits(home: string, node: string, cli: string, base?: string): { service: string; timer: string } {
-  // A kill between the two folder moves of an update leaves app.old and no app; the CLI is in app,
-  // so the timer puts app.old back first and the next run recovers from the journal.
-  const exec =
-    base !== undefined && PLAIN_PATH.test(base) && PLAIN_PATH.test(node) && PLAIN_PATH.test(cli)
-      ? `/bin/sh -c 'cd ${base} && { ${HEAL_APP}; }; exec ${node} ${cli} update auto'`
-      : `${node} ${cli} update auto`;
-  return {
-    service: [
-      '# Written by Cardea (cardea update mode). Holds no secret.',
-      '[Unit]',
-      'Description=Cardea update check',
-      '',
-      '[Service]',
-      'Type=oneshot',
-      `Environment=CARDEA_HOME=${home}`,
-      `ExecStart=${exec}`,
-      'UMask=0077',
-      '',
-    ].join('\n'),
-    timer: [
-      '# Written by Cardea (cardea update mode).',
-      '[Unit]',
-      'Description=Cardea update check, hourly',
-      '',
-      '[Timer]',
-      'OnCalendar=hourly',
-      'RandomizedDelaySec=15min',
-      'Persistent=true',
-      '',
-      '[Install]',
-      'WantedBy=timers.target',
-      '',
-    ].join('\n'),
   };
 }
 
@@ -315,7 +288,7 @@ export function otherHomes(
     if (file.path.endsWith('-update.service')) continue;
     const kind: ServiceKind | undefined = file.path.endsWith('.container')
       ? 'podman'
-      : file.path.startsWith('systemd/user/') && file.path.endsWith('.service')
+      : isServiceFile(file.path)
         ? 'systemd'
         : undefined;
     const name = unitNameOf(file.path);
@@ -323,7 +296,7 @@ export function otherHomes(
     if (kind === undefined || name === names.name || written === undefined || found.has(name)) continue;
     const other = resolved(written);
     if (other === posix.resolve(home)) continue;
-    const cli = /^ExecStart=\S+ (\S+) start$/m.exec(file.text)?.[1]?.replace(/%%/g, '%');
+    const cli = serviceUnitCli(file.text);
     const sameFolder =
       kind === 'systemd'
         ? cli !== undefined && posix.resolve(cli).startsWith(app)
@@ -332,9 +305,6 @@ export function otherHomes(
   }
   return [...found.values()];
 }
-
-// biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
-const CONFIG = 'f="${XDG_CONFIG_HOME:-$HOME/.config}/$1"';
 
 export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const testing = process.env.CARDEA_TEST === '1';
@@ -493,7 +463,59 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       }
     }
     notes.push(...byHand(home, files));
-    return withNotes(groupTarget({ home, target: first }, others), notes);
+    const door = await localDoorTarget(base);
+    return withNotes(groupTarget({ home, target: first }, others, door), notes);
+  }
+
+  /**
+   * The shared page (`one-cardea.service`) when it runs this program folder `base` (PANT-4911):
+   * stopped first, before any company, and started last with the new page (and put back last on rollback).
+   */
+  async function localDoorTarget(base: string): Promise<GroupHome | undefined> {
+    const text = await readDoorUnitFile(local);
+    if (text === undefined) return undefined;
+    const unitCli = doorUnitCli(text);
+    const app = `${posix.resolve(base)}/app/`;
+    if (unitCli === undefined || !posix.resolve(unitCli).startsWith(app)) return undefined;
+    const port = doorUnitPort(text);
+    const configFolder = doorUnitConfigFolder(text);
+    const folder = doorFolder(configFolder === undefined ? env : { ...env, XDG_CONFIG_HOME: configFolder });
+    const before = folder === undefined ? undefined : runningService(folder)?.pid;
+    const doorHealthUrl = `http://127.0.0.1:${port}/health`;
+    const fetchImpl = deps.fetchImpl ?? fetch;
+    const doorAnswers = async (): Promise<boolean> => {
+      try {
+        return (await fetchImpl(doorHealthUrl, { signal: AbortSignal.timeout(2000) })).ok;
+      } catch {
+        return false;
+      }
+    };
+    const doorHealthy = async (): Promise<boolean> => {
+      const end = performance.now() + HEALTH_WAIT_SECONDS * 1000;
+      while (performance.now() < end) {
+        const pid = folder === undefined ? undefined : runningService(folder)?.pid;
+        if (before === undefined || pid !== before) {
+          if (await doorAnswers()) return true;
+        }
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+      return false;
+    };
+    const target = shellTarget({
+      shell: local,
+      base,
+      home: base,
+      copies: '-door',
+      ownsCode: false,
+      build: 'true',
+      migrate: 'true',
+      stop: userServiceLine.stop(DOOR_UNIT),
+      start: userServiceLine.start(DOOR_UNIT),
+      runs: userServiceLine.runs(DOOR_UNIT),
+      healthy: doorHealthy,
+      answers: doorAnswers,
+    });
+    return { home: DOOR_UNIT, target: { ...target, leftOff: async () => [] } };
   }
 
   /** The steps of one home on this machine's program folder `base`; only the first home's (`ownsCode`) move the folders. */
@@ -715,35 +737,26 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   async function installTimer(home: HomePath): Promise<string[]> {
     if (inContainer || isInsideGitWorkTree(root)) localBase();
     const installed = basename(root.replace(/\/+$/, '')) === 'app';
-    const units = timerUnits(home, node, cli, installed ? dirname(root.replace(/\/+$/, '')) : undefined);
+    const units = timerUnits(home, node, cli, installed ? dirname(root.replace(/\/+$/, '')) : undefined, HEAL_APP);
     const { timer: TIMER, timerFiles: TIMER_FILES } = await resolveServiceNames(local, home, { strict: true });
     for (const [file, text] of [
       [TIMER_FILES.service, units.service],
       [TIMER_FILES.timer, units.timer],
     ] as const) {
-      await must(
-        local,
-        ['sh', '-c', `${CONFIG}; umask 077; mkdir -p "$(dirname "$f")" && cat > "$f"`, 'sh', file],
-        `writing ${file}`,
-        text,
-      );
+      await must(local, writeConfigFile(file), `writing ${file}`, text);
     }
-    await must(local, ['systemctl', '--user', 'daemon-reload'], 'systemctl --user daemon-reload');
-    await must(local, ['systemctl', '--user', 'enable', '--now', TIMER], `systemctl --user enable --now ${TIMER}`);
+    await must(local, userService.reload(), userService.reload().join(' '));
+    await must(local, userService.enableNow(TIMER), userService.enableNow(TIMER).join(' '));
     return [`Installed ${TIMER} on ${local.where}: it checks for a new release every hour.`];
   }
 
   async function removeTimer(home: HomePath): Promise<string[]> {
     const { timer: TIMER, timerFiles: TIMER_FILES } = await resolveServiceNames(local, home);
-    const present = await local.run(['sh', '-c', `${CONFIG}; test -f "$f"`, 'sh', TIMER_FILES.timer]);
+    const present = await local.run(hasConfigFile(TIMER_FILES.timer));
     if (present.code !== 0) return [];
-    await local.run(['systemctl', '--user', 'disable', '--now', TIMER]);
-    await must(
-      local,
-      ['sh', '-c', `${CONFIG}; rm -f "$f" "\${f%.timer}.service"`, 'sh', TIMER_FILES.timer],
-      `removing ${TIMER}`,
-    );
-    await local.run(['systemctl', '--user', 'daemon-reload']);
+    await local.run(userService.disableNow(TIMER));
+    await must(local, removeTimerFiles(TIMER_FILES.timer), `removing ${TIMER}`);
+    await local.run(userService.reload());
     return [`Removed ${TIMER} from ${local.where}.`];
   }
 

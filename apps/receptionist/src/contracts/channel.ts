@@ -230,6 +230,8 @@ export interface LiveConversation {
    * monitor do too; a verdict that ended the conversation is returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
+  /** Something the model would say though nobody asked it (PANT-4528), or undefined; see the engine's `aside`. */
+  aside?(turn: Turn, notice: string, signal: AbortSignal): Promise<string | undefined>;
   /**
    * What may be kept of a line now, before anything answers it (s46-record): the words as the transcript keeps
    * them, or undefined while nothing is kept. Optional; absent means no words are kept.

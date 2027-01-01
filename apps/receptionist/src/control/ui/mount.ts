@@ -14,6 +14,7 @@ import { allowedHostsFrom } from '../guards.js';
 import { registerBookingRoute } from './booking-route.js';
 import { registerDeviceRoute } from './device-route.js';
 import { DICTATION_ROUTE, registerDictationRoute } from './dictation-route.js';
+import { DOOR_OPEN_ROUTES, registerDoorRoutes } from './door-route.js';
 import { registerFollowUp } from './follow-up-route.js';
 import { createConsents, GOOGLE_RETURN_ROUTE } from './google-consent.js';
 import { registerGoogleRoute } from './google-route.js';
@@ -56,6 +57,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
       "Google's consent answer for Gmail, the Google read and booking calendars and the install's one Google sign-in (PANT-3413, PANT-3414, PANT-3661): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
   ...PANEL_OPEN_ROUTES,
+  ...DOOR_OPEN_ROUTES,
 ];
 
 export interface OperatorUiOptions {
@@ -103,7 +105,12 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
       const session = await readSession(presented);
       return session === undefined
         ? undefined
-        : { id: session.id, scopes: session.scopes, receptionists: session.receptionists };
+        : {
+            id: session.id,
+            scopes: session.scopes,
+            receptionists: session.receptionists,
+            ...(session.via === 'door' ? { throughDoor: true } : {}),
+          };
     },
     register(app: FastifyInstance) {
       const policy = {
@@ -123,6 +130,15 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         thisComputer: (request) => isThisComputer(request, opts.env),
         receptionists: everyone,
         address: () => phonePage(opts.home, opts.person.services),
+        ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      });
+      registerDoorRoutes(app, {
+        home: opts.home,
+        receptionists: async () =>
+          (await opts.person.services.listReceptionists(opts.home)).map(({ slug, brand }) => ({
+            slug: String(slug),
+            brand,
+          })),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
       });
       registerInstallsRoute(app, {

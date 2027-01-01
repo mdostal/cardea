@@ -57,7 +57,7 @@ describe('no test takes over the desktop (PANT-2914)', () => {
   });
 });
 
-// PANT-3218: the Meet joiner's Chrome draws on Cardea's own hidden display. Nothing of the operator's desktop
+// PANT-3218: the Meet joiner's Chrome draws on Cardea's own separate display. Nothing of the operator's desktop
 // reaches it, or the programs that hold the display, by inheritance: not the desktop's DISPLAY, Wayland,
 // X authority, session bus, sound server or runtime directory.
 describe('the Meet display never inherits the desktop (PANT-3218)', () => {
@@ -88,7 +88,7 @@ describe('the Meet display never inherits the desktop (PANT-3218)', () => {
     expect(env.DISPLAY).toBe(':9');
     expect(env.DISPLAY).not.toBe(parent.DISPLAY);
     expect(Object.keys(env).sort()).toEqual(['DISPLAY', 'HOME', 'LANG', 'PATH', 'TMPDIR', 'TZ']);
-    // A hidden display's Chrome never gets the desktop's X authority either.
+    // A separate display's Chrome never gets the desktop's X authority either.
     for (const hidden of ['gamescope-headless', 'xvfb'] as const) {
       expect(desktop(displayEnv(hidden, parent, ':9'))).toEqual(['DISPLAY']);
     }

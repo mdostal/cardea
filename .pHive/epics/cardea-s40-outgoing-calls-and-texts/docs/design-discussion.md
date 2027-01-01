@@ -79,6 +79,15 @@ What comes with a person from another product (name, reason, notes) is shown to 
 An adapter `channel.sms-plivo` on the same number. Drafts wait for a yes, as in mail. The first text to somebody is a kind of message the channel contract does not know today; it gets
 "open a thread", used by mail too.
 
+### Who may get a text (the operator's rules, 31 December)
+
+1. **Back and forth with somebody who signed up or wrote first.**
+2. **What somebody asked for in a call or a video meeting**, such as a follow-up or a link. A spoken yes in a video meeting counts like one on the phone. The assistant asks in fixed words and texts only after a clear yes. Stored are: who said it, their number, when, in which call or meeting, the words of the question and of the answer. In a meeting the number is asked for and read back, because the meeting does not show it. A yes from an unnamed voice, or for somebody else, opens nothing. The first text asks for YES.
+3. **The operator's own contacts, for personal things: a case of its own, later, with the mobile app.** No sign-up steps. It does not go out from the business number:
+   - The phone companies' rules ([CTIA, sections 3.3, 4 and 5.1](https://api.ctia.org/wp-content/uploads/2023/05/230523-CTIA-Messaging-Principles-and-Best-Practices-FINAL.pdf)) count whoever writes for a business as the business. A first text then needs the receiver's own permission; a spoken one is enough. The operator's word that they are fine with it is not that permission, and a line about STOP does not replace it. The business registration names account and customer messages, not private ones.
+   - From the operator's own phone it is an ordinary private message. So the assistant writes it, the page opens the phone's message app with person and text filled in, and the operator presses Send. The calendar entry is made as tentative after their yes. Cardea does not see the answer there; the operator taps "They said yes" or "no".
+   - When the contact texts the assistant's number first, it may answer there about that matter. The operator can share a card for this.
+
 - STOP, UNSUBSCRIBE, END, CANCEL, QUIT, REVOKE, OPT OUT: stored and answered once. HELP: company and number. Both without a model. Any other clear no counts too.
 - A text from a number is not proof of who writes. It gets no knowledge of earlier calls.
 - "Text me the link" on a call: that one text, as asked for.
@@ -120,7 +129,7 @@ Calling without a yes or a request, abroad, many at once, buying or finding addr
 
 1. Which line may call out? Default: none until you name one; better not the business line.
 2. Will a lawyer look at it before step 3? Default: step 3 waits for it.
-3. Pay for text registration now ($4.50 and $15 once, $1.50 a month)? Default: no.
+3. Pay for text registration now ($4.50 and $15 once, $1.50 a month)? Yes, the operator said on 31 December.
 
 ## Answers to the grill
 

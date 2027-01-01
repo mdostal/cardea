@@ -40,7 +40,10 @@ describe('J3.114 the join form', () => {
     expect(byLink).toContain('by a Zoom link');
     expect(byLink).not.toContain(MARKER);
     await waitFor(() => expect(rowsOf('Now')).toEqual(['m-hand']));
-    expect(actions(server)).toEqual([{ name: 'meetings.join', input: { slug: SLUG, way_in: LINK, confirm: byLink } }]);
+    // "I will be there myself" is chosen until it is taken away (PANT-4525).
+    expect(actions(server)).toEqual([
+      { name: 'meetings.join', input: { slug: SLUG, way_in: LINK, operator_there: 'yes', confirm: byLink } },
+    ]);
     expectNothingKept(location.history);
 
     // By number and digits.

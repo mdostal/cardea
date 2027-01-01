@@ -79,6 +79,8 @@ export interface InstalledCharacter {
   images: ValidatedImage[];
   wiki: ValidatedWikiPage[];
   models: ValidatedModel[];
+  /** Its picture face's files (`picture-face/`), when it has a good one (PANT-4773). */
+  pictureFace?: { files: string[]; bytes: number };
   defaultBackground: string;
   source: CharacterSourceMeta;
   /** The parts of its manner (`manner.json`), when it has any. */
@@ -185,6 +187,7 @@ export function readCharacterDir(
     images: validation.images,
     wiki: validation.wiki,
     models: validation.models,
+    ...(validation.pictureFace === undefined ? {} : { pictureFace: validation.pictureFace }),
     defaultBackground: validation.defaultBackground,
     source,
     ...(validation.manner === undefined ? {} : { manner: validation.manner }),
@@ -291,7 +294,12 @@ export function importIntoLibrary(
     const srcRoot = resolve(sourceFolder);
     copyFileSync(join(srcRoot, 'character.yaml'), join(staging, 'character.yaml'));
     if (validation.manner !== undefined) copyFileSync(join(srcRoot, MANNER_FILE), join(staging, MANNER_FILE));
-    for (const file of [...validation.images, ...validation.wiki, ...validation.models]) {
+    for (const file of [
+      ...validation.images,
+      ...validation.wiki,
+      ...validation.models,
+      ...(validation.pictureFace?.files ?? []).map((path) => ({ path })),
+    ]) {
       const dest = join(staging, file.path);
       mkdirSync(dirname(dest), { recursive: true, mode: DIR_MODE });
       copyFileSync(join(srcRoot, file.path), dest);

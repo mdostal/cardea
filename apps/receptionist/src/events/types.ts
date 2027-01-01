@@ -67,7 +67,7 @@ export interface UntrustedText {
 // C0 and C1 control characters except tab and newline, and the Unicode
 // bidirectional marks, embeddings, overrides and isolates.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/g;
+const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 /**
  * Marks outside text as data: strips control and bidirectional characters,
@@ -1002,6 +1002,20 @@ export const MeetingPeopleEventSchema = z.strictObject({
     people: count().max(999),
     recorders: count().max(999),
     complete: z.boolean(),
+    /**
+     * Which of them is the operator, and how sure that is (PANT-4524): `n` is their place among the names. `named`:
+     * a name of the operator is known at all.
+     */
+    operator: z
+      .strictObject({
+        sign: z.enum(['confirmed', 'likely', 'unknown']),
+        n: count()
+          .max(MEETING_PEOPLE_MAX - 1)
+          .optional(),
+        named: z.boolean(),
+        liftRefused: z.boolean().optional(),
+      })
+      .optional(),
   }),
   untrusted: z
     .record(z.string().regex(MEETING_PEOPLE_KEY), untrustedSchema('party'))

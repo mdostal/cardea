@@ -1,7 +1,10 @@
 // Reads a character's rigged 3D model (glTF 2.0 JSON, GLB or VRM; D70) into the plain mesh the live face
 // draws on the Meet camera (PANT-3170). Cardea makes no art (D66): this only reads what a character maker
-// supplied. Every node transform is baked in, skinning is left at the bind pose, and morph targets are kept
-// sparse, so the page only adds the few vertices each expression moves.
+// supplied. Every node transform is baked in and morph targets are kept sparse, so the page only adds the few
+// vertices each expression moves. Of the skeleton, the parts the motion moves are kept (body, neck, head, wings,
+// ears, tail; PANT-4483), with up to four of them per vertex; every other bone goes with the part above it.
+
+import { type RigPart, rigBones } from './rig.js';
 
 /** Total vertices and triangles one live face may draw, so a huge model cannot stall the camera. */
 export const LIVE_FACE_MAX_VERTICES = 300_000;
@@ -16,8 +19,20 @@ const SKIN_EPSILON = 1e-3;
 const EYE_TURN = (25 * Math.PI) / 180;
 type BoneControl = 'jaw' | 'lids' | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown';
 
+/** A moving part: where it turns, and the part that carries it (its place in the list before it), or -1. */
+export interface RigJoint {
+  part: RigPart;
+  parent: number;
+  pivot: [number, number, number];
+  /** For a wing or an ear: which way it reaches from where it turns, 1 to +X, -1 to -X; raising it follows. */
+  out?: 1 | -1;
+}
+
 export interface FacePrimitive {
-  headWeights?: Float32Array;
+  /** Four joints per vertex: 0 stays still, n is `rig[n - 1]`. Left out when no part moves this mesh. */
+  joints?: Uint8Array;
+  /** How much each of the four counts, 0..255, together 255. */
+  jointWeights?: Uint8Array;
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint32Array;
@@ -60,7 +75,8 @@ export interface FaceModel {
    * each is the bone's turn baked into the vertices it moves, for a model without face morphs (PANT-3455).
    */
   bones?: Partial<Record<BoneControl, number[]>>;
-  headPivot?: [number, number, number];
+  /** The parts of the body that move, a carrying part always before what it carries. */
+  rig?: RigJoint[];
 }
 
 export type FaceModelResult = { ok: true; model: FaceModel } | { ok: false; reason: string };
@@ -468,9 +484,9 @@ function parse(bytes: Uint8Array): FaceModel {
   const placeOf = (index: number): [number, number, number] | undefined => {
     const world = worldOf.get(index);
     if (!world) return undefined;
-    return vrm0
-      ? [-(world[12] ?? 0), world[13] ?? 0, -(world[14] ?? 0)]
-      : [world[12] ?? 0, world[13] ?? 0, world[14] ?? 0];
+    const [x = 0, y = 0, z = 0] = world.slice(12, 15);
+    if (![x, y, z].every(Number.isFinite)) fail('a bone position is not a number');
+    return vrm0 ? [-x, y, -z] : [x, y, z];
   };
   const head = headNode === undefined ? undefined : placeOf(headNode);
   /** Whether `bone` is `index` or one of its ancestors. */
@@ -493,7 +509,49 @@ function parse(bytes: Uint8Array): FaceModel {
     (i) => !named(LID_NAME, NOT_LID).some((o) => o !== i && carries(o, i)),
   );
   const headJoint = headNode ?? named(/(^|[^a-z])head$/i, /mesh|geo/i)[0];
-  const headPivot = headJoint === undefined ? undefined : placeOf(headJoint);
+  const depthOf = (index: number) => {
+    let depth = 0;
+    for (let at = parentOf.get(index); at !== undefined; at = parentOf.get(at)) depth += 1;
+    return depth;
+  };
+  const human = (name: string) =>
+    gltf.extensions?.VRMC_vrm?.humanoid?.humanBones?.[name]?.node ??
+    gltf.extensions?.VRM?.humanoid?.humanBones?.find((bone) => bone.bone === name)?.node;
+  // A VRM says which bone is which; any other model by the names of its bones.
+  const byPart = new Map<RigPart, number | undefined>(
+    [
+      ...rigBones(
+        [...worldOf.keys()]
+          .filter((i) => nodes[i]?.mesh === undefined)
+          .map((node) => ({ node, name: nodes[node]?.name ?? '', depth: depthOf(node) })),
+      ),
+    ].map(([part, bone]) => [part, bone.node]),
+  );
+  for (const [part, node] of [
+    ['body', human('chest') ?? human('spine')],
+    ['neck', human('neck')],
+    ['head', headJoint],
+  ] as const)
+    if (node !== undefined) byPart.set(part, node);
+  const partNodes = [...byPart];
+  /** The moving parts by node, a carrying part before what it carries. */
+  const rigNodes = partNodes
+    .filter((entry): entry is [RigPart, number] => entry[1] !== undefined && worldOf.has(entry[1]))
+    .filter(([, node], i, list) => list.findIndex(([, other]) => other === node) === i)
+    .sort((a, b) => depthOf(a[1]) - depthOf(b[1]));
+  /** The part that moves `index`: its own, or the nearest above it; 0 when nothing does, else 1 + its place. */
+  const partOf = (index: number | undefined) => {
+    for (let at = index; at !== undefined; at = parentOf.get(at)) {
+      const place = rigNodes.findIndex(([, node]) => node === at);
+      if (place >= 0) return place + 1;
+    }
+    return 0;
+  };
+  const rig: RigJoint[] = rigNodes.map(([part, node]) => ({
+    part,
+    parent: partOf(parentOf.get(node)) - 1,
+    pivot: placeOf(node) ?? [0, 0, 0],
+  }));
   const eyes = ['leftEye', 'rightEye']
     .map(
       (side) =>
@@ -507,7 +565,7 @@ function parse(bytes: Uint8Array): FaceModel {
         0,
         2,
       );
-  const rigBones: { kind: BoneControl; node: number; pivot: [number, number, number]; turn: number }[] = [];
+  const turnBones: { kind: BoneControl; node: number; pivot: [number, number, number]; turn: number }[] = [];
   for (const [kind, list, turn] of [
     ['jaw', jawNode === undefined ? [] : [jawNode], JAW_BONE_TURN],
     ['lids', lidNodes, LID_BONE_TURN],
@@ -518,7 +576,7 @@ function parse(bytes: Uint8Array): FaceModel {
   ] as const) {
     for (const node of list) {
       const pivot = placeOf(node);
-      if (pivot) rigBones.push({ kind, node, pivot, turn });
+      if (pivot) turnBones.push({ kind, node, pivot, turn });
     }
   }
   const bones: NonNullable<FaceModel['bones']> = {};
@@ -556,6 +614,7 @@ function parse(bytes: Uint8Array): FaceModel {
       for (let i = 0; i < count; i++) {
         positions.set(transform(pos.data[i * 3] ?? 0, pos.data[i * 3 + 1] ?? 0, pos.data[i * 3 + 2] ?? 0, 1), i * 3);
       }
+      if (!positions.every(Number.isFinite)) fail('a vertex position is not a number');
       let normals: Float32Array;
       if (prim.attributes.NORMAL !== undefined) {
         const nor = read(prim.attributes.NORMAL);
@@ -641,11 +700,44 @@ function parse(bytes: Uint8Array): FaceModel {
         return weights;
       };
       const part = primitives[primitive];
-      if (headJoint !== undefined && headPivot && part) {
-        const weights = weightsFor(headJoint);
-        if (weights.some((w) => w >= SKIN_EPSILON)) part.headWeights = weights;
+      if (rig.length > 0 && part) {
+        const own = joints && skinSets.length > 0 ? undefined : skin === undefined ? partOf(nodeIndex) : 0;
+        const slots = (joints ?? []).map((joint) => partOf(joint));
+        const at = new Uint8Array(count * 4);
+        const by = new Uint8Array(count * 4);
+        const sums = new Float32Array(rig.length + 1);
+        let moves = false;
+        for (let i = 0; i < count; i++) {
+          sums.fill(0);
+          if (own !== undefined) sums[own] = 1;
+          else
+            for (const set of skinSets)
+              for (let k = i * 4; k < i * 4 + 4; k++) {
+                const slot = slots[set.joints[k] ?? -1] ?? 0;
+                sums[slot] = (sums[slot] ?? 0) + (set.weights[k] ?? 0);
+              }
+          // The four that count most, as bytes that add up to 255.
+          const top = [...sums.keys()]
+            .filter((slot) => (sums[slot] ?? 0) >= SKIN_EPSILON)
+            .sort((a, b) => (sums[b] ?? 0) - (sums[a] ?? 0))
+            .slice(0, 4);
+          const total = top.reduce((sum, slot) => sum + (sums[slot] ?? 0), 0);
+          let left = 255;
+          top.forEach((slot, k) => {
+            const share = Math.min(left, Math.round(((sums[slot] ?? 0) / total) * 255));
+            at[i * 4 + k] = slot;
+            by[i * 4 + k] = share;
+            left -= share;
+            if (slot > 0) moves = true;
+          });
+          by[i * 4] = (by[i * 4] ?? 0) + left;
+        }
+        if (moves) {
+          part.joints = at;
+          part.jointWeights = by;
+        }
       }
-      for (const bone of rigBones) {
+      for (const bone of turnBones) {
         const weights = weightsFor(bone.node);
         const horizontal = bone.kind === 'lookLeft' || bone.kind === 'lookRight';
         const moved: number[] = [];
@@ -718,6 +810,18 @@ function parse(bytes: Uint8Array): FaceModel {
       }
     }
   }
+  // Which way each wing and ear reaches, by the middle of what it moves: a figure seen from the side has both
+  // wings on the same side of the picture.
+  rig.forEach((joint, place) => {
+    if (!/^(wing|ear)/.test(joint.part)) return;
+    let reach = 0;
+    for (const { positions, joints, jointWeights } of primitives)
+      if (joints && jointWeights)
+        for (let k = 0; k < joints.length; k++)
+          if (joints[k] === place + 1)
+            reach += (jointWeights[k] ?? 0) * ((positions[(k >> 2) * 3] ?? 0) - joint.pivot[0]);
+    joint.out = reach < 0 ? -1 : 1;
+  });
   const testModel = textOf(gltf.asset?.extras?.cardea_test_model, 120);
   return {
     primitives,
@@ -727,7 +831,7 @@ function parse(bytes: Uint8Array): FaceModel {
     bounds: { min, max },
     ...(head ? { head } : {}),
     ...(testModel ? { testModel } : {}),
-    ...(headPivot && primitives.some((p) => p.headWeights) ? { headPivot } : {}),
+    ...(primitives.some((p) => p.joints) ? { rig } : {}),
     ...(Object.keys(bones).length ? { bones } : {}),
   };
 }

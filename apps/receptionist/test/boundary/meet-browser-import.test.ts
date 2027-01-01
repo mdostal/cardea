@@ -39,6 +39,8 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
       '@cardea/conversation',
       CLIENT,
       'node:child_process',
+      // The pinned Chrome package is hashed before it is unpacked (install.ts, D257).
+      'node:crypto',
       'node:fs',
       'node:fs/promises',
       'node:net',

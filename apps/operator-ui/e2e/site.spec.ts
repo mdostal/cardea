@@ -22,7 +22,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { build } from 'vite';
-import { buildSite, INSTALL_LINE } from '../../../scripts/site-build.mjs';
+import { buildSite, INSTALL_STEPS } from '../../../scripts/site-build.mjs';
 
 const UI_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO = join(UI_ROOT, '..', '..');
@@ -252,7 +252,7 @@ try {
     await page.getByRole('button', { name: 'Copy' }).click();
     await page.getByText('Copied.').waitFor();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    if (copied !== INSTALL_LINE) fail(`copy: the clipboard holds ${JSON.stringify(copied)}`);
+    if (copied !== INSTALL_STEPS) fail(`copy: the clipboard holds ${JSON.stringify(copied)}`);
     if (!/Windows.*Ubuntu.*Microsoft Store/s.test((await page.locator('#install').textContent()) ?? ''))
       fail('install: what Windows needs first is missing');
     await context.close();

@@ -70,7 +70,7 @@ After the first good call on the real line (28 December), the operator found the
 |---|---|---|
 | Web app | `apps/operator-ui/public/manifest.webmanifest`, `index.html:11`, `screens/InstallHint.tsx` | `display: standalone`, scope `/ui/`, icons; Chrome and Edge offer install. The manifest link is at the root while its scope is `/ui/` (inferred: worth checking). |
 | Service | `cli/commands/where.ts:90-95`, `where/service.ts` | Linux: systemd user unit or Podman Quadlet. macOS: launchd agent from `scripts/install` (`local.cardea`). Windows: s32 (scheduled task planned). |
-| Mac package | `packaging/mac/` | "Install Cardea.app" runs the installer; it does not open Cardea afterwards as an app. |
+| Mac package | `cardea-ops:packaging/mac/` | "Install Cardea.app" runs the installer; it does not open Cardea afterwards as an app. |
 | Address | `core/listen-config.ts:5-18`, `where/new-home.ts:137` | Operator listener `127.0.0.1:8752`; a second home gets its own port. |
 | Sign-in | D133 (LOCKED), D135, `control/ui/this-computer.ts:1-15` | A browser on the same computer and account opens signed in; it requires a loopback peer and host name. A reverse proxy or a local name other than loopback would lose that (inferred from the checks). |
 | Launcher | none | No `.desktop` file, Start-menu shortcut or icon install anywhere. |

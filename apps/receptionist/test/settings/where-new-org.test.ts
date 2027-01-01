@@ -9,6 +9,7 @@ import { isInitialised, prepareInstance } from '../../src/core/init.js';
 import { localAddress, openInstallsList } from '../../src/home/installs-list.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { secretsPath } from '../../src/home/token.js';
+import { unitFilePath } from '../../src/service-manager/index.js';
 import { addOrganisation, folderSlug, newHomeFolder } from '../../src/where/new-home.js';
 import { type PortFree, probePort } from '../../src/where/port-free.js';
 import { homeTag } from '../../src/where/service.js';
@@ -68,7 +69,7 @@ it('makes an empty home beside this one, with its own service and ports, and lis
   expect(readdirSync(home)).not.toContain('receptionists');
 
   // Its own service, ports of its own, and none of this process's listener settings.
-  const unit = local.files.get(`systemd/user/cardea-${homeTag(home)}.service`) ?? '';
+  const unit = local.files.get(unitFilePath.service(`cardea-${homeTag(home)}`)) ?? '';
   expect(unit).toContain(`Environment=CARDEA_HOME=${home}`);
   expect(unit).toContain('Environment=CARDEA_PORT=8762');
   expect(unit).not.toContain('CARDEA_PUBLIC_HOST');
@@ -126,7 +127,7 @@ it('passes over ports another program of this computer listens on', async () => 
   });
   expect(added).toMatchObject({ state: 'ready', address: 'http://127.0.0.1:8782/' });
   const home = join(dirname(first.home), 'cardea-example-new-org') as HomePath;
-  expect(local.files.get(`systemd/user/cardea-${homeTag(home)}.service`)).toContain('CARDEA_PUBLIC_DEFAULT_PORT=8783');
+  expect(local.files.get(unitFilePath.service(`cardea-${homeTag(home)}`))).toContain('CARDEA_PUBLIC_DEFAULT_PORT=8783');
 
   // With no service of its own, the command names free ports too; 8782 is now a listed Cardea.
   const byHand = await addOrganisation('Example Third Org', { ...deps, answers: async () => undefined });

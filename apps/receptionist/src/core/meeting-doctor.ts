@@ -58,15 +58,15 @@ export async function seatChecks(
   return [
     chrome,
     shown
-      ? ok('Chrome started on the hidden display.')
-      : fail('Chrome could not prove a hidden display.', 'Choose auto and install Xvfb or gamescope, then retry.'),
+      ? ok('Chrome started on the separate display.')
+      : fail('Chrome could not prove a separate display.', 'Choose auto and install Xvfb or gamescope, then retry.'),
     account === 'signed_in'
       ? ok('The meeting joiner is signed in.')
       : fail(
           account === 'signed_out'
             ? 'The meeting joiner is signed out.'
             : 'The meeting joiner’s sign-in could not be verified.',
-          'Configure and sign in the Google Meet joiner on its hidden display.',
+          'Configure and sign in the Google Meet joiner on its separate display.',
         ),
   ];
 }

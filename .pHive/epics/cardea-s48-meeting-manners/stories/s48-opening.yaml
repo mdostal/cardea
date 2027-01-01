@@ -1,8 +1,11 @@
 id: s48-opening
 epic: cardea-s48-meeting-manners
 title: "One short line to begin with"
-status: pending
+status: in_review
+waits_for: meeting-operator-there
 ticket: PANT-4526
+proof:
+- apps/receptionist/test/meetings/short-opening.test.ts
 complexity: medium
 methodology: bdd
 depends_on: ["s48-with-me"]

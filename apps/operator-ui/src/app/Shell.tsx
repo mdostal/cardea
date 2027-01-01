@@ -7,8 +7,10 @@
 // receptionist its name stands there too (on a phone one line, PANT-3645). With several (s34) the company is at the
 // head of the menu and the row of faces to its right, above the screen; on a phone both are one bar under the header.
 // The call alert banner sits above every screen.
+
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchRoute, Redirect, Route, Switch, useLocation, useRouter } from 'wouter';
+import { ownName } from '../api/place';
 import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { PageIcon } from '../components/EmptyState';
@@ -20,8 +22,10 @@ import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { START_PATH, Start } from '../setup/Start';
 import { Chooser, CompanyChoice, PhoneBar, TopChoice, useFirstChoice } from './Chooser';
 import { ConversationTabs } from './ConversationTabs';
+import { useCompanies } from './companies';
 import { ForHolder } from './ForHolder';
 import { GoTo, SHOW_GO_TO } from './GoTo';
+import { type Held, held } from './holding';
 import { InstallCard } from './InstallCard';
 import { MoreItem } from './MoreSheet';
 import { FULL_MENU, PANES, useMediaQuery } from './media';
@@ -120,18 +124,69 @@ function SectionTabs({ section }: { section: Section | undefined }) {
   );
 }
 
+const SIGN_OUT_ASK: Readonly<Record<Held, string>> = {
+  talk: 'A conversation is open here. Signing out ends your part in it.',
+  words: 'Something you wrote here is not sent or saved yet. Signing out loses it.',
+};
+
 function SignOutButton() {
-  const { client, session } = useServices();
+  const { client, session, door } = useServices();
+  const all = useCompanies()?.several === true;
   const [busy, setBusy] = useState(false);
-  // Signing out clears the session, and the app shows the sign-in screen.
-  const onClick = async () => {
+  const [asking, setAsking] = useState<Held | null>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) stay.current?.focus();
+  }, [asking]);
+  const proceed = async () => {
+    setAsking(null);
     setBusy(true);
-    await signOut(client, session);
+    await signOut(client, session, door);
   };
+  // Signing out clears the session, and the app shows the sign-in screen.
+  const onClick = () => {
+    const what = held();
+    if (what === null) return void proceed();
+    setAsking(what);
+  };
+  const label = all ? 'Sign out of all companies' : 'Sign out';
   return (
-    <Button variant="secondary" disabled={busy} onClick={onClick}>
-      Sign out
-    </Button>
+    <>
+      <Button ref={trigger} variant="secondary" disabled={busy} onClick={onClick}>
+        {label}
+      </Button>
+      {asking ? (
+        <fieldset
+          className="who-made who-ask"
+          aria-label={`${label}?`}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            setAsking(null);
+            trigger.current?.focus();
+          }}
+        >
+          <p className="small">{SIGN_OUT_ASK[asking]}</p>
+          <div className="actions">
+            <Button
+              ref={stay}
+              variant="secondary"
+              onClick={() => {
+                setAsking(null);
+                trigger.current?.focus();
+              }}
+            >
+              Stay here
+            </Button>
+            <Button disabled={busy} onClick={() => void proceed()}>
+              {label}
+            </Button>
+          </div>
+        </fieldset>
+      ) : null}
+    </>
   );
 }
 
@@ -203,20 +258,22 @@ function useArrival() {
 }
 
 function popOut(base: string) {
-  window.open(`${base}${LIVE_PATH}`, POPOUT_NAME, POPOUT_FEATURES);
+  window.open(`${base}${LIVE_PATH}`, ownName(POPOUT_NAME), POPOUT_FEATURES);
 }
 
 export function Shell() {
   const { base } = useRouter();
   const wide = useMediaQuery(PANES);
   const rail = useMediaQuery(FULL_MENU) === false && wide;
-  const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
+  const poppedOut = typeof window !== 'undefined' && window.name === ownName(POPOUT_NAME);
   const open = useActiveSection();
   useFirstChoice();
   const scope = useScope();
   const label = useScreenLabel(open);
   const whose = !scope.several || scope.page === 'whole' ? '' : scope.page === 'one' ? scope.worked?.name : scope.name;
-  useDocumentTitle(label && whose ? `${label} · ${whose}` : label);
+  const door = useCompanies();
+  const company = door?.several ? door.here?.name : undefined;
+  useDocumentTitle([label, whose, company].filter(Boolean).join(' · ') || undefined);
   useArrival();
   useKeptFocus();
   // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).

@@ -185,11 +185,10 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...offeredFee(info.config),
         ...pricesFrom(info.config, rulesTextsOf(info)),
         // Live has no trusted pitch classification before audio release. With seller rules active, spoken
-        // figures are held to the standing offer from the first delta. This is Live only (the turn path
-        // classifies the pitch first), and it also holds back dates and times on those calls: the seller rules
-        // send a genuine chance to a taken message and never offer a booking, so a Live call with sellers on
-        // has no time to name.
+        // figures are held to the standing offer from the first delta, while clock times and caller-stated
+        // discovery figures recited back as theirs still pass.
         ...(info.config.sellers ? { allowedNumbersFrom: [info.config.sellers.standingOffer ?? ''] } : {}),
+        ...(info.partySaid ? { partySaid: info.partySaid } : {}),
         ...(info.judgement ? { judgement: info.judgement } : {}),
         ...(info.sayable ? { sayable: info.sayable } : {}),
         ...(deps.sink ? { sink: deps.sink } : {}),

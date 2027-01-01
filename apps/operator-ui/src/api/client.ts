@@ -10,7 +10,9 @@
 // - `forbidden` (403) and any other error: an `OperationError` with the code.
 // - HTTP 202: the operation is approval-required (D41); nothing changed and the result is a pending
 //   approval to finish at a terminal with `cardea approve <id>`.
+
 import type { OperationInput, OperationName, OperationOutput, Untrusted } from './operations';
+import { address } from './place';
 import type { Session } from './session';
 
 export interface PendingApproval {
@@ -30,6 +32,7 @@ export type ErrorCode =
   | 'invalid_input'
   | 'gone'
   | 'rate_limited'
+  | 'too_large'
   | 'unsupported_surface'
   | 'internal_error'
   | 'confirm_declined'
@@ -93,8 +96,6 @@ export interface OperationsClient {
 
 export interface ClientOptions {
   session: Session;
-  /** Base address of the operator listener; empty means the page's own origin. */
-  base?: string;
   fetch?: typeof fetch;
   onUnauthorized?: () => void;
   /** Runs when a call got no answer at all (the network failed), so the app can check the install. */
@@ -113,6 +114,7 @@ const MESSAGES: Record<string, string> = {
   confirm_declined: 'Not confirmed; nothing changed.',
   network: 'The operator listener did not answer.',
   bad_response: 'The operator listener sent an answer the UI does not understand.',
+  too_large: 'The company did not take all of this. It may be too large.',
   no_model: 'This face has no 3D model.',
   model_refused: 'The 3D model was refused: it names a file or address outside itself, or it is not glTF 2.0.',
   no_audio: 'This call has no recording: only its transcript was kept.',
@@ -143,7 +145,6 @@ function untrustedOf(body: Record<string, unknown>): Untrusted {
 
 export function createOperationsClient(options: ClientOptions): OperationsClient {
   const doFetch = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
-  const base = options.base ?? '';
 
   function signOut(status: number): never {
     options.session.clear();
@@ -155,7 +156,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     const token = options.session.token();
     if (!token) signOut(0);
     try {
-      return await doFetch(`${base}/api/v1/operations/${encodeURIComponent(name)}`, {
+      return await doFetch(address(`/api/v1/operations/${encodeURIComponent(name)}`), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${token}`,
@@ -199,7 +200,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     }
 
     const error = isObject(body) ? (body as ErrorBody).error : undefined;
-    const code = typeof error?.code === 'string' ? error.code : 'bad_response';
+    const code = typeof error?.code === 'string' ? error.code : response.status === 413 ? 'too_large' : 'bad_response';
     const serverMessage = typeof error?.message === 'string' ? error.message : '';
 
     if (code === 'confirm_required' && !confirmed) {
@@ -243,7 +244,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
       // Not an operation (control/exclusions.ts `characters.model`): the model is binary, fetched with the
       // bearer in the header and handed to the 3D loader as bytes, never as an address.
       response = await doFetch(
-        `${base}/api/v1/characters/${encodeURIComponent(ref)}/model${answering ? '?answering=1' : ''}`,
+        address(`/api/v1/characters/${encodeURIComponent(ref)}/model${answering ? '?answering=1' : ''}`),
         {
           method: 'GET',
           headers: { authorization: `Bearer ${token}`, accept: 'model/gltf-binary' },
@@ -276,14 +277,17 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     try {
       // The route is not an operation (control/exclusions.ts): the audio is binary, fetched with the
       // bearer in the header like every call, and played from a blob URL, never from an address with a token.
-      response = await doFetch(`${base}/api/v1/calls/${encodeURIComponent(slug)}/${encodeURIComponent(id)}/recording`, {
-        method: 'GET',
-        headers: { authorization: `Bearer ${token}`, accept: 'audio/*' },
-        credentials: 'omit',
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-        signal,
-      });
+      response = await doFetch(
+        address(`/api/v1/calls/${encodeURIComponent(slug)}/${encodeURIComponent(id)}/recording`),
+        {
+          method: 'GET',
+          headers: { authorization: `Bearer ${token}`, accept: 'audio/*' },
+          credentials: 'omit',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+          signal,
+        },
+      );
     } catch (error) {
       if (signal.aborted) throw error;
       options.onNetworkError?.();
@@ -305,12 +309,12 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
    * `calls.live.*`): the bearer goes in the header, the bytes come back, and nothing is put in an address
    * with a token. Null for 404: the conversation has nothing to show now.
    */
-  async function live(url: string, accept: string, signal: AbortSignal): Promise<Response | null> {
+  async function live(route: string, accept: string, signal: AbortSignal): Promise<Response | null> {
     const token = options.session.token();
     if (!token) signOut(0);
     let response: Response;
     try {
-      response = await doFetch(url, {
+      response = await doFetch(address(route), {
         method: 'GET',
         headers: { authorization: `Bearer ${token}`, accept },
         credentials: 'omit',
@@ -340,9 +344,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     return response.blob();
   }
   async function liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null> {
-    const blob = await liveJpeg(
-      await live(`${base}/api/live/${encodeURIComponent(sessionId)}/camera`, 'image/jpeg', signal),
-    );
+    const blob = await liveJpeg(await live(`/api/live/${encodeURIComponent(sessionId)}/camera`, 'image/jpeg', signal));
     if (blob === null) return null;
     return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -352,13 +354,13 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     });
   }
   async function liveRoom(sessionId: string, signal: AbortSignal): Promise<Blob | null> {
-    return liveJpeg(await live(`${base}/api/live/${encodeURIComponent(sessionId)}/room`, 'image/jpeg', signal));
+    return liveJpeg(await live(`/api/live/${encodeURIComponent(sessionId)}/room`, 'image/jpeg', signal));
   }
   async function liveVoice(
     sessionId: string,
     signal: AbortSignal,
   ): Promise<{ type: string; body: ReadableStream<Uint8Array> } | null> {
-    const response = await live(`${base}/api/live/${encodeURIComponent(sessionId)}/voice`, 'audio/webm', signal);
+    const response = await live(`/api/live/${encodeURIComponent(sessionId)}/voice`, 'audio/webm', signal);
     if (response === null) return null;
     const type = response.headers.get('content-type') ?? '';
     if (!/^audio\/webm\b/.test(type) || !response.body) {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { CALENDAR_CHOICE_FIELD, type CalendarReader } from '../../../src/contracts/calendar.js';
 import { caldavAccount } from '../../support/fake-calendar.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { CALENDAR_WIZARD, type CalendarRig, caldavReplies, calendarRig, SLUG } from '../../wizard/calendar-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
 import { failure, signal, WINDOW } from './caldav-rig.js';
@@ -56,7 +57,7 @@ it('the password is a secret', async () => {
   expect(env).toContain(USER);
   expect(env).toContain(PASSWORD);
   const holding = files(setup.home).filter((rel) => readFileSync(join(setup.home, rel)).includes('MARKER-'));
-  expect(holding).toEqual(['secrets.env']);
+  expect(holding).toEqual([SECRETS_FILE]);
   expect(said.join('\n')).not.toContain('MARKER-');
 
   // Written out in an answers file, as a command line would have it, the password is not taken.

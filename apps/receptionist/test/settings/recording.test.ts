@@ -281,12 +281,15 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('meetings', 'cover', 'store.ts'),
       join('meetings', 'hosted.ts'),
       join('meetings', 'joiners.ts'),
+      // Where the operator is there themselves (PANT-4525): the `meetings` block, for who they are and what then holds.
+      join('meetings', 'operator-there.ts'),
       join('meetings', 'people.ts'),
       join('meetings', 'policy.ts'),
       join('meetings', 'readiness.ts'),
       // One meeting's research override (PANT-3342) is checked against the `research` block's values.
       join('meetings', 'research.ts'),
       join('meetings', 'rules.ts'),
+      join('meetings', 'stance-choice.ts'),
       // Which transcript adapter serves a meeting (PANT-4312).
       join('meetings', 'transcripts', 'plan.ts'),
       // What the operator reads of the ways into each service's meetings (PANT-4311).

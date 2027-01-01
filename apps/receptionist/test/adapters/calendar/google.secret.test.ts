@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import type { CalendarReader } from '../../../src/contracts/calendar.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { SLUG } from '../../wizard/calendar-support.js';
 import { type GoogleRig, googleRig } from '../../wizard/google-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
@@ -71,6 +72,6 @@ it('tokens are secrets', async () => {
   expect(env).toContain(REFRESH);
   expect(env).not.toContain(ACCESS);
   const holding = files(setup.home).filter((rel) => readFileSync(join(setup.home, rel)).includes('MARKER-'));
-  expect(holding).toEqual(['secrets.env']);
+  expect(holding).toEqual([SECRETS_FILE]);
   expect(said.join('\n')).not.toContain('MARKER-');
 });

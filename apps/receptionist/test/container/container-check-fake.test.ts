@@ -13,9 +13,11 @@ const script = join(repo, 'scripts/container-check');
 const tools = process.env.DOSTAL_TOOLS_DIR ?? join(repo, 'node_modules/dostal-tools');
 const fake = join(tools, 'repo-checks/test/fake-engine');
 
-// Answers the probe's `node -e` call: the status codes for a request without and with the token.
+// Answers the probe's calls: `cardea token show --header-file` and the `node -e` call that prints
+// the status codes for a request without and with the token.
 const hook = `#!/usr/bin/env bash
 case "$*" in
+*"token show --header-file"*) exit "\${HOOK_TOKEN_EXIT:-0}" ;;
 */api/v1/status*) echo "\${HOOK_CODES:-401 200}" ;;
 *) exit 0 ;;
 esac
@@ -64,6 +66,7 @@ describe('scripts/container-check (shared tool, fake engine)', () => {
     ['.git in the image', { FAKE_LEAKED: '/app/.git' }, /\.git/],
     ['a data file that is not 0600', { FAKE_BAD_FILES: '/data/secrets.env' }, /0600/],
     ['status open without the token', { HOOK_CODES: '200 200' }, /expected '401 200'/],
+    ['no operator token from `cardea token show`', { HOOK_TOKEN_EXIT: '1' }, /token show --header-file failed/],
   ])('a broken image fails: %s', (_name, env, message) => {
     const result = run(env);
     expect(result.status).toBe(1);

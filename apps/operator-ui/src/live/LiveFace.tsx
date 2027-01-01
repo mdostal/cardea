@@ -7,7 +7,7 @@ import { createVoiceAnalyser } from '../../../receptionist/src/character/live-fa
 import type { OperationsClient } from '../api/client';
 import { useMediaQuery } from '../app/media';
 import { useServices } from '../app/services';
-import { listeningNod, type PlayedSound, pretendVoice } from './face-motion';
+import { type PlayedSound, pretendVoice } from './face-motion';
 import type { FaceScene } from './face-scene';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -117,7 +117,6 @@ export function LiveFace({
         if (played) driver.setVoice(analyser.analyse(played.samples, played.rate), now);
         else if (!hear && wanted === 'speaking') driver.setVoice(pretendVoice(now), now);
         const pose = driver.update(now);
-        pose.pitch += listeningNod(wanted, now);
         if (calm) {
           // Reduced motion: the expression and the mouth say what is happening; nothing else moves.
           Object.assign(pose, { yaw: 0, pitch: 0, roll: 0 });

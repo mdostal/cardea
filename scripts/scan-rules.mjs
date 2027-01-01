@@ -14,6 +14,8 @@
 //   host-path     a path under a user home (home, var-home, Users, tilde-slash) or a
 //                 host root from the scrub's prefix table
 //   abs-path      a path under the srv or mnt root, or a Windows drive letter
+//   invisible-unicode  a literal BiDi control, zero-width format character, or BOM
+//                 (use \uXXXX escapes in source and tests instead of raw UTF-8)
 //   denylist      an entry of the external denylist (added by scan.mjs)
 //
 // File rules, judged on the tracked path alone (scan.mjs prints them as path:0):
@@ -149,6 +151,8 @@ function isRealTokenValue(value) {
   return TOKEN_VALUE.test(value) && !PLACEHOLDER_VALUE.test(value);
 }
 
+const INVISIBLE_UNICODE = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/;
+
 /** The fixed rules, in print order. Each `test` takes one line and says whether it hits. */
 export const RULES = [
   {
@@ -181,6 +185,10 @@ export const RULES = [
     name,
     test: (line) => pathRules.some(({ rule, pattern }) => rule === name && pattern.test(line)),
   })),
+  {
+    name: 'invisible-unicode',
+    test: (line) => INVISIBLE_UNICODE.test(line),
+  },
 ];
 
 const DB_FILE = /\.(?:db|db-wal|db-shm|db-journal|sqlite3?)$/i;

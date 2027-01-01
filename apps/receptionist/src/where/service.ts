@@ -1,8 +1,11 @@
-// The user service that starts Cardea at boot (s11-where-it-runs): a systemd user unit that runs
-// `cardea start` with Node, or a Podman container described by a Quadlet file, which systemd turns
-// into the same `cardea.service`. Both are user services: nothing is installed for other users and
-// nothing needs root. The same manager works on this machine and, through an SSH shell, on the
-// operator's own server. A unit carries paths and listener settings only, never a secret.
+// The user service that starts Cardea at boot (s11-where-it-runs): a user unit that runs `cardea start`
+// with Node, or a Podman container described by a Quadlet file, which the service manager turns into the
+// same `cardea.service`. Both are user services: nothing is installed for other users and nothing needs
+// root. The same code works on this machine and, through an SSH shell, on the operator's own server.
+// A unit carries paths and listener settings only, never a secret.
+//
+// The text of the unit files and every command to the service manager are in ../service-manager; this
+// file decides which names a home has, which ports it gets, and in which order the commands run.
 //
 // Several homes on one machine (s29-more-homes, PANT-3662): the first home keeps the names `cardea.service`,
 // `cardea` and `cardea-update.timer`, as every install made before. Each other home gets names of its own,
@@ -12,7 +15,45 @@
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, posix } from 'node:path';
+import {
+  hasConfigFile,
+  LISTEN_VARIABLES,
+  lingerNote,
+  lingerState,
+  listUnitFiles,
+  NO_USER_MANAGER,
+  podmanQuadlet,
+  portsIn,
+  removeConfigFile,
+  type ServiceLayout,
+  startsWithManager,
+  systemdUnit,
+  UNIT_FILE_MARK,
+  unitFilePath,
+  unitFilePresent,
+  unitHome,
+  userService,
+  writeConfigFile,
+} from '../service-manager/index.js';
 import type { HostShell } from './host.js';
+
+// The unit text, its readers and the words for the operator live in ../service-manager; these names are
+// exported from here as before.
+export {
+  CONFIG_FILE,
+  homePath,
+  LISTEN_VARIABLES,
+  lingerNote,
+  listenEnv,
+  literalPath,
+  NO_USER_MANAGER,
+  operatorPortIn,
+  podmanQuadlet,
+  type ServiceLayout,
+  ServiceLayoutError,
+  systemdUnit,
+  unitHome,
+} from '../service-manager/index.js';
 
 export const SERVICE_KINDS = ['systemd', 'podman'] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];
@@ -37,12 +78,12 @@ export function serviceNames(name: string): ServiceNames {
   return Object.freeze({
     name,
     unit: `${name}.service`,
-    files: Object.freeze({ systemd: `systemd/user/${name}.service`, podman: `containers/systemd/${name}.container` }),
+    files: Object.freeze({ systemd: unitFilePath.service(name), podman: unitFilePath.container(name) }),
     container: name,
     timer: `${name}-update.timer`,
     timerFiles: Object.freeze({
-      service: `systemd/user/${name}-update.service`,
-      timer: `systemd/user/${name}-update.timer`,
+      service: unitFilePath.service(`${name}-update`),
+      timer: unitFilePath.timer(`${name}-update`),
     }),
   });
 }
@@ -52,148 +93,6 @@ export const DEFAULT_SERVICE_NAMES = serviceNames('cardea');
 export const SERVICE_UNIT = DEFAULT_SERVICE_NAMES.unit;
 export const UNIT_FILES = DEFAULT_SERVICE_NAMES.files;
 export const CONTAINER_NAME = DEFAULT_SERVICE_NAMES.container;
-
-/** The listener and voice settings a unit may carry: names and plain values only (core/listen-config.ts, core/voice-ports.ts). */
-export const LISTEN_VARIABLES = [
-  'CARDEA_HOST',
-  'CARDEA_PORT',
-  'CARDEA_PUBLIC_HOST',
-  'CARDEA_PUBLIC_PORT',
-  'CARDEA_PUBLIC_DEFAULT_PORT',
-  'CARDEA_VOICE_PORT_BASE',
-  'CARDEA_VOICE_LINK_PORT',
-] as const;
-const LISTEN_VALUE = /^[A-Za-z0-9.:_-]{1,253}$/;
-
-/**
- * What a unit runs, in systemd's own syntax: a path is absolute, or starts with `%h` (the user's home
- * on the host the unit is on). Build one with `literalPath` or `homePath`.
- */
-export interface ServiceLayout {
-  /** The instance home (`CARDEA_HOME`). */
-  home: string;
-  /** systemd: the Node binary and the CLI entry (`dist/cli/main.js`). */
-  node?: string;
-  cli?: string;
-  /** podman: the image the container runs. */
-  image?: string;
-  /** Listener settings, from `LISTEN_VARIABLES` only. */
-  env?: Readonly<Record<string, string>>;
-  /** podman: the operator port published on the host's loopback (default 8752). */
-  port?: number;
-  /** podman: the container's name (default `cardea`). */
-  container?: string;
-}
-
-/** Characters a path in a unit cannot carry here: quotes, backslashes, `$`, whitespace and controls. */
-const UNSAFE_PATH = /["'\\$\s\p{Cc}]/u;
-
-export class ServiceLayoutError extends Error {
-  override name = 'ServiceLayoutError';
-}
-
-/** An absolute path of this machine as a unit writes it: `%` doubled, refused when a unit could not hold it. */
-export function literalPath(path: string): string {
-  if (!path.startsWith('/')) throw new ServiceLayoutError(`${JSON.stringify(path)} is not an absolute path.`);
-  if (UNSAFE_PATH.test(path)) {
-    throw new ServiceLayoutError(
-      'A path in the service file has a space, a quote, a "$" or a backslash; move the Cardea home or install to a path without one.',
-    );
-  }
-  return path.replace(/%/g, '%%');
-}
-
-/** A path below the user's home on the host the unit runs on. */
-export function homePath(relative: string): string {
-  if (relative.startsWith('/') || UNSAFE_PATH.test(relative) || relative.includes('%')) {
-    throw new ServiceLayoutError(`${JSON.stringify(relative)} is not a plain relative path.`);
-  }
-  return `%h/${relative}`;
-}
-
-/** The listener settings of `env` a unit carries; anything else, a secret above all, is left out. */
-export function listenEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const kept: Record<string, string> = {};
-  for (const name of LISTEN_VARIABLES) {
-    const value = env[name];
-    if (value !== undefined && value !== '' && LISTEN_VALUE.test(value)) kept[name] = value;
-  }
-  return kept;
-}
-
-function environmentLines(layout: ServiceLayout): string[] {
-  const env = { CARDEA_HOME: layout.home, ...listenEnv(layout.env ?? {}) };
-  return Object.entries(env).map(([name, value]) => `Environment=${name}=${value}`);
-}
-
-/** The systemd user unit that runs `cardea start` with Node. */
-export function systemdUnit(layout: ServiceLayout): string {
-  if (layout.node === undefined || layout.cli === undefined) {
-    throw new ServiceLayoutError('A systemd unit needs the Node binary and the Cardea CLI path.');
-  }
-  return [
-    '# Written by Cardea (cardea where service install). Holds no secret.',
-    '[Unit]',
-    'Description=Cardea receptionist service',
-    'Wants=network-online.target',
-    'After=network-online.target',
-    '',
-    '[Service]',
-    'Type=simple',
-    ...environmentLines(layout),
-    `ExecStart=${layout.node} ${layout.cli} start`,
-    'Restart=on-failure',
-    'RestartSec=5',
-    'UMask=0077',
-    'NoNewPrivileges=yes',
-    '',
-    '[Install]',
-    'WantedBy=default.target',
-    '',
-  ].join('\n');
-}
-
-/**
- * The Quadlet file of the Podman container: the image from this repository's Dockerfile, the home
- * mounted at `/data` and owned inside by the image's user 10001 (`keep-id`), the same hardening as
- * the README's `docker run`, and the listeners published on the host's loopback only.
- */
-export function podmanQuadlet(layout: ServiceLayout): string {
-  if (layout.image === undefined) throw new ServiceLayoutError('A Podman container needs an image.');
-  const port = layout.port ?? 8752;
-  const env = listenEnv(layout.env ?? {});
-  const publicPort = env.CARDEA_PUBLIC_PORT;
-  return [
-    '# Written by Cardea (cardea where service install). Holds no secret.',
-    '[Unit]',
-    'Description=Cardea receptionist service (Podman)',
-    'Wants=network-online.target',
-    'After=network-online.target',
-    '',
-    '[Container]',
-    `Image=${layout.image}`,
-    `ContainerName=${layout.container ?? CONTAINER_NAME}`,
-    `Volume=${layout.home}:/data:Z`,
-    'UserNS=keep-id:uid=10001,gid=10001',
-    'ReadOnly=true',
-    'Tmpfs=/tmp',
-    'DropCapability=ALL',
-    'NoNewPrivileges=true',
-    `PublishPort=127.0.0.1:${port}:8752`,
-    ...(publicPort === undefined ? [] : [`PublishPort=127.0.0.1:${publicPort}:${publicPort}`]),
-    ...(publicPort === undefined
-      ? []
-      : [`Environment=CARDEA_PUBLIC_PORT=${publicPort}`, 'Environment=CARDEA_PUBLIC_HOST=0.0.0.0']),
-    '',
-    '[Service]',
-    'Restart=on-failure',
-    'RestartSec=5',
-    '',
-    '[Install]',
-    'WantedBy=default.target',
-    '',
-  ].join('\n');
-}
 
 /** What a user service looks like now. `starts_at_boot` is false while the user's services wait for a login. */
 export interface ServiceView {
@@ -205,24 +104,13 @@ export interface ServiceView {
   starts_at_boot: boolean | null;
 }
 
-/** States of `systemctl is-enabled` that mean the unit file is there; the first three start it with the user manager. */
-const ENABLED = new Set(['enabled', 'enabled-runtime', 'generated']);
-const PRESENT = new Set([...ENABLED, 'disabled', 'static', 'linked', 'linked-runtime', 'indirect', 'transient']);
-
-/** The shell snippet that names the config folder, then the unit file below it. */
-// biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, not a template.
-const CONFIG_FILE = 'f="${XDG_CONFIG_HOME:-$HOME/.config}/$1"';
-
-export const NO_USER_MANAGER =
-  'has no systemd user manager (systemctl --user does not answer); Cardea runs as a systemd user service or a Podman container started by one';
-
 export class ServiceError extends Error {
   override name = 'ServiceError';
 }
 
 /** Why `kind` cannot run on the host of `shell`, or `undefined` when it can. */
 export async function serviceProblem(shell: HostShell, kind: ServiceKind): Promise<string | undefined> {
-  if ((await shell.run(['systemctl', '--user', 'show-environment'])).code !== 0) {
+  if ((await shell.run(userService.showEnvironment())).code !== 0) {
     return `${shell.where} ${NO_USER_MANAGER}.`;
   }
   if (kind === 'podman' && (await shell.run(['podman', '--version'])).code !== 0) {
@@ -231,7 +119,8 @@ export async function serviceProblem(shell: HostShell, kind: ServiceKind): Promi
   return undefined;
 }
 
-async function must(shell: HostShell, argv: readonly string[], what: string, input?: string): Promise<void> {
+/** Runs `argv`, or says what failed. */
+export async function must(shell: HostShell, argv: readonly string[], what: string, input?: string): Promise<void> {
   const result = await shell.run(argv, input === undefined ? {} : { input });
   if (result.code !== 0) {
     const detail = result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400);
@@ -239,16 +128,11 @@ async function must(shell: HostShell, argv: readonly string[], what: string, inp
   }
 }
 
-/** Whether the user's services start at boot without a login (`loginctl` Linger), or null when unknown. */
+/** Whether the user's services start at boot without a login, or null when unknown. */
 export async function lingers(shell: HostShell): Promise<boolean | null> {
-  const result = await shell.run(['sh', '-c', 'loginctl show-user "$(id -un)" --property=Linger --value']);
+  const result = await shell.run(lingerState());
   if (result.code !== 0) return null;
   return result.stdout.trim() === 'yes';
-}
-
-/** The line that says what to do when the user's services wait for a login. */
-export function lingerNote(where: string): string {
-  return `On ${where} the user's services start at the first login, not at boot: run sudo loginctl enable-linger "$(id -un)" there once so Cardea starts at boot.`;
 }
 
 /** Which kind of Cardea service the host of `shell` has a file for, if any; systemd first. */
@@ -257,7 +141,7 @@ export async function installedKind(
   names: ServiceNames = DEFAULT_SERVICE_NAMES,
 ): Promise<ServiceKind | undefined> {
   for (const kind of SERVICE_KINDS) {
-    const found = await shell.run(['sh', '-c', `${CONFIG_FILE}; test -f "$f"`, 'sh', names.files[kind]]);
+    const found = await shell.run(hasConfigFile(names.files[kind]));
     if (found.code === 0) return kind;
   }
   return undefined;
@@ -269,22 +153,12 @@ export interface CardeaUnitFile {
   text: string;
 }
 
-/** The marker line between files in the listing below. */
-const FILE_MARK = '==> cardea-unit-file ';
-// biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansions, not a template.
-const LIST_UNIT_FILES = [
-  'd="${XDG_CONFIG_HOME:-$HOME/.config}"',
-  'for f in "$d"/systemd/user/cardea*.service "$d"/containers/systemd/cardea*.container; do',
-  `  if [ -f "$f" ]; then printf '\\n%s%s\\n' '${FILE_MARK}' "\${f#"$d"/}"; cat "$f"; fi`,
-  'done',
-].join('\n');
-
 /** Every Cardea unit file on the host of `shell` (services, containers and update services), or undefined when they could not be listed. */
 export async function cardeaUnitFiles(shell: HostShell): Promise<CardeaUnitFile[] | undefined> {
-  const listed = await shell.run(['sh', '-c', LIST_UNIT_FILES]);
+  const listed = await shell.run(listUnitFiles());
   if (listed.code !== 0) return undefined;
   const files: CardeaUnitFile[] = [];
-  for (const part of listed.stdout.split(FILE_MARK).slice(1)) {
+  for (const part of listed.stdout.split(UNIT_FILE_MARK).slice(1)) {
     const end = part.indexOf('\n');
     files.push({ path: part.slice(0, end === -1 ? undefined : end), text: end === -1 ? '' : part.slice(end + 1) });
   }
@@ -295,14 +169,6 @@ export async function cardeaUnitFiles(shell: HostShell): Promise<CardeaUnitFile[
 export function unitNameOf(path: string): string {
   const file = basename(path).replace(/\.(service|container|timer)$/, '');
   return file.endsWith('-update') ? file.slice(0, -'-update'.length) : file;
-}
-
-/** The home a unit file runs, as it was written (`%%` read back as `%`), or undefined. */
-export function unitHome(text: string): string | undefined {
-  const env = /^Environment=CARDEA_HOME=(\S+)$/m.exec(text);
-  const volume = /^Volume=(\S+):\/data(?::Z)?$/m.exec(text);
-  const written = env?.[1] ?? volume?.[1];
-  return written?.replace(/%%/g, '%');
 }
 
 /** A short tag for a home that is not the machine's first: a plain form of its folder name and a hash of its path. */
@@ -351,26 +217,8 @@ export async function resolveServiceNames(
   return namesAmong(files, home);
 }
 
-/** The port a home's operator listener answers on this machine, from its unit file: 8752 unless the file says another. */
-export function operatorPortIn(text: string): number {
-  const published = /^PublishPort=127\.0\.0\.1:(\d+):8752$/m.exec(text)?.[1];
-  const set = /^Environment=CARDEA_PORT=(\d+)$/m.exec(text)?.[1];
-  return Number(published ?? (text.includes('[Container]') ? undefined : set) ?? 8752);
-}
-
 /** Ports a second home starts from: one slot of ten operator ports each, voice blocks well clear of them. */
 export const SECOND_HOME_PORTS = { operator: 8752, step: 10, voiceBase: 30_000, voiceStep: 300, slots: 400 } as const;
-
-/** Every port number a unit file names in its listener or voice settings, or publishes. */
-function portsIn(text: string): number[] {
-  const found: number[] = [];
-  for (const match of text.matchAll(
-    /^(?:Environment=CARDEA_(?:PORT|PUBLIC_PORT|PUBLIC_DEFAULT_PORT|VOICE_PORT_BASE|VOICE_LINK_PORT)=(\d+)|PublishPort=[^:\s]+:(\d+):\d+)$/gm,
-  )) {
-    found.push(Number(match[1] ?? match[2]));
-  }
-  return found;
-}
 
 /**
  * The listener and voice settings a home other than the first runs with: what `env` sets, then what its
@@ -420,13 +268,13 @@ export async function serviceState(
   kind: ServiceKind,
   names: ServiceNames = DEFAULT_SERVICE_NAMES,
 ): Promise<ServiceView> {
-  const enabled = (await shell.run(['systemctl', '--user', 'is-enabled', names.unit])).stdout.trim();
-  const active = (await shell.run(['systemctl', '--user', 'is-active', names.unit])).stdout.trim();
+  const enabled = (await shell.run(userService.isEnabled(names.unit))).stdout.trim();
+  const active = (await shell.run(userService.isActive(names.unit))).stdout.trim();
   const linger = await lingers(shell);
-  const on = ENABLED.has(enabled);
+  const on = startsWithManager(enabled);
   return {
     kind,
-    installed: PRESENT.has(enabled),
+    installed: unitFilePresent(enabled),
     enabled: on,
     active: active === 'active',
     starts_at_boot: linger === null ? null : on && linger,
@@ -448,19 +296,14 @@ export async function installService(
   const own = { ...layout, container: names.container };
   const text = kind === 'systemd' ? systemdUnit(own) : podmanQuadlet(own);
   const file = names.files[kind];
-  await must(
-    shell,
-    ['sh', '-c', `${CONFIG_FILE}; umask 077; mkdir -p "$(dirname "$f")" && cat > "$f"`, 'sh', file],
-    `Writing ${file}`,
-    text,
-  );
-  await must(shell, ['systemctl', '--user', 'daemon-reload'], 'systemctl --user daemon-reload');
+  await must(shell, writeConfigFile(file), `Writing ${file}`, text);
+  await must(shell, userService.reload(), userService.reload().join(' '));
   // A Quadlet file is enabled by its own [Install] section; a unit file is enabled here. Restart, so
   // a service that already ran picks up the new file and the new code.
   if (kind === 'systemd') {
-    await must(shell, ['systemctl', '--user', 'enable', names.unit], `Enabling ${names.unit}`);
+    await must(shell, userService.enable(names.unit), `Enabling ${names.unit}`);
   }
-  await must(shell, ['systemctl', '--user', 'restart', names.unit], `Starting ${names.unit}`);
+  await must(shell, userService.restart(names.unit), `Starting ${names.unit}`);
   const service = await serviceState(shell, kind, names);
   const lines = [
     `Wrote ${file} on ${shell.where} and started ${names.unit} (${kind}).`,
@@ -476,10 +319,10 @@ export async function removeService(
 ): Promise<{ removed: boolean; kind?: ServiceKind }> {
   const kind = await installedKind(shell, names);
   if (kind === undefined) return { removed: false };
-  if (kind === 'systemd') await shell.run(['systemctl', '--user', 'disable', '--now', names.unit]);
-  else await shell.run(['systemctl', '--user', 'stop', names.unit]);
+  if (kind === 'systemd') await shell.run(userService.disableNow(names.unit));
+  else await shell.run(userService.stop(names.unit));
   const file = names.files[kind];
-  await must(shell, ['sh', '-c', `${CONFIG_FILE}; rm -f "$f"`, 'sh', file], `Removing ${file}`);
-  await must(shell, ['systemctl', '--user', 'daemon-reload'], 'systemctl --user daemon-reload');
+  await must(shell, removeConfigFile(file), `Removing ${file}`);
+  await must(shell, userService.reload(), userService.reload().join(' '));
   return { removed: true, kind };
 }

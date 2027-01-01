@@ -18,9 +18,10 @@ const CHROMIUM = findChromium();
 
 type Rgb = [number, number, number];
 const uri = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
-// Where each part sits on its layer, as fractions of the 256-pixel square.
-const BROWS = { x0: 0.25, x1: 0.75, y0: 0.22, y1: 0.3 };
-const EYES = { x0: 0.25, x1: 0.75, y0: 0.34, y1: 0.44 };
+// Where each part sits on its layer, as fractions of the 256-pixel square. Each is tall enough that its middle
+// stays on it however far the head nods (up to 0.045 of the picture).
+const BROWS = { x0: 0.25, x1: 0.75, y0: 0.14, y1: 0.28 };
+const EYES = { x0: 0.25, x1: 0.75, y0: 0.32, y1: 0.46 };
 const MOUTH = { x0: 0.3, x1: 0.7, y0: 0.62, y1: 0.78 };
 const BROW_COLOURS: Record<string, Rgb> = { neutral: [0, 200, 0], raised: [0, 0, 230], furrowed: [230, 0, 0] };
 const EYE_COLOURS: Record<string, Rgb> = {
@@ -229,6 +230,8 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
   it('gives each conversation state its own look', async () => {
     const page = await meeting();
     const looks: Record<string, string | undefined> = {};
+    // The face smiles once as it appears (PANT-4681); idle is what it rests in after that.
+    await pause(1_500);
     for (const state of ['idle', 'listening', 'thinking', 'pleased', 'sorry', 'confused', 'goodbye']) {
       await page.evaluate((s) => window.cardeaCamera?.setState(s), state);
       await pause(700);

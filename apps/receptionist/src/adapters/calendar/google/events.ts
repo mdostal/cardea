@@ -169,7 +169,10 @@ export function eventOf(given: unknown, of: AnswerOf = 'calendar'): CalendarEven
     status: event.status,
     sequence: event.sequence,
     ...(organiser === undefined ? {} : { organiser }),
-    attendees: event.attendees.flatMap(address),
+    attendees: event.attendees.flatMap((person) => {
+      const declined = (person as { responseStatus?: unknown } | null)?.responseStatus === 'declined';
+      return address(person).map((one) => (declined ? { ...one, declined } : one));
+    }),
     text: { summary: event.summary, description: event.description, location: event.location },
     ...(conference.length === 0 ? {} : { conference }),
     ...(answer === undefined ? {} : { answer }),

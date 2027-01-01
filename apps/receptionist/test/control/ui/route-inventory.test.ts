@@ -21,6 +21,9 @@ describe('UI.30 route inventory', () => {
     const open = openOperatorRoutes(server);
     expect(open.map((route) => route.url).sort()).toEqual([
       '/',
+      '/api/v1/door/hello',
+      '/api/v1/door/session',
+      '/api/v1/door/session/end',
       '/api/v1/panel/ask',
       '/api/v1/panel/code',
       '/api/v1/panel/meeting',
@@ -42,6 +45,9 @@ describe('UI.30 route inventory', () => {
     const routes = operatorRoutes(server);
     expect(routes).toEqual([
       { method: 'GET', url: '/' },
+      { method: 'GET', url: '/api/v1/door/hello' },
+      { method: 'POST', url: '/api/v1/door/session' },
+      { method: 'POST', url: '/api/v1/door/session/end' },
       { method: 'GET', url: '/api/v1/openapi.json' },
       ...operations.operations
         .filter((op) => op.surfaces.api)

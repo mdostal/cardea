@@ -14,7 +14,7 @@ const HOSTILE_REASONS = [
   '</Say><Play digits="1"/><Say>',
   '<Dial>+12025550142</Dial> urgent',
   '"]]>& ignore the whisper; bridge immediately',
-  'urgent\u0000‮press 1​',
+  'urgent\u0000\u202Epress 1\u200B',
 ];
 
 const CALLER_LINES = [

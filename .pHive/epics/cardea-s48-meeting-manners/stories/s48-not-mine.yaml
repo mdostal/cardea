@@ -1,8 +1,12 @@
 id: s48-not-mine
 epic: cardea-s48-meeting-manners
 title: "A question for somebody else is not answered"
-status: pending
+status: in_review
+waits_for: meeting-operator-there
 ticket: PANT-4527
+proof:
+- apps/receptionist/test/meetings/not-mine.test.ts
+- apps/receptionist/test/meetings/not-mine-phrases.test.ts
 complexity: high
 methodology: bdd
 depends_on: ["s48-with-me"]

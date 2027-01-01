@@ -12,6 +12,7 @@ import {
   type Slug,
 } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 export function makeScratchTracker(): { scratch: (prefix: string) => string; cleanup: () => void } {
   const dirs: string[] = [];
@@ -143,7 +144,7 @@ export async function seedReceptionist(
 }
 
 export function writeSecretsEnv(home: HomePath, lines: string[]): string {
-  const path = join(home, 'secrets.env');
+  const path = join(home, SECRETS_FILE);
   writeFileSync(path, `${lines.join('\n')}\n`, { mode: 0o600 });
   chmodSync(path, 0o600);
   return path;

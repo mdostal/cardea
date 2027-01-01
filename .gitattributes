@@ -1,0 +1,20 @@
+# What a release archive leaves out. `git archive` reads this file, so scripts/release-sign.mjs (which packs a
+# release from its tag) and the archive GitHub makes for a branch or a tag both follow it. A clone is not
+# affected: it has every file.
+#
+# Left out: the planning records, the tests, the recorded research runs and the settings for coding agents.
+# None of them is read when Cardea is built, installed or run. Two parts of the planning folder are kept,
+# because the operator page and the website are built from them: the brand tokens and the logo.
+# test/scripts/release-archive.test.ts checks both halves: what is left out, and that everything the build
+# reads is still there.
+/.pHive/* export-ignore
+/.pHive/brand -export-ignore
+/.pHive/brand/* export-ignore
+/.pHive/brand/tokens.json -export-ignore
+/.pHive/brand/logo -export-ignore
+/docs/research export-ignore
+/test export-ignore
+/apps/*/test export-ignore
+/packages/*/test export-ignore
+/apps/operator-ui/e2e export-ignore
+/.claude export-ignore

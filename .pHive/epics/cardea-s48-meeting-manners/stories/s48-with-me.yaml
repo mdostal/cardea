@@ -1,8 +1,12 @@
 id: s48-with-me
 epic: cardea-s48-meeting-manners
 title: "Quiet when the operator is in the meeting"
-status: pending
+status: in_review
+waits_for: meeting-operator-there
 ticket: PANT-4525
+proof:
+- apps/receptionist/test/meetings/with-operator.test.ts
+- apps/receptionist/test/meetings/operator-there.test.ts
 complexity: high
 methodology: bdd
 depends_on: ["s48-be-quiet"]

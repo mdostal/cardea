@@ -9,6 +9,7 @@ import {
 } from '../../../src/adapters/calendar/calcom/index.js';
 import type { CalendarReader } from '../../../src/contracts/calendar.js';
 import { type FakeCalcom, fakeCalcom } from '../../support/fake-calcom-calendar.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { CALENDAR_WIZARD, calendarRig, DESK, SLUG } from '../../wizard/calendar-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
 import { failure, signal, WINDOW } from './caldav-rig.js';
@@ -82,6 +83,6 @@ it('keeps the API key marker only in the secret store across setup, reads, failu
   const env = secretsEnv(setup.home);
   expect(env).toContain(KEY_MARKER);
   const holding = files(setup.home).filter((rel) => readFileSync(join(setup.home, rel)).includes(KEY_MARKER));
-  expect(holding).toEqual(['secrets.env']);
+  expect(holding).toEqual([SECRETS_FILE]);
   expect(said.join('\n')).not.toContain(KEY_MARKER);
 });

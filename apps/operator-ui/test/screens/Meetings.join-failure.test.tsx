@@ -13,7 +13,7 @@ const KNOWN = {
     'Put google-chrome-stable on the PATH of the shell that starts Cardea on the computer it runs on, then restart it.',
   ],
   no_display: [
-    'Did not work: Chrome has no hidden display to draw on',
+    'Did not work: Chrome has no separate display to draw on',
     'Set display to auto and install Xvfb or gamescope on the computer that runs Cardea.',
   ],
   profile_in_use: [

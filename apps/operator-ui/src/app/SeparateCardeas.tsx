@@ -10,6 +10,7 @@ import { OutIcon } from '../components/icons';
 import { StatusLine } from '../components/StatusLine';
 import { AddOrganisation } from './AddOrganisation';
 import { useServices } from './services';
+import { Tile } from './Tile';
 
 export const NOT_RUNNING = 'not running';
 
@@ -128,9 +129,7 @@ export function SeparateCardeas({ others, canAdd }: { others: InstallEntry[]; ca
             ) : (
               <li key={one.address}>
                 <a className="who-pick company-pick" href={one.address}>
-                  <span className="tile-mark" aria-hidden="true">
-                    {[...one.name.trim()][0]?.toUpperCase() ?? '·'}
-                  </span>
+                  <Tile name={one.name} />
                   <span className="who-words who-away">
                     {one.name}
                     <small>Opens its own page</small>

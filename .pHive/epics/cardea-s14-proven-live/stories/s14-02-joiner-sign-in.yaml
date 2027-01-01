@@ -16,7 +16,7 @@ description: |
   Resolve it only at runtime for the approved receptionist and account. Keep each session
   with its original Chrome profile. Never copy a session into the tester or another profile.
 
-  Expose meetings.joiners.sign_in as approval_required. Use the hidden display and the
+  Expose meetings.joiners.sign_in as approval_required. Use the separate display and the
   trusted browser driver only. Keep secret values out of models, API responses, logs,
   events, screenshots and snapshots. Stop at any second step with challenge:<kind>.
   Never retry or persist account-page images. S14-02b covers operator intervention.

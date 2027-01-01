@@ -12,6 +12,7 @@ import { MINUTE } from '../meetings/store-rig.js';
 import { HOSTED_KEY, HOSTED_SIGNING, SERVICE_MARKER } from '../support/fake-hosted-bot.js';
 import { BRIDGE_NUMBER } from '../support/fake-meeting-dial.js';
 import { CARRIER_SID, CARRIER_TOKEN, MODEL_KEY, SLUG, SPEECH_KEY } from '../support/fake-providers.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import {
   type AcceptanceHome,
   acceptanceHome,
@@ -209,7 +210,7 @@ describe('nothing goes further than it may (J3.124)', () => {
     expect(filesUnder(home.home).filter((file) => file.endsWith('-wal'))).toEqual([]);
     for (const secret of SECRETS) {
       expect(
-        holding(home.home, secret).filter((file) => file !== 'secrets.env'),
+        holding(home.home, secret).filter((file) => file !== SECRETS_FILE),
         secret.slice(0, 16),
       ).toEqual([]);
     }

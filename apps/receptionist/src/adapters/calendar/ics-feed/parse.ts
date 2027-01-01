@@ -112,14 +112,16 @@ function extractOrganiser(vevent: ICAL.Component): { address: string } | undefin
   return address ? { address } : undefined;
 }
 
-function extractAttendees(vevent: ICAL.Component): Array<{ address: string }> {
+function extractAttendees(vevent: ICAL.Component): CalendarEvent['attendees'] {
   const props = vevent.getAllProperties('attendee');
-  const out: Array<{ address: string }> = [];
+  const out: CalendarEvent['attendees'] = [];
   for (const prop of props) {
     const val = prop.getFirstValue();
     if (typeof val !== 'string') continue;
     const address = stripMailto(val);
-    if (address) out.push({ address });
+    const said = prop.getParameter('partstat');
+    const declined = typeof said === 'string' && said.toUpperCase() === 'DECLINED';
+    if (address) out.push(declined ? { address, declined } : { address });
   }
   return out;
 }

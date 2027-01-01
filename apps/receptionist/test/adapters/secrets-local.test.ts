@@ -99,7 +99,7 @@ describe('secrets.local (B4.9)', () => {
     ['starts like the quoted form', '="placeholder'],
     ['looks like an export line', 'export OTHER=placeholder'],
     ['non-breaking spaces around', ' placeholder '],
-    ['byte order mark first', '﻿placeholder'],
+    ['byte order mark first', '\uFEFFplaceholder'],
     ['line separator inside', 'place holder'],
     ['escape, DEL and a C1 control', 'place\u001bholder\u007f\u0085'],
     ['vertical tab and form feed', '\u000bplace\u000cholder\u000c'],

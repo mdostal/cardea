@@ -1,0 +1,14 @@
+export interface Rule {
+  rule: string;
+  about: string;
+  pattern: RegExp;
+  also?: RegExp;
+}
+export interface Finding {
+  line: number;
+  rule: string;
+}
+export const RULES: Rule[];
+export const RULE_NAMES: string[];
+export const SKIPPED: RegExp[];
+export function findingsOf(text: string, rules?: Rule[]): Finding[];

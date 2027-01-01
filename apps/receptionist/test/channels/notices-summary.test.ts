@@ -10,7 +10,7 @@ import { noticesOver } from './notices-support.js';
 const OPS = 'channel.test-ops';
 const DOWN = 'channel.test-down';
 /** A long caller summary with a line break, a control character and bidi overrides. */
-const LONG = `Please call back.\nIt is about\u0007 the ‮estimate‬. ${'More detail. '.repeat(60)}`;
+const LONG = `Please call back.\nIt is about\u0007 the \u202Eestimate\u202C. ${'More detail. '.repeat(60)}`;
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -67,7 +67,7 @@ describe('C4.26 notice summaries', () => {
     expect(Array.from(summary)).toHaveLength(NOTICE_SUMMARY_MAX);
     expect(summary.endsWith('…')).toBe(true);
     // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting none survive.
-    expect(summary).not.toMatch(/[\u0000-\u001F\u007F-\u009F‪-‮]/);
+    expect(summary).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E]/);
     expect(n.summaryReads).toEqual(['msg-call-0002']);
 
     // The channel whose notify throws: logged with the error's name only; the outcome is unchanged.

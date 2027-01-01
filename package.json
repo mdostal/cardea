@@ -1,6 +1,6 @@
 {
   "name": "cardea",
-  "version": "0.1.1-dev.0",
+  "version": "0.1.2",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
     "test:verify": "node scripts/test-rerun-crashed.mjs",
-    "test:hidden-chrome": "node scripts/test-hidden-chrome.mjs",
+    "test:display-chrome": "node scripts/test-display-chrome.mjs",
     "test:latency": "CARDEA_LATENCY_BUDGETS=1 vitest run --maxWorkers=1 --project application apps/receptionist/test/e2e/call-latency.test.ts apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts apps/receptionist/test/adapters/meet-browser/layered-face-camera.test.ts -t 'latency budgets'",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
@@ -41,6 +41,9 @@
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
     "audit:check": "node scripts/audit-check.mjs",
+    "security:lint": "node scripts/security-lint.mjs",
+    "lockfile:check": "node scripts/lockfile-check.mjs",
+    "audit:security": "scripts/audit-security",
     "release:dry-run": "scripts/release-dry-run",
     "release:gate": "node scripts/release-gate.mjs",
     "scrub:host-paths": "node scripts/scrub-host-paths.mjs",
@@ -61,6 +64,6 @@
     "yaml": "2.9.1"
   },
   "overrides": {
-    "glob": "15.0.3"
+    "glob": "15.0.21"
   }
 }

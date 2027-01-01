@@ -1,21 +1,24 @@
 // PANT-3662 (s29-more-homes): two Cardea homes on one machine, each with its own service, port, update
 // timer and restart. The service manager is a fake host shared by both homes: nothing reaches this
-// machine's systemd, and the operator's own install is never touched.
+// machine's own service manager, and the operator's own install is never touched.
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveListenConfig, withDefaultPublicListener } from '../../src/core/listen-config.js';
+import { unitFilePath, userService, userServiceLine } from '../../src/service-manager/index.js';
 import { createUpdateServices, serviceCommands } from '../../src/update/services.js';
 import type { HostResult } from '../../src/where/host.js';
 import { selfRestart, unitOfCgroup } from '../../src/where/self-restart.js';
-import { homeTag, resolveServiceNames } from '../../src/where/service.js';
+import { DEFAULT_SERVICE_NAMES, homeTag, resolveServiceNames, serviceNames } from '../../src/where/service.js';
 import { createWholeInstall } from '../../src/where/whole-install.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
+import { asLine, isUnitCommand } from '../support/service-words.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
 import { whereHome } from './where-harness.js';
 
-const FIRST = 'systemd/user/cardea.service';
+const FIRST = DEFAULT_SERVICE_NAMES.files.systemd;
+const FIRST_TIMER = DEFAULT_SERVICE_NAMES.timerFiles;
 const PERSON = { actor: 'operator', via: 'cli', confirmedVia: 'yes-flag' } as const;
 
 /** Two homes set up on one machine, each started at boot; the first one first. */
@@ -45,7 +48,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     // The first home's unit carries no port: it keeps the defaults it always had.
     expect(firstUnit).not.toContain('CARDEA_PORT');
 
-    const own = `systemd/user/${name}.service`;
+    const own = unitFilePath.service(name);
     expect(secondMade).toMatchObject({
       ok: true,
       where: [`where: Wrote ${own} on this machine and started ${name}.service (systemd).`],
@@ -81,7 +84,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
       third.home,
       request({ ...plainAnswers('branch'), 'where.place': 'this-machine', 'where.start_at_boot': true }),
     );
-    const unit = local.files.get(`systemd/user/cardea-${homeTag(third.home)}.service`) ?? '';
+    const unit = local.files.get(unitFilePath.service(`cardea-${homeTag(third.home)}`)) ?? '';
     expect(unit).toContain('Environment=CARDEA_PORT=8772');
     expect(unit).toContain('Environment=CARDEA_PUBLIC_DEFAULT_PORT=8773');
     expect(unit).toContain('Environment=CARDEA_VOICE_PORT_BASE=30300');
@@ -98,7 +101,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     await first.services.initInstance(first.home, startsAtBoot('studio'));
     const second = whereHome({ local, folder: 'annex', deps: { portFree } });
     await second.services.initInstance(second.home, startsAtBoot('annex'));
-    const own = `systemd/user/cardea-${homeTag(second.home)}.service`;
+    const own = unitFilePath.service(`cardea-${homeTag(second.home)}`);
     const unit = local.files.get(own) ?? '';
     expect(unit).toContain('Environment=CARDEA_PORT=8782');
     expect(unit).toContain('Environment=CARDEA_PUBLIC_DEFAULT_PORT=8783');
@@ -112,10 +115,10 @@ describe('PANT-3662 two Cardeas on one computer', () => {
 
   it('podman: each home has its own container name and published port', async () => {
     const { local, second, name } = await twoHomes(fakeHost({ podman: true }), 'podman');
-    const firstQuadlet = local.files.get('containers/systemd/cardea.container') ?? '';
+    const firstQuadlet = local.files.get(DEFAULT_SERVICE_NAMES.files.podman) ?? '';
     expect(firstQuadlet).toContain('ContainerName=cardea');
     expect(firstQuadlet).toContain('PublishPort=127.0.0.1:8752:8752');
-    const quadlet = local.files.get(`containers/systemd/${name}.container`) ?? '';
+    const quadlet = local.files.get(unitFilePath.container(name)) ?? '';
     expect(quadlet).toContain(`ContainerName=${name}`);
     expect(quadlet).toContain(`Volume=${second.home}:/data:Z`);
     expect(quadlet).toContain('PublishPort=127.0.0.1:8762:8752');
@@ -138,14 +141,12 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     expect(names.unit).toBe('cardea.service');
     expect(names.timer).toBe('cardea-update.timer');
     expect(serviceCommands(names)).toMatchObject({
-      stop: 'systemctl --user stop cardea.service',
-      start: 'systemctl --user start cardea.service',
+      stop: userServiceLine.stop('cardea.service'),
+      start: userServiceLine.start('cardea.service'),
     });
     const update = updates(local);
     await update.setMode(only.home, 'notify', PERSON);
-    expect([...local.files.keys()].sort()).toEqual(
-      [FIRST, 'systemd/user/cardea-update.service', 'systemd/user/cardea-update.timer'].sort(),
-    );
+    expect([...local.files.keys()].sort()).toEqual([FIRST, FIRST_TIMER.service, FIRST_TIMER.timer].sort());
     expect(local.enabled.has('cardea-update.timer')).toBe(true);
   });
 
@@ -160,18 +161,18 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     const update = updates(local);
     await update.setMode(first.home, 'notify', PERSON);
     await update.setMode(second.home, 'notify', PERSON);
-    expect(local.files.get('systemd/user/cardea-update.service')).toContain(`CARDEA_HOME=${first.home}`);
-    expect(local.files.get(`systemd/user/${name}-update.service`)).toContain(`CARDEA_HOME=${second.home}`);
+    expect(local.files.get(FIRST_TIMER.service)).toContain(`CARDEA_HOME=${first.home}`);
+    expect(local.files.get(serviceNames(name).timerFiles.service)).toContain(`CARDEA_HOME=${second.home}`);
     expect(local.enabled.has('cardea-update.timer')).toBe(true);
     expect(local.enabled.has(`${name}-update.timer`)).toBe(true);
 
     // The update of each home stops and starts its own service.
     expect(serviceCommands(await resolveServiceNames(local, second.home))).toMatchObject({
-      stop: `systemctl --user stop ${name}.service`,
-      start: `systemctl --user start ${name}.service`,
+      stop: userServiceLine.stop(`${name}.service`),
+      start: userServiceLine.start(`${name}.service`),
     });
     expect(serviceCommands(await resolveServiceNames(local, first.home)).stop).toBe(
-      'systemctl --user stop cardea.service',
+      userServiceLine.stop('cardea.service'),
     );
 
     // `cardea where answer` restarts only the second home's service.
@@ -183,8 +184,8 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     });
     const answered = await whole.answer(second.home, PERSON);
     expect(answered.restarted).toBe(true);
-    const restarts = ran(local).filter((line) => /systemctl --user (restart|stop|start) /.test(line));
-    expect(restarts).toEqual([`systemctl --user restart ${name}.service`]);
+    const restarts = ran(local).filter((line) => isUnitCommand(line, 'restart', 'stop', 'start'));
+    expect(restarts).toEqual([asLine(userService.restart(`${name}.service`))]);
     expect(local.active.has('cardea.service')).toBe(true);
   });
 
@@ -208,7 +209,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
       },
     };
     expect(await selfRestart(shell, 4711).restart()).toBe(true);
-    expect(calls.at(-1)).toBe(`systemctl --user --no-block restart ${name}.service`);
+    expect(calls.at(-1)).toBe(asLine(userService.restartSoon(`${name}.service`)));
     expect(calls.some((line) => / cardea\.service$/.test(line))).toBe(false);
     // A process that is not its unit's main process restarts nothing.
     calls.length = 0;
@@ -227,12 +228,10 @@ describe('PANT-3662 two Cardeas on one computer', () => {
     expect(removed.out).toContain(`${name}.service`);
     await update.setMode(second.home, 'off', PERSON);
 
-    expect([...local.files.keys()].sort()).toEqual(
-      [FIRST, 'systemd/user/cardea-update.service', 'systemd/user/cardea-update.timer'].sort(),
-    );
+    expect([...local.files.keys()].sort()).toEqual([FIRST, FIRST_TIMER.service, FIRST_TIMER.timer].sort());
     expect(local.active.has('cardea.service')).toBe(true);
     expect(local.enabled).toEqual(new Set(['cardea.service', 'cardea-update.timer']));
-    const touched = ran(local).filter((line) => /systemctl --user (disable|stop) /.test(line));
+    const touched = ran(local).filter((line) => isUnitCommand(line, 'disableNow', 'stop'));
     expect(touched.every((line) => line.includes(name))).toBe(true);
     // The first home is not moved to new names by the second one leaving.
     expect((await resolveServiceNames(local, first.home)).unit).toBe('cardea.service');

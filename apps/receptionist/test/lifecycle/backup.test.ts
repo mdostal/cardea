@@ -13,6 +13,7 @@ import {
 } from '../../src/store/receptionist-store.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { makeScratchTracker, seedReceptionist, writeSecretsEnv } from './helpers.js';
 
 const { scratch, cleanup } = makeScratchTracker();
@@ -102,7 +103,7 @@ describe('receptionist.backup (M5.78)', () => {
 
     // No file in the backup contains the planted secret value or secrets.env.
     for (const file of allFiles(result.backupDir)) {
-      expect(file.endsWith('secrets.env')).toBe(false);
+      expect(file.endsWith(SECRETS_FILE)).toBe(false);
       const bytes = readFileSync(file);
       expect(bytes.includes(Buffer.from(plantedSecret))).toBe(false);
     }

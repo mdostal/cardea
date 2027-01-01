@@ -13,6 +13,7 @@ import { instanceServices } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { operations } from '../../src/operations/index.js';
 import type { Slug } from '../../src/store/slug.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 function createInMemoryStdioClientTransport(
   toServer: PassThrough,
@@ -110,7 +111,7 @@ describe('R0.18 MCP over stdio (B6b.13, B6b.23)', () => {
     expect(await names()).toEqual(['setup.overview', 'setup.prepare', 'wizard.next', 'wizard.stack']);
     const first = await client.callTool({ name: 'setup.prepare', arguments: {} });
     expect(first.structuredContent).toMatchObject({ data: { created: ['registry', 'operator token'] } });
-    const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
+    const secrets = readFileSync(join(home, SECRETS_FILE), 'utf8');
     const token = /=["']?([\w.-]{20,})/.exec(secrets)?.[1] as string;
     expect(token).toBeDefined();
     expect(JSON.stringify(first)).not.toContain(token);
@@ -120,7 +121,7 @@ describe('R0.18 MCP over stdio (B6b.13, B6b.23)', () => {
     // Again changes nothing: the token stays the same one.
     const again = await client.callTool({ name: 'setup.prepare', arguments: {} });
     expect(again.structuredContent).toMatchObject({ data: { created: [] } });
-    expect(readFileSync(join(home, 'secrets.env'), 'utf8')).toBe(secrets);
+    expect(readFileSync(join(home, SECRETS_FILE), 'utf8')).toBe(secrets);
     await close();
   });
 

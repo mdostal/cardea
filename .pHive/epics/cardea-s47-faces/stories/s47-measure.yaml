@@ -6,7 +6,7 @@ ticket: PANT-4487
 complexity: medium
 methodology: bdd
 depends_on: ["s47-rate"]
-description: "The doctor draws 3D and 2D for ten seconds each on the hidden display, keeps frames, cores and the name of the graphics, and a meeting starts at the highest step that held."
+description: "The doctor draws 3D and 2D for ten seconds each on the separate display, keeps frames, cores and the name of the graphics, and a meeting starts at the highest step that held."
 acceptance_criteria:
 - "Given the doctor runs, then it says display, graphics name, frames and cores for 3D and 2D, with the mouth moving."
 - "Given a measurement for this display and version, then the next meeting starts at the highest step that held with a core to spare; given the display or the version changed, then it counts as not measured."

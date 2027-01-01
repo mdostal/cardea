@@ -1,6 +1,6 @@
 id: s13-joiner-sign-in
 epic: cardea-s13-meetings-you-attend
-title: "Verify the Google Meet profile and sign in on the hidden display"
+title: "Verify the Google Meet profile and sign in on the separate display"
 status: done   # PANT-3219 merged as pull request #386 (reconciled 2026-12-22, PANT-3257)
 ticket: PANT-3219
 proof:
