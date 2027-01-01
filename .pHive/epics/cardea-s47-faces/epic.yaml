@@ -38,6 +38,16 @@ stories:
   title: "Head and shoulders, with a background and quiet signs"
   complexity: medium
   depends_on: ["s47-states"]
+- id: s47-neutral
+  ticket: PANT-4681
+  title: "A neutral face at rest; a smile is an action"
+  complexity: low
+  depends_on: ["s47-body"]
+- id: s47-label
+  ticket: PANT-4579
+  title: "The operator's own label, exactly as written"
+  complexity: low
+  depends_on: ["s47-frame"]
 - id: s47-rate
   ticket: PANT-4486
   title: "The real frame rate, and stepping down when it drops"

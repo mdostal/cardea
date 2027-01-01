@@ -29,6 +29,6 @@ it.for(['body', 'subject', 'quote', 'signature', 'attachment', 'html'])(
     expect(req.input.rules.text).not.toContain(attack);
     expect(rulesHash(req.input.rules)).toBe(rulesHash({ ...req.input.rules, text: r.rulesTexts[0] ?? '' }));
     const injected = req.input.context.filter((p) => p.type === 'text' && p.text.includes(attack));
-    expect(injected.map((p) => p.origin)).toEqual(place === 'body' ? ['party'] : []);
+    expect(injected.map((p) => p.origin)).toEqual(place === 'body' || place === 'html' ? ['party'] : []);
   },
 );

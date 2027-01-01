@@ -50,6 +50,7 @@ interface Gl {
   readonly TEXTURE_WRAP_S: number;
   readonly TEXTURE_WRAP_T: number;
   readonly LINEAR: number;
+  readonly LINEAR_MIPMAP_LINEAR: number;
   readonly CLAMP_TO_EDGE: number;
   readonly UNPACK_FLIP_Y_WEBGL: number;
   readonly UNPACK_PREMULTIPLY_ALPHA_WEBGL: number;
@@ -67,7 +68,7 @@ interface Gl {
   getUniformLocation(program: GlProgram, name: string): GlLocation | null;
   createBuffer(): GlBuffer | null;
   bindBuffer(target: number, buffer: GlBuffer | null): void;
-  bufferData(target: number, data: Float32Array | Uint32Array, usage: number): void;
+  bufferData(target: number, data: Float32Array | Uint32Array | Uint8Array, usage: number): void;
   bufferSubData(target: number, offset: number, data: Float32Array): void;
   enableVertexAttribArray(index: number): void;
   disableVertexAttribArray(index: number): void;
@@ -80,7 +81,10 @@ interface Gl {
     offset: number,
   ): void;
   vertexAttrib2f(index: number, x: number, y: number): void;
+  vertexAttrib4f(index: number, x: number, y: number, z: number, w: number): void;
+  generateMipmap(target: number): void;
   uniformMatrix4fv(location: GlLocation | null, transpose: boolean, value: Float32Array): void;
+  uniform3f(location: GlLocation | null, x: number, y: number, z: number): void;
   uniform4f(location: GlLocation | null, x: number, y: number, z: number, w: number): void;
   uniform1f(location: GlLocation | null, x: number): void;
   uniform1i(location: GlLocation | null, x: number): void;
@@ -140,6 +144,7 @@ export function createFaceRenderer(
   }
   if (!gl) return undefined;
   const g: Gl = gl;
+  const modern = typeof g.generateMipmap === 'function' && 'createVertexArray' in g;
 
   const bytes = (b64: string) => {
     const text = atob(b64);
@@ -150,26 +155,39 @@ export function createFaceRenderer(
   const floats = (b64: string) => new Float32Array(bytes(b64));
   const uints = (b64: string) => new Uint32Array(bytes(b64));
 
+  // The body's moving parts: one matrix each, and the first for what stays still.
+  const rig: { part: string; parent: number; pivot: [number, number, number]; out?: 1 | -1 }[] = payload.rig?.length
+    ? payload.rig
+    : [];
+  const bones = rig.length + 1;
   const VERTEX = `
-attribute float aHead;
+attribute vec4 aJoints;
+attribute vec4 aWeights;
 attribute vec3 aPosition;
 attribute vec3 aNormal;
 attribute vec2 aUv;
-uniform mat4 uModel;
+uniform mat4 uBones[${Math.max(bones, 2)}];
 uniform mat4 uViewProjection;
 varying vec3 vNormal;
 varying vec2 vUv;
+varying vec3 vPlace;
 void main() {
-  float weight = clamp(aHead, 0.0, 1.0);
-  vNormal = mix(aNormal, (uModel * vec4(aNormal, 0.0)).xyz, weight);
+  mat4 bone = uBones[int(aJoints.x + 0.5)] * aWeights.x + uBones[int(aJoints.y + 0.5)] * aWeights.y
+    + uBones[int(aJoints.z + 0.5)] * aWeights.z + uBones[int(aJoints.w + 0.5)] * aWeights.w;
+  vec4 place = bone * vec4(aPosition, 1.0);
+  vNormal = (bone * vec4(aNormal, 0.0)).xyz;
   vUv = aUv;
-  vec4 pos = vec4(aPosition, 1.0);
-  gl_Position = uViewProjection * mix(pos, uModel * pos, weight);
+  vPlace = place.xyz;
+  gl_Position = uViewProjection * place;
 }`;
+  // A soft studio: a warm key from the upper left, a cool sky and a warm floor instead of a flat grey, a rim of
+  // light on the edges, and a small shine, so round things look round.
   const FRAGMENT = `
 precision mediump float;
 varying vec3 vNormal;
 varying vec2 vUv;
+varying vec3 vPlace;
+uniform vec3 uEye;
 uniform vec4 uColor;
 uniform sampler2D uTexture;
 uniform float uTextured;
@@ -180,10 +198,17 @@ void main() {
   if (base.a < uCutoff) discard;
   vec3 n = normalize(vNormal);
   if (!gl_FrontFacing) n = -n;
-  float key = max(dot(n, normalize(vec3(-0.35, 0.45, 0.82))), 0.0);
-  float fill = max(dot(n, normalize(vec3(0.6, 0.1, 0.6))), 0.0);
-  float rim = pow(1.0 - max(n.z, 0.0), 3.0);
-  vec3 lit = base.rgb * (0.34 + 0.62 * key + 0.18 * fill) + vec3(0.06) * rim;
+  vec3 eye = normalize(uEye - vPlace);
+  vec3 keyFrom = normalize(vec3(-0.45, 0.62, 0.75));
+  float key = dot(n, keyFrom);
+  key = max(key * 0.82 + 0.18, 0.0);
+  float fill = max(dot(n, normalize(vec3(0.75, 0.05, 0.55))), 0.0);
+  vec3 ambient = mix(vec3(0.33, 0.27, 0.25), vec3(0.42, 0.45, 0.50), n.y * 0.5 + 0.5);
+  float facing = max(dot(n, eye), 0.0);
+  float rim = pow(1.0 - facing, 3.0) * (0.35 + 0.65 * max(n.y * 0.6 + n.x * 0.5, 0.0));
+  float shine = pow(max(dot(n, normalize(keyFrom + eye)), 0.0), 42.0);
+  vec3 lit = base.rgb * (ambient + vec3(0.70, 0.66, 0.60) * key + vec3(0.13, 0.15, 0.19) * fill)
+    + vec3(1.0, 0.86, 0.70) * (rim * 0.22 + shine * 0.13);
   gl_FragColor = vec4(lit * base.a, base.a);
 }`;
   const shader = (type: number, source: string) => {
@@ -202,11 +227,13 @@ void main() {
   g.linkProgram(program);
   if (!g.getProgramParameter(program, g.LINK_STATUS)) return undefined;
   g.useProgram(program);
-  const aHead = g.getAttribLocation(program, 'aHead');
+  const aJoints = g.getAttribLocation(program, 'aJoints');
+  const aWeights = g.getAttribLocation(program, 'aWeights');
   const aPosition = g.getAttribLocation(program, 'aPosition');
   const aNormal = g.getAttribLocation(program, 'aNormal');
   const aUv = g.getAttribLocation(program, 'aUv');
-  const uModel = g.getUniformLocation(program, 'uModel');
+  const uBones = g.getUniformLocation(program, 'uBones');
+  const uEye = g.getUniformLocation(program, 'uEye');
   const uViewProjection = g.getUniformLocation(program, 'uViewProjection');
   const uColor = g.getUniformLocation(program, 'uColor');
   const uTexture = g.getUniformLocation(program, 'uTexture');
@@ -225,7 +252,9 @@ void main() {
       g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
       g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
-      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+      // Smaller copies of the picture keep fine markings from shimmering while the head moves (WebGL 2).
+      if (modern) g.generateMipmap(g.TEXTURE_2D);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, modern ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
@@ -249,18 +278,23 @@ void main() {
       g.bindBuffer(g.ARRAY_BUFFER, uv);
       g.bufferData(g.ARRAY_BUFFER, floats(p.uvs), g.STATIC_DRAW);
     }
-    let head: GlBuffer | null = null;
-    if (p.headWeights) {
-      head = g.createBuffer();
-      g.bindBuffer(g.ARRAY_BUFFER, head);
-      g.bufferData(g.ARRAY_BUFFER, floats(p.headWeights), g.STATIC_DRAW);
+    let joints: GlBuffer | null = null;
+    let weights: GlBuffer | null = null;
+    if (p.joints && p.jointWeights) {
+      joints = g.createBuffer();
+      g.bindBuffer(g.ARRAY_BUFFER, joints);
+      g.bufferData(g.ARRAY_BUFFER, new Uint8Array(bytes(p.joints)), g.STATIC_DRAW);
+      weights = g.createBuffer();
+      g.bindBuffer(g.ARRAY_BUFFER, weights);
+      g.bufferData(g.ARRAY_BUFFER, new Uint8Array(bytes(p.jointWeights)), g.STATIC_DRAW);
     }
     const index = g.createBuffer();
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, index);
     g.bufferData(g.ELEMENT_ARRAY_BUFFER, indices, g.STATIC_DRAW);
     return {
       p,
-      head,
+      joints,
+      weights,
       base,
       work: new Float32Array(base),
       position,
@@ -379,20 +413,65 @@ void main() {
   ]);
   // Looking down -Z from in front of the face; the frame centre sits above the middle of the tile.
   const viewProjection = mul(projection, translate(-cx, -cy + radius * 0.22, -cz - distance));
-  // The head turns around a point near the neck, below and behind the frame centre.
-  const pivot: [number, number, number] = payload.headPivot ?? [cx, cy - radius * 0.55, cz - radius * 0.15];
+  // Without a rig the whole model turns around a point near the neck, below and behind the frame centre.
+  const pivot: [number, number, number] = [cx, cy - radius * 0.55, cz - radius * 0.15];
   const opaque = parts.filter((part) => part.p.alpha !== 'blend');
   const blended = parts.filter((part) => part.p.alpha === 'blend');
 
+  const boneMatrices = new Float32Array(Math.max(bones, 2) * 16);
+  boneMatrices.set(translate(0, 0, 0), 0);
+  /** `turn` about `at`, after lifting it by `lift`. */
+  const about = (at: [number, number, number], turn: { yaw: number; pitch: number; roll: number }, lift: number) =>
+    mul(
+      translate(at[0], at[1] + lift, at[2]),
+      mul(
+        mul(rotate('y', turn.yaw), mul(rotate('x', -turn.pitch), rotate('z', turn.roll))),
+        translate(-at[0], -at[1], -at[2]),
+      ),
+    );
+  const has = (name: string) => rig.some((joint) => joint.part === name);
+  const placeBones = (pose: FacePose) => {
+    const parts = pose.parts ?? {};
+    const whole = { yaw: pose.yaw, pitch: pose.pitch, roll: pose.roll };
+    if (rig.length === 0) {
+      boneMatrices.set(about(pivot, whole, 0), 16);
+      return;
+    }
+    // The body and neck carry the head: it turns by what they leave of its own turn.
+    for (const name of ['body', 'neck']) {
+      const under = has(name) ? parts[name] : undefined;
+      if (!under) continue;
+      whole.yaw -= under.yaw;
+      whole.pitch -= under.pitch;
+      whole.roll -= under.roll;
+    }
+    const lift = (pose.lift ?? 0) * radius;
+    rig.forEach((joint, i) => {
+      const turn = joint.part === 'head' ? whole : (parts[joint.part] ?? { yaw: 0, pitch: 0, roll: 0 });
+      // Raising a wing or an ear turns it one way or the other, by the side it reaches to.
+      const side = joint.out ?? 1;
+      const turned = { yaw: turn.yaw * side, pitch: turn.pitch, roll: turn.roll * side };
+      const own = about(joint.pivot, turned, joint.part === 'body' ? lift : 0);
+      const carrier =
+        joint.parent < 0 ? undefined : boneMatrices.slice((joint.parent + 1) * 16, (joint.parent + 2) * 16);
+      boneMatrices.set(carrier ? mul(carrier, own) : own, (i + 1) * 16);
+    });
+  };
+
   const drawPart = (part: (typeof parts)[number]) => {
-    if (part.head) {
-      g.bindBuffer(g.ARRAY_BUFFER, part.head);
-      g.enableVertexAttribArray(aHead);
-      g.vertexAttribPointer(aHead, 1, g.FLOAT, false, 0, 0);
+    if (part.joints && part.weights) {
+      g.bindBuffer(g.ARRAY_BUFFER, part.joints);
+      g.enableVertexAttribArray(aJoints);
+      g.vertexAttribPointer(aJoints, 4, g.UNSIGNED_BYTE, false, 0, 0);
+      g.bindBuffer(g.ARRAY_BUFFER, part.weights);
+      g.enableVertexAttribArray(aWeights);
+      g.vertexAttribPointer(aWeights, 4, g.UNSIGNED_BYTE, true, 0, 0);
     } else {
       // Without a rig the whole model turns. Otherwise unbound parts stay still.
-      g.disableVertexAttribArray(aHead);
-      g.vertexAttrib2f(aHead, payload.headPivot ? 0 : 1, 0);
+      g.disableVertexAttribArray(aJoints);
+      g.vertexAttrib4f(aJoints, rig.length > 0 ? 0 : 1, 0, 0, 0);
+      g.disableVertexAttribArray(aWeights);
+      g.vertexAttrib4f(aWeights, 1, 0, 0, 0);
     }
     g.bindBuffer(g.ARRAY_BUFFER, part.position);
     g.enableVertexAttribArray(aPosition);
@@ -428,15 +507,15 @@ void main() {
     draw(pose: FacePose) {
       if (g.isContextLost()) return false;
       applyMorphs(pose.weights);
-      const turn = mul(rotate('y', pose.yaw), mul(rotate('x', -pose.pitch), rotate('z', pose.roll)));
-      const model = mul(translate(pivot[0], pivot[1], pivot[2]), mul(turn, translate(-pivot[0], -pivot[1], -pivot[2])));
+      placeBones(pose);
       g.viewport(0, 0, width, height);
       g.clearColor(0, 0, 0, 0);
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       g.enable(g.DEPTH_TEST);
       g.disable(g.CULL_FACE);
       g.useProgram(program);
-      g.uniformMatrix4fv(uModel, false, model);
+      g.uniformMatrix4fv(uBones, false, boneMatrices);
+      g.uniform3f(uEye, cx, cy, cz + distance);
       g.uniformMatrix4fv(uViewProjection, false, viewProjection);
       g.disable(g.BLEND);
       g.depthMask(true);

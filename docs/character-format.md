@@ -216,6 +216,8 @@ Prices and paid items say who sells them. Cardea takes no payment and has no pai
 
 The operator stream carries `character.state` with `data.state` for each live session. Caller speech or interruption gives listening, a received turn gives thinking, and a reply or agent audio gives speaking. Silence returns to idle. Forwarding or a completed booking gives pleased, a refusal or no-fit gives sorry, and asking again gives confused. The last state is goodbye before the session closes. Only typed signals count. Transcripts never select a state.
 
+**At rest a face is neutral; a smile is an action.** Between sentences, while listening and while waiting, the mouth is closed and relaxed with level corners, friendly but not smiling. A smile belongs to the first appearance (not when the face appears already listening or thinking), to `pleased` and `goodbye`, and now and then to something that is said. When the main picture of a character smiles, draw a neutral one for `idle`. The live driver follows this (PANT-4681): a smile that is on fades out as soon as a state without one begins.
+
 An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations (D27). It is fixed when the shared event bus starts.
 
 Open **Character** in the operator UI to preview an imported image for any state. Request a change and approve it beside the image. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
@@ -288,6 +290,18 @@ In the operator block these fields render as `Greeting style`, `How you say no`,
 ## The moving face in the app
 
 When a character has a 3D model and the assistant wearing it has chosen the `3d` face (see [assistants-and-roles.md](assistants-and-roles.md#voice-meeting-name-and-look)), the operator app draws it moving on Talk and in the live view; with `2d` it draws the layered art, and with `picture` (the default) the still picture. The character's own page always previews the model, with a button for each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
+
+The same movements play in the app and in a meeting (PANT-4483). A model moves in every part it has: the bones are found by name, in any case, and a missing one is left out.
+
+| Part | Bone names |
+| --- | --- |
+| Body | `chest`, otherwise `body` or `spine` |
+| Neck, head | `neck`, `head` |
+| Wings | `wing_l` and `wing_r`, also `wing_left` or `leftWing` |
+| Ears | `ear_l` and `ear_r`, also `ear_left` or `leftEar` |
+| Tail | `tail_1` to `tail_4`, from the body outwards |
+
+A face shape named `breathIn`, `breatheIn` or `chestExpand` is used for breathing. A model without a head bone turns as a whole. In a meeting the arms of a VRM person do not move yet.
 
 The still picture shows until the first frame is drawn, and the 2D art (when the character has it) or the still picture comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 

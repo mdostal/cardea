@@ -114,6 +114,8 @@ export const MeetingJoinTargetSchema = z.strictObject({
     })
     .optional(),
   displayName: z.string().min(1).max(120),
+  /** The operator wrote `displayName` as a whole: it is shown as written, with no state word beside it. */
+  asWritten: z.literal(true).optional(),
 });
 export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 

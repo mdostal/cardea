@@ -220,7 +220,7 @@ describe('face driver (PANT-3170)', () => {
     driver.setState('pleased');
     const early = driver.update(50).weights.smile ?? 0;
     const later = driver.update(1000).weights.smile ?? 0;
-    expect(early).toBeGreaterThan(0.12);
+    expect(early).toBeGreaterThan(0.03);
     expect(early).toBeLessThan(later);
     expect(later).toBeGreaterThan(0.8);
     driver.setState('not-a-state');

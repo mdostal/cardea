@@ -123,7 +123,8 @@ describe('2D layered face (PANT-3430)', () => {
     expect(moving.head.x).toBeGreaterThan(0);
     expect(moving.head.y).toBeLessThan(0);
     expect(moving.head.roll).toBe(-4);
-    expect(moving.gaze.x).toBeGreaterThan(0);
+    // The face's own right is the viewer's left.
+    expect(moving.gaze.x).toBeLessThan(0);
     expect(moving.gaze.y).toBeLessThan(0);
     expect(moving.eyes).toBe('closed');
     const still = layeredFace(pose, PARTS, true);
@@ -131,6 +132,22 @@ describe('2D layered face (PANT-3430)', () => {
     expect(still.gaze).toEqual({ x: 0, y: 0 });
     // The expression stays: a broad smile still squints, but no blink.
     expect(still.eyes).toBe('squint');
+  });
+
+  it('turns the eyes against the head, so they stay on the viewer', () => {
+    const driver = createFaceDriver(3);
+    driver.setState('listening');
+    let against = 0;
+    let along = 0;
+    for (let t = 0; t <= 60_000; t += 33) {
+      const pose = driver.update(t);
+      const { head, gaze } = layeredFace(pose, PARTS);
+      if (Math.abs(pose.yaw) < 6) continue;
+      if (Math.sign(head.x) === -Math.sign(gaze.x)) against += 1;
+      else along += 1;
+    }
+    expect(against).toBeGreaterThan(100);
+    expect(against).toBeGreaterThan(along * 4);
   });
 
   it('runs inside the Meet page kit with nothing from the module around it', () => {

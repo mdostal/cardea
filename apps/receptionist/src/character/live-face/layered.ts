@@ -33,7 +33,10 @@ export interface LayeredFrame {
    * tilts anticlockwise.
    */
   head: { x: number; y: number; roll: number };
-  /** Where the eyes look, as a fraction of the picture's height, on top of the head's own movement. */
+  /**
+   * Where the eyes look, right and down as a fraction of the picture's height, on top of the head's own movement.
+   * The pose's left and right are the face's own: its right is the viewer's left.
+   */
   gaze: { x: number; y: number };
 }
 
@@ -59,13 +62,13 @@ export function layeredFace(pose: LayeredPose, parts: LayeredParts = {}, reduced
   const eyes =
     blink >= 0.5
       ? ['closed', 'squint', 'open']
-      : w('eyesWide') >= 0.08 || w('browUp') >= 0.55
+      : w('eyesWide') >= 0.08 || w('browUp') >= 0.9
         ? ['wide', 'open']
         : w('smile') >= 0.5
           ? ['squint', 'open']
           : ['open'];
   const brows =
-    w('browDown') >= 0.2 ? ['furrowed', 'neutral'] : w('browUp') >= 0.25 ? ['raised', 'neutral'] : ['neutral'];
+    w('browDown') >= 0.2 ? ['furrowed', 'neutral'] : w('browUp') >= 0.55 ? ['raised', 'neutral'] : ['neutral'];
 
   // The mouth: each shape's nearest neighbours, for a character that has only some of them.
   const NEAR: Record<string, string[]> = {
@@ -104,7 +107,7 @@ export function layeredFace(pose: LayeredPose, parts: LayeredParts = {}, reduced
       };
   const gaze = reduced
     ? { x: 0, y: 0 }
-    : { x: (w('lookRight') - w('lookLeft')) * 0.012, y: (w('lookDown') - w('lookUp')) * 0.008 };
+    : { x: (w('lookLeft') - w('lookRight')) * 0.012, y: (w('lookDown') - w('lookUp')) * 0.008 };
   return {
     eyes: pick(parts.eyes, eyes),
     brows: pick(parts.brows, brows),
