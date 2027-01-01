@@ -67,7 +67,7 @@ export interface UntrustedText {
 // C0 and C1 control characters except tab and newline, and the Unicode
 // bidirectional marks, embeddings, overrides and isolates.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/g;
+const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
 /**
  * Marks outside text as data: strips control and bidirectional characters,

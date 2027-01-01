@@ -6,7 +6,7 @@ import { LISTED_NAME_MAX, listedNameOf } from '../../src/contracts/listed-name.j
 describe('listedNameOf (PANT-3641)', () => {
   it('keeps a name on one capped line and drops placeholders', () => {
     expect(listedNameOf('EXAMPLE STUDIO')).toBe('EXAMPLE STUDIO');
-    expect(listedNameOf('  EXAMPLE\r\n\tSTUDIO‮ ')).toBe('EXAMPLE STUDIO');
+    expect(listedNameOf('  EXAMPLE\r\n\tSTUDIO\u202E ')).toBe('EXAMPLE STUDIO');
     expect(listedNameOf('A'.repeat(100))).toBe('A'.repeat(LISTED_NAME_MAX));
     for (const none of [
       undefined,
