@@ -87,7 +87,7 @@ stories:
   depends_on:
   - s14-01-hidden-seat
 operator_decisions:
-  OD1: hidden display for Meet (default yes)
+  OD1: separate display for Meet (default yes)
   OD2: approved hidden sign-in via secret reference, stop on challenge (PANT-3219)
   OD3: tester = receptionist account in a second profile (default)
   OD4: 'release gate: claim needs a 7-day pass, else "not proven live" (default)'

@@ -1235,7 +1235,7 @@ export interface HandJoin {
  */
 export interface MeetingsServices {
   here?(home: HomePath, slug: Slug, meeting: { id: string; name?: string }, by: ChangeBy): Promise<MeetingActionResult>;
-  account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
+  account(home: HomePath, slug: Slug, fresh: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */
   readiness?(home: HomePath, slug: Slug): Promise<import('../meetings/readiness.js').Readiness>;

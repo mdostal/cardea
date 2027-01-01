@@ -11,6 +11,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { operations } from '../../src/operations/index.js';
 import { settingsWizardOperation } from '../../src/operations/ops/settings.js';
 import type { Slug } from '../../src/store/slug.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import {
   CALENDAR_WIZARD,
   type CalendarRig,
@@ -42,7 +43,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     rig = await calendarRig();
     const { setup, server } = rig;
     const key = 'test-google-listening';
-    writeFileSync(join(setup.home, 'secrets.env'), `CARDEA_SECRET__STUDIO__LLM_PGOOGLE__API_KEY=${key}\n`, {
+    writeFileSync(join(setup.home, SECRETS_FILE), `CARDEA_SECRET__STUDIO__LLM_PGOOGLE__API_KEY=${key}\n`, {
       mode: 0o600,
       flag: 'a',
     });
@@ -51,7 +52,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     expect(run.code).toBe(0);
     expect(await meetingsOf(rig)).toMatchObject({ hearing: 'stt.google' });
     expect(secretsEnv(setup.home)).toContain(`CARDEA_SECRET__STUDIO__STT_PGOOGLE__API_KEY=${key}`);
-    expect(holding(setup.home, key)).toEqual(['secrets.env']);
+    expect(holding(setup.home, key)).toEqual([SECRETS_FILE]);
     expect(run.out + run.prompter.shown.join(' ')).not.toContain(key);
   });
 
@@ -82,7 +83,7 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     expect(await calendarOf(rig)).toEqual({ id: CALENDAR_ICS_FEED_ID, settings: { allowPrivate: true } });
     expect(await meetingsOf(rig)).toMatchObject({ invite_address: DESK });
     // The feed address is in the secret store and nowhere else, the output included.
-    expect(holding(setup.home, server.url)).toEqual(['secrets.env']);
+    expect(holding(setup.home, server.url)).toEqual([SECRETS_FILE]);
     expect(run.out + run.prompter.shown.join('\n') + run.questions.join('\n')).not.toContain(server.url);
 
     // Each change has its row; the address people invite is named by its key only.

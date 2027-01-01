@@ -52,7 +52,39 @@ function ignorePatterns(text: string): string[] {
 }
 
 const SECRET_NAME = /token|secret|key|pass|credential/i;
-const SECRET_PATH = /(^|\/)(\.env[^/]*|secrets\.env|[^/]*\.db[^/]*|\.npmrc|[^/]*\.pem|\.git|\.pHive)$/;
+
+/**
+ * Everything the build context may hold, reviewed by hand. `.dockerignore` is an allow list: it shuts
+ * everything out and lets these paths back in, so it names no file it keeps out. A new path here is a new
+ * thing inside the image's build and must be read before it is added.
+ */
+const CONTEXT = [
+  'package.json',
+  'package-lock.json',
+  'tsconfig.base.json',
+  'AGENTS.md',
+  'llms.txt',
+  'skills',
+  'scripts/copy-assets.mjs',
+  'scripts/scan-rules.mjs',
+  'scripts/scrub-host-paths.mjs',
+  'packages/conversation/package.json',
+  'packages/conversation/tsconfig.json',
+  'packages/conversation/src',
+  'apps/receptionist/package.json',
+  'apps/receptionist/tsconfig.json',
+  'apps/receptionist/src',
+  'apps/operator-ui/package.json',
+];
+const bare = (path: string) => path.replace(/^!/, '').replace(/\/+$/, '');
+
+/** COPY and ADD sources that are outside the allow list, given the instructions of a Dockerfile. */
+function outsideContext(instructions: Instruction[], allowed: string[]): string[] {
+  const fromContext = instructions.filter(({ args }) => !/^(--\S+\s+)*--from=/.test(args));
+  return copySources(fromContext)
+    .map(bare)
+    .filter((source) => !allowed.includes(source));
+}
 
 /** Names declared by ARG and ENV (`ENV A=1 B=2`, the legacy `ENV A 1`, `ARG A`, `ARG A=1`). */
 function declaredNames(instructions: Instruction[]): string[] {
@@ -131,8 +163,18 @@ describe('Dockerfile lint (B3.12)', () => {
     expect(checks[0]?.args).not.toMatch(/\b(curl|wget)\b/);
   });
 
-  it('dockerignore lists .env*, .git and .pHive', () => {
-    expect(dockerignore).toEqual(expect.arrayContaining(['.env*', '.git', '.pHive']));
+  it('dockerignore is an allow list: everything is shut out, then only the reviewed paths come back in', () => {
+    expect(dockerignore[0]).toBe('*');
+    const rest = dockerignore.slice(1);
+    // Every other line lets one path back in; none names a file to keep out.
+    for (const pattern of rest) expect(pattern).toMatch(/^![\w./-]+$/);
+    expect(rest.map(bare)).toEqual(CONTEXT);
+  });
+
+  it('every path let back in is copied by the Dockerfile, and nothing else is copied from the context', () => {
+    const copied = new Set(copySources(dockerfile.filter(({ args }) => !args.includes('--from='))).map(bare));
+    for (const path of CONTEXT) expect(copied, path).toContain(path);
+    expect(outsideContext(dockerfile, CONTEXT)).toEqual([]);
   });
 
   it('runs cardea start from a /data home, listening on every address inside, with no EXPOSE', () => {
@@ -152,11 +194,6 @@ describe('Dockerfile lint (B3.12)', () => {
 });
 
 describe('Dockerfile secrets and publishing (B3.20)', () => {
-  it('dockerignore lists secret files', () => {
-    expect(dockerignore).toEqual(expect.arrayContaining(['secrets.env', '*.db*', '.npmrc', '*.pem']));
-    expect(dockerignore).toEqual(expect.arrayContaining(['node_modules', '**/dist', '.github']));
-  });
-
   it('no secret-shaped ARG or ENV', () => {
     const names = declaredNames(dockerfile);
     expect(names.length).toBeGreaterThan(0);
@@ -166,7 +203,8 @@ describe('Dockerfile secrets and publishing (B3.20)', () => {
   it('no COPY of a secret', () => {
     const sources = copySources(dockerfile);
     expect(sources.length).toBeGreaterThan(0);
-    expect(sources.filter((source) => SECRET_PATH.test(source.replace(/\/+$/, '')))).toEqual([]);
+    // Only reviewed paths are copied, so a secrets file, a database or a key can never be named here.
+    expect(outsideContext(dockerfile, CONTEXT)).toEqual([]);
     // Copying the whole context would make the image depend on .dockerignore alone.
     expect(sources.filter((source) => source === '.' || source === './')).toEqual([]);
   });
@@ -185,19 +223,17 @@ describe('Dockerfile secrets and publishing (B3.20)', () => {
         'ARG NPM_TOKEN',
         'ENV API_KEY=x OTHER=1',
         'ENV DB_PASSWORD hunter2',
-        'COPY .env secrets.env ./',
-        'COPY --chown=1:1 ["certs/server.pem", "/app/"]',
+        'COPY package.json notes.txt private/ ./',
+        'COPY --chown=1:1 ["certs/server.crt", "/app/"]',
+        'COPY --from=build /app/anything anything',
         'RUN npm ci \\',
         '  && npm run build',
       ].join('\n'),
     );
     expect(declaredNames(bad)).toEqual(['NPM_TOKEN', 'API_KEY', 'OTHER', 'DB_PASSWORD']);
     expect(declaredNames(bad).filter((name) => SECRET_NAME.test(name))).toHaveLength(3);
-    expect(copySources(bad).filter((source) => SECRET_PATH.test(source))).toEqual([
-      '.env',
-      'secrets.env',
-      'certs/server.pem',
-    ]);
+    // A path that is not in the reviewed list is refused whatever it is called; a copy from a build stage is not.
+    expect(outsideContext(bad, CONTEXT)).toEqual(['notes.txt', 'private', 'certs/server.crt']);
     expect(bad.at(-1)).toEqual({ keyword: 'RUN', args: 'npm ci && npm run build' });
     expect(publishedPorts('docker run -p 8752:8752 x\ndocker run --publish=0.0.0.0:1:1 x\nmkdir -p a/b')).toEqual([
       '8752:8752',

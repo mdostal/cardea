@@ -1,6 +1,6 @@
 // The display of the Google Meet joiner (PANT-3218): where its Chrome draws. Chrome needs a display, and the
 // operator's desktop is never one Cardea takes on its own: a window there takes over the screen. So the
-// service starts a hidden display of its own once, shares it between every receptionist's Chrome profile,
+// service starts a separate display of its own once, shares it between every receptionist's Chrome profile,
 // starts it again when it died and stops it on shutdown.
 //
 // `display` is a capability of the meet-browser joiner with one adapter per way of getting a display
@@ -66,7 +66,7 @@ export function chromeEnv(parent: Env, display: string): Env {
 }
 
 /**
- * The environment of a Chrome on a display of `adapter`. A hidden display gets `chromeEnv` and nothing more.
+ * The environment of a Chrome on a display of `adapter`. A separate display gets `chromeEnv` and nothing more.
  * `existing` and `desktop` are the service's own DISPLAY by choice, so they also get that display's own
  * XAUTHORITY: without its key an X server that asks for one (an Xwayland desktop does) turns Chrome away.
  */
@@ -129,7 +129,7 @@ export interface DisplayAdapterDescriptor {
 export const DISPLAY_ADAPTERS: readonly DisplayAdapterDescriptor[] = Object.freeze([
   {
     id: 'gamescope-headless',
-    title: 'Hidden display (gamescope)',
+    title: 'Separate display (gamescope)',
     summary: "gamescope's headless backend: a private display that nothing shows. Needs a Vulkan device.",
     hidden: true,
     program: 'gamescope',
@@ -143,7 +143,7 @@ export const DISPLAY_ADAPTERS: readonly DisplayAdapterDescriptor[] = Object.free
   },
   {
     id: 'xvfb',
-    title: 'Hidden display (Xvfb)',
+    title: 'Separate display (Xvfb)',
     summary: 'A virtual X server in memory that nothing shows. Works on any machine, servers included.',
     hidden: true,
     program: 'Xvfb',

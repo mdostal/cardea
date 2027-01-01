@@ -1,5 +1,5 @@
 // s48-all-heard: two people at once, on any of the three sound outputs of Meet's decoder, all the way to the
-// recognizer: the page's listening code in a real, hidden browser, and the ears that hand its sound on. The
+// recognizer: the page's listening code in a real browser with no window, and the ears that hand its sound on. The
 // recording has a test of its own (page-sound.test.ts) and proves nothing here. No Meet, no network.
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

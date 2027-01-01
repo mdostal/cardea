@@ -58,7 +58,7 @@ export const REASONS: Record<string, string> = {
   bad_target: 'the link or the number does not work',
   provider_error: 'the joining service failed',
   chrome_missing: 'no Google Chrome was found',
-  no_display: 'Chrome has no hidden display to draw on',
+  no_display: 'Chrome has no separate display to draw on',
   profile_in_use: "the receptionist's Chrome profile is open in another window",
   no_voice: 'the receptionist has no voice set',
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',

@@ -17,8 +17,9 @@ const STEPS = [
   'run acceptance:personas',
   'run test:verify',
   'run test:latency',
-  'run test:hidden-chrome',
+  'run test:display-chrome',
   'run scan',
+  'run security:lint',
   'run docs-check',
   'run smoke',
   'run smoke:service',
@@ -34,6 +35,7 @@ const STEPS = [
   'run ui:e2e:site -w @cardea/operator-ui',
   'run container:check',
   'run audit:check',
+  'run audit:security',
   'run release:dry-run',
 ];
 

@@ -36,7 +36,7 @@ export const PERSON_REFUSALS: readonly JoinRefusal[] = Object.freeze(['not_admit
 /**
  * The way in is broken, and the next one is tried. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
- * no Chrome found, no hidden display, the profile open in another Chrome, no voice set. `no_line_free`: a call
+ * no Chrome found, no separate display, the profile open in another Chrome, no voice set. `no_line_free`: a call
  * to the meeting would leave the phone account no call for a caller (PANT-4256). `already_there`: another way into
  * this meeting is live, on this computer or in another Cardea; `kept_out`: somebody said no to another entry for it;
  * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner

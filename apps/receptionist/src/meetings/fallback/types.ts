@@ -104,7 +104,7 @@ const SIGNAL_TEXT: Readonly<Record<FallbackSignal, (slug: string, id: string) =>
  */
 export function offerLine(slug: string, id: string, signal: FallbackSignal, objection: boolean): string {
   const head = `${SIGNAL_TEXT[signal](slug, id)} Capture locally?`;
-  const chat = ` The meeting chat comes from your own tab: run scripts/observe-meet.mjs for ${slug} ${id} (docs/live-meet-chat.md).`;
+  const chat = ` The meeting chat can come from your own tab: see docs/live-meet-chat.md for ${slug} ${id}.`;
   return objection
     ? `${head} That counts as an objection, so no room audio is captured. Your own voice notes: cardea meetings capture start ${slug} ${id} --tracks mic.${chat}`
     : `${head} Nothing starts until you say so: tell everyone in the meeting, then cardea meetings capture start ${slug} ${id} --notice chat.${chat}`;

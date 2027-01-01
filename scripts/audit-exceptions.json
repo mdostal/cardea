@@ -2,28 +2,43 @@
   "exceptions": [
     {
       "advisory": "GHSA-7q85-xj36-vmfc",
-      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
-      "expires": "2027-01-13"
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
     },
     {
       "advisory": "GHSA-rcw4-f5rp-g42v",
-      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
-      "expires": "2027-01-13"
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
     },
     {
       "advisory": "GHSA-j5f4-cc29-5x44",
-      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
-      "expires": "2027-01-13"
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
     },
     {
       "advisory": "GHSA-8238-w5pm-2374",
-      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
-      "expires": "2027-01-13"
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
     },
     {
       "advisory": "GHSA-xcpc-8h2w-3j85",
-      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
-      "expires": "2027-01-13"
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
+    },
+    {
+      "advisory": "GHSA-vwc7-r8mq-g2x9",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
+    },
+    {
+      "advisory": "GHSA-p634-w6r4-rjp2",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
+    },
+    {
+      "advisory": "GHSA-c6fg-446q-cg94",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node (latest 1.12.1 still pins onnxruntime-node 1.24.3, and onnxruntime-node 1.31.1 still depends on adm-zip ^0.6.0); adm-zip is only invoked by onnxruntime-node's install script, which Cardea never runs",
+      "expires": "2027-03-01"
     }
   ]
 }

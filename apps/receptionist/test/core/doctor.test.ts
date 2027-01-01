@@ -19,6 +19,7 @@ import { cardea } from '../cli/helpers.js';
 import { memoryBackend } from '../support/adapter-home.js';
 import { fakeAccess, USER_SID } from '../support/fake-access.js';
 import { freePort } from '../support/free-port.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
 
@@ -182,7 +183,7 @@ describe('runDoctor', () => {
     ['the instance database', 'instance.db'],
     ['the instance WAL', 'instance.db-wal'],
     ['the instance shared memory file', 'instance.db-shm'],
-    ['the instance secrets.env', 'secrets.env'],
+    ['the instance secrets.env', SECRETS_FILE],
     ['a receptionist database', 'receptionists/studio/cardea.db'],
     ['a receptionist WAL', 'receptionists/studio/cardea.db-wal'],
     ['a receptionist shared memory file', 'receptionists/studio/cardea.db-shm'],
@@ -207,7 +208,7 @@ describe('runDoctor', () => {
 
   it('fails a group-readable mode as well as a world-readable one', async () => {
     const home = await initialisedHome();
-    chmodSync(join(home, 'secrets.env'), 0o640);
+    chmodSync(join(home, SECRETS_FILE), 0o640);
     finding(await doctor(home), 'fail', /mode 0640/);
   });
 
@@ -215,7 +216,7 @@ describe('runDoctor', () => {
     it('reports the files private when only the user, SYSTEM and Administrators may open them', async () => {
       const home = await initialisedHome();
       // A loose mode says nothing on Windows; the access list decides.
-      chmodSync(join(home, 'secrets.env'), 0o644);
+      chmodSync(join(home, SECRETS_FILE), 0o644);
       const access = fakeAccess();
       const findings = await doctor(home, {}, { access });
       finding(findings, 'ok', /files are private \(only you, SYSTEM and Administrators may open them\)$/);
@@ -225,7 +226,7 @@ describe('runDoctor', () => {
 
     it('fails a file anyone else may open, with the icacls command that fixes it', async () => {
       const home = await initialisedHome();
-      const path = join(home, 'receptionists', 'studio', 'secrets.env');
+      const path = join(home, 'receptionists', 'studio', SECRETS_FILE);
       const access = fakeAccess({ sddl: { [path]: `O:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;BU)` } });
       const open = finding(await doctor(home, {}, { access }), 'fail', /is not private/);
       expect(open.message).toBe(`${path} is not private: Users may open it.`);
@@ -379,7 +380,7 @@ describe('runDoctor', () => {
 
   it('reports every problem at once', async () => {
     const home = await initialisedHome();
-    chmodSync(join(home, 'secrets.env'), 0o644);
+    chmodSync(join(home, SECRETS_FILE), 0o644);
     rmSync(join(home, 'receptionists', 'studio'), { recursive: true });
     const findings = await doctor(home, { CARDEA_PORT: String(await holdPort()) }, { nodeVersion: '20.0.0' });
     expect(at(findings, 'fail').length).toBeGreaterThanOrEqual(4);
@@ -387,9 +388,9 @@ describe('runDoctor', () => {
 
   it('never puts the operator token in a finding', async () => {
     const home = await initialisedHome();
-    const token = /CARDEA_OPERATOR_TOKEN=(\S+)/.exec(readFileSync(join(home, 'secrets.env'), 'utf8'))?.[1];
+    const token = /CARDEA_OPERATOR_TOKEN=(\S+)/.exec(readFileSync(join(home, SECRETS_FILE), 'utf8'))?.[1];
     expect(token).toBeDefined();
-    chmodSync(join(home, 'secrets.env'), 0o644);
+    chmodSync(join(home, SECRETS_FILE), 0o644);
     const findings = await doctor(home, { CARDEA_PUBLIC_PORT: String(await freePort()) });
     expect(JSON.stringify(findings)).not.toContain(token);
   });

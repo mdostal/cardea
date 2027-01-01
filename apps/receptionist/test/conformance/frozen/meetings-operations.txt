@@ -3548,65 +3548,6 @@
     }
   },
   {
-    "name": "meetings.joiners.sign_in",
-    "surfaces": {
-      "cli": true,
-      "api": true,
-      "mcp": true
-    },
-    "scopes": [
-      "admin"
-    ],
-    "mutates": true,
-    "approval": true,
-    "confirmed": true,
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "slug": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "slug"
-      ],
-      "additionalProperties": false
-    },
-    "output": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "status": {
-          "type": "string",
-          "enum": [
-            "signed_in",
-            "signed_out",
-            "challenge",
-            "unknown"
-          ]
-        },
-        "checked_at": {
-          "type": "string"
-        },
-        "challenge": {
-          "type": "string",
-          "enum": [
-            "challenge:code",
-            "challenge:phone",
-            "challenge:captcha",
-            "challenge:verify"
-          ]
-        }
-      },
-      "required": [
-        "status",
-        "checked_at"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "meetings.joiners.status",
     "surfaces": {
       "cli": true,

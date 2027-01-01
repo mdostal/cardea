@@ -23,7 +23,7 @@ const runInput = doctorInput.extend({
 export const doctorRunOperation: Operation<typeof runInput, typeof doctorOutput> = {
   name: 'doctor.run',
   description:
-    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) or use slug and meetings=true to check a hidden meeting seat, Google access and one Gemini Live turn.',
+    'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) or use slug and meetings=true to check a meeting seat on the separate display, Google access and one Gemini Live turn.',
   input: runInput,
   slugArg: 'slug',
   output: doctorOutput,
@@ -65,7 +65,7 @@ export const doctorFixOperation: Operation<typeof doctorInput, typeof doctorOutp
 const installed = z.strictObject({ message: z.string() });
 export const setupChromeOperation: Operation<typeof doctorInput, typeof installed> = {
   name: 'setup.chrome',
-  description: 'Install Google Chrome Stable for hidden meeting seats on Linux (x64 or arm64).',
+  description: 'Install Google Chrome Stable for meeting seats on Linux (x64 or arm64).',
   input: doctorInput,
   output: installed,
   surfaces: { cli: true, api: true, mcp: true },

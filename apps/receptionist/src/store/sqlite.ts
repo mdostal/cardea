@@ -93,6 +93,7 @@ export async function openStore(path: string, opts: { applicationId?: number } =
       action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
     );
     db.enableDefensive(true);
+    // biome-ignore lint/nursery/noUnsafeSqliteInterpolation: BUSY_TIMEOUT_MS is a number constant of this file, and a pragma takes no bound parameter.
     db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.exec('pragma journal_mode = wal');
     if (!waitsForDisk()) db.exec('pragma synchronous = off');
@@ -117,6 +118,7 @@ export async function openStoreForReading(path: string, opts: { applicationId: n
     db.setAuthorizer((action) =>
       action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
     );
+    // biome-ignore lint/nursery/noUnsafeSqliteInterpolation: BUSY_TIMEOUT_MS is a number constant of this file, and a pragma takes no bound parameter.
     db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
     checkApplicationId(db, path, opts.applicationId, false);
   } catch (error) {

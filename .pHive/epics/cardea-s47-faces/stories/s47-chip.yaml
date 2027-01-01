@@ -1,6 +1,6 @@
 id: s47-chip
 epic: cardea-s47-faces
-title: "The hidden display uses the graphics chip, also on a small device"
+title: "The separate display uses the graphics chip, also on a small device"
 status: pending
 ticket: PANT-4488
 complexity: high

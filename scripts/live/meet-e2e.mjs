@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `cardea check live meeting <slug>` (PANT-3224): books a real 15-minute Google Meet meeting, lets the
-// receptionist join it by itself, joins a signed-in tester from a second hidden display, asks three
+// receptionist join it by itself, joins a signed-in tester from a second separate display, asks three
 // recorded questions and records what the tester received in docs/live-checks.yaml. It is a terminal
 // command only (D27 exclusion): it books a real meeting and drives signed-in browser profiles.
 //
@@ -240,7 +240,7 @@ function testerInstruments() {
   };
 }
 
-/** The tester's Chrome on its own hidden display, joined to `url` by link. */
+/** The tester's Chrome on its own separate display, joined to `url` by link. */
 async function joinTester(profileDir, url) {
   const { createDisplay } = await load('adapters/channel/meet-browser/display.js');
   const { attachChrome } = await load('adapters/channel/meet-browser/attach.js');

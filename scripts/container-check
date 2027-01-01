@@ -86,6 +86,8 @@ image="cardea-container-check:$suffix"
 volume="cardea-check-$suffix"
 container="cardea-check-$suffix"
 token_file="$work/token"
+# Where `cardea token show --header-file` writes inside the container: its tmpfs, gone with the container.
+header_inside=/tmp/container-check-auth.hdr
 
 cleanup() {
   status=$?
@@ -173,10 +175,12 @@ done
 ok "the HEALTHCHECK command succeeds from inside (run through exec)"
 
 # ---- status 401 / 200 from inside -------------------------------------------------------------
-# The script reads the token from /data/secrets.env inside the container and prints only the two
-# status codes.
+# The token comes the documented way: `cardea token show --header-file` writes one header line, mode
+# 0600, to the container's tmpfs. The script below reads that line and prints only the two status codes.
+inside cardea token show --header-file "$header_inside" >/dev/null || fail "cardea token show --header-file failed inside the container"
 codes="$(inside node -e '
-const token = require("node:fs").readFileSync("/data/secrets.env", "utf8").match(/^CARDEA_OPERATOR_TOKEN=(.+)$/m)?.[1];
+const header = require("node:fs").readFileSync(process.argv[1], "utf8").trim();
+const token = header.startsWith("Authorization: Bearer ") ? header.slice("Authorization: Bearer ".length) : "";
 if (!token) { console.log("no-token"); process.exit(0); }
 const url = "http://127.0.0.1:" + (process.env.CARDEA_PORT || "8752") + "/api/v1/status";
 (async () => {
@@ -184,7 +188,7 @@ const url = "http://127.0.0.1:" + (process.env.CARDEA_PORT || "8752") + "/api/v1
   const open = await fetch(url, { headers: { authorization: "Bearer " + token } });
   console.log(closed.status + " " + open.status);
 })().catch(() => console.log("fetch-failed"));
-')" || fail "the status probe did not run"
+' "$header_inside")" || fail "the status probe did not run"
 [ "$codes" = "401 200" ] || fail "/api/v1/status answered '$codes' from inside, expected '401 200'"
 ok "/api/v1/status answers 401 without the token and 200 with it, from inside"
 
@@ -243,7 +247,7 @@ ok ".env*, .git and .pHive are absent from the image"
 
 # ---- token absent from every layer, history entry and the image config -----------------------
 step "token absent from every layer"
-(umask 077 && inside cat /data/secrets.env | sed -n 's/^CARDEA_OPERATOR_TOKEN=//p' | head -n 1 >"$token_file")
+(umask 077 && inside cat "$header_inside" | sed -n 's/^Authorization: Bearer //p' | head -n 1 >"$token_file")
 [ "$(wc -c <"$token_file" | tr -d ' ')" -gt 16 ] || fail "no operator token found on the volume"
 
 # Reads all of stdin (no early exit, so a writer upstream never dies of SIGPIPE and hides a match)

@@ -184,8 +184,8 @@ checks:
     criterion: >-
       `cardea check live meeting <slug>` on repository code: the meetings doctor passes, the check books
       a 15-minute meeting through booking.approve at the terminal, the receptionist joins through the
-      Chrome extension on a hidden display within 60 seconds of the start, and a separately signed-in
-      tester on a second hidden display hears the opening disclosure (with its reply.spoken event). For
+      Chrome extension on a separate display within 60 seconds of the start, and a separately signed-in
+      tester on a second separate display hears the opening disclosure (with its reply.spoken event). For
       each of three recorded questions the service emits a matching turn.heard and a reply.spoken, and
       the tester hears non-silent reply audio within 3 seconds of the end of the question under the
       configured gate (strict by default). Zero receive energy is an inconclusive transport failure.
@@ -1022,7 +1022,7 @@ checks:
     where: docs/phone.md (Cardea calls you); apps/receptionist/test/operator-call/call.test.ts (fake Plivo only)
     title: A real call from Cardea to the operator's own phone and a talk about the update
     criterion: >-
-      On a real Plivo number, `node scripts/live-operator-call.mjs --place-the-call --log <service log>` passes in its
+      On a real Plivo number, `node ../cardea-ops/scripts/live-operator-call.mjs --place-the-call --log <service log>` passes in its
       three cases. Answered: the media stream opens on the outgoing call as soon as it is picked up, the assistant's
       own voice greets, the update is heard and a question is answered. Not answered: the call ends as not_answered.
       Voicemail: the record says a machine answered. The record names the fields Plivo sent (RequestUUID, CallUUID,
@@ -1060,7 +1060,7 @@ checks:
       - cardea stop
   - id: windows-bundle-runs
     tickets: [PANT-3726]
-    where: docs/updates.md (The Windows bundle); test/scripts/windows-bundle.test.ts (Linux, stand-in npm and Node only)
+    where: docs/updates.md (The Windows bundle); ../cardea-ops/test/scripts/windows-bundle.test.ts (Linux, stand-in npm and Node only)
     title: The Windows bundle runs on a real Windows 11 x64 computer
     criterion: >-
       On a Windows 11 x64 computer with no Node and no administrator rights, `cardea-<version>-win-x64.zip` unpacked

@@ -42,7 +42,7 @@ function receptionist(slug: string, serverBinary: string): VoiceReceptionist {
     salt: `${slug}-salt`,
     settings: LiveKitSettingsSchema.parse({}),
     serverBinary,
-    speechKey: 'sk-test-speech-key',
+    speechKey: 'test-key-speech-key',
   };
 }
 

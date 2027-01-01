@@ -1166,7 +1166,7 @@ only `{kind, id}` for a pending approval, delivers that push to the service work
 notification there, and checks that the approval opened. It then leaves a handover push unopened and
 checks that the caller on the fake carrier hears the message line after `handover.wait_seconds` and that
 the handover ends `message_taken`. It needs python3 and openssl as well as a browser.
-`node scripts/live-phone-path.mjs <slug>` runs the same steps on a real Android phone over adb, with
+`node ../cardea-ops/scripts/live-phone-path.mjs <slug>` runs the same steps on a real Android phone over adb, with
 the real push service; it is the live check `pwa-on-a-phone` in `docs/live-checks.yaml`.
 
 All three run in `scripts/verify` separately from `npm test`. The [browser gate](browser-gate.md)

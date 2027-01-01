@@ -35,6 +35,7 @@ import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { cardea } from '../cli/helpers.js';
 import { fakeAccess, OTHER_SID, USER_SID } from '../support/fake-access.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { withoutGetuid } from '../support/without-getuid.js';
 
@@ -190,7 +191,7 @@ async function expectNothingHalfMade(home: HomePath, opts: { settled: boolean })
       const dir = dirOf(home, row.slug);
       expect(lstatSync(dir).isDirectory(), dir).toBe(true);
       expect(lstatSync(join(dir, 'cardea.db')).isFile(), dir).toBe(true);
-      expect(lstatSync(join(dir, 'secrets.env')).isFile(), dir).toBe(true);
+      expect(lstatSync(join(dir, SECRETS_FILE)).isFile(), dir).toBe(true);
       expect(lstatSync(join(dir, 'adapters')).isDirectory(), dir).toBe(true);
     }
     expect(await stores.loadAll()).toEqual({ ready: rows.map((row) => row.slug), blocked: [] });
@@ -472,14 +473,14 @@ describe('adoption (B2.16)', () => {
       },
       {
         name: 'a symlinked secrets file',
-        why: `${join(planted, 'secrets.env')} is a symlink`,
+        why: `${join(planted, SECRETS_FILE)} is a symlink`,
         plant: () => {
-          rmSync(join(planted, 'secrets.env'));
-          symlinkSync(join(outside, 'kept.txt'), join(planted, 'secrets.env'));
+          rmSync(join(planted, SECRETS_FILE));
+          symlinkSync(join(outside, 'kept.txt'), join(planted, SECRETS_FILE));
         },
         undo: () => {
-          rmSync(join(planted, 'secrets.env'));
-          writeEmptyPrivate(join(planted, 'secrets.env'));
+          rmSync(join(planted, SECRETS_FILE));
+          writeEmptyPrivate(join(planted, SECRETS_FILE));
         },
       },
     ];
@@ -518,7 +519,7 @@ describe('adoption (B2.16)', () => {
       `error: ${planted} is a symlink; replace it with a real directory (Cardea refuses symlinks)\n`,
     );
     expect((await registryOf(home)).rows.map((row) => row.slug)).toEqual(['studio']);
-    expect(tree(real)).toEqual(['adapters', 'cardea.db', 'secrets.env']);
+    expect(tree(real)).toEqual(['adapters', 'cardea.db', SECRETS_FILE]);
   });
 
   it('a directory owned by another user is refused (injected stat)', async () => {
@@ -537,7 +538,7 @@ describe('adoption (B2.16)', () => {
 
     const registry = await openSystemStore(home);
     try {
-      for (const path of [orphan, join(orphan, 'cardea.db'), join(orphan, 'secrets.env'), join(orphan, 'adapters')]) {
+      for (const path of [orphan, join(orphan, 'cardea.db'), join(orphan, SECRETS_FILE), join(orphan, 'adapters')]) {
         expect(await inspectOrphan(registry, dir.dir, { lstat: ownedByAnother(path) }), path).toEqual({
           ok: false,
           why: `${path} is owned by uid ${theirs}, not by the current user (uid ${mine})`,
@@ -589,11 +590,11 @@ describe('adoption (B2.16)', () => {
         candidate: { id: expect.stringMatching(UUID), brand: 'Example Personal', blurb: 'Personal calendar.' },
       });
       // A loose mode means nothing there; only the access list counts.
-      chmodSync(join(orphan, 'secrets.env'), 0o644);
+      chmodSync(join(orphan, SECRETS_FILE), 0o644);
       expect((await inspectOrphan(registry, dir.dir, { access: fakeAccess() })).ok).toBe(true);
-      chmodSync(join(orphan, 'secrets.env'), 0o600);
+      chmodSync(join(orphan, SECRETS_FILE), 0o600);
 
-      const secrets = join(orphan, 'secrets.env');
+      const secrets = join(orphan, SECRETS_FILE);
       const open = `O:${USER_SID}G:${USER_SID}D:P(A;;FA;;;${USER_SID})(A;;FR;;;WD)`;
       expect(await inspectOrphan(registry, dir.dir, { access: fakeAccess({ sddl: { [secrets]: open } }) })).toEqual({
         ok: false,
@@ -653,9 +654,9 @@ describe('adoption (B2.16)', () => {
     );
     await sql(db, 'pragma application_id = 1129464881');
     // Parts of the layout missing.
-    rmSync(join(orphan, 'secrets.env'));
+    rmSync(join(orphan, SECRETS_FILE));
     await expectRefused('it has no secrets.env');
-    writeEmptyPrivate(join(orphan, 'secrets.env'));
+    writeEmptyPrivate(join(orphan, SECRETS_FILE));
     rmSync(db);
     await expectRefused('it has no cardea.db');
 
@@ -699,8 +700,8 @@ describe('adoption (B2.16)', () => {
     expect(adopted.audit).toEqual([...built.audit, { kind: 'receptionist_recovered', actor: 'operator' }]);
     // Nothing was loosened in the directory and nothing was added but the built-in memory's own
     // directory, made when the check after setup first opened it; it now opens as that receptionist.
-    expect(files).toEqual(['adapters', 'cardea.db', 'secrets.env']);
-    expect(tree(orphan)).toEqual(['adapters', join('adapters', 'memory.builtin'), 'cardea.db', 'secrets.env']);
+    expect(files).toEqual(['adapters', 'cardea.db', SECRETS_FILE]);
+    expect(tree(orphan)).toEqual(['adapters', join('adapters', 'memory.builtin'), 'cardea.db', SECRETS_FILE]);
     expectPrivate(orphan);
     await expectNothingHalfMade(home, { settled: true });
 

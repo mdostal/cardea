@@ -11,6 +11,7 @@ import type { StreamingStt } from '../../src/contracts/meeting.js';
 import { signInBrowser } from '../support/browser-session.js';
 import { MODEL_KEY, SLUG, SPEECH_KEY } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, until } from '../support/live-phone.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 const KEY = 'google-test-key-not-real';
 let phone: LivePhone | undefined;
@@ -52,7 +53,7 @@ function google() {
 
 const withKey = async (h: { home: string }) =>
   appendFileSync(
-    join(h.home, 'secrets.env'),
+    join(h.home, SECRETS_FILE),
     `\nCARDEA_SECRET__${SLUG.toUpperCase().replaceAll('-', '_H')}__STT_PGOOGLE__API_KEY=${KEY}\n`,
   );
 
@@ -139,7 +140,7 @@ it('speaks each answering assistant on one Google listening key and falls back w
       talkGoogle: { listening: google().seam.listening },
       afterInit: async (h) => {
         // No OpenAI key at all: the model's own key would do for its speech too (PANT-3532).
-        const file = join(h.home, 'secrets.env');
+        const file = join(h.home, SECRETS_FILE);
         const kept = readFileSync(file, 'utf8')
           .split('\n')
           .filter((one) => !one.includes(MODEL_KEY) && !one.includes(SPEECH_KEY));

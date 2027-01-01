@@ -7,7 +7,7 @@
 //       [--chrome <path> | --channel chrome] [--headed] [--load <workers>] [--out <results.json>]
 //       [--sheet <vowels.png>]
 //
-// --model is a character's model, or the GNM OpenXR test head made by scripts/research/gnm-openxr-head-glb.mjs.
+// --model is a character's model, or the GNM OpenXR test head made by scripts/research/gnm-openxr-head-glb.mjs (cardea-ops repository).
 // --channel chrome uses the desktop Chrome installed on the machine; --headed shows its window (and uses the
 // GPU as a meeting would). --load is how many busy threads run while the second pass draws (default: one a
 // core). The voice sings the vowels a, i, u, e and o in turn (PANT-3422) and the state cycles, so the mouth

@@ -40,6 +40,7 @@ import { installStorageChoice, openInstalledRegistry } from '../../src/settings/
 import { openReceptionistStore } from '../../src/store/receptionist-store.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 const temps: string[] = [];
 function tempDir(prefix: string): string {
@@ -322,7 +323,7 @@ describe('the nightly copy', () => {
       type: 'incoming-calls',
     });
     expect(init.ok).toBe(true);
-    writeFileSync(join(home, 'secrets.env'), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
+    writeFileSync(join(home, SECRETS_FILE), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
     const dir = tempDir('cardea-restic-');
     let staged: string[] = [];
     const restic = fakeRestic((args) => {
@@ -344,7 +345,7 @@ describe('the nightly copy', () => {
     const result = await copyInstallToStorage(home, storage);
     expect(result.snapshot).toBe('9b6cebeb');
     expect(staged.some((f) => f.endsWith(`front-desk/${MANIFEST_FILE}`))).toBe(true);
-    expect(staged.some((f) => f.includes('secrets.env'))).toBe(false);
+    expect(staged.some((f) => f.includes(SECRETS_FILE))).toBe(false);
     expect(restic.calls.filter((c) => c.args[0] === 'backup')).toHaveLength(1);
   });
 });
@@ -405,7 +406,7 @@ describe('storage.connect', () => {
     }).connect(home, { repository: '/var/cardea-repo', secrets: typed({ PASSWORD }) }, prompt);
     expect(wrong).toMatchObject({ ok: false, reason: expect.stringContaining('wrong password') });
     expect(await storageAdapterOf(home)).toBe('storage.local');
-    expect(readFileSync(join(home, 'secrets.env'), { flag: 'a+' }).toString()).not.toContain(PASSWORD);
+    expect(readFileSync(join(home, SECRETS_FILE), { flag: 'a+' }).toString()).not.toContain(PASSWORD);
   });
 
   it('takes the key file of a Google service account, stores its content and drops the keys of the place before', async () => {
@@ -428,7 +429,7 @@ describe('storage.connect', () => {
     writeFileSync(file, GOOGLE_KEY);
     const right = await connect('gs:example-backups:/cardea', { SERVICE_ACCOUNT_KEY: file });
     expect(right).toMatchObject({ ok: true, lines: expect.arrayContaining([expect.stringContaining('Google Cloud')]) });
-    const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
+    const secrets = readFileSync(join(home, SECRETS_FILE), 'utf8');
     expect(secrets).toContain('backups@project.example.com');
     expect(secrets).not.toContain(KEY);
     // Read back as the nightly backup reads it: the whole key on one line.
@@ -469,10 +470,10 @@ describe('storage.connect', () => {
     } finally {
       await registry.close();
     }
-    const secrets = readFileSync(join(home, 'secrets.env'), 'utf8');
+    const secrets = readFileSync(join(home, SECRETS_FILE), 'utf8');
     expect(secrets).toContain('PASSWORD');
     expect(secrets).toContain('SECRET_ACCESS_KEY');
-    expect(statSync(join(home, 'secrets.env')).mode & 0o077).toBe(0);
+    expect(statSync(join(home, SECRETS_FILE)).mode & 0o077).toBe(0);
 
     // cardea doctor names what a nightly backup still needs, and never the password.
     const storageFindings = async (env: Record<string, string>) =>
@@ -586,7 +587,7 @@ describe.skipIf(RESTIC_BIN === undefined || RESTIC_BIN === '')('restore drill wi
       });
       const manifest = listFiles(target).find((f) => f.endsWith(`/front-desk/${MANIFEST_FILE}`));
       expect(manifest).toBeDefined();
-      expect(listFiles(target).some((f) => f.includes('secrets.env'))).toBe(false);
+      expect(listFiles(target).some((f) => f.includes(SECRETS_FILE))).toBe(false);
       const from = join(target, (manifest as string).slice(0, -MANIFEST_FILE.length - 1));
 
       const clean = tempDir('cardea-drill-clean-') as HomePath;

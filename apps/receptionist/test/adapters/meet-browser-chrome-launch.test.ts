@@ -10,7 +10,6 @@ it('S10.01 uses stable Chrome, a private transport and one persistent profile pe
     '--remote-debugging-pipe',
     '--autoplay-policy=no-user-gesture-required',
     '--use-fake-ui-for-media-stream',
-    '--disable-blink-features=AutomationControlled',
     '--window-size=1280,900',
     '--lang=en-US',
   ]);
@@ -20,7 +19,14 @@ it('S10.01 uses stable Chrome, a private transport and one persistent profile pe
 it('S10.01 excludes a debugging port, test mode, headless mode and sandbox overrides', () => {
   const switches = launchOptions('/desk', BINARY).args.map((arg) => arg.split('=', 1)[0]);
   expect(switches).toContain('--remote-debugging-pipe');
-  for (const forbidden of ['--remote-debugging-port', '--test-type', '--headless', '--no-sandbox']) {
+  // No switch masks that the browser is remote-controlled (D257).
+  for (const forbidden of [
+    '--remote-debugging-port',
+    '--test-type',
+    '--headless',
+    '--no-sandbox',
+    '--disable-blink-features',
+  ]) {
     expect(switches).not.toContain(forbidden);
   }
 });

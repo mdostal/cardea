@@ -192,6 +192,37 @@ describe('scripts/scrub-host-paths.mjs', () => {
     expect(existsSync(join(dir, 'pwned2'))).toBe(false);
   });
 
+  it('pre-commit check refuses a staged sensitive line in a file that is not listed for it', () => {
+    const dir = repo({ 'README.md': 'clean\n' });
+    git(dir, 'commit', '-q', '-m', 'base');
+    git(dir, 'config', 'core.hooksPath', join(scriptsDir, 'hooks'));
+    const commit = () => spawnSync('git', ['commit', '-q', '-m', 'try'], { cwd: dir, env: gitEnv, encoding: 'utf8' });
+
+    // The scratch repository has no allow list, so no file is listed for any rule.
+    write(dir, { 'src/start.ts': "export const line = 'sudo -n bash install-server';\n" });
+    git(dir, 'add', '-A');
+    const refused = commit();
+    expect(refused.status).not.toBe(0);
+    expect(`${refused.stdout}${refused.stderr}`).toContain('src/start.ts:1 privilege');
+    expect(refused.stderr).toMatch(/not listed for it.*commit refused/is);
+    expect(git(dir, 'rev-list', '--count', 'HEAD')).toBe('1');
+
+    // Listed in the staged allow list, with a reason and dates, the same line is committed.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const entry = {
+      path: 'src/start.ts',
+      rules: ['privilege'],
+      reason: 'The one reviewed place for this line in the test.',
+      reviewed: day(0),
+      expires: day(30),
+    };
+    write(dir, { 'scripts/security-allow.json': JSON.stringify({ version: 1, entries: [entry] }) });
+    git(dir, 'add', '-A');
+    const accepted = commit();
+    expect(accepted.status).toBe(0);
+    expect(git(dir, 'rev-list', '--count', 'HEAD')).toBe('2');
+  });
+
   it('hooks:install sets core.hooksPath to scripts/hooks', () => {
     const dir = repo({});
     copyFileSync(join(repoRoot, 'package.json'), join(dir, 'package.json'));

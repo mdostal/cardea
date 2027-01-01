@@ -55,7 +55,7 @@ it('Cal.com: tries the key, shows the account, and connects two receptionists wi
   expect(first.json()).toMatchObject({ connected: null, accounts: [] });
   expect(first.json().providers.map((one: { title: string }) => one.title)).toEqual(['Cal.com', 'Calendly']);
 
-  const wrong = await post(token, { ...about, provider: 'calcom', key: 'cal_live_not_this_one' });
+  const wrong = await post(token, { ...about, provider: 'calcom', key: 'calcom-test-key-not_this_one' });
   expect(wrong.statusCode).toBe(400);
   expect(wrong.json().error.message).toMatch(/Cal\.com did not accept that key/);
 

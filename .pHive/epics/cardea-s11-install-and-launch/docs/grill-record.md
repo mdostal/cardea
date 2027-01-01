@@ -57,9 +57,9 @@ Question asked of every story and closed ticket: is there a scripted, automated 
   - Question for planner: should the rehearsal or doctor make one real check call to the configured model, or to a local stub that speaks its protocol, before it says ok?
 
 - **H3** — Ariadne's numbers are taken to hold after merge, but they were measured once, by hand. The run needs an outside Ariadne checkout and takes about 45 minutes. "Finish the wizard in 4 steps" was measured on the all-skip, console-only path, not on a path that sets up a phone or an existing number. Only the three specific fixes have tests in verify. Nothing guards the rule "no main flow over ten steps", the dead-end check or contrast on other screens.
-  - Draft location: `stories/s11-ariadne-judge.yaml:28` (S11.23). `scripts/research/ariadne-judge:10-22`. `docs/research/ariadne-judge.md` §1-2.
+  - Draft location: `stories/s11-ariadne-judge.yaml:28` (S11.23). `cardea-ops:scripts/research/ariadne-judge:10-22`. `docs/research/ariadne-judge.md` §1-2.
   - Why this matters: one new wizard step can push the flow back over ten steps with nothing failing. PANT-2700 (existing numbers) and PANT-2709 (stack) both added steps.
-  - Question for planner: which flow budgets and the contrast sweep must run on every PR? Should the scripted wizard walk (`scripts/research/ariadne-judge.e2e.ts`) run without Ariadne?
+  - Question for planner: which flow budgets and the contrast sweep must run on every PR? Should the scripted wizard walk (`cardea-ops:scripts/research/ariadne-judge.e2e.ts`) run without Ariadne?
 
 - **H4** — The draft assumes a persona rerun can prove that a finding is fixed. A rerun is judged by a model, is not deterministic, needs a key and is run by hand. PANT-2743 merged without its rerun ("The persona rerun asked for by the ticket was not run (it needs a model key)", PR #256). Every finding ticket drafted from the simulation uses "rerun the affected personas" as its test.
   - Draft location: `stories/s11-persona-sim.yaml:31` (S11.20). `docs/research/persona-sim.md:16`.

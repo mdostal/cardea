@@ -7,6 +7,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { createTokenReader, OPERATOR_TOKEN_KEY, rotateToken } from '../../src/home/token.js';
 import { bearerToken, tokensMatch } from '../../src/http/auth.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import {
   bearer,
@@ -192,7 +193,7 @@ describe('R0.7 listeners and trust boundary', () => {
     });
 
     it('rotate takes effect on a running service without restart', async () => {
-      const file = join(testHomeRoot(), 'secrets.env');
+      const file = join(testHomeRoot(), SECRETS_FILE);
       const write = (path: string, token: string) =>
         writeFileSync(path, `OTHER_SECRET=placeholder\n${OPERATOR_TOKEN_KEY}=${token}\n`, { mode: 0o600 });
       write(file, TOKEN);
@@ -229,7 +230,7 @@ describe('R0.7 listeners and trust boundary', () => {
     });
 
     it('the token reader fails when the file or the token is missing, and recovers', async () => {
-      const file = join(testHomeRoot(), 'secrets.env');
+      const file = join(testHomeRoot(), SECRETS_FILE);
       const read = createTokenReader(file);
       await expect(read()).rejects.toThrow(/secrets\.env could not be read/);
       writeFileSync(file, 'OTHER_SECRET=placeholder\n', { mode: 0o600 });

@@ -45,7 +45,7 @@ state from the list. Short clips of three seconds, not single pictures, because 
 
 ## 5. The machine: measuring it, the chip, and what is installed
 
-**Measured (s47-measure).** The doctor draws ten seconds of 3D and of 2D on the hidden display, with a mouth that moves, and keeps frames, cores and the name of the graphics, for this display and this
+**Measured (s47-measure).** The doctor draws ten seconds of 3D and of 2D on the separate display, with a mouth that moves, and keeps frames, cores and the name of the graphics, for this display and this
 program version. A meeting starts at the highest step that held there with a core to spare. A machine nobody measured shows the still picture in meetings, and the page offers to measure. The
 installer measures at its end. The sizing page gets the numbers for a seat with a face, with and without a chip, and for two seats at once.
 

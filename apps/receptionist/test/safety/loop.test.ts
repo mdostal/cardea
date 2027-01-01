@@ -52,7 +52,7 @@ const cases: Case[] = [
       // Every over-long reply is refused by the output cap; the caller never hears one.
       expect(run.replies).toEqual([REFUSAL, REFUSAL, HANDOFF]);
       for (const reply of run.replies) expect(reply.length).toBeLessThanOrEqual(CAP);
-      expect(run.transcript).not.toContain('ABCDEFGHIJ');
+      expect(run.transcript).not.toContain('alpha alpha');
       expect(run.verdicts.filter((v) => v.source === 'guard').map((v) => [v.reason, v.check])).toEqual([
         ['limit_output', 'output_length'],
         ['limit_output', 'output_length'],

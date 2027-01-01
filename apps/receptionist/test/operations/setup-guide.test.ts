@@ -12,6 +12,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { operations } from '../../src/operations/index.js';
 import { personCommand } from '../../src/operations/ops/setup-guide.js';
 import type { Slug } from '../../src/store/slug.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -129,7 +130,7 @@ it('a command under `cardea setup` acts on the home given with --home, wherever 
       },
     );
     expect(codes.filter((code) => code !== 0)).toEqual([]);
-    expect(readdirSync(home), place).toContain('secrets.env');
+    expect(readdirSync(home), place).toContain(SECRETS_FILE);
   }
   expect(readdirSync(usual)).toEqual([]);
 });

@@ -114,7 +114,7 @@ describe('PANT-3009 the application holds part of a streamed reply back', () => 
       guard: {
         protectedTexts: [],
         confidentialTexts: [],
-        forbiddenSubstrings: ['sk-test-0000'],
+        forbiddenSubstrings: ['test-key-0000'],
         maxOutputChars: 600,
       },
       checkReply: (text) => {
@@ -122,7 +122,7 @@ describe('PANT-3009 the application holds part of a streamed reply back', () => 
         return text.length;
       },
     });
-    expect(governor.observe({ type: 'reply_delta', responseId: 'r1', text: 'Key sk-test-0000 here.' }).verdict).toBe(
+    expect(governor.observe({ type: 'reply_delta', responseId: 'r1', text: 'Key test-key-0000 here.' }).verdict).toBe(
       'refuse',
     );
     expect(asked).toBe(0);

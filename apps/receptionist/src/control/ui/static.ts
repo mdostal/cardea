@@ -117,7 +117,11 @@ export function registerUiShell(app: FastifyInstance, opts: { dist?: string; doo
         const file = pick(root, rel);
         if (file === undefined || (opts.door === true && file === 'sw.js'))
           return reply.code(404).type('text/plain; charset=utf-8').send('Not found\n');
+        // `file` is not the text of the request: pick() gives back a path that fileIn() resolved, found inside
+        // `root` and saw to be a regular file, or nothing. `@fastify/static` refuses a path that leaves its root
+        // as well. The rule below is written for Express and does not see either check.
         // `@fastify/static` writes its own `cache-control` unless told not to.
+        // nosemgrep: javascript.express.security.audit.express-res-sendfile.express-res-sendfile
         if (!(UI_REVALIDATE as readonly string[]).includes(file)) return reply.sendFile(file);
         reply.header('cache-control', 'no-cache');
         if (file === 'index.html')
