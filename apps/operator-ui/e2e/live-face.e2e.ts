@@ -93,7 +93,8 @@ it('draws the character’s own model, changes with the state, and speaks with t
   expect(await preview.getAttribute('data-source')).toBe('face');
   const canvas = preview.locator('canvas');
   // Reduced motion holds the head still, so what differs between two pictures is the expression alone.
-  await page.waitForTimeout(500);
+  // Wait past the 1.4 s opening smile (PANT-4681) so the baseline is neutral rest.
+  await page.waitForTimeout(1700);
   const rest = await picture(canvas);
   expect(rest.some((value) => value > 0)).toBe(true);
   await page.getByRole('button', { name: 'Pleased' }).click();
@@ -124,7 +125,8 @@ it('draws the character’s own model, changes with the state, and speaks with t
   await page.getByText(VOICE_LISTENING).waitFor();
   const face = page.locator('.character-panel canvas[data-drawn="true"]');
   await face.waitFor();
-  await page.waitForTimeout(500);
+  // Wait past the 1.4 s opening smile (PANT-4681) so `closed` is neutral rest, matching after speech ends.
+  await page.waitForTimeout(1700);
   const closed = await picture(face);
 
   // A buzz with a voice's pitch and overtones, in the 20 ms frames the voice worker sends.
