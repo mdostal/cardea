@@ -1328,6 +1328,19 @@ checks:
     evidence: null
     claims:
       - A held mail draft is no longer put into your mailbox
+  - id: live-face-picture-meet
+    tickets: [PANT-4773]
+    where: apps/receptionist/scripts/research/face-recorder.ts (a local connection), apps/receptionist/test/character/picture-face.test.ts, apps/receptionist/test/adapters/meet-browser/picture-face-camera.test.ts
+    title: A face drawn live from a picture in a real Google Meet
+    criterion: >-
+      In a Google Meet of our own, a second guest sees the assistant's picture face for ten minutes at 14 frames a
+      second or more: it blinks, looks about, turns a little, and its mouth follows its voice and closes with it.
+      Nothing in the picture tears or jumps, and it is drawn at that moment, not played from a clip.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - A face made from one picture can now move and speak live in a meeting
   - id: live-face-3d-meet
     tickets: [PANT-4482, PANT-4483, PANT-4485, PANT-4579, PANT-4681]
     where: apps/receptionist/scripts/research/face-recorder.ts (a local connection), apps/receptionist/test/character/live-face-alive.test.ts, apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts

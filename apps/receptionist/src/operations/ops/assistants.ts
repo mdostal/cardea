@@ -318,7 +318,7 @@ const faceOutput = z.strictObject({
 export const assistantsFaceOperation: Operation<typeof faceInput, typeof faceOutput> = {
   name: 'assistants.face',
   description:
-    "Choose how one assistant's face is drawn on the Talk page and the meeting camera: picture (the still picture, the default), 2d (the character's layered 2D art) or 3d (its 3D model). A face the character it wears has no files for is refused with the reason. A face that cannot be drawn during a call, or drops below the frame limit, falls back without holding up the call: 3d to 2d when there is 2D art, then to the picture. A token limited to some receptionists may set it only for an assistant whose roles are all its own.",
+    "Choose how one assistant's face is drawn on the Talk page and the meeting camera: picture (the still picture, the default), 2d (the character's layered 2D art, or in a meeting its picture face) or 3d (its 3D model). A face the character it wears has no files for is refused with the reason. A face that cannot be drawn during a call, or drops below the frame limit, falls back without holding up the call: 3d to 2d when there is 2D art, then to the picture. A token limited to some receptionists may set it only for an assistant whose roles are all its own.",
   input: faceInput,
   output: faceOutput,
   surfaces: { cli: true, api: true, mcp: true },
