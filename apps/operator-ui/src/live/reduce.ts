@@ -48,6 +48,8 @@ export interface SpokenLine {
   stored: boolean;
   /** The operator's-language translation of this line, when translation is on (ui-translation). */
   translation?: LineTranslation;
+  /** The opening line (turn 0): published when it is prepared, which in a meeting can be long before it is said. */
+  opening?: true;
 }
 
 /** A translation shown under its line. `language` is a checked language code; `text` stays untrusted. */
@@ -301,7 +303,14 @@ function apply(view: SessionView, event: StreamEvent) {
       const text = textOf(event, 'text');
       if (!text) return;
       const operator = data.by === 'operator' || text.source === 'operator';
-      view.lines.push({ ...base, kind: operator ? 'operator' : 'receptionist', text, stored: stored(event) });
+      const opening = !operator && data.turn === 0 ? { opening: true as const } : {};
+      view.lines.push({
+        ...base,
+        kind: operator ? 'operator' : 'receptionist',
+        text,
+        stored: stored(event),
+        ...opening,
+      });
       return;
     }
     case 'action.decided': {
