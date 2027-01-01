@@ -13,6 +13,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - A plain `npm install` in a Cardea checkout no longer runs any dependency's install script (`.npmrc` sets `ignore-scripts=true`). Every documented install already passed `--ignore-scripts`.
 - For people who build Cardea: the tooling that is not part of the product moved to the companion repository `cardea-ops`, unchanged: the server rehearsal, the Mac app and Windows bundle builders, `release-files`, the load test, the measuring and live-check scripts, the research harnesses no check runs, and four older persona-study run folders. Docs name them as `../cardea-ops/...`. `release-sign`, `release-dry-run` and `release-gate` stay, because `npm run verify` runs them.
 - The line your channels get when a meeting could be captured locally no longer names a script to run for the meeting chat; it points to `docs/live-meet-chat.md`. The chat bridge for your own tab is a developer tool and is now in `cardea-ops` (**not proven live**).
+- For people who build Cardea: every service file Cardea writes and every command it gives the service manager now lives in one module, `apps/receptionist/src/service-manager/`. Its first lines say what is written and where, that all of it is the signed-in user's own and needs no root, and which command removes each file. What is written and run did not change. Tests name the commands through the same builders, and `apps/receptionist/test/service-manager/` pins their exact text once.
 
 ## 0.1.1 (2027-01-01)
 

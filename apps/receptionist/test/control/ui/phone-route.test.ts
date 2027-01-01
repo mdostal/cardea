@@ -12,6 +12,7 @@ import { phoneNumbersOf } from '../../../src/operations/ops/phone-lines.js';
 import type { PhoneLineServices } from '../../../src/operations/types.js';
 import { calledNumber, importLines, lines } from '../../../src/phone/lines.js';
 import { newRouteId } from '../../../src/public/route-id.js';
+import { FIRST_SERVICE_UNIT, userService } from '../../../src/service-manager/index.js';
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
@@ -212,7 +213,7 @@ it('restarts only when this process is the service', async () => {
   expect(await selfRestart(shell, 1).restart()).toBe(false);
   expect(ran.some((line) => line.includes(' restart '))).toBe(false);
   expect(await selfRestart(shell, 4711).restart()).toBe(true);
-  expect(ran.at(-1)).toBe('systemctl --user --no-block restart cardea.service');
+  expect(ran.at(-1)).toBe(userService.restartSoon(FIRST_SERVICE_UNIT).join(' '));
 });
 
 it('two numbers on one receptionist: one moves in a step, one is let go, and calls follow', async () => {

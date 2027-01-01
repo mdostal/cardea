@@ -8,7 +8,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DOOR_UNIT, doorUnit, doorUnitCli, doorUnitConfigFolder, doorUnitPort } from '../../src/door/service.js';
+import {
+  DOOR_UNIT,
+  DOOR_UNIT_FILE,
+  doorUnit,
+  doorUnitCli,
+  doorUnitConfigFolder,
+  doorUnitPort,
+} from '../../src/door/service.js';
+import { systemdUnit, unitFilePath, userServiceLine } from '../../src/service-manager/index.js';
 import { applyUpdate } from '../../src/update/engine.js';
 import { groupTarget } from '../../src/update/group.js';
 import { copiesOf, createUpdateServices, otherHomes } from '../../src/update/services.js';
@@ -17,6 +25,7 @@ import { shellTarget } from '../../src/update/target.js';
 import { signedMessage } from '../../src/update/verify.js';
 import { type HostShell, localShell } from '../../src/where/host.js';
 import { DEFAULT_SERVICE_NAMES, serviceNames } from '../../src/where/service.js';
+import { hasServiceLine, playServiceLines, UNIT_FOLDER } from '../support/service-words.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -180,29 +189,24 @@ describe('a home that was switched off before the update (PANT-4304)', () => {
 
 describe('the homes that run one program folder', () => {
   const unit = (home: string, cli: string, port: number) =>
-    [
-      '[Service]',
-      `Environment=CARDEA_HOME=${home}`,
-      `Environment=CARDEA_PORT=${port}`,
-      `ExecStart=/usr/bin/node ${cli} start`,
-    ].join('\n');
+    systemdUnit({ home, node: '/usr/bin/node', cli, env: { CARDEA_PORT: String(port) } });
 
   it('finds the other homes from the service files and tells which run the same folder', () => {
     const files = [
       {
-        path: 'systemd/user/cardea.service',
+        path: unitFilePath.service('cardea'),
         text: unit('/data/cardea/a/home', '/data/cardea/a/app/dist/cli.js', 8752),
       },
       {
-        path: 'systemd/user/cardea-acme-1.service',
+        path: unitFilePath.service('cardea-acme-1'),
         text: unit('/data/cardea/acme', '/data/cardea/a/app/dist/cli.js', 8762),
       },
       {
-        path: 'systemd/user/cardea-acme-1-update.service',
+        path: unitFilePath.service('cardea-acme-1-update'),
         text: unit('/data/cardea/acme', '/data/cardea/a/app/dist/cli.js', 8762),
       },
       {
-        path: 'systemd/user/cardea-other-2.service',
+        path: unitFilePath.service('cardea-other-2'),
         text: unit('/data/cardea/other', '/data/elsewhere/app/dist/cli.js', 8772),
       },
     ];
@@ -378,15 +382,15 @@ describe('group update with the shared page (door) on the same program folder (P
     const releases = tmp('cardea-wired-rel-');
     mkdirSync(join(appDir, 'release-keys'), { recursive: true });
     mkdirSync(home, { recursive: true });
-    mkdirSync(join(config, 'systemd/user'), { recursive: true });
+    mkdirSync(join(config, UNIT_FOLDER), { recursive: true });
     writeFileSync(join(appDir, 'release-keys', 'test.pem'), trusted.publicKey.export({ type: 'spki', format: 'pem' }));
     const cliPath = join(appDir, 'apps/receptionist/dist/cli/main.js');
     writeFileSync(
-      join(config, 'systemd/user/cardea.service'),
-      `[Service]\nEnvironment=CARDEA_HOME=${home}\nEnvironment=CARDEA_PORT=8752\nExecStart=/usr/bin/node ${cliPath} start\n`,
+      join(config, unitFilePath.service('cardea')),
+      systemdUnit({ home, node: '/usr/bin/node', cli: cliPath, env: { CARDEA_PORT: '8752' } }),
     );
     writeFileSync(
-      join(config, 'systemd/user', DOOR_UNIT),
+      join(config, DOOR_UNIT_FILE),
       doorUnit({ node: '/usr/bin/node', cli: cliPath, configFolder: config, port: 8744 }),
     );
     const { openSystemStore } = await import('../../src/store/system-store.js');
@@ -418,14 +422,11 @@ describe('group update with the shared page (door) on the same program folder (P
           );
         }
         if (script.includes('update migrate --json')) return { code: 0, stdout: '{}', stderr: '' };
-        if (script.includes('systemctl --user ')) {
-          // Rewrite systemctl calls to record ordering while letting shellTarget's update-was-door logic run.
-          const rewritten = script
-            .replace(/systemctl --user is-active (\S+)/g, 'echo active')
-            .replace(/systemctl --user (stop|start) (\S+)/g, (_, op: string, unit: string) => {
-              systemdOps.push(`${op} ${unit}`);
-              return 'true';
-            });
+        if (hasServiceLine(script)) {
+          // Play the service lines to record their order while letting shellTarget's update-was-door logic run.
+          const rewritten = playServiceLines(script, (op, unit) => {
+            systemdOps.push(`${op} ${unit}`);
+          });
           const [cmd = 'sh', flag = '-c'] = argv;
           return real.run([cmd, flag, rewritten, ...argv.slice(3)], opts);
         }
@@ -445,7 +446,7 @@ describe('group update with the shared page (door) on the same program folder (P
     const origRun = fakeShell.run;
     fakeShell.run = async (argv, opts) => {
       const res = await origRun(argv, opts);
-      if ((argv[2] ?? '').includes('systemctl --user start cardea.service')) {
+      if ((argv[2] ?? '').includes(userServiceLine.start('cardea.service'))) {
         writeRunFile(home as never, { pid: process.ppid, operatorUrl: 'http://127.0.0.1:8752' });
       }
       return res;

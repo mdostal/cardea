@@ -30,7 +30,7 @@ export interface RestartIo {
   exit(code: number): void;
   /** Runs this command again in this window and resolves with its exit code. */
   runAgain(): Promise<number>;
-  /** Default: $HOME/Library/LaunchAgents/local.cardea.plist. */
+  /** The agent's file; default `launchAgentPath()`, in the user's own Library folder. */
   launchAgent?: string;
   uid?: number;
 }

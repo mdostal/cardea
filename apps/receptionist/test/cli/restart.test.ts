@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT_RESTART, type RestartIo, restartOnNewProgram } from '../../src/cli/restart.js';
+import { LAUNCH_AGENT_LABEL, macAgent, userService } from '../../src/service-manager/index.js';
 import type { HostResult } from '../../src/where/host.js';
+import { asLine } from '../support/service-words.js';
+
+/** How a stand-in's answers name the two commands to the agent: by the words they begin with. */
+const BOOTSTRAP = asLine(macAgent.bootstrap('', '').slice(0, 2));
+const KICKSTART = asLine(macAgent.kickstart('').slice(0, 2));
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -50,7 +56,7 @@ function setup(over: Partial<RestartIo> & { answers?: Record<string, number> } =
 function agentFile(): string {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-agent-'));
   dirs.push(dir);
-  const file = join(dir, 'local.cardea.plist');
+  const file = join(dir, `${LAUNCH_AGENT_LABEL}.plist`);
   writeFileSync(file, '<plist/>');
   return file;
 }
@@ -65,27 +71,27 @@ describe('restart on a new install', () => {
 
   it('from a terminal on macOS, hands over to the agent so the window can be closed', async () => {
     const agent = agentFile();
-    const t = setup({ launchAgent: agent, answers: { 'launchctl bootstrap': 0 } });
+    const t = setup({ launchAgent: agent, answers: { [BOOTSTRAP]: 0 } });
     await restartOnNewProgram(t.io);
-    expect(t.ran).toEqual([`launchctl bootstrap gui/501 ${agent}`]);
+    expect(t.ran).toEqual([asLine(macAgent.bootstrap('gui/501', agent))]);
     expect(t.events).toEqual(['close', 'exit 0']);
     expect(t.output()).toContain('this window can be closed');
   });
 
   it('kicks an agent that is already loaded', async () => {
     const agent = agentFile();
-    const t = setup({ launchAgent: agent, answers: { 'launchctl kickstart': 0 } });
+    const t = setup({ launchAgent: agent, answers: { [KICKSTART]: 0 } });
     await restartOnNewProgram(t.io);
-    expect(t.ran).toEqual([`launchctl bootstrap gui/501 ${agent}`, 'launchctl kickstart gui/501/local.cardea']);
+    expect(t.ran).toEqual([macAgent.bootstrap('gui/501', agent), macAgent.kickstart('gui/501')].map(asLine));
     expect(t.events).toEqual(['close', 'exit 0']);
   });
 
   it('PANT-3711: hands over in the background session when the agent is marked for it', async () => {
     const agent = agentFile();
     writeFileSync(agent, '<key>LimitLoadToSessionType</key><string>Background</string>');
-    const t = setup({ launchAgent: agent, answers: { 'launchctl bootstrap': 0 } });
+    const t = setup({ launchAgent: agent, answers: { [BOOTSTRAP]: 0 } });
     await restartOnNewProgram(t.io);
-    expect(t.ran).toEqual([`launchctl bootstrap user/501 ${agent}`]);
+    expect(t.ran).toEqual([asLine(macAgent.bootstrap('user/501', agent))]);
   });
 
   it('starts again in the window when the agent does not start', async () => {
@@ -94,12 +100,12 @@ describe('restart on a new install', () => {
     expect(t.events).toEqual(['close', 'again', 'exit 3']);
   });
 
-  it('starts again in the window with no agent and no systemd service', async () => {
+  it('starts again in the window with no agent and no user service', async () => {
     const t = setup({ platform: 'linux' });
     await restartOnNewProgram(t.io);
     // The process looks up its own unit first (PANT-3662), then asks whether it is that unit's main process.
     expect(t.ran[0]).toContain('/cgroup');
-    expect(t.ran[1]).toContain('systemctl --user show');
+    expect(t.ran[1]).toBe(asLine(userService.mainPid('cardea.service')));
     expect(t.events).toEqual(['close', 'again', 'exit 3']);
     expect(t.output()).toContain('starts again here');
   });

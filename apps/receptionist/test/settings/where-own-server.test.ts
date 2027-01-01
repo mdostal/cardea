@@ -11,8 +11,10 @@ import { OVH } from '../../src/adapters/host/ovh-us.js';
 import { TotalAboveApproved } from '../../src/contracts/host.js';
 import { withApprovalsStore } from '../../src/control/approvals/store.js';
 import type { HomePath } from '../../src/home/resolve.js';
+import { systemdUnit, userService } from '../../src/service-manager/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { createWhereServices } from '../../src/where/services.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
@@ -80,16 +82,20 @@ describe('S11.09 your own server', () => {
     const scripts = remote.host.calls.map((call) => call.argv[2] ?? '');
     expect(scripts.some((s) => s.includes('npm ci --ignore-scripts'))).toBe(true);
     expect(remote.host.calls.map((call) => call.argv.join(' '))).toEqual(
-      expect.arrayContaining([
-        'systemctl --user daemon-reload',
-        'systemctl --user enable cardea.service',
-        'systemctl --user restart cardea.service',
-      ]),
+      expect.arrayContaining(
+        [userService.reload(), userService.enable(SERVICE_UNIT), userService.restart(SERVICE_UNIT)].map((argv) =>
+          argv.join(' '),
+        ),
+      ),
     );
-    const unit = remote.host.files.get('systemd/user/cardea.service') ?? '';
+    const unit = remote.host.files.get(UNIT_FILES.systemd) ?? '';
     expect(unit).toContain('Environment=CARDEA_HOME=%h/.local/share/cardea/home');
-    expect(unit).toContain(
-      'ExecStart=/usr/local/bin/node %h/.local/share/cardea/app/apps/receptionist/dist/cli/main.js start',
+    expect(unit).toBe(
+      systemdUnit({
+        home: '%h/.local/share/cardea/home',
+        node: '/usr/local/bin/node',
+        cli: '%h/.local/share/cardea/app/apps/receptionist/dist/cli/main.js',
+      }),
     );
 
     // The settings arrived: studio is there, blocked until its key is typed in on the server.
@@ -131,7 +137,7 @@ describe('S11.09 your own server', () => {
     const scripts = remote.host.calls.map((call) => call.argv[2] ?? '');
     expect(scripts.some((s) => s.includes('podman build -t "$1" app.new'))).toBe(true);
     expect(scripts.some((s) => s.includes('podman run --rm --userns=keep-id'))).toBe(true);
-    const quadlet = remote.host.files.get('containers/systemd/cardea.container') ?? '';
+    const quadlet = remote.host.files.get(UNIT_FILES.podman) ?? '';
     expect(quadlet).toContain('Volume=%h/.local/share/cardea/home:/data:Z');
     expect(quadlet).toContain('PublishPort=127.0.0.1:8752:8752');
     expect(await serverRows(remote.home)).toEqual([{ slug: 'studio', state: 'blocked' }]);
