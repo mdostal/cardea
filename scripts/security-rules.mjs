@@ -8,9 +8,11 @@
 // this file is linted like any other tracked file, and it is in no allow list.
 //
 // Rules, as printed by the lint:
-//   service-manager     unit-file sections and keys, the service manager by name, user-service and login-linger
-//                       commands, the macOS start-at-login agents (folders, tools and the words), background-start tools,
-//                       timers, Windows task tools, cron tables
+//   service-manager     unit-file sections and keys, the unit folders, user-service and login-linger commands,
+//                       helper-unit commands, the macOS start-at-login agents (folders, tools and the words),
+//                       background-start tools, timers, Windows task tools, cron tables. The bare name of the
+//                       service manager is not matched: it is also the value of a setting (the service kind),
+//                       which says which kind is chosen and does nothing by itself.
 //   shell-startup-file  a shell start-up file by name
 //   key-file-path       the SSH folder and its key files, keychain tools, browser profile state files,
 //                       a private-key header
@@ -53,7 +55,9 @@ export const RULES = [
       String.raw`^\s*\[(?:[U]nit|[S]ervice|[I]nstall|[T]imer|[C]ontainer)\]\s*$`,
       String.raw`\b(?:[W]antedBy|[E]xecStart|[O]nCalendar|[O]nBootSec|[R]unAtLoad|[K]eepAlive)\b\s*=?`,
       String.raw`\b[e]nable-linger\b`,
-      String.raw`\b[sS]ystemd\b`,
+      String.raw`\b[s]ystemd-run\b`,
+      String.raw`(?:^|[\s"'\x60/(=])[s]ystemd\/user\b`,
+      String.raw`\bcontainers\/[s]ystemd\b`,
       String.raw`\b[lL]aunch[ -]?(?:[aA]gent|[dD]aemon)s?\b`,
       String.raw`\b[n]ohup\b`,
       String.raw`\b[s]etsid\b`,
