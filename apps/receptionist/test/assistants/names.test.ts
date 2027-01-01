@@ -85,7 +85,7 @@ describe('two receptionists never show the same text', () => {
   });
 
   it('refuses characters nobody can see, and more than 60', () => {
-    for (const bad of ['De​sk', 'De‮sk', 'De\nsk', 'x'.repeat(61)])
+    for (const bad of ['De\u200Bsk', 'De\u202Esk', 'De\nsk', 'x'.repeat(61)])
       expect(operatorNameField.safeParse(bad).success).toBe(false);
     expect(operatorNameField.parse('  Front, weekdays ')).toBe('Front, weekdays');
   });

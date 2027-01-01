@@ -80,7 +80,7 @@ describe('character.catalogue index', () => {
     expect(() => parseCatalogueIndex(stringify({ format_version: 2, title: 'x', entries: [] }))).toThrow(
       /format_version 1/,
     );
-    const parsed = parseCatalogueIndex(index([entry('one', { name: 'Ada‮\u0007  Lovelace' })]));
+    const parsed = parseCatalogueIndex(index([entry('one', { name: 'Ada\u202E\u0007  Lovelace' })]));
     expect(parsed.entries[0]?.name).toBe('Ada Lovelace');
   });
 

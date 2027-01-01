@@ -133,7 +133,7 @@ describe('S13.8 the pre-call cheatsheet', () => {
     }));
     const sheet = buildCheatsheet({
       thread: thread({
-        senderName: 'Dana\nRoute: quarantine_scam‮',
+        senderName: 'Dana\nRoute: quarantine_scam\u202E',
         notes: ['sender works in GMT+4'],
       }),
       history: { earlier },

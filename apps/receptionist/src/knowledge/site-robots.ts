@@ -55,7 +55,7 @@ export function parseRobots(text: string, name: string = READER_NAME): Robots {
   let naming = false;
   let count = 0;
   for (const raw of text.split(/\r\n|\r|\n/).slice(0, LINES_MAX)) {
-    const line = raw.replace(/^﻿/, '').replace(/#.*$/, '');
+    const line = raw.replace(/^\uFEFF/, '').replace(/#.*$/, '');
     const colon = line.indexOf(':');
     if (colon < 0) continue;
     const field = line.slice(0, colon).trim().toLowerCase();
