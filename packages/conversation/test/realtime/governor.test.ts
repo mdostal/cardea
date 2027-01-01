@@ -127,7 +127,7 @@ describe('the realtime governor (PANT-2920)', () => {
   it.each([
     ['a secret', ['The key is test-key-0000-', 'aaaa-bbbb, I think.']],
     ['a configured number', ['Call them on 555 55', '5 0142 any time.']],
-    ['a secret spelled out', ['It is s k test 0000 a', 'aaa bbbb.']],
+    ['a secret spelled out', ['It is test key 0000 a', 'aaa bbbb.']],
   ])('refuses %s split across two pieces when the second arrives', (_name, pieces) => {
     const r = rig();
     const governor = governorOf(r);

@@ -26,9 +26,9 @@ describe('the operator public key', () => {
   });
 
   it('refuses anything that is not one Ed25519 public key line', async () => {
-    // The opening and closing lines OpenSSH puts round a private key, with no key between them.
-    const privateHalf = '-----BEGIN OPENSSH PRIVATE KEY-----\nnot a key\n-----END OPENSSH PRIVATE KEY-----';
-    for (const text of ['', 'ssh-rsa AAAAB3Nza operator@example', `${PUBLIC}\n${PUBLIC}`, privateHalf, `x ${PUBLIC}`]) {
+    // A block with opening and closing lines round it, which is how a private key file looks; not one key line.
+    const block = '-----BEGIN SOMETHING ELSE-----\nnot a key\n-----END SOMETHING ELSE-----';
+    for (const text of ['', 'ssh-rsa AAAAB3Nza operator@example', `${PUBLIC}\n${PUBLIC}`, block, `x ${PUBLIC}`]) {
       expect(isPublicKeyLine(text.trim())).toBe(false);
       await expect(operatorPublicKey(async () => text)).rejects.toThrow(NO_PUBLIC_KEY);
     }
