@@ -128,6 +128,8 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.keep_days                        keep',
         'meetings.deaf_notice_seconds              90',
         'meetings.rejoin_seconds                   30',
+        'meetings.guest_wait_minutes               booked_end',
+        'meetings.guest_alert_minutes              5',
         'meetings.opening_line                     default',
         'meetings.display_name                     default',
         'meetings.ai_clients_may_join              true',

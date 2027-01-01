@@ -39,7 +39,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.companion.role_max_notes, meetings.companion.role_gap_seconds, meetings.companion.role_spend_cents, ' +
         'meetings.dial_in.allowed, meetings.dial_in.notes, meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
-        'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, ' +
+        'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, meetings.deaf_notice_seconds, meetings.rejoin_seconds, meetings.guest_wait_minutes, meetings.guest_alert_minutes, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, booking.hold_in_meetings, booking.meet_link, booking.create_mode, booking.reschedule_mode, ' +
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, sellers.handling, ' +
         'house_rules.prices_from_knowledge, house_rules.ask_one_pager, house_rules.one_pager_auto_send, ' +
