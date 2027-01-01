@@ -7,15 +7,26 @@
 #   audit-check     node scripts/audit-check.mjs  known advisories in the dependencies (asks the npm registry)
 #   lockfile        node scripts/lockfile-check.mjs  every package from the npm registry, with a hash, and no
 #                                                 unreviewed install script
+#   shell-scripts   shellcheck -x -S warning      every tracked shell script
+#   container-files hadolint                      the Dockerfile and the test server's Containerfile
+#   secrets         gitleaks dir                  no secret in the tracked files (.gitleaks.toml lists the
+#                                                 published test vectors and the test stand-ins)
+#   rule-packs      semgrep scan                  the community rule packs for JavaScript, TypeScript, Node,
+#                                                 secrets and container files (shell scripts have shellcheck)
 #
 # A step that fails does not stop the run: every step is reported, and the exit code is 1 when one failed.
 # Under scripts/verify the first four have just run as steps of their own and are not run twice.
+# The last four need their tool. A tool that is not installed is reported as skipped and does not fail the
+# run, unless CARDEA_REQUIRE_SECURITY_TOOLS names it: `all`, or the tools by name, as in
+# CARDEA_REQUIRE_SECURITY_TOOLS="shellcheck hadolint gitleaks". The merge gate names the tools its host has.
+# Install them from your distribution's packages or from a release file you checked against its checksum.
 # No step sends anything anywhere except audit-check, which asks the npm registry about the packages in
-# package-lock.json.
+# package-lock.json, and semgrep, which fetches its rule packs (with --metrics=off).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 
 failed=0
+skipped=0
 declare -a summary=()
 run() { # run <step> <command...>
   local name=$1 code=0
@@ -28,6 +39,55 @@ run() { # run <step> <command...>
   fi
 }
 
+# required <tool>: is a missing <tool> a failure? CARDEA_REQUIRE_SECURITY_TOOLS is `all` or the tools by name.
+required() {
+  local named=${CARDEA_REQUIRE_SECURITY_TOOLS:-}
+  case " ${named//,/ } " in
+  *' all '* | *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
+skip() { # skip <step> <tool>
+  printf '\n== audit-security: %s ==\nskipped: %s is not installed\n' "$1" "$2"
+  if required "$2"; then
+    summary+=("$1 FAIL (required, and $2 is not installed)")
+    failed=1
+  else
+    summary+=("$1 SKIP ($2 is not installed)")
+    skipped=1
+  fi
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Every tracked file that is a shell script: a .sh file, or a file whose first line names sh or bash.
+shell_scripts() {
+  local file first
+  while IFS= read -r -d '' file; do
+    [ -f "$file" ] || continue
+    case "${file##*/}" in
+    *.sh) printf '%s\n' "$file" ;;
+    *.*) ;;
+    *)
+      IFS= read -r first <"$file" || true
+      case "$first" in '#!'*[/\ ]sh | '#!'*[/\ ]sh\ * | '#!'*[/\ ]bash | '#!'*[/\ ]bash\ *) printf '%s\n' "$file" ;; esac
+      ;;
+    esac
+  done < <(git ls-files -z)
+}
+
+# gitleaks over the tracked files only: a copy of them in a temporary folder, so that node_modules, build
+# output and a developer's own untracked files are not read.
+tracked_secrets() {
+  local copy code=0
+  copy=$(mktemp -d "${TMPDIR:-/tmp}/cardea-gitleaks.XXXXXX") || return 1
+  git ls-files -z | tar --null -T - -cf - 2>/dev/null | tar -xf - -C "$copy" || code=$?
+  if [ "$code" = 0 ]; then
+    gitleaks dir "$copy" --redact --no-banner --config .gitleaks.toml || code=$?
+  fi
+  rm -rf "$copy"
+  return "$code"
+}
+
 if [ "${CARDEA_VERIFY_STEP:-}" = audit-security ]; then
   printf '\n== audit-security ==\nsecurity-lint, scan, biome and audit-check ran as verify steps of their own.\n'
 else
@@ -38,10 +98,43 @@ else
 fi
 run lockfile node scripts/lockfile-check.mjs
 
+if have shellcheck; then
+  scripts=()
+  while IFS= read -r script; do scripts+=("$script"); done < <(shell_scripts)
+  run shell-scripts shellcheck -x -S warning "${scripts[@]}"
+else
+  skip shell-scripts shellcheck
+fi
+
+if have hadolint; then
+  images=()
+  while IFS= read -r image; do images+=("$image"); done < <(git ls-files | grep -E '(^|/)(Dockerfile|Containerfile)$')
+  run container-files hadolint "${images[@]}"
+else
+  skip container-files hadolint
+fi
+
+if have gitleaks; then
+  run secrets tracked_secrets
+else
+  skip secrets gitleaks
+fi
+
+if have semgrep; then
+  run rule-packs semgrep scan --error --quiet --metrics=off --jobs 2 \
+    --config p/javascript --config p/typescript --config p/nodejs --config p/secrets --config p/dockerfile
+else
+  skip rule-packs semgrep
+fi
+
 printf '\n== audit-security: summary ==\n'
 printf '%s\n' "${summary[@]}"
 if [ "$failed" = 1 ]; then
   echo 'audit-security: FAILED' >&2
   exit 1
 fi
-echo 'audit-security: ok'
+if [ "$skipped" = 1 ]; then
+  echo 'audit-security: ok; a skipped step needs its tool (see the head of scripts/audit-security)'
+else
+  echo 'audit-security: ok'
+fi

@@ -11,8 +11,9 @@
 // 2 on a usage error.
 //
 // --report   prints the counts per rule and per top-level folder, allowed and not, and exits 0 whatever it finds.
-// --staged   lints the staged content of the files staged for commit (the pre-commit hook). Entries of the
-//            allow list that match nothing are not reported then: only part of the tree is read.
+// --staged   lints the staged content of the files staged for commit (the pre-commit hook), against the staged
+//            allow list, and prints nothing when all is well. Entries of the allow list that match nothing are
+//            not reported then: only part of the tree is read.
 // --root     lints every file under <dir> without requiring a git work tree (the tests use it).
 //
 // The allow list (scripts/security-allow.json):
@@ -292,7 +293,8 @@ function main() {
       `security-lint: ${refused.length} hit(s) outside the allow list. Move the behaviour into a file that is listed for it, or add the file to scripts/security-allow.json with a reason and have it reviewed.\n`,
     );
   if (refused.length + problems.length + stale.length > 0) return 1;
-  console.log(`security-lint: ok (${files.size} files, ${entries.length} allow entries)`);
+  // The commit hook says nothing when there is nothing to say.
+  if (!options.staged) console.log(`security-lint: ok (${files.size} files, ${entries.length} allow entries)`);
   return 0;
 }
 
