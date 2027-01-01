@@ -27,6 +27,7 @@ async function meeting(
   const behaviour = createMeetingBehaviour({
     names: { receptionistName: NAME, answersFor: ANSWERS_FOR },
     clock,
+    listen: 'conversation',
     ...settings,
   });
   const joinedAt = clock.now();
