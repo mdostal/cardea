@@ -1738,6 +1738,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     // read from the file, so every surface and process reaches it. The receptionist's own is for the next meeting.
     let choosing = false;
     let asked = false;
+    const syncLiftRefused = () => {
+      if (liftRefused && !behaviour.quieted() && behaviour.stance() !== 'notes') {
+        liftRefused = false;
+        notifyPeople();
+      }
+    };
     const follow = () => {
       if (intake !== undefined) return;
       asked = choosing;
@@ -1763,6 +1769,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           const same = next.stance === chosen.stance && next.polite === chosen.polite;
           if (same && next.answersToName === chosen.answersToName && !withoutName) {
             chosen = next;
+            syncLiftRefused();
             return;
           }
           const covers = presence !== undefined && next.stance === chosen.stance;
@@ -1781,6 +1788,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             ...(withoutName ? { withoutName } : {}),
             ...(next.polite === true && !covers ? { polite: true } : {}),
           });
+          syncLiftRefused();
         })
         .catch((error: unknown) => warn(error, 'how it should be in this meeting could not be read again'))
         .finally(() => {

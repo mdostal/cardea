@@ -51,6 +51,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
       const at = now();
       const key = plain(line.text);
       if (key !== '' && modelHeard.some((one) => at - one.at <= SENT_WINDOW_MS && one.text === key)) return true;
+      if (held()) return false;
       const speaker = line.speaker?.trim() ?? '';
       const sent = Math.max(
         sentBySpeaker.get(speaker) ?? Number.NEGATIVE_INFINITY,
@@ -119,6 +120,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
         push(samples, frame) {
           if (!frame) return;
           if (listensNow() || held() || !mayInterrupt()) {
+            if (active === track) active = undefined;
             if (frame.voiced) {
               const at = now();
               lastBlockedAt = at;
@@ -127,20 +129,20 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
             return;
           }
           if (frame.voiced) {
+            const at = now();
             track.name = frame.name;
-            track.last = now();
-            if (active !== track && (!active || now() - active.last >= 150)) {
+            track.last = at;
+            if (active !== track && (!active || at - active.last >= 150)) {
               active = track;
               conversation.noteSpeaker?.(track.name ?? UNNAMED_SPEAKER);
               convert = downsample();
             }
+            if (active === track) {
+              lastSentAt = at;
+              sentBySpeaker.set(track.name?.trim() ?? '', at);
+            }
           }
-          if (active === track) {
-            const at = now();
-            lastSentAt = at;
-            sentBySpeaker.set(track.name?.trim() ?? '', at);
-            send(convert(samples));
-          }
+          if (active === track) send(convert(samples));
         },
         close() {
           if (active === track) active = undefined;

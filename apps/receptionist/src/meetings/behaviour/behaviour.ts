@@ -90,7 +90,15 @@ import {
   withoutCalling,
 } from './lines.js';
 import { callsSomebodyElse, nameSetRight } from './not-mine.js';
-import { captionOf, commandIn, liveOrderIn, orderLeadIn, QUIET_AFTER_MS, type SaidCommand } from './quiet-phrase.js';
+import {
+  captionOf,
+  commandIn,
+  leadCaptionOf,
+  liveOrderIn,
+  orderLeadIn,
+  QUIET_AFTER_MS,
+  type SaidCommand,
+} from './quiet-phrase.js';
 import { createRemarkWatch, REMARK_NOTICE, REMARKS_MAX, remarkOf } from './remark.js';
 import { createStanceKeeper, type Stance, type StanceSetting } from './stance.js';
 import { holds, plain } from './text.js';
@@ -508,8 +516,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const quiet = (): Quiet | undefined => {
     if (hush?.kind === 'now' && clock.now() >= hush.until) {
       hush = undefined;
-      quietSince = undefined;
-      quietFromRestart = false;
+      if (beforeNotes === undefined && !(chosen.polite === true && toldQuiet)) {
+        quietSince = undefined;
+        quietFromRestart = false;
+      }
       wentQuiet = true;
     }
     return hush;
@@ -530,13 +540,14 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** The operator's tile when it was made quiet: a guest who takes that name afterwards does not lift it. */
   let quietSince: number | undefined;
   /** An unfinished named lead-in ("Desk,", "Ember, can you please") waiting briefly for the rest of the order. */
-  let pendingLead: { at: number; speaker?: string; text: string; key: string } | undefined;
+  let pendingLead: { at: number; speaker?: string; raw: string; text: string; key: string } | undefined;
   /** Live caption rows tracked for early complete named quieting orders, and orders already acted on from them. */
   let liveRows: { speaker?: string; words: string[]; actedWords: number }[] = [];
   const liveOrders: {
     at: number;
     speaker: string;
     order: string;
+    said: SaidCommand;
     undone(): boolean;
     reply: Promise<string | undefined> | string | undefined;
     taken: boolean;
@@ -566,12 +577,17 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return words.name;
   };
   /** Who said this: at once where that is known, otherwise as soon as the page says it, for `NAME_WAIT_MS` at most. */
-  const nameOf = (text: string, label: string | undefined): string | undefined | Promise<string | undefined> => {
-    const known = nameOnTile(label) ?? nameNear(text);
+  const nameOf = (
+    text: string,
+    label: string | undefined,
+    fallback?: string,
+  ): string | undefined | Promise<string | undefined> => {
+    const find = () => nameOnTile(label) ?? nameNear(text) ?? (fallback === undefined ? undefined : nameNear(fallback));
+    const known = find();
     if (known !== undefined || !showsNames || clock.setTimeout === undefined) return known;
     return new Promise((resolve) => {
       const look = (last: boolean) => {
-        const name = nameNear(text);
+        const name = find();
         if (name === undefined && !last) return;
         waiting.delete(again);
         resolve(name);
@@ -642,7 +658,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     const isCommand = commands.has(commandKey(text, label));
     // Asked again when it is said: the name may have come after the words.
     const fixed = (): boolean => isCommand || fixedAnswer(text, label) || operatorAsks(text, label);
-    const asked = isNamed(text) || asksIfPerson(nameRight(text), names.receptionistName) || detectStopRequest(text);
+    const asked = isNamed(text) || truth(text, label) !== undefined || detectStopRequest(text);
     return () => !listens() || (!silent() && (quieted() || isCommand ? fixed() : from === hushes || asked));
   };
   /** The right of the last answer given, or of the line into the quiet; and when its turn was over. */
@@ -895,7 +911,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   };
 
   const sameSpeaker = (a: string | undefined, b: string | undefined): boolean =>
-    a === undefined || b === undefined ? a === b : bareName(a) === bareName(b);
+    a !== undefined && b !== undefined && bareName(a) === bareName(b);
 
   /** `arrives`: these words were just heard; otherwise they are the turn that is answered now. */
   const takeCommand = (heard: string, label: string | undefined, arrives: boolean): boolean => {
@@ -906,30 +922,63 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     // The same words by another path, not answered yet.
     if (known !== undefined && (!arrives || (clock.now() < known.at + SAME_ORDER_MS && !known.undone()))) return true;
     if (arrives) hearWords(text);
-    // Already acted on while the caption was still growing: transfer its reply once without double-firing.
-    const speakerBare = bareName(nameOnTile(label) ?? '');
-    const liveMatch =
-      speakerBare === ''
-        ? undefined
-        : liveOrders.find(
-            (one) =>
-              clock.now() < one.at + LIVE_ORDER_MS &&
-              !one.undone() &&
-              one.speaker === speakerBare &&
-              holds(plain(nameRight(text)), one.order),
-          );
-    if (liveMatch !== undefined) {
-      if (!liveMatch.taken) {
-        liveMatch.taken = true;
-        commands.set(key, { at: clock.now(), undone: liveMatch.undone, reply: liveMatch.reply });
-      }
-      return true;
-    }
     const ctx = {
       receptionistName: names.receptionistName,
       justSpoke: clock.now() <= spokeUntil + QUIET_AFTER_MS,
       people: peopleThere(),
     };
+    // Already acted on while the caption was still growing: transfer its reply once without double-firing.
+    const resolved = nameOnTile(label) ?? nameNear(text);
+    const speakerBare = bareName(resolved ?? '');
+    const liveMatch = liveOrders.find((one) => {
+      if (clock.now() >= one.at + LIVE_ORDER_MS || one.undone()) return false;
+      if (!holds(plain(nameRight(text)), one.order)) return false;
+      if (speakerBare !== '') return one.speaker === speakerBare;
+      if (label !== undefined) return false;
+      const fromWatch = captionOf(written.since(one.at), text, names.receptionistName);
+      return fromWatch !== undefined && bareName(fromWatch) === one.speaker;
+    });
+    if (liveMatch !== undefined) {
+      const finalSaid: (SaidCommand & { stopsHosting?: true }) | undefined =
+        covering && asksToStopHosting(nameRight(text))
+          ? { command: 'only_notes', named: true, stopsHosting: true }
+          : commandIn(nameRight(text), ctx);
+      const sameOrder =
+        finalSaid === undefined ||
+        (finalSaid.command === liveMatch.said.command && finalSaid.forMs === liveMatch.said.forMs);
+      if (sameOrder) {
+        if (!liveMatch.taken) {
+          liveMatch.taken = true;
+          commands.set(key, { at: clock.now(), undone: liveMatch.undone, reply: liveMatch.reply });
+        }
+        return true;
+      }
+      // Finalized caption refined the command or duration: update quiet state without double-speaking.
+      const wasTaken = liveMatch.taken;
+      liveMatch.taken = true;
+      liveMatch.said = finalSaid;
+      const liveSpeaker = resolved ?? captionOf(written.since(liveMatch.at), text, names.receptionistName);
+      const role = roleOf(liveSpeaker);
+      const does = decideCommand(role, finalSaid.command, quiet()?.by);
+      if (does === 'quiet_now' && isOperator(role) && quiet()?.by !== 'page') {
+        const until = liveMatch.at + (finalSaid.forMs ?? QUIET_NOW_MS);
+        hush = { kind: 'now', until, by: 'voice' };
+        deps.told?.({ command: does, role });
+        commands.set(key, { at: clock.now(), undone: liveMatch.undone, reply: wasTaken ? undefined : liveMatch.reply });
+        return true;
+      }
+      if (does === 'quiet_rest' || does === 'only_notes') {
+        const reply = carryOut(finalSaid, role, { listened: listens() }, liveSpeaker !== undefined);
+        commands.set(key, {
+          at: clock.now(),
+          undone: liveMatch.undone,
+          reply: wasTaken ? undefined : (reply ?? liveMatch.reply),
+        });
+        return true;
+      }
+      if (!wasTaken) commands.set(key, { at: clock.now(), undone: liveMatch.undone, reply: liveMatch.reply });
+      return true;
+    }
     let fromLead: typeof pendingLead;
     let said: (SaidCommand & { stopsHosting?: true }) | undefined =
       covering && asksToStopHosting(nameRight(text))
@@ -939,19 +988,30 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       (said === undefined || !said.named) &&
       pendingLead !== undefined &&
       pendingLead.key !== key &&
-      clock.now() <= pendingLead.at + LEAD_IN_MS &&
-      sameSpeaker(pendingLead.speaker, nameOnTile(label))
+      clock.now() <= pendingLead.at + LEAD_IN_MS
     ) {
-      const combined = commandIn(nameRight(`${pendingLead.text} ${text}`), ctx);
-      if (combined !== undefined) {
-        said = combined;
-        fromLead = pendingLead;
+      const leadSpeaker =
+        pendingLead.speaker ?? leadCaptionOf(written.since(pendingLead.at), pendingLead.raw, names.receptionistName);
+      if (leadSpeaker !== undefined) pendingLead.speaker = leadSpeaker;
+      const combinedRaw = `${pendingLead.text} ${text}`;
+      const currentSpeaker = resolved ?? captionOf(written.since(pendingLead.at), combinedRaw, names.receptionistName);
+      if (sameSpeaker(leadSpeaker, currentSpeaker)) {
+        const combined = commandIn(nameRight(combinedRaw), ctx);
+        if (combined !== undefined) {
+          said = combined;
+          fromLead = pendingLead;
+        }
       }
     }
     if (said === undefined) {
       if (pendingLead?.key !== key) {
         const lead = orderLeadIn(nameRight(text), { receptionistName: names.receptionistName, people: peopleThere() });
-        pendingLead = lead === undefined ? undefined : { at: clock.now(), speaker: nameOnTile(label), text: lead, key };
+        const leadSpeaker =
+          lead === undefined
+            ? undefined
+            : (nameOnTile(label) ?? leadCaptionOf(written.since(clock.now()), text, names.receptionistName));
+        pendingLead =
+          lead === undefined ? undefined : { at: clock.now(), speaker: leadSpeaker, raw: text, text: lead, key };
       }
       return false;
     }
@@ -963,7 +1023,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       return false;
     }
     pendingLead = undefined;
-    const name = nameOf(text, label);
+    const name = nameOf(text, label, fromLead === undefined ? undefined : `${fromLead.text} ${text}`);
     const lifts = said.command === 'speak_again';
     const [quieter, freer] = [quieterOrders, freerOrders];
     // The opposite was said since: the same words now are a new order.
@@ -1841,21 +1901,37 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           people: peopleThere(),
         });
         if (found === undefined) continue;
-        state.actedWords += found.endWordCount;
-        // Skip if STT already heard this exact order recently.
+        // Skip if STT already heard this exact order recently (check against the order itself, not earlier row text).
+        const orderRow = { speaker: row.speaker, text: found.order };
+        const orderPlain = plain(nameRight(found.order));
+        const rowBare = bareName(row.speaker);
         const alreadySpoken = [...spoken.entries()].some(
           ([heardText, info]) =>
-            clock.now() - info.at < SAME_ORDER_MS && captionOf([row], heardText, names.receptionistName) !== undefined,
+            clock.now() - info.at < SAME_ORDER_MS &&
+            (info.name === undefined || bareName(info.name) === rowBare) &&
+            (captionOf([orderRow], heardText, names.receptionistName) !== undefined ||
+              (holds(plain(nameRight(heardText)), orderPlain) &&
+                captionOf([row], heardText, names.receptionistName) !== undefined)),
         );
-        if (alreadySpoken) continue;
+        if (alreadySpoken) {
+          state.actedWords += found.endWordCount;
+          continue;
+        }
         const key = commandKey(found.order, row.speaker);
         if (takeCommand(found.order, row.speaker, true)) {
+          state.actedWords += found.endWordCount;
           const entry = commands.get(key);
-          if (entry !== undefined) {
+          const foundSaid = commandIn(nameRight(found.order), {
+            receptionistName: names.receptionistName,
+            justSpoke: false,
+            people: peopleThere(),
+          });
+          if (entry !== undefined && foundSaid !== undefined) {
             liveOrders.push({
               at: clock.now(),
-              speaker: bareName(row.speaker),
-              order: plain(nameRight(found.order)),
+              speaker: rowBare,
+              order: orderPlain,
+              said: foundSaid,
               undone: entry.undone,
               reply: entry.reply,
               taken: false,

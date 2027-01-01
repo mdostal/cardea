@@ -598,6 +598,48 @@ describe('the words come first, by the captions alone, as the browser brings the
     expect(heardLines(room)).toEqual(['The gate will be green.']);
     await room.session.end({ by: 'operator_ended' });
   });
+
+  it('unvoiced silence frames after a 3rd person leaves do not mark a blocked line as model-heard', async () => {
+    const room = await meeting();
+    room.behaviour.people(1);
+    room.media.holdSpeech = false;
+    const track = room.stream(vi.fn(), vi.fn());
+    // 1:1 audio flows first so `active === track` is established.
+    track.push(frame, { name: 'B', voiced: true });
+    await room.rig.advance(100);
+    expect(room.rig.fake.latest().audioFrames()).toBeGreaterThan(0);
+    // 3rd person joins: B speaks and audio is blocked.
+    room.behaviour.people(2);
+    track.push(frame, { name: 'B', voiced: true });
+    await room.rig.advance(100);
+    // 3rd person leaves and unvoiced silence frames arrive before B's caption lands.
+    room.behaviour.people(1);
+    track.push(frame, { name: 'B', voiced: false });
+    await room.rig.advance(100);
+    room.caption({ text: 'Blocked while three were here.', speaker: 'B' });
+    await settle();
+    await room.rig.advance(100);
+    expect(heardLines(room)).toEqual(['Blocked while three were here.']);
+    expect(room.behaviour.talk()).toEqual([{ who: 'they', name: 'B', text: 'Blocked while three were here.' }]);
+    await room.session.end({ by: 'operator_ended' });
+  });
+
+  it('captions during takeover right after 1:1 audio are still logged', async () => {
+    let held = false;
+    const room = await meeting(false, undefined, { held: () => held });
+    room.behaviour.people(1);
+    room.media.holdSpeech = false;
+    const track = room.stream(vi.fn(), vi.fn());
+    track.push(frame, { name: 'B', voiced: true });
+    await room.rig.advance(100);
+    held = true;
+    room.caption({ text: 'Said during takeover after one-on-one.', speaker: 'B' });
+    await settle();
+    await room.rig.advance(100);
+    expect(heardLines(room)).toEqual(['Said during takeover after one-on-one.']);
+    expect(room.behaviour.talk()).toEqual([{ who: 'they', name: 'B', text: 'Said during takeover after one-on-one.' }]);
+    await room.session.end({ by: 'operator_ended' });
+  });
 });
 
 it('a second loss of the link long after the first is mended like the first (PANT-4301)', async () => {

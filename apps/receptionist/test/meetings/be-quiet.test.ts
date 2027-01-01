@@ -575,6 +575,49 @@ describe('the operator lifts it', () => {
     await expect.poll(() => quiet(home)).toBe(null);
   });
 
+  it('clears the lift-refused notice when timed quiet expires', async () => {
+    const timed = await inMeeting('meeting');
+    const timedId = await timed.meetingId();
+    const timedSigns: (Record<string, unknown> | undefined)[] = [];
+    timed.started
+      .at(-1)
+      ?.events.bus.subscribePeople({ scopeId: SLUG }, (event) => timedSigns.push(event.data.operator));
+    await timed.service.call('meetings.stance', { slug: SLUG, id: timedId, quiet: 'now' });
+    await timed.pass(5_000);
+    expect(await timed.say(`${NAME}, you can speak again.`, OPERATOR)).toEqual([]);
+    await expect.poll(() => timedSigns.at(-1)?.liftRefused).toBe(true);
+    await timed.pass(4 * MINUTE);
+    await expect.poll(() => timedSigns.at(-1)?.liftRefused).toBeUndefined();
+  });
+
+  it('clears the lift-refused notice when voice only_notes is lifted via stance change', async () => {
+    const notes = await atDoor('meeting');
+    let setRoster: (names: readonly string[], complete: boolean) => void = () => {};
+    notes.link.textExtras = () => ({
+      onRoster: (cb) => {
+        setRoster = cb;
+        cb([OPERATOR, GUEST], true);
+      },
+    });
+    await notes.arrive();
+    const notesId = await notes.meetingId();
+    const notesSigns: (Record<string, unknown> | undefined)[] = [];
+    notes.started
+      .at(-1)
+      ?.events.bus.subscribePeople({ scopeId: SLUG }, (event) => notesSigns.push(event.data.operator));
+    await notes.say(`${NAME}, only take notes, please.`, OPERATOR);
+    await expect.poll(async () => (await status(notes, notesId)).stance).toBe('notes');
+    expect(await quiet(notes)).toBe(null);
+    // Operator leaves and rejoins: stay() changes, so voice lift is refused even though quiet is undefined.
+    setRoster([GUEST], true);
+    setRoster([OPERATOR, GUEST], true);
+    expect(await notes.say(`${NAME}, you can speak again.`, OPERATOR)).toEqual([]);
+    await expect.poll(() => notesSigns.at(-1)?.liftRefused).toBe(true);
+    await notes.must(['meetings', 'stance', 'set', SLUG, '--id', notesId, '--stance', 'meeting'], person);
+    await notes.pass(5_000);
+    await expect.poll(() => notesSigns.at(-1)?.liftRefused).toBeUndefined();
+  });
+
   it('after "only take notes" in the room, "you can speak again" brings back how it was', async () => {
     const home = await inMeeting('meeting');
     await home.say(`${NAME}, only take notes, please.`, OPERATOR);

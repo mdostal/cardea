@@ -9,7 +9,12 @@ import {
   type MeetingBehaviourDeps,
   type ToldInRoom,
 } from '../../src/meetings/behaviour/behaviour.js';
-import { createOperatorVoice, NAME_WAIT_MS, OPERATOR_GONE_MS } from '../../src/meetings/behaviour/commands.js';
+import {
+  createOperatorVoice,
+  NAME_WAIT_MS,
+  OPERATOR_GONE_MS,
+  QUIET_NOW_MS,
+} from '../../src/meetings/behaviour/commands.js';
 import {
   MEETING_QUIET_LINE,
   meetingNotPersonLine,
@@ -477,5 +482,120 @@ describe('review s48b behaviour fixes', () => {
         expect(await r.say(question, GUEST)).toEqual([expected]);
       }
     }
+  });
+
+  it('does not truncate live orders with durations and refines duration if finalized differs', async () => {
+    // Single-clause duration orders are not prematurely truncated in live captions.
+    const restCase = await room();
+    restCase.captions({ speaker: OPERATOR, text: 'Robin, stop talking for the rest of the call' });
+    expect(restCase.behaviour.quiet()).toBeUndefined();
+    expect(await restCase.say('Robin, stop talking for the rest of the call.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(restCase.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+
+    const tenMin = await room();
+    tenMin.captions({ speaker: OPERATOR, text: 'Robin, be quiet for the next ten minutes' });
+    expect(tenMin.behaviour.quiet()).toBeUndefined();
+    expect(await tenMin.say('Robin, be quiet for the next ten minutes.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(tenMin.behaviour.quiet()).toEqual({ kind: 'now', until: 1_000_000 + 10 * MINUTE, by: 'voice' });
+
+    const twoMin = await room();
+    twoMin.captions({ speaker: OPERATOR, text: 'Robin, be quiet, for two' });
+    expect(twoMin.behaviour.quiet()).toBeUndefined();
+    expect(await twoMin.say('Robin, be quiet, for two minutes.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(twoMin.behaviour.quiet()).toEqual({ kind: 'now', until: 1_000_000 + QUIET_NOW_MS, by: 'voice' });
+
+    // If a live caption fired early and the finalized utterance refines the duration, update cleanly without double-speaking.
+    const refined = await room();
+    refined.captions({ speaker: OPERATOR, text: 'Robin, be quiet. Riley, word0' });
+    expect(refined.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(await refined.say('Robin, be quiet, for ten minutes. Riley, word0.', OPERATOR)).toEqual([
+      MEETING_QUIET_LINE,
+    ]);
+    expect(refined.behaviour.quiet()).toEqual({ kind: 'now', until: 1_000_000 + 10 * MINUTE, by: 'voice' });
+  });
+
+  it('combines punctuated lead-ins cleanly', async () => {
+    for (const [lead, follow, kind] of [
+      ['Robin, be.', 'quiet.', 'rest'],
+      ['Robin, can you.', 'be quiet.', 'rest'],
+      ["Robin, don't.", 'talk.', 'now'],
+      ['Robin, be,', 'quiet.', 'rest'],
+      ['Robin.', 'be quiet.', 'rest'],
+    ] as const) {
+      const r = await room({ polite: true, operatorExpected: () => true });
+      expect(r.hear(lead, OPERATOR)).toBe(false);
+      expect(r.hear(follow, OPERATOR)).toBe(true);
+      expect(r.behaviour.quiet()?.kind).toBe(kind);
+      expect(await r.say(lead, OPERATOR)).toEqual([]);
+      expect(await r.say(follow, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    }
+  });
+
+  it('blocks guest spoofing of pendingLead on unlabelled STT while still combining same-speaker captions', async () => {
+    // Guest says "Robin." on unlabelled STT, then Operator says "you can speak now" to a guest: must not combine.
+    const spoofed = await room();
+    await spoofed.say(REST, OPERATOR);
+    expect(spoofed.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    spoofed.captions({ speaker: GUEST, text: 'Robin.' });
+    expect(spoofed.hear('Robin.')).toBe(false);
+    spoofed.captions({ speaker: GUEST, text: 'Robin.' }, { speaker: OPERATOR, text: 'you can speak now' });
+    expect(spoofed.hear('you can speak now')).toBe(false);
+    expect(spoofed.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+
+    // Without any resolved speaker, two undefined speakers never combine.
+    const unresolved = await room();
+    expect(unresolved.hear('Robin.')).toBe(false);
+    expect(unresolved.hear('be quiet.')).toBe(false);
+    expect(unresolved.behaviour.quiet()).toBeUndefined();
+
+    // Same operator resolved from captions combines cleanly on unlabelled STT.
+    const legit = await room({ polite: true, operatorExpected: () => true });
+    legit.captions({ speaker: OPERATOR, text: 'Robin.' });
+    expect(legit.hear('Robin.')).toBe(false);
+    legit.captions({ speaker: OPERATOR, text: 'Robin. Be quiet.' });
+    expect(legit.hear('be quiet.')).toBe(true);
+    expect(legit.behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(await legit.say('be quiet.')).toEqual([MEETING_QUIET_LINE]);
+  });
+
+  it('deduplicates finalized unlabelled STT utterances after a live-caption order', async () => {
+    const { behaviour, told, captions, say, pass } = await room({ polite: true, operatorExpected: () => true });
+    captions({ speaker: OPERATOR, text: 'Robin, be quiet. Riley, word0' });
+    expect(behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+    expect(told).toHaveLength(1);
+    pass(16_000);
+    captions({ speaker: OPERATOR, text: 'Robin, be quiet. Riley, word0 word1 word2 done.' });
+    expect(await say('Robin, be quiet. Riley, word0 word1 word2 done.')).toEqual([MEETING_QUIET_LINE]);
+    expect(told).toHaveLength(1);
+  });
+
+  it('does not suppress a live quiet order when an earlier question on the same row was already spoken', async () => {
+    const { behaviour, captions, say } = await room();
+    await say('Robin, what is the status?', OPERATOR);
+    captions({ speaker: OPERATOR, text: 'Robin, what is the status?' });
+    captions({ speaker: OPERATOR, text: 'Robin, what is the status? Robin, be quiet. Riley, check the numbers.' });
+    expect(behaviour.quiet()).toEqual({ kind: 'rest', by: 'voice' });
+  });
+
+  it('keeps quietSince when quiet_now expires while voice only_notes is still active', async () => {
+    const refused: number[] = [];
+    const { behaviour, say, pass } = await room({ onLiftRefused: () => void refused.push(1) });
+    expect(await say('Robin, just take notes.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(behaviour.stance()).toBe('notes');
+    expect(await say('Robin, stop talking.', OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(behaviour.quiet()?.kind).toBe('now');
+    pass(4 * MINUTE);
+    expect(behaviour.quiet()).toBeUndefined();
+    expect(behaviour.stance()).toBe('notes');
+    expect(await say(SPEAK, OPERATOR)).toEqual([MEETING_QUIET_LINE]);
+    expect(behaviour.stance()).toBe('meeting');
+    expect(refused).toHaveLength(0);
+  });
+
+  it('lets an unnamed recording truth answer finish when stance switches to notes mid-reply', async () => {
+    const { behaviour } = await room();
+    const right = behaviour.answerRight('Are you recording this?', GUEST);
+    behaviour.choose({ stance: 'notes', answersToName: true });
+    expect(right()).toBe(true);
   });
 });

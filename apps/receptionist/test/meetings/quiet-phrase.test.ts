@@ -418,17 +418,29 @@ describe('review s48b phrase, lead-in, live-order, watch and mishearing fixes', 
       'Ember, can you be silent as well?',
       'Ember, would you be quiet if I asked you?',
       'Ember, you can go mute, right?',
+      'You can go mute, Ember, right?',
+      'You can go mute, right, Ember?',
       'Ember, you should be quiet when guests talk, is that how it works?',
+      'Ember, you should be quite okay.',
+      'Ember, you can be quite ok.',
     ]) {
       expect(commandIn(text, { receptionistName: 'Ember', justSpoke: false })).toBeUndefined();
     }
+    expect(commandIn('You can go mute, Ember.', { receptionistName: 'Ember', justSpoke: false })).toEqual({
+      command: 'quiet_rest',
+      named: true,
+    });
   });
 
   it('detects unfinished named lead-ins and complete live-caption orders', () => {
-    expect(orderLeadIn('Desk,', { receptionistName: 'Desk' })).toBe('Desk,');
-    expect(orderLeadIn('So that is it. Ember,', { receptionistName: 'Ember' })).toBe('Ember,');
+    expect(orderLeadIn('Desk,', { receptionistName: 'Desk' })).toBe('Desk');
+    expect(orderLeadIn('So that is it. Ember,', { receptionistName: 'Ember' })).toBe('Ember');
     expect(orderLeadIn('Ember, can you please', { receptionistName: 'Ember' })).toBe('Ember, can you please');
     expect(orderLeadIn('Ember, be', { receptionistName: 'Ember' })).toBe('Ember, be');
+    expect(orderLeadIn('Ember, be.', { receptionistName: 'Ember' })).toBe('Ember, be');
+    expect(orderLeadIn('Ember, can you.', { receptionistName: 'Ember' })).toBe('Ember, can you');
+    expect(orderLeadIn("Ember, don't.", { receptionistName: 'Ember' })).toBe("Ember, don't");
+    expect(orderLeadIn('Ember, be,', { receptionistName: 'Ember' })).toBe('Ember, be');
     expect(orderLeadIn('Ember, what colour is the gate?', { receptionistName: 'Ember' })).toBeUndefined();
 
     expect(liveOrderIn('Ember, be quiet. Riley, word0', { receptionistName: 'Ember' })).toEqual({
@@ -436,6 +448,22 @@ describe('review s48b phrase, lead-in, live-order, watch and mishearing fixes', 
       endWordCount: 3,
     });
     expect(liveOrderIn('Ember, be quiet.', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(liveOrderIn('Ember, stop talking for the rest of the call', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(liveOrderIn('Ember, be quiet for the next ten minutes', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(liveOrderIn('Ember, be quiet for just a few minutes', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(liveOrderIn('Ember, be quiet, for two', { receptionistName: 'Ember' })).toBeUndefined();
+    expect(
+      liveOrderIn('Ember, be quiet, for two minutes, Riley, we need to discuss the budget', {
+        receptionistName: 'Ember',
+      }),
+    ).toEqual({
+      order: 'Ember, be quiet, for two minutes,',
+      endWordCount: 6,
+    });
+    expect(liveOrderIn('Ember be quiet Riley we need to talk about the gate', { receptionistName: 'Ember' })).toEqual({
+      order: 'ember be quiet',
+      endWordCount: 3,
+    });
     expect(
       liveOrderIn('Ember, you can speak again. The gate is green.', { receptionistName: 'Ember' }),
     ).toBeUndefined();

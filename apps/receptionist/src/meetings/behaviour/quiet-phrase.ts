@@ -32,11 +32,14 @@ const NOTES = '(?:(?:just|only) (?:listen|take notes)(?: and (?:listen|take note
 const MEETING = '(?:the|this|our) (?:meeting|call|conversation|session)';
 const TIME = `for (?:just )?(?:${COUNT}|the next(?: \\w+)?|half an) (?:more )?(?:moment|minute|second|sec|bit|while|hour)s?`;
 const DURATION = `(?:for now|${TIME}|for (?:the )?(?:rest|remainder) of (?:${MEETING}|the day|the time|it)|(?:for|during|in) ${MEETING}|from (?:now|here) on|any ?more|any longer|at all|today)`;
-const TAIL = `(?:(?:please|right now|now|${DURATION}|will you|would you|thanks|thank you|ok|okay|for (?:us|me)|and (?:just |only )?(?:listen|take notes|keep taking notes)|(?:until|till|while|unless|because) .+)(?: |$))*`;
+const TAIL_COMMON = `please|right now|now|${DURATION}|will you|would you|thanks|thank you|for (?:us|me)|and (?:just |only )?(?:listen|take notes|keep taking notes)|(?:until|till|while|unless|because) .+`;
+const TAIL = `(?:(?:${TAIL_COMMON}|ok|okay)(?: |$))*`;
+/** "Be quite okay" is an adjective phrase, not "be quiet, okay". */
+const QUITE_TAIL = `(?:(?:${TAIL_COMMON})(?: |$))*`;
 const LOOSE = new RegExp(
   `^${BEFORE}${TOLD}${SOFT}${HUSH}(?! (?:about|on that|as|when|if|in a |in meetings|during a |too\\b))(?: .*)?$`,
 );
-const STRICT = new RegExp(`^${BEFORE}${TOLD}${SOFT}(?:${HUSH}|${QUITE}|${STILL})(?: ${TAIL})?$`);
+const STRICT = new RegExp(`^${BEFORE}${TOLD}${SOFT}(?:(?:${HUSH}|${STILL})(?: ${TAIL})?|${QUITE}(?: ${QUITE_TAIL})?)$`);
 const WITH_NAME = new RegExp(`^${BEFORE}${TOLD}${SOFT}${CALLED}(?: ${TAIL})?$`);
 const ONLY_NOTES = new RegExp(`^${BEFORE}${TOLD}${NOTES}(?: ${TAIL})?$`);
 /** "Be quiet" and "shut up" ask for the rest of the meeting; "stop talking" for now, unless more is said. */
@@ -80,6 +83,12 @@ const REPORTS =
   /\b(?:says?|said|tells?|told|asks?|asked|shouts?|shouted|yelled|whispered|replied|answered|was like)(?: (?:to )?(?:me|us|him|her|them|it|everybody|everyone|\w+))?$/;
 const OWN_WORDS = /\b(?:i|we)(?: just| already)? (?:say|said|tell|told|ask|asked)(?: \w+)?$/;
 const ONLY_FILLER = new RegExp(`^${FILLER}(?: ${FILLER})*$`);
+/** Starts of a duration or continuation clause that may still be unfinished in a live caption ("for two", "for the"). */
+const DURATION_START =
+  /^(?:for|until|till|while|through|during|unless|because|from (?:now|here)|any ?more|any longer|at all|today|in (?:the|this|our)|the (?:rest|remainder)|and (?:just|only|listen|take))\b/;
+/** Words that continue a quieting phrase without punctuation ("stop" + "talking", "be quiet" + "now"). */
+const PHRASE_CONT =
+  /^(?:talking|speaking|interrupting|chiming|butting|commenting|responding|answering|it|quiet|silent|quite|up|down|yourself|on|mute|now|right|please|only|notes|listen|taking|alone|more|else|again)\b/;
 
 export interface QuietContext {
   receptionistName: string;
@@ -128,18 +137,19 @@ export function commandIn(
     const before = parts[at - 1];
     return before?.goesOn === true && REPORTS.test(before.words) && !OWN_WORDS.test(before.words);
   };
-  /** "Ember, you can go mute, right?": a question about capability, not an order. */
+  /** "Ember, you can go mute, right?" / "You can go mute, Ember, right?": a question about capability, not an order. */
   const tagQuestion = (at: number): boolean => {
     const part = parts[at];
-    const next = parts[at + 1];
-    return (
-      part !== undefined &&
-      next !== undefined &&
-      part.goesOn &&
-      next.question &&
-      DECLARATIVE_MODAL.test(part.words) &&
-      TAG_QUESTION.test(next.words)
-    );
+    if (part === undefined || !part.goesOn || !DECLARATIVE_MODAL.test(part.words)) return false;
+    let hasTag = false;
+    for (let j = at + 1; j < parts.length; j += 1) {
+      const next = parts[j];
+      if (next === undefined) break;
+      if (TAG_QUESTION.test(next.words)) hasTag = true;
+      else if (!calls(j) && !ONLY_FILLER.test(next.words)) return false;
+      if (!next.goesOn) return hasTag && next.question;
+    }
+    return false;
   };
   /** Nothing but its name, with or without a greeting: it is called. */
   const calls = (at: number): boolean => {
@@ -280,7 +290,13 @@ export function orderLeadIn(
   });
   if (!ok) return undefined;
   const start = tail[0]?.at ?? 0;
-  return text.slice(start, READ_MAX_CHARS).trim() || undefined;
+  return (
+    text
+      .slice(start, READ_MAX_CHARS)
+      .trim()
+      .replace(/[.,;:!?…]+$/, '')
+      .trim() || undefined
+  );
 }
 
 export interface LiveOrder {
@@ -303,32 +319,48 @@ export function liveOrderIn(
     raw: match[0],
     part: plain(match[1] ?? ''),
     goesOn: !/[.!?\n]/.test(match[2] ?? ''),
+    start: match.index ?? 0,
     end: (match.index ?? 0) + match[0].length,
   })).filter(({ part }) => part !== '');
-  const isLiveQuiet = (candidate: string): boolean => {
+  const liveQuiet = (candidate: string): SaidCommand | undefined => {
     const found = commandIn(candidate, { ...ctx, justSpoke: false });
-    return found !== undefined && found.named && found.command !== 'speak_again';
+    return found !== undefined && found.named && found.command !== 'speak_again' ? found : undefined;
   };
   for (let i = 0; i < rawParts.length - 1; i += 1) {
     const here = rawParts[i];
     const next = rawParts[i + 1];
     if (!here || !next) continue;
-    // Wait while the speaker may still be adding filler or a duration ("for the rest of the call").
-    if (ONLY_FILLER.test(next.part) || ONLY_DURATION.test(next.part)) continue;
+    // Wait while the speaker may still be adding filler or a duration ("for two", "for the rest of the call").
+    if (ONLY_FILLER.test(next.part) || ONLY_DURATION.test(next.part) || DURATION_START.test(next.part)) continue;
     const rest = rawParts.slice(i + 1);
     const restWords = rest.reduce((sum, one) => sum + one.part.split(' ').length, 0);
     // After a comma (no sentence stop), wait until at least two unrelated words follow and not a tag question.
     if (here.goesOn && (restWords < 2 || TAG_QUESTION.test(next.part))) continue;
     const prefix = sliced.slice(0, here.end).trim();
-    if (!isLiveQuiet(prefix)) continue;
-    return { order: prefix, endWordCount: plain(prefix).split(' ').filter(Boolean).length };
+    const matched = liveQuiet(prefix);
+    if (matched === undefined) continue;
+    // Trim earlier unrelated clauses from the front of the row so `order` holds only the command itself.
+    let order = prefix;
+    for (let s = 1; s <= i; s += 1) {
+      const from = rawParts[s];
+      if (!from) break;
+      const trimmed = sliced.slice(from.start, here.end).trim();
+      const kept = liveQuiet(trimmed);
+      if (kept !== undefined && kept.command === matched.command && kept.forMs === matched.forMs) order = trimmed;
+    }
+    return { order, endWordCount: plain(prefix).split(' ').filter(Boolean).length };
   }
   // Unpunctuated run-on caption ("Ember be quiet Riley we need to talk ..."): only when the whole text already reads as a named quiet order.
-  if (isLiveQuiet(sliced)) {
+  const whole = liveQuiet(sliced);
+  if (whole !== undefined) {
     const words = plain(sliced).split(' ').filter(Boolean);
     for (let k = 2; k <= words.length - 4; k += 1) {
+      const tail = words.slice(k).join(' ');
+      if (DURATION_START.test(tail) || PHRASE_CONT.test(tail)) continue;
       const prefix = words.slice(0, k).join(' ');
-      if (isLiveQuiet(prefix)) return { order: prefix, endWordCount: k };
+      const cut = liveQuiet(prefix);
+      if (cut !== undefined && cut.command === whole.command && cut.forMs === whole.forMs)
+        return { order: prefix, endWordCount: k };
     }
   }
   return undefined;
@@ -431,6 +463,30 @@ export function captionOf(
     // The assistant's own words stand under "You".
     if (!speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
     if (has(caption)) found.add(speaker);
+  }
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+/**
+ * Whose caption contains an unfinished lead-in ("Ember.", "Desk,", "Ember, can you please"), when exactly one
+ * person's does. Falls back to matching the assistant's name when the lead-in has no other words.
+ */
+export function leadCaptionOf(
+  rows: readonly { speaker?: string; text: string }[],
+  text: string,
+  receptionistName: string,
+): string | undefined {
+  const byWords = captionOf(rows, text, receptionistName);
+  if (byWords !== undefined) return byWords;
+  const own = new Set(ownNames(receptionistName).flatMap((name) => name.split(' ')));
+  const isName = (word: string) => own.has(word) || nearlyNamed(word, plain(receptionistName).split(' ')[0] ?? '');
+  const parts = plain(text).split(' ').filter(Boolean);
+  if (parts.length === 0 || !parts.some(isName)) return undefined;
+  if (parts.some((word) => !isName(word) && !ONLY_FILLER.test(word))) return undefined;
+  const found = new Set<string>();
+  for (const { speaker, text: caption } of rows) {
+    if (!speaker || /^you(?:\s*\(.*\))?$/i.test(speaker)) continue;
+    if (plain(caption).split(' ').filter(Boolean).some(isName)) found.add(speaker);
   }
   return found.size === 1 ? [...found][0] : undefined;
 }
