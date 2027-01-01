@@ -37,6 +37,16 @@ const answer = async (title: string, button: string) => {
 };
 
 describe('PANT-3758 on your calendars', () => {
+  it('sent to a meeting the operator will not be in, it is told so (PANT-4525)', async () => {
+    const server = withCalendars();
+    await renderMeetings(server);
+    await userEvent.click(await within(row(ROW)).findByRole('checkbox', { name: 'I will be there myself' }));
+    await userEvent.click(within(row(ROW)).getByRole('button', { name: 'Send Emily' }));
+    await answer('Send Emily to this meeting?', 'Send Emily');
+    await waitFor(() => expect(actions(server)).toHaveLength(1));
+    expect(actions(server)[0]).toMatchObject({ name: 'meetings.yours.send', input: { id: ROW, operator_there: 'no' } });
+  });
+
   it('lists them, sends the assistant to one with a press, and takes it back', async () => {
     const server = withCalendars();
     await renderMeetings(server);
@@ -59,7 +69,10 @@ describe('PANT-3758 on your calendars', () => {
     expect(within(row(ROW)).queryByRole('button', { name: 'Send Emily' })).toBeNull();
     expect(within(row(OTHER)).getByRole('button', { name: 'Send Emily' })).toBeTruthy();
     expect(actions(server)).toEqual([
-      { name: 'meetings.yours.send', input: { slug: SLUG, id: ROW, confirm: expect.stringContaining(SLUG) } },
+      {
+        name: 'meetings.yours.send',
+        input: { slug: SLUG, id: ROW, operator_there: 'yes', confirm: expect.stringContaining(SLUG) },
+      },
     ]);
     // The button went away with the press: the focus is on what took its place, not at the page's top.
     await waitFor(() => expect(document.activeElement).toBe(within(row(ROW)).getByRole('button', { name: 'Undo' })));

@@ -223,7 +223,7 @@ export function createNotesSync(deps: NotesSyncDeps): NotesSync {
             ({ key }) => kept !== undefined && key === keyOf(kept.eventUid, kept.originalStart),
           );
           const copy = named.find(({ calendar }) => calendar !== null) ?? named[0] ?? one.yes;
-          const { occurrence, invitation } = occurrenceOf(copy.event, rules);
+          const { occurrence, invitation } = occurrenceOf(copy.event, rules, copy.calendar !== null);
           const late = notesLimit(invitation, rules, { joins: 0, taken: [] }, now()) === 'too_late';
           if (late && (kept === undefined || kept.state === 'cancelled')) continue;
           if (await goesAnyway(copy, known)) {

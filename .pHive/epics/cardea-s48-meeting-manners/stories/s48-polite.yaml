@@ -1,8 +1,12 @@
 id: s48-polite
 epic: cardea-s48-meeting-manners
 title: "With the operator there it takes part politely"
-status: pending
+status: in_review
+waits_for: meeting-operator-there
 ticket: PANT-4528
+proof:
+- apps/receptionist/test/meetings/polite.test.ts
+- apps/receptionist/test/meetings/remark.test.ts
 complexity: high
 methodology: bdd
 depends_on: ["s48-not-mine"]

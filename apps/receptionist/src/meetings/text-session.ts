@@ -10,7 +10,7 @@
 // - Utterances become turns one at a time, in the order they were heard.
 // - An utterance heard while the receptionist speaks interrupts that speech.
 // - What the meeting's chat holds is dropped here: not a turn, not kept, not answered.
-// - A speaker label is the platform's text: it is never put into a turn, a log or an event. The
+// - A speaker label is the platform's text: it is never put into a turn, a log or an event here. The
 //   conversation is told it beside the turn, for the operator's transcript (`noteSpeaker`).
 // - Lines are spoken one after another. A line that must be heard whole is not interrupted.
 // - A forward ends the first conversation but not the meeting: the operator is asked to come, and while
@@ -66,6 +66,14 @@ export type MeetingDuplex = (input: {
   heard(): void;
   held(): boolean;
   failed(): void;
+  /**
+   * A line the captions brought: `answer` when the model gets the words and answers them; `stop` when somebody asked it
+   * to be quiet who may not, which only cuts its line; otherwise nothing is left to do for the model.
+   * `audioSent`: whether the speaker's sound actually reached the model for this line (false when it was blocked).
+   */
+  words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none';
+  /** What was said since the model was last given words, for it to know. */
+  missed(): readonly string[];
   /** It only listens now (PANT-4301): not a sound of the model is played. */
   onlyListens?(): boolean;
   /** Told at the moment it begins to only listen; what is returned takes the call back. */
@@ -83,14 +91,30 @@ export interface TextSessionDeps {
   /** The way in; the runner puts the gate around it that keeps a listener quiet (`voice-gate.ts`). */
   media: GatedTextMedia;
   mayInterrupt?(text?: string, speaker?: string): boolean;
+  /**
+   * Told of all that is heard, at once and also while the opening is said: true when it is a command to the
+   * receptionist, such as to be quiet (PANT-4524). That is a turn whenever it is said.
+   */
+  hearCommand?(text: string, speaker?: string): boolean;
   /** It only listens now (PANT-4301): the captions are what is written down, and no sound goes to a speech model. */
   onlyListens?(): boolean;
   /** See `MeetingDuplex`. */
   onListens?(cb: () => void): () => void;
-  /** The speech model was let go because it only listens; it does not come back in this conversation. */
+  /** The speech model was let go because it only listens. */
   onUnlinked?(): void;
+  /**
+   * It only listened, and that is over (PANT-4524): true once, and the speech model is linked again. Without it such
+   * a runtime has nothing that answers.
+   */
+  speaksAgain?(): boolean;
+  /** A model that answers by itself gets the words the meeting shows, and no sound (PANT-4527). */
+  wordsFirst?(): boolean;
+  /** What a model that gets words only has not had yet (PANT-4527). */
+  missed?(): readonly string[];
+  /** Before it is linked again: the model is given what was said meanwhile. */
+  onRelink?(): void;
   /** Whether the answer to these words may still be said when it is time to say it; asked before the turn. */
-  answerRight?(text: string): () => boolean;
+  answerRight?(text: string, speaker?: string): () => boolean;
   /** Back in a meeting it left for a moment, and everybody was told before what is kept: its first line is no announcement. */
   returns?: boolean;
   onAudio?(metric: MeetingAudioMetric): void;
@@ -118,8 +142,9 @@ export interface TextSession {
   /**
    * Says a line outside a turn. With `whole`, somebody who speaks meanwhile does not cut it off. Rejects with
    * `LineRefused` when it only listens by the time the line is due and `right` does not let it through.
+   * A function is asked for its words when it is their turn.
    */
-  say(line: string, opts?: { whole?: boolean; right?: LineRight }): Promise<void>;
+  say(line: string | (() => string), opts?: { whole?: boolean; right?: LineRight }): Promise<void>;
   /** True while a line is being said, or waits to be. */
   speaking(): boolean;
   /** Settles with the conversation's one outcome. */
@@ -203,21 +228,50 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   }
 
   media.onUtterance((utterance) => {
-    if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
+    if (stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
-    if (text.length === 0) return;
+    if (text.length === 0 || (deps.hearCommand?.(text, utterance.speaker) !== true && deaf)) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
     if (interruptible(text, utterance.speaker)) media.interrupt();
     if (current.realtime && !captioned && deps.onlyListens?.() !== true) return;
+    take(text, utterance);
+  });
+
+  function take(text: string, { speechEnd, speaker, saidAt }: MeetingUtterance): void {
     queue.push({
       text,
-      speechEnd: utterance.speechEnd,
-      ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }),
-      ...(utterance.saidAt === undefined ? {} : { saidAt: utterance.saidAt }),
+      speechEnd,
+      ...(speaker === undefined ? {} : { speaker }),
+      ...(saidAt === undefined ? {} : { saidAt }),
     });
     kick();
-  });
+  }
+
+  // Without words it says whether the model may hear the sound itself.
+  const mayAnswer = (text?: string, speaker?: string): boolean =>
+    deps.onlyListens?.() !== true &&
+    !(text === undefined && deps.wordsFirst?.() === true) &&
+    (deps.mayInterrupt?.(text, speaker) ?? true);
+
+  /**
+   * A caption while the model is linked (PANT-4527). Once: the model answers it, or it is a turn here, which is kept
+   * and gets a fixed answer at most.
+   */
+  function words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none' {
+    const text = line.text.trim();
+    if (text === '' || stopper.signal.aborted) return 'none';
+    const holding = deps.held?.() === true;
+    const hears = !holding && mayAnswer();
+    const command = deps.hearCommand?.(text, line.speaker) === true;
+    if (!holding && !command && !hears && mayAnswer(text, line.speaker)) return 'answer';
+    // The model hears the sound itself (and writes it down), unless no sound was sent for this line.
+    if (!command && (audioSent === true || (hears && audioSent !== false))) return 'none';
+    deps.onSpeech?.(current.sessionId, 'caller');
+    deps.heard?.();
+    take(text, line);
+    return command ? 'stop' : 'none';
+  }
   media.onState((signal) => {
     if (!isMeetingEnd(signal)) return;
     gone = true;
@@ -229,6 +283,32 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const announced = new Promise<void>((resolve) => {
     markAnnounced = resolve;
   });
+
+  /** The speech model hears the room and speaks in it, until it only listens. */
+  async function link(held: LiveConversation, failed: () => void): Promise<void> {
+    if (!deps.duplex || !media.pcm) return;
+    await deps.duplex({
+      pcm: media.pcm(),
+      media,
+      conversation: held,
+      contact,
+      signal: stopper.signal,
+      mayInterrupt: mayAnswer,
+      words,
+      missed: () => deps.missed?.() ?? [],
+      report: (metric) => deps.onAudio?.(metric),
+      heard: () => deps.heard?.(),
+      held: () => deps.held?.() ?? false,
+      onEvent: (event) => deps.onEvent?.(event),
+      failed,
+      onlyListens: () => deps.onlyListens?.() === true,
+      ...(deps.onListens === undefined ? {} : { onListens: deps.onListens }),
+      unlinked() {
+        captioned = true;
+        deps.onUnlinked?.();
+      },
+    });
+  }
 
   /** Says the opening line, then takes turns until the conversation is decided or the session stops. */
   async function converse(): Promise<void> {
@@ -253,32 +333,23 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     }
     if (!stopper.signal.aborted && held === conversation) {
       if (held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true) {
-        await deps.duplex({
-          pcm: media.pcm(),
-          media,
-          conversation: held,
-          contact,
-          signal: stopper.signal,
-          mayInterrupt: (text, speaker) =>
-            deps.onlyListens?.() !== true && (deps.mayInterrupt?.(text, speaker) ?? true),
-          report: (metric) => deps.onAudio?.(metric),
-          heard: () => deps.heard?.(),
-          held: () => deps.held?.() ?? false,
-          onEvent: (event) => deps.onEvent?.(event),
-          failed: () => stopper.abort(),
-          onlyListens: () => deps.onlyListens?.() === true,
-          ...(deps.onListens === undefined ? {} : { onListens: deps.onListens }),
-          unlinked() {
-            captioned = true;
-            deps.onUnlinked?.();
-          },
-        });
+        await link(held, () => stopper.abort());
       } else {
         captioned = true;
         media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
       }
     }
     const timer = timers.setInterval(() => {
+      if (captioned && held === conversation && deps.duplex && media.pcm && deps.speaksAgain?.() === true) {
+        deps.onRelink?.();
+        captioned = false;
+        const back = () => {
+          captioned = true;
+          deps.onUnlinked?.();
+        };
+        // Linked again it is worth less than the meeting: when that fails the captions go on.
+        void link(held, () => (held.outcome() === undefined ? back() : stopper.abort())).catch(back);
+      }
       held.tick();
       if (held.outcome() !== undefined) kick();
     }, deps.tickMs ?? TEXT_SESSION_TICK_MS);
@@ -311,7 +382,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       };
       if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker, heard.saidAt);
       let speechEnd = heard.speechEnd;
-      const right = deps.answerRight?.(heard.text);
+      const right = deps.answerRight?.(heard.text, heard.speaker);
       for await (const event of current.handler(turn, stop)) {
         if (event.type === 'reply') {
           await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''), {

@@ -1113,10 +1113,18 @@ export interface MeetingStanceChange {
   owner: import('../meetings/stance-choice.js').StanceOwner;
   stance?: import('../meetings/behaviour/stance.js').StanceSetting | 'unset';
   answersToName?: 'on' | 'off' | 'unset';
+  /** Quiet in the running meeting, for the rest of it or for a few minutes; `off`: it may speak again (PANT-4524). */
+  quiet?: 'rest' | 'now' | 'off';
 }
 
 /** How it is in a meeting, and who chose it; `id` is the meeting asked for. */
-export type MeetingStanceView = import('../meetings/stance-choice.js').EffectiveStance & { id?: string };
+export type MeetingStanceView = import('../meetings/stance-choice.js').EffectiveStance & {
+  id?: string;
+  /** It was told to be quiet in the running meeting, and that is not over (PANT-4524). */
+  quiet?: import('../meetings/behaviour/behaviour.js').Quiet;
+  /** A voice in the room lifted it last, until it is told to be quiet again. */
+  lifted?: import('../meetings/live-transcript.js').QuietLifted;
+};
 
 /** The choice that holds after `meetings.stance`, or why it was not made, in fixed text. */
 export type MeetingStanceResult = { ok: true; view: MeetingStanceView; changed: boolean } | Refused;
@@ -1213,6 +1221,8 @@ export interface HandJoin {
   notes?: boolean;
   /** It may take the last call the phone account holds (PANT-4256). */
   lastCall?: boolean;
+  /** Their answer to "Will you be there yourself?" (PANT-4525). */
+  operatorThere?: 'yes' | 'no';
   /** What was typed or read from the file; it goes nowhere but to the running service. */
   text: string;
   way: HandWay;
@@ -1224,7 +1234,7 @@ export interface HandJoin {
  * say so and store nothing.
  */
 export interface MeetingsServices {
-  here?(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  here?(home: HomePath, slug: Slug, meeting: { id: string; name?: string }, by: ChangeBy): Promise<MeetingActionResult>;
   account(home: HomePath, slug: Slug, signIn: boolean): Promise<import('../meetings/account.js').AccountStatus>;
   list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
   /** What a receptionist still lacks to be sent into a meeting (PANT-3284); absent in a stub. */

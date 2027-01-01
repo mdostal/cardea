@@ -64,6 +64,8 @@ export type PolicyReason = (typeof POLICY_REASONS)[number];
 
 onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
 
+onCaptions: fn<(cb: (rows: readonly { speaker?: string; text: string }[]) => void) => void>().optional(),
+
 removePerson: fn<(name: string) => Promise<void>>().optional(),
 
 removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),

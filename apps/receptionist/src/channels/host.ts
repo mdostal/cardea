@@ -1393,6 +1393,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : {}),
         // A line nobody answers here: an operator's takeover, or a message only observed (PANT-2937).
         noteExchange: (line: ExchangedLine) => live.noteExchange?.(line),
+        ...(live.aside === undefined
+          ? {}
+          : {
+              aside: async (turn: Turn, notice: string, signal: AbortSignal) =>
+                pairing?.mask(turn) === undefined ? live.aside?.(turn, notice, signal) : undefined,
+            }),
         ...(recording === undefined ? {} : { keptWords: (line: ExchangedLine) => recording.keptWords(line) }),
         callerStated: () => callerStated(stated),
         noteSpeaker: (label: string, saidAt?: number) => {

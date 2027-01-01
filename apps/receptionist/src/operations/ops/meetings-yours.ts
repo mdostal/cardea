@@ -20,7 +20,7 @@ import { CALENDAR_ID, MEETING_NUMBERS, YOUR_CALENDARS_MAX } from '../../settings
 import { RefusedOperationError } from '../registry.js';
 import type { ApprovalCheck, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-import { acted, actionOutput, assertMcpMayJoin, changedBy, readyPreview } from './meetings.js';
+import { acted, actionOutput, assertMcpMayJoin, changedBy, operatorThereField, readyPreview } from './meetings.js';
 import { byName } from './plain-words.js';
 import { recordIdField } from './records.js';
 
@@ -153,13 +153,14 @@ const sendInput = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{32}$/, 'is the id of a meeting from meetings.yours.list'),
   /** Take notes there after all, in place of a meeting at the same time that notes would be taken in. */
   instead: z.boolean().optional(),
+  operator_there: operatorThereField.optional(),
 });
 
 /** Sends the receptionist's assistant to one meeting of the operator's own calendars. */
 export const meetingsYoursSendOperation: Operation<typeof sendInput, typeof actionOutput> = {
   name: 'meetings.yours.send',
   description:
-    'Send the receptionist to one meeting of your own calendars: it joins at the start, as if it had been invited, and follows the meeting when it moves or is cancelled. Asking again changes nothing. The limits on joining still apply. With instead, for a meeting "Take notes in my meetings" is for: it takes notes in this one, and not in another of them at the same time.',
+    'Send the receptionist to one meeting of your own calendars: it joins at the start, as if it had been invited, and follows the meeting when it moves or is cancelled. Asking again changes nothing. The limits on joining still apply. With instead, for a meeting "Take notes in my meetings" is for: it takes notes in this one, and not in another of them at the same time. operator_there: whether you will be in that meeting yourself; without it you are taken to be, as it is on your calendar and you did not decline. Then it leaves the talking to you, as the setting meetings.with_operator says.',
   input: sendInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -175,11 +176,11 @@ export const meetingsYoursSendOperation: Operation<typeof sendInput, typeof acti
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, id, instead }) {
+  async handler(ctx, { slug, id, instead, operator_there }) {
     await assertMcpMayJoin(ctx, slug);
     const yours = yoursOf(ctx);
     const send = instead === true ? yours.noteInstead : yours.send;
-    return acted(await send(ctx.home, slug, id, changedBy(ctx)));
+    return acted(await send(ctx.home, slug, { id, there: operator_there }, changedBy(ctx)));
   },
 };
 

@@ -26,6 +26,7 @@ interface View {
   data: {
     state: 'not_here' | 'joining' | 'listening' | 'stopped';
     from: 'in_the_meeting' | 'this_computer' | null;
+    how?: 'quiet' | 'only_listens' | 'may_speak';
     lines: Line[];
     points: { kind: 'point' | 'agreed' | 'open' }[];
   };
@@ -37,6 +38,12 @@ const SAYS: Record<View['data']['state'], string> = {
   joining: 'Cardea is on its way in. Let it in when Google Meet asks.',
   listening: 'Cardea is listening and takes notes.',
   stopped: 'Somebody asked that nothing more is written down. Cardea stopped.',
+};
+/** While it listens: whether it speaks there. */
+const HOW: Record<NonNullable<View['data']['how']>, string> = {
+  quiet: 'Cardea was told to be quiet. It still listens and takes notes.',
+  only_listens: 'Cardea only listens and takes notes.',
+  may_speak: SAYS.listening,
 };
 const WHO = { guest: 'Guest', cardea: 'Cardea', you: 'You' } as const;
 const KINDS = { point: '', agreed: 'Agreed: ', open: 'Open: ' } as const;
@@ -127,9 +134,10 @@ export async function runPanel(parts: PanelParts, signal?: AbortSignal): Promise
   };
 
   function draw(view: View): void {
-    const { state, from, lines, points } = view.data;
+    const { state, from, how, lines, points } = view.data;
     const there = state !== 'not_here';
-    say(from === 'this_computer' ? 'Cardea hears this meeting from your computer and takes notes.' : SAYS[state]);
+    if (from === 'this_computer') say('Cardea hears this meeting from your computer and takes notes.');
+    else say(state === 'listening' && how !== undefined ? HOW[how] : SAYS[state]);
     show('meeting', true);
     show('notes', !there && part('confirm').hidden);
     if (there) show('confirm', false);

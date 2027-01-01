@@ -53,6 +53,7 @@ import { type HearingCause, MEETING_PEOPLE_MAX, type MeetingState, untrustedText
 import { NAMELESS_ASSISTANT } from '../store/answers-for.js';
 import type { OperatorOutput } from '../takeover/service.js';
 import { ASKED_TO_END, ASKED_TO_LEAVE, createMeetingBehaviour, type MeetingBehaviour } from './behaviour/behaviour.js';
+import type { OperatorSign } from './behaviour/commands.js';
 import { DEFAULT_MAX_MINUTES, leaveRule, SILENT_MS } from './behaviour/leave-rules.js';
 import {
   MEETING_AUDIO_REJOIN_LINE,
@@ -153,6 +154,8 @@ export interface MeetingRunnerDeps {
   offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<TextSessionDeps['duplex']>;
+  /** Which of the people there is the operator (PANT-4524), and who hears that they tapped "This is me". */
+  operatorSign?: { now(): OperatorSign; onTap(cb: () => void): void };
   onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
   /** The receptionist (the bus scope). */
   scopeId: string;
@@ -187,6 +190,8 @@ export interface MeetingRunnerDeps {
   maxMinutes?: () => number;
   /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
   onlyNotes?: () => boolean;
+  /** It was sent there only for notes, so a way that cannot answer will do (`onlyNotes` by default). */
+  sentForNotes?: () => boolean;
   /** It only listened at some time in this meeting: it stays by those leave rules to the end (`onlyNotes` by default). */
   listened?: () => boolean;
   onKnocks?: import('../contracts/meeting.js').JoinRequest['onKnocks'];
@@ -354,7 +359,19 @@ function peoplePublisher(deps: MeetingRunnerDeps, meetingId: string) {
   let last = '';
   return (names: readonly string[], complete: boolean, recorders: number) => {
     const shown = names.slice(0, MEETING_PEOPLE_MAX).map((name) => untrustedText(name, 'party'));
-    const key = JSON.stringify([shown, complete, recorders, names.length]);
+    const now = deps.operatorSign?.now();
+    // Somebody the page does not list cannot be pointed at there.
+    const listed = now?.n !== undefined && now.n < MEETING_PEOPLE_MAX ? { n: now.n } : {};
+    const me =
+      now === undefined
+        ? undefined
+        : {
+            sign: now.sign,
+            named: now.named,
+            ...listed,
+            ...(now.liftRefused === true ? { liftRefused: true } : {}),
+          };
+    const key = JSON.stringify([shown, complete, recorders, names.length, me]);
     if (key === last) return;
     last = key;
     try {
@@ -363,7 +380,12 @@ function peoplePublisher(deps: MeetingRunnerDeps, meetingId: string) {
         meetingId,
         type: 'meeting.people',
         audience: 'operator_only',
-        data: { people: Math.min(names.length, 999), recorders: Math.min(recorders, 999), complete },
+        data: {
+          people: Math.min(names.length, 999),
+          recorders: Math.min(recorders, 999),
+          complete,
+          ...(me === undefined ? {} : { operator: me }),
+        },
         untrusted: Object.fromEntries(shown.map((text, n) => [`names[${n}]`, text])),
       });
     } catch {
@@ -647,7 +669,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
       /** A way that only listens is for a meeting in which only notes are taken, as it is chosen at that moment. */
       const mayUse = ({ joiner }: OrderedJoiner) =>
-        joiner.abilities.listens_only !== true || deps.onlyNotes?.() === true;
+        joiner.abilities.listens_only !== true || (deps.sentForNotes ?? deps.onlyNotes)?.() === true;
       const more = () => ways.some(mayUse);
       const isOut = (entry: OrderedJoiner, reason: LeaveReason) =>
         entry.joiner.leave(meetingId, reason).then(
@@ -1026,6 +1048,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         // A new stay hears until the way in says otherwise.
         deaf.cameIn();
         let duplex: TextSessionDeps['duplex'];
+        /** The same, also while it only listens. */
+        let speechToSpeech: TextSessionDeps['duplex'];
         const welcomeFor = (text: GatedTextMedia, conversation: LiveConversation): Welcome | undefined => {
           // Back in the meeting it left to hear again, it does not greet anybody anew (PANT-4301).
           if (!text.guests || deps.waitForPeople === false || behaviour.cameBack()) return undefined;
@@ -1033,7 +1057,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           return {
             guests: text.guests,
             name: receptionistName,
-            asks: () => !behaviour.listens(),
+            asks: () => !behaviour.listens() && !behaviour.holdsBack(),
             expected: deps.expectedGuests ?? 0,
             lines: behaviour.welcomeLines,
             greeted() {
@@ -1052,7 +1076,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           const opening = startTextSession({
             ...(welcome ? { welcome } : {}),
             media: text,
-            duplex,
+            duplex: speechToSpeech,
             onEvent: (event) => deps.onRuntimeEvent?.(conversation.sessionId, event),
             held: () => deps.holds?.(conversation.sessionId) ?? false,
             heard: () => {
@@ -1061,13 +1085,21 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               quietSince = deps.clock.now();
             },
             mayInterrupt: behaviour.mayInterrupt,
+            hearCommand: behaviour.hearCommand,
             onlyListens: () => behaviour.listens() || deps.onlyNotes?.() === true,
             onListens: behaviour.onListens,
             answerRight: behaviour.answerRight,
             returns: behaviour.cameBack() && !behaviour.owesSound(),
-            // The captions are all it hears with from here on.
+            // The captions are all it hears with from here on, or until it was only quiet and may speak again.
             onUnlinked: () => {
               duplex = undefined;
+            },
+            speaksAgain: behaviour.speaksAgain,
+            wordsFirst: behaviour.wordsFirst,
+            missed: behaviour.missed,
+            onRelink: () => {
+              duplex = speechToSpeech;
+              behaviour.catchUp();
             },
             onAudio: (audio) => {
               if (audio.fallback === 'no_utterance') {
@@ -1116,7 +1148,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
-          if (media.kind === 'text' && media.pcm) duplex = await deps.duplex?.();
+          if (media.kind === 'text' && media.pcm) {
+            speechToSpeech = await deps.duplex?.();
+            duplex = speechToSpeech;
+          }
           const first = await begin('screen');
           live = first;
           if (media.kind === 'text') session = openText(media, first);
@@ -1160,10 +1195,16 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const first = live;
         const presence = deps.presence;
         const people = peoplePublisher(deps, meetingId);
+        let lastRoster: { names: readonly string[]; complete: boolean; recorders: number } | undefined;
+        deps.operatorSign?.onTap(() => {
+          if (lastRoster !== undefined) people?.(lastRoster.names, lastRoster.complete, lastRoster.recorders);
+        });
+        media.onCaptions?.(behaviour.captions);
         if (media.onRoster)
           media.onRoster((names, complete, recorders) => {
             behaviour.roster(names, complete);
             presence?.roster(names, complete);
+            lastRoster = { names, complete, recorders: recorders ?? 0 };
             people?.(names, complete, recorders ?? 0);
           });
         if (presence) {
@@ -1551,7 +1592,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             deaf.since() !== undefined
               ? undefined
               : presence?.question());
-          if (line === undefined) return;
+          if (line === undefined) {
+            addSomething();
+            return;
+          }
           const right = notice === undefined ? undefined : 'required';
           const spoken =
             session?.say(line, { whole: true, right }) ??
@@ -1564,6 +1608,27 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             },
             () => {},
           );
+        };
+        /** In a real pause it may add one short thing by itself (PANT-4528); a voice that speaks by itself never does. */
+        const addSomething = (): void => {
+          const held = session;
+          if (held === undefined || duplex !== undefined || held.speaking() || aloneSince !== undefined) return;
+          if (deaf.since() !== undefined || !behaviour.holdsBack()) return;
+          void behaviour
+            .remark(stopper.signal)
+            .then(async (remark) => {
+              if (remark === undefined) return;
+              let begun = false;
+              const words = () => {
+                begun = held === session && remark.stands();
+                return begun ? remark.text : '';
+              };
+              await held.say(words, { right: remark.stands }).catch(() => {});
+              const whole = begun && remark.stands();
+              if (whole) said(remark.text);
+              remark.over(whole);
+            })
+            .catch(() => {});
         };
         rules = deps.clock.setInterval(look, RULES_TICK_MS);
 
@@ -1643,6 +1708,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 }
               });
               onHearing((sample) => {
+                const speaking = sample.othersSpeaking || sample.othersCaptioned === true;
+                // Somebody begins to speak while it adds something nobody asked for: not a word more of it.
+                if (behaviour.sees(speaking) && media.kind === 'text') media.interrupt();
                 // Counted only while several people are there and their words would show.
                 if (welcoming || changing || (around ?? 0) < 2 || !sample.captionsOn) wordless = undefined;
                 else wordless ??= deps.clock.now();
@@ -1653,7 +1721,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 }
                 // Somebody is talking, or nothing would show it: a meeting it cannot hear is not a silent one.
                 if (sample.othersSpeaking || !sample.captionsOn) quietSince = deps.clock.now();
-                if (duplex && deps.onlyNotes?.() !== true && behaviour.mayInterrupt() && !degraded) return;
+                if (duplex && deps.onlyNotes?.() !== true && !behaviour.wordsFirst() && !degraded) return;
                 if (sample.othersCaptioned) restored();
                 hearingChanged(hearing.sample(sample));
               });

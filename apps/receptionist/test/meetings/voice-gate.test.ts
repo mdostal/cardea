@@ -3,7 +3,11 @@
 // name still go through. Scripted joiner, a fake clock, invented names.
 import { describe, expect, it, vi } from 'vitest';
 import { type BehaviourSettings, createMeetingBehaviour } from '../../src/meetings/behaviour/behaviour.js';
-import { meetingLeavingLine, meetingOperatorAskedLine } from '../../src/meetings/behaviour/lines.js';
+import {
+  meetingLeavingLine,
+  meetingNotPersonLine,
+  meetingOperatorAskedLine,
+} from '../../src/meetings/behaviour/lines.js';
 import { createDeafWatch, DEAF_REJOINS_TOTAL } from '../../src/meetings/deaf.js';
 import type { MeetingRunnerDeps } from '../../src/meetings/runner.js';
 import { createVoiceGate, LineRefused } from '../../src/meetings/voice-gate.js';
@@ -113,7 +117,6 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
 
   for (const [asked, said] of [
     [`${NAME}, what does the example plan cost?`, true],
-    ['Are you a real person?', true],
     ['Please stop recording.', true],
     ['What does the example plan cost?', false],
   ] as const)
@@ -125,6 +128,19 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
       expect(m.media.spoken.includes('Here is the answer.')).toBe(said);
       await m.run.leave('operator');
     });
+
+  it('allowed to answer its name, "Are you a real person?" gets the fixed truthful answer', async () => {
+    const m = await meeting({ stance: 'host' });
+    m.media.holdSpeech = true;
+    await m.ask('Are you a real person?');
+    await m.choose(ANSWERS);
+    expect(m.media.interrupts).toBe(0);
+    m.media.holdSpeech = false;
+    m.media.release();
+    await settle();
+    expect(m.media.spoken.includes(meetingNotPersonLine(NAME))).toBe(true);
+    await m.run.leave('operator');
+  });
 
   it('allowed to answer its name, and then told not to: the answer is cut', async () => {
     const m = await meeting(ANSWERS);

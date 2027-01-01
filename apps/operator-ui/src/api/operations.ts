@@ -1084,9 +1084,15 @@ export interface StanceView {
   id?: string;
   stance: MeetingStance;
   /** `notes`: it was sent there just to take notes. */
-  stance_from: 'meeting' | 'calendar' | 'notes' | 'receptionist';
+  stance_from: 'meeting' | 'calendar' | 'notes' | 'operator' | 'receptionist';
   answer_to_name: boolean;
   answer_to_name_from: 'meeting' | 'calendar' | 'receptionist';
+  /** For one meeting: whether the operator is there themselves (PANT-4525); absent without a sign either way. */
+  operator?: 'seen' | 'expected' | 'away';
+  /** It was told to be quiet in the running meeting (PANT-4524); `now` ends by itself, at `until`. */
+  quiet?: { kind: 'rest' | 'now'; until?: string; by: 'page' | 'voice' };
+  /** A voice taken for the operator's let it speak again: when, and how sure that was. */
+  quiet_lifted?: { at: string; sign: 'confirmed' | 'likely' };
 }
 
 /** One captured segment; `name` and `text` arrive in `untrusted` (`recent[<i>].name`, `.text`). */
@@ -2329,13 +2335,16 @@ export interface Operations {
   'meetings.approve': { input: MeetingRef & { last_call?: boolean }; output: MeetingActed };
   'meetings.decline': { input: MeetingRef; output: MeetingActed };
   /** A link, or a number and its digits, in one text. */
-  'meetings.join': { input: { slug: string; way_in: string; notes?: boolean }; output: MeetingActed };
+  'meetings.join': {
+    input: { slug: string; way_in: string; notes?: boolean; operator_there?: 'yes' | 'no' };
+    output: MeetingActed;
+  };
   'meetings.tool': {
     input: MeetingRef & { action: 'end_for_all' | 'remove_recorders' | 'remove_person'; person?: string };
     output: { result: string };
   };
   'meetings.admit': { input: MeetingRef & { name: string; deny?: boolean }; output: MeetingActed };
-  'meetings.here': { input: MeetingRef; output: MeetingActed };
+  'meetings.here': { input: MeetingRef & { name?: string }; output: MeetingActed };
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
@@ -2410,6 +2419,7 @@ export interface Operations {
       calendar?: string;
       stance?: MeetingStance | 'unset';
       answer_to_name?: 'on' | 'off' | 'unset';
+      quiet?: 'rest' | 'now' | 'off';
     };
     output: { meeting: StanceView; changed: boolean };
   };
@@ -2516,7 +2526,10 @@ export interface Operations {
     };
   };
   /** The `id` of a row of `meetings.yours.list`; the answer has the id of the planned meeting. */
-  'meetings.yours.send': { input: MeetingRef & { instead?: boolean }; output: MeetingActed };
+  'meetings.yours.send': {
+    input: MeetingRef & { instead?: boolean; operator_there?: 'yes' | 'no' };
+    output: MeetingActed;
+  };
   /** The id of the planned meeting. */
   'meetings.yours.unsend': { input: MeetingRef; output: MeetingActed };
   'meetings.yours.choose': {

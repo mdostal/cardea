@@ -268,6 +268,7 @@ import {
   MEETING_SERVICES,
   MEETING_STANCE,
   MEETING_STT,
+  MEETING_WITH_OPERATOR,
   type MeetingNumberKey,
   type MeetingService,
   type MeetingSettings,
@@ -372,6 +373,43 @@ export async function writeSettings(tx: Store, document: SettingsDocument): Prom
   await tx.run("update meta set value = cast(cast(value as integer) + 1 as text) where key = 'settings_revision'");
   const meta = await tx.get<{ value: string }>("select value from meta where key = 'settings_revision'");
   return Number(meta?.value ?? 0);
+}
+
+/**
+ * Keeps the name of the operator's own tile, tapped in a meeting (PANT-4524), for the next one. One that cannot be
+ * kept, or no longer fits, counts for that meeting only. The names that are kept now.
+ */
+export async function keepOperatorName(
+  tx: Store,
+  receptionistId: string,
+  name: string,
+  by: ChangeBy,
+): Promise<readonly string[]> {
+  const { document } = await readSettings(tx);
+  const names = meetingsOf(document).cover.operator_names;
+  const kept = name.trim();
+  if (
+    names.some((one) => one.toLowerCase() === kept.toLowerCase()) ||
+    names.length >= COVER_OPERATOR_NAMES_MAX ||
+    kept.length < 1 ||
+    kept.length > COVER_OPERATOR_NAME_MAX ||
+    kept.includes(',') ||
+    !SEGMENT.test(kept)
+  )
+    return names;
+  const next = [...names, kept];
+  await writeSettings(tx, withCover(document, { operator_names: next }));
+  await writeAudit(tx, {
+    kind: SETTINGS_CHANGED,
+    receptionistId,
+    actor: by.actor,
+    surface: by.via,
+    via: by.via,
+    ...(by.client ? { client: by.client } : {}),
+    ...(by.tokenId ? { tokenId: by.tokenId } : {}),
+    key: 'meetings.cover.operator_names',
+  });
+  return next;
 }
 
 /** One protected meeting setting that setup changed, as its audit row says it: an address or line is never a value of one. */
@@ -957,6 +995,7 @@ const meetingWord = <
     | 'when_not_ready'
     | 'few_entries_ok'
     | 'answer_to_name'
+    | 'with_operator'
     | 'greet_arrivals'
     | 'wait_for_people'
     | 'room_picture',
@@ -1779,6 +1818,11 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.answer_to_name': meetingWord('answer_to_name', 'true or false', bool),
+  'meetings.with_operator': meetingWord(
+    'with_operator',
+    MEETING_WITH_OPERATOR.join(', '),
+    oneOf(MEETING_WITH_OPERATOR),
+  ),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -2410,6 +2454,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
     { setting: 'meetings.answer_to_name', value: meetings.answer_to_name },
+    { setting: 'meetings.with_operator', value: meetings.with_operator },
     { setting: 'meetings.dial_in.allowed', value: dial_in.allowed ?? 'not chosen' },
     { setting: 'meetings.dial_in.notes', value: dial_in.notes },
     {

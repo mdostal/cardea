@@ -13,6 +13,8 @@ export type CalendarEventStatus = z.infer<typeof CalendarEventStatusSchema>;
 /** An email or calendar address on an event (untrusted data). */
 export const CalendarAddressSchema = z.strictObject({
   address: z.string().min(1),
+  /** This guest said that they do not come; absent where they did not, or the calendar does not say. */
+  declined: z.literal(true).optional(),
 });
 export type CalendarAddress = z.infer<typeof CalendarAddressSchema>;
 

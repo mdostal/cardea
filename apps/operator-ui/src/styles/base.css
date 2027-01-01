@@ -1318,6 +1318,26 @@ textarea.field {
   margin-top: var(--space-2);
 }
 
+/* Which person in the meeting is the operator (PANT-4524): a name and its button share a line, long names wrap. */
+.which-is-you ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.which-is-you li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.which-is-you li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A past meeting's page (PANT-3659): one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
 .meeting-page {
   display: grid;

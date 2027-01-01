@@ -91,6 +91,15 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
     expect(JSON.stringify(data)).not.toContain('Ada');
     expect(JSON.stringify({ data, untrusted })).not.toContain(id);
 
+    // Sent to take notes it only listens, on the panel as on the operator's page, and so it is with a quiet from there.
+    const stance = async () => (await home.api('meetings.stance.status', { slug: SLUG, id })).body.data.meeting;
+    expect(data.how).toBe('only_listens');
+    expect(await stance()).toMatchObject({ stance: 'notes', stance_from: 'notes' });
+    await home.api('meetings.stance', { slug: SLUG, id, quiet: 'rest' });
+    expect((await mine.call('meeting', { code: CODE })).body.data).toMatchObject({ state: 'listening', how: 'quiet' });
+    await home.api('meetings.stance', { slug: SLUG, id, quiet: 'off' });
+    expect((await mine.call('meeting', { code: CODE })).body.data.how).toBe('only_listens');
+
     // Another meeting, and another receptionist in this one, are told nothing.
     expect((await mine.call('meeting', { code: ELSEWHERE })).body.data.state).toBe('not_here');
     expect((await mine.call('stop', { code: ELSEWHERE })).body).toEqual({ stopped: false });
@@ -111,6 +120,8 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
     expect(await home.states()).toEqual([['ended', 'operator']]);
     expect((await home.audit()).map(({ reason, surface }) => [reason, surface])).toEqual([
       ['join', 'api'],
+      ['quiet_rest', 'api'],
+      ['quiet_lifted', 'api'],
       ['leave', 'api'],
     ]);
   } finally {

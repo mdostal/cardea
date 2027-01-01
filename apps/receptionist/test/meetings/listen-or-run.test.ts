@@ -296,6 +296,8 @@ describe('the choice of one meeting (PANT-4301)', () => {
   it('wins over its calendar’s, and that over the receptionist’s own', async () => {
     const home = await calendarHome();
     open.push(home);
+    // Otherwise "decide for me" listens in a meeting of the operator's own calendar (PANT-4525, with-operator.test.ts).
+    await home.set('meetings.with_operator', 'take_part');
     await home.set('meetings.stance', 'host');
     const service = await home.open();
     home.calendar.events = [invite(home.in(60))];
@@ -467,7 +469,8 @@ describe('hearing nobody, over the whole service (PANT-4301)', () => {
     await expect.poll(async () => (await m.home.states())[0]?.[0]).toBe('in_meeting');
     await m.seconds(5);
     expect(m.home.media().spoken[0]).toBe(meetingBackLine());
-    m.home.media().hear('Good, then let us go on.', 'Avery Example');
+    // Two others are there: it is asked by its name (PANT-4527).
+    m.home.media().hear('Example Studio, let us go on.', 'Avery Example');
     await m.seconds(10);
     // What was said before it left is before the model again.
     expect(JSON.stringify(m.home.asked.at(-1)?.input)).toContain('The example plan is ready.');

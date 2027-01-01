@@ -15,19 +15,22 @@ export interface MeetingCoverStore {
   set(meetingId: string, override: MeetingCoverOverride): Promise<void>;
 }
 
+/** One meeting's own cover setting, read alone. */
+export async function readMeetingCover(db: Pick<Store, 'get'>, meetingId: string): Promise<MeetingCoverOverride> {
+  const row = await db.get<{ mode: CoverMode | null; after_minutes: number | null }>(
+    'select mode, after_minutes from meeting_cover where meeting_id = ?',
+    [meetingId],
+  );
+  if (row === undefined) return {};
+  return {
+    ...(row.mode === null ? {} : { mode: row.mode }),
+    ...(row.after_minutes === null ? {} : { after_minutes: Number(row.after_minutes) }),
+  };
+}
+
 export function createMeetingCoverStore(db: Store, now: () => number = Date.now): MeetingCoverStore {
   return {
-    async get(meetingId) {
-      const row = await db.get<{ mode: CoverMode | null; after_minutes: number | null }>(
-        'select mode, after_minutes from meeting_cover where meeting_id = ?',
-        [meetingId],
-      );
-      if (row === undefined) return {};
-      return {
-        ...(row.mode === null ? {} : { mode: row.mode }),
-        ...(row.after_minutes === null ? {} : { after_minutes: Number(row.after_minutes) }),
-      };
-    },
+    get: (meetingId) => readMeetingCover(db, meetingId),
     async set(meetingId, { mode, after_minutes }) {
       if (mode === undefined && after_minutes === undefined) {
         await db.run('delete from meeting_cover where meeting_id = ?', [meetingId]);

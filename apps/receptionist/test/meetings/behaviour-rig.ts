@@ -49,15 +49,21 @@ export interface MeetingOptions {
   /** The way in cannot say who joins. */
   blind?: boolean;
   records?: boolean;
+  /** More adapters in the registry, such as a text channel that hears the notices. */
+  adapters?: readonly AdapterDescriptor<string>[];
+  /** Done before the service starts, such as connecting one of them. */
+  before?: (home: Awaited<ReturnType<typeof calendarHome>>) => Promise<unknown>;
 }
 
 export async function behaviourHome(opts: MeetingOptions = {}) {
   const h = await calendarHome({
     ...(opts.booking ? { booking: opts.booking } : {}),
     linkRecords: opts.records === true,
+    ...(opts.adapters === undefined ? {} : { adapters: opts.adapters }),
   });
   if (opts.blind === true) Object.assign(h.link.abilities, { reports_participants: false });
   for (const [key, value] of Object.entries(opts.settings ?? {})) await h.set(key, value);
+  await opts.before?.(h);
   if (opts.decisions !== undefined) h.script(opts.decisions);
   h.calendar.events = [invite(h.in(1), opts.invitation)];
   const service = await h.open();
