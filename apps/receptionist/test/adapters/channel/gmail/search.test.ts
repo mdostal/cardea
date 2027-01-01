@@ -303,17 +303,20 @@ it.each(['Guest @ Work, Inc. <guest@example.com>', 'Guest <guest@example.com'])(
   },
 );
 
-it('a last mail of the thread whose sender cannot be read is not read yet, and then a gap', async () => {
+it('nothing goes on top of a mail of the thread whose sender cannot be read, whatever the yes names (PANT-4633)', async () => {
   const r = await rig();
   const before = (await r.show())?.seen;
   r.time.elapse(1_000);
   const odd = mail('odd', 'Guest @ Work, Inc. <guest@example.com>', OWN, 1);
   r.fake.messages.push({ ...odd, threadId: 'thread1', internalDate: String(r.now()) });
   r.time.elapse(61_000);
-  expect(await r.approve(before)).toMatchObject({ ok: false, reason: expect.stringMatching(/not read yet/) });
+  expect(await r.approve(before)).toMatchObject({ ok: false, reason: expect.stringMatching(/could not read/) });
   await r.advance();
   expect(r.told.filter((text) => /whose sender Cardea cannot read/.test(text))).toHaveLength(1);
   expect(await r.approve(before)).toMatchObject({ ok: false });
+  expect(await r.approve((await r.show())?.seen)).toMatchObject({
+    ok: false,
+    reason: expect.stringMatching(/could not read/),
+  });
   expect(r.fake.sent).toEqual([]);
-  expect(await r.approve((await r.show())?.seen)).toMatchObject({ ok: true });
 });

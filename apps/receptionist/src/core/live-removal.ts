@@ -57,7 +57,7 @@ export function createLiveRemoval(deps: LiveRemovalDeps): LiveRemovalAccess {
   /** Refuses new calls and returns the sessions live now. */
   const refuse = async (slug: Slug): Promise<string[]> => {
     for (const channel of live.channels(slug)) channel.refuse();
-    const ids = (await live.services.liveCalls(home, slug)).list().map((call) => call.sessionId);
+    const ids = (await live.services.liveCalls(home, slug)).all().map((call) => call.sessionId);
     const known = seen.get(slug) ?? new Set<string>();
     for (const id of ids) known.add(id);
     seen.set(slug, known);
