@@ -162,8 +162,7 @@ describe('hosted vendor call: welcome pause, discovery recap, reverse-sell and f
     expect(h.spoken()[0]).toContain('expecting anyone else');
     expect(h.spoken()).toHaveLength(1);
 
-    // 1. Clipped negative during the expecting pause advances cleanly without hanging up or calling the model.
-    await h.pass(600);
+    // 1. Clipped negative right after "Are we expecting anyone else?" prompts how to help without hanging up or calling the model.
     h.media().hear('No, that should be a', 'Riley Sample');
     await h.quiet();
     expect(h.spoken()[1]).toMatch(/how can I help/i);

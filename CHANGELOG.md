@@ -4,7 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## Unreleased
 
-- In a hosted meeting, asking whether anyone else is joining now pauses briefly for the guest's answer, handles short or clipped negatives without hanging up, ignores filler words, and passes a guest's opening pitch straight into the conversation without re-asking how to help (**not proven live**).
+- In a hosted meeting, answering "Are we expecting anyone else?" with a short or clipped negative (such as "Nope, that should be it" or "No, that should be a") now prompts how to help instead of being sent to the model without context, ignores filler words, acknowledges when more guests are coming, and passes a guest's opening pitch straight into the conversation (**not proven live**).
 - Recapping a vendor's own quoted figures or daily schedule hours (such as "10:00 a.m. to 3:00 p.m. every day") no longer triggers a false-positive safety refusal, while ungrounded operator prices and unauthorized buying commitments remain blocked (**not proven live**).
 - Short elliptical follow-up questions (such as "Can I get one?" or "How does that work?") now carry over the previous turn's public knowledge lookup subject to the same live permission and output-guard checks, while plain acknowledgements and closings do not (**not proven live**).
 - When hosting or hearing out a vendor or partner, your assistant may describe and offer relevant company services, tools, audits, consulting collectives, and referral or joint-venture programs from public knowledge without agreeing to buy from the vendor or inventing ungrounded terms (**not proven live**).
