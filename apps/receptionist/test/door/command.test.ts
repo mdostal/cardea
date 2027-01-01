@@ -1,7 +1,7 @@
 // `cardea door …` (PANT-4909, D250, D255): companies join and leave at the terminal, the address is private and chosen
 // once, a code is shown at a terminal only, and the service is written like an install's under a name of its own. No
 // test runs systemctl or Tailscale: a stand-in answers for each.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ import { type DoorStore, openDoorStore } from '../../src/door/store.js';
 import { readDoorKey } from '../../src/home/door-key.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { runningService } from '../../src/home/run-file.js';
+import { createUiSession, listUiSessions } from '../../src/home/token.js';
 import * as doors from '../../src/operations/interactive/door.js';
 import { otherHomes } from '../../src/update/services.js';
 import type { HostShell } from '../../src/where/host.js';
@@ -41,6 +42,10 @@ function shell(config: string, linger = 'yes'): { shell: HostShell; calls: strin
         if (argv[2]?.includes('cat > "$f"')) {
           mkdirSync(join(config, 'systemd/user'), { recursive: true });
           writeFileSync(join(config, file), opts.input ?? '');
+          return answer();
+        }
+        if (argv[2]?.includes('rm -f "$f"')) {
+          rmSync(join(config, file), { force: true });
           return answer();
         }
         if (argv[2]?.includes('test -f')) return answer('', existsSync(join(config, file)) ? 0 : 1);
@@ -246,5 +251,88 @@ describe('the service', () => {
     expect(run.exitCode).toBe(1);
     expect(run.err).toContain('not a terminal');
     expect((await cardeaWith({}, t.env, 'door', 'list')).out).toContain('No company yet');
+  });
+
+  it('door stop --for-good ends every door session, gives back the address, removes the service, and leaves each company working', async () => {
+    const one = await company('one', 'Marigold');
+    const two = await company('two', 'Cedar');
+    const t = await terminal();
+    await doors.runDoorAdd(one.home, t.io);
+    await doors.runDoorAdd(two.home, t.io);
+    await doors.runDoorAddress({ yes: true }, t.io);
+    // Write the unit file as door start would.
+    mkdirSync(join(t.config, 'systemd/user'), { recursive: true });
+    writeFileSync(join(t.config, 'systemd/user', DOOR_UNIT), '[Unit]\nDescription=door\n');
+
+    const running = await doors.runDoorServe(t.io);
+    onCleanup(() => running.close());
+    const store = t.store();
+    const { token } = await signIn({ url: running.url, store });
+    const [firstTag, secondTag] = store.companies().map((c) => c.tag);
+    // Open door sessions in both companies through the door.
+    expect((await ask(running.url, `/ui/c/${firstTag}/api/v1/status`, { token })).status).toBe(200);
+    expect((await ask(running.url, `/ui/c/${secondTag}/api/v1/status`, { token })).status).toBe(200);
+    expect(listUiSessions(one.home).filter((s) => s.via === 'door')).toHaveLength(1);
+    expect(listUiSessions(two.home).filter((s) => s.via === 'door')).toHaveLength(1);
+
+    // Company one also has its own direct browser session on its own address.
+    const oneUrl = runningService(one.home)?.operatorUrl ?? '';
+    expect(oneUrl).not.toBe('');
+    const direct = createUiSession(one.home, { device: 'Own laptop', receptionists: ['studio'], remember: true });
+    expect((await ask(oneUrl, '/api/v1/status', { token: direct.token })).status).toBe(200);
+
+    // Create a waiting pairing code to confirm it is cleared too.
+    doors.runDoorCode({ name: 'Spare' }, t.io);
+    expect(existsSync(join(store.folder, 'ui-pairing.json'))).toBe(true);
+
+    t.said();
+    await doors.runDoorStop({ forGood: true }, t.io);
+    const out = t.said();
+    expect(out).toContain('stopped and its service has been removed');
+    expect(out).toContain('Example Marigold, Example Cedar');
+    expect(out).toContain(`https://${NAME}`);
+    expect(out).toContain('work as before');
+
+    // Service disabled, stopped, unit file deleted, daemon reloaded.
+    expect(t.calls).toContain(`systemctl --user disable --now ${DOOR_UNIT}`);
+    expect(t.calls).toContain('systemctl --user daemon-reload');
+    expect(existsSync(join(t.config, 'systemd/user', DOOR_UNIT))).toBe(false);
+
+    // Tailscale address was given back.
+    expect(t.tailscale()).toContain('serve --https=443 off');
+
+    // Door keys and door sessions ended in both companies.
+    expect(readDoorKey(one.home).digest).toBeUndefined();
+    expect(readDoorKey(two.home).digest).toBeUndefined();
+    expect(listUiSessions(one.home).filter((s) => s.via === 'door')).toEqual([]);
+    expect(listUiSessions(two.home).filter((s) => s.via === 'door')).toEqual([]);
+
+    // Door store cleared: no companies, no devices, no address, no pairing file.
+    expect(store.companies()).toEqual([]);
+    expect(store.devices()).toEqual([]);
+    expect(store.address()).toBeUndefined();
+    expect(existsSync(join(store.folder, 'ui-pairing.json'))).toBe(false);
+    // Token through the running door is refused now.
+    expect((await ask(running.url, `/ui/c/${firstTag}/api/v1/status`, { token })).status).toBe(401);
+
+    // Company one's own address and own browser session work as before.
+    expect((await ask(oneUrl, '/api/v1/status', { token: direct.token })).status).toBe(200);
+    await running.close();
+
+    // CLI wiring accepts --for-good cleanly when already cleared.
+    const cli = await cardeaWith({}, t.env, 'door', 'stop', '--for-good');
+    expect(cli.exitCode).toBe(0);
+    expect(cli.out).toContain('work as before');
+  });
+
+  it('door stop --for-good never unserves a Tailscale port that now points somewhere else', async () => {
+    const t = await terminal();
+    await doors.runDoorAddress({ yes: true }, t.io);
+    t.publish({ 443: { target: 'http://127.0.0.1:9999', funnel: false } });
+    t.said();
+    await doors.runDoorStop({ forGood: true }, t.io);
+    expect(t.said()).toContain('no longer pointing here');
+    expect(t.tailscale()).not.toContain('serve --https=443 off');
+    expect(t.store().address()).toBeUndefined();
   });
 });

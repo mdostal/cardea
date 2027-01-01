@@ -3,9 +3,13 @@
 // on neither is not passed on, and test/door/routes.test.ts fails for it, so a new route is decided on and never slips
 // through. Operations pass by name against a list of refusals: what a browser may call at all the company decides
 // itself (control/ui/browser-operations.ts).
-import { EVENTS_STREAM_ROUTE } from '../control/events-stream/plugin.js';
-import { DOOR_HELLO_ROUTE, DOOR_SESSION_END_ROUTE, DOOR_SESSION_ROUTE } from '../control/ui/door-route.js';
-import { VOICE_ROUTE } from '../control/ui/voice-route.js';
+// Route path literals kept inline (tested against the real operator listener in test/door/routes.test.ts)
+// so the door service does not import the voice, events-stream or audit/SQLite stacks into memory.
+const EVENTS_STREAM_ROUTE = '/api/v1/events/stream';
+const VOICE_ROUTE = '/api/v1/ui/voice';
+const DOOR_SESSION_ROUTE = '/api/v1/door/session';
+const DOOR_SESSION_END_ROUTE = '/api/v1/door/session/end';
+const DOOR_HELLO_ROUTE = '/api/v1/door/hello';
 
 export interface PassedRoute {
   method: 'GET' | 'POST';

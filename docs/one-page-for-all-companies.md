@@ -1,82 +1,91 @@
 # One page for all your companies
 
-Being built (epic s51, D250 to D256). Not proven live.
-
 Every company has a Cardea of its own: its own service, folder, databases and keys (D58). A small service beside them, called the door in the code and in this document, gives your devices one address and one sign-in for all of them. It passes calls on and holds nothing of a company. A Cardea that never joined it works as before.
 
-## Setting it up
+## Setting it up (six commands for three companies)
 
-On the computer the companies run on, at a terminal:
+On the computer your three companies already run on, at a terminal (replace the three folders with the folders your companies keep their data in):
 
 ```sh
-cardea door add <company folder>     # once for each company, by the folder it keeps its data in
-cardea door address                  # the private address, shown before it is taken
-cardea door start                    # now, and whenever this computer starts
-cardea door code                     # a one-time code, for each device
+cardea door add /path/to/company-one
+cardea door add /path/to/company-two
+cardea door add /path/to/company-three
+cardea door address
+cardea door start
+cardea door code
 ```
 
-Open the address on the device, type the code, and every company on the page is there. A company you add later appears on the devices that are signed in already; no new code is needed. A company has to run a version of Cardea that knows this page.
+Open the printed address on your phone or laptop, type the code, and all three companies are in the same window. Pressing the company's name switches between them without a new code. A company you add later appears on the devices that are signed in already; no new code is needed. Each company must run a version of Cardea that knows this page.
+
+## Undoing it (one command)
+
+```sh
+cardea door stop --for-good
+```
+
+This stops and removes the `one-cardea.service` unit, ends every session the shared page opened in every joined company, clears the list of companies and devices, and gives the Tailscale Serve address back (leaving any other program's port alone). Each company's own service, data, direct browser sign-ins and own address continue working as before.
+
+## Commands
 
 | Command | What it does |
 |---|---|
-| `cardea door add <folder>` | Adds a company. |
-| `cardea door remove <company>` | Takes one off the page, by its name. The company and its own address stay as they are. |
-| `cardea door list` | The companies, whether each runs, and the shared address. |
+| `cardea door add <folder>` | Adds a company, by the folder it keeps its data in. |
+| `cardea door remove <company>` | Takes one company off the page. The company and its own address stay as they are. |
+| `cardea door list` | Shows the companies, whether each runs, and the shared address. |
 | `cardea door address` | Shows the address, or chooses it once. `--port` names a port, `--yes` skips the question. |
-| `cardea door start`, `cardea door stop` | The service. Stopping keeps address, companies and devices. |
-| `cardea door code` | A code, printed at a terminal only. It works once, within 30 minutes. |
-| `cardea door devices` | The devices that are signed in. |
-| `cardea door devices remove <device>` | Signs one out of every company, by its number or name. |
+| `cardea door start` | Installs, enables and starts `one-cardea.service` now and after every restart. |
+| `cardea door stop` | Stops the service while keeping its address, companies and devices. |
+| `cardea door stop --for-good` | Undoes everything: ends all door sessions, removes the service, clears companies/devices and gives back the address. |
+| `cardea door code` | Prints a one-time code at a terminal only. It works once, within 30 minutes. |
+| `cardea door devices` | Lists the devices that are signed in. |
+| `cardea door devices remove <device>` | Signs one device out of every company at once, by its number or name. |
 
 These commands act outside every company, so the operator API and MCP do not have them (D27, D255).
 
-**The address.** It is published with Tailscale Serve, over https, for the devices in your own Tailscale only. It takes port 443, or the next free one of 8443 to 8449, and says so before. It then stays: icons on home screens and sign-ins belong to it. Without an address the page works on this computer only, at `http://127.0.0.1:8740/ui/` (another port with `CARDEA_DOOR_PORT`).
+## Staying up, updates and doctor
 
-**Never on the internet.** With Tailscale Funnel on for that address the page does not start, and a call that came through Funnel is refused.
+**After a restart.** `cardea door start` installs and enables the systemd user unit `one-cardea.service` (`WantedBy=default.target`, `Restart=on-failure`, no secrets inside). Together with each company's own user unit, the door and the companies start again automatically when the computer restarts (enable user linger with `loginctl enable-linger <user>` if no session stays signed in). Its files live in `cardea/door/` inside the config folder of your account (`$XDG_CONFIG_HOME`, else `.config`), mode 0600.
 
-**The service** is the systemd user unit `one-cardea.service`. It is named so that the commands that list and update companies do not take it for one. It holds no secret. Its files are in `cardea/door/` in the config folder of your account (`$XDG_CONFIG_HOME`, else `.config`), readable by you only: the companies with their keys, the devices with a digest of each token, the address, and a waiting code.
+**Updates and rollback.** When `cardea update apply` updates a program folder shared by companies and `one-cardea.service`, it stops `one-cardea.service` **first**, updates and migrates every company on that folder, and starts `one-cardea.service` **last** with the new page. If any company or the door fails its health check, the rollback puts the old code and databases back and restarts the companies first and the door last on the previous version. A door that was stopped before the update stays stopped.
 
-**Going back.** `cardea door stop`. Every company still opens at its own address, with the sign-ins it had there. To take everything back, remove each company as well.
+**Doctor.** `cardea doctor` checks the shared page whenever it is set up on the account: it reports whether the door is running, on which address, and names any joined company it cannot reach. When the shared page is not set up, `cardea doctor` says nothing about it.
+
+**The address.** Published with Tailscale Serve over HTTPS for devices in your own tailnet only. It takes port 443, or the next free one of 8443 to 8449, and tells you before taking it. The address then stays fixed so home-screen icons and sign-ins remain valid. Without a Tailscale address the page works on this computer only, at `http://127.0.0.1:8740/ui/` (or `CARDEA_DOOR_PORT`).
+
+**Never on the internet.** With Tailscale Funnel on for that address, the shared page refuses to start, and any request arriving through Funnel is refused.
 
 ## How it works
 
-Your device has one token, for the shared page. For each company you open, the door holds a session of that company, in memory only, and puts its token in place of yours. Your device never gets a token of a company, and a company never gets yours.
+Your device holds one token, for the shared page. For each company you open, the door holds a browser session of that company in memory only and swaps its token in place of yours. Your device never receives a company's token, and a company never sees yours.
 
-**What passes.** An exact list of routes (`src/door/routes.ts`): the operations a browser may call, the approvals and settings of the page, both live streams, recordings, characters, talking and dictation. A route that is on no list is refused, and a test fails until somebody decides on it. Paths written in an unusual way are refused; of the escapes only `%3A` passes, which numbers of conversations hold.
+**What passes.** An exact allowlist of routes (`apps/receptionist/src/door/routes.ts`): browser-allowed operations, approvals and settings of the page, live event and voice streams, recordings, character models, voice talk and dictation. Any route on no list is refused (enforced by tests). Unusual paths are refused; of URL escapes only `%3A` (used in conversation IDs) passes.
 
-**What is done elsewhere.** Google sign-in, the panel in Google Meet, adding a company, and programs that use the API or MCP keep to the company's own address. The page says so where it matters.
+**What stays on the company's own page.** Google sign-in, the Google Meet side panel, adding a company, machine-level operations (`operator_address.set`, `where.move`, `where.service.install`, `update.apply`, including approving ones already waiting), and API/MCP clients stay on the company's own address. The page tells you where it applies.
 
-**What is checked.** The name the page was asked by, where a change comes from, and the token. What another program wrote about the caller (`x-forwarded-for`, `via`, cookies and the like) is thrown away, and the door says itself that the call came through it.
+**What is checked.** The `Host` header, origin on changes, and bearer token. Proxy headers from outside (`x-forwarded-for`, `via`, cookies, etc.) are stripped, and the door marks each forwarded call as coming through it.
 
-**Devices.** A sign-in lasts 30 days from its last use, a year at most; on a device that is not to be remembered, 12 hours. A removed device is out at once, with everything it has open. A company that is not running then is told as soon as it runs; until then nobody can use that sign-in, because the door no longer passes it on.
+**Devices.** A sign-in lasts 30 days from its last use (a year at most); without "remember", 12 hours. Removing a device cuts its streams and tokens at once (under a second). Any company that is down when a device is removed is told as soon as it returns, and the door refuses the removed device immediately meanwhile.
 
-**Limits.** Five wrong codes lock signing in for a minute. A device has at most 32 streams and sockets open. A talk needs its token within five seconds. A slow reader is held back, never stored: the company then drops sound or ends the stream, as it does at its own address.
+**Limits.** Five wrong codes lock sign-in for a minute. Each device may hold at most 32 open streams and sockets. A voice talk socket must authenticate within five seconds. Slow readers are back-pressured rather than buffered.
 
-**A company that is away** answers `company_down`; the others go on, and it comes back by itself.
+**A company that is away** answers `company_down`; the other companies stay usable, and it recovers automatically when it starts again.
 
-**What you trust.** The door holds a key to every company you add, so whoever can read your files on this computer can open them all. That was so before: the companies' own keys are in the same account. Tailscale carries the calls; the name of this computer appears in public certificate logs.
+**Measured footprint** (`node scripts/measure-door.mjs`, stand-in model and voice servers on loopback):
+- Added voice talk roundtrip delay through the door: under 1 ms median (budget: <= 20 ms).
+- `cardea door serve` memory: ~47 MB private (`RssAnon`) / ~128 MB total `VmRSS` idle, and ~48 MB private / ~128 MB `VmRSS` with 3 open SSE streams and 1 active voice talk socket.
+
+Note: automated tests, the real-browser loopback walk (`scripts/walk-one-page.mjs`), isolated systemd restart rehearsal and latency/memory measurements pass; a live check over a real Tailscale network from a real phone is still open (**not proven live**).
 
 ## What a company does for it
 
-A company joins with a key of 32 random bytes. It keeps only the key's digest, in the private file `door-key.json` of its folder. With the key the door can do three things and nothing else:
+A company joins with a 32-byte random key and stores only its SHA-256 digest in `<home>/door-key.json` (mode 0600). With that key the door can call three routes and nothing else:
 
 | Call | What it does |
 |---|---|
-| `POST /api/v1/door/session` | Opens a browser session for one device, or renews it. The number stays the same; the token before stops. |
+| `POST /api/v1/door/session` | Opens or renews a browser session for one device. The session ID stays the same; the previous token stops. |
 | `POST /api/v1/door/session/end` | Ends the session of one device. |
-| `GET /api/v1/door/hello` | Says the company's name and version. |
+| `GET /api/v1/door/hello` | Returns the company's name and version. |
 
-All three answer 404 in a company that never joined. Wrong keys have a limit of their own.
+All three answer 404 in a company that never joined. Wrong keys have a separate rate limit.
 
-Such a session reaches every receptionist of that company, is never an administrator, and carries a mark that says where it came from. Because of the mark, and not only because of a forwarding header, it never counts as the computer Cardea runs on. It cannot:
-
-- add a device;
-- see or add the other companies on that computer;
-- open the side panel of Google Meet;
-- start a Google sign-in. An approval that would start one says so in place of its button, and names the page where it works.
-
-**Removing a device in one company.** The Devices page of a company marks these sessions. Removed there, the device stays out of that company only, until it signs in at the shared address again.
-
-**What is written down.** The company's own record holds joining, each session opened, each one ended or removed, and leaving, with the device's number and name. It never holds a key or a token.
-
-**Leaving.** When the key goes, every session made with it ends at once.
+Door sessions reach every receptionist of that company, are never administrators, and carry a `via: door` mark so they never count as the computer Cardea runs on. Removing a door session on a company's own Devices page keeps that device out of that company until it signs in anew. Every join, session open/end, removal and leave is written to the company's audit log with the device ID and label (never a key or token). When a company leaves (or `cardea door stop --for-good` runs), its key is removed and every door session ends at once.

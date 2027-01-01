@@ -259,12 +259,9 @@ export const UI_SESSIONS_FILE = 'ui-sessions.json';
 export const UI_SCOPES = ['read', 'read_sensitive', 'write'] as const;
 export type UiScope = (typeof UI_SCOPES)[number];
 
-/** How long a `ui` token lasts: 12 hours, or 30 days when the browser asked to stay signed in. */
-export const UI_SESSION_MS = 12 * 60 * 60 * 1000;
-export const UI_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+import { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS } from './ui-constants.js';
 
-/** A device label: printable, short, never a secret. */
-export const UI_DEVICE_LABEL = /^[\x20-\x7e]{1,64}$/;
+export { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS };
 
 export interface UiSession {
   id: string;

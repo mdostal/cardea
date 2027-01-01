@@ -523,9 +523,9 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   and `operator_address.set`. A change needs approval, by a signed-in person or at the terminal. Once an address is set,
   `cardea ui pair` prints `<address>/ui/` and its QR code; pairing itself stays on the
   computer Cardea runs on and is never offered over the API or MCP.
-- **From the shared page of several companies (s51, being built).** `POST /api/v1/door/session` opens a session for a
+- **From the shared page of several companies (s51).** `POST /api/v1/door/session` opens a session for a
   device that signed in at the shared address. It is marked `via: door` in `ui.sessions.list`, never counts as this
-  computer and cannot connect Google or open the Meet panel. See
+  computer and cannot connect Google, approve machine-level changes or open the Meet panel. See
   [one-page-for-all-companies.md](one-page-for-all-companies.md).
 - **What a signed-in browser may call.** The operations these screens use and nothing else, for the
   paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and

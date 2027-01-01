@@ -7,7 +7,7 @@
 // - the service and a command at the terminal change the same files, each change under a lock and read again for each
 //   request, so a removal counts at once in both.
 import { createHash, randomBytes } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { DOOR_DEVICE, DOOR_KEY } from '../home/door-key.js';
@@ -15,7 +15,7 @@ import { mkdirPrivate } from '../home/guards.js';
 import { installsFolder } from '../home/installs-list.js';
 import { readPrivateFile, withHomeLock, writePrivateFile } from '../home/private-file.js';
 import type { HomePath } from '../home/resolve.js';
-import { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS } from '../home/token.js';
+import { UI_DEVICE_LABEL, UI_REMEMBER_MS, UI_SESSION_MS } from '../home/ui-constants.js';
 
 const COMPANIES_FILE = 'companies.json';
 const DEVICES_FILE = 'devices.json';
@@ -227,8 +227,17 @@ export function openDoorStore(folder: HomePath, clock: () => number = Date.now) 
         result: undefined,
       }));
     },
+    /** Removes every signed-in device, pending removal and waiting pairing code. */
+    clearDevices(): void {
+      changeDevices(() => ({ devices: [], owed: [], result: undefined }));
+      rmSync(join(folder, 'ui-pairing.json'), { force: true });
+    },
 
     address: (): DoorAddress | undefined => read(ADDRESS_FILE, address.optional(), undefined),
     setAddress: (next: DoorAddress) => write(ADDRESS_FILE, next),
+    clearAddress(): void {
+      rmSync(join(folder, ADDRESS_FILE), { force: true });
+      seen.delete(ADDRESS_FILE);
+    },
   };
 }

@@ -56,8 +56,12 @@ export function registerCommands(program: Command): void {
     .action((_flags, self: Command) => run(self, runDoorStart));
   door
     .command('stop')
-    .description('Stop the shared page; its address, companies and devices are kept.')
-    .action((_flags, self: Command) => run(self, runDoorStop));
+    .description('Stop the shared page; its address, companies and devices are kept unless --for-good is given.')
+    .option(
+      '--for-good',
+      'end every session it opened, remove its service, give back its address and forget companies and devices',
+    )
+    .action((flags: { forGood?: boolean }, self: Command) => run(self, (io) => runDoorStop(flags, io)));
   door
     .command('address')
     .description('Show the private address of the shared page, or choose it once, over Tailscale.')

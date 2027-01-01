@@ -21,7 +21,7 @@ import { isSameOrigin, type OriginPolicy, validatedHost } from '../control/guard
 import { ATTEMPT_WINDOW_MS, createAttemptLimiter, redeemPairing } from '../control/ui/pairing.js';
 import { registerUiShell } from '../control/ui/static.js';
 import { version } from '../core/version.js';
-import { UI_DEVICE_LABEL } from '../home/token.js';
+import { UI_DEVICE_LABEL } from '../home/ui-constants.js';
 import { bearerToken } from '../http/auth.js';
 import type { Logger } from '../log/logger.js';
 import { type Companies, CompanyRefused, createCompanies } from './companies.js';

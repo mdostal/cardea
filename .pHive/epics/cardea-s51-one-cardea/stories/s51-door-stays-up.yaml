@@ -1,7 +1,7 @@
 id: s51-door-stays-up
 epic: cardea-s51-one-cardea
 title: It starts by itself, is updated with the rest and can be taken away
-status: pending
+status: done
 ticket: PANT-4911
 complexity: medium
 methodology: bdd
@@ -23,3 +23,9 @@ cross_cutting:
   action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
 - concern: documentation
   action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.
+proof:
+- apps/receptionist/test/door/command.test.ts
+- apps/receptionist/test/door/doctor.test.ts
+- apps/receptionist/test/update/two-homes.test.ts
+- apps/receptionist/test/http/listeners.test.ts
+- scripts/measure-door.mjs

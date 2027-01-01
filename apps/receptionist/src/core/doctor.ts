@@ -34,6 +34,7 @@ import {
 } from '../adapters/storage/restic.js';
 import { DEFAULT_SIGNAL_PORT } from '../adapters/voice-runtime/livekit/local.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
+import { doorDoctorFindings } from '../door/doctor.js';
 import { type AccessHost, checkAccess, defaultAccessHost, icaclsFix } from '../home/access.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -906,6 +907,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'storage', run: storageCheck },
   { name: 'meeting seats', run: seatsCheck },
   { name: 'registry', run: registryCheck },
+  { name: 'shared page', run: (ctx) => doorDoctorFindings(ctx.env) },
   { name: 'repository hooks', run: hooksCheck },
   { name: 'MCP client', run: mcpClientCheck },
 ];

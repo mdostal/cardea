@@ -11,14 +11,21 @@ import { joinDoor, leaveDoor } from '../../control/ui/door-route.js';
 import { createPairing, formatCode, PAIRING_TTL_MS } from '../../control/ui/pairing.js';
 import { createDoorAddress, type DoorAddresses } from '../../door/address.js';
 import { createCompanies } from '../../door/companies.js';
-import { createDoorServer, devicesView } from '../../door/server.js';
-import { DOOR_UNIT, startDoorService, stopDoorService } from '../../door/service.js';
+import { type RunningDoor, serveDoor } from '../../door/serve.js';
+import { devicesView } from '../../door/server.js';
+import {
+  DEFAULT_DOOR_PORT,
+  DOOR_UNIT,
+  removeDoorService,
+  startDoorService,
+  stopDoorService,
+} from '../../door/service.js';
 import { type Company, type DoorStore, doorFolder, openDoorStore } from '../../door/store.js';
 import { installName } from '../../home/installs-list.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
-import { removeRunFile, runningService, writeRunFile } from '../../home/run-file.js';
+import { runningService } from '../../home/run-file.js';
 import { secretsPath, UI_DEVICE_LABEL } from '../../home/token.js';
-import { createLogger, type Logger } from '../../log/logger.js';
+import type { Logger } from '../../log/logger.js';
 import { tailscaleHere } from '../../operator-address/service.js';
 import type { TailscaleCommand } from '../../operator-address/tailscale.js';
 import { type HostShell, inertShell, localShell } from '../../where/host.js';
@@ -27,7 +34,6 @@ import { cardeaUnitFiles, operatorPortIn, unitHome } from '../../where/service.j
 import type { OperationServices } from '../types.js';
 import { addressQr } from './ui-pair.js';
 
-const DEFAULT_PORT = 8740;
 const HOST = '127.0.0.1';
 const START_MS = 15_000;
 
@@ -54,7 +60,7 @@ function storeOf(io: DoorIo): DoorStore {
 }
 
 function portOf(env: NodeJS.ProcessEnv): number {
-  const port = Number(env.CARDEA_DOOR_PORT ?? DEFAULT_PORT);
+  const port = Number(env.CARDEA_DOOR_PORT ?? DEFAULT_DOOR_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error(`CARDEA_DOOR_PORT is not a port.`);
   return port;
 }
@@ -285,35 +291,55 @@ async function answers(url: string, ms: number): Promise<boolean> {
   }
 }
 
-export async function runDoorStop(io: DoorIo): Promise<void> {
-  const stopped = await stopDoorService(shellOf(io));
+export async function runDoorStop(optsOrIo: { forGood?: boolean } | DoorIo, maybeIo?: DoorIo): Promise<void> {
+  const isIo = (value: { forGood?: boolean } | DoorIo): value is DoorIo => 'env' in value && 'write' in value;
+  const opts = isIo(optsOrIo) ? {} : optsOrIo;
+  const io = isIo(optsOrIo) ? optsOrIo : (maybeIo as DoorIo);
+  if (opts.forGood !== true) {
+    const stopped = await stopDoorService(shellOf(io));
+    io.write(
+      stopped
+        ? 'The shared page is stopped and stays so. Its address, companies and devices are kept, and each company still opens at its own address.\n'
+        : 'The shared page is not set up as a service here.\n',
+    );
+    return;
+  }
+  const store = storeOf(io);
+  const removedService = await removeDoorService(shellOf(io));
+  const companies = store.companies();
+  for (const one of companies) {
+    if (existsSync(one.folder)) await leaveDoor(one.folder as HomePath);
+    store.dropCompany(one.tag);
+  }
+  store.clearDevices();
+  const kept = store.address();
+  let unpublished = false;
+  if (kept !== undefined) {
+    unpublished = await (await addressesOf(io, store)).unpublish(kept);
+    store.clearAddress();
+  }
   io.write(
-    stopped
-      ? 'The shared page is stopped and stays so. Its address, companies and devices are kept, and each company still opens at its own address.\n'
-      : 'The shared page is not set up as a service here.\n',
+    [
+      removedService ? 'The shared page is stopped and its service has been removed.' : 'The shared page is cleared.',
+      companies.length === 0
+        ? 'No companies were joined.'
+        : `Every session it opened in ${companies.map((one) => one.name).join(', ')} has ended.`,
+      ...(kept === undefined
+        ? []
+        : [
+            unpublished
+              ? `Its address (${kept.url}) has been given back.`
+              : `Its address (${kept.url}) was no longer pointing here and has been forgotten.`,
+          ]),
+      'Each company, its data and its own address work as before.',
+      '',
+    ].join('\n'),
   );
 }
 
-export interface RunningDoor {
-  url: string;
-  close(): Promise<void>;
-}
+export type { RunningDoor };
 
 /** The service itself: runs until it is closed. It does not start while Funnel is on for its address. */
 export async function runDoorServe(io: DoorIo): Promise<RunningDoor> {
-  const store = storeOf(io);
-  const kept = store.address();
-  if (kept !== undefined) await (await addressesOf(io, store)).check(kept);
-  const app = createDoorServer({ store, logger: io.logger ?? createLogger() });
-  const url = `http://${HOST}:${portOf(io.env)}`;
-  await app.listen({ host: HOST, port: portOf(io.env) });
-  writeRunFile(store.folder, { pid: process.pid, operatorUrl: url });
-  io.write(`The shared page listens on ${url}\n`);
-  return {
-    url,
-    async close() {
-      removeRunFile(store.folder, process.pid);
-      await app.close();
-    },
-  };
+  return serveDoor(io);
 }

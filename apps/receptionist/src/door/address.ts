@@ -103,6 +103,15 @@ export function createDoorAddress(command: TailscaleCommand, listener: OperatorL
           `${url} does not lead to the page of all your companies. Run cardea door address to publish it again.`,
         );
     },
+
+    /** Gives the address back when it still leads to this listener; leaves anything else alone. */
+    async unpublish({ url, port }: DoorAddress): Promise<boolean> {
+      const at = `${new URL(url).hostname}:${port}`;
+      const config = await client.serveConfig();
+      if (!same(config.web[at], target)) return false;
+      await client.unserve(port);
+      return true;
+    },
   };
 }
 export type DoorAddresses = ReturnType<typeof createDoorAddress>;
