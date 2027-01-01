@@ -1,6 +1,6 @@
 {
   "name": "@cardea/operator-ui",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Cardea operator UI: the browser app served on the operator listener.",
   "license": "MIT",
   "private": true,

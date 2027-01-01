@@ -1,6 +1,6 @@
 {
   "name": "@cardea/conversation",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Cardea's reusable conversation engine: back-and-forth conversation and memory, with no receptionist logic and no host access.",
   "license": "MIT",
   "type": "module",
