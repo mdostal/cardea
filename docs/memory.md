@@ -239,8 +239,8 @@ SDK bindings and the developer benchmark. Neither adds an operator action.
 ### Offline benchmark
 
 With Node 24 and a trusted checkout of mdostal/mnemosyne, run
-`node scripts/research/cardea-layers.mjs ../mnemosyne/plugin/index.mjs`.
-The synthetic corpus in `scripts/research/cardea-layers.json` is Cardea's
+`node ../cardea-ops/scripts/research/cardea-layers.mjs ../mnemosyne/plugin/index.mjs`.
+The synthetic corpus in `../cardea-ops/scripts/research/cardea-layers.json` is Cardea's
 contribution to #80. The runner checks exact content and provenance, foreign
 queries, export denial and immediate visibility after reopening. It prints
 local latency percentiles in milliseconds over 100 recalls per fixture.

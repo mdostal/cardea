@@ -4,16 +4,16 @@ title: A Windows bundle in the release, with Node, the built app and its Windows
 status: done
 ticket: PANT-3726
 proof:
-- test/scripts/windows-bundle.test.ts
-- test/scripts/release-files.test.ts
-- test/scripts/mac-app.test.ts
+- cardea-ops:test/scripts/windows-bundle.test.ts
+- cardea-ops:test/scripts/release-files.test.ts
+- cardea-ops:test/scripts/mac-app.test.ts
 - docs/updates.md
 - docs/live-checks.yaml
 complexity: medium
 methodology: bdd
 depends_on: []
 description: >-
-  Ticket 7 of docs/research/windows-install.md, section 3 (Option A). `scripts/windows-bundle.mjs` makes
+  Ticket 7 of docs/research/windows-install.md, section 3 (Option A). `cardea-ops:scripts/windows-bundle.mjs` makes
   `cardea-<version>-win-x64.zip` from a signed release: the pinned Node 24 for Windows x64, the app built from that
   release with its production dependencies for win32/x64 (npm ci --os=win32 --cpu=x64), onnxruntime trimmed to
   win32/x64, and a `cardea.cmd` that runs that Node. It signs the zip with the release key, over a message of its
@@ -29,27 +29,27 @@ acceptance_criteria:
 - Given release-files and a Windows bundle in the release folder, then the zip and its .sig go into the release files and SHA256SUMS; without one, the files are as before and the command says the Windows bundle is missing.
 - Given what only Windows can prove (node.exe starts, the native modules load, cardea.cmd runs), then the command says it was not checked and docs/live-checks.yaml has it as not_run.
 test_plan:
-- test/scripts/windows-bundle.test.ts builds a bundle on Linux with a stand-in npm and a stand-in Node zip under a test pin, no network.
-- test/scripts/release-files.test.ts with and without a bundle.
+- cardea-ops:test/scripts/windows-bundle.test.ts builds a bundle on Linux with a stand-in npm and a stand-in Node zip under a test pin, no network.
+- cardea-ops:test/scripts/release-files.test.ts with and without a bundle.
 - One real build from the dev checkout on Linux (the real npm and the real pinned Node zip), file count and size written in the pull request.
 context:
   key_files:
   - path: docs/research/windows-install.md
     purpose: Section 1.7 (native modules, npm ci --os=win32 --cpu=x64) and section 3, ticket 7
-  - path: scripts/release-files
+  - path: cardea-ops:scripts/release-files
     purpose: What a release publishes
-  - path: scripts/zip-folder.mjs
+  - path: cardea-ops:scripts/zip-folder.mjs
     purpose: The zip writer the Mac app uses
 files_to_create:
-- scripts/windows-bundle.mjs
+- cardea-ops:scripts/windows-bundle.mjs
 - scripts/windows-bundle.d.mts
-- packaging/windows/node.json
-- packaging/windows/cardea.cmd
-- test/scripts/windows-bundle.test.ts
+- cardea-ops:packaging/windows/node.json
+- cardea-ops:packaging/windows/cardea.cmd
+- cardea-ops:test/scripts/windows-bundle.test.ts
 files_to_modify:
-- file: scripts/zip-folder.mjs
+- file: cardea-ops:scripts/zip-folder.mjs
   change: Writes entry by entry instead of in memory, and can be imported
-- file: scripts/release-files
+- file: cardea-ops:scripts/release-files
   change: Takes the Windows bundle when it is there
 - file: docs/updates.md
   change: How the Windows bundle is made and checked

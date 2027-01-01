@@ -37,7 +37,7 @@ Read in the code on 29 December 2026, and again on 30 December for the switch pe
 | Chrome | `adapters/channel/meet-browser/install.ts` | Fetched from Google for Linux, x64 and arm64. **Refused on a Mac.** On Debian its libraries and Xvfb need an administrator |
 | Chrome's sign-in | `attach.ts` (`--password-store=basic`, `SingletonLock`), D102 | In the profile itself on Linux, not in a keyring. Copies leave the profile out. D102 says "never copy a session between profiles" |
 | Hidden screen | `display.ts` | gamescope or Xvfb, Linux only |
-| How many fit | `core/seat-memory.ts`; `scripts/load-test.mjs`, `scripts/load/` | Meetings: an estimate from memory. Calls: only the load test, whose figures go to a file nobody reads afterwards |
+| How many fit | `core/seat-memory.ts`; `cardea-ops:scripts/load-test.mjs`, `cardea-ops:scripts/load/` | Meetings: an estimate from memory. Calls: only the load test, whose figures go to a file nobody reads afterwards |
 | Running commands elsewhere | `where/host.ts` (`sshShell`) | SSH with the operator's own set-up, never a password question. In use by `where move` and `update send` |
 | Mac service | `scripts/install` (`write_agent`) | A launchd agent with **one fixed name**, so one home per account. The program itself (`where/service.ts`) knows systemd and Podman only |
 
@@ -64,7 +64,7 @@ After the second grill, read and partly tried on 30 December:
 | Opening the page on its own computer | D133 | What is to be made stricter: ticket PANT-4558 |
 | Restoring one receptionist | `lifecycle/backup-restore.ts` | Writes the company's identity over the copy's, so the check for another install does not stop it |
 | Ways in | `where/receive.ts`, `where/move.ts`, `where/install-on-server.ts`, `lifecycle/install-pack.ts` | None knows a side |
-| Load test | `scripts/load-test.mjs` | Ends at 8 calls and 2 meetings, with stand-ins. It can say "held 8", never "8 is the limit" |
+| Load test | `cardea-ops:scripts/load-test.mjs` | Ends at 8 calls and 2 meetings, with stand-ins. It can say "held 8", never "8 is the limit" |
 | Updates | `update.mode` | `off`, `notify`, `auto`. `notify` says that there is a version and installs nothing |
 
 ## The move by hand, 30 December

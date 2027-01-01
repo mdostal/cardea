@@ -69,6 +69,10 @@ The hooks are bypassable. They are not installed on a fresh clone, `git push --n
 - **Biome** has its security rules switched on in `biome.json` (no `eval`, no raw HTML, no script URLs, no SQL built by interpolation). Suppress one only on the line, with the reason.
 - **The container build context is an allow list.** `.dockerignore` shuts everything out and lets back in only what the `Dockerfile` copies. To copy a new path, add it to both, and to the reviewed list in `apps/receptionist/test/container/dockerfile.test.ts`.
 
+## Operations tooling lives in `cardea-ops`
+
+This repository holds what ships and what `scripts/verify` runs. Rehearsals, packaging, the load test, measuring and live-check scripts and the research harnesses that no check runs are in the companion repository `cardea-ops` (D259). In these docs a path that starts with `../cardea-ops/` is a file of that repository, checked out beside this one; its tools find this checkout through `CARDEA_DIR` (default: the folder `cardea` beside it). In `.pHive` a proof that moved there is written `cardea-ops:<path>`. Do not add a script here that no check and no running code uses: it belongs there.
+
 ## Secrets and shell history
 
 Never pipe answers that contain a secret into a command (for example `echo "$TOKEN" | cardea ...` or `printf 'key\n' | ...`). The command line is saved in your shell history, where the secret stays in plain text. Enter secrets at the interactive prompt, or point the command at a file (`*_FILE` options) with permissions only you can read.

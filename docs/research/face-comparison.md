@@ -10,7 +10,7 @@ From the repository root on Linux with Node 24.15 or newer and four available lo
 npm ci --ignore-scripts
 npm run build
 npx playwright-core install chromium
-taskset -c 0-3 node --import tsx scripts/research/face-comparison.mjs > faces.md
+taskset -c 0-3 node --import tsx ../cardea-ops/scripts/research/face-comparison.mjs > faces.md
 ```
 
 The script writes Markdown to stdout and individual onset delays, frame counts and fallback counts to stderr. One run on a shared Ryzen 9 5950X host with Chromium 160 headless, GPU disabled and software WebGL. **All characters are test assets** from Doorway, generated PNG layers and the same small VRM bust on both surfaces. Pixel 5 is Playwright mobile emulation on this CPU. Physical phone thermals, battery and GPU performance remain unmeasured.

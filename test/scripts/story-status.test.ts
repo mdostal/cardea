@@ -222,6 +222,30 @@ describe('story-status', () => {
     expect(result.stderr).toContain('x-greeting.yaml: names test "apps/x/test/missing.test.ts", which does not exist');
   });
 
+  it('takes a proof in the cardea-ops repository as written, and still checks the ones in this checkout', () => {
+    const repo = repository();
+    const body = (proof: string, text: string) =>
+      story('x-greeting', `status: done\nticket: PANT-1\nproof:\n${proof}acceptance_criteria:\n- "${text}"\n`);
+    write(
+      repo,
+      '.pHive/epics/cardea-x/stories/x-greeting.yaml',
+      body('- cardea-ops:test/scripts/bundle.test.ts\n', 'Test: `cardea-ops:test/scripts/bundle.test.ts`'),
+    );
+    expect(run(repo).status).toBe(0);
+    // The same names without the mark are files of this checkout, and they are not there.
+    write(
+      repo,
+      '.pHive/epics/cardea-x/stories/x-greeting.yaml',
+      body('- test/scripts/bundle.test.ts\n', 'Test: `test/scripts/bundle.test.ts`'),
+    );
+    const result = run(repo);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('x-greeting.yaml: proof "test/scripts/bundle.test.ts" does not exist');
+    // The mark alone names nothing.
+    write(repo, '.pHive/epics/cardea-x/stories/x-greeting.yaml', body('- "cardea-ops:"\n', 'none'));
+    expect(run(repo).stderr).toContain('x-greeting.yaml: proof "cardea-ops:" does not exist');
+  });
+
   it('fails when a done story names no proving test, or a dropped story gives no reason', () => {
     const repo = repository();
     write(repo, '.pHive/epics/cardea-x/stories/x-greeting.yaml', story('x-greeting', 'status: done\nticket: PANT-1\n'));

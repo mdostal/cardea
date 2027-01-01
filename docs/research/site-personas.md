@@ -10,8 +10,8 @@ Second step (passes 5 to 8): this step added the face, the "what sets it apart" 
 
 - **Page.** `scripts/site-build` output served under `/cardea/`, the same subpath as `https://mdostal.github.io/cardea/`, with the demo under `/cardea/demo/`.
 - **Ariadne.** Crawl at desktop (1440) and phone (390) sizes, then measure, contrast in light and dark, and the check rules (dead ends, chrome share, target size, heavy screen at 1,500 words or more).
-- **Personas.** `scripts/research/site-personas.mjs` reuses the thirty invented operators from `scripts/research/persona-sim/personas.json`. Each persona reads what a visitor sees on the page: those with an even index read at phone size, those with an odd index at desktop size. Each returns a score from 1 to 10, how clear the first screen, install, trial and trust were, what it would do next, and where it got stuck. The model is `sonnet`, run through `with-claude-credential`. The summary groups the scores by comfort with technology (1 to 5) and by device.
-- Re-run it with `node scripts/research/site-personas.mjs --url <served page> --out <dir> --jobs 3`, after `scripts/site-build`.
+- **Personas.** `../cardea-ops/scripts/research/site-personas.mjs` reuses the thirty invented operators from `scripts/research/persona-sim/personas.json`. Each persona reads what a visitor sees on the page: those with an even index read at phone size, those with an odd index at desktop size. Each returns a score from 1 to 10, how clear the first screen, install, trial and trust were, what it would do next, and where it got stuck. The model is `sonnet`, run through `with-claude-credential`. The summary groups the scores by comfort with technology (1 to 5) and by device.
+- Re-run it with `node ../cardea-ops/scripts/research/site-personas.mjs --url <served page> --out <dir> --jobs 3`, after `scripts/site-build`.
 
 ## Ariadne, per pass
 

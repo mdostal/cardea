@@ -17,4 +17,4 @@ acceptance_criteria:
 - "Setting up shows no menu; an install with no receptionist opens the start page (shell.test.tsx)."
 - "Voice that is set up but not running is one press on the Talk page, and words where Cardea cannot restart itself (talk.test.tsx)."
 - "An approval says what changes in plain words; its technical name and the terminal command are under Details (approvals.test.tsx)."
-- "No screen fails WCAG 2 AA contrast or scrolls sideways, light and dark, desktop and phone (scripts/research/ariadne-judge --screens-only)."
+- "No screen fails WCAG 2 AA contrast or scrolls sideways, light and dark, desktop and phone (cardea-ops:scripts/research/ariadne-judge --screens-only)."

@@ -27,7 +27,7 @@ export const LIVE_FACE_COOLDOWN_MS = 5_000;
 export const LIVE_FACE_MAX_FALLBACKS = 3;
 /**
  * A model to draw when the character has none yet, such as the GNM OpenXR test head converted with
- * `scripts/research/gnm-openxr-head-glb.mjs`. It is read once per meeting and named on the camera.
+ * `scripts/research/gnm-openxr-head-glb.mjs` of the cardea-ops repository. It is read once per meeting and named on the camera.
  * Process-wide, like `CARDEA_EXPRESSION_MS`, and excluded from runtime operations (D27).
  */
 export const LIVE_FACE_TEST_MODEL_ENV = 'CARDEA_LIVE_FACE_TEST_MODEL';

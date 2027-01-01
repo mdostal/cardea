@@ -1,7 +1,7 @@
 // What a meeting seat costs in memory, and whether one more fits (PANT-2888). A meeting joined in a browser
 // runs its own Chrome with the character on a 1280x720 camera; one that runs out of memory slows every
 // call and meeting on the machine, so a join that would not fit is refused with a message instead.
-// The budgets are measured with scripts/measure-seat.mjs; docs/install-server.md has the numbers.
+// The budgets are measured with scripts/measure-seat.mjs of the cardea-ops repository; docs/install-server.md has the numbers.
 import { totalmem } from 'node:os';
 import { INSTALL_MEETING_SEAT_MB } from '../settings/install.js';
 
