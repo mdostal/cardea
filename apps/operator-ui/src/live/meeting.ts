@@ -27,6 +27,12 @@ export interface LiveMeeting {
    * of the state, and kept for the rest of the meeting.
    */
   stopped?: string;
+  /**
+   * It hosts the meeting and no person has come yet (`waiting_for_guest`, PANT-4933); gone at `guest_arrived` or the
+   * end. `guestLate`: the owner was told that the guest has not come (the reason `no_show`).
+   */
+  waitingForGuest?: true;
+  guestLate?: true;
   /** Over for the receptionist: nothing can be pressed any more. */
   over: boolean;
 }
@@ -69,6 +75,19 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
       current = data.state === 'camera_lost' ? { ...rest, unseen: true } : rest;
       continue;
     }
+    if (data.state === 'waiting_for_guest' || data.state === 'guest_arrived') {
+      if (current?.id !== id || current.over) continue;
+      const { waitingForGuest: _was, guestLate: _late, ...rest } = current;
+      current =
+        data.state === 'waiting_for_guest'
+          ? {
+              ...rest,
+              waitingForGuest: true,
+              ...(data.reason === 'no_show' || current.guestLate ? { guestLate: true as const } : {}),
+            }
+          : rest;
+      continue;
+    }
     if (data.state === 'listening_stopped') {
       if (current?.id !== id || current.over) continue;
       current = { ...current, stopped: typeof data.reason === 'string' ? data.reason : 'unknown' };
@@ -88,7 +107,12 @@ export function meetingFromEvents(events: readonly StreamEvent[]): LiveMeeting |
       current?.id === id && current.unseen && !over && !NEW_SESSION.includes(data.state)
         ? { unseen: true as const }
         : {};
-    current = { id, state: data.state, over, ...reason, ...kept, ...stopped, ...unseen };
+    // Still waiting for the guest whatever else happens, until one comes or it is over.
+    const guest =
+      current?.id === id && current.waitingForGuest && !over
+        ? { waitingForGuest: true as const, ...(current.guestLate ? { guestLate: true as const } : {}) }
+        : {};
+    current = { id, state: data.state, over, ...reason, ...kept, ...stopped, ...unseen, ...guest };
   }
   return current;
 }
