@@ -17,7 +17,7 @@ const STEPS = [
   'run acceptance:personas',
   'run test:verify',
   'run test:latency',
-  'run test:hidden-chrome',
+  'run test:display-chrome',
   'run scan',
   'run docs-check',
   'run smoke',

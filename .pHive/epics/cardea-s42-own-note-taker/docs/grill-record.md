@@ -120,7 +120,7 @@ Clean.
 
 ## Notes
 
-- Claims that hold: only one calendar is read for `every_event`; the page's form has no "only take notes"; `max_minutes` reaches four hours; scheduled end plus five minutes and five minutes of silence end a meeting today (`meetings/behaviour/leave-rules.ts:9-11`); talk that is not meant for the assistant uses up no turns, so the limit on turns does not end a long meeting in the stance `notes`; `install-server` does not install the hidden display (`scripts/install-server:126`).
+- Claims that hold: only one calendar is read for `every_event`; the page's form has no "only take notes"; `max_minutes` reaches four hours; scheduled end plus five minutes and five minutes of silence end a meeting today (`meetings/behaviour/leave-rules.ts:9-11`); talk that is not meant for the assistant uses up no turns, so the limit on turns does not end a long meeting in the stance `notes`; `install-server` does not install the separate display (`scripts/install-server:126`).
 - "One it cannot join is reported before it starts" (draft line 21) is new work: a skipped meeting is only an event `cancelled` today (`meetings/state-events.ts:17`), and lack of memory is known only at the join (`core/meetings-live.ts:408-430`).
 
 ## Out of scope (this pass)

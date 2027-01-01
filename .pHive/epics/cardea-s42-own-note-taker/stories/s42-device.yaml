@@ -6,10 +6,10 @@ ticket: PANT-4252
 complexity: medium
 methodology: bdd
 depends_on: []
-description: "The hidden display installed with the server, and the load measured."
+description: "The separate display installed with the server, and the load measured."
 acceptance_criteria:
-- "Given install-server on arm64, then the hidden display and what Chrome needs are there and doctor says the seat can start."
-- "Given a synthetic meeting on arm64, then Chrome starts on the hidden display and frames arrive."
+- "Given install-server on arm64, then the separate display and what Chrome needs are there and doctor says the seat can start."
+- "Given a synthetic meeting on arm64, then Chrome starts on the separate display and frames arrive."
 - "Given a real device, then processor and memory of one hour of Meet beside a phone call are written down and the default follows; until then the check is not run."
 cross_cutting:
 - concern: generic-core

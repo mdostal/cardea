@@ -2,6 +2,13 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## Unreleased
+
+- Cardea no longer stores or types a Google password. You sign the receptionist's Google profile in yourself, once: in its own Chrome window on a machine with a screen, or with **Sign in to Google Meet** in Settings on a server. `cardea meetings joiners sign_in` is gone from the terminal, the API and MCP; `cardea meetings joiners status` still says whether the profile is signed in. A password stored by an earlier version is no longer read and is deleted when you remove the browser joiner. If you bound one through your own secret store, unbind it (**not proven live**).
+- Chrome started for a meeting carries no switch that masks remote control. The one test-only start mode that passed `--disable-blink-features=AutomationControlled` no longer does (**not proven live**).
+- `cardea setup chrome` installs one pinned Google Chrome Stable version and checks the package's size and SHA-256 before unpacking it. A package that differs is deleted and nothing is installed. Before, it took whatever package Google served as "current", unchecked.
+- "Hidden display" is now called what it is, a separate display: Chrome for a meeting draws on a virtual screen of its own so that your desktop, speakers and notifications are left alone. The check `npm run test:hidden-chrome` is now `npm run test:display-chrome` (**not proven live**).
+
 ## 0.1.1 (2027-01-01)
 
 - In a hosted meeting, answering "Are we expecting anyone else?" with a short or clipped negative (such as "Nope, that should be it" or "No, that should be a") now prompts how to help instead of being sent to the model without context, ignores filler words, acknowledges when more guests are coming, and passes a guest's opening pitch straight into the conversation (**not proven live**).

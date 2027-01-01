@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// The hidden-chrome step of scripts/verify (`npm run test:hidden-chrome`, PANT-3218). It runs the real-Chrome
-// Meet joiner test on the hidden display Cardea starts (gamescope headless or Xvfb), so nothing shows on any
+// The display-chrome step of scripts/verify (`npm run test:display-chrome`, PANT-3218). It runs the real-Chrome
+// Meet joiner test on the separate display Cardea starts (gamescope headless or Xvfb), so nothing shows on any
 // screen. In order:
 //   1. the desktop boundary test (apps/receptionist/test/boundary/no-desktop-takeover.test.ts) must pass;
 //   2. without a browser or a display program on this machine, the step is skipped (exit 77) with the reason;
-//   3. the real-Chrome test runs with one worker and CARDEA_HIDDEN_CHROME=1.
+//   3. the real-Chrome test runs with one worker and CARDEA_DISPLAY_CHROME=1.
 // Its own environment carries no DISPLAY, WAYLAND_DISPLAY, WAYLAND_SOCKET or XAUTHORITY, whatever the shell had.
-// Every line it prints starts with "verify hidden-chrome:".
+// Every line it prints starts with "verify display-chrome:".
 
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
@@ -15,10 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const BOUNDARY = 'apps/receptionist/test/boundary/no-desktop-takeover.test.ts';
-const HIDDEN = 'apps/receptionist/test/adapters/meet-browser-attach-chrome.test.ts';
+const ON_DISPLAY = 'apps/receptionist/test/adapters/meet-browser-attach-chrome.test.ts';
 const SKIP = 77;
 
-const say = (line) => console.log(`verify hidden-chrome: ${line}`);
+const say = (line) => console.log(`verify display-chrome: ${line}`);
 
 const env = { ...process.env };
 for (const name of ['DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'XAUTHORITY']) delete env[name];
@@ -61,12 +61,12 @@ if (!browser) {
 }
 if (!display) {
   say(
-    'skipped: no hidden display program. Install Xvfb (Arch: sudo pacman -S xorg-server-xvfb; Debian or Ubuntu: sudo apt install xvfb), or gamescope on a machine with a Vulkan device.',
+    'skipped: no separate display program. Install Xvfb (Arch: sudo pacman -S xorg-server-xvfb; Debian or Ubuntu: sudo apt install xvfb), or gamescope on a machine with a Vulkan device.',
   );
   process.exit(SKIP);
 }
 
-say(`2. the real-Chrome test on a hidden ${display} display, with ${browser}, one worker (${HIDDEN})`);
-const status = vitest([HIDDEN, '--maxWorkers=1', '--no-file-parallelism'], { CARDEA_HIDDEN_CHROME: '1' });
+say(`2. the real-Chrome test on a hidden ${display} display, with ${browser}, one worker (${ON_DISPLAY})`);
+const status = vitest([ON_DISPLAY, '--maxWorkers=1', '--no-file-parallelism'], { CARDEA_DISPLAY_CHROME: '1' });
 say(status === 0 ? 'passed' : 'failed');
 process.exit(status === 0 ? 0 : 1);

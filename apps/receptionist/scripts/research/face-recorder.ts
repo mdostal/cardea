@@ -9,7 +9,7 @@
 // recorded voice, relative to the plan; the next step waits until it ends), {"guest": "question.wav"} (the other
 // person, mixed into the recording but never sent to the assistant's page) and {"busy": 1.2} (the assistant's page is
 // kept from drawing in time for so long, to see the still picture come and go). --graphics hidden runs an ordinary
-// Chromium on the joiner's own hidden display, as a meeting does; chip runs a headless one on the graphics chip;
+// Chromium on the joiner's own separate display, as a meeting does; chip runs a headless one on the graphics chip;
 // software draws without a chip. --as-written shows the name as the operator's own label, --clean no label at all.
 //
 // Written: face.webm, face.mp4 and stills/*.png (with ffmpeg), sheet.png (a picture every few seconds, labelled with

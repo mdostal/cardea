@@ -12,7 +12,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--meetings',
         field: 'meetings',
-        description: 'check the hidden seat, Google calendars and one live voice turn',
+        description: 'check the meeting seat, Google calendars and one live voice turn',
       },
       { flags: '--probe-model', field: 'probe_model', description: 'ask each local model for one token' },
     ],

@@ -18,7 +18,7 @@ It books a real meeting and drives signed-in browser profiles, so it runs at a t
   receptionist's own account in a second profile, so the tester joins by link with no knock. Another account
   works when its owner agreed to take part. Anonymous guests are not used; guest admission is checked in
   PANT-3225.
-- Linux with a hidden display (gamescope or Xvfb). Nothing opens on your screen.
+- Linux with a separate display (gamescope or Xvfb). Nothing opens on your screen.
 
 ## Running it
 
@@ -43,7 +43,7 @@ What it does, in order:
    booked without a yes.
 5. Books it with `booking.create`, approving the held request with `booking.approve` when the receptionist
    holds requests.
-6. Joins the tester by link from its own hidden display, so the opening line has someone to reach.
+6. Joins the tester by link from its own separate display, so the opening line has someone to reach.
 7. Lets the receptionist join the booked meeting by itself (PANT-3220); `meetings.sync` only reads the
    calendar now instead of in a few minutes.
 8. Plays three recorded questions (`scripts/live/questions/`, synthetic speech) through the tester's

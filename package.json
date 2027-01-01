@@ -18,7 +18,7 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
     "test:verify": "node scripts/test-rerun-crashed.mjs",
-    "test:hidden-chrome": "node scripts/test-hidden-chrome.mjs",
+    "test:display-chrome": "node scripts/test-display-chrome.mjs",
     "test:latency": "CARDEA_LATENCY_BUDGETS=1 vitest run --maxWorkers=1 --project application apps/receptionist/test/e2e/call-latency.test.ts apps/receptionist/test/adapters/meet-browser/live-face-camera.test.ts apps/receptionist/test/adapters/meet-browser/layered-face-camera.test.ts -t 'latency budgets'",
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",

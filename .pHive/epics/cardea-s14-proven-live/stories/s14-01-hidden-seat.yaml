@@ -8,7 +8,7 @@ methodology: bdd
 complexity: medium
 depends_on: []
 description: 'The joiner spawns Chrome with whatever DISPLAY the service inherited (`meet-browser/attach.ts:182`).
-  There is no hidden display, so a join either fails as `provider_error` or takes over the operator''s screen (LEVEL
+  There is no separate display, so a join either fails as `provider_error` or takes over the operator''s screen (LEVEL
   ZERO forbids this).
 
 

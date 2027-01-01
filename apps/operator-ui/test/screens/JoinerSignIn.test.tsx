@@ -27,9 +27,9 @@ it('shows the transient frame, scales pointer input, sends keys in order and cle
     renderScreen(<JoinerSignIn slug={SLUG} />);
     fireEvent.change(screen.getByLabelText('One-time approval code'), { target: { value: 'code' } });
     fireEvent.click(screen.getByText('Open sign-in view'));
-    const image = await screen.findByRole('img', { name: /hidden display/ });
+    const image = await screen.findByRole('img', { name: /separate display/ });
     expect(image.getAttribute('src')).toBe('data:image/jpeg;base64,abc');
-    const button = screen.getByRole('button', { name: /hidden display/ });
+    const button = screen.getByRole('button', { name: /separate display/ });
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 80));
     fireEvent.click(button, { clientX: 60, clientY: 40 });
     fireEvent.keyDown(button, { key: '5' });

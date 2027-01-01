@@ -24,7 +24,7 @@ The receptionist booked a Google Meet on its own calendar and never joined it. W
 | # | Cause | Where |
 |---|---|---|
 | 1 | The meetings sync reads `calendar.google`'s calendar (default `primary`), but `booking.google` writes to a secondary calendar. Nothing links the two. The default filter `meetings.select=attendee` with no `invite_address` keeps no events. | `calendar/select.ts:28-40`, `settings/schema.ts:830`, `booking/google/settings.ts:32` |
-| 2 | Chrome is spawned with no DISPLAY and there is no hidden display. Without a display the join fails as `provider_error`; with the operator's display it would take over their screen. | `meet-browser/attach.ts:182` |
+| 2 | Chrome is spawned with no DISPLAY and there is no separate display. Without a display the join fails as `provider_error`; with the operator's display it would take over their screen. | `meet-browser/attach.ts:182` |
 | 3 | Nothing checks that the joiner profile is signed in before a join, and no operation signs it in. | `meet-browser/chrome.ts:25` |
 | 4 | Hearing is captions only, found by minified class names, and fails silently when they change. Remote-audio hearing exists only in unmerged PR #229. | `meet-browser/meet-page.ts:509-517` |
 | 5 | Meeting settings, adding a joiner and `booking.create_mode` are terminal-prompt only, one setting at a time. There is no scripted end-to-end setup. | `settings/protected.ts:40-71`, `operations/ops/meetings.ts:305` |
@@ -106,7 +106,7 @@ This keeps D41: approval-required changes still need a person at a terminal, but
 
 1. books a meeting through the receptionist's booking operation, five minutes ahead, with a tester attendee;
 2. starts the service, or uses the running one;
-3. a **tester** seat joins the same Meet as an anonymous guest, on a second hidden display with its own Chrome. The receptionist admits it, as the host of its own meeting;
+3. a **tester** seat joins the same Meet as an anonymous guest, on a second separate display with its own Chrome. The receptionist admits it, as the host of its own meeting;
 4. the tester's microphone plays a recorded question;
 5. the tester taps the receptionist's audio.
 
@@ -162,18 +162,18 @@ PR #229 (PANT-2684) is a prerequisite of S14-04 and goes to review first.
 
 New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
 
-- An **anonymous guest** from an ordinary Chrome Stable on the hidden display, steered over a loopback DevTools port, was turned away with "You can't join this video call". `navigator.webdriver` was true. This matches 15 Dec.
-- A **signed-in account** in Chrome on the hidden display joined the same meeting and saw every remote audio track. Google's bot check spares signed-in accounts, not controlled anonymous browsers.
+- An **anonymous guest** from an ordinary Chrome Stable on the separate display, steered over a loopback DevTools port, was turned away with "You can't join this video call". `navigator.webdriver` was true. This matches 15 Dec.
+- A **signed-in account** in Chrome on the separate display joined the same meeting and saw every remote audio track. Google's bot check spares signed-in accounts, not controlled anonymous browsers.
 
 ### Operator decisions (each with a default; the build proceeds on the default)
 
-**OD1: Hidden display for Meet.** This amends the 15 Dec direction "no headless or virtual display" (`attach.ts:1-11`, `docs/meetings.md:298-308`).
+**OD1: Separate display for Meet.** This amends the 15 Dec direction "no headless or virtual display" (`attach.ts:1-11`, `docs/meetings.md:298-308`).
 - The 15 Dec failures were anonymous or test-build browsers. The 20 Dec probe was a signed-in account on Chrome Stable, and it joined.
 - The operator asked on 20 Dec for nothing on screen and for a path that deploys to a server.
-- **Default:** a hidden display (gamescope headless, else Xvfb) running ordinary Chrome Stable in attach mode, with no automation switches. OD2 also changes the sign-in rule.
+- **Default:** a separate display (gamescope headless, else Xvfb) running ordinary Chrome Stable in attach mode, with no automation switches. OD2 also changes the sign-in rule.
 
 **OD2. The operator decided on 20 Dec to use a bound credential (PANT-3219 revision 2).**
-- The approval-required operation runs on the hidden display. The install secret store or Portunus supplies the secret at runtime. Only the browser driver handles the value.
+- The approval-required operation runs on the separate display. The install secret store or Portunus supplies the secret at runtime. Only the browser driver handles the value.
 - Each session belongs to one profile. The operator reported that copying a session signed both profiles out. Sign the tester in independently.
 - Stop on a challenge. Keep account images and secrets out of stored events. The S14-02 implementation records the decision and updates the attach-mode rule and meeting guide.
 
@@ -186,7 +186,7 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
 
 ### Resolutions by finding
 
-- **V1. Seat.** Drop the noun. The meet-browser joiner gets a `display` capability (C4). There is one hidden display per Cardea service, shared by each receptionist's profile. The tester in S14-07 starts its own.
+- **V1. Seat.** Drop the noun. The meet-browser joiner gets a `display` capability (C4). There is one separate display per Cardea service, shared by each receptionist's profile. The tester in S14-07 starts its own.
 - **V2. Addresses.** The attendee and `invite_address` are the receptionist's **plus address** under D69 (for example `concierge+<slug>@`), never the bare account. Two receptionists on one account therefore never both select one meeting (T4).
 - **V3. Event names.** Use the existing `turn.heard` and `reply.spoken`. Hearing health extends #229's `meeting.state.data.audio.fallback` with `no_utterance` (S14-04) rather than adding a new event type.
 - **V4. Gate and ledger.** The gate is `scripts/release-gate.mjs` (PANT-2782). S14-07 adds `commit` and `measurements` fields to the ledger schema validated by `scripts/live-checks.mjs`.
@@ -200,7 +200,7 @@ New evidence gathered while resolving them (20 Dec, scratch probes on dragon):
   - anything else is left waiting and reported.
   - With the OD3 default the tester needs no admitting, so S14-09 does not block S14-07.
 - **H4, P3. Desktop leaks.**
-  - Chrome on the hidden display gets an allowlisted environment: no WAYLAND_DISPLAY, XAUTHORITY, DBUS, PULSE or PIPEWIRE variables, and a private XDG_RUNTIME_DIR.
+  - Chrome on the separate display gets an allowlisted environment: no WAYLAND_DISPLAY, XAUTHORITY, DBUS, PULSE or PIPEWIRE variables, and a private XDG_RUNTIME_DIR.
   - Switches: `--mute-audio`, `--password-store=basic`, `--disable-notifications`.
   - The boundary test asserts this. The hidden real-Chrome test runs in `scripts/verify` only after that boundary test passes, with one worker.
 - **H5. Servers.** The display order depends on the host: gamescope first only where a Vulkan device exists, otherwise Xvfb. The doctor proves a display by starting Chrome on it, not by finding the binary.

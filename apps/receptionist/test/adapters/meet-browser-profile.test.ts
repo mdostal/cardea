@@ -7,7 +7,7 @@ import { testHomeRoot } from '../support/test-home.js';
 it('S10.03 offers only a visible sign-in command, reusing the dedicated directory', () => {
   const dir = testHomeRoot();
   expect(profileReady(dir)).toBe(false);
-  // The profile's own password store, as the Chrome on the hidden display uses (PANT-3218).
+  // The profile's own password store, as the Chrome on the separate display uses (PANT-3218).
   expect(signInCommand(dir)).toBe(
     `google-chrome-stable --user-data-dir='${dir}/chrome' --password-store=basic https://meet.google.com/`,
   );

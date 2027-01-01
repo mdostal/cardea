@@ -30,34 +30,37 @@ const joiners = async (home: MeetingsHome, name = SLUG) => {
 const keysHeld = (home: MeetingsHome) => readSecretsEnv(home.home).split(TYPED_KEY).length - 1;
 
 describe('meetings.joiners (J3.34)', () => {
-  it('reads status on all surfaces and requires human approval for sign-in', async () => {
+  it('reads status on all surfaces and has no operation that signs in (D257)', async () => {
     h = await meetingsHome({ realJoiners: true });
     const input = { slug: SLUG };
     expect((await h.api('meetings.joiners.status', input)).body.data.status).toBe('unknown');
     expect((await h.mcp.callTool('meetings.joiners.status', input)).content[0]?.text).toContain('unknown');
     expect((await h.run(['meetings', 'joiners', 'status', SLUG])).out).toContain('unknown');
-    const pending = await h.api('meetings.joiners.sign_in', input);
-    expect(pending.status).toBe(202);
-    expect((await h.mcp.callTool('meetings.joiners.sign_in', input)).content[0]?.text).toContain(
-      pending.body.data.pending_approval.id,
-    );
-    expect((await h.run(['meetings', 'joiners', 'sign_in', SLUG, '--yes'])).exitCode).toBe(1);
+    expect((await h.api('meetings.joiners.sign_in', input)).status).toBe(404);
+    expect((await h.mcp.callTool('meetings.joiners.sign_in', input)).isError).toBe(true);
   });
-  it('stores the receptionist password only at terminal approval and keeps it out of settings, replies and doctor', async () => {
+  it('asks for no Google password when the browser joiner is added, and stores none', async () => {
     h = await meetingsHome({ realJoiners: true });
     const input = { slug: SLUG, adapter: 'channel.meet-browser', settings: { google_account: 'desk@example.invalid' } };
     const pending = await h.api('meetings.joiners.add', input);
     expect(pending.status).toBe(202);
+    const asked: string[] = [];
     const approval = await h.run(['approve', pending.body.data.pending_approval.id], {
       ...person,
-      ask: async (question: string) => /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '',
+      ask: async (question: string) => {
+        asked.push(question);
+        return /Type "([A-Z0-9]+)" to apply this change/.exec(question)?.[1] ?? '';
+      },
     });
     expect(approval.err).toBe('');
-    expect(keysHeld(h)).toBe(1);
-    const status = await h.api('meetings.joiners.status', { slug: SLUG });
+    expect(asked.join('\n')).not.toMatch(/password/i);
+    expect(keysHeld(h)).toBe(0);
+    expect(readSecretsEnv(h.home)).not.toContain('GOOGLE_PASSWORD');
+    // What it prints instead is how a person signs the profile in.
+    expect(approval.out).toContain('--password-store=basic https://meet.google.com/');
     const doctor = await h.run(['doctor']);
     expect(doctor.out + doctor.err).toContain('Google Meet sign-in: unknown');
-    expect(JSON.stringify([approval, await joiners(h), status.body, doctor])).not.toContain(TYPED_KEY);
+    expect(doctor.out + doctor.err).not.toContain('joiners sign_in');
   });
   it('joiners are added only through an approval', async () => {
     h = await meetingsHome();

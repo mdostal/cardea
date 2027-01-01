@@ -633,3 +633,6 @@ tickets:
   PANT-4807:
     kind: fix
     why: "The operator's own referral terms may be said; the check against agreeing took them for a yes. Proved by packages/conversation/test/safety/agreement.test.ts and apps/receptionist/test/safety/factories.test.ts."
+  PANT-4968:
+    kind: fix
+    why: "Security cleanup for 0.1.2 (D257 to D260): no stored or typed Google password, pinned and checked Chrome package, a security lint, one service-manager module, ops tooling moved to the cardea-ops repository. Proved by apps/receptionist/test/adapters/meet-browser-account.test.ts, apps/receptionist/test/core/meeting-doctor.test.ts, test/scripts/security-lint.test.ts and apps/receptionist/test/service-manager/commands.test.ts."

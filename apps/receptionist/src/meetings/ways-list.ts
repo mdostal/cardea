@@ -108,7 +108,7 @@ const CAME: Readonly<Record<string, string>> = {
   bad_target: 'the link or the number does not work',
   provider_error: 'it failed',
   chrome_missing: 'no Google Chrome was found',
-  no_display: 'Chrome had no hidden display to draw on',
+  no_display: 'Chrome had no separate display to draw on',
   profile_in_use: "the receptionist's Chrome was open in another window or meeting",
   no_voice: 'the receptionist has no voice set',
   no_line_free: 'the phone account had no call left for it',

@@ -1,11 +1,9 @@
-import { Secret } from '@cardea/conversation';
 import { chromium } from 'playwright-core';
 import { expect, it, vi } from 'vitest';
 import { profileAccount } from '../../src/adapters/channel/meet-browser/account.js';
 import { findChromium } from './meet-browser/chromium.js';
 
 const email = 'desk@example.invalid';
-const canary = 'canary-never-in-a-result';
 // Reduced offline reconstructions of the operator's chooser and field observations.
 // No account HTML, cookies, images or captured credentials are kept.
 const fixtures = {
@@ -25,7 +23,7 @@ const fixtures = {
   verify: "Verify it's you",
 };
 
-it('runs the driver against reduced account pages, caches only the same identity and never returns page data', async () => {
+it('reads the sign-in state from reduced account pages, types and clicks nothing, and never returns page data', async () => {
   const binary = findChromium();
   const browser = await chromium.launch({
     headless: true,
@@ -33,9 +31,9 @@ it('runs the driver against reduced account pages, caches only the same identity
     ...(binary ? { executablePath: binary } : {}),
   });
   try {
-    let start: keyof typeof fixtures = 'identifier';
+    let start: keyof typeof fixtures | 'signed_in' = 'identifier';
     const observed: unknown[] = [];
-    const password = vi.fn(async () => Secret.of(canary));
+    const asked: string[] = [];
     const open = vi.fn(async () => ({
       close: async () => {},
       async newPage() {
@@ -43,8 +41,15 @@ it('runs the driver against reduced account pages, caches only the same identity
         page.on('console', (msg) => observed.push(msg.text()));
         await page.route('**/*', (route) => {
           const url = new URL(route.request().url());
+          asked.push(`${url.hostname}${url.pathname}`);
           if (start === 'wrong' && url.hostname === 'accounts.google.com')
             return route.fulfill({ status: 302, headers: { location: 'https://myaccount.google.com/' } });
+          // A signed-in profile is sent on to the account page.
+          if (start === 'signed_in' && url.hostname === 'accounts.google.com')
+            return route.fulfill({
+              contentType: 'text/html',
+              body: "<script>location.href='https://myaccount.google.com/'</script>",
+            });
           const key =
             start === 'wrong'
               ? 'wrong'
@@ -52,13 +57,15 @@ it('runs the driver against reduced account pages, caches only the same identity
                 ? 'success'
                 : url.pathname === '/password'
                   ? 'password'
-                  : start;
+                  : start === 'signed_in'
+                    ? 'success'
+                    : start;
           return route.fulfill({ contentType: 'text/html', body: fixtures[key] });
         });
         return page;
       },
     }));
-    const check = profileAccount('one', email, open, password);
+    const check = profileAccount('one', email, open);
     const first = await check(false);
     expect(first.status).toBe('signed_out');
     expect(await check(false)).toEqual(first);
@@ -67,35 +74,39 @@ it('runs the driver against reduced account pages, caches only the same identity
     await check(false);
     now.mockRestore();
     expect(open).toHaveBeenCalledTimes(2);
-    expect(password).not.toHaveBeenCalled();
-    for (const entry of ['identifier', 'chooser'] as const) {
+    // D257: wherever Google asks who it is or for a password, the answer is "signed out". Nothing is entered,
+    // so no page ever moves on to the next step.
+    for (const entry of ['identifier', 'chooser', 'password', 'unmarked'] as const) {
       start = entry;
       const result = await check(true);
       observed.push(result);
-      expect(result.status).toBe('signed_in');
-      expect(await check(false)).toEqual(result);
+      expect(result.status).toBe('signed_out');
     }
-    expect(password).toHaveBeenCalledTimes(2);
+    expect(asked.filter((one) => one.endsWith('/password') || one.startsWith('myaccount.'))).toEqual([]);
+    start = 'signed_in';
+    const inside = await check(true);
+    expect(inside.status).toBe('signed_in');
+    expect(await check(false)).toEqual(inside);
     for (const kind of ['code', 'phone', 'captcha', 'verify'] as const) {
       start = kind;
       const result = await check(true);
       expect(result).toMatchObject({ status: 'challenge', challenge: `challenge:${kind}` });
       observed.push(result);
     }
+    // A password page for another address, or one that shows two, is not ours to judge.
     start = 'password';
-    expect((await profileAccount('one', 'other@example.invalid', open, password)(false)).status).toBe('unknown');
+    expect((await profileAccount('one', 'other@example.invalid', open)(false)).status).toBe('unknown');
     start = 'two';
-    expect((await profileAccount('one', email, open, password)(false)).status).toBe('unknown');
-    start = 'unmarked';
-    expect((await profileAccount('one', 'other@example.invalid', open, password)(false)).status).toBe('unknown');
-    expect(password).toHaveBeenCalledTimes(2);
-    expect((await profileAccount('one', email, open, password)(true)).status).toBe('signed_in');
-    expect(password).toHaveBeenCalledTimes(3);
+    expect((await profileAccount('one', email, open)(false)).status).toBe('unknown');
     start = 'wrong';
-    expect((await profileAccount('two', email, open, password)(true)).status).toBe('unknown');
-    expect(password).toHaveBeenCalledTimes(3);
-    expect(JSON.stringify(observed)).not.toContain(canary);
+    expect((await profileAccount('two', email, open)(true)).status).toBe('unknown');
+    expect(JSON.stringify(observed)).not.toContain(email);
   } finally {
     await browser.close();
   }
+});
+
+it('has no way to be handed a password', () => {
+  // The factory takes the profile folder, the expected address and a way to open the browser: nothing else.
+  expect(profileAccount.length).toBe(3);
 });

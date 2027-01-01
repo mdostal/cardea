@@ -4,7 +4,7 @@ Read in the code on 29 December 2026 (dev at `b5f97b063`). Paths below `apps/rec
 
 | Piece | Where | What it gives |
 |---|---|---|
-| Google Meet | `MB/joiner.ts`, `MB/google-meet.ts`, `MB/remote-audio.ts` | An ordinary Chrome on a hidden display, signed in; captions with names; the sound of the others as frames for speech recognition |
+| Google Meet | `MB/joiner.ts`, `MB/google-meet.ts`, `MB/remote-audio.ts` | An ordinary Chrome on a separate display, signed in; captions with names; the sound of the others as frames for speech recognition |
 | Zoom and Teams by link | `MB/joiner.ts` (joinly container, started by hand, one meeting at a time), `adapters/channel/meet-hosted` (Recall.ai, paid, a third party hears it) | Transcript with names; never tried on a real meeting |
 | Dial-in | `adapters/channel/phone-twilio` | Number and digits from the invitation; the only meeting sound that can be recorded; Plivo has none (`recording/paths.ts` `MEETING_AUDIO_CHANNELS`) |
 | Which meetings | `calendar/select.ts`, `meetings/policy.ts`, `core/your-calendars.ts` | `meetings.select: every_event` joins every event of the **one** calendar a receptionist reads; "On your calendars" lists up to 20 and needs Send for each meeting |
@@ -18,7 +18,7 @@ Read in the code on 29 December 2026 (dev at `b5f97b063`). Paths below `apps/rec
 | Search | `calls/conversations.ts` | Names, numbers, short summary; full-text tables exist for memory only (`store/migrations`) |
 | Recordings here | `recording/local-recordings.ts` | `<receptionist>/recordings/<id>.mp3`, with range playback; mp3 only |
 | Another note-taker | `contracts/notes-source.ts`, `adapters/notes-source/circleback.ts`, `core/compare-notes.ts` | Finds one meeting by time and people, compares; no list, no import |
-| Meetings on an arm64 device | `MB/install.ts`, `MB/display.ts`, `scripts/install-server` | Google's arm64 Chrome exists; the hidden display needs `xvfb`, which install-server does not install; 1300 MB budget per meeting, measured on a Mac |
+| Meetings on an arm64 device | `MB/install.ts`, `MB/display.ts`, `scripts/install-server` | Google's arm64 Chrome exists; the separate display needs `xvfb`, which install-server does not install; 1300 MB budget per meeting, measured on a Mac |
 
 Seen for real: two short Google Meet joins on a real install. No full notes of a real meeting, no Zoom, no Teams, no arm64. `docs/live-checks.yaml` has no entry for Zoom or Teams.
 

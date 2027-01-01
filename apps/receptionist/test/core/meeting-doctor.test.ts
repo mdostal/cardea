@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { expect, it, vi } from 'vitest';
 import { calendarResult, googlePreflight, redirectResult } from '../../src/adapters/calendar/google/preflight.js';
 import { chromeForScope, stableChrome } from '../../src/adapters/channel/meet-browser/chrome.js';
 import { chromeFile, installChrome, stablePackage } from '../../src/adapters/channel/meet-browser/install.js';
+import { CHROME_PINS } from '../../src/adapters/channel/meet-browser/pins.js';
 import { probeTurn } from '../../src/adapters/voice-runtime/gemini-live/probe.js';
 import { createLiveWire } from '../../src/adapters/voice-runtime/gemini-live/wire.js';
 import { linkage, seatChecks } from '../../src/core/meeting-doctor.js';
@@ -61,20 +63,46 @@ it.runIf(process.platform === 'linux' && process.arch === 'x64' && hasDpkg())(
     const file = join(root, 'fixture.deb');
     execFileSync('dpkg-deb', ['--build', pkg, file]);
     const bytes = readFileSync(file);
-    await installChrome(root, async (url, init) => {
-      expect(url).toBe(stablePackage());
+    const pins = {
+      version: '1',
+      url: (name: string) => `https://dl.google.com/pool/${name}`,
+      packages: {
+        x64: { file: 'fixture.deb', size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex') },
+      },
+    };
+    const served = (body: Uint8Array) => async (url: string | URL | Request, init?: RequestInit) => {
+      expect(url).toBe('https://dl.google.com/pool/fixture.deb');
       expect(init?.redirect).toBe('error');
-      return new Response(new Uint8Array(bytes));
-    });
+      return new Response(new Uint8Array(body));
+    };
+    // B3: a package that is not the pinned one is refused before anything is unpacked.
+    const changed = new Uint8Array(bytes);
+    changed[changed.length - 1] = (changed[changed.length - 1] ?? 0) ^ 1;
+    await expect(installChrome(root, served(changed), pins)).rejects.toThrow(/SHA-256 differs/);
+    await expect(installChrome(root, served(bytes.subarray(0, bytes.length - 1)), pins)).rejects.toThrow(/size/);
+    await expect(installChrome(root, served(Buffer.concat([bytes, bytes])), pins)).rejects.toThrow(/larger/);
+    expect(existsSync(join(root, 'chrome-stable'))).toBe(false);
+    expect(readdirSync(root).filter((name) => name.startsWith('.chrome-'))).toEqual([]);
+    await installChrome(root, served(bytes), pins);
     expect(stableChrome(root)).toBe(join(root, 'chrome-stable', chromeFile));
     expect(chromeForScope(join(root, 'a/b/c/d'))).toBe(stableChrome(root));
   },
 );
 
-it('takes Google’s package for this processor and none where Google makes none (PANT-4117)', () => {
-  expect(stablePackage('x64')).toMatch(/^https:\/\/dl\.google\.com\/.*_amd64\.deb$/);
-  expect(stablePackage('arm64')).toMatch(/^https:\/\/dl\.google\.com\/.*_arm64\.deb$/);
+it('takes Google’s pinned package for this processor and none where Google makes none (PANT-4117)', () => {
+  expect(stablePackage('x64')).toMatch(
+    /^https:\/\/dl\.google\.com\/linux\/chrome\/deb\/pool\/.*_\d[\d.]+-\d+_amd64\.deb$/,
+  );
+  expect(stablePackage('arm64')).toMatch(
+    /^https:\/\/dl\.google\.com\/linux\/chrome\/deb\/pool\/.*_\d[\d.]+-\d+_arm64\.deb$/,
+  );
   expect(stablePackage('riscv64')).toBeUndefined();
+  // Every pin names one exact version, its size and a full SHA-256: never "current".
+  for (const pin of Object.values(CHROME_PINS.packages)) {
+    expect(pin.file).toContain(CHROME_PINS.version);
+    expect(pin.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(pin.size).toBeGreaterThan(50_000_000);
+  }
 });
 
 function hasDpkg() {
@@ -86,7 +114,7 @@ function hasDpkg() {
   }
 }
 
-it('proves only a hidden display, releases it and reads sign-in separately', async () => {
+it('proves only a separate display, releases it and reads sign-in separately', async () => {
   const stop = vi.fn(async () => {});
   const start = vi.fn(() => ({
     acquire: async () => ({ adapter: 'xvfb' as const, display: ':9', env: { DISPLAY: ':9' } }),

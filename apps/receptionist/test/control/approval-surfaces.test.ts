@@ -190,10 +190,6 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
-          "operation": "meetings.joiners.sign_in",
-          "when": "always",
-        },
-        {
           "operation": "meetings.notes_to.set",
           "when": "choosing or changing the destination",
         },
