@@ -98,6 +98,10 @@ const pricesFrom = (config: ScreeningConfig, rulesTexts: readonly string[]): { p
     ? {}
     : { pricesFrom: [...rulesTexts, createScreeningPolicy(config).rules().text] };
 
+/** The share the operator pays a partner who brings work: a reply may name it (PANT-3315), and agrees to nothing by it. */
+const offeredFee = ({ desk }: ScreeningConfig): Pick<OutputGuardOptions, 'offeredFee'> =>
+  desk?.referral?.wePay === undefined ? {} : { offeredFee: desk.referral.wePay };
+
 /** Every rules text the session may run under. */
 const rulesTextsOf = (info: HostSessionInfo): string[] => [info.rulesText, ...(info.otherRulesTexts ?? [])];
 
@@ -161,6 +165,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
           info.neverSay,
         ),
         refuseAgreement: true,
+        ...offeredFee(info.config),
         ...pricesFrom(info.config, rulesTextsOf(info)),
         ...(info.partySaid ? { partySaid: info.partySaid } : {}),
         ...(info.refusal === undefined ? {} : { lines: { refusal: info.refusal } }),
@@ -177,6 +182,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       return {
         ...options,
         refuseAgreement: true,
+        ...offeredFee(info.config),
         ...pricesFrom(info.config, rulesTextsOf(info)),
         // Live has no trusted pitch classification before audio release. With seller rules active, spoken
         // figures are held to the standing offer from the first delta. This is Live only (the turn path

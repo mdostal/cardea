@@ -25,10 +25,8 @@ import {
   bandwidthUnwired,
   installChrome,
   livekitUnwired,
-  loadMeetCamera,
   meetBrowserDescriptor,
   meetBrowserUnwired,
-  meetCameraFace,
   meetHostedUnwired,
   openSignInView,
   phoneTwilioUnwired,
@@ -58,7 +56,6 @@ import { liveKitMeetings } from '../adapters/voice-runtime/livekit/meeting.js';
 import { phoneRooms, type TalkLeg } from '../adapters/voice-runtime/livekit/phone.js';
 import { talkAssets } from '../adapters/voice-runtime/livekit/talk-server.js';
 import { assistantPresence, pairedPresence } from '../assistants/presence.js';
-import { readFace } from '../assistants/store.js';
 import { triedVoice } from '../assistants/tried.js';
 import { homepageReader } from '../booking/brief.js';
 import { startDailyBrief } from '../brief/daily.js';
@@ -241,6 +238,7 @@ import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } fro
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { lookupOf } from './lookup.js';
+import { meetCameraOf } from './meet-camera.js';
 import { meetingContacts } from './meeting-contacts.js';
 import { meetingDoctor } from './meeting-doctor.js';
 import { createReadiness, readinessDoctorFindings } from './meeting-readiness.js';
@@ -2186,13 +2184,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     async camera(scope, mode) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
-      // A role paired with an assistant shows the character the assistant wears, or none (PANT-3338).
-      const paired = await pairedPresence(origin.home, scope.id);
-      const wearer = paired === undefined ? scope.id : paired.characterId;
-      if (wearer === null) return undefined;
-      // Picture, 2D or 3D, as the assistant's face is set (PANT-3429); the meeting is never held up for it.
-      const face = meetCameraFace(mode, await readFace(origin.home, paired?.assistant ?? scope.id));
-      return loadMeetCamera(origin.home, wearer, face, (reason, instead) =>
+      return meetCameraOf(origin.home, scope.id, mode, (reason, instead) =>
         opts.logger?.warn(
           { receptionist: scope.id, reason, instead },
           instead === 'picture face'

@@ -25,7 +25,7 @@
 // (base64, acrostics, translation). Those need the model-based monitor.
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
-import { agreesToTerms } from './agreement.js';
+import { agreesToTerms, type OfferedFee } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
@@ -70,6 +70,8 @@ export interface OutputGuardOptions {
    * Off for a stored field, where it would be the caller's own words; the application sets it for replies.
    */
   refuseAgreement?: boolean;
+  /** With `refuseAgreement`: the referral fee the operator itself offers, in percent. Saying it is not agreeing. */
+  offeredFee?: OfferedFee;
   lines: { refusal: string };
   /** Receives every refusal, with counters and no text. */
   sink?: VerdictSink;
@@ -286,7 +288,8 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     text.length > opts.maxOutputChars ? { check: 'output_length', reason: 'limit_output' } : undefined;
 
   const findAgreement = (text: string, complete: boolean): GuardFinding | undefined =>
-    opts.refuseAgreement && agreesToTerms(text, { complete })
+    opts.refuseAgreement &&
+    agreesToTerms(text, { complete, ...(opts.offeredFee ? { offeredFee: opts.offeredFee } : {}) })
       ? { check: 'agreement', reason: 'policy_violation' }
       : undefined;
 

@@ -5,6 +5,7 @@
 
 import type { Face } from '../../../assistants/face.js';
 import { type CharacterStateCue, characterStateCues } from '../../../character/cues.js';
+import { defaultCharacterDir } from '../../../character/default.js';
 import {
   CHARACTER_DEFAULT_BACKGROUND,
   CHARACTER_STATES,
@@ -13,6 +14,7 @@ import {
   MOUTH_SHAPES,
   type MouthShape,
 } from '../../../character/format.js';
+import { readCharacterDir } from '../../../character/library.js';
 import {
   type LiveFacePayload,
   loadLiveFace,
@@ -153,6 +155,18 @@ export function loadMeetCameraConfig(
   if (!character) return undefined;
   const config = cameraConfigFromCharacter(character, imageBytes);
   return config && hasPictureFace(character.dir) ? { ...config, framed: true } : config;
+}
+
+/**
+ * The picture of an assistant that has none of its own (PANT-4774): the bundled default. The camera's label is the
+ * assistant's own name, never the picture's, so nobody sits in a meeting as an empty tile.
+ */
+export function defaultMeetCamera(): MeetCameraConfig | undefined {
+  const imageBytes = new Map<string, Buffer>();
+  const character = readCharacterDir(defaultCharacterDir(), null, (id, bytes) => {
+    imageBytes.set(id, bytes);
+  });
+  return character ? cameraConfigFromCharacter(character, imageBytes) : undefined;
 }
 
 /**
