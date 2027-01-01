@@ -180,6 +180,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   /** The speech model was let go: what the captions bring are the turns now, also when it speaks again. */
   let captioned = false;
   let finished: Promise<CallOutcome> | undefined;
+  /** Utterances already enqueued by `onUtterance` while `deaf` (e.g. via `hearCommand`), so `onFirstTurn` never duplicates them even when a media clones per listener. */
+  const handled = new WeakSet<MeetingUtterance>();
+  const handledWhileDeaf = new Set<string>();
+  const utteranceKey = (text: string, speaker?: string) => `${speaker ?? ''}\0${text}`;
 
   const kick = () => {
     const resolve = wake;
@@ -235,6 +239,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     current.noteActivity?.();
     if (interruptible(text, utterance.speaker)) media.interrupt();
     if (current.realtime && !captioned && deps.onlyListens?.() !== true) return;
+    handled.add(utterance);
+    if (deaf) handledWhileDeaf.add(utteranceKey(text, utterance.speaker));
     take(text, utterance);
   });
 
@@ -335,6 +341,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           (utterance) => {
             const text = utterance.text.trim();
             if (!text) return;
+            const key = utteranceKey(text, utterance.speaker);
+            if (handled.has(utterance) || handledWhileDeaf.has(key)) return;
+            handled.add(utterance);
+            handledWhileDeaf.add(key);
             take(text, utterance);
           },
         );
@@ -350,9 +360,11 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       markAnnounced();
     } finally {
       deaf = false;
+      handledWhileDeaf.clear();
     }
     if (!stopper.signal.aborted && held === conversation) {
       if (held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true) {
+        captioned = false;
         await link(held, () => stopper.abort());
       } else if (!listeningStarted) {
         captioned = true;

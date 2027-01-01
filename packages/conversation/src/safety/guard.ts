@@ -278,7 +278,8 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
     for (const sentence of sentencesIn(stripped)) {
       const back = repeatsTheirs(sentence);
       for (const num of numbersInText(sentence)) {
-        if (!allowedNumbers.has(num) && !(back && theirs.has(num))) {
+        const plain = num.endsWith('%') ? num.slice(0, -1) : num;
+        if (!allowedNumbers.has(num) && !(back && (theirs.has(num) || theirs.has(plain)))) {
           return { check: 'forbidden_text', reason: 'policy_violation' };
         }
       }

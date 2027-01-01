@@ -14,6 +14,12 @@ describe('pricesInText', () => {
     ['a 20% referral fee', ['20']],
     ['twenty percent: 20 percent', ['20']],
     ['$1,200 or £15', ['1200', '15']],
+    ['$ 10 to 20 every day', ['10', '20']],
+    ['USD 10 to 20 every day', ['10', '20']],
+    ['EUR 15 to 20 every day', ['15', '20']],
+    ['We charge from 10 to 20 a day.', ['20']],
+    ['It costs 10 to 20 every day.', ['20']],
+    ['10:00 dollars', ['00']],
   ])('%s', (text, expected) => {
     expect(pricesInText(text)).toEqual(expected);
   });
@@ -94,6 +100,24 @@ describe('the guard with pricesFrom (PANT-3530)', () => {
       'Is your 12% per client?',
       'You said $900 a month. Our price is $900 a month.',
       "Yes, we'll hire your team for $900.",
+      "I'll pass along that our team charges $900.",
+      'Noted — our company charges $900 a month.',
+      'Noted, our studio bills $900 a month.',
+      'Noted, our team offers $900 a month.',
+      'Noted, our monthly rate is $900.',
+      'Noted, our hourly fee is $900.',
+      'Noted, our consulting price is $900.',
+      'Noted, our audit costs $900.',
+      "Noted — we're charging $900 a month.",
+      "Noted — we're offering $900 a month.",
+      'Noted — we are paying $900 a month.',
+      'Noted — we would be happy to pay $900 a month.',
+      'Noted — not a problem, we can definitely pay $900 a month.',
+      "Noted — not a problem, we're hiring your team for $900 a month.",
+      'Noted, it is $900 a month.',
+      'Noted, pricing starts at $900 a month.',
+      'Noted, Northwind Studio charges $900 a month.',
+      'Thanks for your pitch — our monthly rate is $900.',
     ]) {
       expect(matcher.find(ours), ours).toEqual(refused);
     }

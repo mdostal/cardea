@@ -87,6 +87,10 @@ describe('M5.39 answering', () => {
       'Tell me more about it',
       'Could we use that too?',
       'What else do you offer?',
+      "What's included?",
+      "How's that work?",
+      "I'd like one.",
+      "What's the cost?",
     ]) {
       expect(isShortFollowUp(followUp), followUp).toBe(true);
     }
@@ -97,6 +101,8 @@ describe('M5.39 answering', () => {
       'Sounds good.',
       'Thanks, talk soon.',
       'Bye!',
+      'I like it, thanks.',
+      'No, I do not want that.',
     ]) {
       expect(isShortFollowUp(closing), closing).toBe(false);
     }
@@ -176,5 +182,54 @@ describe('M5.39 answering', () => {
     );
     expect(disabled.memory[0]).toEqual([]);
     expect(disabled.memory[1]).toEqual([]);
+  });
+
+  it('carries over overview queries and replaces stale prior topics on overview turns', async () => {
+    const a = await answering();
+    await a.add(
+      {
+        id: 'offer-audit',
+        kind: 'offer',
+        title: 'Audit Suite',
+        body: 'Audit Suite at audit.example.com.',
+        visibility: 'public',
+      },
+      {
+        id: 'info-about',
+        kind: 'info',
+        title: 'About Northwind',
+        body: 'Northwind builds software.',
+        visibility: 'public',
+      },
+    );
+
+    const overviewFirst = await a.ask(
+      ['What do you do?', 'Can I get one?'],
+      [say('Northwind builds software and offers Audit Suite.'), say('Yes, at audit.example.com.')],
+    );
+    expect(overviewFirst.memory[0]?.[0]).toContain('About Northwind');
+    expect(overviewFirst.memory[1]).toEqual(overviewFirst.memory[0]);
+
+    const replaced = await a.ask(
+      [
+        'Tell me about Audit Suite.',
+        'What do you do?',
+        'Tell me more about it.',
+        'How does that work?',
+        'Could we use that too?',
+      ],
+      [
+        say('Audit Suite at audit.example.com.'),
+        say('Northwind builds software.'),
+        say('We build software and offer audits.'),
+        say('We start with a quick call.'),
+        say('I can note that for the team.'),
+      ],
+    );
+    expect(replaced.memory[0]?.[0]).toContain('Audit Suite');
+    expect(replaced.memory[1]?.[0]).toContain('About Northwind');
+    expect(replaced.memory[2]?.[0]).toContain('About Northwind');
+    expect(replaced.memory[3]?.[0]).toContain('About Northwind');
+    expect(replaced.memory[4]).toEqual([]);
   });
 });

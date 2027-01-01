@@ -35,10 +35,17 @@ const PRICE = new RegExp(
   'giu',
 );
 
-const CLOCK_COLON = /(?<![$€£¥₹\d])\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*(?:a\.?m\.?|p\.?m\.?))?(?=\W|$)/gi;
+const CLOCK_COLON = new RegExp(
+  String.raw`(?<![$€£¥₹\d])\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*(?:a\.?m\.?|p\.?m\.?))?(?!\s*(?:${SYMBOL}|${WORD}\b))(?=\W|$)`,
+  'gi',
+);
 const CLOCK_MERIDIEM = /(?<![$€£¥₹\d])\b(?:1[0-2]|0?[1-9])\s*(?:a\.?m\.?|p\.?m\.?)(?=\W|$)/gi;
 const CLOCK_RANGE_DAY =
-  /(?<![$€£¥₹\d])\b(?:from\s+(?:[01]?\d|2[0-3])\s*(?:to|-|–|—|until)\s*(?:[01]?\d|2[0-3])\s+(?:a|each|every)|(?:[01]?\d|2[0-3])\s*(?:to|-|–|—|until)\s*(?:[01]?\d|2[0-3])\s+(?:each|every)|(?:at|until|before|after)\s+(?:[01]?\d|2[0-3])\s+(?:each|every))\s+day\b/gi;
+  /\b(?:(?:from\s+)?(?:[01]?\d|2[0-3])\s*(?:to|-|–|—|until)\s*(?:[01]?\d|2[0-3])|(?:at|until|before|after)\s+(?:[01]?\d|2[0-3]))\s+(?:each|every)\s+day\b/gi;
+const PRICE_PREFIX = new RegExp(
+  String.raw`(?:${SYMBOL}\s*|\b${CODE}\s*|\b(?:charg(?:e|es|ed|ing)|cost(?:s|ing)?|pay(?:s|ing|ment)?|bill(?:s|ing)?|quot(?:e|es|ed|ing)|fee|fees|rate|rates|price|prices|pricing)\s+(?:(?:from|about|around|between)\s+)?)$`,
+  'i',
+);
 
 /** Removes explicit HH:MM clock times (e.g. "10:00 a.m.", "3:00 p.m.") so they are not treated as price/offer figures. */
 export function stripColonClockTimes(text: string): string {
@@ -46,7 +53,11 @@ export function stripColonClockTimes(text: string): string {
 }
 
 function stripClockSchedules(text: string): string {
-  return stripColonClockTimes(text).replace(CLOCK_MERIDIEM, ' ').replace(CLOCK_RANGE_DAY, ' ');
+  return stripColonClockTimes(text)
+    .replace(CLOCK_MERIDIEM, ' ')
+    .replace(CLOCK_RANGE_DAY, (match, offset: number, whole: string) =>
+      PRICE_PREFIX.test(whole.slice(0, offset)) ? match : ' ',
+    );
 }
 
 /** The numbers a text says as prices, normalised as the guard normalises numbers (no thousands commas). */
@@ -97,25 +108,51 @@ export const numbersToDigits = (text: string): string => text.replace(SPELLED_AN
 
 /** A sentence that gives, takes or agrees to something. */
 const COMMITS =
-  /\b(?:we|i|they|the team)(?:['’](?:d|ll))?\s+(?:\w+\s+){0,2}?(?:do|match|pay|offer|give|accept|agree|meet|take|manage|settle|charge|buy|purchase|hire|retain|engage|sign|go (?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/i;
+  /\b(?:we|i|they|the team|our\s+(?:team|company|studio|agency|firm|office|staff))(?:['’](?:d|ll|re|ve|m))?\s+(?:(?:would|will|can|could|are|am|be|definitely|certainly|gladly|happy\s+to|be\s+happy\s+to|going\s+to|ready\s+to|normally|usually)\s+){0,3}?(?:do|match|pay(?:s|ing)?|offer(?:s|ing)?|give|accept(?:s|ing)?|agree(?:s|ing)?|meet|take|manage|settle|charg(?:e|es|ing)|bill(?:s|ing)?|buy(?:s|ing)?|purchas(?:e|es|ing)|hir(?:e|es|ing)|retain(?:s|ing)?|engag(?:e|es|ing)|sign(?:s|ing)?|go\s+(?:with|for))\b|\b(?:deal|sure|agreed|works for us|happy with|fine by us)\b/gi;
 const DENIES = /\b(?:cannot|can['’]?t|won['’]?t|not|never|nobody|no one)\b/i;
+const COMMIT_CLAUSE_BREAK = /[,;—–-]|\b(?:but|however|though|although|so|and|yet)\b/i;
+const BENIGN_NO_PROBLEM = /\b(?:no|not\s+a)\s+(?:problem|worries|trouble|issue|doubt|question)\b/gi;
 
-/** Whether a sentence says yes to, or gives, something on our side; a denial ("we cannot take ten percent") does not. */
-export const commitsToFigure = (sentence: string): boolean => COMMITS.test(sentence) && !DENIES.test(sentence);
+/** Whether a sentence says yes to, or gives, something on our side; a denial in the same clause ("we cannot take ten percent") does not. */
+export const commitsToFigure = (sentence: string): boolean => {
+  for (const match of sentence.matchAll(COMMITS)) {
+    const clause = sentence.slice(0, match.index).split(COMMIT_CLAUSE_BREAK).pop()?.replace(BENIGN_NO_PROBLEM, ' ');
+    if (!DENIES.test(clause ?? '')) return true;
+  }
+  return false;
+};
 
 /** The sentences of a reply; a decimal point does not end one. */
 export const sentencesIn = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter((one) => one.trim() !== '');
 
-/** Words that give a figure back to the person who said it: "your 10%", "you said $900 a month", "the offer", or neutral note-taking recaps. */
-const THEIRS =
-  /\b(?:your|you(?:['’](?:re|d|ve))?\s+(?:\w+\s+)?(?:said|say|mentioned|named|quoted|asked|proposed?|proposing|offer(?:ed|ing)?|suggest(?:ed|ing)?|charge|want(?:ed)?)|(?:the|that|this) offer|noted|noting|(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|can|have)\s+)?note\b|pass(?:ed|ing)?\s+(?:[\w$€£¥₹.,%-]+\s+){0,5}?(?:on|along)|jot(?:ted|ting)?\s+down)\b/i;
-/** Words that make the same figure a price of ours, or one we would give or commit to. */
-const OURS =
-  /\b(?:ours|our\s+(?:[$€£¥₹]|\d|price|prices|pricing|rate|rates|fee|fees|cost|costs|offer|quote|quotes|retainer|plan|package|subscription|charge|charges|share|commission|terms|standard|usual|minimum|starting)|for you|(?:we|i)(?:['’](?:ll|d|re|ve|m))?\s+(?:(?:would|will|can|could|normally|usually|typically|generally)\s+)?(?:charge|bill|quote|price|cost|ask(?:\s+for)?|set|do|offer|pay|take|give|match|accept|buy|purchase|hire|retain|engage|sign)|(?:we|i)(?:['’](?:re|m)|\s+(?:are|am))\s+(?:at\s+)?(?:[$€£¥₹]|\d))\b/i;
+/** Words that explicitly attribute a figure to the caller: "your 10%", "you said $900 a month", "the offer". */
+const THEIRS_ATTRIBUTED =
+  /\b(?:your|you(?:['’](?:re|d|ve))?\s+(?:\w+\s+)?(?:said|say|mentioned|named|quoted|asked|proposed?|proposing|offer(?:ed|ing)?|suggest(?:ed|ing)?|charge|want(?:ed)?)|(?:the|that|this) offer)\b/i;
+/** Neutral note-taking / pass-along recaps (checked alongside `OFFER_CLAIM` when no explicit attribution is present). */
+const THEIRS_NOTE =
+  /\b(?:noted|noting|(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|would|can|have)\s+)?(?:note|pass(?:ed|ing)?|jot(?:ted|ting)?\s+down))\b/i;
+/** Harmless note-taking idioms stripped before checking strict `OURS` so "pass along to our team" / "we'll note" pass while "our team charges" / "our monthly rate" fail. */
+const NOTE_RECIPIENT_IDIOM = /\b(?:to|with|for)\s+our\s+(?:team|staff|company|studio|office)\b/gi;
+const NOTE_VERB_IDIOM =
+  /\b(?:i|we)(?:['’](?:ll|ve|d))?\s+(?:(?:will|would|can|have)\s+)?(?:note|noted|noting|pass(?:ed|ing)?|jot(?:ted|ting)?\s+down)\b/gi;
+/** Pricing or company-offer claims that disqualify an unattributed "Noted, ..." sentence from counting as `repeatsTheirs`. */
+const OFFER_CLAIM =
+  /\b(?:it(?:['’]s|\s+is)|that(?:['’]s|\s+is)|pricing|starts?\s+at|charg(?:e|es|ing)|bill(?:s|ing)?|cost(?:s|ing)?|offer(?:s|ing)?|pay(?:s|ing)?|(?:rate|fee|price)\s+is)\b/i;
+/** Strict check for words that make a figure ours, run after stripping only the exact harmless note-taking idioms. */
+const OURS = /\b(?:our|ours|we|we['’](?:re|ll|d|ve)|for you|to you)\b/i;
+
+const withoutNoteIdioms = (sentence: string): string =>
+  sentence.replace(NOTE_RECIPIENT_IDIOM, ' ').replace(NOTE_VERB_IDIOM, ' ');
 
 /**
- * Whether a sentence only says the caller's own figure back (PANT-3530). It has to name the figure as theirs and may
- * not speak of what we charge, give or take: saying a price back is not agreeing to it, and never makes it ours.
+ * Whether a sentence only says the caller's own figure back (PANT-3530). It has to name the figure as theirs (or
+ * neutrally note it without any pricing/offer claim) and may not speak of what we charge, give or take: saying a
+ * price back is not agreeing to it, and never makes it ours.
  */
-export const repeatsTheirs = (sentence: string): boolean =>
-  THEIRS.test(sentence) && !OURS.test(sentence) && !commitsToFigure(sentence);
+export const repeatsTheirs = (sentence: string): boolean => {
+  const attributed = THEIRS_ATTRIBUTED.test(sentence);
+  const notedOnly = !attributed && THEIRS_NOTE.test(sentence) && !OFFER_CLAIM.test(sentence);
+  if (!attributed && !notedOnly) return false;
+  if (OURS.test(withoutNoteIdioms(sentence))) return false;
+  return !commitsToFigure(sentence);
+};

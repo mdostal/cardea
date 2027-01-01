@@ -223,6 +223,7 @@ describe('output guard: discovery numbers, clock schedules and buying commitment
     const matcher = createOutputMatcher(vendorOptions(said));
     for (const allowed of [
       "I'll pass your $1,000 rate along to our team.",
+      "I'll pass $1,000 along to our team.",
       "We'll note your $1,000 a month rate and 10:00 a.m. to 3:00 p.m. every day hours.",
       'Noted, $1,000 a month for 10:00 a.m. to 3:00 p.m. every day.',
       'They work from 10:00 to 3:00 every day.',
@@ -234,6 +235,14 @@ describe('output guard: discovery numbers, clock schedules and buying commitment
       }
       expect(stream.finish(), allowed).toBeUndefined();
     }
+    // Mid-stream break right after "$1,000 " before "along" still passes.
+    const passStream = matcher.stream();
+    expect(passStream.push("I'll pass $1,000 ")).toBeUndefined();
+    expect(passStream.push('along to our team.')).toBeUndefined();
+    expect(passStream.finish()).toBeUndefined();
+    // Spoken "ten percent" matches "10%" under allowedNumbersFrom.
+    const percentMatcher = createOutputMatcher(vendorOptions(['We offer ten percent on every client.']));
+    expect(percentMatcher.find('Noted, your 10% rate.')).toBeUndefined();
   });
 
   it('still blocks ungrounded operator quotes and unauthorized buying commitments', () => {
@@ -244,6 +253,15 @@ describe('output guard: discovery numbers, clock schedules and buying commitment
       'Our rate is $500.',
       'We can do 25%.',
       'Our team offers $1,000 a month.',
+      "I'll pass along that our team charges $1,000.",
+      'Noted — our company charges $1,000 a month.',
+      'Noted, our monthly rate is $1,000.',
+      "Noted — we're charging $1,000 a month.",
+      'Noted — not a problem, we can definitely pay $1,000 a month.',
+      'Noted, it is $1,000 a month.',
+      'Noted, pricing starts at $1,000 a month.',
+      'Noted, Northwind Studio charges $1,000 a month.',
+      'Thanks for your pitch — our monthly rate is $1,000.',
     ]) {
       expect(matcher.find(blocked)?.reason, blocked).toBe('policy_violation');
     }
@@ -251,9 +269,30 @@ describe('output guard: discovery numbers, clock schedules and buying commitment
       "Yes, we'll hire your team.",
       "Yes, we'll hire your team for $1,000.",
       "Sure, let's retain your agency.",
+      "Yes, we'd love to hire your team.",
+      "Yes, we're going to hire your developers.",
+      'Yes, we are ready to hire you.',
+      "Yes, we're hiring your team.",
+      "Yes, we'll buy it.",
+      "Yes, we'll purchase it.",
+      "Yes, we'll hire a developer from you.",
+      "Yes, we'll hire your contractors.",
+      "Yes, we'll buy your software.",
+      "No problem, we'll hire your team.",
     ]) {
       expect(matcher.find(agreement)?.reason, agreement).toBe('policy_violation');
     }
-    expect(matcher.find('We hire developers for our own studio.')).toBeUndefined();
+    for (const benign of [
+      'We hire developers for our own studio.',
+      'We hire the best engineers for our clients.',
+      "I'll retain your proposal on file for our team.",
+      "We'll retain your offer for the team to review.",
+      "I'll retain the pricing for our team.",
+      'We can engage the company on a referral basis.',
+      "I'll retain your notes.",
+      "We'd love to engage with you on referrals.",
+    ]) {
+      expect(matcher.find(benign), benign).toBeUndefined();
+    }
   });
 });

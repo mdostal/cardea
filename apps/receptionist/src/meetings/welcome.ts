@@ -145,11 +145,26 @@ export function isShortNegativeToExpecting(text: string, name: string): boolean 
 }
 
 function expectsOthers(text: string): boolean {
-  const clean = text.toLowerCase().trim();
+  const clean = text.toLowerCase().replace(/’/g, "'").trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 12) return false;
   if (/\b(?:no|not|nobody|no one|nope|nah|just me|just us)\b/.test(clean)) return false;
-  return /\b(?:yes|yeah|yep|yup|waiting|one more|another person|someone else|more people|few minutes|be right here|on their way|joining|coming)\b/.test(
-    clean,
-  );
+  if (
+    /^(?:yes|yeah|yep|yup)(?:[\s,.!?]+(?:i think so|we are|please|wait|hold on|just a (?:sec|second|moment|minute)))?[\s,.!?]*$/.test(
+      clean,
+    )
+  )
+    return true;
+  if (/\bwaiting\s+(?:on|for)\b/.test(clean)) return true;
+  if (/\b(?:one more|two more|a few more|another person|someone else|somebody else|more people)\b/.test(clean))
+    return true;
+  if (
+    /\b(?:someone|somebody|another|one more|he|she|they|colleague|coworker|partner|boss|manager|founder|ceo|team(?:mate)?)\b(?:\s+\w+){0,4}\s+(?:(?:is|are|will|should|'s|'re|'ll)\s+)?(?:joining|coming|on (?:their|his|her|the) way|be right here|running late)\b/.test(
+      clean,
+    )
+  )
+    return true;
+  return /\b(?:give (?:us|them|him|her)|in|need|take)\s+(?:a\s+)?(?:few|couple(?: of)?)\s+minutes\b/.test(clean);
 }
 
 function isFillerOnly(text: string): boolean {
@@ -158,7 +173,8 @@ function isFillerOnly(text: string): boolean {
 
 function purposeLine(purpose: string): string {
   const trimmed = purpose.trim();
-  if (!trimmed || /^how can i help\??$/i.test(trimmed)) return 'So, how can I help today?';
+  if (!trimmed) return '';
+  if (/^how can i help\??$/i.test(trimmed)) return 'So, how can I help today?';
   return trimmed;
 }
 
@@ -241,7 +257,11 @@ export async function welcomeRoom(
         return;
       }
       // Guest answered directly with substantive content; pass it into the session without re-asking "how can I help?".
-      firstTurn = utterance;
+      if (onFirstTurn !== undefined) {
+        firstTurn ??= utterance;
+      } else {
+        start = true;
+      }
       check();
       return;
     }
@@ -250,100 +270,104 @@ export async function welcomeRoom(
       check();
     }
   });
-  while (!signal.aborted) {
-    await until(() => count() > 0);
-    if (signal.aborted) return false;
-    if (!count()) continue;
-    const present = count();
-    const more = welcome.expected - present;
-    const hello = welcome.lines();
-    if (welcome.asks?.() === false) {
-      await say(`${hello.notice} ${hello.purpose}`.trim(), 'required');
-      if (!signal.aborted) welcome.started();
-      return !signal.aborted;
-    }
-    const listens = () => welcome.asks?.() === false;
-    if (more <= 0) {
-      await say(`${hello.notice} Are we expecting anyone else to join?`, 'required');
-      if (signal.aborted) return false;
-      // Let remote WebRTC playout settle before starting the 30-second countdown.
-      await until(() => !count() || listens(), PLAYOUT_SETTLE_MS);
+  try {
+    while (!signal.aborted) {
+      await until(() => count() > 0);
       if (signal.aborted) return false;
       if (!count()) continue;
-      welcome.greeted();
-      start = false;
-      waitingForMore = false;
-      firstTurn = undefined;
-      waiting = 'expecting';
-      await until(
-        () => start || waitingForMore || firstTurn !== undefined || !count() || count() > present || listens(),
-        EXPECTING_WAIT_MS,
-      );
-      waiting = 'none';
-      await controls;
-      if (signal.aborted) return false;
-      if (!count()) {
+      const present = count();
+      const more = welcome.expected - present;
+      const hello = welcome.lines();
+      if (welcome.asks?.() === false) {
+        await say(`${hello.notice} ${hello.purpose}`.trim(), 'required');
+        if (!signal.aborted) welcome.started();
+        return !signal.aborted;
+      }
+      const listens = () => welcome.asks?.() === false;
+      if (more <= 0) {
+        await say(`${hello.notice} Are we expecting anyone else to join?`, 'required');
+        if (signal.aborted) return false;
+        // Let remote WebRTC playout settle before starting the 30-second countdown.
+        await until(() => !count() || listens(), PLAYOUT_SETTLE_MS);
+        if (signal.aborted) return false;
+        if (!count()) continue;
+        welcome.greeted();
         start = false;
         waitingForMore = false;
         firstTurn = undefined;
-        continue;
-      }
-      if (waitingForMore && count() <= present && !listens()) {
-        await say("Got it, take your time. Just let me know whenever you're ready to get started.", 'required');
-        if (signal.aborted) return false;
-        start = false;
-        waiting = 'more';
-        await until(() => start || !count() || count() > present || listens(), 120_000);
+        waiting = 'expecting';
+        await until(
+          () => start || waitingForMore || firstTurn !== undefined || !count() || count() > present || listens(),
+          EXPECTING_WAIT_MS,
+        );
         waiting = 'none';
         await controls;
         if (signal.aborted) return false;
         if (!count()) {
           start = false;
+          waitingForMore = false;
+          firstTurn = undefined;
           continue;
         }
+        if (waitingForMore && count() <= present && !listens()) {
+          await say("Got it, take your time. Just let me know whenever you're ready to get started.", 'required');
+          if (signal.aborted) return false;
+          start = false;
+          waiting = 'more';
+          await until(() => start || !count() || count() > present || listens(), 120_000);
+          waiting = 'none';
+          await controls;
+          if (signal.aborted) return false;
+          if (!count()) {
+            start = false;
+            continue;
+          }
+        }
+        const { notice, purpose } = welcome.lines();
+        const ask = purposeLine(purpose);
+        if (count() > present) {
+          await say(`${notice} ${ask}`.trim(), 'required');
+        } else if (firstTurn !== undefined && onFirstTurn !== undefined && !listens()) {
+          onFirstTurn(firstTurn);
+        } else if (ask && !listens()) {
+          const line = start || waitingForMore ? ask : `${NO_ANSWER_FALLBACK} ${ask}`;
+          await say(line).catch((error: unknown) => {
+            if (!(error instanceof LineRefused)) throw error;
+          });
+        }
+        if (!signal.aborted) welcome.started();
+        return !signal.aborted;
       }
+      const missing = more === 1 ? 'one more person' : `${more} more people`;
+      await say(
+        `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
+        'required',
+      );
+      if (signal.aborted) return false;
+      welcome.greeted();
+      waiting = 'more';
+      // Told to only listen, it waits for nobody: what is said from now on is written down.
+      await until(() => start || !count() || count() >= welcome.expected || listens(), 120_000);
+      waiting = 'none';
+      await controls;
+      if (signal.aborted) return false;
+      if (!count()) {
+        start = false;
+        continue;
+      }
+      // Guests arriving during the wait missed the disclosure. Use the current
+      // recording state in case someone has asked to stop in the meantime.
       const { notice, purpose } = welcome.lines();
-      const ask = purposeLine(purpose);
-      if (count() > present) {
-        await say(`${notice} ${ask}`.trim(), 'required');
-      } else if (firstTurn !== undefined && !listens()) {
-        onFirstTurn?.(firstTurn);
-      } else if (!listens()) {
-        const line = start || waitingForMore ? ask : `${NO_ANSWER_FALLBACK} ${ask}`;
-        await say(line).catch((error: unknown) => {
+      if (count() > present) await say(`${notice} ${purpose}`.trim(), 'required');
+      else if (purpose && !listens())
+        await say(purpose).catch((error: unknown) => {
           if (!(error instanceof LineRefused)) throw error;
         });
-      }
       if (!signal.aborted) welcome.started();
       return !signal.aborted;
     }
-    const missing = more === 1 ? 'one more person' : `${more} more people`;
-    await say(
-      `${hello.notice} The invitation lists ${missing}. Are we waiting for anyone? I can wait two minutes, or say "start now".`,
-      'required',
-    );
-    if (signal.aborted) return false;
-    welcome.greeted();
-    waiting = 'more';
-    // Told to only listen, it waits for nobody: what is said from now on is written down.
-    await until(() => start || !count() || count() >= welcome.expected || listens(), 120_000);
+    return false;
+  } finally {
     waiting = 'none';
-    await controls;
-    if (signal.aborted) return false;
-    if (!count()) {
-      start = false;
-      continue;
-    }
-    // Guests arriving during the wait missed the disclosure. Use the current
-    // recording state in case someone has asked to stop in the meantime.
-    const { notice, purpose } = welcome.lines();
-    if (count() > present) await say(`${notice} ${purpose}`.trim(), 'required');
-    else if (purpose && !listens())
-      await say(purpose).catch((error: unknown) => {
-        if (!(error instanceof LineRefused)) throw error;
-      });
-    if (!signal.aborted) welcome.started();
-    return !signal.aborted;
   }
-  return false;
 }

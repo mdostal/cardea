@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { asksToStart, isShortNegativeToExpecting } from '../../src/meetings/welcome.js';
+import type { LiveConversation } from '../../src/contracts/channel.js';
+import { startTextSession } from '../../src/meetings/text-session.js';
+import { createVoiceGate, type GatedTextMedia } from '../../src/meetings/voice-gate.js';
+import { asksToStart, isShortNegativeToExpecting, welcomeRoom } from '../../src/meetings/welcome.js';
 import { type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from './rig.js';
 
@@ -199,4 +202,216 @@ describe('asksToStart and isShortNegativeToExpecting', () => {
       expect(isShortNegativeToExpecting(pitch, 'Example Desk'), pitch).toBe(false);
     }
   });
+});
+
+it('does not stall on normal opening remarks mentioning joining or few minutes', async () => {
+  for (const remark of [
+    'Thanks for joining! We wanted to discuss your audit suite.',
+    "Hi, we're looking at joining your advisory collective.",
+    'I only have a few minutes, so let me jump right in.',
+  ]) {
+    const { run, media, rig, count, advance } = await room(1);
+    await count(1);
+    await advance(600);
+    media.hear(remark);
+    await settle();
+    expect(media.spoken.join(' '), remark).not.toContain('take your time');
+    expect(rig.fake.modelCalls(), remark).toBe(1);
+    expect(JSON.stringify(rig.fake.conversations[0]?.modelCalls[0]), remark).toContain(remark);
+    await run.leave('operator');
+  }
+});
+
+it('preserves empty purpose when asks() flips to false during expecting wait and does not fabricate how can I help', async () => {
+  let listensNow = false;
+  let guests = 1;
+  const spoken: string[] = [];
+  const gate = createVoiceGate(() => listensNow);
+  const rawMedia = {
+    kind: 'text' as const,
+    onUtterance() {},
+    onState() {},
+    async speak(text: string) {
+      spoken.push(text);
+    },
+    interrupt() {},
+    async close() {},
+  };
+  const gated = gate.around(rawMedia) as GatedTextMedia;
+  const handles = new Map<number, () => void>();
+  let next = 1;
+  const timers = {
+    setInterval(fn: () => void) {
+      const id = next++;
+      handles.set(id, fn);
+      return id;
+    },
+    clearInterval(id: unknown) {
+      handles.delete(id as number);
+    },
+    tick() {
+      for (const fn of [...handles.values()]) fn();
+    },
+  };
+  const ac = new AbortController();
+  const conv = {
+    sessionId: 's-empty-purpose',
+    signal: ac.signal,
+    async *handler() {},
+    tick: () => undefined,
+    outcome: () => undefined,
+    finish: async () => ({ kind: 'ended', reason: 'completed', recordedAt: '2026-01-01T00:00:00.000Z' }),
+  } as unknown as LiveConversation;
+  const p = welcomeRoom(
+    {
+      guests: () => guests,
+      expected: 1,
+      name: 'Example Desk',
+      asks: () => !listensNow,
+      lines: () =>
+        listensNow
+          ? { notice: 'I am Example Desk taking notes.', purpose: '' }
+          : { notice: 'I am Example Desk.', purpose: 'How can I help?' },
+      greeted() {},
+      started() {},
+    },
+    timers,
+    ac.signal,
+    gated,
+    conv,
+    { contactId: 'c1', assurance: 'claimed' },
+    async (line, right) => {
+      await gated.speak(line, undefined, right);
+    },
+  );
+  await settle(10);
+  timers.tick();
+  await settle(10);
+  guests = 2;
+  listensNow = true;
+  gate.changed();
+  timers.tick();
+  await p;
+  expect(spoken[1]).toBe('I am Example Desk taking notes.');
+  expect(spoken[1]).not.toContain('how can I help');
+});
+
+it('does not double-enqueue an utterance handled by hearCommand during the expecting wait', async () => {
+  const received: string[] = [];
+  const listeners: Array<(u: { text: string; speaker?: string; kind?: 'speech' | 'chat' }) => void> = [];
+  const media = {
+    kind: 'text' as const,
+    onUtterance(cb: (u: { text: string; speaker?: string; kind?: 'speech' | 'chat' }) => void) {
+      listeners.push(cb);
+    },
+    onState() {},
+    async speak() {},
+    interrupt() {},
+    async close() {},
+  };
+  const handles = new Map<number, () => void>();
+  let next = 1;
+  const timers = {
+    setInterval(fn: () => void) {
+      const id = next++;
+      handles.set(id, fn);
+      return id;
+    },
+    clearInterval(id: unknown) {
+      handles.delete(id as number);
+    },
+    tick() {
+      for (const fn of [...handles.values()]) fn();
+    },
+  };
+  const ac = new AbortController();
+  const conv = {
+    sessionId: 's-dedup',
+    signal: ac.signal,
+    async *handler(turn: { parts: readonly { type: string; text?: string }[] }) {
+      received.push(turn.parts.map((p) => p.text ?? '').join(''));
+    },
+    tick: () => undefined,
+    outcome: () => undefined,
+    finish: async () => ({ kind: 'ended', reason: 'completed', recordedAt: '2026-01-01T00:00:00.000Z' }),
+  } as unknown as LiveConversation;
+  const session = startTextSession({
+    media,
+    conversation: conv,
+    contact: { contactId: 'c1', assurance: 'claimed' },
+    timers,
+    welcome: {
+      guests: () => 1,
+      expected: 1,
+      name: 'Example Desk',
+      asks: () => true,
+      lines: () => ({ notice: 'Hi.', purpose: 'How can I help?' }),
+      greeted() {},
+      started() {},
+    },
+    hearCommand: (text) => /real person/i.test(text),
+    onlyListens: () => false,
+  });
+  await settle(10);
+  timers.tick();
+  await settle(10);
+  for (const cb of listeners) cb({ text: 'Example Desk, are you a real person?', speaker: 'Guest' });
+  await settle(20);
+  await session.end({ by: 'operator_ended' });
+  expect(received).toEqual(['Example Desk, are you a real person?']);
+});
+
+it('advances cleanly with purpose line when welcomeRoom is called without onFirstTurn', async () => {
+  const spoken: string[] = [];
+  const listeners: Array<(u: { text: string; speaker?: string; kind?: 'speech' | 'chat' }) => void> = [];
+  const handles = new Map<number, () => void>();
+  let next = 1;
+  const timers = {
+    setInterval(fn: () => void) {
+      const id = next++;
+      handles.set(id, fn);
+      return id;
+    },
+    clearInterval(id: unknown) {
+      handles.delete(id as number);
+    },
+    tick() {
+      for (const fn of [...handles.values()]) fn();
+    },
+  };
+  const ac = new AbortController();
+  const conv = {
+    sessionId: 's-no-first-turn',
+    signal: ac.signal,
+    async *handler() {},
+    tick: () => undefined,
+    outcome: () => undefined,
+    finish: async () => ({ kind: 'ended', reason: 'completed', recordedAt: '2026-01-01T00:00:00.000Z' }),
+  } as unknown as LiveConversation;
+  const p = welcomeRoom(
+    {
+      guests: () => 1,
+      expected: 1,
+      name: 'Example Desk',
+      asks: () => true,
+      lines: () => ({ notice: 'Hi.', purpose: 'How can I help?' }),
+      greeted() {},
+      started() {},
+    },
+    timers,
+    ac.signal,
+    { onUtterance: (cb) => void listeners.push(cb) },
+    conv,
+    { contactId: 'c1', assurance: 'claimed' },
+    async (line) => {
+      spoken.push(line);
+    },
+  );
+  await settle(10);
+  timers.tick();
+  await settle(10);
+  for (const cb of listeners) cb({ text: "We're calling from Example Co about co-delivery" });
+  await p;
+  expect(spoken).toHaveLength(2);
+  expect(spoken[1]).toContain('how can I help today?');
 });

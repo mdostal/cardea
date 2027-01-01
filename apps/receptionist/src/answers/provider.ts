@@ -112,13 +112,34 @@ const FOLLOW_UP_MAX_WORDS = 12;
 const ACKNOWLEDGEMENT_ONLY =
   /^(?:(?:mm+|uh+|um+|oh|ah|well|yeah|yep|yes|no|nope|nah|ok|okay|alright|all right|sure|great|nice|cool|awesome|perfect|got it|sounds good|fair enough|understood|makes sense|thank you|thanks|appreciate it|talk soon|take care|bye|goodbye|see you|have a (?:good|great|nice) (?:day|one)|that(?:'s| is) (?:all|it|great|good|helpful))[\s,.!?-]*)+$/i;
 
+const NEGATIVE_DECLINE =
+  /^(?:no|nope|nah)\b|\b(?:do not|does not|would not|will not)\s+(?:want|need|like|think)\b|\bnot interested\b|\bno thanks?\b/i;
+
 const FOLLOW_UP_CUE =
-  /\b(?:can|could|may|would)\s+(?:i|we|you)\b|\b(?:how|what|where|when|is|are|does|do)\s+(?:does|do|is|are|can|could|would|did|it|that|this|they|those|else|much|long|to)\b|\b(?:tell|explain|show|share|give)\s+(?:me|us)\s+(?:more|about)\b|\b(?:more|else)\s+(?:about|on|details?|info|information)\b|\b(?:get|try|use|have|want|need|like)\s+(?:one|it|that|this|them|those)\b|\bwhat\s+else\b/i;
+  /\b(?:can|could|may|would)\s+(?:i|we|you)\b|\b(?:how|what|where|when|is|are|does|do)\s+(?:does|do|is|are|can|could|would|did|it|that|this|they|those|else|much|long|to)\b|\b(?:tell|explain|show|share|give)\s+(?:me|us)\s+(?:more|about)\b|\b(?:more|else)\s+(?:about|on|details?|info|information)\b|\b(?:get|try|use|have|want|need|would\s+like)\s+(?:one|it|that|this|them|those)\b|\bwhat\s+else\b/i;
+
+const CONTRACTIONS: readonly (readonly [RegExp, string])[] = [
+  [/\b(what|how|where|when|who|that|it|there)'s\b/gi, '$1 is'],
+  [/\b(i|we|you|they)'d\b/gi, '$1 would'],
+  [/\b(i|we|you|they)'ll\b/gi, '$1 will'],
+  [/\b(we|you|they)'re\b/gi, '$1 are'],
+  [/\b(i|we|you|they)'ve\b/gi, '$1 have'],
+  [/\bi'm\b/gi, 'i am'],
+  [/\bcan't\b/gi, 'cannot'],
+  [/\bwon't\b/gi, 'will not'],
+  [/\b(do|does|did|would|could|should|is|are)n't\b/gi, '$1 not'],
+];
+
+function expandContractions(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of CONTRACTIONS) out = out.replace(pattern, replacement);
+  return out;
+}
 
 /**
  * True for a short elliptical follow-up question or request ("Can I get one?", "How does that work?",
- * "Tell me more about it") whose content words are empty or only generic follow-up words, and strictly
- * false for bare acknowledgements, closings or unrelated topics.
+ * "What's included?", "I'd like one.") whose content words are empty or only generic follow-up words,
+ * and strictly false for bare acknowledgements, closings, polite rejections or unrelated topics.
  */
 export function isShortFollowUp(text: string): boolean {
   const clean = text.normalize('NFKC').replace(/’/g, "'").trim();
@@ -126,8 +147,10 @@ export function isShortFollowUp(text: string): boolean {
   const tokens = clean.split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.length > FOLLOW_UP_MAX_WORDS) return false;
   if (ACKNOWLEDGEMENT_ONLY.test(clean)) return false;
-  if (!FOLLOW_UP_CUE.test(clean)) return false;
-  const words = (clean.slice(0, QUERY_MAX_CHARS).match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+  const expanded = expandContractions(clean);
+  if (NEGATIVE_DECLINE.test(expanded)) return false;
+  if (!FOLLOW_UP_CUE.test(expanded)) return false;
+  const words = (expanded.slice(0, QUERY_MAX_CHARS).match(/[\p{L}\p{N}]+/gu) ?? []).filter(
     (word) => !COMMON_WORDS.has(word.toLowerCase()),
   );
   return words.every((word) => {

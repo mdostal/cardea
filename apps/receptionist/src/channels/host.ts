@@ -715,8 +715,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let weighing = false;
       /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
       const brainTexts = new Set<string>();
-      /** Recent non-empty public knowledge query, carried over for at most 2 turns on short follow-ups. */
-      let recentQuery: { words: string; age: number } | undefined;
+      /** Recent non-empty public knowledge query, carried over for at most 2 caller turns on short follow-ups. */
+      let recentQuery:
+        | { query: string; age: number; lastTurnKey: number; carriedForTurn?: { turnKey: number; query: string } }
+        | undefined;
       const contextHook:
         | ((turn: Turn, release: (text: string) => void, early?: boolean) => Promise<readonly ContentPart[]>)
         | undefined =
@@ -729,29 +731,54 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
                 const scopedTurn = { ...turn, contact: recordsContact() };
+                const party = partyText(turn);
                 const words = searchWords(scopedTurn);
+                const turnKey = partySaid.length;
                 let found = await deps.answers.context(scopedTurn, protect, {
                   practice,
                   release,
                 });
                 if (found.length > 0) {
-                  if (!early && words !== '') recentQuery = { words, age: 0 };
-                } else if (recentQuery !== undefined && recentQuery.age < 2 && isShortFollowUp(partyText(turn))) {
-                  found = await deps.answers.context(
-                    { ...scopedTurn, parts: [{ type: 'text', text: recentQuery.words, origin: 'party' }] },
-                    protect,
-                    { practice, release },
-                  );
                   if (!early) {
-                    const nextAge = recentQuery.age + 1;
-                    recentQuery = nextAge < 2 ? { words: recentQuery.words, age: nextAge } : undefined;
+                    const query = words !== '' ? words : party.trim();
+                    if (query !== '') recentQuery = { query, age: 0, lastTurnKey: turnKey };
                   }
-                } else if (!early && recentQuery !== undefined) {
-                  if (words !== '') {
-                    recentQuery = undefined;
-                  } else {
-                    const nextAge = recentQuery.age + 1;
-                    recentQuery = nextAge < 2 ? { words: recentQuery.words, age: nextAge } : undefined;
+                } else if (recentQuery !== undefined) {
+                  if (recentQuery.lastTurnKey === turnKey) {
+                    // Repeated lookup on the same caller turn (e.g. Realtime look_up): reuse without aging again.
+                    if (recentQuery.carriedForTurn?.turnKey === turnKey) {
+                      found = await deps.answers.context(
+                        {
+                          ...scopedTurn,
+                          parts: [{ type: 'text', text: recentQuery.carriedForTurn.query, origin: 'party' }],
+                        },
+                        protect,
+                        { practice, release },
+                      );
+                    }
+                  } else if (recentQuery.age < 2 && isShortFollowUp(party)) {
+                    const carriedQuery = recentQuery.query;
+                    found = await deps.answers.context(
+                      { ...scopedTurn, parts: [{ type: 'text', text: carriedQuery, origin: 'party' }] },
+                      protect,
+                      { practice, release },
+                    );
+                    if (!early) {
+                      recentQuery = {
+                        query: carriedQuery,
+                        age: recentQuery.age + 1,
+                        lastTurnKey: turnKey,
+                        carriedForTurn: { turnKey, query: carriedQuery },
+                      };
+                    }
+                  } else if (!early) {
+                    if (words !== '') {
+                      recentQuery = undefined;
+                    } else {
+                      const nextAge = recentQuery.age + 1;
+                      recentQuery =
+                        nextAge < 2 ? { query: recentQuery.query, age: nextAge, lastTurnKey: turnKey } : undefined;
+                    }
                   }
                 }
                 parts.push(...found);
