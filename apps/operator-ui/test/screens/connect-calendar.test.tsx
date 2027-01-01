@@ -42,11 +42,11 @@ it('offers Cal.com and Calendly first, and connects the event chosen for this on
     expect.stringMatching(/^Google Calendar/),
   ]);
   fireEvent.click(choices[0] as HTMLElement);
-  fireEvent.change(await screen.findByLabelText(/Cal\.com key/), { target: { value: 'cal_live_example' } });
+  fireEvent.change(await screen.findByLabelText(/Cal\.com key/), { target: { value: 'calcom-test-key-example' } });
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
   fireEvent.click(await screen.findByRole('radio', { name: /Intro call/ }));
-  expect(tryBookingAccount).toHaveBeenCalledWith('studio', { provider: 'calcom', key: 'cal_live_example' });
+  expect(tryBookingAccount).toHaveBeenCalledWith('studio', { provider: 'calcom', key: 'calcom-test-key-example' });
   expect(screen.getByText(/Mon to Fri 09:00 to 17:00/)).toBeTruthy();
   await waitFor(() => expect(screen.getAllByRole('listitem').length).toBe(2));
   fireEvent.click(screen.getByRole('checkbox'));

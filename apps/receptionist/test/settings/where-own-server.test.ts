@@ -16,6 +16,7 @@ import { openSystemStore } from '../../src/store/system-store.js';
 import { createWhereServices } from '../../src/where/services.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
@@ -113,7 +114,7 @@ describe('S11.09 your own server', () => {
       if (call.input === undefined || call.input[0] !== 0x1f) continue;
       expect(gunzipSync(call.input).toString('latin1')).not.toContain(HANDED);
     }
-    const serverSecrets = readFileSync(join(remote.home, 'secrets.env'), 'utf8');
+    const serverSecrets = readFileSync(join(remote.home, SECRETS_FILE), 'utf8');
     expect(serverSecrets).not.toContain(HANDED);
     expect(serverSecrets).toMatch(/^CARDEA_OPERATOR_TOKEN=/m);
     // The copy here is unchanged.

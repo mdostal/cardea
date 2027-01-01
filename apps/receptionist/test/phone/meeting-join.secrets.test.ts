@@ -8,6 +8,7 @@ import { waitFor } from '../support/fake-carrier-net.js';
 import { BRIDGE_NUMBER, callStartedBy } from '../support/fake-meeting-dial.js';
 import { CARRIER_SID, CARRIER_TOKEN, SLUG } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, until } from '../support/live-phone.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { DIGITS, dialRig, MEETING_ID, settle } from './meeting-rig.js';
 
 const MARKERS = [CARRIER_SID, CARRIER_TOKEN];
@@ -65,7 +66,7 @@ describe('joining a meeting by phone: the carrier account (J3.51)', () => {
       expect(JSON.stringify(answers)).not.toContain(marker);
     }
     // On disk the values are in the secrets files only.
-    for (const file of filesUnder(h.home).filter((path) => !path.endsWith('secrets.env'))) {
+    for (const file of filesUnder(h.home).filter((path) => !path.endsWith(SECRETS_FILE))) {
       const contents = readFileSync(file);
       for (const marker of MARKERS) expect(contents.includes(marker), file).toBe(false);
     }

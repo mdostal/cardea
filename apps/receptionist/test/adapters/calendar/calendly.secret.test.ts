@@ -11,6 +11,7 @@ import {
 } from '../../../src/adapters/calendar/calendly/index.js';
 import type { CalendarReader } from '../../../src/contracts/calendar.js';
 import { fakeCalendly } from '../../support/fake-calendly-calendar.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { CALENDAR_WIZARD, calendarRig, DESK, SLUG } from '../../wizard/calendar-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
 import { failure, signal, WINDOW } from './calendly-rig.js';
@@ -86,7 +87,7 @@ describe('calendar.calendly secret handling and missing scopes (D4.11)', () => {
 
     expect(secretsEnv(setup.home)).toContain(MARKER);
     const holding = files(setup.home).filter((rel) => readFileSync(join(setup.home, rel)).includes(MARKER));
-    expect(holding).toEqual(['secrets.env']);
+    expect(holding).toEqual([SECRETS_FILE]);
     expect(said.join('\n')).not.toContain(MARKER);
   });
 });

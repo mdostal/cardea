@@ -3,12 +3,10 @@
 // hard-coded. DigitalOcean shows sizes and prices only to an account, so every call, the quote
 // included, uses the API token typed at the terminal (D45). The service is the Droplet ID; DigitalOcean
 // has no order number.
-import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { operatorPublicKey } from '../../where/operator-key.js';
 import { digitaloceanGuide } from '../provider-guides.js';
 
 export const DIGITALOCEAN = 'host.digitalocean';
@@ -42,8 +40,6 @@ export interface DigitalOceanOptions {
   /** The operator's SSH public key, installed for root; by default the Ed25519 one in the SSH folder of the home directory. */
   publicKey?: () => Promise<string>;
 }
-
-const defaultKey = () => readFile(join(homedir(), '.ssh', 'id_ed25519.pub'), 'utf8');
 
 export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOptions = {}): HostAdapter {
   async function request(path: string, token?: Secret, method = 'GET', body?: object): Promise<unknown> {
@@ -121,8 +117,7 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== DIGITALOCEAN || offer.monthlyUsd !== current.monthlyUsd)
         throw new Error('Offer changed. Request a new quote.');
-      const key = (await (options.publicKey ?? defaultKey)()).trim();
-      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key)) throw new Error('No Ed25519 public key to install.');
+      const key = await operatorPublicKey(options.publicKey);
       // The newest Debian DigitalOcean offers in this region, by the major version in its slug ("debian-13-x64").
       const debian = (
         await all('/images?type=distribution', 'images', image.extend({ regions: z.array(z.string()) }), token)

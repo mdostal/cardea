@@ -25,6 +25,7 @@ import {
   SLUG,
   SPEECH_KEY,
 } from '../support/fake-providers.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 let install: FakeInstall | undefined;
@@ -106,7 +107,7 @@ describe('where the protected values end up (S1.122)', () => {
     expect(whileRunning.some((file) => file.endsWith('-wal'))).toBe(true);
     const scan = () => {
       for (const secret of [MODEL_KEY, SPEECH_KEY, CARRIER_TOKEN, CARRIER_SID]) {
-        expect(holding(h.home, secret), secret.slice(0, 12)).toEqual(['secrets.env']);
+        expect(holding(h.home, secret), secret.slice(0, 12)).toEqual([SECRETS_FILE]);
       }
       // The forward number: the receptionist's own database (and its journal), nothing else.
       const withNumber = holding(h.home, FORWARD_NUMBER);

@@ -82,7 +82,7 @@ async function install(slug: string, env: Record<string, string>) {
     salt: `${slug}-salt`,
     settings: LiveKitSettingsSchema.parse({}),
     serverBinary: wrapper(dir, 'server', file, '-'),
-    speechKey: 'sk-test-speech-key',
+    speechKey: 'test-key-speech-key',
     sip: {
       line,
       bridge: SipBridgeSchema.parse({}),

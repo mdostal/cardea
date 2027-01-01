@@ -59,7 +59,7 @@ export async function fakeCalcom(
 
   const calcom: FakeCalcom = {
     server,
-    apiKey: options.apiKey ?? 'cal_live_test_key_0001',
+    apiKey: options.apiKey ?? 'calcom-test-key-test_key_0001',
     baseUrl,
     bookings: [...bookings],
     pageSize: options.pageSize ?? 2,

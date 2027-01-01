@@ -19,7 +19,7 @@ import { pairingCode } from '../../receptionist/test/support/browser-session.js'
 import { SLUG } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
 
-const WRONG_KEY = 'cal_live_WRONG0SENTINEL00000000001';
+const WRONG_KEY = 'calcom-test-key-WRONG0SENTINEL00000000001';
 const shots = process.env.CARDEA_UI_E2E_SHOTS;
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 

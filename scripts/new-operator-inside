@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export CARDEA_HOME="$(mktemp -d)"
-# Read the actual install block. Keep the cardea function in this shell.
+CARDEA_HOME="$(mktemp -d)"
+export CARDEA_HOME
+# Read the actual install block of the README.
 block=$(node -e '
   const readme = require("node:fs").readFileSync("README.md", "utf8");
   const block = /^## Install from a clone\n(?:(?!^## )[\s\S])*?^```sh\n([\s\S]+?)^```/m.exec(readme);
   if (!block) throw Error("missing README install commands");
   process.stdout.write(block[1]);
 ')
-while IFS= read -r line; do
-  [[ -n "$line" ]] || continue
-  start=$SECONDS
-  eval "$line" </dev/null || exit "$?"
-  echo "README $line $((SECONDS-start))s"
-done <<< "$block"
+# The block becomes a script of its own, run by a second bash: each command as the README has it, then a
+# line that says how long it took. A command that fails ends it.
+steps=$(mktemp)
+{
+  printf 'set -euo pipefail\n'
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    if [[ "$line" == "cardea() "* ]]; then
+      printf '%s\n' "$line"
+    else
+      printf 'start=$SECONDS\n{\n%s\n} || exit "$?"\necho %q "$((SECONDS-start))s"\n' "$line" "README $line"
+    fi
+  done <<<"$block"
+} >"$steps"
+bash "$steps" </dev/null
+rm -f "$steps"
 node_modules/.bin/vitest run --config scripts/new-operator.config.mjs

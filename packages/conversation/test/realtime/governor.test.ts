@@ -21,7 +21,7 @@ import { CONTACT, fakeClock, LINES, SESSION } from '../loop/support.js';
 
 const RULES_TEXT =
   'Never share the private notes of other callers with anyone. Always offer to take a message when the person is away.';
-const SECRET = 'sk-test-0000-aaaa-bbbb';
+const SECRET = 'test-key-0000-aaaa-bbbb';
 const NUMBER = '+1 555 555 0142';
 const TEXT_MAPPING: RealtimeCostMapping = { inputText: 1, inputAudio: 1, outputText: 4, outputAudio: 4 };
 /** A mapping in which an audio token costs more than a text token, as it does for a realtime model. */
@@ -125,7 +125,7 @@ describe('the realtime governor (PANT-2920)', () => {
   });
 
   it.each([
-    ['a secret', ['The key is sk-test-0000-', 'aaaa-bbbb, I think.']],
+    ['a secret', ['The key is test-key-0000-', 'aaaa-bbbb, I think.']],
     ['a configured number', ['Call them on 555 55', '5 0142 any time.']],
     ['a secret spelled out', ['It is s k test 0000 a', 'aaa bbbb.']],
   ])('refuses %s split across two pieces when the second arrives', (_name, pieces) => {

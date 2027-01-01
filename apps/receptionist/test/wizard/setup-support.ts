@@ -24,6 +24,7 @@ import { parseSlug } from '../../src/store/slug.js';
 import { openSystemStore, type ReceptionistRow, type SystemAuditEntry } from '../../src/store/system-store.js';
 import type { ApplyFaultPoint, ApplyFaults } from '../../src/wizard/apply.js';
 import { createSetupServices } from '../../src/wizard/setup.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { testAdapter } from './support.js';
 
@@ -246,7 +247,7 @@ export function snapshot(home: string): Record<string, string> {
 
 export function secretsEnv(home: string): string {
   try {
-    return readFileSync(join(home, 'secrets.env'), 'utf8');
+    return readFileSync(join(home, SECRETS_FILE), 'utf8');
   } catch {
     return '';
   }

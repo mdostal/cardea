@@ -13,6 +13,7 @@ import { type FlayrLinkClock, linkFlayr, unlinkFlayr } from '../../src/character
 import type { HomePath } from '../../src/home/resolve.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { fakeFlayr, install, KEY } from '../adapters/flayr-fake.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { fakeFlayrLink, filesHolding, granted, LINK_KEY, pending, USER_CODE } from './flayr-link-fake.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -68,7 +69,7 @@ describe('s20-flayr-link', () => {
 
     // In the install's secrets, replacing the pasted key.
     expect(await readFlayrKey(h.home)).toBe(LINK_KEY);
-    expect(filesHolding(h.home, LINK_KEY)).toEqual(['secrets.env']);
+    expect(filesHolding(h.home, LINK_KEY)).toEqual([SECRETS_FILE]);
     const status = await h.run(['character', 'flayr', 'status', '--json']);
     expect(JSON.parse(status.out)).toEqual({ linked: true, base_url: 'https://flayr.social' });
     const everything = [
@@ -103,7 +104,7 @@ describe('s20-flayr-link', () => {
     // Polls at 5..25 seconds; at 30 the code is gone and Flayr is not asked again.
     expect(flayr.polls()).toHaveLength(5);
     expect(await flayrLinked(home)).toBe(false);
-    expect(readdirSync(home)).not.toContain('secrets.env');
+    expect(readdirSync(home)).not.toContain(SECRETS_FILE);
   });
 
   it('S20.81: Flayr saying expired_token ends the link as expired, at the terminal too, with nothing stored', async () => {

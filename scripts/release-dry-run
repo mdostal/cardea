@@ -142,7 +142,7 @@ echo "== cardea setup --answers answers.example.yaml =="
 echo "== cardea talk example-studio --script fit-forward.convo.yaml =="
 talk_out="$(cd "$run_dir" && CARDEA_HOME="$run_dir/home" "$cardea_bin" talk example-studio --script fit-forward.convo.yaml)"
 printf '%s\n' "$talk_out"
-if ! printf '%s\n' "$talk_out" | grep -q 'would forward to'; then
+if ! grep -q 'would forward to' <<<"$talk_out"; then
   echo "release-dry-run: the scripted talk did not end in a forward" >&2
   exit 1
 fi

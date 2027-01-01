@@ -44,6 +44,10 @@ The `scripts/install` line installs the newest published release, not a branch. 
 - `--ref <branch or tag>` installs the source of a branch or tag. This is not a checked release: the window says so, and no signature is checked. `--release` and `--ref` cannot be used together.
 - `--release-key <file.pem>` adds one more public key to trust, for example for a test release signed with your own key.
 - `CARDEA_INSTALL_RELEASES` points the installer at another releases page with the same layout (`<base>/latest`, `<base>/download/v<version>/…`).
+- `--add-to-path` adds one line, ending in `# cardea`, to your shell's startup file so that new terminal windows find `cardea`. Without it the installer edits none of your files: it prints the full path of the command and that line.
+- Node comes from nodejs.org as one pinned version, unless a Node 24.15 or newer is already there. The installer holds the SHA-256 of that archive for each system and installs nothing when the download differs. `CARDEA_INSTALL_NODE_DIST` names a mirror; the checksum still has to match.
+
+The top of `scripts/install` lists every file it writes and how to undo it.
 
 Installing again keeps your assistants, keys and data: they live in the Cardea home, and the installer replaces only the program.
 

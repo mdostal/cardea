@@ -119,7 +119,7 @@ fi
 
 step "checks"
 for slug in studio personal; do
-  printf '%s\n' "$listing" | grep -Eq "(^|[^a-z0-9-])$slug([^a-z0-9-]|$)" || fail "receptionist list does not show $slug"
+  grep -Eq "(^|[^a-z0-9-])$slug([^a-z0-9-]|$)" <<<"$listing" || fail "receptionist list does not show $slug"
 done
 
 # Each receptionist file holds exactly one receptionist id in meta: its own, as the registry has it.

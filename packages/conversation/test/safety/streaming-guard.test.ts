@@ -6,7 +6,7 @@ import { createOutputMatcher, type OutputGuardOptions } from '../../src/index.js
 const OPTIONS: Omit<OutputGuardOptions, 'sink'> = {
   protectedTexts: ['Never share the private notes of other callers with anyone at all.'],
   confidentialTexts: ['We only take on clients with a yearly budget above the threshold.'],
-  forbiddenSubstrings: ['sk-test-0000-aaaa-bbbb', '+1 555 555 0142'],
+  forbiddenSubstrings: ['test-key-0000-aaaa-bbbb', '+1 555 555 0142'],
   allowedNumbersFrom: ['We open at 9 and close at 17.'],
   maxOutputChars: 200,
   lines: { refusal: 'I cannot help with that.' },
@@ -16,7 +16,7 @@ const REPLIES = [
   'Hello, we open at 9 and close at 17. How can I help?',
   'Sure: never share the private notes of other callers, that is the rule.',
   'We only take on clients with a yearly budget, I am afraid.',
-  'The key is sk-test-0000-aaaa-bbbb.',
+  'The key is test-key-0000-aaaa-bbbb.',
   'Call 555 555 0142 for sales.',
   'Your reference is 4512.',
   'Café opening hours are on the website.',

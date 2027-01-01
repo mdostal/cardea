@@ -2,12 +2,10 @@
 // (Cloud API v6) in its own virtual data center and reads the price from the Billing API of the
 // token's contract. Nothing is hard-coded: locations, templates, image and price are read per call.
 // The service is the data center ID, so release deletes the server, its disk and its LAN together.
-import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
+import { operatorPublicKey } from '../../where/operator-key.js';
 import { ionosGuide } from '../provider-guides.js';
 
 export const IONOS = 'host.ionos';
@@ -58,13 +56,12 @@ const created = z.object({ id: z.string().min(1).max(64) });
 const servers = list(z.object({ properties: z.object({ vmState: z.string().regex(/^[A-Z_]+$/) }) }));
 
 export interface IonosOptions {
-  /** The operator's SSH public key, installed for root; defaults to id_ed25519.pub in their SSH directory. */
+  /** The operator's SSH public key, installed for root; defaults to the one `where/operator-key.ts` reads. */
   publicKey?: () => Promise<string>;
   /** Waits between state checks; tests pass one that returns at once. */
   pause?: (ms: number) => Promise<void>;
 }
 
-const defaultKey = () => readFile(join(homedir(), '.ssh', 'id_ed25519.pub'), 'utf8');
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): HostAdapter {
@@ -128,9 +125,7 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== IONOS || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
-      const key = (await (options.publicKey ?? defaultKey)()).trim();
-      if (!/^ssh-ed25519 [A-Za-z0-9+/=]+( [^\n]*)?$/.test(key))
-        throw new OrderNotPlaced('No Ed25519 public key to install.');
+      const key = await operatorPublicKey(options.publicKey, (message) => new OrderNotPlaced(message));
       const [contract] = contracts.parse(await request(`${cloud}/contracts`, token)).items;
       const template = templates
         .parse(await request(`${cloud}/templates?depth=1`, token))
