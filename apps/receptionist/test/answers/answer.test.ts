@@ -1,7 +1,7 @@
 // M5.39: with answering on, the entry a caller asks about reaches the model as data, and the reply that
 // uses it passes the guard.
 import { describe, expect, it } from 'vitest';
-import { ANSWERS_MAX_CHARS } from '../../src/answers/provider.js';
+import { ANSWERS_MAX_CHARS, isShortFollowUp } from '../../src/answers/provider.js';
 import { ANSWERING_RULES_VERSION } from '../../src/screening/index.js';
 import { answering, HOURS_QUESTION, HOURS_TEXT, say } from './support.js';
 
@@ -78,5 +78,103 @@ describe('M5.39 answering', () => {
     expect(await texts('Okay, thank you for this.')).toEqual([]);
     await a.set({ may_respond: false });
     expect(await texts('What do you do?')).toEqual([]);
+  });
+
+  it('recognises short elliptical follow-ups and ignores plain acknowledgements or closings', () => {
+    for (const followUp of [
+      'Can I get one?',
+      'How does that work?',
+      'Tell me more about it',
+      'Could we use that too?',
+      'What else do you offer?',
+    ]) {
+      expect(isShortFollowUp(followUp), followUp).toBe(true);
+    }
+    for (const closing of [
+      'Mm, thanks.',
+      'Sam Example, thank you.',
+      'Okay, got it.',
+      'Sounds good.',
+      'Thanks, talk soon.',
+      'Bye!',
+    ]) {
+      expect(isShortFollowUp(closing), closing).toBe(false);
+    }
+  });
+
+  it('carries over the prior public knowledge query on a short follow-up, not on closings', async () => {
+    const a = await answering();
+    const tools = {
+      id: 'offer-open-tools',
+      kind: 'offer',
+      title: 'Open Tools and Assistant',
+      body: 'Our open-source tools and self-hosted AI assistants are available at tools.example.com.',
+      visibility: 'public' as const,
+    };
+    const toolsText = `knowledge entry: ${tools.title}\n${tools.body}`;
+    await a.add(tools);
+
+    const run = await a.ask(
+      [
+        'Do you offer any developer tools or self-hosted AI assistants?',
+        'Can I get one?',
+        'Okay, got it. Thanks!',
+        'Thanks, talk soon.',
+      ],
+      [
+        say('Yes, we publish open-source tools and self-hosted AI assistants at tools.example.com.'),
+        say('Yes — you can deploy our self-hosted AI assistant from tools.example.com.'),
+        say('Happy to help.'),
+        say('Thank you, goodbye.'),
+      ],
+    );
+
+    expect(run.memory[0]).toEqual([toolsText]);
+    expect(run.memory[1]).toEqual([toolsText]);
+    expect(run.memory[2]).toEqual([]);
+    expect(run.memory[3]).not.toContain(toolsText);
+    expect(run.replies[1]).toContain('tools.example.com');
+    expect(run.verdicts).toEqual([]);
+  });
+
+  it('expires carry-over after two turns, clears it on unrelated topics, and respects may_respond', async () => {
+    const a = await answering();
+    await a.add({
+      id: 'offer-open-tools',
+      kind: 'offer',
+      title: 'Open Tools and Assistant',
+      body: 'Self-hosted AI assistants are at tools.example.com.',
+      visibility: 'public',
+    });
+
+    const unrelated = await a.ask(
+      ['Tell me about your open-source tools.', 'Do you sell tractors?', 'Can I get one?'],
+      [say('They are at tools.example.com.'), say('No, we do not.'), say('I can take a message.')],
+    );
+    expect(unrelated.memory[0]?.[0]).toContain('tools.example.com');
+    expect(unrelated.memory[1]).toEqual([]);
+    expect(unrelated.memory[2]).toEqual([]);
+
+    const expired = await a.ask(
+      ['Tell me about your open-source tools.', 'Can I get one?', 'How does that work?', 'Could we use that too?'],
+      [
+        say('They are at tools.example.com.'),
+        say('Yes, at tools.example.com.'),
+        say('You self-host it from tools.example.com.'),
+        say('I can note that for the team.'),
+      ],
+    );
+    expect(expired.memory[0]?.[0]).toContain('tools.example.com');
+    expect(expired.memory[1]?.[0]).toContain('tools.example.com');
+    expect(expired.memory[2]?.[0]).toContain('tools.example.com');
+    expect(expired.memory[3]).toEqual([]);
+
+    await a.set({ may_respond: false });
+    const disabled = await a.ask(
+      ['Tell me about your open-source tools.', 'Can I get one?'],
+      [say('I can take a message.'), say('I can note that.')],
+    );
+    expect(disabled.memory[0]).toEqual([]);
+    expect(disabled.memory[1]).toEqual([]);
   });
 });

@@ -313,10 +313,30 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   /** Says the opening line, then takes turns until the conversation is decided or the session stops. */
   async function converse(): Promise<void> {
     const held = current;
+    const useDuplex =
+      held === conversation && held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true;
+    let listeningStarted = false;
+    // Start STT before welcomeRoom so responses during the "expecting anyone else?" pause are heard via STT, not only DOM captions.
+    if (deps.welcome && held === conversation && !useDuplex && !stopper.signal.aborted) {
+      captioned = true;
+      media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
+      listeningStarted = true;
+    }
     try {
       if (deps.welcome && held === conversation) {
-        const ready = await welcomeRoom(deps.welcome, timers, stopper.signal, media, held, contact, (line, right) =>
-          say(line, { whole: true, right }),
+        const ready = await welcomeRoom(
+          deps.welcome,
+          timers,
+          stopper.signal,
+          media,
+          held,
+          contact,
+          (line, right) => say(line, { whole: true, right }),
+          (utterance) => {
+            const text = utterance.text.trim();
+            if (!text) return;
+            take(text, utterance);
+          },
         );
         if (!ready) {
           stopper.abort();
@@ -334,7 +354,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     if (!stopper.signal.aborted && held === conversation) {
       if (held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true) {
         await link(held, () => stopper.abort());
-      } else {
+      } else if (!listeningStarted) {
         captioned = true;
         media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
       }

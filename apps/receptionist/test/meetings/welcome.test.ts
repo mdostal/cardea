@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { asksToStart, isShortNegativeToExpecting } from '../../src/meetings/welcome.js';
 import { type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from './rig.js';
 
@@ -87,14 +88,115 @@ it('cancels the wait on departure and leaves an empty room silently', async () =
   expect(rig.clock.pending()).toBe(0);
 });
 
-it('opens immediately after greeting the only guest and supports opting out', async () => {
-  const { run, media, count } = await room(1);
+it('pauses after greeting the only guest, accepts short or clipped negatives, and supports opting out', async () => {
+  const { run, media, rig, count, advance } = await room(1);
   await count(1);
   expect(media.spoken[0]).toContain('expecting anyone else');
   expect(media.spoken).toHaveLength(1);
-  expect(media.spoken[0]).toContain('How can I help?');
+  await advance(600);
+  media.hear('Nope, that should be it.');
+  await settle();
+  expect(media.spoken).toHaveLength(2);
+  expect(media.spoken[1]).toContain('how can I help today?');
+  expect(rig.fake.modelCalls()).toBe(0);
   await run.leave('operator');
+
+  const clipped = await room(1);
+  await clipped.count(1);
+  await clipped.advance(600);
+  clipped.media.hear('No, that should be a');
+  await settle();
+  expect(clipped.media.spoken).toHaveLength(2);
+  expect(clipped.media.spoken[1]).toContain('how can I help today?');
+  expect(clipped.rig.fake.modelCalls()).toBe(0);
+  await clipped.run.leave('operator');
+
+  const clippedTwo = await room(1);
+  await clippedTwo.count(1);
+  await clippedTwo.advance(600);
+  clippedTwo.media.hear('No, nobody el');
+  await settle();
+  expect(clippedTwo.media.spoken).toHaveLength(2);
+  expect(clippedTwo.media.spoken[1]).toContain('how can I help today?');
+  expect(clippedTwo.rig.fake.modelCalls()).toBe(0);
+  await clippedTwo.run.leave('operator');
+
   const off = await room(2, false);
   expect(off.media.spoken[0]).toContain('How can I help?');
   await off.run.leave('operator');
+});
+
+it('ignores filler-only utterances during the expecting pause and falls back after 30 seconds of silence', async () => {
+  const { run, media, rig, count, advance } = await room(1);
+  await count(1);
+  await advance(600);
+  media.hear('um');
+  media.hear('uh...');
+  await advance(29_000);
+  expect(media.spoken).toHaveLength(1);
+  await advance(1_500);
+  expect(media.spoken).toHaveLength(2);
+  expect(media.spoken[1]).toContain("didn't hear anything");
+  expect(media.spoken[1]).toContain('how can I help today?');
+  expect(rig.fake.modelCalls()).toBe(0);
+  await run.leave('operator');
+});
+
+it('waits two more minutes when the only guest says they are expecting someone else', async () => {
+  const { run, media, rig, count, advance } = await room(1);
+  await count(1);
+  await advance(600);
+  media.hear('yes, waiting on one more');
+  await settle();
+  expect(media.spoken).toHaveLength(2);
+  expect(media.spoken[1]).toContain('take your time');
+  await advance(119_000);
+  expect(media.spoken).toHaveLength(2);
+  await advance(2_000);
+  expect(media.spoken).toHaveLength(3);
+  expect(media.spoken[2]).toContain('how can I help today?');
+  expect(rig.fake.modelCalls()).toBe(0);
+  await run.leave('operator');
+});
+
+it('forwards a substantive pitch during the expecting pause via onFirstTurn without re-asking how to help', async () => {
+  const { run, media, rig, count, advance } = await room(1);
+  await count(1);
+  await advance(600);
+  media.hear("No, just me — we're calling from Example Co about co-delivery");
+  await settle();
+  expect(rig.fake.modelCalls()).toBe(1);
+  expect(JSON.stringify(rig.fake.conversations[0]?.modelCalls[0])).toContain('Example Co about co-delivery');
+  expect(media.spoken.join(' ')).not.toContain('how can I help today?');
+  expect(media.spoken.at(-1)).toBe('Noted.');
+  await run.leave('operator');
+});
+
+describe('asksToStart and isShortNegativeToExpecting', () => {
+  it('accepts short negative confirmations and STT-clipped tails', () => {
+    for (const phrase of [
+      'No',
+      'Nope, that should be it.',
+      'Nah, just me',
+      'No, that should be a',
+      'No, nobody el',
+      'Example Desk, no, just me',
+    ]) {
+      expect(isShortNegativeToExpecting(phrase, 'Example Desk'), phrase).toBe(true);
+    }
+    expect(asksToStart('Nope, that should be it.', 'Example Desk')).toBe(true);
+    expect(asksToStart('Nah, just me', 'Example Desk')).toBe(true);
+  });
+
+  it('rejects substantive pitches and topic introductions so they reach onFirstTurn', () => {
+    for (const pitch of [
+      "No, just me — we're calling from Example Co about co-delivery",
+      'No, just me, we build mobile apps',
+      'No, about billing',
+      'No, we want to talk about our audit',
+    ]) {
+      expect(asksToStart(pitch, 'Example Desk'), pitch).toBe(false);
+      expect(isShortNegativeToExpecting(pitch, 'Example Desk'), pitch).toBe(false);
+    }
+  });
 });

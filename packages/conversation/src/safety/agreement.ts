@@ -54,6 +54,11 @@ const PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b${SUBJECT} ${MODAL}${VERB} ${DETERMINER}${DESCRIBING}${DEAL}\\b`, 'g'),
   PAYS_FEE,
   new RegExp(
+    `\\b(?:${SUBJECT}|let s|let us) ${MODAL}(?:hire|buy|purchase|retain|engage) (?:your|the|this|that) ${DESCRIBING}(?:team|developers?|engineers?|services?|agency|company|firm|${DEAL})\\b`,
+    'g',
+  ),
+  new RegExp(`\\b(?:${SUBJECT}|let s|let us) ${MODAL}(?:hire|retain|engage) (?:you|them)\\b`, 'g'),
+  new RegExp(
     `\\b${SUBJECT} ${MODAL}(?:start|begin|try|take|book) ${DETERMINER}(?:free |paid |two week |\\d+ day )?trial\\b`,
     'g',
   ),

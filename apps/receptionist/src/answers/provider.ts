@@ -98,6 +98,44 @@ const FILLER_WORDS: ReadonlySet<string> = new Set(
   'actually basically exactly folks guys hey really uh um well'.split(' '),
 );
 
+/** Generic words that can appear in an elliptical follow-up without naming a new topic. */
+const FOLLOW_UP_WORDS: ReadonlySet<string> = new Set(
+  (
+    'also anything available cool cost costs detail details else explain find free give great include included info ' +
+    'information interesting long more much nice offer option options possible share show something sound sounds ' +
+    'start started sure thing things too try use work works'
+  ).split(' '),
+);
+
+const FOLLOW_UP_MAX_WORDS = 12;
+
+const ACKNOWLEDGEMENT_ONLY =
+  /^(?:(?:mm+|uh+|um+|oh|ah|well|yeah|yep|yes|no|nope|nah|ok|okay|alright|all right|sure|great|nice|cool|awesome|perfect|got it|sounds good|fair enough|understood|makes sense|thank you|thanks|appreciate it|talk soon|take care|bye|goodbye|see you|have a (?:good|great|nice) (?:day|one)|that(?:'s| is) (?:all|it|great|good|helpful))[\s,.!?-]*)+$/i;
+
+const FOLLOW_UP_CUE =
+  /\b(?:can|could|may|would)\s+(?:i|we|you)\b|\b(?:how|what|where|when|is|are|does|do)\s+(?:does|do|is|are|can|could|would|did|it|that|this|they|those|else|much|long|to)\b|\b(?:tell|explain|show|share|give)\s+(?:me|us)\s+(?:more|about)\b|\b(?:more|else)\s+(?:about|on|details?|info|information)\b|\b(?:get|try|use|have|want|need|like)\s+(?:one|it|that|this|them|those)\b|\bwhat\s+else\b/i;
+
+/**
+ * True for a short elliptical follow-up question or request ("Can I get one?", "How does that work?",
+ * "Tell me more about it") whose content words are empty or only generic follow-up words, and strictly
+ * false for bare acknowledgements, closings or unrelated topics.
+ */
+export function isShortFollowUp(text: string): boolean {
+  const clean = text.normalize('NFKC').replace(/’/g, "'").trim();
+  if (clean === '') return false;
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > FOLLOW_UP_MAX_WORDS) return false;
+  if (ACKNOWLEDGEMENT_ONLY.test(clean)) return false;
+  if (!FOLLOW_UP_CUE.test(clean)) return false;
+  const words = (clean.slice(0, QUERY_MAX_CHARS).match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+    (word) => !COMMON_WORDS.has(word.toLowerCase()),
+  );
+  return words.every((word) => {
+    const lower = word.toLowerCase();
+    return FILLER_WORDS.has(lower) || FOLLOW_UP_WORDS.has(lower);
+  });
+}
+
 /** Which kinds say most about the operator as a whole, first. */
 const OVERVIEW_ORDER: readonly string[] = ['info', 'offer', 'faq'];
 

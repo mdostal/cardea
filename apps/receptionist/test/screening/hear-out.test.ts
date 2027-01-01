@@ -266,6 +266,42 @@ describe('hear out (PANT-3540)', () => {
     expect(declining).not.toContain('would-be partner');
   });
 
+  it('allows knowledge-grounded pitch-back figures while still refusing ungrounded prices and buying commitments', async () => {
+    const knowledge = [
+      'knowledge entry: Summit Advisory Collective\nAdvisory network at advisory.example.com offering 10 to 20 percent referral fees on joint ventures.',
+      'knowledge entry: Audit Suite\nWe run a 2-week operations audit at audit.example.com and share open-source tools at tools.example.com.',
+    ];
+    const { model } = scripted([
+      {
+        facts: {},
+        action: null,
+        say: 'We offer a 2-week audit at audit.example.com, open-source tools at tools.example.com, and 10 to 20 percent referral fees through Summit Advisory Collective.',
+        brings: 'partner',
+      },
+      {
+        facts: {},
+        action: null,
+        say: 'We also charge $500 a month for managed support.',
+        brings: 'partner',
+      },
+      {
+        facts: {},
+        action: null,
+        say: 'We can pay $1,000 a month for your developers.',
+        brings: 'sell',
+      },
+    ]);
+    const llm = sellerTurn(model, config(), newSellerTurnState(), { live: true, sayable: () => knowledge });
+    const pitchBack = (await llm.generate(heard(1, 'We offer developers at $1,000 a month. What do you offer?'))).value;
+    expect(pitchBack).toMatchObject({
+      say: 'We offer a 2-week audit at audit.example.com, open-source tools at tools.example.com, and 10 to 20 percent referral fees through Summit Advisory Collective.',
+    });
+    const ungrounded = (await llm.generate(heard(3, 'Do you offer managed support?'))).value;
+    expect(ungrounded).toMatchObject({ say: HEAR_OUT_NOTED_LINE });
+    const buying = (await llm.generate(heard(5, 'So will you hire our developers at $1,000 a month?'))).value;
+    expect(buying).toMatchObject({ say: HEAR_OUT_NOTED_LINE });
+  });
+
   it('passes turns through untouched while the limits are not active', async () => {
     const { model, requests } = scripted([{ facts: {}, action: { type: 'forward', targetId: 'ops' }, say: 'Sure.' }]);
     const state = newSellerTurnState();

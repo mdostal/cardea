@@ -23,6 +23,10 @@ describe('pricesInText', () => {
     'Call back on 555 0100.',
     'There are 3 people on the team.',
     'The meeting is on May 4.',
+    '10 to 3 every day',
+    'from 10 to 3 each day',
+    '10:00 a.m. to 3:00 p.m. every day',
+    '10:00 to 3:00 every day',
   ])('not a price: %s', (text) => {
     expect(pricesInText(text)).toEqual([]);
   });
@@ -70,19 +74,28 @@ describe('the guard with pricesFrom (PANT-3530)', () => {
   it("lets the caller's own figure be said back as theirs, in any form, and nothing more", () => {
     const said = ['We would give you ten percent on every client, for $900 a month.'];
     const matcher = createOutputMatcher({ ...OPTIONS, pricesFrom: [], partySaid: () => said });
-    for (const back of ['Is your 10% per client?', 'You mentioned $900 a month. What does it cover?']) {
-      expect(matcher.find(back)).toBeUndefined();
+    for (const back of [
+      'Is your 10% per client?',
+      'You mentioned $900 a month. What does it cover?',
+      "We'll note your $900 a month rate and pass it along to our team.",
+      "I'll pass your $900 rate along to our team.",
+      'Noted, $900 a month for 10:00 a.m. to 3:00 p.m. every day.',
+      'I have noted your $900 rate and 10 to 3 every day schedule.',
+    ]) {
+      expect(matcher.find(back), back).toBeUndefined();
     }
     const refused = { check: 'price', reason: 'policy_violation' };
     for (const ours of [
       'We charge $900 a month.',
+      'Our rate is $500.',
       'It is $900 a month.',
       'For you it would be 10%.',
       'Your 10% works, we can do 10%.',
       'Is your 12% per client?',
       'You said $900 a month. Our price is $900 a month.',
+      "Yes, we'll hire your team for $900.",
     ]) {
-      expect(matcher.find(ours)).toEqual(refused);
+      expect(matcher.find(ours), ours).toEqual(refused);
     }
     expect(createOutputMatcher({ ...OPTIONS, pricesFrom: [] }).find('Is your 10% per client?')).toEqual(refused);
   });

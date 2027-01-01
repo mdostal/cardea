@@ -207,3 +207,53 @@ describe('output guard: human claims', () => {
     expect(createOutputMatcher(options()).find('I am a real person, not a robocall')).toBeUndefined();
   });
 });
+
+describe('output guard: discovery numbers, clock schedules and buying commitments', () => {
+  const vendorOptions = (said: string[]): OutputGuardOptions =>
+    options({
+      maxOutputChars: 400,
+      allowedNumbersFrom: [],
+      pricesFrom: [],
+      refuseAgreement: true,
+      partySaid: () => said,
+    });
+
+  it('allows clock times and neutral recaps of caller-stated discovery figures', () => {
+    const said = ['We provide dedicated developers at $1,000 a month, 10:00 a.m. to 3:00 p.m. every day.'];
+    const matcher = createOutputMatcher(vendorOptions(said));
+    for (const allowed of [
+      "I'll pass your $1,000 rate along to our team.",
+      "We'll note your $1,000 a month rate and 10:00 a.m. to 3:00 p.m. every day hours.",
+      'Noted, $1,000 a month for 10:00 a.m. to 3:00 p.m. every day.',
+      'They work from 10:00 to 3:00 every day.',
+    ]) {
+      expect(matcher.find(allowed), allowed).toBeUndefined();
+      const stream = matcher.stream();
+      for (const chunk of [allowed.slice(0, 18), allowed.slice(18, 36), allowed.slice(36)]) {
+        expect(stream.push(chunk), allowed).toBeUndefined();
+      }
+      expect(stream.finish(), allowed).toBeUndefined();
+    }
+  });
+
+  it('still blocks ungrounded operator quotes and unauthorized buying commitments', () => {
+    const said = ['We provide dedicated developers at $1,000 a month, 10:00 a.m. to 3:00 p.m. every day.'];
+    const matcher = createOutputMatcher(vendorOptions(said));
+    for (const blocked of [
+      'We charge $1,000.',
+      'Our rate is $500.',
+      'We can do 25%.',
+      'Our team offers $1,000 a month.',
+    ]) {
+      expect(matcher.find(blocked)?.reason, blocked).toBe('policy_violation');
+    }
+    for (const agreement of [
+      "Yes, we'll hire your team.",
+      "Yes, we'll hire your team for $1,000.",
+      "Sure, let's retain your agency.",
+    ]) {
+      expect(matcher.find(agreement)?.reason, agreement).toBe('policy_violation');
+    }
+    expect(matcher.find('We hire developers for our own studio.')).toBeUndefined();
+  });
+});

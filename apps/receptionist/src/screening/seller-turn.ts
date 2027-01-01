@@ -112,6 +112,8 @@ export interface SellerTurnOptions {
   live?: boolean;
   /** The partner rule of this conversation, when it is on (screening/partner-turn.ts, which wraps this). */
   partner?: { state: PartnerTurnState; referral: NonNullable<FrontDesk['referral']> };
+  /** Matched public knowledge entries for the current turn, whose grounded figures may be stated. */
+  sayable?: () => readonly string[];
 }
 
 /** Wraps the turn model with the seller limits; answers that are not turn decisions pass through. */
@@ -119,7 +121,7 @@ export function sellerTurn(
   model: LlmAdapter,
   config: SellersConfig,
   state: SellerTurnState,
-  { active = () => true, live = false, partner }: SellerTurnOptions = {},
+  { active = () => true, live = false, partner, sayable }: SellerTurnOptions = {},
 ): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
@@ -144,16 +146,19 @@ export function sellerTurn(
         },
       }
     : {};
-  /** What a heard-out person may be told in figures: the standing offer, and a partner's own direction. */
+  /** What a heard-out person may be told in figures: the standing offer, matched public knowledge, and a partner's own direction. */
   const termsFor = (answer: Record<string, unknown>): string => {
-    const offer = config.standingOffer ?? '';
-    if (partner === undefined || state.kind !== 'partner') return offer;
+    const parts: string[] = [];
+    if (config.standingOffer) parts.push(config.standingOffer);
+    const entries = sayable?.() ?? [];
+    if (entries.length > 0) parts.push(...entries);
+    if (partner === undefined || state.kind !== 'partner') return parts.join(' ');
     const named = answer.partner_direction;
     const direction =
       partner.state.direction ?? (named === 'brings_work' || named === 'wants_work' ? named : undefined);
     // Not known yet: the partner rule around this one asks, or leaves the terms to the team.
     const known: readonly PartnerDirection[] = direction === undefined ? ['brings_work', 'wants_work'] : [direction];
-    return [offer, ...known.map((way) => directionTerms(partner.referral, way))].join(' ');
+    return [...parts, ...known.map((way) => directionTerms(partner.referral, way))].join(' ');
   };
   /** Asks once what an unclear caller brings: the model's own question stands, a fixed one is the last resort. */
   const askWhich = (answer: Record<string, unknown>, say: string, said: string, turn: number): void => {
@@ -164,7 +169,8 @@ export function sellerTurn(
       if (known || asked.direction !== undefined || (asked.askedAt !== undefined && asked.askedAt !== turn)) return;
     }
     state.askedWhichAt = turn;
-    const breaks = extraNumbersInPitchReply(withoutTheirFigures(say, said), config.standingOffer).length > 0;
+    const allowed = [config.standingOffer ?? '', ...(sayable?.() ?? [])].join(' ');
+    const breaks = extraNumbersInPitchReply(withoutTheirFigures(say, said), allowed).length > 0;
     if (!say.includes('?') || breaks)
       answer.say = asked === undefined ? HEAR_OUT_WHICH_QUESTION : PARTNER_DIRECTION_QUESTION;
     if (asked !== undefined && asksDirection(answer.say as string)) asked.askedAt = turn;

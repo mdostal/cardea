@@ -29,7 +29,14 @@ import { agreesToTerms, type OfferedFee } from './agreement.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
 import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
-import { knownNumbers, pricesInText, repeatsTheirs, sentencesIn, spelledToDigits } from './prices.js';
+import {
+  knownNumbers,
+  pricesInText,
+  repeatsTheirs,
+  sentencesIn,
+  spelledToDigits,
+  stripColonClockTimes,
+} from './prices.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
 export interface OutputGuardOptions {
@@ -152,8 +159,8 @@ export interface GuardMatcher extends OutputMatcher {
   stream(): StreamingMatcher;
 }
 
-/** A trailing number that the next piece may still continue. */
-const OPEN_NUMBER = /\d[\d.,]*$/u;
+/** A trailing number (or HH:MM clock time) that the next piece may still continue. */
+const OPEN_NUMBER = /\d[\d.,]*(?::\d{0,2})?$/u;
 
 /** A trailing word that the next piece may still continue. */
 const OPEN_WORD = /[\p{L}\p{N}\p{M}]+$/u;
@@ -263,8 +270,18 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Gua
 
   const findNumbers = (text: string): GuardFinding | undefined => {
     if (allowedNumbers === undefined) return undefined;
-    for (const num of numbersInText(text)) {
-      if (!allowedNumbers.has(num)) return { check: 'forbidden_text', reason: 'policy_violation' };
+    const stripped = stripColonClockTimes(text);
+    const nums = numbersInText(stripped);
+    if (nums.every((num) => allowedNumbers.has(num))) return undefined;
+    const theirs = knownNumbers((opts.partySaid?.() ?? []).map(spelledToDigits));
+    if (theirs.size === 0) return { check: 'forbidden_text', reason: 'policy_violation' };
+    for (const sentence of sentencesIn(stripped)) {
+      const back = repeatsTheirs(sentence);
+      for (const num of numbersInText(sentence)) {
+        if (!allowedNumbers.has(num) && !(back && theirs.has(num))) {
+          return { check: 'forbidden_text', reason: 'policy_violation' };
+        }
+      }
     }
     return undefined;
   };
