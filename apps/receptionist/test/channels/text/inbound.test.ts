@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 /** Characters the runner strips: control characters, a bidi override and an isolate. */
-const HIDDEN = ['\u0000', '\u0007', '\u001b', '‮', '⁦', '‏'];
+const HIDDEN = ['\u0000', '\u0007', '\u001b', '\u202E', '\u2066', '\u200F'];
 /** 9,000 characters with hidden characters spread through it. */
 function longMessage(): string {
   const sentence = 'Please call me back about the project. ';
@@ -37,7 +37,7 @@ describe('C4.8 inbound text', () => {
     expect(Array.from(text ?? '')).toHaveLength(4_000);
     for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
     // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
-    expect(LONG.replace(/[\u0000\u0007\u001b‮⁦‏]/g, '')).toContain(text);
+    expect(LONG.replace(/[\u0000\u0007\u001b\u202E\u2066\u200F]/g, '')).toContain(text);
     expect(cut).toBe('[The message was cut at 4000 characters.]');
     // The turn says there were two attachments, and nothing of them.
     expect(files).toBe('[2 attachments, not opened]');
