@@ -2,7 +2,9 @@
 // the door service stays well under its memory budget without loading Playwright, LiveKit, model SDKs or SQLite.
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createLogger, type Logger } from '../log/logger.js';
+import { tailscaleHere } from '../operator-address/service.js';
 import type { TailscaleCommand } from '../operator-address/tailscale.js';
+import { createDoorAddress } from './address.js';
 import { createDoorServer } from './server.js';
 import { DEFAULT_DOOR_PORT } from './service.js';
 import { doorFolder, openDoorStore } from './store.js';
@@ -31,10 +33,6 @@ export async function serveDoor(io: DoorServeIo): Promise<RunningDoor> {
   const store = openDoorStore(folder);
   const kept = store.address();
   if (kept !== undefined) {
-    const [{ tailscaleHere }, { createDoorAddress }] = await Promise.all([
-      import('../operator-address/service.js'),
-      import('./address.js'),
-    ]);
     const command = io.tailscale ?? (await tailscaleHere(store.folder, io.env));
     await createDoorAddress(command, { host: HOST, port }).check(kept);
   }

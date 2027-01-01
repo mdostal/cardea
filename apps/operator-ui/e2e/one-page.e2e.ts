@@ -243,9 +243,12 @@ it('PANT-4910 changes the company in the same window, without a code, and Back r
   await page.keyboard.press('Escape');
   expect(await page.getByLabel('New name for Example phone').inputValue()).toBe('Half a na');
 
-  // Signing out is for all of them.
+  // Signing out is for all of them (with half-written words still open, it asks first).
   await page.locator('details.account > summary').click();
   await page.getByRole('button', { name: 'Sign out of all companies' }).click();
+  const askSignOut = page.getByRole('group', { name: 'Sign out of all companies?' });
+  await askSignOut.waitFor();
+  await askSignOut.getByRole('button', { name: 'Sign out of all companies' }).click();
   await heading(page, 'Sign in').waitFor();
   expect(door.tokens.size).toBe(0);
   await context.close();

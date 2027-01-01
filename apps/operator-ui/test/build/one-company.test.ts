@@ -111,6 +111,8 @@ describe('PANT-4907 nothing goes around the company of the page', () => {
         'app/companies.tsx: location.replace(url);',
         // `url` is made two lines above it, by the helper.
         'api/events.ts: fetchEventSource(url, {',
+        // `target` is `address(PROBE_PATH)` unless signed out at the shared address (liveness only).
+        'app/reachability.ts: doFetch(target, {',
         // The worker of an install's own page; none is registered for a company (`main.tsx`).
         'app/service-worker.ts: .register(`${base}/sw.js`, { scope: `${base}/` })',
         // Windows of this page: `base` is the router's, so it begins with the company.
@@ -127,6 +129,8 @@ describe('PANT-4907 nothing goes around the company of the page', () => {
     );
     const events = sources.find(({ name }) => name === 'api/events.ts')?.text ?? '';
     expect(events).toMatch(/const url = address\(`/);
+    const reachability = sources.find(({ name }) => name === 'app/reachability.ts')?.text ?? '';
+    expect(reachability).toMatch(/address\(PROBE_PATH\)/);
   });
 
   it('would see each of these', () => {
