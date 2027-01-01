@@ -38,7 +38,7 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
-import type { AnswersProvider } from '../answers/provider.js';
+import { type AnswersProvider, asksForOverview, isShortFollowUp, searchWords } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
 import { BOOKED } from '../calls/finish.js';
 import { createCallHost, readVisibleCard } from '../calls/host.js';
@@ -715,23 +715,73 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       let weighing = false;
       /** Public entries the deep thinker was given: the front may repeat what its notes take from them. */
       const brainTexts = new Set<string>();
+      /** Recent non-empty public knowledge query, carried over for at most 2 caller turns on short follow-ups. */
+      let recentQuery:
+        | { query: string; age: number; lastTurnKey: number; carriedForTurn?: { turnKey: number; query: string } }
+        | undefined;
       const contextHook:
-        | ((turn: Turn, release: (text: string) => void) => Promise<readonly ContentPart[]>)
+        | ((turn: Turn, release: (text: string) => void, early?: boolean) => Promise<readonly ContentPart[]>)
         | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
-          : async (turn: Turn, release): Promise<readonly ContentPart[]> => {
+          : async (turn: Turn, release, early = false): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
                 parts.push(...(await deps.accounts.contextFor(recordsContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(
-                  ...(await deps.answers.context({ ...turn, contact: recordsContact() }, protect, {
-                    practice,
-                    release,
-                  })),
-                );
+                const scopedTurn = { ...turn, contact: recordsContact() };
+                const party = partyText(turn);
+                const words = searchWords(scopedTurn);
+                const turnKey = partySaid.length;
+                let found = await deps.answers.context(scopedTurn, protect, {
+                  practice,
+                  release,
+                });
+                if (found.length > 0) {
+                  if (!early) {
+                    const query = asksForOverview(scopedTurn) ? party.trim() : words !== '' ? words : party.trim();
+                    if (query !== '') recentQuery = { query, age: 0, lastTurnKey: turnKey };
+                  }
+                } else if (recentQuery !== undefined) {
+                  if (recentQuery.lastTurnKey === turnKey) {
+                    // Repeated lookup on the same caller turn (e.g. Realtime look_up): reuse without aging again.
+                    if (recentQuery.carriedForTurn?.turnKey === turnKey) {
+                      found = await deps.answers.context(
+                        {
+                          ...scopedTurn,
+                          parts: [{ type: 'text', text: recentQuery.carriedForTurn.query, origin: 'party' }],
+                        },
+                        protect,
+                        { practice, release },
+                      );
+                    }
+                  } else if (recentQuery.age < 2 && isShortFollowUp(party)) {
+                    const carriedQuery = recentQuery.query;
+                    found = await deps.answers.context(
+                      { ...scopedTurn, parts: [{ type: 'text', text: carriedQuery, origin: 'party' }] },
+                      protect,
+                      { practice, release },
+                    );
+                    if (!early) {
+                      recentQuery = {
+                        query: carriedQuery,
+                        age: recentQuery.age + 1,
+                        lastTurnKey: turnKey,
+                        carriedForTurn: { turnKey, query: carriedQuery },
+                      };
+                    }
+                  } else if (!early) {
+                    if (words !== '') {
+                      recentQuery = undefined;
+                    } else {
+                      const nextAge = recentQuery.age + 1;
+                      recentQuery =
+                        nextAge < 2 ? { query: recentQuery.query, age: nextAge, lastTurnKey: turnKey } : undefined;
+                    }
+                  }
+                }
+                parts.push(...found);
               }
               return parts;
             };
@@ -890,6 +940,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : sellerTurn(model, config.sellers, sellers, {
               active: deps.sellersActive,
               live: deps.threadHistory === undefined && identity === undefined,
+              sayable: () => (brainTexts.size === 0 ? publicTexts : [...publicTexts, ...brainTexts]),
               ...(partner === undefined || referral === undefined ? {} : { partner: { state: partner, referral } }),
             });
       const llm =
@@ -959,7 +1010,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         const pending: readonly string[] = [];
         if (!early) publicTexts = pending;
         if (contextHook) {
-          parts.push(...(await contextHook(turn, (text) => texts.push(text))));
+          parts.push(...(await contextHook(turn, (text) => texts.push(text), early !== undefined)));
         }
         if (bookingSession) {
           // A lookup that answers within a moment is in this reply, not the next one (PANT-3418). An early call

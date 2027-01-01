@@ -26,10 +26,20 @@ import type {
   TextMeetingMedia,
 } from '../contracts/meeting.js';
 import { MeetingEndSchema } from '../contracts/meeting.js';
+import { detectStopRequest } from '../recording/stop-detector.js';
 import { applyPronunciations, type PronunciationMap } from '../speech/pronunciation.js';
 import type { OperatorOutput } from '../takeover/service.js';
+import { asksToLeave } from './behaviour/leave-phrase.js';
 import { type GatedTextMedia, LineRefused, type LineRight } from './voice-gate.js';
-import { type Welcome, welcomeRoom } from './welcome.js';
+import {
+  asksToStart,
+  expectsOthers,
+  isFillerOnly,
+  isShortNegativeToExpecting,
+  purposeLine,
+  type Welcome,
+  welcomeRoom,
+} from './welcome.js';
 
 /** The runtime id a call record of a text-joined meeting carries. */
 export const MEETING_TEXT_RUNTIME_ID = 'meeting.text';
@@ -180,6 +190,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   /** The speech model was let go: what the captions bring are the turns now, also when it speaks again. */
   let captioned = false;
   let finished: Promise<CallOutcome> | undefined;
+  /** True right after the opening asked "Are we expecting anyone else?", until the first real turn arrives. */
+  let expectingAnswer = false;
 
   const kick = () => {
     const resolve = wake;
@@ -315,8 +327,17 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     const held = current;
     try {
       if (deps.welcome && held === conversation) {
-        const ready = await welcomeRoom(deps.welcome, timers, stopper.signal, media, held, contact, (line, right) =>
-          say(line, { whole: true, right }),
+        const ready = await welcomeRoom(
+          deps.welcome,
+          timers,
+          stopper.signal,
+          media,
+          held,
+          contact,
+          (line, right) => say(line, { whole: true, right }),
+          () => {
+            expectingAnswer = true;
+          },
         );
         if (!ready) {
           stopper.abort();
@@ -333,6 +354,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     }
     if (!stopper.signal.aborted && held === conversation) {
       if (held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true) {
+        captioned = false;
         await link(held, () => stopper.abort());
       } else {
         captioned = true;
@@ -372,6 +394,33 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           wake = resolve;
         });
         continue;
+      }
+
+      if (expectingAnswer && current === conversation && deps.welcome) {
+        const listens = deps.onlyListens?.() === true || deps.welcome.asks?.() === false;
+        const isControl =
+          deps.hearCommand?.(heard.text, heard.speaker) === true ||
+          detectStopRequest(heard.text) ||
+          asksToLeave(heard.text, { receptionistName: deps.welcome.name, group: true });
+        if (listens || isControl) {
+          expectingAnswer = false;
+        } else {
+          if (isFillerOnly(heard.text)) continue;
+          const right = deps.answerRight?.(heard.text, heard.speaker);
+          if (expectsOthers(heard.text)) {
+            await say("Got it, take your time. Just let me know whenever you're ready to get started.", {
+              whole: true,
+              right,
+            }).catch(unlessRefused);
+            continue;
+          }
+          expectingAnswer = false;
+          if (asksToStart(heard.text, deps.welcome.name) || isShortNegativeToExpecting(heard.text, deps.welcome.name)) {
+            const ask = purposeLine(deps.welcome.lines().purpose);
+            if (ask) await say(ask, { whole: true, right }).catch(unlessRefused);
+            continue;
+          }
+        }
       }
 
       const turn: Turn = {

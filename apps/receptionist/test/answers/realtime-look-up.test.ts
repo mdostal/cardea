@@ -8,11 +8,18 @@ import {
   createDeterministicMonitor,
   createRealtimeGovernor,
   defaultLimits,
+  firstNumberLimits,
   type KnowledgeNodeInput,
   type Turn,
 } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { GEMINI_LIVE_COST_MAPPING } from '../../src/adapters/voice-runtime/gemini-live/runtime.js';
 import { ANSWERS_MAX_CHARS } from '../../src/answers/provider.js';
+import { createConversationHost } from '../../src/channels/host.js';
+import { scriptedLlm } from '../../src/channels/scripted.js';
+import { createSafetyFactories } from '../../src/safety/factories.js';
+import { baseConfig } from '../screening/fixtures.js';
+import { fakeClock } from '../support/scripted-conversation.js';
 import { answering, HOURS } from './support.js';
 
 const CONTACT: ContactRef = Object.freeze({ contactId: 'ct_000000000000000000000001', assurance: 'claimed' });
@@ -112,4 +119,74 @@ describe('look_up on a realtime conversation (PANT-2920)', () => {
       }
     },
   );
+
+  it('does not double-increment carry-over age when realtime calls look_up multiple times in the same turn', async () => {
+    const a = await answering();
+    await a.add({
+      id: 'offer-open-tools',
+      kind: 'offer',
+      title: 'Open Tools',
+      body: 'Self-hosted tools at tools.example.com.',
+      visibility: 'public',
+    });
+    const time = fakeClock();
+    const safety = createSafetyFactories({
+      limits: firstNumberLimits,
+      clock: time.clock,
+      secrets: () => [],
+      internalNames: () => [],
+    });
+    const host = createConversationHost({
+      loadConfig: async () => baseConfig(),
+      llm: async () => scriptedLlm([]),
+      clock: time.clock,
+      newId: () => 'live-carry-1',
+      outcomeSink: { record: async () => {} },
+      guardFactory: safety.guardFactory,
+      monitorFactory: safety.monitorFactory,
+      answers: a.provider,
+      realtime: { costMapping: GEMINI_LIVE_COST_MAPPING, guardOptions: safety.guardOptions },
+      limits: firstNumberLimits,
+    });
+    const live = await host.begin({ channelSessionRef: 'rt-carry-1', contact: CONTACT });
+    const governor = live.realtime;
+    expect(governor).toBeDefined();
+    if (!governor) throw new Error('expected realtime governor');
+
+    const hear = (text: string) => {
+      const turn: Turn = {
+        sessionId: live.sessionId,
+        contact: CONTACT,
+        modality: 'text',
+        parts: [{ type: 'text', text, origin: 'party' }],
+      };
+      expect(governor.observe({ type: 'heard', turn }).verdict).toBe('allow');
+    };
+    const lookUp = async () => {
+      const res = await governor.call({ name: 'look_up', arguments: {} });
+      expect(res.code).toBe('ok');
+      return (res.data ?? []).map((p) => (p.type === 'text' ? p.text : ''));
+    };
+
+    // Turn 1: direct hit
+    hear('Do you have developer tools?');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+
+    // Turn 2: short follow-up called 3 times in the same turn -> all 3 succeed, age increments once
+    hear('Can I get one?');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+
+    // Turn 3: second follow-up still carries over (even across multiple look_up calls on this turn)
+    hear('How does that work?');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+    expect((await lookUp()).join(' ')).toContain('tools.example.com');
+
+    // Turn 4: expires after 2 caller turns
+    hear('Could we use that too?');
+    expect(await lookUp()).toEqual([]);
+
+    await live.finish({ by: 'caller_hung_up' });
+  });
 });

@@ -44,7 +44,7 @@ export const ROLE_WAYS: Readonly<Partial<Record<(typeof ROLE_TEMPLATES)[number][
       'When they ask what it costs and you hold no price: say that it depends on what they need, that somebody comes back to them with a figure, and ask the question that figure depends on most.',
       'Do not take a message or close after their first answer. Before closing, have what they need, who they are, by when, and a way to reach them, unless they want to stop.',
       'Then sum it up in one sentence, say what happens next, and ask whether you got it right.',
-      'Somebody who wants to sell to the company is not a customer: stay friendly, note what they offer and pass it on.',
+      'Somebody who wants to sell to the company is not a customer you are buying from: stay friendly, note what they offer and pass it on, and when it fits what they ask or need, naturally share relevant company offers, tools, audits, or partnership programs from the public knowledge given to you and note their interest.',
     ],
     {
       questions: [

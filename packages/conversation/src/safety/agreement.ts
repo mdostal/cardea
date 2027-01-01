@@ -27,6 +27,8 @@ const SUBJECT = '(?:i|we)';
 // Words between the subject and the verb that keep it an agreement: "we'd be happy to", "I can certainly".
 const MODAL =
   '(?:(?:ll|will|would|d|can|could|do|shall|re|are|m|am|happy to|glad to|delighted to|pleased to|be|gladly|certainly|definitely|absolutely|really|just|also|hereby|formally|officially) )*';
+const BUY_MODAL =
+  '(?:(?:ll|will|would|d|can|could|do|shall|re|are|m|am|happy to|glad to|delighted to|pleased to|love to|like to|want to|going to|gonna|ready to|eager to|prepared to|willing to|be|gladly|certainly|definitely|absolutely|really|just|also|hereby|formally|officially) )*';
 const VERB =
   '(?:accept|accepts|agree to|agree on|agree with|sign|sign up for|sign on to|go ahead with|move forward with|proceed with|take you up on|commit to|approve|lock in|go with)';
 /** The percentages the operator offers to pay a would-be partner, when it set them. */
@@ -44,6 +46,7 @@ const DEAL =
 const DESCRIBING = '(?:(?!(?:about|for|on|to|from|with|regarding|of|in|at|by)\\b)[a-z0-9]+ ){0,3}?';
 const NEGATION =
   '\\b(?:not|no|never|cannot|cant|can t|won t|wont|don t|dont|didn t|couldn t|wouldn t|shouldn t|isn t|aren t|unable|nobody|only|if|whether|ask|asked|asking|wonder|wondering|before)\\b';
+const BENIGN_NO = /\b(?:no|not a) (?:problem|worries|trouble|issue|doubt|question)\b/g;
 
 const PAYS_FEE = new RegExp(
   `\\b${SUBJECT} ${MODAL}pay (?:you )?${DETERMINER}${DESCRIBING}(?:price|fee|fees|invoice|rate|quote|retainer|deposit|that|it)\\b`,
@@ -53,6 +56,18 @@ const PAYS_FEE = new RegExp(
 const PATTERNS: readonly RegExp[] = [
   new RegExp(`\\b${SUBJECT} ${MODAL}${VERB} ${DETERMINER}${DESCRIBING}${DEAL}\\b`, 'g'),
   PAYS_FEE,
+  new RegExp(
+    `\\b(?:${SUBJECT}|let s|let us) ${BUY_MODAL}(?:hire|hiring) (?:(?:your|this|that) ${DESCRIBING}(?:team|developers?|engineers?|contractors?|staff|agency|company|firm|services?|talent|consultants?)|(?:a|an|some|\\d+) ${DESCRIBING}(?:developers?|engineers?|contractors?|team|consultants?) (?:from|through) (?:you|your\\b)|(?:you|them))\\b`,
+    'g',
+  ),
+  new RegExp(
+    `\\b(?:${SUBJECT}|let s|let us) ${BUY_MODAL}(?:buy|buying|purchase|purchasing) (?:(?:your|the|this|that) ${DESCRIBING}(?:software|tool|tools|product|products|platform|system|service|services|license|licenses|seats?|solution|app|package|plan|subscription|${DEAL})|it|them|one)\\b`,
+    'g',
+  ),
+  new RegExp(
+    `\\b(?:${SUBJECT}|let s|let us) ${BUY_MODAL}(?:retain|retaining|engage|engaging) (?:(?:your|this|that) ${DESCRIBING}(?:team|agency|firm|company|services?|developers?|engineers?|contractors?|consultants?)|(?:you|them))(?! (?:on file|for (?:the )?review|on a referral|for referrals?))\\b`,
+    'g',
+  ),
   new RegExp(
     `\\b${SUBJECT} ${MODAL}(?:start|begin|try|take|book) ${DETERMINER}(?:free |paid |two week |\\d+ day )?trial\\b`,
     'g',
@@ -164,7 +179,7 @@ function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean
   for (const pattern of complete ? [...PATTERNS, WHOLE] : PATTERNS) {
     for (const match of sentence.matchAll(pattern)) {
       // Only the clause the agreement sits in counts: "I cannot promise anything, but we accept" still agrees.
-      const clause = sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '';
+      const clause = (sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '').replace(BENIGN_NO, ' ');
       // "how your partnership works" asks about it; it takes nothing (PANT-3537).
       if (/\bhow $/.test(clause)) continue;
       if (pattern === PAYS_FEE && statesOffer(signed, match[0], offered, !complete)) continue;
