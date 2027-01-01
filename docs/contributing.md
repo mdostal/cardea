@@ -58,6 +58,17 @@ This sets `core.hooksPath` to `scripts/hooks`. The `pre-push` hook refuses any p
 
 The hooks are bypassable. They are not installed on a fresh clone, `git push --no-verify` skips them, and anyone can change `core.hooksPath`. They are a convenience that catches mistakes, not a control.
 
+## Security checks
+
+`npm run audit:security` runs every security check in one go; `scripts/verify` runs the same checks as steps.
+
+- **`npm run security:lint`** keeps sensitive behaviour in the files that were reviewed for it. The rules are in `scripts/security-rules.mjs`: service units and start-at-login agents, shell start-up files, key files, the secrets file by name, a download piped into a shell, text run as code, shell programs passed as one string, other users and firewall tools, browser switches, switched-off certificate checks, download-then-run, long encoded runs and weak hashes. A hit is allowed only in a file that `scripts/security-allow.json` lists for that rule. Each entry needs a `reason`, the date it was `reviewed` and a date it `expires` (at most 370 days later). The run fails on an expired entry, on an entry that matches no file, and on a rule that no longer hits in the files of its entry.
+- If the lint refuses your change, first see whether the behaviour belongs in a file that is already listed (the service-manager module, the installer, the key reader). Add a file to the list only when it really is a new reviewed place, and say why in `reason`. Never reword or split a string to get past a rule.
+- For now the lint measures only: `npm run security:lint` passes `--report`, prints the counts per rule and refuses nothing. It becomes enforcing when the 0.1.2 cleanup has landed (D258). Put the counts in the pull request so a rise is seen.
+- **`npm run lockfile:check`** reads `package-lock.json` without the network: every package comes from the npm registry with an integrity hash, and the packages that ship an install script are exactly the reviewed list in the script. `.npmrc` sets `ignore-scripts=true`, so no dependency runs code at install time.
+- **Biome** has its security rules switched on in `biome.json` (no `eval`, no raw HTML, no script URLs, no SQL built by interpolation). Suppress one only on the line, with the reason.
+- **The container build context is an allow list.** `.dockerignore` shuts everything out and lets back in only what the `Dockerfile` copies. To copy a new path, add it to both, and to the reviewed list in `apps/receptionist/test/container/dockerfile.test.ts`.
+
 ## Secrets and shell history
 
 Never pipe answers that contain a secret into a command (for example `echo "$TOKEN" | cardea ...` or `printf 'key\n' | ...`). The command line is saved in your shell history, where the secret stays in plain text. Enter secrets at the interactive prompt, or point the command at a file (`*_FILE` options) with permissions only you can read.

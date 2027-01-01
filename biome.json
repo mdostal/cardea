@@ -29,7 +29,22 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "security": {
+        "noGlobalEval": "error",
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error",
+        "noBlankTarget": "error",
+        "noScriptUrl": "error",
+        "useIframeSandbox": "error"
+      },
+      "nursery": {
+        "noImpliedEval": "error",
+        "noUnsafeSqliteInterpolation": "error"
+      },
+      "style": {
+        "useNodejsImportProtocol": "error"
+      }
     }
   },
   "javascript": {

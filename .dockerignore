@@ -1,34 +1,20 @@
-# The build context holds only what the Dockerfile copies by name. Secrets, instance data, planning
-# files, tests and docs never enter it.
-
-# Secrets and instance data
-.env*
-secrets.env
-**/secrets.env
-*.db*
-**/*.db*
-.npmrc
-*.pem
-**/*.pem
-
-# Repository and planning metadata
-.git
-.github
-.pHive
-.claude
-.multica
-
-# Installed and built output (the image installs and builds its own)
-node_modules
-**/node_modules
-**/dist
-coverage
-*.tsbuildinfo
-**/*.tsbuildinfo
-*.log
-
-# Tests and docs
-test
-**/test
-**/e2e
-docs
+# Nothing enters the build context unless it is named here.
+# These are exactly the paths the Dockerfile copies; apps/receptionist/test/container/dockerfile.test.ts
+# keeps the two in step.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!AGENTS.md
+!llms.txt
+!skills/
+!scripts/copy-assets.mjs
+!scripts/scan-rules.mjs
+!scripts/scrub-host-paths.mjs
+!packages/conversation/package.json
+!packages/conversation/tsconfig.json
+!packages/conversation/src/
+!apps/receptionist/package.json
+!apps/receptionist/tsconfig.json
+!apps/receptionist/src/
+!apps/operator-ui/package.json

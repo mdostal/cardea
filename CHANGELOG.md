@@ -8,6 +8,9 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - Chrome started for a meeting carries no switch that masks remote control. The one test-only start mode that passed `--disable-blink-features=AutomationControlled` no longer does (**not proven live**).
 - `cardea setup chrome` installs one pinned Google Chrome Stable version and checks the package's size and SHA-256 before unpacking it. A package that differs is deleted and nothing is installed. Before, it took whatever package Google served as "current", unchecked.
 - "Hidden display" is now called what it is, a separate display: Chrome for a meeting draws on a virtual screen of its own so that your desktop, speakers and notifications are left alone. The check `npm run test:hidden-chrome` is now `npm run test:display-chrome` (**not proven live**).
+- For people who build Cardea: `npm run security:lint` counts where sensitive behaviour sits in the source (service units, key files, shell programs in strings, browser switches and nine more), against a list of reviewed files in `scripts/security-allow.json`. It only measures for now and refuses nothing yet. `npm run audit:security` runs it with the personal-data scan, the dependency audit and a new lockfile check.
+- The container image is built from an allow list: `.dockerignore` shuts everything out and names only the files the `Dockerfile` copies. Before, it listed the files to keep out, secrets files among them, by name.
+- A plain `npm install` in a Cardea checkout no longer runs any dependency's install script (`.npmrc` sets `ignore-scripts=true`). Every documented install already passed `--ignore-scripts`.
 
 ## 0.1.1 (2027-01-01)
 

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# audit-security: the security checks of this repository in one run (`npm run audit:security`).
+#
+#   security-lint   npm run security:lint         sensitive behaviour stays in the files listed for it
+#   scan            node scripts/scan.mjs         no personal data in tracked files
+#   biome           biome lint                    the security rules switched on in biome.json
+#   audit-check     node scripts/audit-check.mjs  known advisories in the dependencies (asks the npm registry)
+#   lockfile        node scripts/lockfile-check.mjs  every package from the npm registry, with a hash, and no
+#                                                 unreviewed install script
+#
+# A step that fails does not stop the run: every step is reported, and the exit code is 1 when one failed.
+# Under scripts/verify the first four have just run as steps of their own and are not run twice.
+# No step sends anything anywhere except audit-check, which asks the npm registry about the packages in
+# package-lock.json.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+
+failed=0
+declare -a summary=()
+run() { # run <step> <command...>
+  local name=$1 code=0
+  shift
+  printf '\n== audit-security: %s ==\n' "$name"
+  "$@" || code=$?
+  if [ "$code" = 0 ]; then summary+=("$name PASS"); else
+    summary+=("$name FAIL")
+    failed=1
+  fi
+}
+
+if [ "${CARDEA_VERIFY_STEP:-}" = audit-security ]; then
+  printf '\n== audit-security ==\nsecurity-lint, scan, biome and audit-check ran as verify steps of their own.\n'
+else
+  run security-lint npm run --silent security:lint
+  run scan node scripts/scan.mjs
+  run biome npx --no-install biome lint --diagnostic-level=error .
+  run audit-check node scripts/audit-check.mjs
+fi
+run lockfile node scripts/lockfile-check.mjs
+
+printf '\n== audit-security: summary ==\n'
+printf '%s\n' "${summary[@]}"
+if [ "$failed" = 1 ]; then
+  echo 'audit-security: FAILED' >&2
+  exit 1
+fi
+echo 'audit-security: ok'
