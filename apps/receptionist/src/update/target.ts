@@ -18,6 +18,7 @@
 // Several homes can run one program folder (PANT-3854): each home's databases go to folders of its own,
 // update-backup<copies>, update-restore<copies> and update-aside<copies>, where `copies` is empty for the
 // machine's first home and `-<tag>` for each other. The swap marker stays update-backup/swapped, of the code.
+import { userServiceLine } from '../service-manager/index.js';
 import type { HostResult, HostShell } from '../where/host.js';
 
 /** One step on the target; throws an UpdateStepError naming it when it fails. */
@@ -130,7 +131,7 @@ export const BACKUP_KEEP_DAYS = 7;
 /**
  * sh run in the install folder: puts app.old back as app when a swap was killed between its two moves,
  * so the cardea command (which runs from app) can start and finish the update. The launchers and the
- * timer run it first. It holds no `$`, so it goes into a systemd unit as it is.
+ * timer run it first. It holds no `$`, so it goes into a unit file as it is.
  */
 export const HEAL_APP = 'if [ ! -d app ] && [ -d app.old ] && [ -f update-backup/swapped ]; then mv app.old app; fi';
 
@@ -336,7 +337,7 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           ...(ownsCode ? [] : ['mkdir -p -m 700 "$k"', ': > "$k/image-swapped"']),
           `sed "s|^Image=.*|${imageLine(version)}|" "$q" > "$q.new"`,
           'mv "$q.new" "$q"',
-          'systemctl --user daemon-reload',
+          userServiceLine.reload(),
         );
       }
       if (lines.length === 0) return;
@@ -373,7 +374,7 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           '  old=$(cat "$k/image")',
           '  sed "s|^Image=.*|$old|" "$q" > "$q.new"',
           '  mv "$q.new" "$q"',
-          '  systemctl --user daemon-reload',
+          `  ${userServiceLine.reload()}`,
           'fi',
         );
       }

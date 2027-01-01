@@ -25,6 +25,9 @@ const planted: Record<string, string[]> = {
     `Wanted${'By'}=default.target`,
     `a Launch${' Agent'} that starts at login`,
     `no${'hup'} cardea start &`,
+    `system${'d-run'} --user --collect sh -c true`,
+    `const file = 'system${'d/user'}/cardea.service';`,
+    `"$d"/containers/system${'d'}/cardea.container`,
   ],
   'shell-startup-file': [`echo 'export PATH' >> "$HOME/.bash${'rc'}"`, `"$HOME/.zsh${'rc'}"`],
   'key-file-path': [
@@ -106,6 +109,10 @@ describe('the rule table', () => {
       "createHash('sha256').update(bytes)",
       'chmodSync(file, 0o600)',
       'A service the operator starts by hand.',
+      // The name of the service manager alone is the value of a setting, and an identifier is not a behaviour.
+      `const kind: ServiceKind = runtime === 'node' ? 'system${'d'}' : 'podman';`,
+      `Cardea runs there as a system${'d'} user service.`,
+      `const agent = io.launch${'Agent'} ?? launch${'Agent'}Path();`,
       `const sha256 = '${'ab12'.repeat(16)}';`,
     ])
       expect(findingsOf(line), line).toEqual([]);

@@ -29,12 +29,14 @@ import { decodeSecretKey, Secret } from '@cardea/conversation';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLocalSecretBackend, localSecretsPath } from '../../src/adapters/secrets-local.js';
 import { loadConvoScript } from '../../src/channels/scripted.js';
+import { FIRST_SERVICE_UNIT, userService } from '../../src/service-manager/index.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { cleanups, runCli, SLUG, scratchDir, spawnStart, track } from '../e2e/binary-rig.js';
 import { fakeServer, SERVER, whereHome } from '../settings/where-harness.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { freePort } from '../support/free-port.js';
 import { conversationFixture } from '../support/scripted-conversation.js';
+import { asLine, UNIT_FOLDER } from '../support/service-words.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { type CheckResult, type LiveAcceptanceCheck, writeLedger } from './ledger.js';
 import {
@@ -436,7 +438,8 @@ async function liveMove(source: LiveSource): Promise<void> {
   );
   const cli = '.local/share/cardea/bin/cardea';
   await waitFor(async () => {
-    const up = await server.ssh(`systemctl --user is-active cardea.service && ${cli} receptionist list --json`);
+    const runs = asLine(userService.isActive(FIRST_SERVICE_UNIT));
+    const up = await server.ssh(`${runs} && ${cli} receptionist list --json`);
     return up.code === 0 && up.stdout.toString('utf8').includes(`"${SLUG}"`);
   }, approvalWaitMs());
 
@@ -450,7 +453,7 @@ async function liveMove(source: LiveSource): Promise<void> {
   expect(JSON.parse(rows.stdout.toString('utf8')).receptionists).toMatchObject([{ slug: SLUG, state: 'blocked' }]);
   // No secret of this install is anywhere in the server's Cardea home, its incoming copy or its units.
   const packed = await server.ssh(
-    'tar -czf - --ignore-failed-read .local/share/cardea/home .local/share/cardea/incoming .config/systemd 2>/dev/null',
+    `tar -czf - --ignore-failed-read .local/share/cardea/home .local/share/cardea/incoming .config/${UNIT_FOLDER} 2>/dev/null`,
     300_000,
   );
   const there = gunzipSync(packed.stdout).toString('latin1');
