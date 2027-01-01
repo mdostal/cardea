@@ -601,7 +601,9 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
  * the order it was entered (never the platform's name of it). `hearing_lost` (with the reason
  * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too (PANT-2804): it is
  * in the meeting, and cannot hear it, or can again. `camera_lost` and `camera_restored` are the same for its
- * picture: the others see none, or see it again (PANT-4774).
+ * picture: the others see none, or see it again (PANT-4774). `waiting_for_guest` and `guest_arrived` are events
+ * only too (PANT-4933): it hosts the meeting and no person has come yet, or the first one came. `waiting_for_guest`
+ * is told again with the reason `no_show` when the operator was told that the guest has not come.
  */
 export const MEETING_STATES = [
   'held',
@@ -618,6 +620,8 @@ export const MEETING_STATES = [
   'hearing_restored',
   'camera_lost',
   'camera_restored',
+  'waiting_for_guest',
+  'guest_arrived',
   /**
    * It stays as the operator's internal assistant, listening and silent (s18-sit-in). `listening_stopped` is an
    * event only, with why: `stop_recording` or `asked_to_leave` from somebody in the meeting, or, when it did not
