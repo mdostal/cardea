@@ -161,33 +161,33 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   expect(h.close).toHaveBeenCalledTimes(1);
 });
 
-it.each(['success', 'code', 'error'])(
-  'signs in once on join and keeps the driver secret private (%s)',
+it.each(['success', 'password', 'code', 'error'])(
+  'looks at the profile on join and enters nothing into it (%s)',
   async (outcome) => {
-    const canary = 'password-canary-driver-only';
-    const resolve = vi.fn(async () => Secret.of(canary));
-    let submitted = 0;
+    const canary = 'page-text-canary';
+    const calls: unknown[] = [];
     const accountPage = {
       url: () => 'https://accounts.google.com/',
       goto: async () => {},
       locator: () => ({ count: async () => 0 }),
       waitForTimeout: async () => {},
-      async evaluate(fn: unknown, input: unknown) {
-        if (fn === inspectAccount) return submitted ? outcome : 'password';
-        if ((input as { value: string }).value === canary) submitted++;
+      async evaluate(fn: unknown) {
+        calls.push(fn);
         if (outcome === 'error') throw new Error(canary);
+        return outcome;
       },
     } as unknown as Page;
     const browser = { newPage: async () => accountPage, close: async () => {} };
-    const check = profileAccount('join', 'desk@example.invalid', async () => browser, resolve);
+    const check = profileAccount(`join-${outcome}`, 'desk@example.invalid', async () => browser);
     const h = harness('Join now', false, {
       authenticate: async () => (await check(true, browser)).status === 'signed_in',
     });
     const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
     const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
     await settle();
-    expect(resolve).toHaveBeenCalledOnce();
-    expect(submitted).toBe(1);
+    // D257: the only thing ever run in the account page is the read-only look.
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((fn) => fn === inspectAccount)).toBe(true);
     if (outcome === 'success') {
       expect(h.page.goto).toHaveBeenCalledOnce();
       await run.leave('handed_over');

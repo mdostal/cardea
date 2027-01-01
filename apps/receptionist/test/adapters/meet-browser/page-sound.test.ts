@@ -1,4 +1,4 @@
-// PANT-4250 (s42-sound): the sound of the room, mixed in the page in a real, hidden browser: what comes in over a
+// PANT-4250 (s42-sound): the sound of the room, mixed in the page in a real browser with no window: what comes in over a
 // connection and what Cardea says itself. No Meet, no network: two connections of the page to each other.
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

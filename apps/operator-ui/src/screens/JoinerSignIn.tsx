@@ -65,7 +65,7 @@ function SignInView({ slug }: { slug: string }) {
       setMessage(
         id
           ? 'The Google sign-in view ended. Check the joiner account before joining.'
-          : 'Could not open Chrome. Check the hidden display and profile, then request a new code.',
+          : 'Could not open Chrome. Check the separate display and profile, then request a new code.',
       );
     }
     active.current = {
@@ -106,8 +106,8 @@ function SignInView({ slug }: { slug: string }) {
       ) : (
         <>
           <p>
-            One hidden browser session for {slug} is approved with a one-time code made on the server, on purpose: no
-            page makes that code. The view closes after ten minutes.
+            One browser session on the server for {slug} is approved with a one-time code made on the server, on
+            purpose: no page makes that code. The view closes after ten minutes.
           </p>
           <AtATerminal command={`cardea ui pair --approve-joiner-sign-in ${slug}`} />
           <label>
@@ -145,7 +145,7 @@ function SignInView({ slug }: { slug: string }) {
             if (e.key !== 'Shift') active.current?.send({ key: e.shiftKey && e.key === 'Tab' ? 'Shift+Tab' : e.key });
           }}
         >
-          <img draggable={false} src={`data:image/jpeg;base64,${frame}`} alt="Google sign-in on the hidden display" />
+          <img draggable={false} src={`data:image/jpeg;base64,${frame}`} alt="Google sign-in on the separate display" />
         </button>
       ) : null}
     </section>

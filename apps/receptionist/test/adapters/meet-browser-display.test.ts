@@ -419,7 +419,7 @@ describe('the joiner check proves the display (PANT-3218)', () => {
       true,
     );
     expect(result.ok).toBe(true);
-    expect(result.ok && result.says).toContain('hidden display (gamescope-headless)');
+    expect(result.ok && result.says).toContain('separate display (gamescope-headless)');
     expect(proofs).toEqual([{ DISPLAY: ':3' }]);
   });
 

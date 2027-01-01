@@ -184,8 +184,8 @@ checks:
     criterion: >-
       `cardea check live meeting <slug>` on repository code: the meetings doctor passes, the check books
       a 15-minute meeting through booking.approve at the terminal, the receptionist joins through the
-      Chrome extension on a hidden display within 60 seconds of the start, and a separately signed-in
-      tester on a second hidden display hears the opening disclosure (with its reply.spoken event). For
+      Chrome extension on a separate display within 60 seconds of the start, and a separately signed-in
+      tester on a second separate display hears the opening disclosure (with its reply.spoken event). For
       each of three recorded questions the service emits a matching turn.heard and a reply.spoken, and
       the tester hears non-silent reply audio within 3 seconds of the end of the question under the
       configured gate (strict by default). Zero receive energy is an inconclusive transport failure.

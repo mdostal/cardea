@@ -110,7 +110,7 @@ the copy. The page shows how many there were and how many arrived.
 
 ### 9. On the small device
 
-The hidden display is installed with everything else. One hour of Google Meet beside a phone call is measured on a real device, and the
+The separate display is installed with everything else. One hour of Google Meet beside a phone call is measured on a real device, and the
 number of meetings at once is set from that.
 
 ### 10. The trial

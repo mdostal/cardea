@@ -570,10 +570,7 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
     describe: joinerText,
     scriptable: false,
   },
-  terminalSecrets: ({ adapter, settings }, services) =>
-    (services.meetings?.secretFields(adapter) ?? []).filter(
-      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
-    ),
+  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
@@ -598,7 +595,8 @@ const accountOutput = z.strictObject({
 });
 export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> = {
   name: 'meetings.joiners.status',
-  description: 'Check the dedicated Google profile. Status is cached for six hours.',
+  description:
+    'Check whether the dedicated Google profile is signed in. Cardea only looks: a person signs the profile in. Status is cached for six hours.',
   input: accountInput,
   output: accountOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -606,27 +604,6 @@ export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> 
   scopes: ['read'],
   mutates: false,
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
-};
-const signInText = ({ slug }: z.infer<typeof accountInput>): string =>
-  `Sign ${slug} in to its Google account for meetings, with the password stored for it.`;
-
-export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
-  name: 'meetings.joiners.sign_in',
-  description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
-  input: accountInput,
-  output: accountOutput,
-  surfaces: { cli: true, api: true, mcp: true },
-  slugArg: 'slug',
-  scopes: ['admin'],
-  mutates: true,
-  class: 'approval_required',
-  approvalSummary: byName(signInText),
-  confirm: {
-    required: () => true,
-    describe: signInText,
-    scriptable: false,
-  },
-  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
 const removeInput = z.strictObject({ slug: slugField, adapter: wayAdapterField });
@@ -728,6 +705,5 @@ export const MEETINGS_OPERATIONS = [
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
   joinerStatus,
-  joinerSignIn,
   meetingsWaysOperation,
 ] as const;

@@ -84,6 +84,10 @@ import {
 } from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
+// Until 0.1.1 a Google password could be stored for the browser joiner (D102). Cardea no longer stores or reads
+// one (D257): a person signs the profile in. A value left from then is deleted when the joiner is removed.
+const RETIRED_SECRETS: Readonly<Record<string, readonly string[]>> = { [MEET_BROWSER_ID]: ['GOOGLE_PASSWORD'] };
+
 export interface MeetingsServicesDeps {
   registry: Registry;
   settings: JoinerSettings;
@@ -215,7 +219,7 @@ export async function joinerDoctorFindings(
                 : {
                     level: 'warn',
                     message,
-                    fix: `Check google_account and run cardea meetings joiners sign_in ${slug}.`,
+                    fix: `Check google_account, then sign ${slug}'s Google profile in by hand: docs/meetings.md, "Google Meet in Chrome".`,
                   },
             );
           }
@@ -921,14 +925,14 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       return { ok: true, readAt, complete, counts: meetings, changed };
     },
 
-    async account(home, slug, signIn) {
+    async account(home, slug, fresh) {
       const { document } = await withReceptionistFile(home, slug, readSettings);
       const entry = meetingsOf(document).joiners.find((item) => item.id === MEET_BROWSER_ID);
       const adapter = linkJoiner(registry, kinds, MEET_BROWSER_ID);
       if (entry && adapter) {
         const result = await withRuntime(home, (runtime) =>
           withJoinerCheck(runtime, { slug, adapter, settings: entry.settings }, async (joiner) =>
-            joiner.accountStatus?.(signIn),
+            joiner.accountStatus?.(fresh),
           ),
         );
         if (result) return result;
@@ -977,7 +981,14 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     async removeJoiner(home, { slug, adapter }, by): Promise<SettingsChangeResult> {
       const result = await deps.settings.setJoiner(home, { slug, adapter, change: { kind: 'remove' } }, by);
       const descriptor = registry.get(adapter);
-      if (result.ok && descriptor !== undefined) await deleteSecrets(deps.open, home, slug, descriptor);
+      if (result.ok && descriptor !== undefined) {
+        // A value an earlier version stored and this one no longer reads goes with the joiner (D257).
+        const names = [
+          ...(descriptor.secrets ?? []).map(({ name }) => name),
+          ...(RETIRED_SECRETS[descriptor.id] ?? []),
+        ];
+        await deleteSecrets(deps.open, home, slug, descriptor, names);
+      }
       if (result.ok && adapter === MEET_BROWSER_ID) removeMeetingBotEnvFile(home, slug);
       return result;
     },

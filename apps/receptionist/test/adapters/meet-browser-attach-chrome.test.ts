@@ -3,10 +3,10 @@
 // refused, and the browser resolves no host name.
 //
 // The browser is the installed Google Chrome Stable or, where there is none, the installed Chromium: never
-// a test build. PANT-3218: it draws on the hidden display Cardea starts (gamescope headless or Xvfb), never on
+// a test build. PANT-3218: it draws on the separate display Cardea starts (gamescope headless or Xvfb), never on
 // the operator's desktop, so it needs no CARDEA_DESKTOP_TESTS: nothing shows on any screen. It runs in its own
-// scripts/verify step (hidden-chrome: scripts/test-hidden-chrome.mjs), one worker, after the desktop boundary
-// test passed; that step sets CARDEA_HIDDEN_CHROME=1. Without it, or without a browser or a display program,
+// scripts/verify step (display-chrome: scripts/test-display-chrome.mjs), one worker, after the desktop boundary
+// test passed; that step sets CARDEA_DISPLAY_CHROME=1. Without it, or without a browser or a display program,
 // the test is skipped with the reason printed.
 
 import { spawnSync } from 'node:child_process';
@@ -60,19 +60,19 @@ function installed(): string | undefined {
 const browser = installed();
 const AUTO = { choice: 'auto', existingOk: false } as const;
 const displayHere = checkDisplay(AUTO, { env: process.env, vulkan: hasVulkanDevice(), existingOk: false });
-const inStep = process.env.CARDEA_HIDDEN_CHROME === '1';
+const inStep = process.env.CARDEA_DISPLAY_CHROME === '1';
 const skipped = !inStep
-  ? 'it runs in the hidden-chrome step of scripts/verify (CARDEA_HIDDEN_CHROME=1)'
+  ? 'it runs in the display-chrome step of scripts/verify (CARDEA_DISPLAY_CHROME=1)'
   : !browser
     ? 'no google-chrome-stable or chromium on PATH'
     : !displayHere.ok
-      ? `no hidden display: ${displayHere.reason} ${displayHere.fix}`
+      ? `no separate display: ${displayHere.reason} ${displayHere.fix}`
       : undefined;
 if (skipped !== undefined) console.info(`meet-browser-attach-chrome: skipped, ${skipped}`);
 
-// The hidden-chrome step found a browser and a display program; a test that then skips would pass unseen.
-it.runIf(inStep && skipped !== undefined)('runs in the hidden-chrome step', () => {
-  throw new Error(`the hidden-chrome step started this test, but it would skip: ${skipped}`);
+// The display-chrome step found a browser and a display program; a test that then skips would pass unseen.
+it.runIf(inStep && skipped !== undefined)('runs in the display-chrome step', () => {
+  throw new Error(`the display-chrome step started this test, but it would skip: ${skipped}`);
 });
 
 /** The environment the kernel holds for process `pid`. */
@@ -255,7 +255,7 @@ const refused = (port: number) =>
   });
 
 describe.skipIf(skipped !== undefined)(
-  `on the hidden display (PANT-3218)${skipped ? `, skipped: ${skipped}` : ''}`,
+  `on the separate display (PANT-3218)${skipped ? `, skipped: ${skipped}` : ''}`,
   () => {
     let display: Display;
     let running: RunningDisplay;
@@ -495,7 +495,7 @@ describe.skipIf(skipped !== undefined)(
       const chrome = attached as AttachedChrome;
       expect(chrome.started).toBe(true);
 
-      // Chrome runs on the hidden display with the allowlisted environment, and nothing of the desktop.
+      // Chrome runs on the separate display with the allowlisted environment, and nothing of the desktop.
       const environ = environOf(chrome.pid as number);
       expect(environ.DISPLAY).toBe(running.display);
       // Beyond the allowlist, only what Chrome's own launcher script (and its shell) sets for itself.
