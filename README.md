@@ -246,6 +246,7 @@ If a port must be published, publish it only to the host's loopback, as `-p 127.
 
 Read these before you put real calls or secrets into Cardea.
 
+- **What Cardea changes on a machine is written down.** [`docs/security/what-cardea-changes.md`](docs/security/what-cardea-changes.md) lists every file it writes, every service it sets up, every program it downloads and every connection it opens, with how to undo each. [`SECURITY.md`](SECURITY.md#what-cardea-does-to-a-machine-and-why) has the short table for a reviewer.
 - **File modes protect against other local users only.** The instance home is created with directories at mode 0700 and files at 0600. That keeps other accounts on the machine out; it does not protect against root or anything that runs as your own user.
 - **Everything is unencrypted at rest.** The stores (`instance.db`, each `cardea.db`), `secrets.env` and the operator token are plain files. Nothing is encrypted at rest; use full-disk encryption if the machine needs it.
 - **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk and in backups. Deleted rows are overwritten in the database files, but not in file system snapshots or copies. See `docs/data-handling.md` for erasing one person.

@@ -88,8 +88,9 @@ step scan
 npm run scan
 
 # The security lint (scripts/security-lint.mjs): each sensitive behaviour stays in the files listed for it in
-# scripts/security-allow.json. It measures only for now (the npm script passes --report) and refuses nothing
-# until the allow list is complete.
+# scripts/security-allow.json, each with a reason and a review date. A hit in any other file fails this step,
+# and so does an entry that is out of date or no longer needed. `npm run security:lint -- --report` prints
+# the counts without judging.
 step security-lint
 npm run security:lint
 

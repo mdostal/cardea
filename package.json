@@ -41,7 +41,7 @@
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
     "audit:check": "node scripts/audit-check.mjs",
-    "security:lint": "node scripts/security-lint.mjs --report",
+    "security:lint": "node scripts/security-lint.mjs",
     "lockfile:check": "node scripts/lockfile-check.mjs",
     "audit:security": "scripts/audit-security",
     "release:dry-run": "scripts/release-dry-run",

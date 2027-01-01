@@ -1,4 +1,929 @@
 {
   "version": 1,
-  "entries": []
+  "entries": [
+    {
+      "path": ".gitignore",
+      "rules": ["secret-store-name"],
+      "reason": "Keeps a secrets file out of the repository.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": ".pHive/**",
+      "rules": ["browser-switch", "key-file-path", "privilege", "secret-store-name", "service-manager"],
+      "reason": "Planning records (epics, stories, research briefs and grill records). They describe the behaviours that docs/security/what-cardea-changes.md lists and run nothing. Left out of release archives by .gitattributes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "Dockerfile",
+      "rules": ["fetch-and-run"],
+      "reason": "Makes the data folder private (mode 0700) in the image. Base pinned by digest; nothing downloaded is made executable.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "README.md",
+      "rules": ["pipe-to-shell", "secret-store-name"],
+      "reason": "The install line as the short form, below the download, read, run form. Tells the operator where a protected value is kept.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "SECURITY.md",
+      "rules": ["privilege"],
+      "reason": "The table of behaviours a scanner reports, with the control for each. It says where root is and is not used, and runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/customize.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/live-face-interrupt.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/live-face.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/phone-path-support.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/phone-path.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/record-videos.ts",
+      "rules": ["shell-string"],
+      "reason": "Records the set-up videos: it runs the documented commands under a pseudo-terminal.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/setup-pages.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/spoken-setup.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/talk-voice.e2e.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/test/build/no-raw-html.test.ts",
+      "rules": ["dynamic-code"],
+      "reason": "Asserts that the built page holds no text run as code.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/test/build/no-terminal-commands.test.ts",
+      "rules": ["privilege", "service-manager"],
+      "reason": "Lists the terminal commands the browser page must never show, and asserts the built page shows none.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/test/support/service-worker.ts",
+      "rules": ["dynamic-code"],
+      "reason": "Test support: runs the page's own built service worker in a stand-in scope, to test it without a browser.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/calendar/google/install.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/channel/meet-browser/attach.ts",
+      "rules": ["browser-switch"],
+      "reason": "Starts Chrome for a meeting with a debugging port on the loopback address that Chrome chooses and that closes with the meeting. Its comments list the switches it must never pass.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/channel/meet-browser/chrome.ts",
+      "rules": ["browser-switch", "key-file-path"],
+      "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Checks that the receptionist's own Chrome profile folder exists by the name of one file in it. The file is not opened.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/channel/meet-browser/display.ts",
+      "rules": ["privilege"],
+      "reason": "A message that names the package manager's command for the display program. Cardea never runs it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/channel/phone-sinch/protocol.ts",
+      "rules": ["weak-hash"],
+      "reason": "Sinch's request signature is defined over the MD5 of the body. The hash is fixed by the provider and the signature itself is an HMAC-SHA256.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/character/catalogue.ts",
+      "rules": ["fetch-and-run"],
+      "reason": "Makes a private folder (mode 0700) for a downloaded character pack of pictures and text. Nothing downloaded is made executable or run.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/host/ovh-us.ts",
+      "rules": ["weak-hash"],
+      "reason": "OVH's API signature is defined as a SHA-1 over the request. The hash is fixed by the provider.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/adapters/secrets-local.ts",
+      "rules": ["secret-store-name"],
+      "reason": "The local secret backend: the one reader and writer of the secrets file. It refuses a file other users can read.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/control/exclusions.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/core/adapters.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/core/doctor.ts",
+      "rules": ["secret-store-name"],
+      "reason": "The health check reports a secrets file that other users can read, and says where a missing value is kept.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/core/init.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Creates a receptionist's folder with an empty secrets file that only the owner can read.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/core/token.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Writes a new access token for a home into the secrets file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/home/token.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Makes and reads the operator token of a home, which is kept in the secrets file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/http/auth.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/http/listeners.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/lifecycle/backup-restore.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in order to leave it out: backup, storage copy, a move and removal never copy or print a value from it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/lifecycle/paths.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in order to leave it out: backup, storage copy, a move and removal never copy or print a value from it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/lifecycle/remove.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in order to leave it out: backup, storage copy, a move and removal never copy or print a value from it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/lifecycle/statement.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in order to leave it out: backup, storage copy, a move and removal never copy or print a value from it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/lifecycle/storage-copy.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in order to leave it out: backup, storage copy, a move and removal never copy or print a value from it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/operations/ops/storage.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/service-manager/commands.ts",
+      "rules": ["privilege", "service-manager", "shell-string"],
+      "reason": "A sentence that tells the operator which command to type so their services start at boot. Cardea never runs it. The one module that writes unit files and gives commands to the user's service manager. Its index.ts says what is written, that none of it needs root or holds a secret, and which command removes each file. Three short fixed programs for the service manager (list the unit files, the update check, start again after a move). Paths are passed as arguments, never put into the program text.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/service-manager/index.ts",
+      "rules": ["service-manager"],
+      "reason": "The one module that writes unit files and gives commands to the user's service manager. Its index.ts says what is written, that none of it needs root or holds a secret, and which command removes each file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/service-manager/mac-agent.ts",
+      "rules": ["service-manager"],
+      "reason": "The one module that writes unit files and gives commands to the user's service manager. Its index.ts says what is written, that none of it needs root or holds a secret, and which command removes each file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/service-manager/units.ts",
+      "rules": ["service-manager", "shell-string"],
+      "reason": "The one module that writes unit files and gives commands to the user's service manager. Its index.ts says what is written, that none of it needs root or holds a secret, and which command removes each file. Three short fixed programs for the service manager (list the unit files, the update check, start again after a move). Paths are passed as arguments, never put into the program text.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/settings/wizard.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/tunnel/tailscale-funnel.ts",
+      "rules": ["privilege"],
+      "reason": "A message that tells the operator the one Tailscale command to type with administrator rights. Cardea never runs it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/update/send.ts",
+      "rules": ["shell-string"],
+      "reason": "Fixed programs the updater runs on a host the operator named, over their SSH: read the installed version, compare the release files, run the update. Their text is built from constants; values are passed as arguments.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/update/services.ts",
+      "rules": ["shell-string"],
+      "reason": "Fixed programs the updater runs on a host the operator named, over their SSH: read the installed version, compare the release files, run the update. Their text is built from constants; values are passed as arguments.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/update/target.ts",
+      "rules": ["shell-string"],
+      "reason": "Fixed programs the updater runs on a host the operator named, over their SSH: read the installed version, compare the release files, run the update. Their text is built from constants; values are passed as arguments.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/where/install-on-server.ts",
+      "rules": ["privilege", "shell-string"],
+      "reason": "Runs the server installer with administrator rights on the operator's own server, without a password prompt, and tells the operator the command to type when that is refused. Fixed programs that copy the installer to the operator's own server over their SSH. Values are passed as arguments.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/where/move.ts",
+      "rules": ["fetch-and-run", "secret-store-name", "shell-string"],
+      "reason": "Unpacks Cardea's own source archive, which it sent itself, on the operator's server during a move. A comment saying that no secret crosses in a move: the backup leaves the secrets file out. Fixed programs run on the operator's own server over their SSH during a move. Values are passed as arguments.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/where/operator-key.ts",
+      "rules": ["key-file-path"],
+      "reason": "The one reader of the operator's SSH public key: the .pub file only, and one Ed25519 public key line or nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/src/wizard/apply.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/calendar/calendly.secret.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/host-ovh-keys.test.ts",
+      "rules": ["weak-hash"],
+      "reason": "Checks OVH's signature against the vector OVH publishes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/meet-browser-attach-command.test.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/meet-browser-display.test.ts",
+      "rules": ["key-file-path"],
+      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/meet-browser-profile.test.ts",
+      "rules": ["key-file-path"],
+      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/outreach-check.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/secrets-local-windows.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/secrets-local.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/adapters/storage-restic.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/boundary/adapter-imports.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/cli/init.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/cli/token.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/control/ui/sign-in-view.test.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/control/ui/support.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/core/doctor.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/core/init-failure.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/e2e/local-voice.test.ts",
+      "rules": ["fetch-and-run"],
+      "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/home/access.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/home/token.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/lifecycle/backup.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/lifecycle/storage-copy.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/live-acceptance/keys.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/live-acceptance/run.ts",
+      "rules": ["fetch-and-run"],
+      "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/live-acceptance/server.ts",
+      "rules": ["key-file-path", "shell-string"],
+      "reason": "Starts the test server container with a key pair made for that run only, in a temporary folder, and removes both after the run.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/public-address/install-server.test.ts",
+      "rules": ["service-manager"],
+      "reason": "Asserts what an installer or the server set-up writes for the service manager.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/service-manager/commands.test.ts",
+      "rules": ["privilege", "service-manager", "shell-string"],
+      "reason": "Pin the exact text of every unit file and every service command once, and check that each command stays with the user and asks for no more rights.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/service-manager/units.test.ts",
+      "rules": ["service-manager", "shell-string"],
+      "reason": "Pin the exact text of every unit file and every service command once, and check that each command stays with the user and asks for no more rights.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/settings/where-own-server.test.ts",
+      "rules": ["privilege"],
+      "reason": "Asserts the sentence that tells the operator a command to type with administrator rights, or the one command the server install runs. No test runs it for real.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/support/adapter-home.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/support/fake-host.ts",
+      "rules": ["service-manager"],
+      "reason": "The stand-in host of the tests: it reads the service commands as a real host would, so the builders are checked against an independent reading.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/support/script-pty.ts",
+      "rules": ["shell-string"],
+      "reason": "Test support that runs a command under a pseudo-terminal.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/tunnel/tailscale-funnel.test.ts",
+      "rules": ["privilege"],
+      "reason": "Asserts the sentence that tells the operator a command to type with administrator rights, or the one command the server install runs. No test runs it for real.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/update/apply.test.ts",
+      "rules": ["shell-string"],
+      "reason": "Asserts the exact fixed program the product gives a host, or runs one fixed probe.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/update/health-wait.test.ts",
+      "rules": ["shell-string"],
+      "reason": "Asserts the exact fixed program the product gives a host, or runs one fixed probe.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/where/operator-key.test.ts",
+      "rules": ["key-file-path"],
+      "reason": "Tests the one public-key reader.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/wizard-e2e/signalwire.test.ts",
+      "rules": ["weak-hash"],
+      "reason": "Signs a stand-in webhook the way the carrier does (HMAC-SHA1, fixed by the carrier).",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/wizard/apply.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/wizard/calendar-support.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/wizard/extension.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/adapters.md",
+      "rules": ["browser-switch", "secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/control-surfaces.md",
+      "rules": ["secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/deep-dive/**",
+      "rules": ["secret-store-name"],
+      "reason": "Design records. They name where protected values are kept and run nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/deploy.md",
+      "rules": ["key-file-path", "privilege", "service-manager"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/handoff-epic-4.md",
+      "rules": ["secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/install-mac.md",
+      "rules": ["key-file-path"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/install-server.md",
+      "rules": ["privilege"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/live-checks.yaml",
+      "rules": ["secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/live-meet-chat.md",
+      "rules": ["browser-switch"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/meetings.md",
+      "rules": ["browser-switch", "privilege"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/one-page-for-all-companies.md",
+      "rules": ["service-manager"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/phone.md",
+      "rules": ["privilege"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/receptionist-lifecycle.md",
+      "rules": ["secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/research/**",
+      "rules": ["service-manager"],
+      "reason": "Research notes. They describe how an install could work and run nothing. Left out of release archives by .gitattributes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/restore-drill.md",
+      "rules": ["key-file-path", "secret-store-name"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/security/what-cardea-changes.md",
+      "rules": ["privilege", "service-manager"],
+      "reason": "The page of everything Cardea writes, keeps running, downloads and starts. It names the unit files with the commands that write and remove them, says where root is and is not used, and runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/where-it-runs.md",
+      "rules": ["key-file-path", "privilege", "secret-store-name", "service-manager"],
+      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "packages/conversation/src/capabilities/secret-keys.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A comment on how the line name of a protected value is built.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "packages/conversation/test/boundary.test.ts",
+      "rules": ["dynamic-code"],
+      "reason": "Plants text run as code in a copy of the engine and asserts the boundary check refuses it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/container-check",
+      "rules": ["fetch-and-run", "shell-string"],
+      "reason": "The container check: it runs fixed probes inside the built image and unpacks the saved image to look for files that must not be in it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/install",
+      "rules": ["fetch-and-run", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
+      "reason": "The installer. Its first lines list what it writes (the program folder, the cardea command, the macOS start-at-login agent, and the shell startup file only with --add-to-path) and how to undo it. It downloads Node against a pinned SHA-256 and installs only a signed release.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/install-rehearsal",
+      "rules": ["privilege", "shell-string"],
+      "reason": "The install rehearsal: it makes a throwaway user in a throwaway container and runs the README install commands there.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/install-server",
+      "rules": ["fetch-and-run", "privilege", "service-manager"],
+      "reason": "The server installer, run by the operator as root on their own server. Its first lines list the users, files, services and firewall table it adds; every download is checked against a pinned checksum or the release signature; uninstall removes what it added.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/live-acceptance-server/Containerfile",
+      "rules": ["fetch-and-run", "key-file-path", "privilege", "service-manager"],
+      "reason": "The test server image of the live acceptance run, never shipped: a Debian with an SSH server and a login user, base pinned by digest, Node checked against a pinned SHA-256.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/live/meet-e2e-lib.mjs",
+      "rules": ["browser-switch"],
+      "reason": "Lists the switches a meeting browser must never be started with, to check a running one.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/new-operator",
+      "rules": ["shell-string"],
+      "reason": "Runs the new-operator check in a throwaway container with one fixed program.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/scan-fixtures.txt",
+      "rules": ["secret-store-name"],
+      "reason": "The personal-data scan refuses a tracked secrets file; its rule names the file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/scan-rules.mjs",
+      "rules": ["secret-store-name"],
+      "reason": "The personal-data scan refuses a tracked secrets file; its rule names the file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/scan.mjs",
+      "rules": ["secret-store-name"],
+      "reason": "The personal-data scan refuses a tracked secrets file; its rule names the file.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/site-build.mjs",
+      "rules": ["pipe-to-shell"],
+      "reason": "The install line the site shows as the short form, after the download, read, run form.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/test-display-chrome.mjs",
+      "rules": ["privilege"],
+      "reason": "A message that names the package manager's command for the display program. The check never runs it.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/audit-security.test.ts",
+      "rules": ["shell-string"],
+      "reason": "Asks the shell where each program the audit script needs is installed, one fixed probe per name.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/docs-check-readme.test.ts",
+      "rules": ["pipe-to-shell"],
+      "reason": "Pins the install line the README and the site show as the short form.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/install-release.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/install.test.ts",
+      "rules": ["fetch-and-run", "pipe-to-shell", "service-manager", "shell-startup-file"],
+      "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in. Pins the install line the README and the site show as the short form. Asserts what an installer or the server set-up writes for the service manager. Asserts that the installer edits a shell startup file only with --add-to-path.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/meet-e2e.test.ts",
+      "rules": ["browser-switch"],
+      "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/new-operator.test.ts",
+      "rules": ["shell-string"],
+      "reason": "Asserts the exact fixed program the product gives a host, or runs one fixed probe.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/scan.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/scrub.test.ts",
+      "rules": ["privilege"],
+      "reason": "Plants one sensitive line in a scratch repository to check that the commit hook refuses it until the file is listed.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/scripts/site-build.test.ts",
+      "rules": ["pipe-to-shell"],
+      "reason": "Pins the install line the README and the site show as the short form.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    }
+  ]
 }
