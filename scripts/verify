@@ -87,6 +87,12 @@ check display-chrome optional npm run test:display-chrome
 step scan
 npm run scan
 
+# The security lint (scripts/security-lint.mjs): each sensitive behaviour stays in the files listed for it in
+# scripts/security-allow.json. It measures only for now (the npm script passes --report) and refuses nothing
+# until the allow list is complete.
+step security-lint
+npm run security:lint
+
 step docs-check
 npm run docs-check
 
@@ -130,6 +136,10 @@ check container-check "$container" npm run container:check
 
 step audit-check
 npm run audit:check
+
+# The lockfile check, and shellcheck, hadolint, gitleaks and semgrep where they are installed. A missing tool
+# is reported as skipped; CARDEA_REQUIRE_SECURITY_TOOLS=1 makes that a failure.
+check audit-security optional npm run audit:security
 
 step release-dry-run
 npm run release:dry-run

@@ -229,12 +229,15 @@ function places(r: Rig, needles: readonly string[]): string[] {
   for (const path of files(r)) {
     const db = new DatabaseSync(path, { readOnly: true });
     try {
-      for (const table of tables(db))
-        for (const row of db.prepare(`select * from "${table}"`).all())
+      for (const table of tables(db)) {
+        // biome-ignore lint/nursery/noUnsafeSqliteInterpolation: the table names are read from the database's own schema by this test; a table name cannot be a bound parameter.
+        const rows = db.prepare(`select * from "${table}"`).all();
+        for (const row of rows)
           for (const [column, value] of Object.entries(row))
             for (const needle of needles)
               if (String(value).toLowerCase().includes(needle.toLowerCase()))
                 found.add(`${path.slice(r.home.length + 1)} ${table}.${column}: ${needle}`);
+      }
     } finally {
       db.close();
     }
@@ -267,6 +270,7 @@ async function seeded() {
   const add = (table: string, row: Record<string, Value>) =>
     reg
       .prepare(
+        // biome-ignore lint/nursery/noUnsafeSqliteInterpolation: table and column names are literals written in this test; the values are bound parameters.
         `insert into ${table} (${Object.keys(row).join(', ')}) values (${Object.keys(row)
           .map(() => '?')
           .join(', ')})`,
