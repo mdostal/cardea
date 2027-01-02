@@ -70,7 +70,7 @@ export interface PublishResult {
 function urls(target: PhoneAgentTarget): { askUrl: string; endedUrl: string } {
   if (!usableAddress(target.publicBaseUrl)) {
     throw new PhoneAgentRefusal(
-      'Cardea has no public https address, so the agent could not reach it. Set one with cardea settings install set public_base_url, or start Cardea with a tunnel, then publish again.',
+      'Cardea has no public https address, so the agent could not reach it. Set one with cardea settings install set public_base_url, or choose the free fixed address with cardea public-address fixed and start Cardea, then publish again.',
     );
   }
   if (target.routeId === undefined) throw new PhoneAgentRefusal('the receptionist has no route for its phone agent.');

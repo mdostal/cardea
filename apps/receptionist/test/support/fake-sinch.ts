@@ -147,7 +147,7 @@ export function sinchAnswers(h: ReturnType<typeof fakeInstall>) {
     'numbers.sinch.number_choice': 'search_and_buy',
     'channel.phone-sinch.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
     'phone.buy': 'first_match',
-    'public_address.provider': 'cloudflared',
+    'public_address.provider': 'tailscale',
     'screening.greeting': 'Welcome to our studio.',
   });
 }

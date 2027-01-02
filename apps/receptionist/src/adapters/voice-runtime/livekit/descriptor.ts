@@ -15,7 +15,7 @@ import { dirname, isAbsolute } from 'node:path';
 import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
 import { binaryPath } from '../../../tunnel/binary.js';
-import type { CloudflaredPins } from '../../../tunnel/pins.js';
+import type { ToolPins } from '../../../tunnel/pins.js';
 import { baseUrlCheck, baseUrlSchema } from '../../llm/openai-compatible.js';
 import { openaiKeyGuide } from '../../provider-guides.js';
 import { liveKitPhone, type PhoneRooms } from './phone.js';
@@ -222,7 +222,7 @@ export interface LiveKitDescriptorOptions {
   phoneFor?(scope: Scope): PhoneRooms | undefined;
   platform?: string;
   arch?: string;
-  pins?: CloudflaredPins;
+  pins?: ToolPins;
   /** The receptionist's `serverBinary` setting, when the caller can read it. */
   serverBinaryFor?(scopeId: string): Promise<string | null | undefined>;
   /** The room service of the running local server; `create` needs it only when a session ends. */

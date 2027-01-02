@@ -169,12 +169,12 @@ describe('remote surfaces and the phone path (S1.126)', () => {
     // The one attempt init made failed at the carrier; the terminal adds exactly one purchase.
     expect(h.twilio.calls('incoming.create')).toHaveLength(creates + 1);
 
-    // Bound by cardea start, since the quick tunnel has no address before it starts.
+    // Bound by cardea start, since the fixed free address is published then.
     const bound = await h.run(['numbers', 'bind', SLUG, '--json'], { confirm: true });
     expect(bound.err).toBe('');
     expect(JSON.parse(bound.out)).toMatchObject({ receptionist: SLUG, number: wanted, bound: 'at_start' });
 
     const tunnel = await h.run(['tunnel', 'status', '--json']);
-    expect(JSON.parse(tunnel.out)).toMatchObject({ provider: 'cloudflared' });
+    expect(JSON.parse(tunnel.out)).toMatchObject({ provider: 'tailscale' });
   });
 });

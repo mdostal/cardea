@@ -3161,7 +3161,7 @@ export interface PublicAddressView {
   wanted: string | null;
   state:
     | 'none'
-    | 'quick_tunnel'
+    | 'link_removed'
     | 'open_link'
     | 'not_ready'
     | 'dns_missing'

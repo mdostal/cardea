@@ -7,9 +7,16 @@ const LOCAL = { host: '127.0.0.1', port: 18080 };
 
 describe('S1.91 install setting', () => {
   it('provider is validated and audited', async () => {
-    expect(parseTunnelSetting({ provider: 'cloudflared' })).toEqual({ provider: 'cloudflared' });
+    expect(parseTunnelSetting({ provider: 'tailscale' })).toEqual({ provider: 'tailscale' });
     expect(parseTunnelSetting({ provider: 'own_url' })).toEqual({ provider: 'own_url' });
-    for (const bad of [{ provider: 'ngrok-secret-value' }, {}, { provider: 'cloudflared', extra: 1 }, 'cloudflared']) {
+    // `cloudflared` is what versions before 0.1.3 stored for the changing link; it cannot be chosen any more (D264).
+    for (const bad of [
+      { provider: 'ngrok-secret-value' },
+      {},
+      { provider: 'tailscale', extra: 1 },
+      'tailscale',
+      { provider: 'cloudflared' },
+    ]) {
       let message = '';
       try {
         parseTunnelSetting(bad);
@@ -17,8 +24,8 @@ describe('S1.91 install setting', () => {
         message = (error as Error).message;
       }
       expect(message).toMatch(/^Invalid tunnel setting/);
-      if (typeof bad === 'object' && 'provider' in bad && bad.provider !== 'cloudflared') {
-        expect(message).toContain('tunnel.provider must be one of: cloudflared, tailscale, own_url');
+      if (typeof bad === 'object' && 'provider' in bad && !('extra' in bad)) {
+        expect(message).toContain('tunnel.provider must be one of: tailscale, own_url');
         expect(message).not.toContain('ngrok-secret-value');
       }
     }

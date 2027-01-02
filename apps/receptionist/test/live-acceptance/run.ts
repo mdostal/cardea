@@ -15,7 +15,7 @@
 //   live (`scripts/live-acceptance --spend`)  the real Plivo and Deepgram and the operator's own model, with
 //       only what the setup wizard holds (source.ts); it refuses, naming what is missing, before anything is
 //       spent. The install's number is bought for the run, the caller and the operator's phone are two more
-//       numbers of the same account, and a quick tunnel is the public address. The move goes to a local
+//       numbers of the same account, and the public address is the one the run was given. The move goes to a local
 //       container over SSH, once a person approves it at a terminal (D41). The carrier's callbacks are
 //       written as fixtures and the results go into docs/live-checks.yaml.
 //
@@ -149,7 +149,7 @@ describe(`scripts/live-acceptance (${MODE})`, () => {
     }
     if (proved.server !== undefined) results['s11-09-own-server'] = result(proved.server);
     // The script covers the wizard, the bought number, put-through and message; stopping a recording and
-    // following a restarted quick tunnel are still steps 7 and 8 of the hand-run list. So a failure here
+    // a call after a restart are still steps 7 and 8 of the hand-run list. So a failure here
     // fails the check, and a pass leaves it for those two steps.
     if ((proved.fit ?? true) === false || (proved.noFit ?? true) === false) {
       results['first-receptionist-acceptance'] = result(false);
@@ -159,7 +159,7 @@ describe(`scripts/live-acceptance (${MODE})`, () => {
     console.log(`live-acceptance: docs/live-checks.yaml: ${moved.join(', ') || 'nothing ran'}`);
     if (!results['first-receptionist-acceptance']) {
       console.log(
-        'live-acceptance: first-receptionist-acceptance still needs steps 7 (stop recording) and 8 (restarted quick tunnel) of docs/first-receptionist.md',
+        'live-acceptance: first-receptionist-acceptance still needs steps 7 (stop recording) and 8 (a call after a restart) of docs/first-receptionist.md',
       );
     }
   });

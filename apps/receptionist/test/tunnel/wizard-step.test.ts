@@ -21,7 +21,7 @@ function rejects(answer: unknown): string {
 describe('S1.92 wizard public-address step', () => {
   it('public address step with two providers', async () => {
     const install = fakeInstallSettings();
-    const cloudflared = fakeProvider('cloudflared', ['https://amber-river-quiet-fox.trycloudflare.com']);
+    const fixed = fakeProvider('tailscale', ['https://desk.example.test']);
     const own = fakeProvider('own_url', ['https://a.example.com']);
     const chosen: PublicAddressAnswer['provider'][] = [];
     const checked: string[] = [];
@@ -30,13 +30,13 @@ describe('S1.92 wizard public-address step', () => {
       local: LOCAL,
       provider: async (answer: PublicAddressAnswer) => {
         chosen.push(answer.provider);
-        return answer.provider === 'cloudflared' ? cloudflared.provider : own.provider;
+        return answer.provider === 'tailscale' ? fixed.provider : own.provider;
       },
       install: install.port,
       say: (text: string) => void said.push(text),
       check: async (url: string): Promise<Reachability> => {
         checked.push(url);
-        // The fresh quick tunnel answers on the second poll, as real ones do after a few seconds.
+        // A fresh address answers on the second poll, as real ones do after a few seconds.
         return checked.length === 1
           ? { outcome: 'unreachable', reason: 'no answer within 5000 ms' }
           : { outcome: 'reachable' };
@@ -44,25 +44,25 @@ describe('S1.92 wizard public-address step', () => {
       pollMs: 1,
     };
 
-    const first = await runPublicAddressStep({ provider: 'cloudflared' }, deps);
-    expect(first.publicUrl).toBe('https://amber-river-quiet-fox.trycloudflare.com');
-    expect(install.doc).toEqual({ tunnel: { provider: 'cloudflared' }, public_base_url: first.publicUrl });
-    expect(cloudflared.starts).toEqual([LOCAL]);
-    expect(cloudflared.handles[0]?.stopped).toBe(0);
+    const first = await runPublicAddressStep({ provider: 'tailscale' }, deps);
+    expect(first.publicUrl).toBe('https://desk.example.test');
+    expect(install.doc).toEqual({ tunnel: { provider: 'tailscale' }, public_base_url: first.publicUrl });
+    expect(fixed.starts).toEqual([LOCAL]);
+    expect(fixed.handles[0]?.stopped).toBe(0);
 
     const second = await runPublicAddressStep({ provider: 'own_url', url: 'https://a.example.com/' }, deps);
     expect(second.publicUrl).toBe('https://a.example.com');
     expect(install.doc).toEqual({ tunnel: { provider: 'own_url' }, public_base_url: 'https://a.example.com' });
-    expect(chosen).toEqual(['cloudflared', 'own_url']);
+    expect(chosen).toEqual(['tailscale', 'own_url']);
     expect(checked).toEqual([first.publicUrl, first.publicUrl, second.publicUrl]);
     expect(said).toContain(`Public address: ${first.publicUrl}`);
 
     // The answers file accepts only the two providers, and own_url only with an https address.
-    expect(rejects({ provider: 'ngrok' })).toContain(
-      'public_address.provider must be one of: cloudflared, tailscale, own_url',
-    );
-    expect(rejects({ provider: 'cloudflared', url: 'https://a.example.com' })).toMatch(
-      /^Invalid public address answer/,
+    expect(rejects({ provider: 'ngrok' })).toContain('public_address.provider must be one of: tailscale, own_url');
+    expect(rejects({ provider: 'tailscale', url: 'https://a.example.com' })).toMatch(/^Invalid public address answer/);
+    // What versions before 0.1.3 called the changing link is not an answer any more (D264).
+    expect(rejects({ provider: 'cloudflared' })).toContain(
+      'public_address.provider must be one of: tailscale, own_url',
     );
     expect(rejects({ provider: 'own_url' })).toMatch(/^Invalid public address answer/);
     expect(rejects({ provider: 'own_url', url: 'http://a.example.com' })).toContain(
@@ -72,12 +72,12 @@ describe('S1.92 wizard public-address step', () => {
 
   it('an address that never answers is not stored and the tunnel is stopped', async () => {
     const install = fakeInstallSettings();
-    const cloudflared = fakeProvider('cloudflared', ['https://amber-river-quiet-fox.trycloudflare.com']);
+    const fixed = fakeProvider('tailscale', ['https://desk.example.test']);
     const attempt = runPublicAddressStep(
-      { provider: 'cloudflared' },
+      { provider: 'tailscale' },
       {
         local: LOCAL,
-        provider: async () => cloudflared.provider,
+        provider: async () => fixed.provider,
         install: install.port,
         say: () => {},
         check: async () => ({ outcome: 'wrong_service', status: 502 }),
@@ -86,11 +86,11 @@ describe('S1.92 wizard public-address step', () => {
       },
     );
     await expect(attempt).rejects.toThrow(
-      /not reachable: another service answered \(HTTP 502\)\. Nothing was stored\..*own_url/,
+      /not reachable: another service answered \(HTTP 502\)\. Nothing was stored\. Check that it forwards/,
     );
     expect(install.doc).toEqual({});
     expect(install.audit).toEqual([]);
-    expect(cloudflared.handles[0]?.stopped).toBe(1);
+    expect(fixed.handles[0]?.stopped).toBe(1);
   });
 
   it.todo('public address step runs inside the wizard plan runner (needs f6-wizard-plan-runner on dev)');

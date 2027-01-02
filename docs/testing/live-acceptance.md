@@ -4,7 +4,7 @@
 
 ## The sequence
 
-1. **Setup.** The built `cardea init` sets up a scratch install from setup answers: Plivo with a number bought for the run, the screening criteria, a forward to the operator's phone and a quick-tunnel public address.
+1. **Setup.** The built `cardea init` sets up a scratch install from setup answers: Plivo with a number bought for the run, the screening criteria, a forward to the operator's phone and the public address the run was given (`CARDEA_LIVE_PUBLIC_URL`).
 2. **Check.** `cardea doctor` reports no failure. `cardea settings show` lists the model and the number, and no key.
 3. **Fit caller.** `cardea start` binds the number. A second number calls it and says the lines of the fit caller fixture (`fit-forward.convo.yaml`). A third number acts as the operator's phone. It answers, checks that it was rung with the caller's number, hears the whisper, presses 1 and speaks. The caller hears the operator. The call is recorded as `forwarded`.
 4. **Non-fit caller.** The second number calls again with the no-fit lines (`no-fit-message.convo.yaml`). The operator's phone never rings. A message is taken, and `cardea messages list` shows it with a summary.
@@ -38,7 +38,7 @@ A `--spend` run checks the wizard home before anything else. If it holds no Pliv
 In a live run:
 
 - **Numbers.** The run buys the install's number. The caller and the operator's phone are two more numbers of the same Plivo account: spare numbers with no application are used first, and any still missing are bought. Numbers bought for the run are released when it ends. `CARDEA_LIVE_KEEP_NUMBER=1` keeps them. `CARDEA_LIVE_NUMBER`, `CARDEA_LIVE_CALLER` and `CARDEA_LIVE_OPERATOR` name numbers of the account to use instead. `CARDEA_LIVE_AREA_CODE` sets where numbers are bought (default 415). The operator phone's number gets its own application back after the run.
-- **Public address.** A `cloudflared` quick tunnel to the recording proxy. `CARDEA_LIVE_PUBLIC_URL` with `CARDEA_LIVE_PROXY_PORT` names an https address that already reaches a local port.
+- **Public address.** `CARDEA_LIVE_PUBLIC_URL` with `CARDEA_LIVE_PROXY_PORT` names an https address that already reaches a local port, where the recording proxy listens. The run opens no link by itself (since 0.1.3); the operator tooling repository has a helper that opens a changing one for a test.
 - **Own server.** A local Podman container (a test image kept in the companion repository, `scripts/installers/live-acceptance-server/Containerfile` there, found through `CARDEA_OPS_DIR`: Debian, sshd, a systemd user manager, Node 24) is the SSH host. The key pair, known hosts and SSH config live in the run's scratch directory, and an `ssh` wrapper in front of the real one adds `-F <config>`. Nothing is written to your home. The move is an approval-required operation (D41), so the run never approves it. It prints one command (`sh <scratch>/approve-move.sh`) for you to run and approve at a terminal, then waits up to 30 minutes for the server to answer (`CARDEA_LIVE_APPROVAL_WAIT_MS`). The container is removed when the run ends.
 - **Results.** The carrier fixtures are written to `apps/receptionist/test/fixtures/plivo-live/`. Once they exist, `live-acceptance.test.ts` checks that the fake network sends no callback field the carrier did not. The results go into `docs/live-checks.yaml`:
 
@@ -47,7 +47,7 @@ In a live run:
 | `plivo-callbacks` | the fit caller was whispered, put through and kept its caller ID |
 | `s11-16-one-phone` | that, and the unanswered forward took a message |
 | `s11-09-own-server` | the move to the container installed, started and answered, and no secret crossed |
-| `first-receptionist-acceptance` | set to `failed` if the fit or non-fit caller failed. A pass leaves it for steps 7 and 8 of the hand-run list (stopping a recording, a restarted quick tunnel), which the script does not cover yet. |
+| `first-receptionist-acceptance` | set to `failed` if the fit or non-fit caller failed. A pass leaves it for steps 7 and 8 of the hand-run list (stopping a recording, a call after a restart), which the script does not cover yet. |
 
 Commit the ledger and the fixtures in one change, with the run's output in the pull request.
 

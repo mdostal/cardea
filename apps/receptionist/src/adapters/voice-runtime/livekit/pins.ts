@@ -8,11 +8,11 @@
 //
 // LiveKit publishes no macOS release asset (none in the last thirty releases); on macOS the operator sets
 // CARDEA_LIVEKIT_SERVER to a livekit-server installed another way, and the doctor checks that path.
-import type { CloudflaredPins } from '../../../tunnel/pins.js';
+import type { ToolPins } from '../../../tunnel/pins.js';
 
 const VERSION = '1.14.0';
 
-export const LIVEKIT_SERVER_PINS: CloudflaredPins = {
+export const LIVEKIT_SERVER_PINS: ToolPins = {
   version: VERSION,
   binaryName: 'livekit-server',
   purpose: 'fetch the local voice server',

@@ -41,7 +41,7 @@ export function fakeProvider(id: TunnelProviderId, urls: string[]) {
     async start(local) {
       starts.push(local);
       const listeners: UrlChangeListener[] = [];
-      let current = urls[handles.length] ?? 'https://missing.trycloudflare.com';
+      let current = urls[handles.length] ?? 'https://missing.example.test';
       const handle: FakeHandle = {
         get publicUrl() {
           return current;
