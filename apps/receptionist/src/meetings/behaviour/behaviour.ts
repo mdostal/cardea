@@ -57,14 +57,19 @@ import {
   type Script,
   saysLanguage,
 } from './languages.js';
+import { confirmsAbuse, isAbusive } from './abuse.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   helloOf,
   type Kept,
   listeningOpening,
+  MEETING_ABUSE_CLARIFY_LINE,
+  MEETING_ABUSE_EXIT_LINE,
   MEETING_CLOSING_LINE,
   MEETING_END_FOR_ALL_QUESTION,
   MEETING_ENDING_LINE,
+  MEETING_GOODBYE_AGAIN_LINE,
+  MEETING_GOODBYE_HANG_UP_LINE,
   MEETING_ONLY_NOTES_LINE,
   MEETING_QUIET_LINE,
   MEETING_RECAP_LINE,
@@ -131,6 +136,10 @@ import {
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
 export const ASKED_TO_LEAVE = 'asked_to_leave';
 export const ASKED_TO_END = 'asked_to_end';
+/** After a warning about abuse, this many turns without it and the warning is forgotten (PANT-4925). */
+export const ABUSE_CLEAR_TURNS = 2;
+/** Goodbyes in a row it answers before it hangs up (PANT-4925): two receptionists cannot trade them for ever. */
+export const GOODBYES_MAX = 3;
 /** More people than this besides the receptionist, and it speaks only when it is spoken to. */
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
@@ -1261,6 +1270,12 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let linksAgain = false;
     /** Fragments heard since the last turn it answered; they go to the model with the next one. */
     let held = '';
+    /** Asked whether it heard abuse right (PANT-4925), and the turns without abuse since. */
+    let warned = false;
+    let askedIfAbuse = false;
+    let cleanTurns = 0;
+    /** Goodbyes in a row that it answered (PANT-4925). */
+    let goodbyes = 0;
     /** Whether what the turn being answered brings may still be said. */
     let right: () => boolean = () => true;
     const line = (text: string): ReplyEvent => ({
@@ -1608,6 +1623,28 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* fixedReply(turn, undefined);
         return;
       }
+      // Abuse (PANT-4925): the captions mishear accents, so the first abusive turn is only asked about. Another one,
+      // or a yes to the question, and it says that it ends the call and leaves. Turns without it clear the warning.
+      const abusive = isAbusive(text);
+      if (warned && (abusive || (askedIfAbuse && confirmsAbuse(text)))) {
+        leaving = true;
+        noteTurn(turn);
+        inner.noteExchange?.({ said: MEETING_ABUSE_EXIT_LINE });
+        yield line(MEETING_ABUSE_EXIT_LINE);
+        yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+        return;
+      }
+      if (abusive) {
+        warned = true;
+        askedIfAbuse = true;
+        cleanTurns = 0;
+        noteTurn(turn);
+        inner.noteExchange?.({ said: MEETING_ABUSE_CLARIFY_LINE });
+        yield* answer(MEETING_ABUSE_CLARIFY_LINE);
+        return;
+      }
+      askedIfAbuse = false;
+      if (warned && ++cleanTurns >= ABUSE_CLEAR_TURNS) warned = false;
       // Asked to record, or whether it records: the setting answers, truthfully (D51), not the model.
       if (asksAboutRecording(text)) {
         const reply = meetingRecordingAnswer(keptNow(), names.answersFor);
@@ -1651,13 +1688,23 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       wantStated ||= statesWant(`${held} ${text}`);
       const greetedBy = greets(`${held} ${text}`.trim());
       // Only a goodbye (PANT-3314): a short thanks and goodbye, not the model and not a cold "I am leaving".
+      // Goodbyes in a row (PANT-4925): the second is called out warmly, and at the third it says so and hangs up.
       if (held === '' && saysGoodbye(text)) {
-        const reply = meetingGoodbyeLine(nameNow());
+        goodbyes += 1;
         noteTurn(turn);
+        if (goodbyes >= GOODBYES_MAX) {
+          leaving = true;
+          inner.noteExchange?.({ said: MEETING_GOODBYE_HANG_UP_LINE });
+          yield line(MEETING_GOODBYE_HANG_UP_LINE);
+          yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
+          return;
+        }
+        const reply = goodbyes === 1 ? meetingGoodbyeLine(nameNow()) : MEETING_GOODBYE_AGAIN_LINE;
         inner.noteExchange?.({ said: reply });
         yield* answer(reply);
         return;
       }
+      goodbyes = 0;
       held = '';
       if (name === 'asked') name = deniesName(text) ? 'correcting' : 'confirmed';
       else if (name === 'correcting') name = 'confirmed';
