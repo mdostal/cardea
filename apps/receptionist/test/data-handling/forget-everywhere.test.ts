@@ -428,6 +428,7 @@ describe('forgetting a person', () => {
 /** Tables with something of a person in them, all emptied of them by `contacts.forget` or by the row they hang on. */
 const CLEANED = `
   adapter_kv address_ties assistant_picks audit_log booking_requests call_action_items call_comparisons call_events call_gaps
+  call_labels
   call_notes call_parts call_research call_reviews call_scores call_turns call_usage calls card_updates contact_links
   conversation_index conversation_vectors dispatch_items dispatch_outcomes dispatches find_fts find_lines find_queue
   greeting_picks held_replies inbound_threads intake_interviews kg_edges kg_fts kg_node_keys kg_nodes
