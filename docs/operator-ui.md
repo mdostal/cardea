@@ -693,7 +693,8 @@ They show only what the operations return.
   with their face (when several are listed), how it ended, and when. A missed call says "Missed" and why, for example
   "Line busy". A call the operator's agent at another service took says so ("Answered at Retell").
 - **Types** are buttons with their counts: All, Calls, Missed, Messages (a call or talk that left one), Meetings, Typed
-  and Tests. Tests are left out of All, and a line under the list says how many there are.
+  and Tests. Tests are left out of All, and a line under the list says how many there are. Spam and Archived
+  (PANT-4926) show only when there are some; they are left out of All too.
 - **Phone line, When and search** narrow it. When is any time, today, yesterday, 7 or 30 days, or two dates, in the
   days of the browser. The line shows only when there are two or more. The filters live in the address
   (`/calls?type=missed&when=yesterday&line=<id>`), so a view can be kept as a bookmark, and addresses from before
@@ -723,6 +724,11 @@ They show only what the operations return.
   come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
   result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
   error, the list is hidden. A forward names its target by id, never by number.
+- **Mark and archive** (`calls.label`, `calls.archive`, PANT-4926, `src/records/Tidy.tsx`): on the call page,
+  Real, Test and Spam mark the conversation; pressing the mark it has clears it. A test or spam one leaves All and is
+  under its own button. Archive takes it out of every list but Archived, and "Put back in Conversations" undoes it.
+  Nothing is deleted: the recording, notes and memory stay. The same is `cardea calls label <id> <real|test|spam|none>`
+  and `cardea calls archive <id> [--undo]`, and the operator API and MCP.
 - **How callers are told** (`src/settings/RecordingWords.tsx`, on a receptionist's settings): short, long or own
   words, each with the exact first words from `settings.recording`. A change is an approval ([recording.md](recording.md#the-announcement)).
 - **Recording on the call page** (`src/records/Playback.tsx`): a call recorded with audio has a

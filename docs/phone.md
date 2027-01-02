@@ -21,11 +21,11 @@ On each number:
 - **Try again** is there when the phone company could not be told where to send the calls. It buys nothing.
 - **Let it go** stops Cardea answering. **The phone company keeps charging until you cancel the number there.** You can take the number back here while you still have it there.
 
-Without a public address of your own, Cardea uses a quick tunnel that starts with the service, so the first number needs one restart. The page says so.
+Calls need a public address that stays the same: the free fixed one below, or an https address of your own. Versions before 0.1.3 also had a free link whose address changed at each start. It is not part of Cardea any more. An install that still has it chosen says so at each start, on the number, in `cardea public-address show` and `cardea doctor`, and no call arrives there until one of the two fixed addresses is chosen: `cardea public-address fixed` for the free one, `cardea public-address set <address>` for your own. Until then no number can be bought or connected on the page, and the address of the last start is used for nothing.
 
 ### A free address that stays the same
 
-The quick tunnel gets a new address at each start and comes with no promise. With a free [Tailscale](https://tailscale.com) account you get a fixed address instead, with no domain and nothing to renew (PANT-4118):
+With a free [Tailscale](https://tailscale.com) account you get a fixed address, with no domain and nothing to renew (PANT-4118):
 
 1. Install Tailscale on the computer Cardea runs on. On Linux let your account change it, once: `sudo tailscale set --operator=$USER`.
 2. On **Phone line**, open **How calls reach this computer** (also on **Where it runs**) and press **Use the fixed free address**, then approve. At a terminal: `cardea public-address fixed`. In setup, choose **A free fixed address**.
@@ -37,9 +37,9 @@ Funnel publishes the part of Cardea that takes calls and nothing else, at port 4
 
 Cardea checks once a minute that the address calls come in at answers, and repairs what it can by itself:
 
-- When the quick tunnel does not open, it tries again, after one minute at first and at most five minutes apart.
-- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea opens a new quick tunnel and gives the numbers its address, but never during a call.
-- When the name of the free link is not known on the internet, the number says that, and offers the fixed address. That is a fault at Cloudflare; a new link can have it too.
+- When the fixed free address does not open, it tries again, after one minute at first and at most five minutes apart.
+- When the address does not answer three times running, Home and the number say that calls do not arrive. After ten times Cardea publishes the fixed free address again and gives the numbers its address, but never during a call.
+- When the name of the fixed free address is not known on the internet yet, the number says that. A new name takes up to ten minutes the first time.
 - When the phone company did not take the address, Cardea gives it again.
 
 The warning goes away once calls arrive. An address of your own is only checked, never replaced. While this computer sleeps or is offline no call can arrive.
@@ -98,7 +98,7 @@ cardea numbers buy studio +14155550101
 
 1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the speech-to-text step, or choose Google there to use the key of your Google model. In the browser, **Phone numbers** asks for no Deepgram key when the receptionist has a Google key: Google then hears the calls and, when no voice is set, speaks the answers. By default, the receptionist sends caller audio to Deepgram for English transcription. Replies are spoken by the receptionist's text-to-speech voice when one is set, and by Deepgram otherwise (see [Who speaks a Plivo call](#who-speaks-a-plivo-call)). Speech service charges are separate from Plivo charges. The sound of a call can be recorded when calls run on the standard way of speaking; see [a Plivo line](recording.md#a-plivo-line).
 2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
-3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
+3. Choose your public HTTPS address or the fixed free address. With an address of your own, forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. Binding happens again at every start. Changing the hostname updates the application.
 4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. When nobody takes the call, the caller is asked for a message, as on every carrier ([When the operator does not answer](#when-the-operator-does-not-answer)).
 
 To have Gemini Live hear and answer on a Plivo line instead of the speech service, run `cardea settings wizard <slug> voice_runtime` at a terminal and choose `voice_runtime.gemini_live` (over the API or MCP the change waits for an approval). Google then hears the callers' voices. The receptionist's fixed lines are still spoken word for word by its speech voice. See "Voice runtime: Gemini Live" in `docs/adapters.md`.

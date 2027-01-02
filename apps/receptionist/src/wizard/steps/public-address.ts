@@ -8,7 +8,6 @@ import { checkReachable, type Reachability } from '../../tunnel/check.js';
 import { validateOwnUrl } from '../../tunnel/own-url.js';
 import {
   type LocalAddress,
-  OWN_ADDRESS_ALTERNATIVE,
   TUNNEL_PROVIDER_IDS,
   type TunnelHandle,
   type TunnelProvider,
@@ -23,7 +22,6 @@ const ALLOWED = TUNNEL_PROVIDER_IDS.join(', ');
 export const PublicAddressAnswerSchema = z.discriminatedUnion(
   'provider',
   [
-    z.strictObject({ provider: z.literal('cloudflared') }),
     z.strictObject({ provider: z.literal('tailscale') }),
     z.strictObject({ provider: z.literal('own_url'), url: z.string() }),
   ],
@@ -33,12 +31,12 @@ export type PublicAddressAnswer = z.infer<typeof PublicAddressAnswerSchema>;
 
 export interface PublicAddressDeps {
   local: LocalAddress;
-  /** Builds a provider; for cloudflared this ensures the pinned binary first. */
+  /** Builds the provider of an answer. */
   provider(answer: PublicAddressAnswer): Promise<TunnelProvider>;
   install: InstallSettingsPort;
   say(text: string): void;
   check?: (publicUrl: string) => Promise<Reachability>;
-  /** How long a fresh address may take to answer; quick tunnels took up to 14 s in the build-time check. */
+  /** How long a fresh address may take to answer. */
   reachableWithinMs?: number;
   pollMs?: number;
 }
@@ -80,8 +78,9 @@ export async function runPublicAddressStep(answer: unknown, deps: PublicAddressD
       last.outcome === 'wrong_service'
         ? `another service answered (HTTP ${last.status})`
         : `it did not answer (${last.reason})`;
-    const way = parsed.provider === 'cloudflared' ? OWN_ADDRESS_ALTERNATIVE : 'Check that it forwards to this machine.';
-    throw new Error(`The public address ${handle.publicUrl} is not reachable: ${detail}. Nothing was stored. ${way}`);
+    throw new Error(
+      `The public address ${handle.publicUrl} is not reachable: ${detail}. Nothing was stored. Check that it forwards to this machine.`,
+    );
   }
 
   deps.install.set('tunnel.provider', parsed.provider);

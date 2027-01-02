@@ -18,8 +18,7 @@ import {
   installedBinaryMatches,
 } from '../../src/tunnel/binary.js';
 import type { Fetcher } from '../../src/tunnel/check.js';
-import { tunnelFindings } from '../../src/tunnel/doctor.js';
-import { CLOUDFLARED_PINS, type CloudflaredPins } from '../../src/tunnel/pins.js';
+import type { ToolPins } from '../../src/tunnel/pins.js';
 import { whereHome } from '../settings/where-harness.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
@@ -81,7 +80,7 @@ const ARCHIVE = zip([
   { name: 'livekit-server.exe', body: EXE },
 ]);
 
-const PINS: CloudflaredPins = {
+const PINS: ToolPins = {
   version: '9999.2.0',
   binaryName: 'livekit-server',
   purpose: 'fetch the local voice server',
@@ -93,8 +92,11 @@ const PINS: CloudflaredPins = {
   },
 };
 
-const RAW_PINS: CloudflaredPins = {
+const RAW_PINS: ToolPins = {
   version: '9999.3.0',
+  binaryName: 'sample-tool',
+  purpose: 'run the sample tool',
+  alternative: 'Install the sample tool yourself.',
   url: (asset) => `https://downloads.invalid/${asset}`,
   assets: {
     'win32-x64': { asset: 'fake-windows-amd64.exe', format: 'raw', assetSha256: sha(EXE), binarySha256: sha(EXE) },
@@ -121,11 +123,11 @@ describe('PANT-3725 Windows helper binaries', () => {
     const fetcher = serving(EXE);
     const installed = await ensureBinary({ platform: 'win32', arch: 'x64', home: home(), fetcher, pins: RAW_PINS });
 
-    expect(installed.path).toBe(join(home(), 'tools', 'cloudflared', '9999.3.0', 'cloudflared.exe'));
+    expect(installed.path).toBe(join(home(), 'tools', 'sample-tool', '9999.3.0', 'sample-tool.exe'));
     expect(installed.path).toBe(binaryPath(home(), RAW_PINS, 'win32'));
     expect(fetcher.calls).toEqual(['https://downloads.invalid/fake-windows-amd64.exe']);
     expect(readFileSync(installed.path)).toEqual(EXE);
-    expect(readdirSync(dirname(installed.path))).toEqual(['cloudflared.exe']);
+    expect(readdirSync(dirname(installed.path))).toEqual(['sample-tool.exe']);
     expect(installedBinaryMatches(home(), 'win32', 'x64', RAW_PINS)).toBe('ok');
 
     const again = await ensureBinary({ platform: 'win32', arch: 'x64', home: home(), fetcher, pins: RAW_PINS });
@@ -151,10 +153,10 @@ describe('PANT-3725 Windows helper binaries', () => {
 
   it('a zip whose executable does not match leaves nothing', async () => {
     const tampered = zip([{ name: 'livekit-server.exe', body: OTHER }]);
-    const pins: CloudflaredPins = {
+    const pins: ToolPins = {
       ...PINS,
       assets: {
-        'win32-x64': { ...(PINS.assets['win32-x64'] as CloudflaredPins['assets'][string]), assetSha256: sha(tampered) },
+        'win32-x64': { ...(PINS.assets['win32-x64'] as ToolPins['assets'][string]), assetSha256: sha(tampered) },
       },
     };
     const started = ensureBinary({ platform: 'win32', arch: 'x64', home: home(), fetcher: serving(tampered), pins });
@@ -181,41 +183,22 @@ describe('PANT-3725 Windows helper binaries', () => {
   });
 
   it('Linux and macOS keep the name without .exe', () => {
-    expect(executableName('cloudflared', 'linux')).toBe('cloudflared');
-    expect(executableName('cloudflared', 'darwin')).toBe('cloudflared');
-    expect(executableName('cloudflared', 'win32')).toBe('cloudflared.exe');
+    expect(executableName('sample-tool', 'linux')).toBe('sample-tool');
+    expect(executableName('sample-tool', 'darwin')).toBe('sample-tool');
+    expect(executableName('sample-tool', 'win32')).toBe('sample-tool.exe');
     expect(binaryPath(home(), PINS, 'linux')).toBe(
       join(home(), 'tools', 'livekit-server', '9999.2.0', 'livekit-server'),
     );
   });
 
-  it('the shipped Windows pins name the real release assets with full hashes', () => {
-    const cloudflared = CLOUDFLARED_PINS.assets['win32-x64'];
-    expect(cloudflared).toMatchObject({ asset: 'cloudflared-windows-amd64.exe', format: 'raw' });
-    expect(cloudflared?.binarySha256).toBe(cloudflared?.assetSha256);
+  it('the shipped Windows pin names the real release asset with full hashes', () => {
     const livekit = LIVEKIT_SERVER_PINS.assets['win32-x64'];
     expect(livekit).toMatchObject({ asset: `livekit_${LIVEKIT_SERVER_PINS.version}_windows_amd64.zip`, format: 'zip' });
-    for (const pin of [cloudflared, livekit]) {
-      expect(pin?.assetSha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(pin?.binarySha256).toMatch(/^[0-9a-f]{64}$/);
-    }
+    expect(livekit?.assetSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(livekit?.binarySha256).toMatch(/^[0-9a-f]{64}$/);
     expect(livekit?.binarySha256).not.toBe(livekit?.assetSha256);
-    // Windows on ARM has no pin: no cloudflared build, and no LiveKit agent bindings.
-    expect(CLOUDFLARED_PINS.assets['win32-arm64']).toBeUndefined();
+    // Windows on ARM has no pin: no LiveKit agent bindings.
     expect(LIVEKIT_SERVER_PINS.assets['win32-arm64']).toBeUndefined();
-  });
-
-  it('cardea doctor on Windows ARM refuses with the own-address way round', () => {
-    const findings = tunnelFindings({
-      home: home(),
-      platform: 'win32',
-      arch: 'arm64',
-      settings: { tunnel: { provider: 'cloudflared' } },
-    });
-    expect(findings.find((finding) => finding.id === 'tunnel.binary')).toMatchObject({
-      level: 'fail',
-      message: expect.stringMatching(/no pinned asset for win32-arm64.*own_url/),
-    });
   });
 
   it('Tailscale on Windows is the installed client, found in Program Files or on PATH', () => {

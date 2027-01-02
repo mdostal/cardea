@@ -158,7 +158,10 @@ export function filterOf(input: {
 
 const listInput = z.strictObject({
   ...filterInput,
-  /** `missed` and `message` are parts of `call`. Left out: everything but the operator's own tests. */
+  /**
+   * `missed` and `message` are parts of `call`. Left out: everything but the operator's own tests, spam and what was
+   * archived. An archived conversation is in `archived` only (PANT-4926).
+   */
   types: z.array(z.enum(CONVERSATION_KINDS)).min(1).max(CONVERSATION_KINDS.length).optional(),
 });
 
@@ -176,7 +179,10 @@ const listOutput = z.strictObject({
       ...callerFields,
     }),
   ),
-  /** What the same filter finds of each type, whatever `types` asks for; `all` leaves out the tests. */
+  /**
+   * What the same filter finds of each type, whatever `types` asks for; `all` leaves out the tests and spam. Every
+   * count but `archived` leaves out what was archived.
+   */
   counts: z.strictObject({
     all: count,
     call: count,
@@ -185,6 +191,8 @@ const listOutput = z.strictObject({
     meeting: count,
     typed: count,
     test: count,
+    spam: count,
+    archived: count,
   }),
   /** The cursor of the next, older page; null when this page holds the last one. */
   next: z.string().nullable(),
@@ -204,7 +212,7 @@ function placeOf(slug: string, after: [string, string, string] | undefined): Con
 export const conversationsListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'conversations.list',
   description:
-    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests. Narrow by type (missed and message are parts of call), by what came of it (only), phone line, time, hours of the day and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
+    'List the conversations of every receptionist the caller may reach, newest first, or of those named: phone calls, meetings, typed conversations and, when asked for, tests, spam and what was archived. Narrow by type (missed and message are parts of call), by what came of it (only), phone line, time, hours of the day and words; page with next. Each row names its receptionist and assistant. Names, numbers, what it was about and the search need read_sensitive. not_read names a receptionist whose conversations could not be read.',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -230,7 +238,7 @@ export const conversationsListOperation: Operation<typeof listInput, typeof list
       }),
       counts: await reads.counts(filter),
     }));
-    const counts = { all: 0, call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0 };
+    const counts = { all: 0, call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0, spam: 0, archived: 0 };
     const rows: { slug: string; row: ConversationRow }[] = [];
     for (const { one, value } of found) {
       for (const kind of CONVERSATION_KINDS) counts[kind] += value.counts[kind];

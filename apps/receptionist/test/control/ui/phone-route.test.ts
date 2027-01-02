@@ -16,11 +16,13 @@ import { FIRST_SERVICE_UNIT, userService } from '../../../src/service-manager/in
 import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
+import { LINK_REMOVED } from '../../../src/tunnel/port.js';
 import { selfRestart } from '../../../src/where/self-restart.js';
 import { FakeCarrier, TEST_PUBLIC_URL } from '../../support/fake-carrier.js';
 import { loopbackTransport } from '../../support/fake-carrier-net.js';
 import { type FakeInstall, fakeInstall } from '../../support/fake-providers.js';
 import { fictionalNumbers, SENTINEL_SID, SENTINEL_TOKEN } from '../../support/fake-twilio-http.js';
+import { asLeftByTheChangingLink } from '../../support/old-link.js';
 import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
 const NUMBER = fictionalNumbers()[1] as string;
@@ -145,6 +147,21 @@ it('uses a number the account already has without buying one', async () => {
   expect(seen.owned).toEqual([]);
   expect(seen.offers.map((one: { number: string }) => one.number)).not.toContain(NUMBER);
   expect((await post({ ...annex, use: NUMBER })).status).toBe(400);
+}, 60_000);
+
+it('an install still set to the changing link of old versions buys and connects nothing, and says why (PANT-4975)', async () => {
+  const { fake, must } = await made({ twilio: { owned: [{ sid: `PN${'9'.repeat(32)}`, phoneNumber: SECOND }] } });
+  await asLeftByTheChangingLink(fake.home);
+  const post = await running(fake, must);
+  await post({ company: 'twilio', keys: KEYS });
+  await post({ look: {} });
+  for (const ask of [{ buy: NUMBER }, { use: SECOND }]) {
+    const refused = await post(ask);
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.message).toBe(LINK_REMOVED);
+  }
+  expect(fake.twilio.calls('incoming.create')).toHaveLength(0);
+  expect(fake.twilio.calls('incoming.update')).toHaveLength(0);
 }, 60_000);
 
 it('buys nothing when the price is no longer the one the page showed', async () => {

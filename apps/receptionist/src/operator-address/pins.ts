@@ -1,8 +1,8 @@
 // Static Linux CLI from pkgs.tailscale.com/stable. Verify each archive against its .sha256
 // and hash the extracted CLI separately. The system daemon remains operator-managed.
-import type { CloudflaredPins } from '../tunnel/pins.js';
+import type { ToolPins } from '../tunnel/pins.js';
 
-export const TAILSCALE_PINS: CloudflaredPins = {
+export const TAILSCALE_PINS: ToolPins = {
   version: '1.106.6',
   binaryName: 'tailscale',
   purpose: 'connect to Tailscale',
