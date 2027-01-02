@@ -38,8 +38,8 @@ import { callerDetails, conversationPage, countConversations, findRecord, listCa
 import { findSaid } from './find.js';
 import { type GapWhy, listGaps, openGap, stillUnheard, type Unheard, writeUnheard } from './gaps.js';
 import { readCallTimes, readFigures, readFirstAt } from './insights.js';
-import { changeLabel } from './labels.js';
 import type { CallScore } from './judge.js';
+import { changeLabel } from './labels.js';
 import type { MissedKind } from './missed.js';
 import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';

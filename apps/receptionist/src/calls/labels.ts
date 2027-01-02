@@ -30,8 +30,7 @@ export async function changeLabel(
     );
     const was: LabelState = { label: row?.label ?? null, archivedAt: row?.archived_at ?? null };
     const label = change.label === undefined ? was.label : change.label;
-    const archivedAt =
-      change.archived === undefined ? was.archivedAt : change.archived ? (was.archivedAt ?? at) : null;
+    const archivedAt = change.archived === undefined ? was.archivedAt : change.archived ? (was.archivedAt ?? at) : null;
     if (label === was.label && archivedAt === was.archivedAt) return { ...was, changed: false };
     if (label === null && archivedAt === null) {
       await tx.run('delete from call_labels where call_id = ?', [callId]);

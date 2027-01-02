@@ -16,7 +16,16 @@ export type ConversationType = (typeof CONVERSATION_TYPES)[number];
  * What a list may be narrowed to: a type, the phone calls that were missed or left a message, or what the operator put
  * away (PANT-4926). An archived conversation is in `archived` only, of every type; every other kind leaves it out.
  */
-export const CONVERSATION_KINDS = ['call', 'missed', 'message', 'meeting', 'typed', 'test', 'spam', 'archived'] as const;
+export const CONVERSATION_KINDS = [
+  'call',
+  'missed',
+  'message',
+  'meeting',
+  'typed',
+  'test',
+  'spam',
+  'archived',
+] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 
 /** What the operator can say a conversation was (PANT-4926); `real` changes nothing of where it is listed. */
@@ -295,9 +304,7 @@ export async function countConversations(store: Store, filter: ConversationFilte
        from calls c where ${sql}`,
     values,
   );
-  return (
-    row ?? { call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0, spam: 0, archived: 0 }
-  );
+  return row ?? { call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0, spam: 0, archived: 0 };
 }
 
 /**

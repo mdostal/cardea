@@ -25,7 +25,13 @@ export const TYPES: readonly TypeChoice[] = [
   { value: 'typed', label: 'Typed', kind: 'typed', one: 'typed conversation', many: 'typed conversations' },
   { value: 'tests', label: 'Tests', kind: 'test', one: 'test', many: 'tests' },
   { value: 'spam', label: 'Spam', kind: 'spam', one: 'spam conversation', many: 'spam conversations' },
-  { value: 'archived', label: 'Archived', kind: 'archived', one: 'archived conversation', many: 'archived conversations' },
+  {
+    value: 'archived',
+    label: 'Archived',
+    kind: 'archived',
+    one: 'archived conversation',
+    many: 'archived conversations',
+  },
 ];
 
 /** What a list opened from Insights is narrowed to besides (PANT-3892), in words. */

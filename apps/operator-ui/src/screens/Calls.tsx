@@ -234,7 +234,13 @@ export function Calls({ now = systemNow }: CallsProps) {
   const many = slugs.length > 1;
   const lineName = (id: string | null) =>
     id === null ? undefined : (lines.find((one) => one.id === id)?.name ?? undefined);
-  const nothing = first !== undefined && !filters.narrowed && first.counts.all === 0 && !first.counts.test && !first.counts.spam && !first.counts.archived;
+  const nothing =
+    first !== undefined &&
+    !filters.narrowed &&
+    first.counts.all === 0 &&
+    !first.counts.test &&
+    !first.counts.spam &&
+    !first.counts.archived;
 
   const count = (
     <>

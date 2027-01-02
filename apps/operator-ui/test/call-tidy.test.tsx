@@ -15,8 +15,7 @@ const ROW = callRow(7, ENDED, 20, 95);
 
 function setup(fail?: string) {
   let state: { label: CallLabel | null; archived_at: string | null } = { label: null, archived_at: null };
-  const answer = () =>
-    done({ call_id: ROW.id, ...state, archived: state.archived_at !== null, changed: true }, {});
+  const answer = () => done({ call_id: ROW.id, ...state, archived: state.archived_at !== null, changed: true }, {});
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
     'calls.show': () => done({ call: callRecord(ROW, 2) }, {}),

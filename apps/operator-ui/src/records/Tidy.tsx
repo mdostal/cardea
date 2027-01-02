@@ -72,8 +72,8 @@ export function TidyPanel(props: { slug: string; id: string; label: CallLabel | 
       </fieldset>
       {state.archivedAt !== null ? (
         <p className="small muted">
-          Archived <time dateTime={state.archivedAt}>{new Date(state.archivedAt).toLocaleString()}</time>. It is
-          listed only under Archived; nothing was deleted.
+          Archived <time dateTime={state.archivedAt}>{new Date(state.archivedAt).toLocaleString()}</time>. It is listed
+          only under Archived; nothing was deleted.
         </p>
       ) : null}
       {said ? (

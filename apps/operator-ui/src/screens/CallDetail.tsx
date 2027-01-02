@@ -29,6 +29,7 @@ import { ComparisonPanel } from '../records/Comparison';
 import { NotesPanel } from '../records/Notes';
 import { isAudible, PlayableTranscript } from '../records/PlayableTranscript';
 import { channelName, gapWords, outcomeWords, recordingWords } from '../records/plain';
+import { TidyPanel } from '../records/Tidy';
 import {
   counterLabel,
   duration,
@@ -39,7 +40,6 @@ import {
   WITHHELD,
   whenInList,
 } from '../records/text';
-import { TidyPanel } from '../records/Tidy';
 import { turnEvents } from '../records/turns';
 import { useLines } from '../records/useLines';
 import { WhoCalled } from '../records/WhoCalled';

@@ -62,9 +62,7 @@ export function conversations(
       )
       .sort((a, b) => b.call.ended_at.localeCompare(a.call.ended_at));
     const count = (kind: ConversationKind) => found.filter((one) => isKind(one, kind)).length;
-    const wanted = found.filter((one) =>
-      (input.types ?? LISTED).some((kind) => isKind(one, kind)),
-    );
+    const wanted = found.filter((one) => (input.types ?? LISTED).some((kind) => isKind(one, kind)));
     const from = Number(input.cursor ?? 0);
     const limit = input.limit ?? 50;
     const page = wanted.slice(from, from + limit);
