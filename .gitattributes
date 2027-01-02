@@ -58,5 +58,7 @@
 /scripts/docs-check.* export-ignore
 /scripts/story-status.* export-ignore
 /scripts/release-* export-ignore
+/scripts/container-release.* export-ignore
+/scripts/container-image.* export-ignore
 /scripts/site-build export-ignore
 /scripts/site-build.* export-ignore
