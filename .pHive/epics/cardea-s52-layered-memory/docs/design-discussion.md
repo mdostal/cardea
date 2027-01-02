@@ -98,10 +98,10 @@ widened: []                        # each: operator session id, time, one layer 
 
 - **L0 is not a setting.** It is the fixed rules, the monitor and the guard. No grant can turn it off (D38).
 - **L1 is the role itself.** The role is picked before the first word, as today. No live transfer from one role to another exists today; if one is built, it is a new leg with its own grant. The message-only fallback keeps the same session and the same grant [A4].
-- **Layers name levels; they do not change a level's kind** [D1, D3]. The shipped map: L2 opens every sayable level that is not per contact (`public` first). L5 own opens the per-contact `role` level and account records. L5 inside opens `receptionist`, `private` and the judgement or private levels an install adds. **L4 opens no D58 level.** Its sources are the card, recall, the graph's `relates_to_operator` and a Rolodex read. An install that wants written relationship notes adds a per-contact judgement level, for example `relationship`, and puts it under L4.
-- **Use is the narrower of the layer and the level's kind** [D3]. A `judgement` level is never **say**, whatever the grant. A `private` level is read only on `operator_only`.
+- **Layers name levels; they do not change a level's kind** [DA1, DA3]. The shipped map: L2 opens every sayable level that is not per contact (`public` first). L5 own opens the per-contact `role` level and account records. L5 inside opens `receptionist`, `private` and the judgement or private levels an install adds. **L4 opens no D58 level.** Its sources are the card, recall, the graph's `relates_to_operator` and a Rolodex read. An install that wants written relationship notes adds a per-contact judgement level, for example `relationship`, and puts it under L4.
+- **Use is the narrower of the layer and the level's kind** [DA3]. A `judgement` level is never **say**, whatever the grant. A `private` level is read only on `operator_only`.
 - **Tools are separate from layers.** Opening the calendar opens busy times or titles, never a level. This is the asked "toggle without unlocking L5".
-- **Stored on the call row** as JSON in the receptionist's file, beside today's `assistant_from` [D4]. It holds ids and no values. It follows `contacts_days`, forget and export (section 11).
+- **Stored on the call row** as JSON in the receptionist's file, beside today's `assistant_from` [DA4]. It holds ids and no values. It follows `contacts_days`, forget and export (section 11).
 
 ### 5.2 How it is made
 
@@ -202,7 +202,7 @@ A tool toggle is a grant field, set by the same steps as layers. No tool field o
 
 ## 9. Mnemosyne, Rolodex, Sosia and GigRadar
 
-- **Mnemosyne** [A3, D2]. The memory contract (`C/memory/contract.ts`, frozen in `packages/conversation/test/memory/frozen/`) stays as it is. The grant is enforced in a receptionist wrapper over the read-only view: it asks only for the open levels, checks the level of every item that comes back and fails closed. Old level names stay readable through a fixed map (`company` → L2, `receptionist:<id>` → the receptionist's own memory), with no re-tag of stored data. New names must not collide with the D58 id `receptionist`. Reissuing a key's `read_levels` is a change of adapter settings, so it is D41. No inside L5 comes through Mnemosyne until it offers a key per call. If Mnemosyne should filter itself, that is an optional contract feature with a version note, as S8-02 did, and its own decision.
+- **Mnemosyne** [A3, DA2]. The memory contract (`C/memory/contract.ts`, frozen in `packages/conversation/test/memory/frozen/`) stays as it is. The grant is enforced in a receptionist wrapper over the read-only view: it asks only for the open levels, checks the level of every item that comes back and fails closed. Old level names stay readable through a fixed map (`company` → L2, `receptionist:<id>` → the receptionist's own memory), with no re-tag of stored data. New names must not collide with the D58 id `receptionist`. Reissuing a key's `read_levels` is a change of adapter settings, so it is D41. No inside L5 comes through Mnemosyne until it offers a key per call. If Mnemosyne should filter itself, that is an optional contract feature with a version note, as S8-02 did, and its own decision.
 - **Rolodex.** A read side for L4: relation, last touch, open follow-up, the summary line the operator wrote. No notes text, no deal terms. A new `contacts` read capability with scope `client:<install>` (D81). Without Rolodex, L4 is Cardea's own graph and card, so standalone loses nothing (D9).
 - **Sosia.** The PANT-3845 branch as a source of the thinker, moved from the front's turn. Its pieces are L5 inside unless Sosia marks them public, and a public mark can only narrow: it never opens say past the grant.
 - **GigRadar.** The PANT-4920 contact check as an L3 source: fail closed, untrusted, asked with the indicator only.
@@ -217,7 +217,7 @@ L0 is mostly built or on a branch. This epic names it, tests that no grant weake
 - **Inside calls.** On `operator_only` or an inside role, the line is "I'm going to hang up so we can both take a breather", then end. It is shipped rule text, not operator text.
 - **Goodbye loops.** `C/loop/goodbye.ts` (PANT-4295) waits 5 s after a goodbye, and PANT-4925 handles a bare goodbye. The monitor's loop check ends a third exchange of goodbyes.
 
-## 11. Personal data [V2, V3, D4]
+## 11. Personal data [V2, V3, DA4]
 
 - The grant, the widening log and the drop log hold contact ids, so they follow `contacts_days`, `forget` and export.
 - Every read connector offers `forget(person)` and `export(person)`, or is recorded as "operator-owned, erase there" and named on the erase receipt. Erasing in Cardea calls the ones that can.
