@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { INSTALL_SCRIPTS, lockfileProblems } from '../../scripts/lockfile-check.mjs';
-import { judge, patternOf, readAllowList } from '../../scripts/security-lint.mjs';
+import { judge, patternOf, readAllowList, SELF } from '../../scripts/security-lint.mjs';
 import { findingsOf, RULE_NAMES, RULES } from '../../scripts/security-rules.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -92,9 +92,10 @@ describe('the rule table', () => {
         ).toContain(rule);
   });
 
-  it('does not match its own source, nor the runner, nor this test', () => {
+  it('does not match the runner nor this test, and the runner leaves out only the rule table itself', () => {
+    // The rule table names in plain text what the gate rules look for, so the lint does not read it (SELF).
+    expect(SELF).toEqual(['scripts/security-rules.mjs']);
     for (const file of [
-      'scripts/security-rules.mjs',
       'scripts/security-lint.mjs',
       'scripts/lockfile-check.mjs',
       'test/scripts/security-lint.test.ts',

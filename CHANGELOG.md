@@ -2,6 +2,10 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## 0.1.3 (unreleased)
+
+- For people who build Cardea: `npm run security:archive` applies six gate rules, with no allow list, to exactly the files a download archive holds, and prints every line that matches. The rules are text patterns of the kind static security scanners use. Until the deployment layer has left the archive the check reports and does not judge.
+
 ## 0.1.2 (2027-01-01)
 
 - Cardea no longer stores or types a Google password. You sign the receptionist's Google profile in yourself, once: in its own Chrome window on a machine with a screen, or with **Sign in to Google Meet** in Settings on a server. `cardea meetings joiners sign_in` is gone from the terminal, the API and MCP; `cardea meetings joiners status` still says whether the profile is signed in. A password stored by an earlier version is no longer read and is deleted when you remove the browser joiner. If you bound one through your own secret store, unbind it (**not proven live**).
