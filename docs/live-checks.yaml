@@ -1384,3 +1384,18 @@ checks:
     evidence: null
     claims:
       - search a receptionist's connected Gmail or IMAP mailbox
+  - id: live-container-image
+    tickets: [PANT-5039]
+    where: README.md (Published image), compose.yaml, scripts/container-release.mjs, test/scripts/container-release.test.ts
+    title: The published container image starts on a clean Linux machine
+    criterion: >-
+      Once the owner has approved the registry name and pushed a release with `npm run container:release -- <tag>
+      --push --key <key>`, on a clean Linux machine with Docker and the release's compose.yaml, `docker compose up -d`
+      starts the published image for that machine's processor (amd64 and arm64 both), http://127.0.0.1:8752/ui/ opens
+      the operator page and signs in with the code from `cardea ui pair`, and `cardea version` inside prints the
+      release version, the same as the image tag and the signed cardea-image-<version>.txt.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - published container image

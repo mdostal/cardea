@@ -96,6 +96,7 @@
         "scripts/acceptance-restore-drill.mjs",
         "scripts/audit-check.mjs",
         "scripts/build.mjs",
+        "scripts/container-release.mjs",
         "scripts/live-checks.mjs",
         "scripts/live/meet-e2e.mjs",
         "scripts/release-sign.mjs",

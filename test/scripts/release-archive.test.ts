@@ -65,6 +65,8 @@ describe('a release archive (.gitattributes)', () => {
       'scripts/scan.mjs',
       'scripts/docs-check.mjs',
       'scripts/release-sign.mjs',
+      'scripts/container-release.mjs',
+      'scripts/container-image.mjs',
       'scripts/site-build.mjs',
       'scripts/live-acceptance',
       'scripts/new-operator',

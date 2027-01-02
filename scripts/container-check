@@ -9,6 +9,7 @@
 #   - from inside, /api/v1/status answers 401 without the token and 200 with it;
 #   - the service process runs as uid 10001 with no capabilities and no privilege gain, the root is
 #     read-only, no port is published, and /data belongs to 10001 with 0700 directories and 0600 files;
+#   - from inside, /ui/ serves the built operator page and `cardea version` equals package.json (PANT-5039);
 #   - `.env*`, `.git` and `.pHive` are absent from the image;
 #   - the operator token created by `init` appears in no layer, no history entry and not in the
 #     image config ("token absent from every layer").
@@ -191,6 +192,22 @@ const url = "http://127.0.0.1:" + (process.env.CARDEA_PORT || "8752") + "/api/v1
 ' "$header_inside")" || fail "the status probe did not run"
 [ "$codes" = "401 200" ] || fail "/api/v1/status answered '$codes' from inside, expected '401 200'"
 ok "/api/v1/status answers 401 without the token and 200 with it, from inside"
+
+# ---- the operator page and the version (PANT-5039) --------------------------------------------
+# The published image is opened at /ui/, so the page must be the built one, not the "not built" notice.
+page="$(inside node -e '
+const url = "http://127.0.0.1:" + (process.env.CARDEA_PORT || "8752") + "/ui/";
+fetch(url).then(async (r) => {
+  const body = await r.text();
+  console.log(r.status + " " + (body.includes("id=\"root\"") && !body.includes("is not built") ? "built" : "not-built"));
+}).catch(() => console.log("fetch-failed"));
+')" || fail "the operator page probe did not run"
+[ "$page" = "200 built" ] || fail "/ui/ answered '$page' from inside, expected '200 built'"
+ok "/ui/ serves the built operator page, from inside"
+expected_version="$(node -p 'require(process.argv[1]).version' "$repo/package.json")"
+said_version="$(inside cardea version)" || fail "cardea version failed inside the container"
+[ "$said_version" = "$expected_version" ] || fail "the image says version '$said_version', package.json says '$expected_version'"
+ok "the image says version $said_version, as package.json"
 
 # ---- user, capabilities, privileges, read-only root, no port ----------------------------------
 # PID 1 is the service (ENTRYPOINT cardea, exec form).

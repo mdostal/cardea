@@ -18,4 +18,10 @@
 !apps/receptionist/tsconfig.json
 !apps/receptionist/src/
 !apps/operator-ui/package.json
+!apps/operator-ui/tsconfig.json
+!apps/operator-ui/vite.config.ts
+!apps/operator-ui/index.html
+!apps/operator-ui/panel.html
+!apps/operator-ui/public/
+!apps/operator-ui/src/
 !release-files.sha256

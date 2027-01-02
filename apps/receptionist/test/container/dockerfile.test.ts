@@ -75,6 +75,12 @@ const CONTEXT = [
   'apps/receptionist/tsconfig.json',
   'apps/receptionist/src',
   'apps/operator-ui/package.json',
+  'apps/operator-ui/tsconfig.json',
+  'apps/operator-ui/vite.config.ts',
+  'apps/operator-ui/index.html',
+  'apps/operator-ui/panel.html',
+  'apps/operator-ui/public',
+  'apps/operator-ui/src',
   'release-files.sha256',
 ];
 const bare = (path: string) => path.replace(/^!/, '').replace(/\/+$/, '');
@@ -146,6 +152,18 @@ describe('Dockerfile lint (B3.12)', () => {
     expect(runtimeNpmCi).toHaveLength(1);
     expect(runtimeNpmCi[0]?.args).toMatch(/--omit=dev\b/);
     expect(runtimeNpmCi[0]?.args).toContain('--ignore-scripts');
+  });
+
+  it('builds the operator page and the runtime stage serves it from apps/operator-ui/dist (PANT-5039)', () => {
+    const build = byStage[0] ?? [];
+    expect(build.some(({ keyword, args }) => keyword === 'RUN' && /\bvite build\b/.test(args))).toBe(true);
+    // The token step reads .pHive, which is never in the build context.
+    expect(build.filter(({ args }) => /tokens\.mjs|npm run build --workspace @cardea\/operator-ui/.test(args))).toEqual(
+      [],
+    );
+    expect(of(runtime, 'COPY').map(({ args }) => args)).toContain(
+      '--from=build /app/apps/operator-ui/dist apps/operator-ui/dist',
+    );
   });
 
   it('runs as a numeric user that is not root', () => {
