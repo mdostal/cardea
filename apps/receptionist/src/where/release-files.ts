@@ -60,6 +60,40 @@ export interface ReleaseFileDeps {
   releasesUrl?: string;
 }
 
+/** The newest published release as a new server finds it: its version, and whether its signed archive is there. */
+export interface PublishedRelease {
+  version: string;
+  archive: boolean;
+}
+
+/**
+ * Which release a new server would download: where the "latest" page of the releases sends a browser, which
+ * is how the server installer finds it, and whether that release has its archive and signature. Undefined
+ * when no release is published. Throws a ReleaseFileError when the page cannot be reached.
+ */
+export async function publishedRelease(
+  deps: Pick<ReleaseFileDeps, 'fetchImpl' | 'releasesUrl'> = {},
+): Promise<PublishedRelease | undefined> {
+  const download = deps.releasesUrl ?? RELEASES_URL;
+  const latest = `${download.replace(/\/download$/, '')}/latest`;
+  const head = (url: string) =>
+    (deps.fetchImpl ?? fetch)(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  try {
+    const page = await head(latest);
+    const version = /\/tag\/v([0-9A-Za-z.+-]+)$/.exec(page.url)?.[1];
+    if (version === undefined) {
+      if (page.ok || page.status === 404) return undefined;
+      throw new ReleaseFileError(`${latest} answered ${page.status}, so the newest release could not be seen.`);
+    }
+    const name = `${download}/v${version}/cardea-${version}.tar.gz`;
+    const [archive, signature] = await Promise.all([head(name), head(`${name}.sig`)]);
+    return { version, archive: archive.ok && signature.ok };
+  } catch (error) {
+    if (error instanceof ReleaseFileError) throw error;
+    throw new ReleaseFileError(`${latest} could not be reached, so the newest release could not be seen.`);
+  }
+}
+
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 /** The bytes of a release file of this version, checked against the list. Throws a ReleaseFileError otherwise. */

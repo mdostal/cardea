@@ -5,7 +5,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RELEASE_FILES_LIST, ReleaseFileError, releaseFile, releaseFileSums } from '../../src/where/release-files.js';
+import {
+  publishedRelease,
+  RELEASE_FILES_LIST,
+  ReleaseFileError,
+  releaseFile,
+  releaseFileSums,
+} from '../../src/where/release-files.js';
 
 const INSTALL = '#!/usr/bin/env bash\n# install (test)\n';
 const SERVER = '#!/usr/bin/env bash\n# install-server (test)\n';
@@ -131,5 +137,56 @@ describe('a release file', () => {
     await expect(
       releaseFile('install-server', { root: program(null), version: '9.9.9', folders: [feed], fetchImpl: never }),
     ).rejects.toThrow(/has no release-files\.sha256.*is not used/);
+  });
+});
+
+describe('the newest published release, as a new server finds it (PANT-4975)', () => {
+  const BASE = 'https://releases.example/cardea/releases';
+  /** A stand-in for the releases page: `latest` is where the "latest" address ends up; `has` are the files there. */
+  function page(latest: string | number, has: readonly string[] = []) {
+    const asked: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      asked.push(`${init?.method} ${url}`);
+      if (url === `${BASE}/latest`) {
+        if (typeof latest === 'number') return { ok: false, status: latest, url } as Response;
+        return { ok: true, status: 200, url: `${BASE}${latest}` } as Response;
+      }
+      const ok = has.includes(url.slice(url.lastIndexOf('/') + 1));
+      return { ok, status: ok ? 200 : 404, url } as Response;
+    }) as typeof fetch;
+    return { asked, deps: { fetchImpl, releasesUrl: `${BASE}/download` } };
+  }
+
+  it('reads the version from where the latest page sends a browser, and asks only for headers', async () => {
+    const p = page('/tag/v0.1.0', ['cardea-0.1.0.tar.gz', 'cardea-0.1.0.tar.gz.sig']);
+    expect(await publishedRelease(p.deps)).toEqual({ version: '0.1.0', archive: true });
+    expect(p.asked).toEqual([
+      `HEAD ${BASE}/latest`,
+      `HEAD ${BASE}/download/v0.1.0/cardea-0.1.0.tar.gz`,
+      `HEAD ${BASE}/download/v0.1.0/cardea-0.1.0.tar.gz.sig`,
+    ]);
+  });
+  it('says when the newest release has no signed archive: the archive alone, or the signature alone, is not one', async () => {
+    expect(await publishedRelease(page('/tag/v0.1.3', ['install', 'install-server']).deps)).toEqual({
+      version: '0.1.3',
+      archive: false,
+    });
+    expect((await publishedRelease(page('/tag/v0.1.3', ['cardea-0.1.3.tar.gz']).deps))?.archive).toBe(false);
+    expect((await publishedRelease(page('/tag/v0.1.3', ['cardea-0.1.3.tar.gz.sig']).deps))?.archive).toBe(false);
+  });
+  it('finds no release where none is published, and says so when the page cannot be read', async () => {
+    // With no release the "latest" address ends at the list of releases, or is not found.
+    expect(await publishedRelease(page('').deps)).toBeUndefined();
+    expect(await publishedRelease(page(404).deps)).toBeUndefined();
+    await expect(publishedRelease(page(503).deps)).rejects.toThrow(
+      new ReleaseFileError(`${BASE}/latest answered 503, so the newest release could not be seen.`),
+    );
+    const down = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    await expect(publishedRelease({ fetchImpl: down, releasesUrl: `${BASE}/download` })).rejects.toThrow(
+      `${BASE}/latest could not be reached, so the newest release could not be seen.`,
+    );
   });
 });

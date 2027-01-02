@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { INSTALL_SCRIPTS, lockfileProblems } from '../../scripts/lockfile-check.mjs';
-import { judge, patternOf, readAllowList, SELF } from '../../scripts/security-lint.mjs';
+import { gateEntriesInArchive, judge, patternOf, readAllowList, SELF } from '../../scripts/security-lint.mjs';
 import { findingsOf, RULE_NAMES, RULES } from '../../scripts/security-rules.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -144,16 +144,23 @@ describe('scripts/security-lint.mjs', () => {
   });
 
   it('passes when the file is listed for that rule, by name or by pattern', () => {
+    // A download handed to a shell is also what the gate rule of that name finds: the gate rules run here too.
     const files = {
       'src/a.ts': `${line('privilege')}\n`,
       'docs/guide/setup.md': `${line('pipe-to-shell')}\n`,
     };
-    const ok = run(scratch(files), list(entry('src/a.ts', ['privilege']), entry('docs/**', ['pipe-to-shell'])));
+    const ok = run(
+      scratch(files),
+      list(entry('src/a.ts', ['privilege']), entry('docs/**', ['pipe-to-shell', 'gate-download-run'])),
+    );
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
     expect(ok.stdout).toContain('security-lint: ok');
     // Listed for another rule only: still refused.
-    const other = run(scratch(files), list(entry('src/a.ts', ['tls-off']), entry('docs/**', ['pipe-to-shell'])));
+    const other = run(
+      scratch(files),
+      list(entry('src/a.ts', ['tls-off']), entry('docs/**', ['pipe-to-shell', 'gate-download-run'])),
+    );
     expect(other.status).toBe(1);
     expect(other.stdout).toContain('src/a.ts:1 privilege');
   });
@@ -220,6 +227,22 @@ describe('the allow list helpers', () => {
     expect(patternOf('docs/*.md').test('docs/b.md')).toBe(true);
     expect(patternOf('apps/*/src/**/x.ts').test('apps/one/src/a/b/x.ts')).toBe(true);
     expect(patternOf('scripts/install').test('scripts/install-server')).toBe(false);
+  });
+
+  it('refuses an entry that lists a gate rule for a file the download archive holds (PANT-4975)', () => {
+    const gate = 'gate-drop-service';
+    const { entries, problems } = readAllowList(
+      JSON.stringify(
+        list(entry('test/**', [gate]), entry('apps/*/src/**', ['privilege', gate]), entry('docs/**', ['privilege'])),
+      ),
+      TODAY,
+    );
+    expect(problems).toEqual([]);
+    const archived = ['README.md', 'apps/one/src/a.ts', 'docs/guide.md'];
+    // Tests are not in the archive, so a gate rule may be listed there; a rule of the other kind may be listed anywhere.
+    expect(gateEntriesInArchive(entries, archived)).toEqual([
+      `allow entry 2 (apps/*/src/**): lists ${gate} but matches apps/one/src/a.ts, which is in the download archive; a gate rule can be allowed only for files the archive leaves out`,
+    ]);
   });
 
   it('takes the first listed entry for a hit, and calls an entry stale only when nothing needs it', () => {

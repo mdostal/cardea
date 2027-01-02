@@ -727,6 +727,37 @@ export function checkLiveChecks(root = defaultRoot) {
   return [...validateLedger(ledger), ...checkReleaseNotes(root, ledger)];
 }
 
+/**
+ * From 0.1.3 the installers are files of a release, and the documents give their address with the version in
+ * it. Every such address must name the version of this checkout, so a release cannot send people to the
+ * installer of another one. The changelog and the notes of other releases tell history and are not read.
+ */
+export function checkInstallAddresses(root = defaultRoot) {
+  let version;
+  try {
+    ({ version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')));
+  } catch {
+    // A copy of the documents alone has no version to hold them to.
+    return [];
+  }
+  const files = globSync(['*.{md,txt}', 'docs/*.md', `docs/release-notes/${version}.md`, 'scripts/site-build.mjs'], {
+    cwd: root,
+    exclude: ['CHANGELOG.md'],
+  });
+  const address = /mdostal\/cardea\/releases\/download\/v(\d+\.\d+\.\d+[^/]*)\/install(?:-server)?(?![\w.-])/g;
+  const problems = [];
+  for (const file of files.sort()) {
+    readFileSync(join(root, file), 'utf8')
+      .split('\n')
+      .forEach((line, index) => {
+        for (const [, named] of line.matchAll(address))
+          if (named !== version)
+            problems.push(`${file}:${index + 1} gives the installer of ${named}, but this checkout is ${version}`);
+      });
+  }
+  return problems;
+}
+
 // Scratch storage is fine for output. Executables must come from the checkout.
 function scratchCommands(root) {
   const problems = [];
@@ -763,6 +794,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...checkSitePageClaims(root),
     ...checkInternalWords(root),
     ...checkLinks(root),
+    ...checkInstallAddresses(root),
     ...checkStories(root, undefined, waiting).map((problem) => `story-status: ${problem}`),
   ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
