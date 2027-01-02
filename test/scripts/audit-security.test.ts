@@ -50,6 +50,7 @@ function audit(options: { stubs?: Partial<Record<Tool, number>>; require?: strin
     },
   });
   const lines = result.stdout.split('\n');
+  // A step that fails for a reason of the host (git refusing the folder, tar) says why in the assertion message.
   const summary = lines.slice(lines.indexOf('== audit-security: summary ==') + 1).filter(Boolean);
   const args = (tool: Tool) =>
     readFileSync(join(dir, `${tool}.args`), 'utf8')
@@ -95,7 +96,7 @@ describe('scripts/audit-security, the outside tools', () => {
 
   it('runs each installed tool over the tracked files of its kind', () => {
     const run = audit({ stubs: { shellcheck: 0, hadolint: 0, gitleaks: 0, semgrep: 0 }, require: 'all' });
-    expect(run.summary).toEqual([
+    expect(run.summary, run.stderr).toEqual([
       'lockfile PASS',
       'shell-scripts PASS',
       'container-files PASS',
@@ -132,7 +133,7 @@ describe('scripts/audit-security, the outside tools', () => {
   it('fails when a tool finds something, and still runs the others', () => {
     const run = audit({ stubs: { shellcheck: 0, hadolint: 1, gitleaks: 0, semgrep: 0 } });
     expect(run.status).toBe(1);
-    expect(run.summary.slice(0, 5)).toEqual([
+    expect(run.summary.slice(0, 5), run.stderr).toEqual([
       'lockfile PASS',
       'shell-scripts PASS',
       'container-files FAIL',
