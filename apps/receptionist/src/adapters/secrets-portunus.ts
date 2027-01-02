@@ -296,7 +296,9 @@ export function createPortunusSecretBackend(opts: PortunusSecretBackendOptions):
           return kept.value;
         }
         if (config.fallback === 'local') {
-          warn(`secrets.portunus: Portunus did not answer (${error.reason}); reading ${name} from the local secrets file`);
+          warn(
+            `secrets.portunus: Portunus did not answer (${error.reason}); reading ${name} from the local secrets file`,
+          );
           return createLocalSecretBackend({ home: opts.home, env: {}, ...fileRead }).read(key);
         }
         throw down(error, name, 'read');
