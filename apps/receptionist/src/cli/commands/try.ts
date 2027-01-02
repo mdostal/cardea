@@ -1,10 +1,10 @@
-// `cardea try <slug>` (PANT-3007): a short conversation with a receptionist in the terminal to get the feel of how
+// `cardea try <slug>`: a short conversation with a receptionist in the terminal to get the feel of how
 // it sounds, with no memory and nothing stored; `--voice` runs it on the local voice page. An interactive session,
 // not an operation: it is listed in operations/exclusions.ts (see operations/interactive/try-it.ts).
 //
 // `cardea try-session …`: thin wrappers over the try operations the API and MCP reach. The sessions live in the
 // operator service, so in a one-shot CLI process they fail naming the fix; they are here so every operation has
-// its CLI form. `cardea try-session scenario` plays a scripted caller (PANT-3530).
+// its CLI form. `cardea try-session scenario` plays a scripted caller.
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runTryCommand } from '../../operations/interactive/try-it.js';
@@ -51,7 +51,7 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(session, tryEndOperation, { name: 'end', arguments: [sessionArg] });
-  // PANT-3530: try a rule with a scripted caller, in one call.
+  // Try a rule with a scripted caller, in one call.
   registerOperationCommand(session, rulesTryOperation, {
     name: 'scenario',
     arguments: [

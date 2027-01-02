@@ -1,4 +1,4 @@
-// What the server installer wrote down about this server (PANT-2886): that a web server with automatic
+// What the server installer wrote down about this server: that a web server with automatic
 // certificates stands in front of the public listener, and the addresses the outside world reaches the server at.
 // The file belongs to root and holds no secret. Without it this machine is not such a server.
 import { readFileSync } from 'node:fs';

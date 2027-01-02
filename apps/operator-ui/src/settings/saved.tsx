@@ -1,4 +1,4 @@
-// What came of a protected change from the browser: it waits for a yes right here (D110), it was refused, or it is
+// What came of a protected change from the browser: it waits for a yes right here, it was refused, or it is
 // saved. Shared by the settings pages whose changes a signed-in person approves in place.
 import { useState } from 'react';
 import { type CallResult, OperationError, type PendingApproval } from '../api/client';

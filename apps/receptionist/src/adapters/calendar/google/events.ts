@@ -1,4 +1,4 @@
-// From the provider's events to the contract's (J3.62, J3.63). Pure: JSON in, calendar events out.
+// From the provider's events to the contract's. Pure: JSON in, calendar events out.
 //
 // An event is known by its `iCalUID` and the time it was first meant for, as in a feed of the same
 // calendar, so changing the adapter keeps the meetings. Conference details become the contract's
@@ -21,7 +21,7 @@ const EntryPointSchema = z.object({
 });
 type EntryPoint = z.infer<typeof EntryPointSchema>;
 
-/** The private properties Cardea writes on its own copy of an event it books (PANT-3220). */
+/** The private properties Cardea writes on its own copy of an event it books. */
 export const CARDEA_BOOKING_PROPERTY = 'cardea_booking';
 export const CARDEA_RECEPTIONIST_PROPERTY = 'cardea_receptionist';
 
@@ -121,7 +121,7 @@ const PRIVACY: Readonly<Record<string, boolean>> = {
 export type AnswerOf = 'calendar' | { account: string | undefined };
 
 /**
- * What the operator said to the event, or undefined when the provider does not say (PANT-4248).
+ * What the operator said to the event, or undefined when the provider does not say.
  *
  * On a calendar that is no person's own, the provider names the calendar itself as the organiser, whoever of its
  * writers made the event. There only an event the account made, or accepted, counts. An event the provider made by

@@ -1,4 +1,4 @@
-// The approvals capability (PANT-3807, cardea#726): before Cardea sends something in the owner's name,
+// The approvals capability (cardea#726): before Cardea sends something in the owner's name,
 // the owner sees the exact text in an approval service and says yes or no there, never in the conversation
 // with the outside person. `send_approvals.human_review` is the first adapter (github.com/mdostal/human-review).
 // The shape follows that service's API: one request per exact text, used once, then the result reported.
@@ -15,7 +15,7 @@ export interface ApprovalThreadMessage {
   readonly mine: boolean;
 }
 
-/** What the thread alone does not show (s46-approve): the approval counts on top of exactly this. */
+/** What the thread alone does not show: the approval counts on top of exactly this. */
 export interface ApprovalElsewhere {
   /** Messages of the owner's side without an answer yet, on any channel; words only where the asking side may see them. */
   readonly unanswered: readonly {
@@ -98,7 +98,7 @@ export interface ApprovalsClient {
 }
 
 /**
- * A send that was refused before anything left (PANT-3807): the result reported is `failed`. Any other
+ * A send that was refused before anything left: the result reported is `failed`. Any other
  * error from a send may have come after the message left, and is reported as `unknown`, never retried.
  */
 export class NotSentError extends Error {

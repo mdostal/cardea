@@ -1,11 +1,11 @@
-// "Talk it through" on the start page (PANT-3461): a new install holds its own setup interview. The interview needs
+// "Talk it through" on the start page: a new install holds its own setup interview. The interview needs
 // a receptionist to hold it, so this makes one, the setup helper, without asking anything: the install's own model,
 // answering off, recording off, no number and no calendar. It is not one of the receptionists somebody asked for.
 //
 //   setup.talk.start   the helper (made once) and the name of the interview to hold with it
 //
 // The talk itself is `talk.start` with `interview`, or the Talk page's voice; what it drafted is `intake.review` and
-// `intake.apply`, which a person approves (D41, D110). Nothing the person says reaches this file.
+// `intake.apply`, which a person approves. Nothing the person says reaches this file.
 import { z } from 'zod';
 import { readAssistants } from '../../assistants/store.js';
 import { extendUiSession } from '../../home/token.js';

@@ -1,5 +1,5 @@
 // PANT-3021: a choice that is planned and not built yet is listed after the built ones, greyed, with
-// aria-disabled, never selectable, and shows the ticket that builds it. Its words are text.
+// aria-disabled, never selectable, and shows that it is not built. Its words are text.
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
@@ -20,13 +20,13 @@ const CARRIER: WizardFieldView = {
       value: 'numbers.signalwire',
       label: 'SignalWire <b>next</b>',
       about: 'A phone company account that holds your number.',
-      planned: { ticket: 'PANT-3023' },
+      planned: true,
     },
-    { value: 'numbers.telnyx', label: 'Telnyx', planned: { ticket: 'PANT-3024' } },
+    { value: 'numbers.telnyx', label: 'Telnyx', planned: true },
   ],
 };
 
-it('PANT-3021 shows planned choices after the built ones, greyed and not selectable, with their ticket', async () => {
+it('PANT-3021 shows planned choices after the built ones, greyed and not selectable', async () => {
   const user = userEvent.setup();
   const picked: (string | boolean)[] = [];
   const { container } = render(<Field field={CARRIER} value="plivo" onChange={(value) => picked.push(value)} />);
@@ -48,9 +48,8 @@ it('PANT-3021 shows planned choices after the built ones, greyed and not selecta
   }
   for (const radio of radios.slice(0, 2)) expect(radio.getAttribute('aria-disabled')).toBeNull();
 
-  // The ticket and the word "planned" are shown; the label is text, never markup.
-  expect(screen.getByText('PANT-3023')).toBeTruthy();
-  expect(screen.getByText('PANT-3024')).toBeTruthy();
+  // The word "planned" is shown, and no ticket number; the label is text, never markup.
+  expect(group.textContent).not.toMatch(/PANT-/);
   expect(group.textContent).toContain('Planned, not built yet');
   expect(container.querySelector('label b')).toBeNull();
 

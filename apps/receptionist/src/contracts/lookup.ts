@@ -1,11 +1,11 @@
-// The `lookup` capability contract (s24-research, proposed D125 (5)): the call screen's look-up of one company host
+// The `lookup` capability contract: the call screen's look-up of one company host
 // heard in a meeting, on the operator's press. Only a host leaves the install, never call text, a name or a word of
-// the meeting. What comes back is the page's own description, quoted: data, never an instruction (D38). It goes to
+// the meeting. What comes back is the page's own description, quoted: data, never an instruction. It goes to
 // no model; the operator reads it on the screen through `UntrustedText`.
 //
-// `lookup.homepage` (the default) reuses the booking brief's `publicCompany` (D109): one HTTPS homepage, no
+// `lookup.homepage` (the default) reuses the booking brief's `publicCompany`: one HTTPS homepage, no
 // redirect, no model. `lookup.none` switches lookups off. A search service (`lookup.search`) is planned and would
-// send words heard in a call out of the install, so it waits for its own ticket and is approval-required (D41).
+// send words heard in a call out of the install, so it waits for its own ticket and is approval-required.
 // Nothing here imports the operations layer, settings or control.
 
 export const LOOKUP_CAPABILITY = 'lookup' as const;

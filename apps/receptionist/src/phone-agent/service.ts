@@ -1,4 +1,4 @@
-// The public side of a hosted voice agent (s28-phone-agent): the two routes a phone agent adapter serves, and
+// The public side of a hosted voice agent: the two routes a phone agent adapter serves, and
 // the state one call needs between its questions and its end. It is made once per running service, so a settings
 // change that makes a new adapter instance keeps the calls in progress.
 //
@@ -54,7 +54,7 @@ export interface PhoneAgentReceptionist {
   published(): Promise<PublishedRecord | undefined>;
   /** Whether a call with this id is stored already. */
   hasCall(callId: string): Promise<boolean>;
-  /** The id of the line with this number (PANT-3747); never rejects. */
+  /** The id of the line with this number; never rejects. */
   lineId?(number: string): Promise<string | undefined>;
   /** Says on the live stream that the call was kept, after it is stored; never throws. */
   announce?(call: AnnouncedCall): void;

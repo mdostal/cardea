@@ -1,5 +1,5 @@
 // Which stored meetings the receptionist only takes notes in, because the operator switched "Take notes in my
-// meetings" on (PANT-4248). The mark is what makes a join a notes join, whatever the receptionist's own stance is.
+// meetings" on. The mark is what makes a join a notes join, whatever the receptionist's own stance is.
 import type { Store } from '../store/sqlite.js';
 import type { MeetingReason, MeetingStoreState } from './store.js';
 

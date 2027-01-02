@@ -1,4 +1,4 @@
-// The fixed lines of a Live call in the receptionist's TTS voice (PANT-2921, grill L5): the opening
+// The fixed lines of a Live call in the receptionist's TTS voice (grill L5): the opening
 // line, refusals, function lines and an operator's lines are said word for word by the TTS adapter in
 // the voice of the same name as the Live voice, then played on the phone as 8 kHz mu-law.
 import type { TtsAdapter } from '@cardea/conversation';

@@ -1,4 +1,4 @@
-// The SIP trunk companies the setup knows by name (PANT-3025), Commio first. A preset only says where in
+// The SIP trunk companies the setup knows by name, Commio first. A preset only says where in
 // the company's portal the operator finds the trunk host and the credentials, and how a forward leaves
 // the call. The host itself is always what the operator typed: no carrier address is assumed here.
 // Number purchase stays with the company's portal until a numbers adapter for it is built.

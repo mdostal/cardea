@@ -1,4 +1,4 @@
--- PANT-4340: a mail draft that is stopped stays in Cardea, not in the mailbox, where it could be sent past the check.
+-- A mail draft that is stopped stays in Cardea, not in the mailbox, where it could be sent past the check.
 -- `kept_mail` is what is needed to write or send it later (JSON: `to`, `subject`, `parent`, the message it answers, and
 -- for a mail Cardea starts the counts of its thread); null for every reply that lies in a mailbox or needs none. It goes
 -- once the reply is sent or dropped.

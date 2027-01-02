@@ -1,4 +1,4 @@
-// Today's meetings of one receptionist (PANT-3419), for Home and Calendar: the time, where it is, what state it is
+// Today's meetings of one receptionist, for Home and Calendar: the time, where it is, what state it is
 // in and its title. The title and organiser come from the invitation, so they are outside text: they reach the
 // screen only through `UntrustedText`, as text.
 import { Link } from 'wouter';

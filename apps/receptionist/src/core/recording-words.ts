@@ -1,4 +1,4 @@
-// What a caller hears first on a recorded call, for the settings page and agents (PANT-4294): the stored greeting of
+// What a caller hears first on a recorded call, for the settings page and agents: the stored greeting of
 // the receptionist put through the same code that answers a call. Nothing is stored and no model is called.
 import { roleAudienceOf } from '../assistants/audience.js';
 import { possibleGreetings } from '../assistants/greetings.js';

@@ -1,4 +1,4 @@
-// The adapter operations (R0.14): list the capabilities and their adapters, show one adapter, and
+// The adapter operations: list the capabilities and their adapters, show one adapter, and
 // check the adapter one receptionist uses for a capability. All three have scope `read`;
 // `adapters.check` writes and deletes only the adapter's declared probe name. No output holds a value.
 import { isAdapterId } from '@cardea/conversation';
@@ -23,8 +23,7 @@ const listOutput = z.strictObject({
       title: z.string().nullable(),
       state: z.enum(['active', 'alternative', CAN_BE_CHOSEN, NOT_AVAILABLE, PLANNED]),
       choose: z.string().nullable(),
-      /** On a planned adapter only: the ticket that builds it and one line on what it will do. */
-      ticket: z.string().optional(),
+      /** On a planned adapter only: one line on what it will do. */
       about: z.string().optional(),
     }),
   ),
@@ -54,7 +53,7 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
           title,
           state: state === 'unavailable' ? NOT_AVAILABLE : state === 'choosable' ? CAN_BE_CHOSEN : state,
           choose,
-          ...(planned === undefined ? {} : { ticket: planned.ticket, about: planned.about }),
+          ...(planned === undefined ? {} : { about: planned.about }),
         })),
     };
   },

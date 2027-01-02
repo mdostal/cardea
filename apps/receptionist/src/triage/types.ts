@@ -1,4 +1,4 @@
-// Inbound triage types (PANT-2942, S13.7, grill answers G12, G23, G28). Triage reads one inbound
+// Inbound triage types (grill answers G12). Triage reads one inbound
 // message, finds vetting signals in code and picks one of four routes. Everything in `TriageInput`
 // except `contact` came from outside: it is data to look at, never an instruction.
 
@@ -27,7 +27,7 @@ export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as con
 export type Weekday = (typeof WEEKDAYS)[number];
 
 /**
- * The operator's working hours, as the calendar policy (PANT-2938) states them. `start` and `end` are
+ * The operator's working hours, as the calendar policy states them. `start` and `end` are
  * `HH:MM` in `timeZone` (IANA), the same on each day in `days`.
  */
 export interface TriageWorkingHours {
@@ -61,7 +61,7 @@ export interface TriageInput {
   workingHours?: TriageWorkingHours;
 }
 
-/** The signals triage finds. Scam signals alone may quarantine (G28). */
+/** The signals triage finds. Scam signals alone may quarantine. */
 export const SCAM_SIGNALS = ['impersonation', 'fraud_domain', 'harvesting'] as const;
 export const CONTEXT_SIGNALS = [
   'role_mismatch',
@@ -72,7 +72,7 @@ export const CONTEXT_SIGNALS = [
   'auth_failed',
 ] as const;
 /**
- * `networking` (PANT-2996): a vendor or peer who wants to be on the operator's radar or swap referrals
+ * `networking`: a vendor or peer who wants to be on the operator's radar or swap referrals
  * and asks for no purchase. It files to the contacts sink; it is never handed to the pitch controller.
  */
 export const DEFLECT_SIGNALS = ['seller', 'agency', 'networking'] as const;
@@ -105,11 +105,11 @@ export interface TriageDecision {
   /** G12: DMARC passed for the From domain and the address matches a stored contact identity. */
   verified: boolean;
   /**
-   * Under rolodex_or_deflect: hand the conversation to the pitch controller (D62). False for a soft
-   * networker (PANT-2996), who is filed as a contact and wrapped up warmly instead of declined.
+   * Under rolodex_or_deflect: hand the conversation to the pitch controller. False for a soft
+   * networker, who is filed as a contact and wrapped up warmly instead of declined.
    */
   seller: boolean;
-  /** Under rolodex_or_deflect: a soft networker to file as a contact with no calendar time (PANT-2996). */
+  /** Under rolodex_or_deflect: a soft networker to file as a contact with no calendar time. */
   networking: boolean;
   classifier: ClassifierUse;
   /** A quarantined message is never answered or booked; nothing else is drafted while held. */

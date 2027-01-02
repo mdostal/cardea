@@ -1,4 +1,4 @@
-// "Find a page" (PANT-3612): Ctrl K (or Command K) opens a box that goes to any screen, any part of Settings, or
+// "Find a page": Ctrl K (or Command K) opens a box that goes to any screen, any part of Settings, or
 // another receptionist, by typing a few letters. It only opens pages: nothing is approved or changed from here.
 import { type KeyboardEvent as KeyPress, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

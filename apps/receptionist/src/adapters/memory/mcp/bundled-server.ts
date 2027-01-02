@@ -1,4 +1,4 @@
-// Bundled file-backed MCP memory server (D45, M5-07).
+// Bundled file-backed MCP memory server.
 // Speaks MCP JSON-RPC 2.0 over newline-delimited stdio with the eight reference knowledge-graph
 // tools: create_entities, create_relations, add_observations, delete_entities, delete_relations,
 // read_graph, search_nodes, open_nodes, and the three for earlier conversations (conversations.ts).

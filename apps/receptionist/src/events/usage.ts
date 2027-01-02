@@ -1,4 +1,4 @@
-// Usage facts per conversation (PANT-2889, D8): how long the conversation was connected on its carrier
+// Usage facts per conversation: how long the conversation was connected on its carrier
 // or meeting service, how long speech-to-text listened, how many characters text-to-speech spoke and how
 // many tokens the model took in and gave out, each under the adapter that did the work. Facts only:
 // Cardea never prices them and has no plans; the operator or a wrapper product prices them from

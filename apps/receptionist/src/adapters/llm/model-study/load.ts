@@ -1,4 +1,4 @@
-// Reading one run of the model study from disk (PANT-2911): `<run>/llm.json`, the file the study writes into
+// Reading one run of the model study from disk: `<run>/llm.json`, the file the study writes into
 // `docs/research/model-study/<date>/` and `latest/`. The file may hold more than the product reads (the study keeps its
 // judges' agreement there too); only these fields are kept. Anything missing or malformed reads as no study, and the
 // wizard falls back to its own short lists.

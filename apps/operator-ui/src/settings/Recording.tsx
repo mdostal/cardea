@@ -1,6 +1,6 @@
-// Whether phone calls are recorded, in plain words (PANT-3736): what callers hear first, what it can cost, where the
-// sound is kept and for how long. `recording.audio_default` is protected (D41): from the browser it answers with a
-// pending approval that a signed-in person decides right here (D110). How long the sound is kept is an ordinary
+// Whether phone calls are recorded, in plain words: what callers hear first, what it can cost, where the
+// sound is kept and for how long. `recording.audio_default` is protected: from the browser it answers with a
+// pending approval that a signed-in person decides right here. How long the sound is kept is an ordinary
 // setting, and asks before anything would be deleted sooner.
 import { useId, useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';

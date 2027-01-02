@@ -1,4 +1,4 @@
-// Greeting ideas in an assistant's own manner (PANT-3657). The model drafts; code keeps only the lines that may be
+// Greeting ideas in an assistant's own manner. The model drafts; code keeps only the lines that may be
 // said (`greetingProblem`) and that are not in the list yet. Nothing is stored here: a person adds the ones they like
 // and saves the list.
 //

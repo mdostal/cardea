@@ -1,4 +1,4 @@
-// Wall-clock arithmetic for the daily brief (PANT-3340): which local day an instant falls on in a time zone,
+// Wall-clock arithmetic for the daily brief: which local day an instant falls on in a time zone,
 // and the instant a local wall-clock time happens on a local day. Daylight-saving changes are handled here
 // once: a time the clock skips (spring forward) happens at the moment the clock jumps past it, and a time
 // the clock shows twice (fall back) happens at its first showing. Either way a day has exactly one due

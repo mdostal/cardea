@@ -1,4 +1,4 @@
-// How what is remembered about a caller is named in the model's context (m6-what-may-be-said). The fixed
+// How what is remembered about a caller is named in the model's context. The fixed
 // rules (rules-text.ts) speak of these two kinds of item by their first words, so every place that puts one
 // there uses these. An item is data of origin `memory`, never rules, and belongs to one caller the carrier
 // vouched for: the memory adapter hands out nothing for anybody else.

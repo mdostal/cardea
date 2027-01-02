@@ -1,5 +1,5 @@
 // `cardea handover ...` and `cardea levels ...`: thin wrappers over the screening handover
-// and contact knowledge level operations (D27, D54, D55, D58, D68).
+// and contact knowledge level operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {

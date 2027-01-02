@@ -1,4 +1,4 @@
-// Where networking mode is kept (PANT-2766): the one module that reads and writes `meeting_networking`
+// Where networking mode is kept: the one module that reads and writes `meeting_networking`
 // and `meeting_intro`. Holds meeting ids, room numbers and outcomes only.
 import type { Store } from '../../store/sqlite.js';
 import type { IntroOutcome } from './intro.js';

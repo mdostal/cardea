@@ -1,4 +1,4 @@
-// What an install keeps of the shared page for several companies (PANT-4908, D250, D251): the SHA-256 digest of the
+// What an install keeps of the shared page for several companies: the SHA-256 digest of the
 // key that may open browser sessions here, and the devices a person removed on this company's own Devices page. One
 // private file of the home. Without a digest the install is not joined, and every session made with it counts no more.
 import { createHash, timingSafeEqual } from 'node:crypto';

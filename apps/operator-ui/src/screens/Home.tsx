@@ -1,9 +1,9 @@
-// Home (PANT-3419), the first screen after sign-in: what waits for you, with the action in place (booking requests,
+// Home, the first screen after sign-in: what waits for you, with the action in place (booking requests,
 // approvals, held replies, new messages), what is left to set up, today's meetings, and the last conversations with
-// who called and what about (PANT-3425), under one line that says how things stand. One main thing to do
-// (PANT-3645): while "Get it ready" shows, its next step is it, and the title adds no "Switch answering on", which
+// who called and what about, under one line that says how things stand. One main thing to do:
+// while "Get it ready" shows, its next step is it, and the title adds no "Switch answering on", which
 // stays the list's last step. With nothing waiting, "Waiting for you" is one line, and "Get it ready" comes right after
-// it in place of "No phone number yet" (PANT-3648), so its first open step is on the first screen. What it does for you (PANT-3534) and adding the app come last, closed.
+// it in place of "No phone number yet", so its first open step is on the first screen. What it does for you and adding the app come last, closed.
 // Summaries, titles and caller fields are outside text: they reach the screen only through `UntrustedText`, as text.
 
 import { useEffect, useRef, useState } from 'react';
@@ -61,12 +61,12 @@ function Waiting({ slug }: { slug: string }) {
   const replies = useHeldReplies(slug);
   const { count: unread } = useUnread();
   const nothing = waiting.loaded && waiting.count === 0 && rows.length === 0 && !replies && !unread;
-  // "Nothing waits for you" arrives softly only after the last thing was decided here (PANT-3618), never on opening
+  // "Nothing waits for you" arrives softly only after the last thing was decided here, never on opening
   // Home, which somebody does many times a day.
   const hadSome = useRef(false);
   if (rows.length > 0 || waiting.count > 0) hadSome.current = true;
   if (nothing)
-    // With nothing waiting it is one line, no picture (PANT-3648), so what is left to set up stays on the first screen.
+    // With nothing waiting it is one line, no picture, so what is left to set up stays on the first screen.
     // HeldBookings stays: it says what became of the last booking request decided here.
     return (
       <section className="card home-nothing" aria-label="Waiting for you">
@@ -195,7 +195,7 @@ function FirstCall({ slug, id, name }: { slug: string; id: string; name: string 
 }
 
 /**
- * The page's title says how things stand, in the receptionist's own name (PANT-3612), with the one thing to do. While
+ * The page's title says how things stand, in the receptionist's own name, with the one thing to do. While
  * "Get it ready" shows (or is still read), the list holds the switch as its last step, so the title has no button.
  */
 function Headline({
@@ -333,7 +333,7 @@ function HomeOf({ slug }: { slug: string }) {
         <div>
           <Waiting slug={slug} />
           {/* While "Get it ready" shows (or is still read), it comes right after what waits, and its "Give it a phone
-              line" step stands for "No phone number yet" (PANT-3648). Once the list is hidden or done, the card is back. */}
+              line" step stands for "No phone number yet". Once the list is hidden or done, the card is back. */}
           <NextStepsList slug={slug} state={steps} />
           {steps === null ? <PhoneCard /> : null}
           <SetupFollowUp slug={slug} />

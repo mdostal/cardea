@@ -1,5 +1,5 @@
-// "The number I called from is the best one" (PANT-4152): the caller chose their own number for the call back. The
-// model is never told a caller's number (D157), so code keeps it with the message and says it back digit by digit,
+// "The number I called from is the best one": the caller chose their own number for the call back. The
+// model is never told a caller's number, so code keeps it with the message and says it back digit by digit,
 // and only to a caller who chose it for the call back. From then on it is as if they had said it aloud themselves.
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
@@ -9,7 +9,7 @@ const POINTS = [
   /\bthe (?:number|one)\b[^.?!]{0,12}\byou(?:'ve| have)? (?:already )?(?:see|got|have)\b/i,
   /\bcaller id\b/i,
 ];
-/** "Which number am I calling from?" asks for it and chooses nothing: whoever only asks is not told (D157). */
+/** "Which number am I calling from?" asks for it and chooses nothing: whoever only asks is not told. */
 const QUESTION = /[^.?!]*\b(?:what|which|whose)\b[^.?!]*\?/gi;
 /** The caller means the number their call came from. */
 export const pointsAtOwnNumber = (said: string): boolean => {

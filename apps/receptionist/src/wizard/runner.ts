@@ -1,4 +1,4 @@
-// The wizard runner (R0.16, B6.2): walks the plan and hands the finished answers to `apply`. It has
+// The wizard runner: walks the plan and hands the finished answers to `apply`. It has
 // two front ends over one plan and one set of rules. The interactive one asks through a prompter (the
 // terminal one is cli/prompt.ts); the scripted one, behind `--yes` and `--answers <file>`, asks nothing
 // and fails naming the field that has no usable answer. `apply` and `verify` are passed in, so the
@@ -48,16 +48,16 @@ export interface WizardApplyInput {
   secrets: ReadonlyMap<string, Secret>;
   /** Values the receptionist already has stored that an answer asks to copy, by the key they were asked under. */
   held?: ReadonlyMap<string, Secret>;
-  /** The run's Mnemosyne probe, so apply plans with the choices the run offered (PANT-2794). */
+  /** The run's Mnemosyne probe, so apply plans with the choices the run offered. */
   mnemosyneSpaces?: boolean;
-  /** The run was scripted, so apply plans what the run planned (PANT-3220). */
+  /** The run was scripted, so apply plans what the run planned. */
   scripted?: boolean;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
 export type WizardApplyOutcome = { ok: true; lines?: readonly string[] } | { ok: false; reason: string };
 
-/** Creates what the answers describe. f6-apply-rollback supplies it. */
+/** Creates what the answers describe. apply.ts supplies it. */
 export type ApplyWizard = (input: WizardApplyInput) => Promise<WizardApplyOutcome>;
 
 /** Checks the result after apply (the receptionist's `doctor`). Optional until apply exists. */
@@ -86,7 +86,7 @@ export interface WizardPrompter {
   confirm(message: string): Promise<boolean>;
 }
 
-/** A run that reconfigures one capability of an existing receptionist of type `preset` (B6.8). */
+/** A run that reconfigures one capability of an existing receptionist of type `preset`. */
 export interface WizardScope {
   preset: TypePreset;
   capability: string;
@@ -99,7 +99,7 @@ export interface WizardRunOptions {
   /** True behind `--yes` and `--answers`: nothing is asked. */
   scripted: boolean;
   /**
-   * True for a setup sent from the browser, which can never carry a key (D41). A key such a run
+   * True for a setup sent from the browser, which can never carry a key. A key such a run
    * needs is then left for later, as at the prompt, and given at the terminal.
    */
   keysLater?: boolean;
@@ -107,9 +107,9 @@ export interface WizardRunOptions {
   answers?: Answers;
   /** The short names of the receptionists that exist, so the suggested short name avoids them. */
   takenSlugs?: readonly string[];
-  /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
+  /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered. */
   mnemosyneSpaces?: boolean;
-  /** The assistants and pairings already stored, so the role steps offer them (PANT-3336). */
+  /** The assistants and pairings already stored, so the role steps offer them. */
   roles?: RolesOnFile;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
@@ -121,18 +121,18 @@ export interface WizardRunOptions {
   verify?: VerifyWizard;
   /**
    * Set at a real terminal: typed keys are checked live against their provider with the adapter's
-   * guide (PANT-3360). Left out (tests, scripts), nothing is checked.
+   * guide. Left out (tests, scripts), nothing is checked.
    */
   checkKeys?: typeof globalThis.fetch;
   /**
-   * Where an interactive run keeps its answers after every step, so a run left part way picks up there
-   * (PANT-3360). The caller clears it once setup has ended.
+   * Where an interactive run keeps its answers after every step, so a run left part way picks up there.
+   * The caller clears it once setup has ended.
    */
   progress?: SetupProgress;
 }
 
 /**
- * The answers of a setup left part way, kept between runs (PANT-3360). Protected values are never
+ * The answers of a setup left part way, kept between runs. Protected values are never
  * kept: a key step is asked again, and its guide shown again.
  */
 export interface SetupProgress {
@@ -155,7 +155,7 @@ function mayRespondProblem(answers: Answers): string | undefined {
 }
 
 /**
- * The answer that names a planned adapter, as a refusal (PANT-3021): an adapter choice (`adapters.*`),
+ * The answer that names a planned adapter, as a refusal: an adapter choice (`adapters.*`),
  * the carrier or where Cardea runs, named by the id the planned list shows. Nothing is created.
  */
 function plannedProblem(answers: Answers): string | undefined {
@@ -292,7 +292,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
 
 /**
  * Asks whether a key left empty is given later, with the command that gives it: a carrier key
- * (PANT-2743) or any other (PANT-3163). Only a setup run asks: a `settings wizard` run is where the
+ * or any other. Only a setup run asks: a `settings wizard` run is where the
  * key is given.
  */
 async function givenLater(
@@ -335,7 +335,7 @@ function guidedAdapter(registry: Registry, stepId: string): AdapterDescriptor<st
 }
 
 /**
- * Checks the keys a step just took against their provider (PANT-3360). True when they may stand: the
+ * Checks the keys a step just took against their provider. True when they may stand: the
  * provider took them, there is nothing to check, or the person keeps them after reading why not.
  */
 async function keysAccepted(
@@ -472,7 +472,7 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
       prompter.step(step.title, step.help);
       prompter.say([
         ...reviewLines(plan.steps, answers, adapterTitles(opts.registry)),
-        // A capability no adapter serves is not a decision, so the review leaves it out (PANT-3165).
+        // A capability no adapter serves is not a decision, so the review leaves it out.
         ...(plan.notes ?? []),
       ]);
       const question =
@@ -502,7 +502,7 @@ export async function runWizard(given: WizardRunOptions): Promise<WizardRunResul
   // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
   const stack = normalizeStackAnswers(given.answers ?? {});
   if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };
-  // So do the role answers of older files (PANT-3395).
+  // So do the role answers of older files.
   const roles = normalizeRoleAnswers(stack.answers);
   if (!roles.ok) return { ok: false, reason: `${roles.reason} Nothing was created.` };
   const opts: WizardRunOptions = { ...given, answers: roles.answers };

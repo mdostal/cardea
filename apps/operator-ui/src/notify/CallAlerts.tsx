@@ -1,5 +1,5 @@
 // The in-page alert, which always works: while a call is in progress with any receptionist this sign-in may see
-// (PANT-3886; it was the one worked with only), an accent banner sits above the screen and the tab title says so. It
+// (it was the one worked with only), an accent banner sits above the screen and the tab title says so. It
 // names the receptionist, and its company when there are several, and opens that very call with that receptionist
 // chosen. It reads the event type, whose it is, the session id and the time; caller text is never read. Notifications
 // and the tone come from `call-start.ts`.

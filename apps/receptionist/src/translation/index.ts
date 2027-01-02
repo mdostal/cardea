@@ -1,4 +1,4 @@
-// Optional translation (ui-translation, D48): the operator's transcript subscriber and the
+// Optional translation (ui-translation): the operator's transcript subscriber and the
 // caller's reply decorator. Both are off by default and built only when their switch is on.
 export {
   type ReplyTranslationDeps,

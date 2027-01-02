@@ -1,10 +1,10 @@
-// The operator's call screen (s24-points, proposed D125 (4)): one spend limit per call for the screen's model steps
+// The operator's call screen: one spend limit per call for the screen's model steps
 // (points, ask, lookup), separate from the inside notes' `meetings.companion.spend_cents`, so neither eats the
-// other's budget. Counted with `noticeCostCents`, an internal estimate, never a price (D8). Raising it is a
-// protected change (D41): an API or MCP client only asks. Whether the ask step may still answer from what was heard
-// before a stop (s24-ask-cardea, proposed D125 (1)) is `screen.ask_after_stop`, on by default.
+// other's budget. Counted with `noticeCostCents`, an internal estimate, never a price. Raising it is a
+// protected change: an API or MCP client only asks. Whether the ask step may still answer from what was heard
+// before a stop is `screen.ask_after_stop`, on by default.
 //
-// `screen.lookup.auto` (s24-research, proposed D125 (5)): off by default, so a lookup runs only when the operator
+// `screen.lookup.auto`: off by default, so a lookup runs only when the operator
 // presses Look up. On, every company host the points step hears is looked up within the lookup cap (10 per call).
 // Turning it on sends hosts out of the install without a press, so it is protected too.
 import { z } from 'zod';

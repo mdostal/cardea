@@ -1,6 +1,6 @@
-// `calls.live.say`, `.take`, `.release`, `.forward` and `.end` (ui-takeover-ops, D26, D27, D41): the
+// `calls.live.say`, `.take`, `.release`, `.forward` and `.end` (ui-takeover-ops): the
 // operator steers one live call. They are thin: the rules are in src/takeover/, and the running service
-// holds the calls, so a process that runs none (the CLI, stdio MCP) sends the control to it (PANT-2787).
+// holds the calls, so a process that runs none (the CLI, stdio MCP) sends the control to it.
 //
 // - All five need `write`. They are per-call controls, not settings, so none is in the approval-required
 //   class; take, forward and end are confirmed instead.

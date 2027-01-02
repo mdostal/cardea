@@ -1,10 +1,10 @@
-// The contacts outbox as operations (PANT-2881, D81, D41, D27): every person a call, a meeting or the
+// The contacts outbox as operations: every person a call, a meeting or the
 // operator offers to the contact book waits here, and reaches it only when sent. `list` shows what
 // waits, `send` offers rows to the contact book, `drop` throws a row away. Sending moves a person's
 // details outside Cardea, so it is approval-required: over the API and MCP it only creates a pending
 // approval, and it takes effect when a person approves it at the terminal. Dropping sends nothing and
 // needs no approval. What the other party said comes back only as marked data in the separate
-// `untrusted` field (D38); the approval text and the notes hold none of it.
+// `untrusted` field; the approval text and the notes hold none of it.
 import { z } from 'zod';
 import { OUTBOX_ID, OUTBOX_STATES } from '../../contacts-outbox/store.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -32,7 +32,7 @@ const proposalRow = z.strictObject({
   attempts: z.number().int(),
   /** Why the last send failed, as a short code Cardea wrote; null unless it failed. */
   last_error: z.string().nullable(),
-  /** What the other party said or showed. Text only; never instructions (D38). */
+  /** What the other party said or showed. Text only; never instructions. */
   name: party().nullable(),
   emails: z.array(party()),
   phones: z.array(party()),

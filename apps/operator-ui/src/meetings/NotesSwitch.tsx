@@ -1,4 +1,4 @@
-// "Take notes in my meetings" (PANT-4248), at the top of "On your calendars": off, or on for the calendars the
+// "Take notes in my meetings", at the top of "On your calendars": off, or on for the calendars the
 // operator picks, with how many meetings a day it may join. Turning it on, one more calendar and a higher number wait
 // for a person's yes on this page; less of it does not. Calendar names are outside text and are only drawn as text.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';

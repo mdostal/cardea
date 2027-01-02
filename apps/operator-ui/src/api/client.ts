@@ -1,6 +1,6 @@
 // The operations client: every call is `POST /api/v1/operations/<name>` with the input as the JSON
 // body and the bearer in the `Authorization` header (never in the address, never in a cookie).
-// The answer is the F6b envelope `{ data, untrusted }`; outside text stays in `untrusted` and is
+// The answer is the envelope `{ data, untrusted }`; outside text stays in `untrusted` and is
 // shown only through `UntrustedText`.
 //
 // Fixed handling, the same for every screen:
@@ -8,7 +8,7 @@
 // - `confirm_required`: the confirmation text is shown to the operator by `confirm`; when they accept,
 //   the call is sent again once with `confirm` set to that exact text.
 // - `forbidden` (403) and any other error: an `OperationError` with the code.
-// - HTTP 202: the operation is approval-required (D41); nothing changed and the result is a pending
+// - HTTP 202: the operation is approval-required; nothing changed and the result is a pending
 //   approval to finish at a terminal with `cardea approve <id>`.
 
 import type { OperationInput, OperationName, OperationOutput, Untrusted } from './operations';
@@ -65,7 +65,7 @@ export interface OperationsClient {
   /** An image of a receptionist's own character, or of a library character by its id. */
   characterImage(of: CharacterOf, image: string, signal: AbortSignal): Promise<string>;
   /**
-   * A character's 3D model (PANT-3421) from the operator listener's model route, as one self-contained GLB;
+   * A character's 3D model from the operator listener's model route, as one self-contained GLB;
    * `ref` is a library id or a receptionist slug. Needs `read`. Kept in memory only, never cached.
    */
   characterModel(ref: string, signal: AbortSignal, answering?: boolean): Promise<ArrayBuffer>;
@@ -77,13 +77,13 @@ export interface OperationsClient {
    */
   liveCamera(sessionId: string, signal: AbortSignal): Promise<string | null>;
   /**
-   * The latest meeting picture (s20-room-picture), drawn in the meeting's page only from the people who
+   * The latest meeting picture, drawn in the meeting's page only from the people who
    * allowed their video; null when there is none now. Needs `read_sensitive`. Shown from a blob URL that
    * the caller revokes when the next picture replaces it.
    */
   liveRoom(sessionId: string, signal: AbortSignal): Promise<Blob | null>;
   /**
-   * The character's voice as it speaks (s20-voice-listen), Opus in WebM, until the conversation ends or
+   * The character's voice as it speaks, Opus in WebM, until the conversation ends or
    * `signal` aborts; null when the conversation has no voice to hear. Needs `read_sensitive`.
    */
   liveVoice(sessionId: string, signal: AbortSignal): Promise<{ type: string; body: ReadableStream<Uint8Array> } | null>;
@@ -204,7 +204,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     const serverMessage = typeof error?.message === 'string' ? error.message : '';
 
     if (code === 'confirm_required' && !confirmed) {
-      // The registry names the exact text in the error (B6b.7); `confirm` is preferred when present.
+      // The registry names the exact text in the error; `confirm` is preferred when present.
       const text = typeof error?.confirm === 'string' ? error.confirm : serverMessage;
       const ask = callOptions.confirm ?? options.confirm;
       if (!ask || !text) throw new OperationError('confirm_required', serverMessage, response.status);
@@ -305,7 +305,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     return response.blob();
   }
   /**
-   * A live route on the operator listener (s20). Not operations either (control/exclusions.ts
+   * A live route on the operator listener. Not operations either (control/exclusions.ts
    * `calls.live.*`): the bearer goes in the header, the bytes come back, and nothing is put in an address
    * with a token. Null for 404: the conversation has nothing to show now.
    */

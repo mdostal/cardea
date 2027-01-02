@@ -1,4 +1,4 @@
-// Searching an IMAP mailbox, old mail included (PANT-5010), on a connection of its own: the live one waits for new mail,
+// Searching an IMAP mailbox, old mail included, on a connection of its own: the live one waits for new mail,
 // and the one for the check before sending has ten seconds to answer, so neither waits behind a search. It looks in the
 // folder that holds all mail where there is one, otherwise in the folder Cardea works from, the sent folder and any
 // archive. Every folder is opened for reading only: nothing on the server changes and no mail is marked as read.

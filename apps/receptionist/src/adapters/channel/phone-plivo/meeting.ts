@@ -1,4 +1,4 @@
-// Joining a meeting by its phone number over a Plivo line (PANT-4256). The leg table, the wait until the bridge has let
+// Joining a meeting by its phone number over a Plivo line. The leg table, the wait until the bridge has let
 // the receptionist in and the joiner itself are shared with Twilio (../phone-meeting/legs.ts); this file answers
 // Plivo's posts about the call and opens the stream.
 //

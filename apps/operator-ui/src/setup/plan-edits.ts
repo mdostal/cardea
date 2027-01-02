@@ -1,4 +1,4 @@
-// Changes to the setup plan that are on screen but not yet saved (PANT-3515). The page draws the server's draft with
+// Changes to the setup plan that are on screen but not yet saved. The page draws the server's draft with
 // these laid over it, so a click shows at once, and sends them one at a time in order. A change is kept as what the
 // operator did (tick Otto), not as the request, and becomes a request only when its turn comes: a list of who may do
 // a role is worked out then, from the draft that already holds every earlier change. Something added gets a

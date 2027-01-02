@@ -1,4 +1,4 @@
-// What a person sees of a waiting reply before they say yes to it (s46-approve, D180): what of ours is out to this
+// What a person sees of a waiting reply before they say yes to it: what of ours is out to this
 // person without an answer, what they wrote since, and what could not be read. The mark names exactly that; a yes that
 // hands it back counts for that much and no more.
 import { StoppedError } from '../contracts/outgoing.js';

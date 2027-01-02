@@ -1,4 +1,4 @@
-// The assistant comparison screen (PANT-3388), on `assistants.compare`: per role this session may reach and
+// The assistant comparison screen, on `assistants.compare`: per role this session may reach and
 // per assistant, the calls it answered, how many the mix picked it for, the average score and how many are
 // scored, the outcomes, the average length and hang-ups, and the verdict line ("too few calls to tell", ...).
 // "Only calls from the mix" measures every assistant on callers drawn the same way.

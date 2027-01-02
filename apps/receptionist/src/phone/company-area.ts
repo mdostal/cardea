@@ -1,4 +1,4 @@
-// Where the company is, for the first look at phone numbers (PANT-3544): the area code of its own public phone
+// Where the company is, for the first look at phone numbers: the area code of its own public phone
 // number, else the town and state of its address, else only a country. Both are read from the public entries of the
 // receptionist's knowledge, which a person approved; nothing is asked of the web and nothing is guessed from an
 // address on the network. What is found only fills in a search the person can change.

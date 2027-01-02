@@ -1,4 +1,4 @@
-// Who answers, in words (PANT-3614). Who does a role has one home, the Assistants page; who answers a number has
+// Who answers, in words. Who does a role has one home, the Assistants page; who answers a number has
 // one, the number's card. Every other page says it in one line with these words and leads there with `rolesPath`.
 import type { RolePairing } from '../api/operations';
 

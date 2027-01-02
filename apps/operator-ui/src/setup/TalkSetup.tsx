@@ -1,4 +1,4 @@
-// "Talk it through" (PANT-3461): set up by having a conversation, by voice or by typing. The install holds its own
+// "Talk it through": set up by having a conversation, by voice or by typing. The install holds its own
 // setup interview with a helper receptionist it makes for that (`setup.talk.start`); the notes fill in beside the
 // talk, and at the end the same page shows what was drafted, to change, create and approve. Nothing is made before
 // that. The talk can be left and gone on with later: everything said is kept in the interview.
@@ -301,7 +301,7 @@ export function TalkSetup() {
             </div>
           ) : (
             <>
-              {/* Each assistant made is somebody to call right here (PANT-3518). */}
+              {/* Each assistant made is somebody to call right here. */}
               <section className="call-cards" aria-label="Call your assistants">
                 {made.map((one) => (
                   <NamedCallCard key={one.slug} slug={one.slug} does={one.label} />

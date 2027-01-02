@@ -1,4 +1,4 @@
-// The strict settings of `channel.phone-twilio` (s1-phone-twilio). No number to forward to lives
+// The strict settings of `channel.phone-twilio`. No number to forward to lives
 // here: forward targets are the screening settings', read through the `ForwardTargetResolver`.
 import { z } from 'zod';
 

@@ -132,7 +132,7 @@ checks:
       - takes messages
 
   - id: s11-09-own-server
-    title: Move to the operator's own server (S11.09, live part)
+    title: Move to the operator's own server (live part)
     criterion: >-
       After terminal approval Cardea installs and starts on a reachable SSH host, transfers settings
       without exposing secrets in clear text and prints the operator listener address.
@@ -148,7 +148,7 @@ checks:
       - your server
 
   - id: s11-16-one-phone
-    title: Existing numbers to one phone, forward and whisper (S11.16)
+    title: Existing numbers to one phone, forward and whisper
     criterion: >-
       A call to a forwarded existing number reaches the screener, a fit caller is whispered and connected
       to the operator's phone with the caller ID kept, and an unanswered forward takes a message.

@@ -1,4 +1,4 @@
-// Whether a separate Cardea of this computer answers (PANT-3702, D140): the company menu shows one that does not as
+// Whether a separate Cardea of this computer answers: the company menu shows one that does not as
 // "not running" instead of a link that goes nowhere. Trust rules:
 // - the probe goes only to a listed loopback address (`http://127.0.0.1:<port>/`, home/installs-list.ts), and to its
 //   one path `/`; anything else is not asked at all;

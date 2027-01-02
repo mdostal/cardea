@@ -36,11 +36,11 @@ coverage/
 **/.pHive/respawn-summaries/
 .hive-task-status.json
 
-# Local instance homes and their secrets are runtime state, never source (PANT-2227).
+# Local instance homes and their secrets are runtime state, never source.
 apps/receptionist/instance/
 secrets.env
 apps/scratch/
 
 # Fake or real operator key files and answers a test helper or a hand run left in a checkout; they belong
-# in CARDEA_HOME or a scratch dir outside the repo, so never commit one (PANT-3004).
+# in CARDEA_HOME or a scratch dir outside the repo, so never commit one.
 **/operator-files/

@@ -1,4 +1,4 @@
-// One part of the Customize page (PANT-3612). On a wide screen it stands open like any section; below 1100 px it is
+// One part of the Customize page. On a wide screen it stands open like any section; below 1100 px it is
 // closed, its line says what is chosen now ("Voice: Kore"), and a link to it (`#voice`) opens it. Each part also
 // tells the page whether it holds something that is not saved, so the save box never claims more than it knows.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';

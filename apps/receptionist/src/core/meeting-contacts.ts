@@ -53,7 +53,7 @@ async function sources(db: Store, id: string): Promise<Message[]> {
 const decode = (row: Row) => JSON.parse(row.evidence) as Evidence[];
 const personOf = (row: Row) => ({ person: row.person, fields: decode(row) });
 
-/** What the outbox needs to offer, revise or drop people of this meeting (PANT-2884). */
+/** What the outbox needs to offer, revise or drop people of this meeting. */
 function outboxInput(
   home: HomePath,
   store: ReceptionistStore,
@@ -187,8 +187,8 @@ export function meetingContacts(mechanism: AdapterMechanism) {
       });
     },
     /**
-     * Builds the meeting's follow-up packet (PANT-2767) from every person the review has not rejected, and
-     * replaces the one before. Sends nothing to anyone: the drafts wait for the outreach product (D55).
+     * Builds the meeting's follow-up packet from every person the review has not rejected, and
+     * replaces the one before. Sends nothing to anyone: the drafts wait for the outreach product.
      */
     async followUp(home: HomePath, slug: Slug, id: string, by: ChangeBy) {
       return withReceptionistFile(home, slug, async (store) => {

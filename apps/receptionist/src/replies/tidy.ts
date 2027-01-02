@@ -1,4 +1,4 @@
-// What is kept of a held reply and for how long (s46-gate, PANT-4339): the person's own ids only while something may
+// What is kept of a held reply and for how long: the person's own ids only while something may
 // still be sent to them, and no words after "stop recording".
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
@@ -43,7 +43,7 @@ const NAMES_NOBODY = `channel_id in ('${DM}', '${LINKEDIN}') or channel_id = 'ch
   or channel_id = 'channel.imap' or channel_id like 'channel.imap:%'`;
 
 /**
- * What is left of a reply once it is sent or dropped (s46-gate). The platform's own id of a private chat can be the
+ * What is left of a reply once it is sent or dropped. The platform's own id of a private chat can be the
  * person's account, so it stays only while something may still be sent to it; after "stop recording" the words go too.
  * A reply whose end is unknown keeps both until the operator says what became of it.
  */

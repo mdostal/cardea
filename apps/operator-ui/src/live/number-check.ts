@@ -1,4 +1,4 @@
-/** What the phone network said of a caller's number, as the carrier reported it (PANT-3622). */
+/** What the phone network said of a caller's number, as the carrier reported it. */
 export type NumberCheck = 'verified' | 'not_verified' | 'unchecked';
 
 export const NUMBER_CHECK_WORDS: Record<NumberCheck, string> = {

@@ -1,4 +1,4 @@
-// One card per caller (M6-02, D53): the short list of what a receptionist starts the caller's next call
+// One card per caller (M6-02): the short list of what a receptionist starts the caller's next call
 // from. This module is the data and the rules of changing it, and nothing else: no model, no store.
 //
 // The model proposes changes and `applyChanges` applies them, so a model that forgets a line loses
@@ -54,7 +54,7 @@ const cardLine = z.strictObject({
   before: z.array(earlier).optional(),
   /** Who wrote the line; omitted on cards written before operator edits existed. */
   provenance: z.enum(CARD_PROVENANCES).optional(),
-  /** The receptionist that wrote this line (D58, S8-02). */
+  /** The receptionist that wrote this line (S8-02). */
   receptionist: z.string().optional(),
 });
 
@@ -92,7 +92,7 @@ export type CardChange = z.infer<typeof cardChange>;
 export interface CardSource {
   id: string;
   endedAt: string;
-  /** The receptionist that recorded this call (D58, S8-02). */
+  /** The receptionist that recorded this call (S8-02). */
   receptionistId?: string;
 }
 

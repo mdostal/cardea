@@ -1,4 +1,4 @@
-// Linking a chat account to a phone by a code proved on both (channels plan 4.4). A person writes
+// Linking a chat account to a phone by a code proved on both. A person writes
 // `link` on a text channel, gets six digits, calls from their phone and keys them; the link is made
 // only once they also press 1 after the fixed question (channels/pairing-filter.ts). All of it is code outside
 // the model: no model issues, sees or checks a code, and nothing anybody writes or says makes a link.
@@ -11,7 +11,7 @@
 //   wrong codes per receptionist, which pause all pairing.
 // - Audit rows hold contact ids; the operator is told of every link and every `unlink`.
 //
-// It reads no settings itself (B5.27): whoever composes it says whether pairing is on.
+// It reads no settings itself: whoever composes it says whether pairing is on.
 import { createHmac, randomInt } from 'node:crypto';
 import type { Clock } from '@cardea/conversation';
 import type { Pairing, RedeemResult } from '../channels/pairing.js';
@@ -55,7 +55,7 @@ export interface PairingDeps {
   warn?(error: unknown, message: string): void;
   /**
    * The links the other receptionists of the install hold for an id, when `callers.shared_memory` is
-   * on (D58); none when it is off. Without it, only this receptionist's own links count.
+   * on; none when it is off. Without it, only this receptionist's own links count.
    */
   linksElsewhere?(contactId: string): Promise<readonly (ContactLink | undefined)[]>;
   /** Test seam: the next code. */

@@ -1,7 +1,7 @@
-// `numbers.list`, `numbers.assign` and `numbers.release` (PANT-3521): every phone number of the install, who answers
+// `numbers.list`, `numbers.assign` and `numbers.release`: every phone number of the install, who answers
 // each, moving one and letting one go. None of them asks the phone company for anything or spends money; buying is
 // `numbers.buy` and the signed-in page. A change says whose rules and voice callers meet, so a person confirms it:
-// at the terminal, or as a pending approval over the API and MCP (D41). The label is operator text.
+// at the terminal, or as a pending approval over the API and MCP. The label is operator text.
 import { z } from 'zod';
 import { assistantSlugField } from '../../assistants/model.js';
 import { readLineAssistant, readRole } from '../../assistants/store.js';
@@ -20,7 +20,7 @@ import { assistantNames, receptionistNames } from './plain-words.js';
 const listInput = z.strictObject({});
 const lineOutput = z.strictObject({
   number: z.string(),
-  /** The line's own id, as calls name it by `line_id` (PANT-3747); the same when the number moves. */
+  /** The line's own id, as calls name it by `line_id`; the same when the number moves. */
   id: z.string(),
   label: untrusted(z.string(), { source: 'operator' }),
   /** The receptionist whose phone company account holds the number; it stays that one when the number moves. */
@@ -36,7 +36,7 @@ const lineOutput = z.strictObject({
   state: z.enum(['live', 'needs_start', 'problem']),
   problem: z.string().nullable(),
   last_call_at: z.string().nullable(),
-  /** The phone company looks up each caller's registered name (CNAM) and bills each call for it (PANT-3641). */
+  /** The phone company looks up each caller's registered name (CNAM) and bills each call for it. */
   name_lookup: z.boolean(),
   /** When Cardea found that changed at the phone company, not here, and took it over; null for a change made here. */
   name_lookup_changed_at: z.string().nullable(),
@@ -228,7 +228,7 @@ export const releaseLine: Operation<typeof releaseInput, typeof releaseOutput> =
 };
 
 /**
- * Turns the phone company's registered-name lookup for one number on or off (PANT-3641): the company first, then
+ * Turns the phone company's registered-name lookup for one number on or off: the company first, then
  * the stored flag. Turning it on is for US numbers only; turning it off is never refused. Used by
  * `numbers.name_lookup` and the signed-in Phone numbers page.
  */
@@ -250,7 +250,7 @@ export async function changeNameLookup(
   await carrier(() => lookup(ctx.home, number, on));
 }
 
-/** What the registered-name lookup costs: said wherever it can be turned on (PANT-3641). */
+/** What the registered-name lookup costs: said wherever it can be turned on. */
 export const NAME_LOOKUP_BILLED =
   'The phone company bills each call while this is on, whether or not it finds a name. US numbers only.';
 
@@ -296,7 +296,7 @@ export const nameLookupLine: Operation<typeof nameLookupInput, typeof nameLookup
   },
 };
 
-/** Changes the address one number's phone company uses when Cardea cannot be reached (PANT-3654). */
+/** Changes the address one number's phone company uses when Cardea cannot be reached. */
 export async function changeFallback(
   ctx: Pick<OperationContext, 'home' | 'services'>,
   number: string,

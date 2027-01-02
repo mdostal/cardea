@@ -1,5 +1,5 @@
 // `cardea numbers list|assign|release|name-lookup|fallback|search|buy|bind|assistant`, `cardea numbers existing list|add|verify|retire` and `cardea tunnel status`: thin wrappers over the numbers and
-// tunnel operations (s1-wizard-e2e); no logic here.
+// tunnel operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { numbersAssistantOperation } from '../../operations/ops/assistants.js';
@@ -29,12 +29,12 @@ export function registerCommands(program: Command): void {
   const line = { name: 'number', field: 'number', description: 'the number, in international form' };
   registerOperationCommand(numbers, listLines, { name: 'list' });
   registerOperationCommand(numbers, releaseLine, { name: 'release', arguments: [line] });
-  // The caller's registered name (CNAM, PANT-3641): billed per call by the phone company, so off unless turned on.
+  // The caller's registered name (CNAM): billed per call by the phone company, so off unless turned on.
   registerOperationCommand(numbers, nameLookupLine, {
     name: 'name-lookup',
     arguments: [line, { name: 'state', field: 'state', description: 'on or off' }],
   });
-  // The address the phone company asks when Cardea cannot be reached (PANT-3654).
+  // The address the phone company asks when Cardea cannot be reached.
   registerOperationCommand(numbers, fallbackLine, {
     name: 'fallback',
     arguments: [line, { name: 'address', field: 'address', description: 'an https address of your own, or off' }],
@@ -72,7 +72,7 @@ export function registerCommands(program: Command): void {
     options: [country],
   });
   registerOperationCommand(numbers, numbersBindOperation, { name: 'bind', arguments: [slugArg] });
-  // The assistant the line names for its calls (PANT-3337).
+  // The assistant the line names for its calls.
   registerOperationCommand(numbers, numbersAssistantOperation, {
     name: 'assistant',
     arguments: [slugArg],
@@ -82,7 +82,7 @@ export function registerCommands(program: Command): void {
     ],
   });
 
-  // The operator's old lines, forwarded or ported to the receptionist's number (s11-one-phone).
+  // The operator's old lines, forwarded or ported to the receptionist's number.
   const existing = numbers
     .command(EXISTING_NUMBERS_COMMAND)
     .description("Bring the operator's existing numbers to the receptionist: forward or port, test, retire.");

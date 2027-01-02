@@ -1,5 +1,4 @@
-// One event stream for the whole tab, over every receptionist this sign-in may reach (PANT-3886; it was one for each,
-// PANT-3650). Several screens listen at once (the alerts, the meetings, the inbox, the calls), some to everybody and
+// One event stream for the whole tab, over every receptionist this sign-in may reach (it was one for each). Several screens listen at once (the alerts, the meetings, the inbox, the calls), some to everybody and
 // some to one receptionist; the server allows few streams per sign-in, and a browser allows six connections to one
 // address over all its tabs. So the screens of a tab share one, and each hears only whom it asked for.
 //

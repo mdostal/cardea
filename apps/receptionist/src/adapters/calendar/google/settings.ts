@@ -1,4 +1,4 @@
-// What is stored for `calendar.google`, and the two addresses of the provider it talks to (j3-calendar-google).
+// What is stored for `calendar.google`, and the two addresses of the provider it talks to.
 import { z } from 'zod';
 
 export const CALENDAR_GOOGLE_ID = 'calendar.google';

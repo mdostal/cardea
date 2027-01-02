@@ -1,4 +1,4 @@
-// What the install's own file holds of one person (s46-gate, PANT-4339): sends on their way, messages waiting at the
+// What the install's own file holds of one person: sends on their way, messages waiting at the
 // shared desk, what was decided about their mails and bookings, and changes that wait for an approval.
 import { deskThreadKey } from '../desk/thread-key.js';
 import { outgoingSends } from '../outgoing/sends.js';

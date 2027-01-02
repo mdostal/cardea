@@ -1,4 +1,4 @@
-// A running Cardea picks up the program the installer put in its place (PANT-3605). The installer
+// A running Cardea picks up the program the installer put in its place. The installer
 // swaps the program folder under a running service and writes a stamp into the new one; the service
 // reads the stamp every few seconds, and once it changed it restarts on the new code, but never while a
 // call is live or a meeting is being joined or held. While it waits, `restart-pending.json` in the home

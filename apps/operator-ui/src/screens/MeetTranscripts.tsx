@@ -1,4 +1,4 @@
-// Google Meet's own transcripts, on the Google card (PANT-4313, s45-meet-after): one right more, asked for by itself. A
+// Google Meet's own transcripts, on the Google card: one right more, asked for by itself. A
 // no at Google leaves the calendar as it is. Whether the Google plan has transcripts nobody here knows: Google's own
 // answer tells, so the page says what to expect and claims nothing.
 import { useState } from 'react';

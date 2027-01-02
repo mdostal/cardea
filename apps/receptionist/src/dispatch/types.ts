@@ -1,17 +1,17 @@
-// Dispatch and outcomes (PANT-2939, S13.10, D86-D88). A pipeline product (GigRadar first) hands a
+// Dispatch and outcomes. A pipeline product (GigRadar first) hands a
 // receptionist in an outbound role an approved list of people to message, with the wording the operator
 // approved and a context packet; the receptionist works it on its own connection under that
 // connection's autonomy mode, and the pipeline reads back what happened as outcomes. Cardea keeps no
-// CRM, funnel or campaign logic (D55, D87): a dispatch is one list, an outcome is one fact.
+// CRM, funnel or campaign logic: a dispatch is one list, an outcome is one fact.
 //
 // Everything in a dispatch came from outside: names, addresses, the reason, the wording, the context
 // packet and every note. It is data to store, show under `untrusted` and put in a draft the operator
-// reads, never an instruction to a model (D38). No model sees it in this version: a draft is the
+// reads, never an instruction to a model. No model sees it in this version: a draft is the
 // operator-approved wording with the person's name filled in.
 import { z } from 'zod';
 import { normaliseProfile } from '../channels/text/linkedin-profile.js';
 
-/** The ways a dispatch reaches a person. `call` uses Plivo (PANT-2950). */
+/** The ways a dispatch reaches a person. `call` uses Plivo. */
 export const DISPATCH_CHANNELS = ['email', 'linkedin', 'call'] as const;
 export type DispatchChannel = (typeof DISPATCH_CHANNELS)[number];
 
@@ -23,8 +23,8 @@ export const DEFAULT_CONNECTION: Readonly<Record<DispatchChannel, string>> = {
 };
 
 /**
- * What a pipeline can read back. `connected` and `voicemail` are what a call driver records
- * (PANT-2950); `replied`, `flagged_scam` and `sent` happen on their own; `booked`, `opted_out` and
+ * What a pipeline can read back. `connected` and `voicemail` are what a call driver records;
+ * `replied`, `flagged_scam` and `sent` happen on their own; `booked`, `opted_out` and
  * `handover_notes` are recorded with `outcomes.add`.
  */
 export const OUTCOME_KINDS = [
@@ -54,7 +54,7 @@ export const FINAL_STATES: readonly ItemState[] = ['closed', 'skipped', 'cancell
 
 /**
  * Who submits a dispatch the receptionist made for a person who asked during a call (the one-pager). Its
- * message answers a conversation they opened, so the shared contact check is not asked (PANT-4920).
+ * message answers a conversation they opened, so the shared contact check is not asked.
  */
 export const RECEPTIONIST_VIA = 'receptionist';
 
@@ -71,7 +71,7 @@ export const SKIP_REASONS = [
   'could_not_prepare',
   'unsupported_channel',
   'dropped',
-  /** The shared contact check (PANT-4920) says another tool or person already has them, or they said no. */
+  /** The shared contact check says another tool or person already has them, or they said no. */
   'contact_taken',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
@@ -105,7 +105,7 @@ const contextEntry = z.strictObject({
 });
 
 /**
- * The list a pipeline hands over (D87): people, channel, reason, operator-approved wording, context
+ * The list a pipeline hands over: people, channel, reason, operator-approved wording, context
  * packet. `connection` names the receptionist's own connection to use; without it the channel's
  * default one is used.
  */

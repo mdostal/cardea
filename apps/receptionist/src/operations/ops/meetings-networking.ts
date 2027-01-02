@@ -1,4 +1,4 @@
-// Networking mode (PANT-2766): attend one meeting as a networking event, and answer the intro the
+// Networking mode: attend one meeting as a networking event, and answer the intro the
 // receptionist was invited to post there.
 //
 // - `meetings.mode` sets the mode of one coming or running meeting. In networking mode the receptionist
@@ -7,7 +7,7 @@
 // - `meetings.intro.approve` and `meetings.intro.decline` answer an intro waiting under
 //   `meetings.networking.intro_post` = ask. They need the running service. Approving is
 //   not an MCP tool (src/control/exclusions.ts): posting into a meeting is the operator's word, never an
-//   AI client's. Declining is one (PANT-3396): it posts nothing.
+//   AI client's. Declining is one: it posts nothing.
 import { z } from 'zod';
 import { MEETING_MODES } from '../../meetings/networking/store.js';
 import { RefusedOperationError } from '../registry.js';

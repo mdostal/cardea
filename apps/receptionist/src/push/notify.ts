@@ -1,21 +1,21 @@
-// Push notifications to the operator's browsers (s12-push). One push per item, to every live session
+// Push notifications to the operator's browsers. One push per item, to every live session
 // that subscribed and may reach the receptionist, when the receptionist's `push.<kind>` is on:
 //
 // - `approval`: an approval became pending (the approvals store tells the hook);
 // - `handover`: a live conversation asks for the operator (live-handover.ts sends it, urgent);
 // - `booking`: a conversation booked a slot; sent when the conversation ends, with its call id;
 // - `message`: a conversation ended with a message taken;
-// - `notes`: a call's notes and action items were written, with its call id (PANT-3400).
+// - `notes`: a call's notes and action items were written, with its call id.
 // - `cover`: people wait in a meeting the operator is late for and the assistant asks before it
-//   starts, with the meeting id (PANT-3366).
-// - `request`: a booking was held for the operator's yes, with the request id (PANT-3416).
+//   starts, with the meeting id.
+// - `request`: a booking was held for the operator's yes, with the request id.
 // - `companion`: the internal assistant wrote a private note in a meeting, with the meeting id only, never
-//   the note (s18-private-notes).
-// - `missed`: a caller got nobody (PANT-3654), with the call id: a phone call that ended after a put-through
+//   the note.
+// - `missed`: a caller got nobody, with the call id: a phone call that ended after a put-through
 //   nobody took and with no message, or that the caller ended before saying a word. A busy answer and a call
 //   that never reached Cardea are stored by the phone path, which sends the push itself (`notify`).
 //
-// The body is `{kind, id}` and nothing else (D77, D92); the click opens the screen for the kind with
+// The body is `{kind, id}` and nothing else; the click opens the screen for the kind with
 // the item selected, and that screen reads the rest with the session's own token. A push is never
 // awaited by a conversation; a failure is logged without any text, and a subscription the push service
 // says is gone is deleted.
@@ -34,7 +34,7 @@ export interface PushNotifierDeps {
    */
   kindOn(slug: string | null, kind: PushKind): Promise<boolean>;
   /**
-   * Whether the item goes out now under `house_rules.delivery` (PANT-3530, push/delivery.ts); absent: always. A
+   * Whether the item goes out now under `house_rules.delivery` (push/delivery.ts); absent: always. A
    * held item reaches the operator in the daily list and the app instead.
    */
   deliversNow?(slug: string | null, kind: PushKind, id: string): Promise<boolean>;
@@ -53,7 +53,7 @@ export interface PushNotifier {
   settled(): Promise<void>;
 }
 
-/** Whether a finished conversation is a phone caller who got nobody and left no word (PANT-3654). */
+/** Whether a finished conversation is a phone caller who got nobody and left no word. */
 export function missedCall(event: Extract<ConversationEvent, { type: 'session.ended' }>): boolean {
   return missedKindOf(event) !== undefined;
 }

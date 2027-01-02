@@ -1,4 +1,4 @@
--- PANT-4250 (s42-sound): the sound of a meeting, kept on this computer. `sound_id` names the one recording of a
+-- The sound of a meeting, kept on this computer. `sound_id` names the one recording of a
 -- running meeting and `sound_began_at` the time its file begins at, so that a dropped connection or a killed service
 -- goes on with the same file. `audio_end_ms` is set when the sound of a call stopped before its transcript did: the
 -- offset from the call's start, in ms. Null when it did not, or is not known.

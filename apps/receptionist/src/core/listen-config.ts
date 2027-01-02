@@ -1,4 +1,4 @@
-// Where the two listeners bind (R0.7). The operator listener and the public listener never share a
+// Where the two listeners bind. The operator listener and the public listener never share a
 // port, so traffic from outside cannot land on the operator API by a configuration slip.
 //
 // Environment (also in the README service section and `.env.example`):
@@ -9,7 +9,7 @@
 //   CARDEA_PUBLIC_HOST  public listener address; default 127.0.0.1; never taken from CARDEA_HOST
 //   CARDEA_PUBLIC_DEFAULT_PORT  the port the public listener takes when a phone channel turns it on and
 //                       CARDEA_PUBLIC_PORT is unset; default 8753. A second home on the machine gets its
-//                       own in its service file (PANT-3662)
+//                       own in its service file
 import { isIP } from 'node:net';
 
 export const DEFAULT_HOST = '127.0.0.1';

@@ -1,4 +1,4 @@
-// The words of a joined meeting, written while it runs (PANT-4247, s42-nothing-lost). The transcript itself is kept
+// The words of a joined meeting, written while it runs. The transcript itself is kept
 // in memory (recording/control.ts) and stored with the call when the conversation ends, as every call's is; this is
 // the copy on disk a killed service leaves behind, which the next start turns into the call (unfinished.ts).
 //
@@ -236,12 +236,12 @@ export async function beginRun(
   );
 }
 
-/** It was told to only listen while the meeting runs (PANT-4301): it stays by those rules, also after a restart. */
+/** It was told to only listen while the meeting runs: it stays by those rules, also after a restart. */
 export async function noteRunListened(db: Store, meetingId: string, at: string): Promise<void> {
   await db.run('update meeting_runs set listened = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }
 
-/** A row of `meeting_runs`, as far as it says whether it was told to be quiet (PANT-4524). */
+/** A row of `meeting_runs`, as far as it says whether it was told to be quiet. */
 export interface QuietRow {
   quiet: 'rest' | 'now' | null;
   quiet_until: string | null;
@@ -310,7 +310,7 @@ export async function noteRunSentOn(db: Store, meetingId: string, at: string): P
   await db.run('update meeting_runs set sent_on = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }
 
-/** The people there were told that the sound is recorded (PANT-4311): known also after a restart. */
+/** The people there were told that the sound is recorded: known also after a restart. */
 export async function noteRunToldSound(db: Store, meetingId: string, at: string): Promise<void> {
   await db.run('update meeting_runs set told_sound = 1, updated_at = ? where meeting_id = ?', [at, meetingId]);
 }

@@ -1,4 +1,4 @@
-// The website's 3D face (PANT-3713): Doorway, Cardea's default character (D66), built in code as a small glTF
+// The website's 3D face: Doorway, Cardea's default character, built in code as a small glTF
 // model so the operator UI's own 3D face code (`openFaceScene`) can move it. Nothing is drawn by hand and no
 // file is loaded: the shapes are the Doorway Voice logo's (the arch and its three voice bars) with eyes and
 // brows added, on the logo's 64-unit grid. Its morphs carry ARKit names, so the shared face driver's controls

@@ -1,9 +1,9 @@
-// Registers the installed app's service worker (S12.01, PANT-3321). The worker and its scope are named
+// Registers the installed app's service worker. The worker and its scope are named
 // from the app's base, never from the page's own address: a page opened at a deep link such as
 // `/ui/settings/setup` would otherwise ask for `/ui/settings/sw.js` and get `index.html` back. Plain
 // module code, as the CSP allows no inline script.
 //
-// It also shows a new version (PANT-3554). The worker says when one took over (`public/update-sw.js`). A page nobody
+// It also shows a new version. The worker says when one took over (`public/update-sw.js`). A page nobody
 // touched yet reloads by itself; one in use is never reloaded under a talk or a half-written answer, so it offers to.
 import { useSyncExternalStore } from 'react';
 

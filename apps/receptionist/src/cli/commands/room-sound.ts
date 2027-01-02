@@ -1,4 +1,4 @@
-// `cardea room_sound ...`: thin wrappers over the room sound operations (D79, D27).
+// `cardea room_sound ...`: thin wrappers over the room sound operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {

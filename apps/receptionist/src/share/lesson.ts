@@ -1,5 +1,5 @@
-// The lesson record of "improve for others" (s23-lesson-format, docs/plan.md section 3.1 of
-// cardea-s23-improve-for-others). A lesson is one of four closed records that may only point at something Cardea
+// The lesson record of "improve for others".
+// A lesson is one of four closed records that may only point at something Cardea
 // ships: a sentence of the fixed rules, a screening question kind, the default style notes, or a code measure of the
 // scorecard. There is no free-form field. Every text field is one line, capped, and may use only the six
 // placeholders; lesson-check.ts decides whether the text may leave. Besides its text a lesson carries numbers and

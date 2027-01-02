@@ -1,9 +1,9 @@
-// Invitation selection rule (j3-calendar-contract-ics, plan section 4.5, J3.19; PANT-3220).
+// Invitation selection rule.
 //
 // `meetings.select` is `attendee` (default: only events where `meetings.invite_address` is an
 // attendee) or `every_event`: also those the calendar's own person made or accepted, and those of an
 // organiser the operator trusts. Whoever puts an event on the calendar sends nobody anywhere by that
-// alone (PANT-4248). An event that is not selected is dropped here before anything is stored, logged
+// alone. An event that is not selected is dropped here before anything is stored, logged
 // or published.
 //
 // An event this receptionist booked itself is kept whatever `select` says (booked means joined): its

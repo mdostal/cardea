@@ -1,4 +1,4 @@
-// Works the dispatches of every receptionist in the running service once a minute (PANT-2939): holds the
+// Works the dispatches of every receptionist in the running service once a minute: holds the
 // drafts and follow-ups that are waiting, notes which drafts were sent or dropped, and delivers outcomes
 // to a webhook. It sends nothing itself: a draft leaves only when that one item is approved.
 import type { Logger } from '../log/logger.js';

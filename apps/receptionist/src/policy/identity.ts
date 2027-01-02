@@ -1,4 +1,4 @@
-// Who a recipient is, for the booking tiers (S13.5, PANT-2938, grill G1 and G12).
+// Who a recipient is, for the booking tiers (grill G1 and G12).
 //
 // A recipient's tier comes from their contact's knowledge level only when their identity is verified.
 // For mail that means both: DMARC passed for the domain of the From address, and the address is a

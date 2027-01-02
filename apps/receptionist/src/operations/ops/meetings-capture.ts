@@ -1,6 +1,6 @@
-// Local capture (PANT-2762, D97): hear a meeting from the operator's own machine, with no bot in it.
+// Local capture: hear a meeting from the operator's own machine, with no bot in it.
 //
-// - `meetings.start` makes a meeting that starts now, with no calendar (PANT-3740). It opens no audio and joins
+// - `meetings.start` makes a meeting that starts now, with no calendar. It opens no audio and joins
 //   nothing; a capture is then started on it.
 // - `meetings.capture.start` always needs the operator's confirmation. Room audio also needs the notice:
 //   the operator says how they told the meeting (`notice`: chat or aloud), and without it the start is

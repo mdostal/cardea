@@ -1,19 +1,19 @@
-// The update operations (PANT-3318): Cardea checks for, verifies and installs its own new releases,
-// on the CLI, the operator API and MCP (D27).
+// The update operations: Cardea checks for, verifies and installs its own new releases,
+// on the CLI, the operator API and MCP.
 //
 // - `update.check` reads the running version and the newest verified-or-not release of the source.
 // - `update.apply` installs the newest release: databases backed up, the new code built beside the
 //   old, migrations run, the service restarted and its health checked; any failed step puts back the
 //   old code and the old databases. Only a release signed by a key in release-keys/ is installed.
 // - `update.mode` off | notify | auto. auto is approval-required: over the API and MCP it only
-//   creates a pending approval, and it takes effect when a person approves it at the terminal (D41).
+//   creates a pending approval, and it takes effect when a person approves it at the terminal.
 // - `update.window` how long before a scheduled meeting auto never restarts; shortening it is approval-required.
 // - `update.source` is approval-required: the read-only token of a private repository is typed at the terminal.
 // - `update.send` copies the newest signed release of a folder here into the release folder of a server set
-//   up by cardea where move (PANT-3687), checked there on arrival; the server's own timer installs it.
+//   up by cardea where move, checked there on arrival; the server's own timer installs it.
 // - `update.quiet` reads whether a restart now would interrupt anything.
 // - `update.pending` reads whether the running service waits to restart on a program the installer put
-//   in its place, and why (PANT-3605); the page shows it.
+//   in its place, and why; the page shows it.
 // - `update.migrate` and `update.auto` are what an update and the hourly timer run; update.auto is
 //   approval-required, so it never runs inside the service it may stop.
 import { z } from 'zod';
@@ -157,7 +157,7 @@ export const updateModeOperation: Operation<typeof modeInput, typeof settingsOut
         : mode === 'notify'
           ? 'Let Cardea check for a new release every hour and only say so: it installs nothing by itself.'
           : 'Stop Cardea checking for updates by itself.',
-    // auto needs a person at the terminal (D41); notify and off may come from a script.
+    // auto needs a person at the terminal; notify and off may come from a script.
     scriptable: ({ mode }) => mode !== 'auto',
   },
   async handler(ctx, { mode }) {

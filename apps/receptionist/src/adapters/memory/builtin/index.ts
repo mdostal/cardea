@@ -1,4 +1,4 @@
-// `memory.builtin` in the application (R0.6, M5-G). Wraps the engine's `createBuiltinMemory`
+// `memory.builtin` in the application. Wraps the engine's `createBuiltinMemory`
 // with the application's SQLite `GraphStorage` over the receptionist's own database, runs the
 // one-time key-value data move on first open, and fails doctor/startup when SQLite lacks FTS5.
 import type { AdapterDescriptor, ScopeStorage } from '@cardea/conversation';
@@ -48,7 +48,7 @@ async function hasTable(store: SqlStore, name: string): Promise<boolean> {
 }
 
 export interface MemoryBuiltinDescriptorOptions {
-  /** Test seam for simulating a SQLite build without FTS5 (M5.15). */
+  /** Test seam for simulating a SQLite build without FTS5. */
   hasFts5?: () => boolean;
 }
 

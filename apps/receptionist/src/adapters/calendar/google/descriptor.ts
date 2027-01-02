@@ -1,7 +1,7 @@
-// The `calendar.google` adapter descriptor (j3-calendar-google, D16-D19, D24, D45): the operator's own
+// The `calendar.google` adapter descriptor: the operator's own
 // client, created with the help of these steps, and a permission to read events given in the browser.
 // The permission is asked for after the questions (wizard/calendar-read.ts) and only at a terminal.
-// Offered last and marked advanced (PANT-2744): the persona simulation found operators who had no
+// Offered last and marked advanced: the persona simulation found operators who had no
 // Google Cloud client and nothing on this step that offered another way, so it says how to go back to
 // the private calendar link, which reads the same Google calendar with no client.
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';

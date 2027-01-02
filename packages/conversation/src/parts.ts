@@ -1,4 +1,4 @@
-// Origin-tagged parts for content that is not the other party's (B4.33). A
+// Origin-tagged parts for content that is not the other party's. A
 // tool result or a memory value is data with its origin attached; it can
 // never become a party part in a Turn or a rule in `TrustedRules`.
 import type { ContentPart } from './turn.js';
@@ -7,7 +7,7 @@ import type { ContentPart } from './turn.js';
 export type ToolPart = Extract<ContentPart, { type: 'text' }> & { origin: 'tool' };
 /** A text part from a memory value. */
 export type MemoryPart = Extract<ContentPart, { type: 'text' }> & { origin: 'memory' };
-/** A text part from the background brain (PANT-2904): a thought, its question or what it found. */
+/** A text part from the background brain: a thought, its question or what it found. */
 export type BrainPart = Extract<ContentPart, { type: 'text' }> & { origin: 'brain' };
 
 function textOf(value: string, what: string): string {

@@ -23,9 +23,9 @@ const listOutput = z.strictObject({
       scopes: z.array(z.enum(UI_SCOPES)),
       /** The browser said at sign-in that it runs as the installed app; display only, never a permission. */
       installed: z.boolean(),
-      /** Whether the session holds a push subscription (s12-push); revoking the session deletes it. */
+      /** Whether the session holds a push subscription; revoking the session deletes it. */
       push: z.boolean(),
-      /** `door`: signed in at the shared page for several companies, not here (PANT-4908). */
+      /** `door`: signed in at the shared page for several companies, not here. */
       via: z.enum(['page', 'door']),
       created_at: z.string(),
       expires_at: z.string(),
@@ -105,7 +105,7 @@ export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof rev
   },
 };
 
-// Web push to a browser session (s12-push). The browser asks for the install's public VAPID key,
+// Web push to a browser session. The browser asks for the install's public VAPID key,
 // subscribes with its push service, and hands the subscription to `ui.push.subscribe`; a push then
 // carries `{kind, id}` only. A browser reaches its own session alone; the CLI and MCP name one. A
 // session's subscription is deleted with the session, and a push service that says it is gone has it

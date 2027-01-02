@@ -1,4 +1,4 @@
-// `settings.forward.list|set` (PANT-3738, D152): the phones callers are put through to, on every surface.
+// `settings.forward.list|set`: the phones callers are put through to, on every surface.
 //
 // Changing them decides where a stranger's call goes, so it takes a person: at the terminal, or signed in to the page.
 // An API or MCP client only makes a pending approval. Numbers are masked in a list without `read_sensitive`, in the

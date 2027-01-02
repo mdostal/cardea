@@ -22,7 +22,7 @@ export interface TranscriptPlayback {
   playingSeq: number | null;
 }
 
-/** A line Cardea did not hear itself: the service whose own transcript it is from (PANT-4312). */
+/** A line Cardea did not hear itself: the service whose own transcript it is from. */
 const FROM: Readonly<Record<string, string>> = {
   google_meet: "From Google Meet's transcript",
   zoom: "From Zoom's transcript",

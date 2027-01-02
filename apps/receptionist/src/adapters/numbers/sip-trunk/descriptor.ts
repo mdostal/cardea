@@ -1,4 +1,4 @@
-// The numbers of a SIP trunk (PANT-3025). The number lives with the SIP trunk company: the operator buys it
+// The numbers of a SIP trunk. The number lives with the SIP trunk company: the operator buys it
 // in the company's portal and types it into the SIP trunk channel's setup, which is where the calls to it are
 // taken. Buying one from setup is per company and planned; until then this adapter has nothing to search,
 // buy or bind, and its one wizard step only says where the number comes from.

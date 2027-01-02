@@ -1,4 +1,4 @@
-// Said on a page that is in use while a newer version of the app is ready (PANT-3554).
+// Said on a page that is in use while a newer version of the app is ready.
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { useNewVersion } from './service-worker';

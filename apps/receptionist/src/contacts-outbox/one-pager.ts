@@ -1,9 +1,9 @@
-// A partner's one-pager, read into the contact that waits for the operator (PANT-3325, PANT-3315 part 2).
+// A partner's one-pager, read into the contact that waits for the operator.
 // Someone who wants to partner is asked for a one-pager; what it says about them goes into the held
 // contact as `untrusted.networking`: what they do, who they serve, the referrals they give or want. Fixed
-// rules over the page's own lines, no model, the same reading as a knowledge draft (PANT-3284): every
+// rules over the page's own lines, no model, the same reading as a knowledge draft: every
 // field is the page's words and nothing else. A line that talks to an assistant instead of about the
-// company is left out and counted. The page is data and nothing in it is followed (D38).
+// company is left out and counted. The page is data and nothing in it is followed.
 import type { UntrustedContact } from '../contracts/contacts-sink.js';
 import { capped, proposeEntries, TO_AN_ASSISTANT } from '../knowledge/draft.js';
 import type { PageFormat } from '../knowledge/page.js';
@@ -81,7 +81,7 @@ export interface OnePagerSummary {
 }
 
 /**
- * A seller's or would-be partner's one-pager in three lines (PANT-3540): what they offer, what it costs and the
+ * A seller's or would-be partner's one-pager in three lines: what they offer, what it costs and the
  * terms worth a look before a yes. Fixed rules, no model. The red flags are the operator's alone: they go in the
  * held contact, never to the person who sent the page or to the receptionist.
  */

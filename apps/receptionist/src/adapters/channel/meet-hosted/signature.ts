@@ -1,4 +1,4 @@
-// Who may tell the receptionist what was said (J3.103): a request on the public route counts only with
+// Who may tell the receptionist what was said: a request on the public route counts only with
 // the service's signature over its exact bytes, made a moment ago.
 //
 // Read on 2026-12-14 (docs.recall.ai, "Authenticating requests"): `webhook-id`, `webhook-timestamp` and

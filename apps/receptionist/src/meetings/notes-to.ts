@@ -1,4 +1,4 @@
-// The full notes of a meeting, sent to the operator (PANT-4251, s42-notes-to-me): one destination per install, the
+// The full notes of a meeting, sent to the operator: one destination per install, the
 // same kinds as the daily brief's (their own mailbox through a Gmail connection, or an `operator_only` channel), never
 // a guest. Off until a destination is chosen; the notice with a link stays as it is.
 //
@@ -136,7 +136,7 @@ export interface MeetingNotes {
     failed: boolean;
   }[];
   link: string | undefined;
-  /** Where the meeting service's own transcript stands, when that is worth a word (PANT-4312). */
+  /** Where the meeting service's own transcript stands, when that is worth a word. */
   transcript?: string;
 }
 

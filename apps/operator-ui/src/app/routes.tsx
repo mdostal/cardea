@@ -1,4 +1,4 @@
-// The screens, one line each, and the menu entries they sit under (PANT-3419). A screen story replaces its
+// The screens, one line each, and the menu entries they sit under. A screen story replaces its
 // placeholder by changing its own line only. Every screen keeps its own address, so old links still work; the menu
 // shows the entries, and an entry with several screens shows them as tabs above the screen.
 import type { ComponentType, ReactNode } from 'react';
@@ -88,7 +88,7 @@ export const sections: readonly Section[] = [
     ],
   },
   {
-    // Its own entry (PANT-3659): coming and past meetings, and for a past one what was decided and who does what.
+    // Its own entry: coming and past meetings, and for a past one what was decided and who does what.
     path: '/meetings',
     label: 'Meetings',
     icon: 'meetings',
@@ -112,7 +112,7 @@ export const sections: readonly Section[] = [
     ],
   },
   {
-    // What each receptionist did, in figures (PANT-3892).
+    // What each receptionist did, in figures.
     path: '/insights',
     label: 'Insights',
     icon: 'insights',
@@ -154,7 +154,7 @@ export const sections: readonly Section[] = [
 
 /**
  * Pages that keep their address under Settings and belong to another entry: connecting the calendar people book on is
- * part of Calendar, and getting a phone line part of Phone numbers (PANT-3612).
+ * part of Calendar, and getting a phone line part of Phone numbers.
  */
 export const ELSEWHERE: readonly { pattern: string; section: string }[] = [
   { pattern: '/settings/reconfigure/booking', section: '/calendar' },
@@ -177,5 +177,5 @@ export const HOME = '/home';
 /** The live panel: what "Pop out" opens. */
 export const LIVE_PATH = '/live';
 
-/** The old per-receptionist Character screen (PANT-3379); it redirects to Characters for one release. */
+/** The old per-receptionist Character screen; it redirects to Characters for one release. */
 export const OLD_CHARACTER_PATH = '/character';

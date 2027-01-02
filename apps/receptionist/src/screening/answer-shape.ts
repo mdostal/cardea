@@ -1,8 +1,8 @@
-// Whether a stated answer plausibly answers its question (PANT-2730). `isStated` proves the caller said
+// Whether a stated answer plausibly answers its question. `isStated` proves the caller said
 // the words; it does not prove the words answer what was asked. A model that records the caller's claim
 // "I am a friend of the owner" as the name and "the owner" as the company would fill the required
-// questions with a claim, and the gate would put the caller through. This check is code, not the model
-// (D38): a few short named word lists, no model call. An answer that fails it is not kept, so the gate
+// questions with a claim, and the gate would put the caller through. This check is code, not the model:
+// a few short named word lists, no model call. An answer that fails it is not kept, so the gate
 // asks the question again or the call ends with a message.
 //
 // It turns down only clear cases, because a false refusal makes a real caller repeat themselves:

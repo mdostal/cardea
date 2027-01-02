@@ -1,10 +1,10 @@
-// `GET /api/v1/ui/dictation` (PANT-3517, D110): speaking into a text box instead of typing. The browser sends the
+// `GET /api/v1/ui/dictation`: speaking into a text box instead of typing. The browser sends the
 // operator's microphone as 24 kHz mono PCM over one WebSocket on the operator listener; the route hands it to the
 // receptionist's own speech-to-text (the same adapters, in the same order, as Talk by voice) and sends back only the
 // words it wrote down. No conversation runs: nothing is answered, nothing is sent on, and the page puts the words in
 // its box for the person to change before Send.
 //
-// Trust rules are the voice route's (PANT-3415): same origin, the signed-in browser session's token in the first
+// Trust rules are the voice route's: same origin, the signed-in browser session's token in the first
 // message (never the address), and only a `ui` session with the write scope for that receptionist. The sound is
 // never kept or logged: each frame goes to the speech service and is dropped, and nothing the browser sent is
 // repeated except the words the speech service wrote down, back to the same socket.

@@ -1,4 +1,4 @@
-// Lines of a call that Cardea did not hear itself (PANT-4312, migration 0097): they are stored after the call's own and
+// Lines of a call that Cardea did not hear itself (migration 0097): they are stored after the call's own and
 // belong where their time says. Everything that shows or reads a whole conversation puts them there.
 
 import type { MeetingPlatform } from '../contracts/meeting.js';

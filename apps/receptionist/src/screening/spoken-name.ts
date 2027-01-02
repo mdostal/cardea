@@ -1,4 +1,4 @@
-// The answer to "your name?" is the name (PANT-4142). A model took an unusual one for small talk, kept nothing and
+// The answer to "your name?" is the name. A model took an unusual one for small talk, kept nothing and
 // left the caller without a question. So code reads the answer itself: a short answer given right after the
 // question is the name, as it was said, however odd. It is never judged. Only an answer with no name in it (a sound,
 // a "yes", a question, a whole sentence) is left alone, and then the question may be asked once more.

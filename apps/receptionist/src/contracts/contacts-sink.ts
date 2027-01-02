@@ -1,12 +1,12 @@
-// The `contacts_sink` capability contract (D81, D17): where the people a receptionist meets are offered.
-// A sink is the operator's own contact book or a file export; Cardea is not one (D8 and D68 keep it
-// from building a CRM). With no sink chosen, the built-in `contacts_sink.none` keeps nothing.
+// The `contacts_sink` capability contract: where the people a receptionist meets are offered.
+// A sink is the operator's own contact book or a file export; Cardea is not one,
+// and builds no CRM. With no sink chosen, the built-in `contacts_sink.none` keeps nothing.
 //
 // One proposal is one person from one conversation. It has two halves that never mix:
 //   - `source`, `cardeaContactId` and `trusted` are made by Cardea (ids, times, the contact's level,
 //     the handover outcome). `trusted.level_reason` is internal: it goes to the operator's own sink and
 //     nowhere else, never to a public receptionist, a prompt or the public listener.
-//   - `untrusted` is what the other party said, wrote or showed, or what a model wrote from it (D38).
+//   - `untrusted` is what the other party said, wrote or showed, or what a model wrote from it.
 //     A sink stores and returns it under a marked `untrusted` object and never flattens it into the
 //     trusted fields, a note or an instruction.
 // Nothing here imports the operations layer, settings or control: the model's side of the application
@@ -49,7 +49,7 @@ export const contactSourceSchema = z.strictObject({
 });
 export type ContactSource = z.infer<typeof contactSourceSchema>;
 
-/** What the other party gave, said or wrote, or a model wrote from it. Data only (D38, D41). */
+/** What the other party gave, said or wrote, or a model wrote from it. Data only. */
 export const untrustedContactSchema = z.strictObject({
   name: text(200).optional(),
   emails: z.array(text(254)).max(10).default([]),
@@ -69,7 +69,7 @@ export const untrustedContactSchema = z.strictObject({
     .strictObject({ introducedBy: text(200).optional(), to: text(200).optional(), where: text(500).optional() })
     .optional(),
   /**
-   * A soft networker's own account of their work (PANT-2996, `ROLODEX_ONLY`): what they do, who they
+   * A soft networker's own account of their work (`ROLODEX_ONLY`): what they do, who they
    * serve and what referrals they give or want. Their words, never Cardea's judgement of the fit.
    */
   networking: z
@@ -85,7 +85,7 @@ export type UntrustedContact = z.infer<typeof untrustedContactSchema>;
 /** What Cardea decided or did. `level_reason` is internal to the operator's own sink. */
 export const trustedContactSchema = z.strictObject({
   level: text(64).optional(),
-  /** Internal (D68). Never public, never in a prompt, never in a log. */
+  /** Internal. Never public, never in a prompt, never in a log. */
   level_reason: text(1000).optional(),
   outcome: text(64).optional(),
   followUpAt: when.optional(),
@@ -94,7 +94,7 @@ export type TrustedContact = z.infer<typeof trustedContactSchema>;
 
 export const contactProposalSchema = z.strictObject({
   source: contactSourceSchema,
-  /** The install-scoped contact id (`ct_…`, D58). */
+  /** The install-scoped contact id (`ct_…`). */
   cardeaContactId: z.string().regex(/^ct_[0-9a-f]{24}$/, 'a contact id looks like ct_ and 24 hex characters'),
   untrusted: untrustedContactSchema,
   trusted: trustedContactSchema.default({}),

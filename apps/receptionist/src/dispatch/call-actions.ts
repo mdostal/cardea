@@ -1,4 +1,4 @@
-// Sending a call's action items on (PANT-3400): the operator passes the action items of a call's notes
+// Sending a call's action items on: the operator passes the action items of a call's notes
 // to the pipeline behind the dispatch webhook (`dispatch webhook set`), which can make tickets of them.
 // It is the same connection outcomes use: one POST, signed the same way (`signWebhook`), to the same
 // address. The item texts, the words a person used and who said them came from the call, so they are

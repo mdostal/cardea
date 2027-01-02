@@ -1,4 +1,4 @@
-// The `tts.elevenlabs` descriptor (PANT-3533): speech with an ElevenLabs voice, cloned ones included, and
+// The `tts.elevenlabs` descriptor: speech with an ElevenLabs voice, cloned ones included, and
 // the operator's own key. The API was read on 2026-12-25: POST /v1/text-to-speech/{voice_id}, its
 // `/stream` twin, the `xi-api-key` header, `output_format` in the query, and GET /v2/voices for the
 // account's voices.

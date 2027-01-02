@@ -1,4 +1,4 @@
-// The model that scores a receptionist's finished calls (PANT-3286): `judge.model`. A plain name is another
+// The model that scores a receptionist's finished calls: `judge.model`. A plain name is another
 // model of the receptionist's own llm adapter, with the same key and endpoint; `llm.<adapter>/<model>` is a
 // model of another llm adapter of this build, with that adapter's own stored key. No default is guessed:
 // scoring sends the call to a model and costs money, so a person chooses it.

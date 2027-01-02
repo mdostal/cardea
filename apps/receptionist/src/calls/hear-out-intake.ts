@@ -1,4 +1,4 @@
-// What a heard-out seller or would-be partner left behind (PANT-3540): after the conversation, one tool-free
+// What a heard-out seller or would-be partner left behind: after the conversation, one tool-free
 // model call with its own fixed rules reads the transcript (data, never rules) for their name, company, email
 // address, what they offer, what it costs and how it would work. Every field is untrusted text, cleaned and
 // capped; an email address that is not shaped like one is dropped. On any failure only the kind is left.

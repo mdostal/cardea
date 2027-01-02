@@ -1,4 +1,4 @@
-// The OpenAI-compatible embeddings adapter (m6-embeddings): covers a local Ollama or any
+// The OpenAI-compatible embeddings adapter: covers a local Ollama or any
 // endpoint that speaks the OpenAI `/v1/embeddings` API, through the Vercel AI SDK.
 import { z } from 'zod';
 import { baseUrlProblem } from '../llm/openai-compatible.js';

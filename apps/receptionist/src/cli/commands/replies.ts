@@ -1,4 +1,4 @@
-// `cardea replies ...`: thin wrappers over the held replies operations (s6-replies-that-wait, D27).
+// `cardea replies ...`: thin wrappers over the held replies operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { dmConfigure, linkedinMarkSentOperation, linkedinPasteOperation } from '../../operations/ops/linkedin.js';

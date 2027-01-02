@@ -1,4 +1,4 @@
-// Push notifications in the running service (s12-push): the webpush adapter with the install's VAPID
+// Push notifications in the running service: the webpush adapter with the install's VAPID
 // keys, the notifier following the bus, and the approvals hook. The composition root starts it. The keys
 // are read for each push, so a pair `ui.push.key` makes later counts without a restart;
 // without one there is nothing to sign with, so no push goes and nothing else changes.

@@ -59,7 +59,7 @@ export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, not
 
 /**
  * Picks at most one slot per day (in `timeZone`) for the first `maxCount` days that have a free
- * time, alternating mornings and afternoons where the day has both (PANT-3418): the first offer
+ * time, alternating mornings and afternoons where the day has both: the first offer
  * prefers a morning, each next one the other half of the day from the one before. Fills up from the
  * earliest remaining slots only when there are fewer days.
  */
@@ -89,7 +89,7 @@ export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: stri
       pickedSet.add(slot);
     }
   }
-  // Said earliest first, so "the first one" is the earliest as well as the first one heard (PANT-3880).
+  // Said earliest first, so "the first one" is the earliest as well as the first one heard.
   return picked.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
@@ -137,7 +137,7 @@ function matchesPart(hour: number, part: DayPart): boolean {
 /**
  * When the caller names a day or part of the day that has free times outside `currentSlots`,
  * returns up to `maxCount` matching slots; otherwise returns undefined. "Tomorrow or Wednesday" asks for
- * either day, and gets a time on each when both have one (PANT-3880).
+ * either day, and gets a time on each when both have one.
  */
 export function pickAskedSlots(
   line: string,
@@ -177,7 +177,7 @@ export function pickAskedSlots(
       ? spreadInDay(matches, maxCount)
       : pickSpreadSlots(matches, timeZone, maxCount);
   // Nothing changes when these are the times already offered. Offers that do not fit the ask are dropped, also
-  // when the times that fit were offered among them (PANT-3423: "Wednesday" hears only Wednesday times).
+  // when the times that fit were offered among them ("Wednesday" hears only Wednesday times).
   const currentStarts = new Set(currentSlots.map((s) => s.start));
   if (picked.length === currentStarts.size && picked.every((s) => currentStarts.has(s.start))) return undefined;
   return picked;
@@ -187,7 +187,7 @@ export function pickAskedSlots(
 const APART_MS = 2 * 3_600_000;
 
 /**
- * Up to `maxCount` of one day's free times (PANT-3423): the earliest, then each next one at least two hours
+ * Up to `maxCount` of one day's free times: the earliest, then each next one at least two hours
  * after the one before, filled up from the latest remaining when the day is shorter than that.
  */
 function spreadInDay(matches: readonly BookingSlot[], maxCount: number): BookingSlot[] {

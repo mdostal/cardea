@@ -1,4 +1,4 @@
-// A scripted text adapter for tests (c4-channel-message-contract): the parts of the message contract
+// A scripted text adapter for tests: the parts of the message contract
 // over an in-memory platform. The platform holds threads where people, bots and the receptionist
 // itself post; the adapter reports what people post, drops its own and automated messages, and
 // keeps what it delivered. Its identity kind, assurance and `selfPairing` are options, so one test

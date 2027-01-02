@@ -1,5 +1,5 @@
-// The install-level storage adapter (D59), built from the stored install settings: `storage.local`,
-// `storage.folder` or `storage.restic` (PANT-2887). Its scope is the install: its id is the install
+// The install-level storage adapter, built from the stored install settings: `storage.local`,
+// `storage.folder` or `storage.restic`. Its scope is the install: its id is the install
 // instance id, its secrets are the `_install` secrets of the adapter, and its own directory is
 // `<home>/storage/<adapter-id>` (mode 0700).
 import { lstatSync, mkdirSync } from 'node:fs';

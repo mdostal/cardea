@@ -1,4 +1,4 @@
-// `cardea door …` (PANT-4909): one page for all companies on this computer. Each command acts outside every install,
+// `cardea door …`: one page for all companies on this computer. Each command acts outside every install,
 // so none wraps an operation; each is listed in operations/exclusions.ts.
 import type { Command } from 'commander';
 import { cliRuntimeOf } from '../../operations/commander.js';

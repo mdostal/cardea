@@ -1,4 +1,4 @@
-// The pictures of Insights (PANT-3892). Each has its numbers as a table beside it, so the picture itself is hidden from
+// The pictures of Insights. Each has its numbers as a table beside it, so the picture itself is hidden from
 // a screen reader and out of the Tab order; under a pointer its parts open the conversations they stand for. Every
 // kind has its own pattern besides its colour, and the number stands on the bar.
 import { Link } from 'wouter';

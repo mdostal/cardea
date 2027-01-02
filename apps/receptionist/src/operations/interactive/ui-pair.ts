@@ -4,7 +4,7 @@
 // a terminal, so the code never lands in a file or a log; the code is printed once and only its
 // digest is stored; a new code replaces an unused one.
 //
-// A phone (s12-phone-pairing, D92): when an operator address is set, it also prints that address
+// A phone: when an operator address is set, it also prints that address
 // and a QR code of the address only. The QR payload is built from the address alone and never sees
 // the code, so a photo of the screen does not sign anyone in; the phone opens the address and the
 // operator types the code on its sign-in screen, as on any browser.
@@ -31,7 +31,7 @@ const WILDCARDS = new Set(['0.0.0.0', '::']);
 
 /**
  * The address the browser opens: the operator listener's `/ui/`. A running service wrote down where it listens; the
- * environment of this terminal may name another home's port, and counts only while nothing runs (PANT-4559).
+ * environment of this terminal may name another home's port, and counts only while nothing runs.
  */
 function uiAddress(home: HomePath, env: NodeJS.ProcessEnv): { url: string; everyAddress: boolean; running: boolean } {
   const { host, port } = resolveListenConfig(env).operator;

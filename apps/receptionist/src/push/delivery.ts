@@ -1,8 +1,8 @@
-// How things reach the operator (PANT-3530, `house_rules.delivery`): a taken message or a booking is pushed at once
+// How things reach the operator (`house_rules.delivery`): a taken message or a booking is pushed at once
 // (`now`), left for the daily list (`daily`), or pushed at once only when it scores at least
 // `house_rules.delivery_score` (`above_score`). Only the `message` and `booking` pushes are held back: a handover is
 // a caller waiting on the line, and an approval waits for the operator, so those always go.
-// The score is the value rating (s21-value-rating) of the caller's latest rated booking, read in code; a caller with
+// The score is the value rating of the caller's latest rated booking, read in code; a caller with
 // no rating has no score, and their items wait for the daily list. A message whose note starts with `URGENT:` (the
 // urgent rule outside its hours, screening/through.ts) is pushed whatever the mode, as an ordinary push.
 import type { PushKind } from '../contracts/push.js';

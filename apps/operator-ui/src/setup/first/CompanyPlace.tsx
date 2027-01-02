@@ -1,4 +1,4 @@
-// "Your company" (PANT-3527): one field for the web address, or "I have no website", and one button. Cardea
+// "Your company": one field for the web address, or "I have no website", and one button. Cardea
 // reads the site page by page with knowledge.scan and says what it finds while the facts appear, each with the page
 // it came from. It reads aloud only after that press, and not when "Read it to me aloud" is off. Read text is
 // data: it is drawn as marked text and never spoken as Cardea's own words, which name only counts and topics.
@@ -232,7 +232,7 @@ export function CompanyPlace() {
     change((old) => ({ facts: old.facts.map((fact) => (fact.topic === topic ? { ...fact, keep } : fact)) }));
 
   const personal = isPersonal(state.company);
-  /** The company's part of the page, put aside while Personal is chosen and back as it was (PANT-4260). */
+  /** The company's part of the page, put aside while Personal is chosen and back as it was. */
   const aside = useRef<{ company: string; facts: FirstFact[]; site: string } | null>(null);
   const choose = (whom: string) => {
     if (isPersonal(whom)) {

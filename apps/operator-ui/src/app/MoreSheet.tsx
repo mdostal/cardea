@@ -1,5 +1,5 @@
-// "More" in the bottom bar on a phone (PANT-2739). The bar holds the screens where the daily flows start; More
-// opens a sheet from the bottom with the other menu entries (PANT-3419). The sheet is a
+// "More" in the bottom bar on a phone. The bar holds the screens where the daily flows start; More
+// opens a sheet from the bottom with the other menu entries. The sheet is a
 // native modal dialog: focus stays in it, Escape or a tap outside closes it, and choosing a screen goes there and
 // closes it. The button's name stays "More" whatever is open, so a screen reader and a replayed crawl find it the
 // same way each time; it is marked when the open screen is one of the sheet's. The sheet is put at the end of the
@@ -21,7 +21,7 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly Section[]; 
   const [location] = useLocation();
   const { slug } = useSelection();
   const own = useReceptionists().list?.find((one) => one.slug === slug);
-  // Close, Escape and a tap outside send the sheet back down first (PANT-3618); choosing a screen goes there at once.
+  // Close, Escape and a tap outside send the sheet back down first; choosing a screen goes there at once.
   const leave = useLeave(ref);
   const dismiss = () => leave(onClose);
 

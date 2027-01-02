@@ -1,5 +1,5 @@
-// Create (PANT-3394): makes the assistants and receptionists of the draft, the way the browser wizard does. Each
-// role goes through `receptionist.add` with the wizard's own answers, so its gate decides (D41): a role for people
+// Create: makes the assistants and receptionists of the draft, the way the browser wizard does. Each
+// role goes through `receptionist.add` with the wizard's own answers, so its gate decides: a role for people
 // outside is made at once; one for the team, or one that puts an assistant on both sides of the wall, becomes a
 // pending approval, and so does the manner of an assistant. Answering outside callers stays off and nothing is
 // recorded. It may run again: what is there is left alone, and only what is missing is made or asked for.
@@ -253,7 +253,7 @@ export async function createFromDraft(ctx: OperationContext, chats: SetupChats, 
     });
   }
 
-  // Each assistant gets a voice of its own, suggested from its manner, so no two sound the same (PANT-3518).
+  // Each assistant gets a voice of its own, suggested from its manner, so no two sound the same.
   const known = (await readAssistants(ctx.home)).assistants;
   const ours = new Set(draft.assistants.map((one) => slugOf(one.id)));
   const voices = suggestVoices(

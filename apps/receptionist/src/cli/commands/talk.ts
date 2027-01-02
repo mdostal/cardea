@@ -1,9 +1,9 @@
-// `cardea talk <slug>` (s1-console-channel): a text conversation with a receptionist in the terminal.
+// `cardea talk <slug>`: a text conversation with a receptionist in the terminal.
 // An interactive session, not an operation; it is listed in operations/exclusions.ts. It talks to the
 // receptionist as it is stored in the instance home; `--config` is the development form that reads a
 // screening file and a model from the environment instead. No flag takes a secret.
-// `--voice` (s1-livekit-runtime) runs the local voice page instead: see operations/interactive/talk-voice.ts.
-// `--vouched` (PANT-3005) has the operator vouch for `--caller` at the terminal, so the session reads and
+// `--voice` runs the local voice page instead: see operations/interactive/talk-voice.ts.
+// `--vouched` has the operator vouch for `--caller` at the terminal, so the session reads and
 // writes that caller's memory card; it is terminal only and no operation takes it (control/exclusions.ts).
 //
 // `cardea talk-session …` (ui-talk-page): thin wrappers over the talk operations the talk page calls.

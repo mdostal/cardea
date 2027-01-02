@@ -1,4 +1,4 @@
-// The live check of a Telegram bot token in setup (PANT-3360): it asks Telegram who the bot is, through the
+// The live check of a Telegram bot token in setup: it asks Telegram who the bot is, through the
 // client the channel itself uses (chat-sdk/telegram.ts), so Cardea has one piece of code that talks to
 // Telegram. Nothing is changed or stored. The check still sends the token to Telegram: that is what is asked.
 import type { GuideCheckResult } from '@cardea/conversation';

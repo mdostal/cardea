@@ -1,5 +1,5 @@
-// Dial-in numbers and the digits that follow them (j3-invite-parser, plan
-// section 4.8). Extraction keys on number shapes first and labels second:
+// Dial-in numbers and the digits that follow them.
+// Extraction keys on number shapes first and labels second:
 //
 // 1. A number followed directly by pauses and digits, as in a `tel:` address or
 //    a "one tap" line (`+1 303 555 0100,,123456789#,,,,*123456#`): the number and

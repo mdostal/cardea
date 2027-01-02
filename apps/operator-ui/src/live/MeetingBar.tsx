@@ -1,4 +1,4 @@
-// The meeting on the live panel (j3-meetings-ui, D46): the badge, the platform, what it is doing, how
+// The meeting on the live panel: the badge, the platform, what it is doing, how
 // long it has been in of how long it may stay, what the invitation says as marked text, and Leave. It is
 // shown while the receptionist gets into a meeting too, when there is no conversation yet. Takeover and
 // recording are the panel's own controls, as on a call.
@@ -242,7 +242,7 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         {elapsed ? (
           <span className="small" data-elapsed>
             {elapsed}
-            {/* Only taking notes it may stay longer than the setting's own hour (PANT-4249). */}
+            {/* Only taking notes it may stay longer than the setting's own hour. */}
             {max === null || (since !== null && time - since > max * 60_000)
               ? ' in the meeting'
               : ` of ${max} min at most`}

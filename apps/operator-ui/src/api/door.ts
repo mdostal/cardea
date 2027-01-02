@@ -1,6 +1,6 @@
-// Several companies behind one address (s51): what that address itself answers, beside what it passes on to a company.
+// Several companies behind one address: what that address itself answers, beside what it passes on to a company.
 // `docs/contract.md` of the epic lists the calls. They carry the one sign-in of this device, which stands for every
-// company there (D252), so they are the only calls of the page that are not below a company's path.
+// company there, so they are the only calls of the page that are not below a company's path.
 //
 // `fetch` is for the calls to the company of the page. It reads one thing out of an answer: whether the address said
 // that the company itself cannot be asked. A company that is away never signs anybody out of the others.

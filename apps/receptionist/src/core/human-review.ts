@@ -1,4 +1,4 @@
-// Runs Human Review for one receptionist in the running service (PANT-3807): every held reply whose kind
+// Runs Human Review for one receptionist in the running service: every held reply whose kind
 // needs an approval is filed, followed and, once approved, sent exactly once through its channel. Nothing
 // runs while no `human_review` kind is on; the approvals adapter is opened only when one is.
 import type { ApprovedReply } from '../channels/text/runner.js';

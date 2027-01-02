@@ -1,10 +1,10 @@
 // Which adapters of this build join meetings for a receptionist, and in which order
-// (j3-meetings-store-policy-ops, meetings plan 4.1, 4.6). A joiner is a channel adapter on the list of
+// (4.6). A joiner is a channel adapter on the list of
 // joiner-ids.ts. One that joins by link is an entry of `meetings.joiners`; the dial-in joiner is the
 // receptionist's own phone channel, because the call goes out on its number. The order of the meeting's service
 // (`meetings.orders`, else `meetings.order`) says which kinds are tried, and in which order; a kind that is left out is
 // not used. A meeting service's transcript adapter is an entry of `meetings.joiners` too, of the kind `afterwards`: it
-// joins nothing (PANT-4312). `this_computer` has no adapter.
+// joins nothing. `this_computer` has no adapter.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { MeetingJoiner, MeetingPlatform } from '../contracts/meeting.js';
@@ -56,7 +56,7 @@ export const buildJoinerKinds: JoinerKinds = (id) =>
     : undefined;
 
 /**
- * Who hears and who speaks for the receptionist in a meeting, for its usage record (PANT-2889). The
+ * Who hears and who speaks for the receptionist in a meeting, for its usage record. The
  * joiner hears: the hosted bot service and the meeting bot transcribe, Google Meet in Chrome reads the
  * captions, the dial-in call is the carrier's speech, or on a Plivo line the receptionist's own listener. The
  * hosted bot, Google Meet in Chrome and a Plivo call speak with the receptionist's TTS voice, when it has one; the
@@ -96,7 +96,7 @@ export interface JoinerChoice {
 }
 
 /**
- * Whether the receptionist may call a meeting's phone number (PANT-4256): the operator's choice. Not chosen, a line
+ * Whether the receptionist may call a meeting's phone number: the operator's choice. Not chosen, a line
  * that joined meetings before there was a choice goes on, and any other does not.
  */
 export const dialInAllowed = (document: JoinerDocument): boolean =>
@@ -128,11 +128,11 @@ export function wayChoices(document: JoinerDocument, kinds: JoinerKinds, platfor
 export const joinerChoices = (document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform) =>
   wayChoices(document, kinds, platform).filter(({ kind }) => isLiveWay(kind));
 
-/** The adapters that fetch the service's own transcript after a meeting, when that is in its order (PANT-4312). */
+/** The adapters that fetch the service's own transcript after a meeting, when that is in its order. */
 export const transcriptChoices = (document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform) =>
   wayChoices(document, kinds, platform).filter(({ kind }) => kind === 'afterwards');
 
-/** The ways in the order that nothing is set up for: they are passed over, and that is no failure (PANT-4311). */
+/** The ways in the order that nothing is set up for: they are passed over, and that is no failure. */
 export function notSetUp(document: JoinerDocument, kinds: JoinerKinds, platform?: MeetingPlatform): WayKind[] {
   const there = new Set(wayChoices(document, kinds, platform).map(({ kind }) => kind));
   return orderFor(document, platform).filter((kind) => kind !== 'this_computer' && !there.has(kind));

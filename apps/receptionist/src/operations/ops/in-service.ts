@@ -1,5 +1,5 @@
 // The live calls are in the running service (`cardea start`); the CLI and stdio MCP are other processes
-// that hold none (PANT-2787). There a live-call or recording control is sent, as the same operation with
+// that hold none. There a live-call or recording control is sent, as the same operation with
 // the same input, to the operator API of the service on the same home, which runs and audits it. The
 // confirmation was already given on the surface that asked, so it is sent along.
 import type { z } from 'zod';

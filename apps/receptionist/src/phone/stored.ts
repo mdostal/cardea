@@ -1,4 +1,4 @@
-// The phone channel over stored settings and stored secrets (s1-wizard-e2e, D16, D45): what
+// The phone channel over stored settings and stored secrets: what
 // `PhoneSettingsPort` was written for. The composition root builds this for one receptionist when
 // the resolver creates its `channel.phone-twilio`; nothing is read from a config file or the
 // environment. The public address is the install setting, the contact salt and the screening rules
@@ -68,7 +68,7 @@ const realTimers: RelayTimers = {
 };
 
 export interface StoredPhoneDeps {
-  /** The number this channel answers, when it is not simply the receptionist's own first one (PANT-3521). */
+  /** The number this channel answers, when it is not simply the receptionist's own first one. */
   line?: { account: Slug; channel: string; route: string };
   home: HomePath;
   slug: Slug;
@@ -116,11 +116,11 @@ async function storedDocument(home: HomePath, slug: Slug): Promise<SettingsDocum
 /** A phone channel's wiring: carrier speech, or on a Plivo line a runtime that takes the raw stream. */
 export type StoredPhoneWiring = Omit<PhoneTwilioWiring, 'runtime'> & {
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
-  /** The assistant this caller's call is recorded with, so its voice speaks (PANT-3386); undefined, the role's. */
+  /** The assistant this caller's call is recorded with, so its voice speaks; undefined, the role's. */
   callAssistant(contact: ContactRef): Promise<string | undefined>;
 };
 
-/** The call a contact is, for the receptionist runtime: a mixed role picks for it (PANT-3386). */
+/** The call a contact is, for the receptionist runtime: a mixed role picks for it. */
 const callOf = (contact: ContactRef | undefined): { contactId: string } | undefined =>
   contact === undefined ? undefined : { contactId: contact.contactId };
 
@@ -138,7 +138,7 @@ async function storedLineSpeaker(deps: Pick<StoredPhoneDeps, 'slug' | 'runtime'>
 
 /**
  * Who gives a call its listener or its voice: the receptionist that answers, or, when it has none of its own, the
- * one the number was set up with (PANT-3689). A number handed to another receptionist is still heard and spoken by
+ * one the number was set up with. A number handed to another receptionist is still heard and spoken by
  * what the operator chose for that number; without this the new one hears nothing and every call ends at once.
  */
 export async function speechRoleOf(
@@ -152,8 +152,8 @@ export async function speechRoleOf(
 }
 
 /**
- * Who listens and who speaks on a phone call, for its usage record (PANT-2889). Twilio's carrier speech
- * does both on the carrier. On a Plivo line Google listens when `stt.google` is set (PANT-3672), otherwise
+ * Who listens and who speaks on a phone call, for its usage record. Twilio's carrier speech
+ * does both on the carrier. On a Plivo line Google listens when `stt.google` is set, otherwise
  * Deepgram through the channel; and the receptionist's
  * TTS voice speaks when it gives WAV, otherwise the channel's Deepgram voice; Gemini Live hears the
  * caller itself and leaves only its fixed lines to that voice. Asked per call, as the channel chooses
@@ -220,7 +220,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
   const voiceRole = deps.line && !(await runtime.choose(slug, 'voice_runtime')) ? deps.line.account : slug;
   const { speechRuntime, raw, isLive } = await storedPhoneRuntime(runtime, voiceRole, channelId);
   const runtimeSettings = (await runtime.choose(voiceRole, 'voice_runtime'))?.settings ?? {};
-  // Live speaks the greeting itself, in the TTS voice (PANT-2921): the carrier says nothing first.
+  // Live speaks the greeting itself, in the TTS voice: the carrier says nothing first.
   const speech = raw
     ? { greetingMode: 'silent' as const, interruptible: true }
     : CarrierSpeechSettingsSchema.parse(runtimeSettings);
@@ -295,7 +295,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
       ...(isLive ? { realtime: { costMapping: (speechRuntime as GeminiLiveRuntime).costMapping } } : {}),
       speech: () =>
         phoneSpeechAdapters({ slug, runtime, account: deps.line?.account }, channelId, speechRuntime.runtimeId),
-      // The assistant the line names, read per call (PANT-3337, D108); never anything the caller says.
+      // The assistant the line names, read per call; never anything the caller says.
       assistant: async () => {
         const line = await lineNow();
         if (deps.line && line?.target !== slug) throw new Error('the number moved to another receptionist');
@@ -351,10 +351,10 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         return call;
       },
     },
-    // The install desk may give a call on the install line to another receptionist (S13.20).
+    // The install desk may give a call on the install line to another receptionist.
     deskAnswer: deskCallAnswer(home, slug),
     callAssistant: (contact) => receptionist.assistantFor({ contactId: contact.contactId }),
-    // The operator's forwarding test of an old line came back to this number (s11-one-phone).
+    // The operator's forwarding test of an old line came back to this number.
     forwardTestArrived: async (call) => {
       const file = await openReceptionistFile(home, slug);
       try {
@@ -363,7 +363,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<StoredPh
         await file.close();
       }
     },
-    // A new call answered busy is a missed call in Calls, and the operator is told (PANT-3654).
+    // A new call answered busy is a missed call in Calls, and the operator is told.
     missed: async ({ ends, ...call }) => {
       const line = ends && (await lineIdOf(home, ends));
       const at = new Date(clock.now()).toISOString();

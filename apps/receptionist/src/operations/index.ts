@@ -14,7 +14,7 @@ import { THREADS_OPERATIONS } from './ops/threads.js';
 import { TRUST_OPERATIONS } from './ops/trust.js';
 import { VALUE_OPERATIONS } from './ops/value.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
-// CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
+// CLI wraps it with registerOperationCommand and it is exposed on the operator API and MCP.
 
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';

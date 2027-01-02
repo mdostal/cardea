@@ -1,5 +1,5 @@
 // The resolver turns "scope S needs capability C" into that scope's singleton
-// adapter instance (R0.14, B4.5, B4.17, B4.34). It is built only by the
+// adapter instance. It is built only by the
 // composition root; adapters never see it.
 import type { AdapterSelector } from '../selector.js';
 import type { AdapterDescriptor } from './descriptor.js';
@@ -33,7 +33,7 @@ export interface ResolverOptions {
    * that is about to be created, so a non-selected adapter never gets its secrets.
    */
   scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Scope | Promise<Scope>;
-  /** The per-session selection hook (D34). Without it the configured adapter is used. */
+  /** The per-session selection hook. Without it the configured adapter is used. */
   selector?: AdapterSelector<string>;
   /** Called once for every selection, that is every `get` that names a session. */
   onSelect?(scopeId: string, capability: string, sessionId: string, adapterId: string): void;

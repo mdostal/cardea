@@ -1,4 +1,4 @@
-// Changes what the operator calls a receptionist (PANT-3519), in the menu at the top and in its settings. An empty
+// Changes what the operator calls a receptionist, in the menu at the top and in its settings. An empty
 // name is the usual one, who answers and what it does. Nothing a caller hears changes.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { OperationError } from '../api/client';

@@ -119,7 +119,7 @@ export async function phoneLeg(
       'abort',
       () => {
         mixer.stop();
-        // Drain the 40 ms D79 fade before stop closes a still-writable stream.
+        // Drain the 40 ms fade before stop closes a still-writable stream.
         play(mixer.bed(320));
       },
       { once: true },

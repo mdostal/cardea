@@ -1,4 +1,4 @@
--- The internal assistant sitting in (s18-sit-in). A meeting the operator switched it on or off for has a row
+-- The internal assistant sitting in. A meeting the operator switched it on or off for has a row
 -- in `meeting_companion`; a series switched on by a rule on its invitation has a row in
 -- `meeting_companion_series`, keyed by the event uid every meeting of the series shares. Any other meeting
 -- follows `meetings.companion.sit_in`, which is off unless the operator chose every attended meeting.

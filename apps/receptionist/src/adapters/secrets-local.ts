@@ -1,13 +1,13 @@
-// `secrets.local`: the first real adapter and the only `secrets` adapter (R0.5, R0.14, B4.9).
+// `secrets.local`: the first real adapter and the only `secrets` adapter.
 //
 // A secret resolves, in order, from the process environment variable with the encoded name, from the
 // file named by the same variable with the suffix `_FILE`, and from the line of that name in the home's
 // `secrets.env`. Every file it reads must be mode 0600 or tighter (no group or other bits); a looser
 // file is refused with a message naming the fix. On Windows, where modes mean nothing, the file's access
-// list must let in only the current user, SYSTEM and Administrators instead (PANT-3727). `set` and `delete` change only `secrets.env` lines and
+// list must let in only the current user, SYSTEM and Administrators instead. `set` and `delete` change only `secrets.env` lines and
 // keep every other line, the operator token included. Values never appear in a message.
 //
-// A value is any single line (PANT-2344). `secrets.env` holds it in one of two forms:
+// A value is any single line. `secrets.env` holds it in one of two forms:
 //   NAME=value        plain: everything after the first `=`, with the line's outer whitespace trimmed.
 //                     This is the only form earlier versions wrote, and it is still written whenever
 //                     the value reads back unchanged from it (`=`, `/`, `+`, `#`, quotes and inner
@@ -82,7 +82,7 @@ function systemAccessHost(): AccessHost {
 
 /**
  * Throws, naming the file and the icacls fix, when the access list of `path` lets anyone in but the current
- * user, SYSTEM and Administrators (Windows, where the mode says nothing; PANT-3727). A list that cannot be read
+ * user, SYSTEM and Administrators (Windows, where the mode says nothing). A list that cannot be read
  * throws too. A private verdict is kept for at most a minute, and only while the file's change time, size and
  * inode stay the same, so a secret read does not start PowerShell every time and a changed list is seen soon.
  */

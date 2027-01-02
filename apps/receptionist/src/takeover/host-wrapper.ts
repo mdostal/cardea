@@ -7,17 +7,17 @@
 // that had not left by then never does. While an operator answers, the engine is told about each
 // turn (`noteExchange`) and no model is called. The engine is told the call is held (`hold`), so the
 // turn counts for the duration and DTMF limits but not the turn limits, silence is not counted, and
-// the turn joins the history as the caller's words (PANT-3303). The lines are kept as they happen,
+// the turn joins the history as the caller's words. The lines are kept as they happen,
 // not at the release, so the summary of a call that ends during a takeover has them too. The rules are never touched.
 //
-// With a `handover` (s12-push), a screening whose model decides a forward while a paired device can be
+// With a `handover`, a screening whose model decides a forward while a paired device can be
 // asked is handed over live instead (live-handover.ts): the forward line and the engine's end are held
 // back, the caller hears the fetching line, and the conversation stays open for `take` until the wait
 // runs out or the operator lets go. Then the receptionist says the take-message line and a message-only
 // conversation on the same session takes the message; the call ends as a forward that reached nobody,
 // with that message, as on a failed forward.
 //
-// Where the caller goes is `handover.ring` (PANT-3653): `phone` leaves the forward as the model decided it, and
+// Where the caller goes is `handover.ring`: `phone` leaves the forward as the model decided it, and
 // with `app_then_phone` a wait nobody answered ends the conversation with that forward, so the phone rings.
 import type { ConversationOutcome, ReplyEvent, Turn } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';

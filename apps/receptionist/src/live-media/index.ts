@@ -1,4 +1,4 @@
-// Live media (s20-camera-mirror, s20-voice-listen): the latest picture of the character as a meeting
+// Live media: the latest picture of the character as a meeting
 // sees it, and its voice as it speaks, kept for the operator's live view and for nothing else.
 //
 // Trust rules: a picture is live only. This module holds the latest frame of each conversation in
@@ -14,7 +14,7 @@
 // recording's header and the cluster in progress to decode at all, so only those are held, in memory,
 // up to `VOICE_BACKLOG_MAX_BYTES`, and dropped with the conversation. The voice route of the same
 // file is the only listener.
-// The room picture (s20-room-picture) follows the same rules. The page draws it only from the tiles it
+// The room picture follows the same rules. The page draws it only from the tiles it
 // may show (`adapters/channel/meet-browser/room-picture.ts`); a seat takes room pictures only when its
 // receptionist's `meetings.room_picture` is `ask`, and the room route is their only reader.
 import type { Clock } from '@cardea/conversation';

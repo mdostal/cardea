@@ -1,4 +1,4 @@
-// Setup's own words with their web addresses made into links (PANT-3358), so that a step which sends you to a
+// Setup's own words with their web addresses made into links, so that a step which sends you to a
 // provider is one click. Only a whole https address becomes a link; everything else stays text, never markup.
 import { Fragment } from 'react';
 

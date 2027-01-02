@@ -1,4 +1,4 @@
-// The embeddings capability contract (m6-embeddings): text in, numbers out.
+// The embeddings capability contract: text in, numbers out.
 // Used by `recall` to find earlier conversations by meaning alongside word search.
 // Provider error text is untrusted external data and never appears in `EmbeddingsError.message`.
 

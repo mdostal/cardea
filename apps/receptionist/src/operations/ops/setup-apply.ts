@@ -150,7 +150,7 @@ async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: R
   }
   add('chattiness', document.chattiness, true);
   add('knowledge.levels', document.knowledge?.levels, true);
-  // Every role of the run and who does it, and each assistant it stores (PANT-3395): all of it is reviewed here.
+  // Every role of the run and who does it, and each assistant it stores: all of it is reviewed here.
   for (const assistant of plan.assistants.filter((one) => !one.stored))
     add(`assistant.${assistant.slug}`, { name: assistant.name, ...assistant.personality }, true);
   if (plan.role.assistant !== data.slug) add('role.assistant', plan.role.assistant, true);

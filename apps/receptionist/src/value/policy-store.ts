@@ -1,5 +1,5 @@
-// The install's value policy revisions and the outcomes they decide, in the registry database (`instance.db`)
-// (s21-value-policy, PANT-3403, D117). Revisions are append-only, like the desk rules (D103): a new one is
+// The install's value policy revisions and the outcomes they decide, in the registry database (`instance.db`).
+// Revisions are append-only, like the desk rules: a new one is
 // written only for an approved proposal whose base revision is still the active one, in one transaction with
 // the check, so of two proposals made against the same revision the second is stale.
 //
@@ -182,7 +182,7 @@ export interface ResolvedDecision extends Omit<PolicyDecision, 'pair' | 'notes'>
 }
 
 /**
- * Checks the decided pair against the roles at use time (S21.7). A pair the policy names that is not an
+ * Checks the decided pair against the roles at use time. A pair the policy names that is not an
  * outside role allowing that assistant is refused: the item's own receptionist (`own`) answers with its
  * default assistant. With no pair named, the same default answers. If the item's own receptionist is
  * itself inside, nobody outside can take it, and it goes to the operator.
@@ -282,7 +282,7 @@ interface ItemKey {
   item: ValueItemRef;
 }
 
-/** What is known about the item to decide: fixed values only (S21.6). */
+/** What is known about the item to decide: fixed values only. */
 export type DecideFacts = Omit<ItemFacts, 'load' | 'item'>;
 
 /**

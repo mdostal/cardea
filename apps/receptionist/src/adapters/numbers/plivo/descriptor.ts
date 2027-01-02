@@ -9,7 +9,7 @@ const fields = [
   { name: 'AUTH_ID', label: 'Plivo Auth ID' },
   { name: 'AUTH_TOKEN', label: 'Plivo Auth Token' },
 ];
-/** What to do at Plivo, in order, and the live check of the two values (PANT-3360). */
+/** What to do at Plivo, in order, and the live check of the two values. */
 export const plivoGuide: AdapterGuide = {
   provider: 'Plivo',
   cost: `${carrierPriceLine('plivo')} Signing up is free and comes with trial credit. A number and its calls are paid from credit; Cardea shows the monthly price of each number before it buys one.`,

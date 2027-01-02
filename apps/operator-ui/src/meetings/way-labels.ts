@@ -1,4 +1,4 @@
-// The ways into a meeting in the operator's words (PANT-4311).
+// The ways into a meeting in the operator's words.
 import type { MeetingWay } from '../api/operations';
 
 export const WAY_LABELS: Readonly<Record<MeetingWay, string>> = {

@@ -1,4 +1,4 @@
-// Whose conversations are on screen (s34, PANT-3817). The scope is a company and, in it, everyone, a group or one
+// Whose conversations are on screen. The scope is a company and, in it, everyone, a group or one
 // receptionist. It comes from the address, then from what this browser remembers, then it is everyone. It stands beside
 // `useSelection`, which stays the one receptionist last worked with: Conversations follows the scope, every page not
 // converted yet shows the one worked with. A separate Cardea is never part of a scope: nothing of it can be read here.

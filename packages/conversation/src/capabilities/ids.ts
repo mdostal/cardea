@@ -1,4 +1,4 @@
-// Capability ids the engine declares (D30 to D32). The application declares
+// Capability ids the engine declares. The application declares
 // its own on top (`channel`, `numbers`, `voice_runtime`, `calendar`,
 // `email`); the earlier ids `calls` and `meetings` do not exist.
 

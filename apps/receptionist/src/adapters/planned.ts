@@ -1,10 +1,10 @@
-// The adapters this build plans but has not built (PANT-3021). Every option a study recommends gets
-// an adapter; until it is built, the menus show it greyed as "planned" with the ticket that builds
-// it, and nothing can choose it. A planned entry is a different type from `AdapterDescriptor`: it has
+// The adapters this build plans but has not built. Every option a study recommends gets
+// an adapter; until it is built, the menus show it greyed as "planned",
+// and nothing can choose it. A planned entry is a different type from `AdapterDescriptor`: it has
 // no `create`, no settings and no steps, so the registry cannot hold it and no receptionist can be
 // handed one. The test in test/adapters/planned.test.ts fails when a planned id is also registered.
 //
-// When a ticket builds its adapter, the same PR deletes the entry here and registers the real one in
+// When an adapter is built, the same pull request deletes the entry here and registers the real one in
 // `adapters/index.ts` (and gives it its words in labels.ts). Plain data: nothing is imported, so the
 // docs, the wizard and the operator UI read one table.
 //
@@ -15,12 +15,10 @@ export interface PlannedAdapter {
   /** The id it will have: `<capability>.<name>`, the id an answers file or `settings adapter` would name. */
   readonly id: string;
   readonly capability: string;
-  /** What the operator reads, in plain words (PANT-2740). */
+  /** What the operator reads, in plain words. */
   readonly label: string;
   /** One line on what it will do. */
   readonly about: string;
-  /** The ticket that builds it. */
-  readonly ticket: string;
 }
 
 export const HOST_CAPABILITY = 'host';
@@ -29,30 +27,27 @@ export const LOOKUP_CAPABILITY = 'lookup';
 export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = Object.freeze([
   // Phone carriers, from docs/research/carriers.md: all built (Plivo, Twilio, SignalWire, Telnyx,
   // Bandwidth, Sinch and the SIP trunk), so none is planned.
-  // Look-ups for the call screen (s24-research, proposed D125 (5)): a search service gets the words looked up, so it
-  // is approval-required to choose (D41) and the meeting announcement gains "and may look up names mentioned".
+  // Look-ups for the call screen: a search service gets the words looked up, so it
+  // is approval-required to choose and the meeting announcement gains "and may look up names mentioned".
   {
     id: 'lookup.search',
     capability: LOOKUP_CAPABILITY,
     label: 'Search service',
     about: 'Looks up names heard in a meeting with a search service, which then sees those words.',
-    ticket: 'PANT-3341',
   },
   // Servers to rent, for the "rent a server for me" choice of "Where it runs". Each is approval-required
-  // when it is built (D41); OVH US is first.
+  // when it is built; OVH US is first.
   {
     id: 'host.netcup',
     capability: HOST_CAPABILITY,
     label: 'Netcup',
     about: 'Rents a server for you at Netcup, after you approve it at the terminal.',
-    ticket: 'PANT-3028',
   },
   {
     id: 'host.contabo',
     capability: HOST_CAPABILITY,
     label: 'Contabo',
     about: 'Rents a server for you at Contabo, after you approve it at the terminal.',
-    ticket: 'PANT-3030',
   },
 ]);
 
@@ -71,9 +66,9 @@ export function plannedAdapter(id: string): PlannedAdapter | undefined {
   return PLANNED_ADAPTERS.find((entry) => entry.id === id);
 }
 
-/** The words a refusal of a planned entry uses; the ticket is always named. */
+/** The words a refusal of a planned entry uses. */
 export function plannedRefusalFor(entry: PlannedAdapter): string {
-  return `${entry.label} is planned, not built yet (${entry.ticket}); it cannot be chosen until that ticket is done.`;
+  return `${entry.label} is planned, not built yet; it cannot be chosen until it is built.`;
 }
 
 /**

@@ -1,4 +1,4 @@
-// The calls Cardea places to the operator (PANT-3665, PANT-3705, D141), held by the running service. One call at a
+// The calls Cardea places to the operator, held by the running service. One call at a
 // time, a few a day, and only to the operator's own number: nothing here takes one. Whoever picks up that phone is
 // the operator: the assistant talks at once, in its own voice, and asks for no code. A call that must prove who is on
 // it is another kind of call, not this one.

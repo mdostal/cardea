@@ -1,4 +1,4 @@
-// How the receptionist gets into one meeting (PANT-4299): the way, what it can do there, why nothing earlier in the order
+// How the receptionist gets into one meeting: the way, what it can do there, why nothing earlier in the order
 // is used, and what would help where there is no way. The server's fixed words, never anything from the invitation.
 import type { MeetingGoesIn } from '../api/operations';
 import { StatusLine } from '../components/StatusLine';

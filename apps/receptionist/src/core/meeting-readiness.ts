@@ -1,4 +1,4 @@
-// The readiness check of meetings over stored receptionists (PANT-3284): read for the operator
+// The readiness check of meetings over stored receptionists: read for the operator
 // (`meetings list`, `meetings show`, `cardea doctor`), and asked by the running service before a join.
 import type { DoctorFinding } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';

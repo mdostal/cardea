@@ -1,6 +1,6 @@
 // SQLite persistence for pending approvals in the registry database (`instance.db`).
 // Every pending approval has a 128-bit random base64url id, a SHA-256 input_hash over canonical
-// JSON, an expiry (a day unless the install setting `approvals.wait_minutes` says otherwise, PANT-3542), and
+// JSON, an expiry (a day unless the install setting `approvals.wait_minutes` says otherwise), and
 // redacted input_json (secrets never enter this table). A protected value given with a request waits in
 // `approval_secrets` until the approval is decided or expires. An expired request keeps its change for 30 days
 // under "Ran out", so a person can ask again; then it is wiped like a decided one.
@@ -25,10 +25,10 @@ import { clearWriteAheadLog, openStore, type Store } from '../../store/sqlite.js
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../store/system-store.js';
 import type { ApprovalRequest, ApprovalStatus, ApprovalTarget, PendingApproval } from './port.js';
 
-/** How long a request waits for a person when the install sets nothing: a day (PANT-3542). */
+/** How long a request waits for a person when the install sets nothing: a day. */
 export const APPROVAL_TTL_MS = approvalWaitMinutes(undefined) * 60 * 1000;
 
-/** How long an expired request stays under "Ran out" with its change, so a person can ask again (PANT-3542). */
+/** How long an expired request stays under "Ran out" with its change, so a person can ask again. */
 export const RAN_OUT_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface ApprovalRow {
@@ -109,7 +109,7 @@ export function newApprovalId(draw: () => Buffer = () => randomBytes(16)): strin
 export interface ApprovalStore {
   request(req: ApprovalRequest): Promise<PendingApproval>;
   listPending(): Promise<PendingApproval[]>;
-  /** Expired requests still kept, newest first, that nobody asked again (PANT-3542). */
+  /** Expired requests still kept, newest first, that nobody asked again. */
   listRanOut(): Promise<PendingApproval[]>;
   /** Links the expired request `id` to the request `newId` a person made from it, and wipes its change. */
   markAskedAgain(id: string, newId: string): Promise<void>;
@@ -118,7 +118,7 @@ export interface ApprovalStore {
   markRefused(id: string, approver?: string): Promise<PendingApproval>;
   markExpired(id: string, approver?: string): Promise<PendingApproval>;
   /**
-   * Records a rejected attempt to apply `id` (D93) as `approval_rejected` with its reason. With
+   * Records a rejected attempt to apply `id` as `approval_rejected` with its reason. With
    * `close`, the approval is also decided as refused and can never apply; without it (a wrong code,
    * a replay) it stays as it is.
    */
@@ -144,7 +144,7 @@ export type ApprovalPendingHook = (approval: PendingApproval) => void;
 let pendingHook: ApprovalPendingHook | undefined;
 
 /**
- * Sets (or with undefined clears) what is told when an approval becomes pending (s12-push): the
+ * Sets (or with undefined clears) what is told when an approval becomes pending: the
  * running service pushes it to the browsers that subscribed. A hook that throws changes nothing.
  */
 export function setApprovalPendingHook(hook: ApprovalPendingHook | undefined): void {
@@ -154,7 +154,7 @@ export function setApprovalPendingHook(hook: ApprovalPendingHook | undefined): v
 export function createApprovalStore(store: Store, now: () => number = () => Date.now()): ApprovalStore {
   /** True when a held value went with an expired approval: the caller then clears the write-ahead log. */
   async function expireStale(tx: Store, current: number): Promise<boolean> {
-    // An expired request keeps its change for 30 days so a person can ask again (PANT-3542); its held values go now.
+    // An expired request keeps its change for 30 days so a person can ask again; its held values go now.
     await tx.run(
       `update approvals set status = 'expired', ran_out_until = expires_at + ?
        where status = 'pending' and expires_at <= ?`,
@@ -403,7 +403,7 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
       const decided = await store.transaction(async (tx) => {
         const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
         if (row === undefined) throw new Error(`Approval ${id} not found`);
-        // Like expireStale: the change stays for "Ran out" (PANT-3542); the held values go.
+        // Like expireStale: the change stays for "Ran out"; the held values go.
         const ranOutUntil = row.status === 'pending' ? row.expires_at + RAN_OUT_KEPT_MS : row.ran_out_until;
         await tx.run("update approvals set status = 'expired', ran_out_until = ? where id = ?", [ranOutUntil, id]);
         await tx.run('delete from approval_secrets where approval_id = ?', [id]);

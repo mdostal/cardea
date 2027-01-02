@@ -1,4 +1,4 @@
-// Trusted rules (D38, B4.29). The fixed conversation rules come only from
+// Trusted rules. The fixed conversation rules come only from
 // shipped code and operator settings. `TrustedRules` is branded with a
 // non-exported symbol, so nothing outside this module can build one: a Turn,
 // a memory value, a tool result or a plain string does not type-check as one.
@@ -21,7 +21,7 @@ export interface TrustedRules {
 export interface RulesSource {
   /** The rules shipped with the code. */
   shipped: string;
-  /** The operator's additions from settings (f5-safety-settings fills these). */
+  /** The operator's additions from settings. */
   operator?: readonly string[];
 }
 

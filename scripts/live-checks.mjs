@@ -1,4 +1,4 @@
-// The ledger of live checks (docs/live-checks.yaml, PANT-2782) and the honest-notes rule.
+// The ledger of live checks (docs/live-checks.yaml) and the honest-notes rule.
 // Used by scripts/docs-check.mjs (release notes may not promise what was never run live) and by
 // scripts/release-gate.mjs (the ledger is well formed before a release).
 
@@ -25,7 +25,7 @@ export const REQUIRED_CHECK_IDS = [
   'pwa-on-a-phone',
 ];
 
-/** The meeting check a release claim rests on (PANT-3224, OD4): L1 of `cardea check live meeting`. */
+/** The meeting check a release claim rests on (OD4): L1 of `cardea check live meeting`. */
 export const MEETING_CHECK_ID = 'meeting-live-check';
 
 /** The L2 meeting check (#229's three speakers and ten turns): recorded, never required for the claim. */
@@ -34,7 +34,7 @@ export const MEETING_L2_CHECK_ID = 'meeting-live-check-l2';
 /** How old a passing L1 may be, in days, for a release to claim meetings. */
 export const MEETING_FRESH_DAYS = 7;
 
-/** L1 deadlines (S14-07): the receptionist joins within 60 s of the start; each reply is heard within 3 s. */
+/** L1 deadlines: the receptionist joins within 60 s of the start; each reply is heard within 3 s. */
 export const MEETING_JOIN_SECONDS = 60;
 export const MEETING_REPLY_MS = 3000;
 export const MEETING_L1_TURNS = 3;
@@ -343,7 +343,7 @@ export function checkReleaseNotes(root, ledger = loadLedger(root), patterns = RE
 /**
  * Returns one problem per item of `text` (a paragraph, list item or heading of `file`) that names a
  * behaviour whose live check has not passed without saying "not proven live" in the same item.
- * Used for release notes and the README's first screen (s31-readme).
+ * Used for release notes and the README's first screen.
  */
 export function checkClaims(file, text, ledger) {
   if (!ledger || !Array.isArray(ledger.checks)) return [];

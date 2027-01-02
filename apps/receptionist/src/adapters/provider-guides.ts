@@ -1,4 +1,4 @@
-// The guides of the providers setup asks keys for (PANT-3360): what each costs, the numbered steps with the
+// The guides of the providers setup asks keys for: what each costs, the numbered steps with the
 // exact page, which value goes in which box and, where the provider has a read-only way to ask, a live check.
 // Pages and formats were read on 2026-12-23; prices come from `prices.ts` or carry their own date. A format we
 // could not confirm is described loosely ("letters and digits") rather than guessed. Plivo and OVH keep their
@@ -195,7 +195,7 @@ export const deepgramSpeechGuide: AdapterGuide = {
   cost: `${speechPriceLine('tts.deepgram')} A new account starts with $200 of free credit.`,
 };
 
-// The pages below were read on 2026-12-25 (PANT-3533).
+// The pages below were read on 2026-12-25.
 
 export const elevenlabsGuide: AdapterGuide = {
   provider: 'ElevenLabs',

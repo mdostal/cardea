@@ -1,4 +1,4 @@
-// The one Flayr account of an install (S20): its read key lives in the install's secrets, not a
+// The one Flayr account of an install: its read key lives in the install's secrets, not a
 // receptionist's. A key stored per receptionist before S20 moves there the first time it is needed.
 // Only presence leaves this module; the value goes to the Flayr reader and nowhere else.
 import { existsSync } from 'node:fs';

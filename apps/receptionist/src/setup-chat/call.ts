@@ -1,5 +1,5 @@
-// The setup chat on a call (PANT-3398): a browser voice talk or a meeting that fills in the install's setup chat,
-// the same one the start page shows (PANT-3394). Every line heard goes through `setup.chat.say`'s own service, so the
+// The setup chat on a call: a browser voice talk or a meeting that fills in the install's setup chat,
+// the same one the start page shows. Every line heard goes through `setup.chat.say`'s own service, so the
 // call writes the same draft with the same rules as typing does, and the page in the browser shows each change as it
 // is made. Nothing is created on a call: Create stays a button on the page.
 //

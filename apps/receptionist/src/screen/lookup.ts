@@ -1,4 +1,4 @@
-// The lookup step of the call screen (s24-research, proposed D125 (5)): one company host heard in the meeting, looked
+// The lookup step of the call screen: one company host heard in the meeting, looked
 // up through the receptionist's `lookup` capability on the operator's press, or for every candidate host when
 // `screen.lookup.auto` is on. Only the host leaves the install, never call text, a name or a word of the meeting.
 //
@@ -7,7 +7,7 @@
 // spend allows at most 10 lookups per call (`SCREEN_STEP_RUNS.lookup`). A lookup costs no model spend.
 //
 // What comes back is the page's own description: text of the origin `party`, quoted on the operator's stream as
-// `screen.lookup`, registered with the call's wall before it is published (D120), and handed to no model (S24.53).
+// `screen.lookup`, registered with the call's wall before it is published, and handed to no model.
 import { companyHost } from '../booking/brief.js';
 import type { Lookup, LookupResult } from '../contracts/lookup.js';
 import type { ConversationEventBus } from '../events/bus.js';

@@ -1,6 +1,6 @@
-// Candidates of "improve for others" (s23-candidates, docs/plan.md sections 3.1, 3.2 and 7 of
-// cardea-s23-improve-for-others): what a lesson may be restated from. Pure; it reads what the install already holds
-// and writes nothing, so switching improve for others on or off changes nothing the receptionist does (D106).
+// Candidates of "improve for others":
+// what a lesson may be restated from. Pure; it reads what the install already holds
+// and writes nothing, so switching improve for others on or off changes nothing the receptionist does.
 //
 // - A change of the improvement loop is a candidate only when the loop kept it (the version records the area it
 //   raised and the scores; the loop keeps a change only when that area rose, no other area fell by more than 3 and
@@ -8,12 +8,12 @@
 //   not erased (grill G6), and at least `HELD_CALLS_MIN` calls started after it were scored on that area, none
 //   below where it started.
 // - The kind comes from the setting key, never from the drafter's word for it, the same way `kindOfKey` does in
-//   improve.ts. Persona text and knowledge drafts are specific to one business by nature and are never candidates
-//   (D10, D42); nor is any key not named here.
+//   improve.ts. Persona text and knowledge drafts are specific to one business by nature and are never candidates;
+// nor is any key not named here.
 // - A person's own review that scores an area `REVIEW_GAP` points or more away from the judge is a scoring
 //   correction, with a direction only: the person's note is never read.
 //
-// A candidate is internal: its values are the install's own settings, and only s23-restate's general restatement,
+// A candidate is internal: its values are the install's own settings, and only the general restatement (restate.ts),
 // passed by the checker and approved by a person, ever leaves. What is not a candidate is listed by id, key and
 // reason, never a value, so it can be shown and logged.
 import type { JudgeArea } from '../calls/judge-facts.js';

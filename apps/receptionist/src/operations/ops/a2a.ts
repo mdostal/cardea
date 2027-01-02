@@ -1,4 +1,4 @@
-// The operations on the agents that may talk to a receptionist over A2A (c4-a2a-exposure, channels plan
+// The operations on the agents that may talk to a receptionist over A2A (channels plan
 // 4.6, 4.9), on the CLI, the operator API and MCP.
 //
 // - `a2a.peers.add` and `a2a.peers.rotate` are approval-required: over the API and MCP they only create

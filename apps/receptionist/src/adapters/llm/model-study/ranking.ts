@@ -1,4 +1,4 @@
-// What the model study found, and how the wizard ranks it (PANT-2911). Pure: no file and no network.
+// What the model study found, and how the wizard ranks it. Pure: no file and no network.
 // The study (apps/receptionist/scripts/research/model-study) writes `llm.json`; `load.ts` reads it and
 // `snapshot.ts` carries a copy that ships with the build.
 import { answerPoints, clearsFloor, DEFAULT_PROFILE, PROFILES, type ProfileId } from './profiles.js';

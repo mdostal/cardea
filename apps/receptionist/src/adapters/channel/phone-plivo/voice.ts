@@ -1,4 +1,4 @@
-// A Plivo call spoken by the receptionist's own text-to-speech adapter (PANT-2785, D16-D19): replies
+// A Plivo call spoken by the receptionist's own text-to-speech adapter: replies
 // go to the `tts` capability (with a character's voice when one is installed) as WAV, and reach the
 // line as 8 kHz mu-law. Listening stays with the channel's speech recogniser. A failed adapter does
 // not leave the caller in silence: the rest of the call is spoken by the channel's own voice.
@@ -58,7 +58,7 @@ export interface VoiceLog {
 /** True when `tts` can speak a phone line: it gives WAV, the one format Cardea converts without a decoder. */
 export const speaksOnPhone = (tts: TtsAdapter): boolean => tts.formats.includes('wav');
 
-/** A voice that made no sound by now is asked a second time: most start in well under a second (PANT-3707). */
+/** A voice that made no sound by now is asked a second time: most start in well under a second. */
 export const SECOND_ASK_MS = 1500;
 
 /**

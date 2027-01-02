@@ -1,4 +1,4 @@
-// Fixed-text formatting and output verification for booking conversations (d4-booking-contract).
+// Fixed-text formatting and output verification for booking conversations.
 //
 // What callers hear is fixed text: the time requested or booked, in the caller's time zone when
 // known, otherwise in the operator's, and the zone is always named.
@@ -39,7 +39,7 @@ export function formatShortSlot(isoUtc: string, timeZone: string): string {
 }
 
 /**
- * Fixed text giving the caller up to two exact times to choose from (PANT-3423): "Wednesday I have 12:00 PM or
+ * Fixed text giving the caller up to two exact times to choose from: "Wednesday I have 12:00 PM or
  * 2:00 PM. Which one suits you?" when they are on one day.
  */
 export function formatChoiceLine(slots: readonly { start: string }[], timeZone: string): string {
@@ -124,7 +124,7 @@ function labelMatchesTime(label: string, normTime: string): boolean {
 const NOON_RE = /\bnoon\b/i;
 
 /**
- * The indexes of the labels whose exact time `text` names (PANT-3423): a clock time that matches the label,
+ * The indexes of the labels whose exact time `text` names: a clock time that matches the label,
  * on the label's day when the text names a weekday. A time alone counts only when one label has it.
  */
 export function labelsNamed(text: string, labels: readonly string[]): number[] {
@@ -148,7 +148,7 @@ export function labelsNamed(text: string, labels: readonly string[]): number[] {
 
 /**
  * The one label an option id written in words means ("tue-dec-29-1000am", "wednesday-12pm"), by its weekday and
- * clock time; undefined when it fits none or several (PANT-3880).
+ * clock time; undefined when it fits none or several.
  */
 export function labelMeant(id: string, labels: readonly string[]): number | undefined {
   // The date goes first: "dec-16-1200pm" must not be read as a time of 2:00 PM.
@@ -173,7 +173,7 @@ export function labelMeant(id: string, labels: readonly string[]): number | unde
 
 /**
  * Returns true if `text` mentions a clock time, spelled-out hour, or day+time combination that does
- * not match any of `offeredLabels`. Used to guarantee the model never states an unoffered time (D4.15).
+ * not match any of `offeredLabels`. Used to guarantee the model never states an unoffered time.
  */
 export function mentionsUnofferedTime(text: string, offeredLabels: readonly string[]): boolean {
   if (offeredLabels.length === 0) return false;

@@ -1,5 +1,5 @@
 // Loads a receptionist's validated character images and background into a self-contained payload
-// for the real-Chrome Google Meet page's 2D canvas camera (s9-meeting-camera, D65, D67).
+// for the real-Chrome Google Meet page's 2D canvas camera.
 // Images stay under the receptionist's own directory and are passed as data URIs so the Meet page
 // never reaches back to the operator listener or local filesystem.
 
@@ -41,19 +41,19 @@ export interface MeetCameraConfig {
   background: string;
   /** Data URIs for each available character state (always includes `idle` when valid). */
   states: Partial<Record<CharacterState, string>>;
-  /** Optional layered 2D art (body, eyes, brows, mouth shapes A–F, G, H, X) as data URIs (D70). */
+  /** Optional layered 2D art (body, eyes, brows, mouth shapes A–F, G, H, X) as data URIs. */
   layers?: MeetCameraLayers;
   /** The badge and ring drawn for each state but `idle`, so every state shows even with one picture. */
   cues?: Partial<Record<CharacterState, CharacterStateCue>>;
   /**
-   * The still pictures were made for a picture face (PANT-4773): one as wide as the camera is drawn edge to
+   * The still pictures were made for a picture face: one as wide as the camera is drawn edge to
    * edge, where the live face stands, so that the change between them is hardly seen.
    */
   framed?: true;
   /** The operator wrote the whole label: it is drawn as it stands, without a state word beside it. */
   asWritten?: true;
   /**
-   * The character's rigged model for `character.live-face` (PANT-3170) or its picture face (PANT-4773); the
+   * The character's rigged model for `character.live-face` or its picture face; the
    * images above stay the fallback.
    */
   liveFace?: LiveFacePayload | PictureFacePayload;
@@ -158,7 +158,7 @@ export function loadMeetCameraConfig(
 }
 
 /**
- * The picture of an assistant that has none of its own (PANT-4774): the bundled default. The camera's label is the
+ * The picture of an assistant that has none of its own: the bundled default. The camera's label is the
  * assistant's own name, never the picture's, so nobody sits in a meeting as an empty tile.
  */
 export function defaultMeetCamera(): MeetCameraConfig | undefined {
@@ -170,10 +170,10 @@ export function defaultMeetCamera(): MeetCameraConfig | undefined {
 }
 
 /**
- * The Meet camera for the assistant's face (PANT-3429): `picture` sends the still pictures only, `2d` adds the
+ * The Meet camera for the assistant's face: `picture` sends the still pictures only, `2d` adds the
  * character's layered 2D art, and `3d` adds its live face on top of both. Whatever is added falls back to what
  * is under it, so a model that cannot be drawn leaves the camera on the 2D art or the stills, and `onStills`
- * hears why and what is drawn instead. A character with a picture face (PANT-4773) is drawn with it for `2d`, and for `3d` without a model. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant (PANT-3170).
+ * hears why and what is drawn instead. A character with a picture face is drawn with it for `2d`, and for `3d` without a model. The joiner's `meet_camera: character.live-face` asks for `3d` for every assistant.
  */
 export function loadMeetCamera(
   home: Parameters<typeof readCharacter>[0],

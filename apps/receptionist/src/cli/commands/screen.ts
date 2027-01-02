@@ -1,5 +1,5 @@
-// `cardea screen …`: thin wrappers over the call screen's read (s24-screen-shell) and the operator's own notes
-// (s24-own-notes), the points (s24-points), asking Cardea (s24-ask-cardea) and its lookups (s24-research);
+// `cardea screen …`: thin wrappers over the call screen's read and the operator's own notes,
+// the points, asking Cardea and its lookups;
 // no logic here.
 
 import type { Command } from 'commander';
@@ -50,7 +50,7 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(notes, screenNoteDeleteOperation, { name: 'delete', arguments: [slug, id, note] });
   registerOperationCommand(screen, screenLookupOperation, {
-    // The word is the operation's own: a capability id is never spelled out in the CLI (B6.10).
+    // The word is the operation's own: a capability id is never spelled out in the CLI.
     name: screenLookupOperation.name.split('.')[1] as string,
     arguments: [
       slug,

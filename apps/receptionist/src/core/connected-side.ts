@@ -1,4 +1,4 @@
-// The connected text channels of the running service (channels plan 4.2): one ConnectedChannels per
+// The connected text channels of the running service: one ConnectedChannels per
 // ready receptionist, started when the service starts, next to its phone channel, and stopped on
 // drain (every signal aborted once, every `run` awaited). The settings are read again every few
 // seconds, so a channel connected, re-audienced or disconnected from another process (a CLI call,
@@ -52,7 +52,7 @@ export interface ConnectedSideDeps {
   peers?(slug: Slug): AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
-  /** The internal assistant's private replies on a receptionist's Slack (s18-operator-replies). */
+  /** The internal assistant's private replies on a receptionist's Slack. */
   operatorReply?(slug: Slug, message: SlackOperatorMessage): Promise<boolean>;
   /** Keeps a reply for the operator (`replies.hold`, or stopped before sending) and tells them. */
   holdReply?(slug: Slug, channelId: string, draft: HeldReplyDraft): Promise<void>;
@@ -174,7 +174,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
                   deps.operatorReply?.(slug, message) ?? Promise.resolve(false),
               }),
           bindRoute: (adapterId) => bindRoute(slug, adapterId),
-          // Every mail Cardea sends passes the leak guard with this receptionist's own policy (PANT-2940).
+          // Every mail Cardea sends passes the leak guard with this receptionist's own policy.
           async outbound(draft, refused) {
             const policy = readCalendarPolicy(deps.home, slug)?.policy;
             const opened = await openReceptionistFile(deps.home, slug);

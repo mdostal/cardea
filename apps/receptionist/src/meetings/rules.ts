@@ -1,5 +1,5 @@
-// What a receptionist's stored settings say about joining, read afresh for every decision
-// (j3-invite-auto-join): a change made in another process counts at the next look at the calendar.
+// What a receptionist's stored settings say about joining, read afresh for every decision:
+// a change made in another process counts at the next look at the calendar.
 import type { MeetingPlatform } from '../contracts/meeting.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, usableWays } from './joiners.js';
@@ -12,13 +12,13 @@ import { withinPolicy } from './ways.js';
 
 export interface JoinRules {
   settings: MeetingSettings;
-  /** The addresses an invitation may name the operator by (PANT-4525). */
+  /** The addresses an invitation may name the operator by. */
   operatorAddresses: readonly string[];
   /** The countries a dial-in number may be in. */
   countries: readonly string[];
   /** How many meetings its ways in by link hold at once; undefined where only the setting limits them. */
   linkSeats?: number;
-  /** "Take notes in my meetings" also takes those it can only call (`meetings.dial_in.notes`, PANT-4256). */
+  /** "Take notes in my meetings" also takes those it can only call (`meetings.dial_in.notes`). */
   notesByPhone: boolean;
   /** Whether joining would take the last call its phone account holds: by the number alone, on an account of one. */
   takesLastCall(way: Pick<MeetingOccurrence, 'platform'> & MeetingOccurrence['target']): boolean;
@@ -26,7 +26,7 @@ export interface JoinRules {
   notesPossible: boolean;
   /**
    * How "Take notes in my meetings" names this meeting, or undefined where it has nothing to go by. `notes`: whether the
-   * services the operator approved for it take this one in (PANT-4311); absent while they chose none.
+   * services the operator approved for it take this one in; absent while they chose none.
    */
   forNotes(
     way: Pick<MeetingOccurrence, 'platform'> & MeetingOccurrence['target'],

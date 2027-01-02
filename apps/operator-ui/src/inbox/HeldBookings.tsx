@@ -1,4 +1,4 @@
-// "Waiting for your yes" (PANT-3416): the selected receptionist's held booking requests, first in the Inbox.
+// "Waiting for your yes": the selected receptionist's held booking requests, first in the Inbox.
 // A held request is a time the assistant offered and the person picked; nothing is booked and no invitation
 // goes out until someone approves it here (`booking.approve`) or turns it down (`booking.refuse`). A push for a
 // held request opens `/inbox/<id>`, which marks that card. Caller text is rendered as marked text, never HTML.

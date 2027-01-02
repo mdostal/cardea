@@ -1,4 +1,4 @@
-// `contacts_sink.none`: the default sink (D81). It keeps nothing and sends nothing: a proposal, a
+// `contacts_sink.none`: the default sink. It keeps nothing and sends nothing: a proposal, a
 // logged conversation and a forget are each answered at once, so the receptionist works the same
 // with or without a contact book. What Cardea keeps without a sink is each contact's level and
 // reason, the basic lists and handovers, in its own files.

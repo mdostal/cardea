@@ -1,5 +1,5 @@
 // Secondary Google Calendar provisioning, free/busy checks, and per-receptionist booking
-// inside a shared concierge Google account (s10-calendar-plus-tags, S10.13).
+// inside a shared concierge Google account.
 //
 // Each receptionist owns one secondary calendar inside the shared concierge account. Bookings
 // made by a receptionist are written only to its own secondary calendar, and free/busy checks
@@ -58,7 +58,7 @@ export interface GoogleSecondaryBookingOptions extends GoogleConciergeAuth {
   /** Add a Google Meet link when the request does not say (setting `booking.meet_link`, default true). */
   meetLink?: boolean;
   /**
-   * The receptionist's own plus address in the concierge account (D69, PANT-3220), invited to every
+   * The receptionist's own plus address in the concierge account, invited to every
    * booking as a guest who accepted, so the meeting is on the receptionist's own calendar too.
    */
   ownAddress?: string;
@@ -93,7 +93,7 @@ const CreatedEventSchema = z.object({
   hangoutLink: z.string().optional(),
 });
 
-/** One event of `events.list` as far as naming a blocker needs it (S21-03). */
+/** One event of `events.list` as far as naming a blocker needs it. */
 const BlockingEventSchema = z.object({
   id: z.string().optional(),
   status: z.enum(['confirmed', 'tentative', 'cancelled']).default('confirmed'),
@@ -154,7 +154,7 @@ function meetUrlOf(raw: string | undefined): string | undefined {
   }
 }
 
-/** Who books (PANT-3220): the receptionist, and its own plus address when it is known. */
+/** Who books: the receptionist, and its own plus address when it is known. */
 export interface GoogleBookingOwner {
   receptionist: string;
   address?: string;
@@ -370,7 +370,7 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
       }`,
     );
 
-  /** The events of the window that block it, read from this receptionist's calendar (S21-03). */
+  /** The events of the window that block it, read from this receptionist's calendar. */
   async function readBlockers(fromIso: string, toIso: string, signal: AbortSignal, skip?: string) {
     const url = eventsUrl();
     url.search = new URLSearchParams({

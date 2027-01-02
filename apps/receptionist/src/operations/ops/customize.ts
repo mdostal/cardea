@@ -1,4 +1,4 @@
-// What the Customize page chooses from (PANT-3532), on the CLI, the operator API and MCP alike (D27):
+// What the Customize page chooses from, on the CLI, the operator API and MCP alike:
 //
 //   voices.providers    every speech adapter of this build: whether its key is there or what it needs, its models,
 //                       whether it lists voices (character.voices) and what speaking costs

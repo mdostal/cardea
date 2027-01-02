@@ -22,7 +22,7 @@ An `internal-call-centre` receptionist reads account records through `apps/recep
 - When assurance is below `min_assurance`, no account data is read and a `system_notice` tells the model not to discuss account details and to offer a message instead.
 - Values are rendered as text, capped at 200 characters each and 2,000 characters in total.
 
-Creating `response_rules.accounts`, adding a key, or lowering `min_assurance` (`verified` to `carrier_attested`) are approval-required operations (D41): over the API and MCP they create a pending approval. Removing a key or raising the floor are confirmed operations.
+Creating `response_rules.accounts`, adding a key, or lowering `min_assurance` (`verified` to `carrier_attested`) are approval-required operations: over the API and MCP they create a pending approval. Removing a key or raising the floor are confirmed operations.
 
 ## Setting up `internal-call-centre` with `memory.mcp`
 

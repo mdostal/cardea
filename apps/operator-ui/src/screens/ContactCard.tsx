@@ -1,4 +1,4 @@
-// Contacts: the list of people (`ContactList`, PANT-3425), and one person's card (M6-07, D53), which shows a caller's card, the conversations each line comes from,
+// Contacts: the list of people (`ContactList`), and one person's card (M6-07), which shows a caller's card, the conversations each line comes from,
 // and their recent conversations. The operator can correct a line, add one or remove one.
 // Every text from the card or conversation summary is rendered through `UntrustedText` as text, never HTML.
 

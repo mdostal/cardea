@@ -1,4 +1,4 @@
-// Voice samples (PANT-2918): one provider voice saying one short line, so the operator can hear a voice
+// Voice samples: one provider voice saying one short line, so the operator can hear a voice
 // before giving it to a character. A sample is cached in the receptionist's own directory, keyed by the
 // speech adapter, the voice and a hash of everything that shapes the audio, so asking again costs
 // nothing. Making one changes no setting; picking a voice stays the character's or the tts settings'.
@@ -107,7 +107,7 @@ function cachedSample(base: string, formats = FORMATS): VoiceSample | undefined 
 
 /**
  * The newest sample of one voice that is already here as WAV, whatever it says; nothing is sent for it. WAV
- * is what a phone line is made from, so this is the voice as a caller can hear it (PANT-4293).
+ * is what a phone line is made from, so this is the voice as a caller can hear it.
  */
 export function cachedVoiceWav(
   home: HomePath,

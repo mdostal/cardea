@@ -1,5 +1,5 @@
-// `cardea conversations …` and `cardea insights …`: thin wrappers over the reads across receptionists (PANT-3747,
-// PANT-3892), which are narrowed by the same options.
+// `cardea conversations …` and `cardea insights …`: thin wrappers over the reads across receptionists,
+// which are narrowed by the same options.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {

@@ -1,4 +1,4 @@
-// The carrier-run speech runtime's descriptor (s1-carrier-speech-runtime):
+// The carrier-run speech runtime's descriptor:
 // no secrets (the phone channel holds the carrier's credentials), two strict
 // settings, one wizard step and an offline doctor.
 import type { AdapterDescriptor, WizardStep } from '@cardea/conversation';

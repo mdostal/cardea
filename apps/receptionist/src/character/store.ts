@@ -1,5 +1,5 @@
-// A receptionist's own character: the library character its derived assistant wears (s20-character-library,
-// D65, D108). The slug form is the old per-receptionist layout's interface, kept for one release as an alias
+// A receptionist's own character: the library character its derived assistant wears.
+// The slug form is the old per-receptionist layout's interface, kept for one release as an alias
 // over the library; until the migration has run, a receptionist may still have a character in
 // `<home>/receptionists/<slug>/character/`, which is read as it is.
 import { randomUUID } from 'node:crypto';

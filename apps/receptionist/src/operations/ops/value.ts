@@ -1,9 +1,9 @@
-// The value rating operations (s21-value-rating, PANT-3402, D27): read the rating of a booking or a
+// The value rating operations: read the rating of a booking or a
 // mail thread, with its reasons and their sources, and list the current ratings. Operator only
 // (`read_sensitive`): a guest token never reads them. Fact names, notes, bands and red flags are fixed
 // words from code; a guest's claims, the place a fact was found and a mail thread's id can come from
 // outside, so the output marks them untrusted and the API and MCP return them in the `untrusted` envelope.
-// A CRM's notes and refs (s21-crm-gigradar) are marked the same way; its rating is operator-only like the rest.
+// A CRM's notes and refs are marked the same way; its rating is operator-only like the rest.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { openBookingStore } from '../../booking/store.js';
@@ -83,7 +83,7 @@ const KINDS = [...REQUEST_KINDS, 'unknown'] as const;
 const CRM_OUTCOMES = ['operator', 'together', 'assistant', 'decline_hold'] as const;
 const REFUSALS = Object.keys(CRM_REFUSALS) as [keyof typeof CRM_REFUSALS, ...(keyof typeof CRM_REFUSALS)[]];
 
-/** A CRM's suggestion (s21-crm-gigradar): checked values and fixed lines, with the CRM's own words as data. */
+/** A CRM's suggestion: checked values and fixed lines, with the CRM's own words as data. */
 const crmOutput = () =>
   z
     .strictObject({
@@ -219,9 +219,9 @@ function presentOutcome(o: StoredOutcome): z.infer<typeof outcomeOutput> {
 const getOutput = z.strictObject({
   rating: ratingOutput(),
   history: z.array(ratingOutput()),
-  /** What the operator's value policy decides for it (s21-value-policy): computed and shown, not applied yet. */
+  /** What the operator's value policy decides for it: computed and shown, not applied yet. */
   outcome: outcomeOutput.nullable(),
-  /** The operator's worth-it mark on it (s21-value-feedback), if any. */
+  /** The operator's worth-it mark on it, if any. */
   feedback: z.strictObject({ worth_it: z.boolean(), marked_at: z.string() }).nullable(),
 });
 
@@ -280,15 +280,15 @@ export const valueRatingsListOperation: Operation<typeof listInput, typeof listO
 };
 
 // ---------------------------------------------------------------------------------------------------------
-// The operator's value policy (s21-value-policy, PANT-3403, D117), install-wide:
+// The operator's value policy, install-wide:
 //
 //   value.policy.get      the active revision (the shipped policy is revision 0) and the open proposals
 //   value.policy.propose  checks a whole new policy against a base revision and stores a pending approval
 //   value.policy.apply    the approval itself: a person approves it at the terminal or, signed in, in the
-//                         browser (D110); it rechecks the base revision and the pairs, so a stale one is
+//                         browser; it rechecks the base revision and the pairs, so a stale one is
 //                         rejected and audited (`approval_rejected`, reason `stale`)
 //
-// All three need install authority: a token limited to some receptionists is refused (D10, D58).
+// All three need install authority: a token limited to some receptionists is refused.
 
 export const VALUE_POLICY_APPLY = 'value.policy.apply';
 
@@ -308,7 +308,7 @@ const policyGetOutput = z.strictObject({
   pending: z.array(pendingField),
   /**
    * The points in force for every fact a policy may weigh and every request kind, with the shipped ones and the
-   * fixed note of each fact, so a screen shows them without its own copy (PANT-3506).
+   * fixed note of each fact, so a screen shows them without its own copy.
    */
   points: z.strictObject({
     facts: z.array(z.strictObject({ fact: z.string(), note: z.string(), points: z.number(), shipped: z.number() })),
@@ -444,7 +444,7 @@ export const valuePolicyApplyOperation: Operation<typeof policyChangeInput, type
   mutates: true,
   confirm: { required: () => false, describe: policySummary, scriptable: false },
   // A stale base or a pair that crosses the wall is said before anything is stored, so a person is never asked
-  // to approve what would then be rejected (PANT-3506). The stale text names revisions only; a pair problem is
+  // to approve what would then be rejected. The stale text names revisions only; a pair problem is
   // said without the names that were given.
   async precheck(check, input) {
     try {
@@ -477,7 +477,7 @@ export const valuePolicyApplyOperation: Operation<typeof policyChangeInput, type
 };
 
 // ---------------------------------------------------------------------------------------------------------
-// Feedback from outcomes (s21-value-feedback, PANT-3407, D106, D117): the operator marks a decided item
+// Feedback from outcomes: the operator marks a decided item
 // worth it or not. A pattern over enough marks of one kind proposes a per-kind rule as a pending
 // value.policy.apply approval, with how many past items would move, replayed on a copy. A value policy
 // change is always `ask`: the improvement loop's auto settings are never read here, and nothing changes
@@ -564,7 +564,7 @@ export const valueFeedbackMarkOperation: Operation<typeof markInput, typeof mark
       kind: mark.kind,
       marked_at: mark.markedAt,
     };
-    // The proposal is install-wide, so only a caller with install authority makes one (D10, D58).
+    // The proposal is install-wide, so only a caller with install authority makes one.
     if (ctx.receptionists !== undefined)
       return {
         ...base,
@@ -602,7 +602,7 @@ export const valueFeedbackMarkOperation: Operation<typeof markInput, typeof mark
   },
 };
 
-// The operator's answer to each outcome (s21-suggest-confirm, PANT-3404, D117), per receptionist:
+// The operator's answer to each outcome, per receptionist:
 //
 //   value.suggestions.list     the suggestions waiting for the operator (or all), with the rating and its
 //                              reasons, the proposed outcome and pair, and the counts per kind
@@ -723,7 +723,7 @@ async function answer(
 ): Promise<z.infer<typeof answerOutput>> {
   let result: Awaited<ReturnType<typeof answerSuggestion>>;
   try {
-    // One assigned with a notice (s21-autonomy-ladder) can be answered until its booked call starts.
+    // One assigned with a notice can be answered until its booked call starts.
     const before = await readSuggestion(ctx.home, slug, id);
     const started =
       before?.told === true && before.state === 'auto' && before.item.kind === 'booking'
@@ -826,12 +826,12 @@ export const valueSuggestionDropOperation: Operation<typeof answerInput, typeof 
   handler: (ctx, { slug, id }) => answer(ctx, slug, id, { kind: 'drop' }),
 };
 
-// The autonomy ladder (s21-autonomy-ladder, PANT-3405, D117), per receptionist and request kind:
+// The autonomy ladder, per receptionist and request kind:
 //
 //   value.autonomy.show   the level of each kind, the base level and the raises a clean record supports
 //   value.autonomy.set    sets the level of one kind, or `*` for every kind without its own
 //
-// Lowering a level works on every surface. Raising one is a protected setting (D41, D93, D110): over the API
+// Lowering a level works on every surface. Raising one is a protected setting: over the API
 // and MCP it is only a pending approval that a person approves at the terminal, typing the code back, or signed
 // in in the browser; at the CLI the person confirms it in an interactive terminal. Cardea suggests a raise
 // after a clean record of one kind and never raises itself.

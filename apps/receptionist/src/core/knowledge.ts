@@ -1,4 +1,4 @@
-// Opens the operator knowledge of one receptionist (M5-K): entries in the receptionist's own
+// Opens the operator knowledge of one receptionist: entries in the receptionist's own
 // built-in store whatever memory adapter is selected, contacts in the selected adapter's graph.
 import type { AdapterDescriptor, KnowledgeGraph, MemoryCapability } from '@cardea/conversation';
 import { createBuiltinMemory } from '@cardea/conversation/public';

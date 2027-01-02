@@ -1,4 +1,4 @@
-// Reads dates and times in a text (s46-dates, PANT-4343). In code, and in English only: that is the language of
+// Reads dates and times in a text. In code, and in English only: that is the language of
 // Cardea's own words. Everything that can be a day or a time ends in one of three ways: it is read; it is clearly
 // something else (`date-other.ts`); or it comes back as `odd`, with the reason. Nothing is dropped without a word and
 // nothing is guessed. What a date is said for (a proposal, a refusal, something that was) is not decided here but in

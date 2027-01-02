@@ -81,9 +81,9 @@ export interface EventLine {
   targetId?: string;
   /** Forward mode, takeover mode, or `operator` when the operator did it. */
   by?: string;
-  /** The background work is notes made before anybody asked (PANT-3537), not a question handed over. */
+  /** The background work is notes made before anybody asked, not a question handed over. */
   preparing?: boolean;
-  /** A background thought's question and answer (PANT-2904): untrusted, shown only through `UntrustedText`. */
+  /** A background thought's question and answer: untrusted, shown only through `UntrustedText`. */
   question?: UntrustedText;
   answer?: UntrustedText;
 }
@@ -131,13 +131,13 @@ export interface SessionInfo {
   controls: readonly string[];
   /** `message_only` after a failed forward: the call can only take a message, so it is not put through again. */
   mode?: 'screen' | 'message_only';
-  /** True when the conversation is held in a meeting (j3-meetings-ui). */
+  /** True when the conversation is held in a meeting. */
   meeting?: boolean;
-  /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`, PANT-3005). */
+  /** `terminal` when the operator vouched for the typed caller (`cardea talk --vouched`). */
   vouchedBy?: 'terminal';
-  /** What the phone network said of the caller's number; absent on a channel with no number (PANT-3622). */
+  /** What the phone network said of the caller's number; absent on a channel with no number. */
   numberCheck?: NumberCheck;
-  /** The name the number is listed under at the carrier (CNAM, PANT-3641): untrusted, never proof of who calls. */
+  /** The name the number is listed under at the carrier (CNAM): untrusted, never proof of who calls. */
   listedAs?: UntrustedText;
 }
 
@@ -147,13 +147,13 @@ export interface SessionView {
   characterState?: string;
   /** Whether a live copy of the character's meeting camera can be fetched now; null until the stream says. */
   camera: boolean | null;
-  /** Whether a meeting picture can be fetched now (s20-room-picture); null until the stream says. */
+  /** Whether a meeting picture can be fetched now; null until the stream says. */
   room: boolean | null;
-  /** Whether the character's voice can be heard now (s20-voice-listen); null until the stream says. */
+  /** Whether the character's voice can be heard now; null until the stream says. */
   voice: boolean | null;
   /**
    * Who in the meeting allowed their video, by the name Meet shows (outside text), and how many have
-   * not, from `room.allowed` and `room.stopped` (s20-guest-allow); null until either is seen.
+   * not, from `room.allowed` and `room.stopped`; null until either is seen.
    */
   roomPeople: { allowed: UntrustedText[]; notAllowed: number } | null;
   session: SessionInfo;
@@ -176,11 +176,11 @@ export interface SessionView {
   holder: string | null;
   /** The operator ended the call or put it through; nothing steers it any more and its end is on the way. */
   leaving: 'end' | 'forward' | null;
-  /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned (PANT-3304). */
+  /** When the call-length limit ends the call, on the stream's clock, once the operator holding it was warned. */
   lengthEndsAt: number | null;
-  /** Where a live handover to a paired device stands (s12-push); null when none was asked for. */
+  /** Where a live handover to a paired device stands; null when none was asked for. */
   handover: 'waiting' | 'taken' | 'phone' | 'message_taken' | 'ended' | null;
-  /** True while the call has unlocked internal knowledge levels (PANT-2677). */
+  /** True while the call has unlocked internal knowledge levels. */
   elevated: boolean;
   outcome: Outcome | null;
 }
@@ -453,7 +453,7 @@ function apply(view: SessionView, event: StreamEvent) {
       return;
     }
     case 'thought.changed': {
-      // The background brain (PANT-2904): "thinking…" when asked, then what it found or why it did not.
+      // The background brain: "thinking…" when asked, then what it found or why it did not.
       const change = str(data.change);
       const thoughtId = str(data.thoughtId);
       if (!change || !thoughtId) return;

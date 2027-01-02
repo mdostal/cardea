@@ -1,7 +1,7 @@
-// What an operator holding other people's data must be able to do (m5-forget-export-retention): erase
+// What an operator holding other people's data must be able to do: erase
 // one person (`contacts.forget`), export the knowledge (`memory.export`) and run the retention sweep
 // (`retention.run`). Erasing and exporting need a person at the terminal: over the API and MCP they only
-// create a pending approval (plan section 4.12). Every result is counts, ids and fixed text.
+// create a pending approval. Every result is counts, ids and fixed text.
 import { z } from 'zod';
 import type { DataHandlingAccess, PersonRef } from '../../data-handling/types.js';
 import { DataHandlingRefusal } from '../../data-handling/types.js';
@@ -118,7 +118,7 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
   },
   async handler(ctx, input) {
     const result = await withData(ctx, input.slug, (data) => data.forget(refOf(input), by(ctx), ctx.approvalId));
-    // Database copies kept from earlier updates still hold the person: they go too (PANT-3318).
+    // Database copies kept from earlier updates still hold the person: they go too.
     const copies = result.found ? await discardUpdateCopies(ctx) : [];
     return {
       receptionist: input.slug,

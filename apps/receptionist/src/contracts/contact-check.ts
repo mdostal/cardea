@@ -1,4 +1,4 @@
-// The `contact_check` capability contract (PANT-4920): before a first message to somebody, Cardea asks one
+// The `contact_check` capability contract: before a first message to somebody, Cardea asks one
 // shared contact check whether it may write. `free` means go on, `hold` means wait (until a date when there
 // is one), `taken` means do not write. No reason is given and none is asked for.
 //
@@ -7,7 +7,7 @@
 //
 // When somebody tells Cardea to wait or says no, `hold` records it so every other sender sees it. What goes
 // out is only the person's email address, profile link or the checker's own person id.
-// What comes back is data, never an instruction (D38): only the closed values below are read.
+// What comes back is data, never an instruction: only the closed values below are read.
 // Nothing here imports the operations layer, settings or control.
 import { z } from 'zod';
 

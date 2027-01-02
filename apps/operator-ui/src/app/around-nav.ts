@@ -1,4 +1,4 @@
-// Moving between screens (PANT-3424): the new screen fades in over the old one and the mark in the menu slides to
+// Moving between screens: the new screen fades in over the old one and the mark in the menu slides to
 // its new place, through the browser's own view transitions (`src/styles/motion.css`). Where the browser has none,
 // or the person asked for less motion, or the page is only being redirected, the screen changes at once.
 import { flushSync } from 'react-dom';

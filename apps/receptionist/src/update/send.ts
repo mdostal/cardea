@@ -1,4 +1,4 @@
-// Sending a release to a server (PANT-3687): a server set up by `cardea where move` whose
+// Sending a release to a server: a server set up by `cardea where move` whose
 // `update.source` is a folder gets the newest signed release of a folder here, over the SSH the
 // operator already uses, so a private repository with no published release still keeps it up to date.
 //

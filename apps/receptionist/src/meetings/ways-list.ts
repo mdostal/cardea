@@ -1,4 +1,4 @@
-// What the operator reads of the ways into their meetings (PANT-4311, s45-order): for each meeting service its order,
+// What the operator reads of the ways into their meetings: for each meeting service its order,
 // which ways are set up and what the others would need, and the recommended order where the receptionist still goes by
 // the one from before there was one for each service. Fixed words about adapters and settings only.
 import type { Registry } from '@cardea/conversation';

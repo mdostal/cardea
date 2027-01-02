@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Checks lesson files of "improve for others" with the same checker Cardea runs before a share
-// (s23-lesson-format, docs/plan.md section 3.3 of cardea-s23-improve-for-others): the record, the shape, the rule
+// Checks lesson files of "improve for others" with the same checker Cardea runs before a share:
+// the record, the shape, the rule
 // table of the personal-data scan and capitalized words that are not product words. A refusal prints the file, the
 // lesson, the layer, the field and the rule, never the refused text. Nothing overrides a refusal.
 // Usage: node scripts/lesson-check.mjs [file ...]   (default: lessons/inbox/*.yaml)

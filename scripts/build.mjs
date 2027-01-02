@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `npm run build`: compiles everything (`npm run compile`), unless this is a release that brought its compiled
-// program and nobody changed its sources (scripts/prebuilt.mjs, PANT-4303).
+// program and nobody changed its sources (scripts/prebuilt.mjs).
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isPrebuilt } from './prebuilt.mjs';

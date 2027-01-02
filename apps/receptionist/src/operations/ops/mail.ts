@@ -1,4 +1,4 @@
-// `mail.search` and `mail.thread` (PANT-5010): the operator searches a receptionist's connected mailbox, old mail
+// `mail.search` and `mail.thread`: the operator searches a receptionist's connected mailbox, old mail
 // included, and opens one thread of it. The live channel reads only recent mail; this reads back as far as the mailbox
 // goes, with the read access the connection already has.
 //

@@ -1,4 +1,4 @@
-// The answers file of a scripted setup (`--answers <file>`, R0.16, s1-wizard-e2e). It is the setup
+// The answers file of a scripted setup (`--answers <file>`). It is the setup
 // answers document, one answer per line:
 //
 //   slug: studio
@@ -30,7 +30,7 @@ const FILE_SUFFIX = '_FILE';
 
 /**
  * Answers keys that moved to another step, by their old name. The Plivo line's Deepgram key is asked by
- * `stt.deepgram` since PANT-2932; an answers file written before still sets it.
+ * `stt.deepgram`; an answers file written before still sets it.
  */
 const MOVED_KEYS: Readonly<Record<string, string>> = Object.freeze({
   'channel.phone-plivo.DEEPGRAM_API_KEY': 'stt.deepgram.DEEPGRAM_API_KEY',

@@ -1,4 +1,4 @@
-// Holding lines, held in code (PANT-3537): "let me think about that" is fine once. Straight after another
+// Holding lines, held in code: "let me think about that" is fine once. Straight after another
 // one, or word for word a second time in the call, it is taken out of the reply, and what is left of the
 // reply (the question it asks) is said. English only; in another language the model's own rules hold.
 

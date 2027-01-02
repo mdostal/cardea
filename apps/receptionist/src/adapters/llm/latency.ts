@@ -1,4 +1,4 @@
-// The check call of a model on this machine (s11-where-it-runs, D75): one short call that loads the
+// The check call of a model on this machine: one short call that loads the
 // model, then one more that is timed, through the adapter's own `warm` (a one-token answer on a fixed
 // prompt, so no caller text is ever sent). A live call needs the first words of a reply quickly; a
 // local model slower than `CALL_LATENCY_LIMIT_MS` makes callers sit in silence, and gets a warning.

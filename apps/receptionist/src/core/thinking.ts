@@ -1,4 +1,4 @@
-// Which models one receptionist thinks with, for the settings screens and agents (PANT-3537): the quick front
+// Which models one receptionist thinks with, for the settings screens and agents: the quick front
 // model, the deep thinker behind it, what else could take its place and what 100 calls cost. Read from settings
 // and the study's figures; no model is called.
 import type { AdapterDescriptor } from '@cardea/conversation';
@@ -64,7 +64,7 @@ const QUICK_WAIT_MS = 2000;
 const shown = ({ adapter, model }: NamedModel): ThinkingModel => ({ adapter, company: companyOf(adapter), model });
 
 /**
- * The quick models of the front model's company (PANT-3629): those the study suggests for a fast receptionist and the
+ * The quick models of the front model's company: those the study suggests for a fast receptionist and the
  * one in use, quickest first. `understood` is the share of the study's questions answered, in per cent.
  */
 function talkModels(front: NamedModel): Thinking['talks'] {

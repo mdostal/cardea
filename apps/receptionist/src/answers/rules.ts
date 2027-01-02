@@ -1,7 +1,7 @@
-// The `response_rules.answers` block (memory and rules plan 4.6): from which public knowledge the
+// The `response_rules.answers` block: from which public knowledge the
 // receptionist may answer a caller, how much of it at once, and what it must never say. Pure: it
 // reads and writes nothing. What a change lets a caller hear that they could not hear before is
-// worked out here, so the approval and the settings service decide it the same way (D41).
+// worked out here, so the approval and the settings service decide it the same way.
 import { z } from 'zod';
 
 export const ANSWERS_BLOCK = 'answers';

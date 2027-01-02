@@ -1,4 +1,4 @@
-// One Google client for the whole install (s29-google-one-sign-in, PANT-3661). The person gives the client id and
+// One Google client for the whole install. The person gives the client id and
 // secret once; one consent then gives one grant that reads and books for every receptionist they choose. All of it
 // lives in the install's secrets, not a receptionist's. Only presence and the account name leave this module; the
 // secret and the grant go to Google and to the receptionists' own stores, nowhere else.

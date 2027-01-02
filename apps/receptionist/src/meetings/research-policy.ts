@@ -1,4 +1,4 @@
-// What decides whether the research brief reaches a call it hosts (PANT-3342): the values of `research.*` and the
+// What decides whether the research brief reaches a call it hosts: the values of `research.*` and the
 // rule itself, with nothing that reads or writes settings. Kept out of `settings/` so the conversation host, which
 // must reach no settings module, can decide it; `settings/research.ts` holds the settings block.
 

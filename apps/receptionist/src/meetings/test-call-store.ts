@@ -1,4 +1,4 @@
-// The briefs of a receptionist's test calls (PANT-3288), kept whole in `test-calls.json` in its own
+// The briefs of a receptionist's test calls, kept whole in `test-calls.json` in its own
 // directory. A brief holds fixed text, counts, scores and line numbers only: nothing private, no word of a
 // call and no address of the tester. The newest brief is first; the oldest go when there are too many.
 

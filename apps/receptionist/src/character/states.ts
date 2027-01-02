@@ -100,7 +100,7 @@ export function characterPublisher(holdMs: number, publish: (ref: SessionRef, st
 
 /**
  * Follows one receptionist's `character.state` events: the stream the operator's live panel shows, and
- * the one the meeting camera draws (PANT-2801). Returns the unsubscribe function.
+ * the one the meeting camera draws. Returns the unsubscribe function.
  */
 export function followCharacterState(
   bus: Pick<ConversationEventBus, 'subscribe'>,

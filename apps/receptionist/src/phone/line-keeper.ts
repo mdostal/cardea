@@ -1,5 +1,5 @@
-// Keeps the way in from the internet open and the numbers pointed at it for as long as the service runs
-// (PANT-3652). A way in that did not open at the start, or that stopped answering, was only repaired by a restart,
+// Keeps the way in from the internet open and the numbers pointed at it for as long as the service runs.
+// A way in that did not open at the start, or that stopped answering, was only repaired by a restart,
 // and nobody was told. Now, once a minute:
 // - no way in yet: open one again, with growing pauses up to five minutes;
 // - the public address does not answer Cardea's own ping three times running: say so on the numbers. Ten times: open

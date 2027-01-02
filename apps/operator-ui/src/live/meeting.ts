@@ -14,21 +14,21 @@ export interface LiveMeeting {
   state: string;
   reason?: string;
   /**
-   * The receptionist cannot hear the meeting (`hearing_lost`, PANT-2804), and why; gone again at
+   * The receptionist cannot hear the meeting (`hearing_lost`), and why; gone again at
    * `hearing_restored`, a move to another room, or the end. It never replaces the state.
    */
   deaf?: string;
-  /** When that was told (PANT-4301). */
+  /** When that was told. */
   deafAt?: string;
-  /** The others in the meeting see no picture of it (`camera_lost`, PANT-4774); gone at `camera_restored` or the end. */
+  /** The others in the meeting see no picture of it (`camera_lost`); gone at `camera_restored` or the end. */
   unseen?: true;
   /**
-   * The internal assistant sitting in stopped listening (`listening_stopped`, s18-sit-in), and why; told on top
+   * The internal assistant sitting in stopped listening (`listening_stopped`), and why; told on top
    * of the state, and kept for the rest of the meeting.
    */
   stopped?: string;
   /**
-   * It hosts the meeting and no person has come yet (`waiting_for_guest`, PANT-4933); gone at `guest_arrived` or the
+   * It hosts the meeting and no person has come yet (`waiting_for_guest`); gone at `guest_arrived` or the
    * end. `guestLate`: the owner was told that the guest has not come (the reason `no_show`).
    */
   waitingForGuest?: true;

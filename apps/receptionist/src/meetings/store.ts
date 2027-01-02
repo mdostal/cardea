@@ -1,4 +1,4 @@
-// Where a receptionist's meetings are kept (j3-meetings-store-policy-ops, meetings plan 4.7). The one
+// Where a receptionist's meetings are kept. The one
 // module that reads and writes the meeting tables. Every change of state goes through `move`, which
 // allows only the moves of MEETING_MOVES, appends to the meeting's history and, when the meeting will
 // not be joined or is over, deletes its link and digits in the same transaction.
@@ -30,7 +30,7 @@ export type MeetingStoreState = (typeof MEETING_STORE_STATES)[number];
 /**
  * Every allowed move; docs/meetings.md has the same table. `held` and `skipped` may be decided again
  * with another reason, and `joining` is entered again when the next joiner is tried, or from
- * `in_meeting` for the one rejoin after a dropped connection (PANT-2764). `cancelled` and
+ * `in_meeting` for the one rejoin after a dropped connection. `cancelled` and
  * `missed` were never joined, so the calendar can bring one back: see `put`.
  */
 export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingStoreState[]>> = Object.freeze({
@@ -48,9 +48,9 @@ export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingS
 
 /**
  * Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave; `imported`
- * marks a meeting the operator made to hold a chat they saved (PANT-2758), which Cardea never joined;
- * `not_ready` waits because the readiness check found something missing (PANT-3284); `your_meeting` is
- * one of the operator's own, joined to take notes (PANT-4248).
+ * marks a meeting the operator made to hold a chat they saved, which Cardea never joined;
+ * `not_ready` waits because the readiness check found something missing; `your_meeting` is
+ * one of the operator's own, joined to take notes.
  */
 export type MeetingReason =
   PolicyReason | JoinRefusal | JoinFailure | LeaveReason | 'imported' | 'started_here' | 'not_ready' | 'your_meeting';
@@ -83,7 +83,7 @@ export interface MeetingOccurrence {
   otherAttendees?: number;
   /** The invitation names the operator, so they are expected in the meeting. */
   operatorAttends?: boolean;
-  /** What the invitation says of any address of the operator's (PANT-4525). */
+  /** What the invitation says of any address of the operator's. */
   operatorSign?: 'expected' | 'declined';
 }
 
@@ -213,18 +213,18 @@ export interface MeetingStore extends MeetingStorePort {
   settle(id: string, decide: DecideStart): Promise<StoredMeeting | undefined>;
   /**
    * Closes what a service that stopped without warning left open, as `failed` and `lost`; returns them. A meeting
-   * `goesOn` answers true for goes back to `joining`, reason `lost`: it is walked into again (PANT-4247).
+   * `goesOn` answers true for goes back to `joining`, reason `lost`: it is walked into again.
    */
   closeAbandoned(
     goesOn?: (tx: Store, meeting: StoredMeeting, target: MeetingTarget | undefined) => Promise<boolean>,
-    /** Meetings another Cardea on the same data is in now: they are not abandoned (PANT-4311). */
+    /** Meetings another Cardea on the same data is in now: they are not abandoned. */
     elsewhere?: ReadonlySet<string>,
   ): Promise<StoredMeeting[]>;
   /**
-   * Makes a meeting that is over to hold an imported chat (PANT-2758): origin `operator`, state `ended`
+   * Makes a meeting that is over to hold an imported chat: origin `operator`, state `ended`
    * with reason `imported`, and no way in. Nothing joins it, and it is kept as long as any meeting that
    * is over (`meetings.keep_days`). `within` runs in the same transaction, before it commits. With `why`
-   * `started_here` it is a meeting the operator started on this computer, to be captured (PANT-3740).
+   * `started_here` it is a meeting the operator started on this computer, to be captured.
    */
   putImported(
     meeting: { title: string; startsAt: string; endsAt: string; platform: MeetingPlatform },
@@ -417,7 +417,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         const back = state === 'cancelled' || (state === 'missed' && next.startsAt > known.starts_at);
         // Joined, declined or over: the calendar has nothing left to change.
         if (next.sequence < known.sequence || !(open || back)) return { id, state };
-        // Taken back by the operator (PANT-3758): no calendar brings it back, only sending for it again.
+        // Taken back by the operator: no calendar brings it back, only sending for it again.
         if (state === 'cancelled' && (await isWithdrawn(tx, id))) return { id, state };
         const decision = decide(await dayFrom(tx, { id, startsAt: next.startsAt }));
         const decided = decidedState(decision);
@@ -438,7 +438,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
         // Unchanged, the operator's approval stands, and one whose start went by is the scheduler's to
         // close. Only a cancelled one moves.
         const stands = (state === 'scheduled' && known.reason === 'operator') || decision.reason === 'too_late';
-        // Asked and answered for another time, or another call (PANT-4256): both are asked anew.
+        // Asked and answered for another time, or another call: both are asked anew.
         if (changed) await tx.run('delete from meeting_phone where meeting_id = ?', [id]);
         if (!changed && stands && decided !== 'cancelled') return { id, state };
         await writeTarget(tx, id, next);

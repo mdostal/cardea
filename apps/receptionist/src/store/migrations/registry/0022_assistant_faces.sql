@@ -1,4 +1,4 @@
--- How each assistant's face is drawn on the Talk page and the meeting camera (PANT-3429): its still picture,
+-- How each assistant's face is drawn on the Talk page and the meeting camera: its still picture,
 -- its layered 2D art or its 3D model. One row per assistant slug, derived assistants included; no row draws the
 -- picture. A choice the worn character has no files for falls back when drawn (3D to 2D to the picture).
 -- Forward-only: never edit this file after it ships; add the next number instead.

@@ -1,5 +1,5 @@
 // A new receptionist's calendar sign-in (a link, a key or a password), the one protected value the browser
-// may take (D41). It is a password box, kept in this page's memory only and sent once, with the setup
+// may take. It is a password box, kept in this page's memory only and sent once, with the setup
 // itself. The calendar then waits as a pending approval: nothing of it is used, and the value is kept
 // secret, until the person approves it, on the finished page or at a terminal. Left empty, the calendar is set up at the terminal later.
 import { useId } from 'react';
@@ -10,7 +10,7 @@ export const HELD_NOTE = 'Kept secret until approved';
 /** The review card that names the values held for approval. */
 export const HELD_CARD_TITLE = 'Waiting for your approval';
 
-/** What the field holds, in the note's words (PANT-3165): "the key", not "the link", for a Cal.com key. */
+/** What the field holds, in the note's words: "the key", not "the link", for a Cal.com key. */
 export function heldWhat(field: Pick<WizardFieldView, 'name' | 'label'>): string {
   const words = `${field.label} ${field.name}`.toLowerCase();
   if (/\bkey\b|_key\b/u.exec(words)) return 'the key';

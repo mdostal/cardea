@@ -1,6 +1,6 @@
-// `cardea character ...`: thin wrappers over the character operations (s9-character-format, s20-character-library,
-// D27). A character is named by its library id, or, for one release, by a receptionist's slug for the character
-// that receptionist's own assistant wears (PANT-3378); the positional takes either, `--slug` only the latter.
+// `cardea character ...`: thin wrappers over the character operations.
+// A character is named by its library id, or, for one release, by a receptionist's slug for the character
+// that receptionist's own assistant wears; the positional takes either, `--slug` only the latter.
 
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
@@ -142,7 +142,7 @@ export function registerCommands(program: Command): void {
       },
     ],
   });
-  // s20-flayr-link: the install's one Flayr account. `link` wraps no operation (operations/exclusions.ts).
+  // The install's one Flayr account. `link` wraps no operation (operations/exclusions.ts).
   const flayr = character.command('flayr').description("Link, check or unlink this install's Flayr account.");
   flayr
     .command('link')

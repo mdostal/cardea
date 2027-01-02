@@ -1,4 +1,4 @@
--- The settings of one receptionist (R0.15): the settings document, the revision a running service
+-- The settings of one receptionist: the settings document, the revision a running service
 -- compares, the key-value table adapters store in, and the typed audit columns of a settings change.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 

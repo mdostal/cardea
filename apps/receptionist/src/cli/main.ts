@@ -9,7 +9,7 @@ if (!check.ok) {
   process.exit(1);
 }
 
-// Fast path for `cardea door serve` (PANT-4911): starts the shared-page service without loading the full CLI
+// Fast path for `cardea door serve`: starts the shared-page service without loading the full CLI
 // graph (Playwright, LiveKit, model SDKs, SQLite), keeping its memory footprint small.
 if (process.argv.length === 4 && process.argv[2] === 'door' && process.argv[3] === 'serve') {
   const { setPrivateUmask } = await import('../home/guards.js');
@@ -74,7 +74,7 @@ if (process.argv.length === 4 && process.argv[2] === 'door' && process.argv[3] =
     services,
     collect,
     // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
-    // A program the installer puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
+    // A program the installer puts in place restarts it once nothing is live; not with the test pack.
     startService: async (home, opts) => {
       let service: StartedService | undefined;
       let stopWatch: (() => void) | undefined;
@@ -100,7 +100,7 @@ if (process.argv.length === 4 && process.argv[2] === 'door' && process.argv[3] =
       service = await start(home, { ...opts, ...(pack.on ? {} : { restartForUpdate }) });
       process.once('SIGINT', stop);
       process.once('SIGTERM', stop);
-      // Windows has no SIGTERM: there `cardea stop` leaves a request in the home instead (PANT-3724).
+      // Windows has no SIGTERM: there `cardea stop` leaves a request in the home instead.
       stopWatch = stopOnRequest(home, { platform: process.platform, pid: process.pid, onStop: stop });
       return service;
     },

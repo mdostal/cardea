@@ -1,4 +1,4 @@
-// The suite every `tts` adapter passes (D24). It asks the instance what it offers and holds it to that,
+// The suite every `tts` adapter passes. It asks the instance what it offers and holds it to that,
 // so it has no case for one adapter. Imports no test framework.
 import { SPEECH_FORMATS, type SpeechRequest, speechFormatOf, type TtsAdapter, type TtsErrorKind } from '../tts.js';
 import { type ConformanceRunner, defineConformance, type Harness } from './conformance.js';

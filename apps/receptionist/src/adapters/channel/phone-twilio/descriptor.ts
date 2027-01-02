@@ -1,4 +1,4 @@
-// The `channel.phone-twilio` descriptor (s1-phone-twilio, D16 to D19, D45): strict settings, one
+// The `channel.phone-twilio` descriptor: strict settings, one
 // receptionist-only secret, the route templates, one wizard step and an offline doctor.
 //
 // The secret. A scope's secrets are namespaced by adapter, so this channel cannot read the token
@@ -59,7 +59,7 @@ const CALLS_STEP: WizardStep = {
     'A caller dials your number, the carrier turns their speech into text for Cardea, and Cardea either rings your phone and connects the caller once you press 1, or takes a message.',
     'If you do not answer, are busy or do not press 1, the caller is asked for a message instead; your voicemail never takes the call.',
     'On a trial carrier account the caller first hears the carrier’s trial notice, and Cardea can only ring numbers verified on that account.',
-    // What "at once" counts (PANT-2746, f26: personas working alone typed 1 so as not to be rung twice).
+    // What "at once" counts (f26: personas working alone typed 1 so as not to be rung twice).
     'Even if you work alone, you can keep 3. The receptionist can talk to three callers separately. You still take one call at a time.',
   ].join('\n'),
   fields: [

@@ -1,4 +1,4 @@
--- The full notes of a meeting on their way to the operator (PANT-4251): one row per meeting, made before
+-- The full notes of a meeting on their way to the operator: one row per meeting, made before
 -- anything is sent. sending: in flight, and tried again when the service stopped in the middle; failed: tried
 -- again while attempts stay under the cap; sent is final, until more of the meeting's calls have notes than
 -- `calls` says. reason is a fixed word, never text from a meeting or a provider.

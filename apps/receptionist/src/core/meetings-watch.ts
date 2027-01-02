@@ -1,6 +1,6 @@
-// One receptionist's calendar loop in the running service (j3-invite-auto-join): it reads the calendar
+// One receptionist's calendar loop in the running service: it reads the calendar
 // when a read is due, and settles the meetings whose time has come. A receptionist has its own loop over
-// its own calendar, file and joiners (D10). It needs no public address and no operator: choosing a
+// its own calendar, file and joiners. It needs no public address and no operator: choosing a
 // calendar is what turns it on, and settings are read again every time.
 import { pickMeetingAssistant } from '../assistants/meeting.js';
 import { openBookingStore } from '../booking/index.js';
@@ -44,11 +44,11 @@ export interface MeetingWatchDeps {
   bus: Pick<ConversationEventBus, 'publishMeeting'>;
   clock: MeetingRunnerClock;
   warn(error: unknown, message: string): void;
-  /** Looks at whether the receptionist is ready before it is sent in (PANT-3284). */
+  /** Looks at whether the receptionist is ready before it is sent in. */
   ready?: ReadyGate['before'];
-  /** Tells the operator which of their meetings nobody takes notes in (PANT-4248). It never throws. */
+  /** Tells the operator which of their meetings nobody takes notes in. It never throws. */
   uncovered?(meetings: readonly Uncovered[], timeZone: string): Promise<void>;
-  /** Tells them which meetings wait for their yes to the phone account's last call (PANT-4256). It never throws. */
+  /** Tells them which meetings wait for their yes to the phone account's last call. It never throws. */
   asksForLine?(meetings: readonly Asked[], timeZone: string): Promise<void>;
   /** Walks into a meeting the loop moved to `joining`. */
   join(meeting: StoredMeeting, target: MeetingTarget): void;
@@ -78,7 +78,7 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
   const bookings = await openBookingStore(store);
 
   /**
-   * The booking adapter's events (PANT-3220), when it offers them. A booking adapter that cannot be
+   * The booking adapter's events, when it offers them. A booking adapter that cannot be
    * opened takes nothing from the calendar read: it is said, and the calendar is read without it.
    */
   const bookedEvents = async () => {
@@ -102,12 +102,12 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
     return others.read(calendar, window, signal);
   };
 
-  // A role with several assistants picks the meeting's one as it is booked (PANT-3387); the person who booked
+  // A role with several assistants picks the meeting's one as it is booked; the person who booked
   // it meets the assistant they met before.
   const added = async (meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void> => {
     const contactId = bookedEvent === undefined ? undefined : await bookings.contactOfBookedEvent(bookedEvent);
     await pickMeetingAssistant(home, slug, store, meeting.id, contactId === undefined ? {} : { contactId });
-    // An assignment the operator confirmed for the booking (s21-suggest-confirm) names the meeting's assistant.
+    // An assignment the operator confirmed for the booking names the meeting's assistant.
     if (bookedEvent !== undefined) await applyBookingAssignment(home, slug, store, bookedEvent);
   };
 
@@ -124,14 +124,14 @@ export async function openMeetingWatch(deps: MeetingWatchDeps): Promise<MeetingW
       // Booked means joined: the calendar the booking adapter books on is read too, when it is another one.
       return withBookedEvents(own, await bookedEvents());
     },
-    // The meetings the operator sent an assistant to from their own calendars (PANT-3758): only those are followed.
+    // The meetings the operator sent an assistant to from their own calendars: only those are followed.
     sent: {
       list: (from) => sentFor(store, from),
       has: (id) => isSent(store, id),
       follow: (one, originalStart) => follow(store, one, originalStart, now()),
       read: readOther,
     },
-    // The operator's own meetings it takes notes in (PANT-4248), and who of the install goes to which.
+    // The operator's own meetings it takes notes in, and who of the install goes to which.
     notes: createNotesSync({
       store,
       receptionistId: store.receptionistId,

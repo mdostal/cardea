@@ -1,4 +1,4 @@
-// The seller limits on every channel (D62, PANT-2800): the pitch controller around the turn model, so a
+// The seller limits on every channel: the pitch controller around the turn model, so a
 // phone call, a chat, a Gmail thread and a LinkedIn paste are held to the same limits in code.
 // The model classifies the sender in the same guarded turn (the operator's signs and fit criteria are
 // in the fixed rules); the routing field is stripped before the engine validates the answer. On a
@@ -7,13 +7,13 @@
 // - no number is said that is not in `sellers.standing_offer` nor one the sender said (a fixed line instead);
 // - once `sellers.keep_limit` replies were kept, the closing line is said and the conversation ends,
 //   stored as `ended`, why `pitch_kept`.
-// With `sellers.handling: hear_out` (PANT-3540) the model says what the caller brings instead: work is
+// With `sellers.handling: hear_out` the model says what the caller brings instead: work is
 // screened as usual, a seller or a would-be partner is heard out (at least `HEAR_OUT_KEEP_MIN` replies, no
 // figure but the standing offer, their own and a partner's one direction, no time, forward or link) and asked for
 // one page unless `house_rules.ask_one_pager` is off. When it is unclear they are asked once: by the model, by the
 // which-question, or, with the partner rule on, by its direction question, never by both. The kind first heard
 // sticks, so a seller cannot talk their way to a forward.
-// A fixed line is the last resort (PANT-3537): it stands in only for a reply that breaks one of these.
+// A fixed line is the last resort: it stands in only for a reply that breaks one of these.
 // `active` says whether the limits hold right now: a meeting it takes part in as a guest screens nobody, so its
 // turns pass through untouched until it hosts again.
 import {
@@ -64,7 +64,7 @@ export interface SellerTurnState {
   kind?: HeardKind;
   /** Hearing out: the history length of the turn the which-question was asked in. */
   askedWhichAt?: number;
-  /** At the limit they were asked, once, how to reach them (PANT-3537). */
+  /** At the limit they were asked, once, how to reach them. */
   lastAsk?: boolean;
 }
 
@@ -84,7 +84,7 @@ const DROPPED_ON_PITCH = new Set(['select', 'forward', 'booking_reschedule', 'se
 
 const EMAIL = /[^\s@<>]+@[^\s@<>]+\.[^\s@<>,;]*[^\s@<>,;.]/;
 
-/** They say goodbye on this turn: nothing is asked of them any more (PANT-4295). */
+/** They say goodbye on this turn: nothing is asked of them any more. */
 const isLeaving = (request: LlmRequest<unknown>): boolean =>
   saysGoodbye(
     (request.input.context ?? [])
@@ -125,7 +125,7 @@ export function sellerTurn(
 ): LlmAdapter {
   // A guard rephrase asks again in the same turn: a turn's reply is counted once.
   let countedAt = -1;
-  // One extended schema per turn schema, so an early call and the turn's own call ask the same thing (PANT-3435).
+  // One extended schema per turn schema, so an early call and the turn's own call ask the same thing.
   const extended = new WeakMap<object, z.ZodType>();
   const hearOut = config.handling === 'hear_out';
   const withPitch = <T>(request: LlmRequest<T>): LlmRequest<T> | undefined => {
@@ -207,7 +207,7 @@ export function sellerTurn(
     const action = ActionSchema.safeParse(answer.action);
     const type = action.success ? action.data.type : undefined;
     if (type !== undefined && DROPPED_ON_PITCH.has(type)) answer.action = null;
-    // Nobody hangs up before it is known, refused or asked how to reach them (PANT-3537).
+    // Nobody hangs up before it is known, refused or asked how to reach them.
     if (live && (type === 'end' || type === 'take_message') && !waysToReach(request)) {
       const say = answer.say as string;
       if (!say.includes('?'))
@@ -239,7 +239,7 @@ export function sellerTurn(
         const action = ActionSchema.safeParse(answer.action);
         answer.say = PITCH_PASSED_ON_LINE;
         const taken = action.success && action.data?.type === 'take_message' ? action.data.message : {};
-        // The address they just gave goes in the note, where the ask for the page is read from (PANT-3530).
+        // The address they just gave goes in the note, where the ask for the page is read from.
         const email = EMAIL.exec(saidIn(request))?.[0];
         const note = taken.note ?? (email === undefined ? undefined : `Email: ${email}`);
         answer.action = { type: 'take_message', message: { ...taken, ...(note === undefined ? {} : { note }) } };

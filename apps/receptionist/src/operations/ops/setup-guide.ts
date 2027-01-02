@@ -1,4 +1,4 @@
-// The way into Cardea for an AI agent (PANT-3396), and for anyone who asks "where am I?":
+// The way into Cardea for an AI agent, and for anyone who asks "where am I?":
 //
 //   setup.overview  what this install holds, the one next step, and what waits for a person, each with
 //                   the exact command or link (read). It never approves anything and never shows a key,

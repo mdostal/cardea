@@ -102,7 +102,7 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
   };
 }
 
-/** Stores what the answering steps say. Letting callers hear more needs the person at the review (D41). */
+/** Stores what the answering steps say. Letting callers hear more needs the person at the review. */
 async function applyAnswers(
   settings: AnswerRuleSettings,
   home: HomePath,

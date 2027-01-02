@@ -1,4 +1,4 @@
-// PANT-2760. Only the approved meeting outbox path offers meetings. Keep all person
+// Only the approved meeting outbox path offers meetings. Keep all person
 // writes in Rolodex. GigRadar's people argument would itself upsert a person.
 import { isAbsolute } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';

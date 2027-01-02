@@ -1,4 +1,4 @@
-// Waiting replies screen (s6-replies-that-wait, D61): lists held text-channel replies waiting for
+// Waiting replies screen: lists held text-channel replies waiting for
 // the operator, shows the draft and the conversation as plain text (never HTML), and lets the
 // operator approve, edit, or drop each held reply.
 import { useCallback, useEffect, useState } from 'react';
@@ -39,7 +39,7 @@ interface Detail {
 const isMailbox = (channel: string) => /^channel\.(gmail|imap)(:|$)/.test(channel);
 const named = (channel: string) => channelName({ channel_id: channel, path: null });
 
-/** No page shows a reply longer than an answer carries yet (PANT-3649); the terminal shows it whole. */
+/** No page shows a reply longer than an answer carries yet; the terminal shows it whole. */
 export const TOO_LONG_HERE = 'This reply is too long to show here in full, and no page shows all of it yet.';
 export function WaitingReplies() {
   const { client } = useServices();

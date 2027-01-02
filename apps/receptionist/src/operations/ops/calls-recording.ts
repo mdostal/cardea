@@ -1,10 +1,9 @@
-// `calls.recording.stop` (s1-recording-minimum) and `calls.recording.start` (ui-recording-toggle;
-// D26, D27): the operator stops or starts the recording of a live call. A start speaks the
+// `calls.recording.stop` and `calls.recording.start`: the operator stops or starts the recording of a live call. A start speaks the
 // announcement first, and is refused for the rest of the call once the caller asked to stop. Both need
 // `write` and a confirmation, and the audit row names the surface. Neither touches the recording
 // default, which is a settings change that needs approval. The start is not an MCP tool
 // (src/control/exclusions.ts). A process that holds no calls (the CLI, stdio MCP) sends either to the
-// running service (PANT-2787).
+// running service.
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -68,7 +67,7 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
       }
       throw error;
     });
-    // Fixed words, so the operator API, and the CLI and stdio MCP that ask it, pass them on (PANT-2787).
+    // Fixed words, so the operator API, and the CLI and stdio MCP that ask it, pass them on.
     if (result === 'not_live') {
       throw new RefusedOperationError(
         `${CALL_NOT_LIVE}: this receptionist has no live call with that id, so there is no recording to stop; run cardea calls live.`,
@@ -131,7 +130,7 @@ const fetchInput = z.strictObject({
 const fetchOutput = z.strictObject({ call_id: z.string(), file: z.string(), bytes: z.number().int().nonnegative() });
 
 /**
- * `calls.recording.fetch` (s7-recording-playback): writes a phone call's recording, streamed from the
+ * `calls.recording.fetch`: writes a phone call's recording, streamed from the
  * carrier with the key from the secret store, to a private file the operator names. Terminal only: the
  * API and MCP have the exclusion in src/control/exclusions.ts, and the operator UI plays the recording
  * through the operator listener's playback route instead.

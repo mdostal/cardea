@@ -11,7 +11,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Contact | knowledge graph in `cardea.db`, or the memory adapter you chose | name, phone numbers, email addresses, notes and the relation you set |
 | Remembered calls | `cardea.db`, or the memory adapter you chose | a short summary of earlier calls, keyed on the contact |
 | Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
-| Calls | `cardea.db` | times, channel, outcome, the model's summary; for a phone call also the caller's number, or that it was withheld, the name it is listed under, and which of your lines was dialled, by an id (D157) |
+| Calls | `cardea.db` | times, channel, outcome, the model's summary; for a phone call also the caller's number, or that it was withheld, the name it is listed under, and which of your lines was dialled, by an id |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
 | Words of a running meeting | `cardea.db` | what is being said in a meeting Cardea is in, written as it is said so that a crash loses nothing; moved into the transcript when it ends or at the next start, gone when the meeting or its contact is erased, and nothing after "stop recording" |
 | Private assistant history | `cardea.db` call events | notes, source quotes, room lines and outcomes while recording, erased with the transcript |
@@ -29,9 +29,9 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 
 Private assistant events stay in memory until call end. A crash loses the unsaved history. The operator can read the history in Calls. Over the API and MCP, `calls.show` requires install-wide reach and `read_sensitive` for this part. The words are under `untrusted`. Ordinary event replay omits private events. Transcript expiry and forgetting the contact remove the stored history. Erasure here cannot recall a message already delivered to Slack.
 
-A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
+A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install).
 
-The number itself is kept with the call since D157, so you can see who rang and call back. It stays on this machine. It is in no log, no event, no question to a model and nothing a caller hears; an operation returns it only to a token with `read_sensitive`. Calls from before have none.
+The number itself is kept with the call, so you can see who rang and call back. It stays on this machine. It is in no log, no event, no question to a model and nothing a caller hears; an operation returns it only to a token with `read_sensitive`. Calls from before have none.
 
 ## Erase one person
 

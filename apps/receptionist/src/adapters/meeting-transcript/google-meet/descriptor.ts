@@ -1,4 +1,4 @@
-// The `meeting_transcript.google-meet` adapter (PANT-4313, s45-meet-after). Nothing is typed for it: the right to read
+// The `meeting_transcript.google-meet` adapter. Nothing is typed for it: the right to read
 // meetings is given on the Google card in the browser, which then adds it to the receptionists chosen there.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

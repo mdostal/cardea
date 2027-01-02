@@ -1,18 +1,18 @@
-// Local capture (PANT-2762, D97): hearing a meeting from the operator's own machine, with no bot in the
+// Local capture: hearing a meeting from the operator's own machine, with no bot in the
 // room. Two tracks: `room`, what the meeting app plays (everyone else), and `mic`, the operator's
 // microphone. Both are 24 kHz mono 16-bit samples, the shape every streaming speech adapter takes.
 //
-// Every outside piece is an adapter (D16-D19): where the samples come from (`CaptureSource`), and who
+// Every outside piece is an adapter: where the samples come from (`CaptureSource`), and who
 // spoke in the room (`Diarizer`). Speech to text is the meeting speech adapter (`StreamingStt`).
 
 export const CAPTURE_TRACKS = ['room', 'mic'] as const;
 export type CaptureTrack = (typeof CAPTURE_TRACKS)[number];
 
-/** What one start captures: both tracks, or the operator's own voice notes with no room audio (D97). */
+/** What one start captures: both tracks, or the operator's own voice notes with no room audio. */
 export const CAPTURE_TRACK_SETS = ['room_and_mic', 'mic'] as const;
 export type CaptureTrackSet = (typeof CAPTURE_TRACK_SETS)[number];
 
-/** How the operator told the meeting, before any room audio was opened (D51). */
+/** How the operator told the meeting, before any room audio was opened. */
 export const CAPTURE_NOTICES = ['chat', 'aloud'] as const;
 export type CaptureNotice = (typeof CAPTURE_NOTICES)[number];
 
@@ -31,12 +31,12 @@ export const CAPTURE_SAMPLE_RATE = 24_000;
 
 /**
  * The one line the operator posts in the meeting chat from their own account, or says aloud, before
- * room audio is opened. Generic by design (D60): it names nobody and links nowhere.
+ * room audio is opened. Generic by design: it names nobody and links nowhere.
  */
 export const CAPTURE_NOTICE_LINE =
   'Heads up: I am taking notes of this meeting on my own computer with Cardea, an AI note-taker that transcribes what is said. Tell me if you would rather I did not, and I will stop.';
 
-/** The same line for a capture whose sound is kept too (PANT-4250): what is told is what is done. */
+/** The same line for a capture whose sound is kept too: what is told is what is done. */
 export const CAPTURE_SOUND_NOTICE_LINE =
   'Heads up: I am recording the sound of this meeting on my own computer and taking notes with Cardea, an AI note-taker that transcribes what is said. Tell me if you would rather I did not, and I will stop and delete the sound.';
 

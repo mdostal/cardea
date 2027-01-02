@@ -19,7 +19,7 @@ import { callsNeedingVectors, chunkTurns, removeConversationVectors, writeConver
 export interface RecallIndexDeps {
   /** The receptionist's own file. */
   store: Store;
-  /** Optional install-wide memory store (`<home>/install/memory.db`, D58). */
+  /** Optional install-wide memory store (`<home>/install/memory.db`). */
   installMemory?: Store;
   receptionistId: string;
   memory: Omit<ConversationMemory, 'recall'>;
@@ -62,7 +62,7 @@ interface KeptTurn {
 
 /** A call's kept turns from the caller's first words on, each as said by the caller or to them. */
 async function keptTurns(store: Store, callId: string, leaveOut: ReadonlySet<string> = new Set()) {
-  // What a meeting service wrote down is the operator's only (PANT-4312): no receptionist remembers it.
+  // What a meeting service wrote down is the operator's only: no receptionist remembers it.
   const turns = await store.all<KeptTurn>(
     'select role, text from call_turns where call_id = ? and source is null order by idx',
     [callId],

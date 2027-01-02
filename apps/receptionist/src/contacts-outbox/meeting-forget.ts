@@ -1,4 +1,4 @@
-// A meeting's proposals expire with their sources (PANT-2884, migration 0034). The review rows of a meeting
+// A meeting's proposals expire with their sources (migration 0034). The review rows of a meeting
 // go when the meeting goes (the `meetings.keep_days` purge, an organiser erase) and a person's row goes when
 // the transcript turns it came from go (`forget_meeting_contact`); the outbox is in `install/memory.db`, out
 // of reach of those cascades and triggers, so this removes every meeting proposal of the receptionist whose

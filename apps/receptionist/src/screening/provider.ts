@@ -1,4 +1,4 @@
-// The screening RulesProvider (s1-screening-policy): the only producer of the
+// The screening RulesProvider: the only producer of the
 // receptionist's `TrustedRules`. Its sole input is the operator's screening
 // config; facts, turns and memory are not parameters, so caller content
 // cannot reach the rules or change their hash (catalogue case 4).
@@ -47,12 +47,12 @@ function provide(
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
-  // A host puts nobody through, so its rules name no target and offer no transfer (PANT-3281). Only a host uses the
-  // research of a booking (PANT-3342): anywhere else its findings are dropped before the rules are built.
+  // A host puts nobody through, so its rules name no target and offer no transfer. Only a host uses the
+  // research of a booking: anywhere else its findings are dropped before the rules are built.
   const config =
     place === 'meeting_host' ? { ...given, forwardTargets: [] } : { ...given, ...withoutResearch(given.desk) };
   const chattiness = chattinessOf(config);
-  // What it offers when asked what it can do (PANT-3003): only what is on under these rules, whatever was written.
+  // What it offers when asked what it can do: only what is on under these rules, whatever was written.
   const desk = deskFor(
     config.desk,
     deskAbilities({
@@ -61,7 +61,7 @@ function provide(
       booking: answering?.booking === true,
     }),
   );
-  // Fillers (`persona.fillers`, PANT-3003): already off on a typed channel when the config was loaded.
+  // Fillers (`persona.fillers`): already off on a typed channel when the config was loaded.
   const fillers = config.desk?.fillers === true;
   const version = `${base}${CHATTINESS_RULES_SUFFIX[chattiness]}${fillers ? FILLERS_RULES_SUFFIX : ''}`;
   const provider = createRulesProvider({
@@ -81,7 +81,7 @@ export function createScreeningRulesProvider(
 }
 
 function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'call'): string {
-  // Hearing out also holds in a meeting it screens or hosts (PANT-3540); the decline rules only on a call.
+  // Hearing out also holds in a meeting it screens or hosts; the decline rules only on a call.
   const hearsOut = place === 'call' || place === 'meeting' || place === 'meeting_host';
   const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
@@ -115,7 +115,7 @@ export type MeetingStance = 'host' | 'meeting' | 'screen';
 
 /**
  * The rules in a meeting, with or without answering questions: a text and a version of their own. With the
- * stance `host` (PANT-3281) it runs the meeting, with `meeting` (PANT-2716) it takes part in it, and with
+ * stance `host` it runs the meeting, with `meeting` it takes part in it, and with
  * `screen` it screens it as a call.
  */
 export function createMeetingRulesProvider(

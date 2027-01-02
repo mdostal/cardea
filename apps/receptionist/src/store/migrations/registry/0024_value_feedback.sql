@@ -1,4 +1,4 @@
--- The operator's "worth it" mark on a rated item (s21-value-feedback, PANT-3407, D106): one mark per item,
+-- The operator's "worth it" mark on a rated item: one mark per item,
 -- with the outcome, number, kind and revision it had when marked, so a pattern over enough marks can propose
 -- a value policy change for a person to accept. Ids, enums and numbers only, never guest text.
 -- Forward-only: never edit this file after it ships; add the next number instead.

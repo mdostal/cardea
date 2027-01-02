@@ -1,4 +1,4 @@
-// "How it thinks" on the Customize page (PANT-3612). The part is shared with setup and settings and asks for its own
+// "How it thinks" on the Customize page. The part is shared with setup and settings and asks for its own
 // approval, so what is chosen in it but not saved is read here from its controls: they start on what is stored.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThinkingPart, type ThinkingView } from '../thinking/ThinkingPart';

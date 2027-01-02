@@ -1,4 +1,4 @@
-// Voice (PANT-3532): the provider, then the voice, each heard with one press before it is chosen. Providers and
+// Voice: the provider, then the voice, each heard with one press before it is chosen. Providers and
 // voices come from the speech adapters of this build (`voices.providers`, `character.voices`); this page keeps no
 // list of either. A provider without its key says what it needs and takes the key here.
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -22,7 +22,7 @@ export interface Voice {
 
 /**
  * The voices of an answer. What a provider says about an account's own voices is outside text, so it comes in the
- * marked part (PANT-3533) and is only ever shown as text; a build without account lists leaves those out.
+ * marked part and is only ever shown as text; a build without account lists leaves those out.
  */
 export function voicesIn(data: OperationOutput<'character.voices'>, untrusted: Untrusted): Voice[] {
   return data.voices.map((voice, i) => {

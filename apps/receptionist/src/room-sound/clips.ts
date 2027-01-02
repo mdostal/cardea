@@ -1,4 +1,4 @@
-// Where room sounds come from (D79, PANT-4293): the beds that ship with Cardea, next to this file with
+// Where room sounds come from: the beds that ship with Cardea, next to this file with
 // their NOTICE, and the ones an operator adds, which live in the install (`<home>/room-sound/<kind>/`),
 // never in the repository and never where a page is served from. The kind `own` is the operator's
 // alone; another kind with beds of the operator plays those in place of the shipped one.

@@ -1,4 +1,4 @@
-// The permit itself (s46-gate, D179). `mintPermit` is for the gate (a source test keeps it there); a sending function
+// The permit itself. `mintPermit` is for the gate (a source test keeps it there); a sending function
 // calls `handOver` with what it is about to send, and sends only when that returns.
 import type { Handing, SendPermit } from '../contracts/outgoing.js';
 import { NotSentError } from '../contracts/send-approvals.js';

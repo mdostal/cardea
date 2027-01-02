@@ -1,4 +1,4 @@
-// What leaves for an outside person (s46-gate, D179): the permit a channel's sending function takes, and what comes
+// What leaves for an outside person: the permit a channel's sending function takes, and what comes
 // back when nothing left or nobody can say. A permit is made by the gate only (`outgoing/gate.ts`), for one text, one
 // thread and one set of recipients, and works once. The sending function spends it with `handOver`
 // (`outgoing/permit.ts`) right before it calls the service.

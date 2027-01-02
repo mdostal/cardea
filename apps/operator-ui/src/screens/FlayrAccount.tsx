@@ -1,7 +1,7 @@
-// The install's linked Flayr account on the Characters screen (s20-flayr-link, D112). "Link Flayr" asks Cardea
+// The install's linked Flayr account on the Characters screen. "Link Flayr" asks Cardea
 // for a device code, shows it and opens Flayr's link page; Cardea polls Flayr and stores the key itself, so the
-// key never reaches this page. Unlinking deletes the key and, asked from a browser, waits for approval (D41).
-// While Flayr cannot start links, a signed-in person pastes a read key instead (PANT-3536, D110): it goes out once,
+// key never reaches this page. Unlinking deletes the key and, asked from a browser, waits for approval.
+// While Flayr cannot start links, a signed-in person pastes a read key instead: it goes out once,
 // to Cardea's key route, which tries it with one read and keeps it; the page forgets it once it is kept.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
@@ -33,7 +33,7 @@ const messageOf = (error: unknown) =>
 /** Only an https page is opened or linked; Cardea already checked it is on Flayr's own host. */
 const isHttps = (url: string) => URL.canParse(url) && new URL(url).protocol === 'https:';
 
-/** Unlink when no account was linked: the page names its own button, not the terminal's command (PANT-3649). */
+/** Unlink when no account was linked: the page names its own button, not the terminal's command. */
 export const NOTHING_LINKED = 'No Flayr account was linked. Press Link Flayr to link one.';
 
 export function FlayrAccount() {
@@ -154,7 +154,7 @@ export function FlayrAccount() {
         setNote('Unlinking waits for approval on the Approvals screen.');
       } else {
         setLinked(false);
-        // The answer's `next` is the terminal's wording; the page names its own button (PANT-3649).
+        // The answer's `next` is the terminal's wording; the page names its own button.
         setNote(
           result.data.revoked
             ? 'Unlinked. Flayr revoked the key and Cardea deleted it.'

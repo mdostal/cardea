@@ -1,4 +1,4 @@
-// The four-way router (PANT-2942, S13.7, G12, G28). Code decides the route from the signals and the
+// The four-way router. Code decides the route from the signals and the
 // sender's verification; a model's classification only ever adds caution signals before this runs.
 //
 //   1. any scam signal (impersonation, fraud_domain, harvesting), unless the operator released the

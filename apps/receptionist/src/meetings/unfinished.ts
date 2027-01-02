@@ -1,4 +1,4 @@
-// What a service that was killed left of its meetings (PANT-4247, s42-nothing-lost), read once at the next start and
+// What a service that was killed left of its meetings, read once at the next start and
 // before anything is joined.
 //
 // - The words on disk become the meeting's call, so its notes are written like any other's. The call says from where
@@ -48,15 +48,15 @@ export interface Resumed {
   /** The call its words so far are in; undefined when it was still at the door. */
   continues?: string;
   silenced?: Silenced;
-  /** It only listened at some time in this meeting (PANT-4301). */
+  /** It only listened at some time in this meeting. */
   listened?: true;
-  /** The people there were told that the sound is recorded (PANT-4311). */
+  /** The people there were told that the sound is recorded. */
   toldSound?: true;
-  /** It was told to be quiet, and that is not over (PANT-4524). */
+  /** It was told to be quiet, and that is not over. */
   quiet?: Quiet;
   /** Somebody who may not tell it that was told so. */
   sentOn?: true;
-  /** A call into it was up, or had been: dialled again it takes nothing that a caller had (PANT-4256). */
+  /** A call into it was up, or had been: dialled again it takes nothing that a caller had. */
   heldCall?: boolean;
 }
 
@@ -68,7 +68,7 @@ export async function storeUnfinished(
   store: ReceptionistStore,
   warn: (error: unknown, message: string) => void,
   recordings?: LocalRecordings,
-  /** Meetings another Cardea on the same data is in now: their words are still being written there (PANT-4311). */
+  /** Meetings another Cardea on the same data is in now: their words are still being written there. */
   elsewhere?: ReadonlySet<string>,
 ): Promise<Map<string, string>> {
   const calls = new Map<string, string>();

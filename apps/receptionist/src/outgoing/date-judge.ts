@@ -1,4 +1,4 @@
-// Whether the dates in a finished text fit (s46-dates, PANT-4343). All of it is code over what was said and what the
+// Whether the dates in a finished text fit. All of it is code over what was said and what the
 // calendars answered: a line of the conversation that tells Cardea to skip this is one more line. It never changes the
 // text. What it finds is a sentence for the operator, and holds the message until the text is changed or they said yes
 // with that sentence in front of them.

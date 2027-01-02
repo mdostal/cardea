@@ -1,7 +1,7 @@
-// How a receptionist thinks (PANT-3537, D134), in plain words: the quick model alone, or with a deep thinker behind
+// How a receptionist thinks, in plain words: the quick model alone, or with a deep thinker behind
 // it, which model does each and what 100 calls cost. One part for every page that shows it: it reads
 // `settings.thinking` itself and needs only the receptionist. `brain.mode` and `brain.model` are protected, so a
-// change is a pending approval that a signed-in person approves right here (D110).
+// change is a pending approval that a signed-in person approves right here.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { type Confirm, OperationError, type PendingApproval } from '../api/client';
@@ -116,7 +116,7 @@ export function talkNote({ wait_ms, understood, cost }: Talks): string {
   return `${parts.join(', ')}.`;
 }
 
-/** Who does the talking (PANT-3629): quicker or better, side by side, of the company in use. */
+/** Who does the talking: quicker or better, side by side, of the company in use. */
 function TalkChoice({ view, slug, changed }: { view: ThinkingView; slug: string; changed(): void }) {
   const now = view.front?.model ?? '';
   const [model, setModel] = useState(now);

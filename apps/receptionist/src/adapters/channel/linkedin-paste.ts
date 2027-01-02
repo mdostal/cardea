@@ -22,7 +22,7 @@ export async function draftMessage(
   host: ConversationHost,
   salt: string,
   message: DirectMessage,
-  /** A stable reference for the message, so a retried hand-off finds its reply (S13.17); else a new one. */
+  /** A stable reference for the message, so a retried hand-off finds its reply; else a new one. */
   messageRef: string = randomUUID(),
   /** Where the message pasted is written down. */
   record?: TextRecord,

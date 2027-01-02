@@ -1,5 +1,5 @@
-// The setup interviews a receptionist held (S16-10): choose one, and read, change and create what it drafted
-// (InterviewReview.tsx). The talk held on the start page has its own page (PANT-3461).
+// The setup interviews a receptionist held: choose one, and read, change and create what it drafted
+// (InterviewReview.tsx). The talk held on the start page has its own page.
 
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -34,7 +34,7 @@ export function Interviews() {
       .call('intake.list', { slug })
       .then((res) => {
         if (!live || res.kind !== 'done') return;
-        // The short talks about missing facts belong to the Knowledge screen (PANT-3520).
+        // The short talks about missing facts belong to the Knowledge screen.
         setInterviews(res.data.interviews.filter(({ name }) => !name.startsWith('gaps-')));
       })
       .catch((err: unknown) => live && setError(messageOf(err, 'Could not list the interviews.')));

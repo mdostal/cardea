@@ -1,5 +1,5 @@
-// The `phone_agent.retell` descriptor (s28-phone-agent, proposed D139). It is chosen like any other adapter, with
-// `cardea settings adapter <slug> phone_agent phone_agent.retell` (approval-required, D41), and published with
+// The `phone_agent.retell` descriptor. It is chosen like any other adapter, with
+// `cardea settings adapter <slug> phone_agent phone_agent.retell` (approval-required), and published with
 // `cardea phone-agent publish <slug>`. Its two routes, `ask` and `ended`, take the raw body so the signature can be
 // checked over the exact bytes, and sit under the receptionist's own opaque route id on the public listener.
 //

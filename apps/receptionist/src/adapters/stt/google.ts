@@ -15,23 +15,23 @@ const endpoint =
 /** A pause this long ends a turn. */
 const PAUSE_MS = 400;
 /**
- * The pause Google itself waits out before it writes down what it heard (PANT-3627). It sends no words before that,
+ * The pause Google itself waits out before it writes down what it heard. It sends no words before that,
  * so a short one brings them sooner; whether the turn is over is still decided here, by `pauseMs`. At 200 ms a breath
- * mid-sentence closed the piece and a meeting was cut into (PANT-4924).
+ * mid-sentence closed the piece and a meeting was cut into.
  */
 const GOOGLE_PAUSE_MS = 400;
 /** This many digits in one run are a whole phone number: nothing more is waited for. */
 const WHOLE_NUMBER = /(?:\d[\s().,-]*){10}$/;
 /**
  * Somebody answering an open question stops to think between sentences: a setup interview and a meeting wait this
- * long (PANT-4924).
+ * long.
  */
 export const THINKING_PAUSE_MS = 1200;
 /** Extra silence allowed between parts of a number or an unfinished clause. */
 const CONTINUATION_MS = 1900;
 /**
- * Quiet this long after a voice, by the frames' own count, and the words heard so far are told as `quiet`
- * (PANT-3435): the model can start on them while Google waits out its pause.
+ * Quiet this long after a voice, by the frames' own count, and the words heard so far are told as `quiet`:
+ * the model can start on them while Google waits out its pause.
  */
 const QUIET_MS = 150;
 /** A frame this loud (mean square of its samples) is a voice when the frame does not say; as the meeting ears. */
@@ -41,7 +41,7 @@ const MEETING_RATE = 24_000;
 const READY_MS = 5000;
 /**
  * How often the open socket is asked for a sign of life, and how many in a row may go unanswered: a line that died
- * without a word would otherwise leave a caller unheard for minutes (PANT-4160).
+ * without a word would otherwise leave a caller unheard for minutes.
  */
 const PING_MS = 3000;
 const PINGS_LOST = 3;
@@ -128,7 +128,7 @@ export function googleListening(
         JSON.stringify({
           setup: {
             model: 'models/gemini-3.5-transcribe-live',
-            // A local name can pull a similar caller name toward our own company (PANT-3522), so a call has none. A
+            // A local name can pull a similar caller name toward our own company, so a call has none. A
             // setup interview is about those names, and is given them.
             inputAudioTranscription: { customVocabulary: [...names] },
             realtimeInputConfig: {

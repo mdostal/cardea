@@ -1,4 +1,4 @@
-// One setup interview as it runs (S16-09, D105). It uses the ordinary conversation engine: one model call
+// One setup interview as it runs. It uses the ordinary conversation engine: one model call
 // per turn, no tools, the same guard and monitor. This file puts itself around that model call. The model
 // notes what was said and words the next question; code here decides what is noted, what is still missing,
 // whether a question may be asked, when a summary is read back and when the interview is over.
@@ -85,7 +85,7 @@ const MINUTE = 60_000;
 export const WRAP_UP_AFTER_MS = 18 * MINUTE;
 /** The longest reply, in characters: the engine's own cap on what one turn says. */
 const SAY_MAX = 600;
-/** How long it waits after "I will be right back" (PANT-3398); the duration limit still counts. */
+/** How long it waits after "I will be right back"; the duration limit still counts. */
 export const WAIT_MS = WAIT_MINUTES * MINUTE;
 /** One model call; the answer holds notes as well as speech, so it takes longer than a call's. */
 const MODEL_TIMEOUT_MS = 15_000;
@@ -219,7 +219,7 @@ export function createIntakeSession(deps: IntakeSessionDeps): IntakeSession {
   let lastQuestion = '';
   let questionNext = '';
   let now: Cleaned = { text: '', removed: false, next: undefined };
-  /** They stepped away (PANT-3398): until when it waits. */
+  /** They stepped away: until when it waits. */
   let waitUntil: number | undefined;
   /** It was waiting when this turn began. */
   let wasWaiting = false;

@@ -1,4 +1,4 @@
-// What the Customize page changes and how it is sent (PANT-3532). `assistants.set` replaces the whole assistant, so
+// What the Customize page changes and how it is sent. `assistants.set` replaces the whole assistant, so
 // a draft holds every field it stores, and saving sends all of them in one approval. The same fields, without the
 // ones nobody hears, are what a talk or a typed test tries before anything is saved.
 import type { OperationInput, TriedAssistant, VoiceProvider } from '../api/operations';

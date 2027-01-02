@@ -1,4 +1,4 @@
-// What a held reply's approval in Human Review needs kept (PANT-3807, migration 0079): the request it was
+// What a held reply's approval in Human Review needs kept (migration 0079): the request it was
 // filed as, the text and conversation it was filed for, and what came of it; and per conversation, the last
 // message heard, so an approval stops counting once someone writes again.
 import { createHash } from 'node:crypto';
@@ -14,7 +14,7 @@ export const NO_THREAD = 'none';
 export const textHashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
 /**
- * A fingerprint of everything an approval is for (PANT-3807): the text, the subject, every recipient and how
+ * A fingerprint of everything an approval is for: the text, the subject, every recipient and how
  * many attachments. One changed character in any of them is another fingerprint, so it is asked for again.
  */
 export const contentHashOf = (content: {
@@ -34,7 +34,7 @@ export const contentHashOf = (content: {
 
 /**
  * How a thread or message is named in `thread_heard`. On a chat platform the id of a private chat is the account of the
- * person in it, so it is kept as a digest (D58); a mail thread says nobody's name and stays as it always was, so an
+ * person in it, so it is kept as a digest; a mail thread says nobody's name and stays as it always was, so an
  * approval that was waiting before this still counts.
  */
 async function keptAs(store: Store, channelId: string): Promise<(id: string) => string> {

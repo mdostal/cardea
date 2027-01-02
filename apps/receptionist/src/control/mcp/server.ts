@@ -34,7 +34,7 @@ export interface CreateMcpServerOptions {
   /** Optional token binding; when provided, enforces the token's exact scopes and receptionist restrictions. */
   token?: TokenBinding;
   /**
-   * Whether the home holds an instance now (stdio, PANT-3396). While it does not, only the tools that
+   * Whether the home holds an instance now (stdio). While it does not, only the tools that
    * need none are offered; the rest appear once it does. Left out, the home is prepared.
    */
   prepared?: () => boolean;
@@ -82,7 +82,7 @@ export function createMcpServer(
   for (const resource of MCP_RESOURCES) sdk.registerResource(resource);
 
   for (const op of allowed) {
-    // "Works with your AI" shows when an assistant last used it (PANT-3534); a home with no instance gets nothing.
+    // "Works with your AI" shows when an assistant last used it; a home with no instance gets nothing.
     const noteUse = () => opts.prepared?.() !== false && noteMcpUse(deps.home, scope);
     const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, noteUse, {
       getClientName: () => recordedClientName,

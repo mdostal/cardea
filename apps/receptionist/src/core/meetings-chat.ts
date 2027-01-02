@@ -1,9 +1,9 @@
-// The functions behind `meetings.chat.import` and `meetings.chat.list` (PANT-2758). An import reads a
+// The functions behind `meetings.chat.import` and `meetings.chat.list`. An import reads a
 // saved chat, places its times on the meeting's day, and stores each message once against a meeting the
 // receptionist knows, or against a new one made for it. It runs on the receptionist's own file, in
 // whatever process asked: nothing is joined, sent or answered.
 //
-// Every message is outside text (D42): it is stored, counted and shown, never followed. No author, no
+// Every message is outside text: it is stored, counted and shown, never followed. No author, no
 // message and no title is in a refusal, an audit row or a log line.
 import type { ConversationEventBus } from '../events/bus.js';
 import { untrustedText } from '../events/types.js';

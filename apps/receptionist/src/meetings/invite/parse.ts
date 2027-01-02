@@ -1,4 +1,4 @@
-// The invitation parser (j3-invite-parser, plan section 4.8). An invitation is
+// The invitation parser. An invitation is
 // written by a stranger; this is where its text stops. In: the structured
 // conference entries, the location and the description of a calendar event.
 // Out: a closed structure with the platform, a recognised link, a dial-in number
@@ -26,7 +26,7 @@ export const INVITE_CAPS = Object.freeze({
   entryDigits: 128,
 });
 
-/** A structured conference entry, where the calendar adapter has one (plan section 4.5). */
+/** A structured conference entry, where the calendar adapter has one. */
 export interface ConferenceEntry {
   kind: 'link' | 'phone';
   value: string;
@@ -45,7 +45,7 @@ export interface InviteOptions {
   allowedCountries: readonly string[];
 }
 
-/** Why there is no way in; names from the join policy's reasons (j3-meetings-store-policy-ops). */
+/** Why there is no way in; names from the join policy's reasons. */
 export const INVITE_REASONS = ['no_way_in', 'number_not_allowed'] as const;
 
 const PLATFORMS = ['zoom', 'google_meet', 'teams', 'webex', 'unknown'] as const satisfies readonly InvitePlatform[];

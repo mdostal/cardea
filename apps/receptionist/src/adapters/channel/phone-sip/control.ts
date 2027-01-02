@@ -1,4 +1,4 @@
-// The slice of LiveKit's SIP service the SIP trunk channel uses (PANT-3025): the trunks and the dispatch rule
+// The slice of LiveKit's SIP service the SIP trunk channel uses: the trunks and the dispatch rule
 // that put each call to the operator's numbers in its own `sip-<slug>-` room, who called, and the forward.
 // The real one (`voice-runtime/livekit/sip-control.ts`) talks to the local livekit-server; livekit-sip does the
 // SIP and RTP. Tests use a fake.

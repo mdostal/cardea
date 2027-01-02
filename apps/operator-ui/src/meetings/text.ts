@@ -23,15 +23,15 @@ export const STATES: Record<string, string> = {
   in_room: 'In a room of the meeting',
   rejoining: 'Connection dropped: joining again',
   left: 'Left the meeting',
-  // Told by events only, and shown as a banner over the state, never in its place (PANT-2804).
+  // Told by events only, and shown as a banner over the state, never in its place.
   hearing_lost: 'Cannot hear the meeting',
   hearing_restored: 'Can hear the meeting again',
   camera_lost: 'The others cannot see its picture',
   camera_restored: 'The others can see its picture again',
-  // It hosts and no person has come yet, or the first one came (PANT-4933): a banner too.
+  // It hosts and no person has come yet, or the first one came: a banner too.
   waiting_for_guest: 'Waiting for the guest',
   guest_arrived: 'The guest came',
-  // The internal assistant staying in with you (s18-sit-in); stopping is a banner over the state.
+  // The internal assistant staying in with you; stopping is a banner over the state.
   sitting_in: 'Your assistant is sitting in, listening only',
   listening_stopped: 'Your assistant stopped listening',
 };
@@ -108,7 +108,7 @@ const IN_STATE: Record<string, string> = {
 /**
  * The one-line fix for a join failure whose cause Cardea knows; `<slug>` stands for the receptionist.
  * The same causes as the server's JOIN_FIXES (src/meetings/join-fixes.ts), held together by a contract test. The
- * server's words are the terminal's; these name the page (PANT-3649), and what only a terminal does is in FIX_COMMANDS.
+ * server's words are the terminal's; these name the page, and what only a terminal does is in FIX_COMMANDS.
  */
 export const FIXES: Record<string, string> = {
   chrome_missing:
@@ -130,7 +130,7 @@ export const FIXES: Record<string, string> = {
     'Send the receptionist to this meeting again and allow it the last call, or raise how many calls the phone account may hold.',
 };
 
-/** The kept terminal command after a fix, shown under a closed "At a terminal" line (PANT-3649). */
+/** The kept terminal command after a fix, shown under a closed "At a terminal" line. */
 export const FIX_COMMANDS: Record<string, string> = {
   chrome_missing: 'cardea setup chrome',
   no_display: 'cardea doctor',
@@ -145,7 +145,7 @@ export const fixCommand = (reason: string | null | undefined): string =>
   reason && Object.hasOwn(FIX_COMMANDS, reason) ? (FIX_COMMANDS[reason] ?? '') : '';
 
 /**
- * Where on the pages each missing piece of a receptionist is added (PANT-3649). The server's `fix` is the
+ * Where on the pages each missing piece of a receptionist is added. The server's `fix` is the
  * terminal's; it is shown under a closed "At a terminal" line only for a piece no page adds yet, or adds on purpose
  * at a terminal only (`READY_AT_A_TERMINAL`). The keys are the server's READY_PIECES, held by a contract test.
  */
@@ -202,7 +202,7 @@ const JOINERS: Record<string, string> = {
   'channel.meet-hosted': 'hosted bot',
 };
 
-/** Why the transcript of a meeting joined by phone names nobody (PANT-4256). */
+/** Why the transcript of a meeting joined by phone names nobody. */
 export const NOBODY_NAMED =
   'Joined by phone: everybody is heard over one line, so nobody can be told apart and no names are shown.';
 export const byPhone = (joiner: string | null): boolean => joiner !== null && JOINERS[joiner] === 'dial-in';

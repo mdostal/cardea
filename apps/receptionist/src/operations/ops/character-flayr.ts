@@ -1,7 +1,7 @@
-// `character.flayr.status` and `character.flayr.unlink` (s20-flayr-link): the install's one linked Flayr account.
+// `character.flayr.status` and `character.flayr.unlink`: the install's one linked Flayr account.
 // Starting a link is no operation (written exclusion `character.flayr.link`): a person starts it at the terminal
 // or in the signed-in browser. Neither operation returns the key; status says only whether one is held.
-// `character.flayr.list` and `character.flayr.still` (s20-flayr-pick-import) read the linked account's characters
+// `character.flayr.list` and `character.flayr.still` read the linked account's characters
 // for "Add from Flayr": names are outside text (`untrusted`), stills pass the image byte checks or are refused.
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';

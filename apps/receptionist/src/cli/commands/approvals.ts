@@ -1,6 +1,6 @@
-// The approval commands (F6b, D41). `cardea approvals list` wraps `approvals.list` and `cardea approvals ran-out`
-// wraps `approvals.ran_out`; `cardea approve <id>`, `cardea refuse <id>` and `cardea ask-again <id>` (PANT-3542)
-// are terminal only, and their logic lives in operations/interactive/approvals.ts (B2.18).
+// The approval commands. `cardea approvals list` wraps `approvals.list` and `cardea approvals ran-out`
+// wraps `approvals.ran_out`; `cardea approve <id>`, `cardea refuse <id>` and `cardea ask-again <id>`
+// are terminal only, and their logic lives in operations/interactive/approvals.ts.
 import type { Command } from 'commander';
 import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runApprove, runAskAgain, runRefuse } from '../../operations/interactive/approvals.js';

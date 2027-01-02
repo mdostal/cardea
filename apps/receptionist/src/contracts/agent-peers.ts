@@ -1,4 +1,4 @@
-// What a channel that other agents use is told about them (c4-a2a-exposure, channels plan 4.6). An
+// What a channel that other agents use is told about them. An
 // agent is a peer: an id, made by the operator, that a token belongs to. The adapter asks whose token
 // a request carries and leaves one audit row per request; it never sees the list of peers, their
 // labels or a token's hash.

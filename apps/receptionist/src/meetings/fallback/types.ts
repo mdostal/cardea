@@ -1,15 +1,15 @@
-// Notetaker fallback (PANT-2763, D97): when the notetaker is out of a meeting, the operator is offered
+// Notetaker fallback: when the notetaker is out of a meeting, the operator is offered
 // local capture of it, once. Three kinds of signal say so:
 //
 // - Cardea's own joiner: kept at the door (`not_admitted`), removed (`removed`, `asked_to_leave`), or
 //   the meeting `ended` while it is still on the calendar (`ended_early`), or its connection dropped and
-//   the one rejoin did not get back in (`dropped`, PANT-2764), or no way in worked and recording on this
-//   computer is next in the order for its service (`no_way_in`, PANT-4311).
+//   the one rejoin did not get back in (`dropped`), or no way in worked and recording on this
+//   computer is next in the order for its service (`no_way_in`).
 // - The notetaker adapter, where its provider says whether its bot is in the meeting (`notetaker_*`).
 // - The operator, with one tap from the operator UI or a command from the phone (`reported_*`).
 //
-// A removal, or a refusal at the door, is an objection (D97): room audio of that meeting is never
-// captured afterwards, and D51 has no override. A signal never opens audio: it only sends the offer.
+// A removal, or a refusal at the door, is an objection: room audio of that meeting is never
+// captured afterwards, and that has no override. A signal never opens audio: it only sends the offer.
 // The operator answers by starting a capture (meetings.capture.start) or dismissing the offer.
 
 import type { NotetakerPresence } from '../../contracts/notes-source.js';
@@ -65,7 +65,7 @@ export function presenceSignal(presence: NotetakerPresence): FallbackSignal | un
 export function joinerSignal(
   meeting: { state: string; reason: string | null; endsAt: string },
   nowMs: number,
-  /** `this_computer` is in the order of this service (PANT-4311): it is asked about once nothing else got in. */
+  /** `this_computer` is in the order of this service: it is asked about once nothing else got in. */
   nextIsHere = false,
 ): FallbackSignal | undefined {
   // Nobody answered at the door is no person's no for the other ways in, and still is one for the sound of the room.
@@ -99,7 +99,7 @@ const SIGNAL_TEXT: Readonly<Record<FallbackSignal, (slug: string, id: string) =>
 
 /**
  * The one line the operator is sent. It names the receptionist and the meeting id, never the title, a
- * name or a link (D60), and says what may be opened: after an objection, only the operator's own voice
+ * name or a link, and says what may be opened: after an objection, only the operator's own voice
  * notes and the meeting chat from their own tab.
  */
 export function offerLine(slug: string, id: string, signal: FallbackSignal, objection: boolean): string {

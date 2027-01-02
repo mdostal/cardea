@@ -1,4 +1,4 @@
-// The fixed rules of a setup interview (S16-09, D38, D105). Shipped text only: nothing anybody says, and no
+// The fixed rules of a setup interview. Shipped text only: nothing anybody says, and no
 // operator setting, is added to it. Which question comes next is in the notice of each turn, because no
 // reply may repeat these rules.
 import { createRulesProvider, type TrustedRules } from '@cardea/conversation';

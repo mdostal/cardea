@@ -1,4 +1,4 @@
--- The contacts outbox (PANT-2881, D81, D41): every proposal to a contact book waits here for the
+-- The contacts outbox: every proposal to a contact book waits here for the
 -- operator unless `contacts_sink.auto_send` is on. One row is one person from one conversation.
 -- `idempotency_key` is the sink's own key (`cardea:<install>:<kind>:<ref>:<contact>`), so the same
 -- conversation offered twice is one row and a retry of a send reaches the sink as the same record.

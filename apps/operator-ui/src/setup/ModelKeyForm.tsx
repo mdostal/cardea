@@ -1,4 +1,4 @@
-// Chooses the model and gives its key in the browser (D110). The key boxes are plain password boxes the page never
+// Chooses the model and gives its key in the browser. The key boxes are plain password boxes the page never
 // reads into its state: the value goes from the box into one request, and the box is emptied.
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { OperationError } from '../api/client';

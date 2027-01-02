@@ -1,8 +1,8 @@
-// Which way it is in one meeting, and who chose that (PANT-4301): listen only, take part, run the meeting or decide.
+// Which way it is in one meeting, and who chose that: listen only, take part, run the meeting or decide.
 // The meeting's own choice comes first, then its calendar's, then the receptionist's (`meetings.stance`). Between the
 // last two stands "just take notes", said when it was sent there: a meeting of "Take notes in my meetings", or a join
 // by hand with --notes. Where the operator is in the meeting themselves, or expected (./operator-there.ts), it only
-// listens instead of the receptionist's own choice (PANT-4525). This is the one module that reads and writes `meeting_stance` and `calendar_stance`. They hold
+// listens instead of the receptionist's own choice. This is the one module that reads and writes `meeting_stance` and `calendar_stance`. They hold
 // no word of any meeting; a calendar's id is often an address, so it stays out of logs and audit rows.
 import type { MeetingSettings } from '../settings/schema.js';
 import type { Store } from '../store/sqlite.js';
@@ -27,7 +27,7 @@ export interface EffectiveStance {
   stanceFrom: StanceFrom;
   answersToName: boolean;
   answersFrom: Exclude<StanceFrom, 'notes' | 'operator'>;
-  /** It holds back because the operator is there (PANT-4528): `meetings.with_operator` is `polite`. */
+  /** It holds back because the operator is there: `meetings.with_operator` is `polite`. */
   polite?: true;
   /** For one meeting: whether the operator is there themselves. */
   operator?: OperatorThere;

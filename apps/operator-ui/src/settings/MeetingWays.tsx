@@ -1,6 +1,6 @@
-// The ways into the meetings of each service (PANT-4311, s45-order): in which order they are tried, which are set up and
+// The ways into the meetings of each service: in which order they are tried, which are set up and
 // what the others would need. A new order, and taking notes in one more service's meetings, decide who hears what is
-// said, so each becomes a pending approval of its own that a signed-in person decides right here (D41, D110).
+// said, so each becomes a pending approval of its own that a signed-in person decides right here.
 import { useCallback, useEffect, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { MeetingWay, ServiceWaysRow } from '../api/operations';

@@ -1,4 +1,4 @@
-// Light, dark or as the device says (PANT-3425). The design tokens carry both themes and switch on the device's
+// Light, dark or as the device says. The design tokens carry both themes and switch on the device's
 // setting; a choice made here overrides that by turning the dark rules on or off, so no colour is written twice.
 import { shared } from '../api/place';
 

@@ -1,4 +1,4 @@
-// `cardea adapters list|show|check`: thin wrappers over the adapter operations (B2.18).
+// `cardea adapters list|show|check`: thin wrappers over the adapter operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from '../../operations/ops/adapters.js';

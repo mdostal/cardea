@@ -1,4 +1,4 @@
-// Release versions (PANT-3318): `X.Y.Z` with an optional `-pre.N` part, as in package.json and the
+// Release versions: `X.Y.Z` with an optional `-pre.N` part, as in package.json and the
 // release tags `vX.Y.Z`. A prerelease sorts before its release.
 
 const VERSION = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-([0-9A-Za-z.-]{1,40}))?$/;

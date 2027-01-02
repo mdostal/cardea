@@ -1,4 +1,4 @@
-// The session-level kill path (B4.32). A session signal aborts the in-flight
+// The session-level kill path. A session signal aborts the in-flight
 // turn as well as the per-turn signal does.
 import type { ReplyEvent, Turn, TurnHandler } from './turn.js';
 

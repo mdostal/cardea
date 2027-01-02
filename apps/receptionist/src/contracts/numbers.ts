@@ -1,4 +1,4 @@
-// Numbers contracts (s1-contracts, D45): the wizard connects the carrier
+// Numbers contracts: the wizard connects the carrier
 // account, searches, buys or picks a number and binds its voice webhook.
 // Phone numbers here are operator data; none of them reaches the model.
 
@@ -88,11 +88,11 @@ export const NUMBERS_SEARCH_CAP = 20;
  * - `search` returns at most `min(limit, NUMBERS_SEARCH_CAP)` offers a page, all with voice; `monthlyPrice`
  *   is present only when the carrier reported one.
  * - `buy` spends money: it throws a `NumbersError` of kind `confirmation`, and calls the carrier not at
- *   all, unless `confirm.e164` equals the offer's number exactly (s1-numbers-twilio, D41 spirit).
+ *   all, unless `confirm.e164` equals the offer's number exactly.
  * - `bind` points the number's voice webhook (POST) and optional status callback at Cardea; binding
  *   the same URLs again changes nothing.
  */
-/** One call as the phone company lists it (PANT-3654). `from` is the caller's number, kept out of every record. */
+/** One call as the phone company lists it. `from` is the caller's number, kept out of every record. */
 export interface CarrierCall {
   carrierCallId: string;
   from: string | undefined;
@@ -103,7 +103,7 @@ export interface CarrierCall {
 
 export interface NumbersAdapter {
   readonly channelId?: string;
-  /** The carrier publishes no number prices; they are quoted on request (Bandwidth, PANT-3026). */
+  /** The carrier publishes no number prices; they are quoted on request (Bandwidth). */
   readonly pricesOnRequest?: boolean;
   connect(): Promise<{ accountLabel: string; trial: boolean }>;
   filters(country: string): NumberFilters;
@@ -112,30 +112,30 @@ export interface NumbersAdapter {
   list(): Promise<OwnedNumber[]>;
   /**
    * Points the number's calls at `voiceUrl`. `fallbackUrl` is an https address of the operator's own that the phone
-   * company uses when `voiceUrl` cannot be reached (PANT-3654): absent leaves the number's as it is, null clears it.
+   * company uses when `voiceUrl` cannot be reached: absent leaves the number's as it is, null clears it.
    * A carrier without `fallback` ignores it.
    */
   bind(numberId: string, b: { voiceUrl: string; statusUrl?: string; fallbackUrl?: string | null }): Promise<void>;
-  /** True when `bind` gives the phone company `fallbackUrl` (PANT-3654). */
+  /** True when `bind` gives the phone company `fallbackUrl`. */
   readonly fallback?: true;
   /**
    * The incoming calls to the number that ended at `sinceMs` or later and were never answered, as the phone company
-   * lists them (PANT-3654): a call Cardea could not be reached for is one. Absent when the carrier gives no list.
+   * lists them: a call Cardea could not be reached for is one. Absent when the carrier gives no list.
    */
   incomingSince?(numberId: string, sinceMs: number): Promise<CarrierCall[]>;
   /**
-   * Turns the carrier's lookup of the registered caller name (CNAM, PANT-3641) on or off for one number. The carrier
+   * Turns the carrier's lookup of the registered caller name (CNAM) on or off for one number. The carrier
    * bills every inbound call while it is on, whether or not a name is found, and looks up US numbers only. Absent
    * when the carrier offers no way to do it through its API.
    */
   nameLookup?(numberId: string, on: boolean): Promise<void>;
   /**
-   * Whether that lookup is on for the number at the carrier now (PANT-4168): somebody may have changed it on the
+   * Whether that lookup is on for the number at the carrier now: somebody may have changed it on the
    * carrier's own page. Undefined when the carrier does not say.
    */
   nameLookupNow?(numberId: string): Promise<boolean | undefined>;
   /**
-   * What the phone network said of the caller's number, from the carrier's record of a finished call (PANT-4167);
+   * What the phone network said of the caller's number, from the carrier's record of a finished call;
    * undefined while there is no record yet. Absent when the carrier keeps none.
    */
   numberCheckOf?(carrierCallId: string): Promise<NumberCheck | undefined>;

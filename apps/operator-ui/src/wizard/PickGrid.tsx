@@ -1,4 +1,4 @@
-// The "who does what" step as one table (PANT-3395): a row per role, a column per assistant, a tick for who
+// The "who does what" step as one table: a row per role, a column per assistant, a tick for who
 // may do it, and in each ticked cell which one is the usual one. The rows and their two fields come from the
 // step (`grid`); the assistants are the choices of its first field. On a narrow screen each row becomes a
 // card with the assistants listed under the role. Every name is shown as text.

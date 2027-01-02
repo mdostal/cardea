@@ -1,15 +1,15 @@
-// The Characters screen (PANT-3379): each assistant with the character it wears, the library of
+// The Characters screen: each assistant with the character it wears, the library of
 // characters, and a page per character with its expressions, background, personality and voice.
 //
 // Match wearers by library id. Keep the accessible receptionist alias for scoped browser calls.
 // Names, manner and licence text are operator text: they come back under `untrusted` and are shown only as
-// text (D38, D47). Placing an image stays a pending approval (D41).
+// text. Placing an image stays a pending approval.
 //
-// "Change" on an assistant and "Wear this" on a character open one chooser (PANT-3380): the assistant's meeting name
+// "Change" on an assistant and "Wear this" on a character open one chooser: the assistant's meeting name
 // and opening line with the character it wears now and the new one, side by side. Confirming only asks:
-// `assistants.set` waits for `cardea approve` (or Approve here, D110), and a call in progress keeps its character.
+// `assistants.set` waits for `cardea approve` (or Approve here), and a call in progress keeps its character.
 //
-// Each wearer's face (PANT-3429) is chosen on the character's page: the still picture, 2D or 3D, the same on the
+// Each wearer's face is chosen on the character's page: the still picture, 2D or 3D, the same on the
 // Talk page and the meeting camera. A face the character has no files for is shown unavailable, with the reason.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
@@ -334,7 +334,7 @@ function characterName(c: CharacterRow): string {
 
 /**
  * Gives an assistant a character: the assistant's meeting name and opening line with the character it wears now
- * and the chosen one side by side, then a request that waits for approval (PANT-3380).
+ * and the chosen one side by side, then a request that waits for approval.
  */
 function GiveCharacter({
   assistants,
@@ -489,7 +489,7 @@ function GiveCharacter({
   );
 }
 
-/** The licence and likeness consent (PANT-2894), as the character sheet states them. */
+/** The licence and likeness consent, as the character sheet states them. */
 function Consent({ show, untrusted }: { show: Show; untrusted: Untrusted }) {
   const licence = show.sheet?.licence;
   const likeness = show.sheet?.likeness;
@@ -727,7 +727,7 @@ function textsAt(untrusted: Untrusted, path: string, values: readonly string[]):
   }
 }
 
-/** How the face behaves, as it came over with it (PANT-3656): to read, not to change here. */
+/** How the face behaves, as it came over with it: to read, not to change here. */
 function Manner({ manner, untrusted }: { manner: NonNullable<Show['manner']>; untrusted: Untrusted }) {
   const lists = [
     { title: 'Traits', label: 'Trait', texts: textsAt(untrusted, 'manner.traits', manner.traits) },

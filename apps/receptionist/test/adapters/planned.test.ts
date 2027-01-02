@@ -1,5 +1,5 @@
 // PANT-3021: adapters that are planned and not built yet. They are listed on every surface with the
-// state `planned` and their ticket, shown after the built ones in the wizard and never chosen: an
+// state `planned`, shown after the built ones in the wizard and never chosen: an
 // answers file, `settings adapter` and a typed answer all refuse them with "planned, not built yet".
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
@@ -30,13 +30,8 @@ import { applySpy, forbiddenPrompter, IDENTITY } from '../wizard/support.js';
 const TOKEN = 'planned-adapters-token-placeholder';
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-/** The build tickets named in PANT-3021's comment, by planned id. */
-const TICKETS: Readonly<Record<string, string>> = {
-  'host.netcup': 'PANT-3028',
-  'host.contabo': 'PANT-3030',
-  // s24-research: searching the web for a company is planned.
-  'lookup.search': 'PANT-3341',
-};
+/** What is planned today, by id. */
+const PLANNED_IDS: readonly string[] = ['host.contabo', 'host.netcup', 'lookup.search'];
 
 interface ListRow {
   capability: string;
@@ -44,19 +39,18 @@ interface ListRow {
   title: string | null;
   state: string;
   choose: string | null;
-  ticket?: string;
   about?: string;
 }
 
 const registry = createAdapterMechanism({ env: {} }).registry;
 
 describe('PANT-3021: the planned list', () => {
-  it('names every studied option with its plain label, one line and build ticket', () => {
-    expect(Object.fromEntries(PLANNED_ADAPTERS.map((entry) => [entry.id, entry.ticket]))).toEqual(TICKETS);
+  it('names every studied option with its plain label and one line, and no ticket number', () => {
+    expect(PLANNED_ADAPTERS.map((entry) => entry.id).sort()).toEqual(PLANNED_IDS);
     expect(new Set(PLANNED_ADAPTERS.map((entry) => entry.id)).size).toBe(PLANNED_ADAPTERS.length);
     for (const entry of PLANNED_ADAPTERS) {
       expect(entry.id, entry.id).toBe(`${entry.capability}.${entry.id.split('.')[1]}`);
-      expect(entry.ticket, entry.id).toMatch(/^PANT-\d+$/);
+      expect(JSON.stringify(entry), entry.id).not.toMatch(/[A-Z]+-\d+/);
       // Plain words (PANT-2740): the label is not the id, and says what it is in a line.
       expect(entry.label, entry.id).not.toBe(entry.id);
       expect(entry.label, entry.id).not.toMatch(/_|^[a-z-]+\.[a-z-]+$/);
@@ -93,7 +87,6 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
         title: entry.label,
         state: PLANNED,
         choose: null,
-        ticket: entry.ticket,
         about: entry.about,
       });
     }
@@ -128,7 +121,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
       ...plannedFor('host').map((entry) => entry.id),
     ]);
 
-    // In words, the state and the ticket are on the line.
+    // In words, the state is on the line.
     const words = await cli.run('adapters', 'list', '--capability', 'numbers');
     expect(words.out).toMatch(/SignalWire/);
     expect(words.out).toMatch(/Telnyx/);
@@ -138,7 +131,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     expect(words.out).not.toMatch(/planned/);
     const hostWords = await cli.run('adapters', 'list', '--capability', 'host');
     expect(hostWords.out).toMatch(/planned/);
-    expect(hostWords.out).toMatch(/PANT-3028/);
+    expect(hostWords.out).not.toMatch(/PANT-/);
   });
 
   it('on the API and over MCP, the same rows', async () => {
@@ -170,7 +163,7 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
       const text = JSON.stringify(viaMcp);
       for (const entry of PLANNED_ADAPTERS) {
         expect(text, entry.id).toContain(entry.id);
-        expect(text, entry.id).toContain(entry.ticket);
+        expect(text, entry.id).toContain(entry.about);
       }
       expect(text).toContain('planned');
     } finally {
@@ -179,21 +172,20 @@ describe('PANT-3021: adapters list shows them on the CLI, API and MCP', () => {
     }
   });
 
-  it('`adapters show` of a planned id says it is planned, with its ticket', async () => {
+  it('`adapters show` of a planned id says it is planned', async () => {
     const cli = adapterCli(await homeWith('studio'));
     const shown = await cli.run('adapters', 'show', 'host.netcup');
     expect(shown.code).toBe(1);
     expect(shown.err).toContain('planned, not built yet');
-    expect(shown.err).toContain('PANT-3028');
   });
 });
 
-describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
-  it('plannedRefusal names the label and the ticket, by id or by the short name of a field', () => {
+describe('PANT-3021: choosing a planned id is refused', () => {
+  it('plannedRefusal names the label, by id or by the short name of a field', () => {
     expect(plannedRefusal('host.netcup')).toBe(
-      'Netcup is planned, not built yet (PANT-3028); it cannot be chosen until that ticket is done.',
+      'Netcup is planned, not built yet; it cannot be chosen until it is built.',
     );
-    expect(plannedRefusal('netcup', 'host')).toContain('PANT-3028');
+    expect(plannedRefusal('netcup', 'host')).toContain('Netcup is planned, not built yet');
     expect(plannedRefusal('netcup')).toBeUndefined();
     expect(plannedRefusal('numbers.sip-trunk')).toBeUndefined();
     expect(plannedRefusal('sip-trunk', 'numbers')).toBeUndefined();
@@ -201,7 +193,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     expect(plannedRefusal('channel.phone-bandwidth')).toBeUndefined();
     expect(plannedRefusal('numbers.plivo')).toBeUndefined();
     expect(plannedRefusal(true)).toBeUndefined();
-    expect(plannedAdapter('host.netcup')?.ticket).toBe('PANT-3028');
+    expect(plannedAdapter('host.netcup')?.label).toBe('Netcup');
     // Built by PANT-3025, PANT-3026 and PANT-3027: no longer planned.
     expect(plannedAdapter('numbers.sip-trunk')).toBeUndefined();
     expect(plannedAdapter('numbers.bandwidth')).toBeUndefined();
@@ -213,10 +205,12 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
     const refused = await h.run(['settings', 'adapter', 'studio', 'host', 'host.netcup', '--yes']);
     expect(refused.code).toBe(1);
     expect(refused.err).toContain('planned, not built yet');
-    expect(refused.err).toContain('PANT-3028');
-    // The operation refuses it once the input parses and before a prompt or an approval, naming the ticket.
+    expect(refused.err).toContain('Netcup is planned, not built yet');
+    // The operation refuses it once the input parses and before a prompt or an approval.
     const op = operations.get('settings.adapter');
-    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.contabo' })).toContain('PANT-3030');
+    expect(op?.refuse?.({ slug: 'studio', capability: 'host', adapter: 'host.contabo' })).toContain(
+      'Contabo is planned, not built yet',
+    );
     // A built adapter, and none, pass.
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'numbers.plivo' })).toBeUndefined();
     expect(op?.refuse?.({ slug: 'studio', capability: 'numbers', adapter: 'none' })).toBeUndefined();
@@ -227,7 +221,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
       { actor: 'operator', via: 'cli', confirmedVia: 'yes-flag' },
     );
     expect(direct).toMatchObject({ ok: false });
-    expect(JSON.stringify(direct)).toContain('PANT-3028');
+    expect(JSON.stringify(direct)).toContain('Netcup is planned, not built yet');
   });
 
   it('over the API and MCP the input is refused, so no approval is created', async () => {
@@ -255,11 +249,11 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
       expect(api.statusCode).toBeGreaterThanOrEqual(400);
       expect(api.statusCode).toBeLessThan(500);
       expect(api.body).toContain('planned, not built yet');
-      expect(api.body).toContain('PANT-3028');
+      expect(api.body).toContain('Netcup is planned, not built yet');
       expect(api.body).not.toMatch(/pending|approval_required/i);
       const viaMcp = JSON.stringify(await mcp.callTool('settings.adapter', payload));
       expect(viaMcp).toContain('planned, not built yet');
-      expect(viaMcp).toContain('PANT-3028');
+      expect(viaMcp).toContain('Netcup is planned, not built yet');
       expect(viaMcp).not.toMatch(/pending/i);
     } finally {
       await mcp.close();
@@ -268,9 +262,9 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
   });
 
   it('an answers file naming one is refused, and nothing is created', async () => {
-    for (const [key, value, ticket] of [
-      ['where.provider', 'host.netcup', 'PANT-3028'],
-      ['where.provider', 'host.netcup', 'PANT-3028'],
+    for (const [key, value, words] of [
+      ['where.provider', 'host.netcup', 'planned, not built yet'],
+      ['where.provider', 'host.netcup', 'planned, not built yet'],
     ] as const) {
       const spy = applySpy();
       const result = await runWizard({
@@ -283,7 +277,7 @@ describe('PANT-3021: choosing a planned id is refused with its ticket', () => {
       expect(result.ok, `${key}=${value}`).toBe(false);
       const reason = result.ok ? '' : result.reason;
       expect(reason, `${key}=${value}`).toContain('planned, not built yet');
-      expect(reason, `${key}=${value}`).toContain(ticket);
+      expect(reason, `${key}=${value}`).toContain(words);
       expect(reason).toContain('Nothing was created.');
       expect(spy.calls).toHaveLength(0);
     }
@@ -349,7 +343,7 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
       'Netcup',
       'Contabo',
     ]);
-    expect(fieldProblem(field, 'host.netcup')).toContain('PANT-3028');
+    expect(fieldProblem(field, 'host.netcup')).toContain('Netcup is planned, not built yet');
     expect(fieldProblem(field, 'host.ovh-us')).toBeUndefined();
   });
 
@@ -376,7 +370,7 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     expect(screen).toContain('Choose one of the numbers 1 to 7.');
   });
 
-  it('at the terminal they are listed unnumbered, and typing one is refused with its ticket', async () => {
+  it('at the terminal they are listed unnumbered, and typing one is refused', async () => {
     const plan = buildWizardPlan(registry, presetOf({}), { 'where.skip': false, 'where.place': 'rent-server' });
     const field = plan.steps.find((step) => step.id === 'where.provider')?.fields[0] as PlanField;
     const input = new PassThrough();
@@ -393,8 +387,8 @@ describe('PANT-3021: the wizard lists them after the built choices', () => {
     expect(screen).toContain('  3. IONOS');
     expect(screen).toContain('  4. Vultr');
     expect(screen).toContain('  5. DigitalOcean');
-    expect(screen).toContain('  -  Netcup (planned, PANT-3028)');
+    expect(screen).toContain('  -  Netcup (planned)');
     expect(screen).not.toContain('  6. ');
-    expect(screen).toContain('Netcup is planned, not built yet (PANT-3028)');
+    expect(screen).toContain('Netcup is planned, not built yet');
   });
 });

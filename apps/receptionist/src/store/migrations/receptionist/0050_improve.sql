@@ -1,4 +1,4 @@
--- The improvement loop (PANT-3316, D106): every change it applied as one version, and the changes it kept that wait
+-- The improvement loop: every change it applied as one version, and the changes it kept that wait
 -- for a person to agree. Values are JSON of the settings they change: operator-side text the loop drafted, never
 -- the words of a call. A version is undone by putting `before_json` back; a proposal is accepted, or goes stale
 -- when the setting changed since it was drafted.

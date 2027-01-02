@@ -1,6 +1,6 @@
-// Who answers a mail thread (PANT-2937, plan G24): `threads.owner.show` reads the owners a
+// Who answers a mail thread (plan G24): `threads.owner.show` reads the owners a
 // receptionist keeps per connection and thread; `threads.owner.set` hands a thread to Cardea, to
-// another tool, or to the operator. Setting is protected (D41): over the API and MCP it only
+// another tool, or to the operator. Setting is protected: over the API and MCP it only
 // creates a pending approval, and it takes effect once a person approves it at the terminal. The
 // running channel publishes the change as `thread.owner_changed` on the session of the thread's
 // next message. A thread id is the platform's, returned under `untrusted`.

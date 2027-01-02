@@ -1,5 +1,4 @@
-// Reading and sharing company facts before a receptionist exists to hold a list (PANT-3520, used by the start page of
-// PANT-3527). `knowledge.scan` reads one page or text and stores nothing: the caller follows the links it names.
+// Reading and sharing company facts before a receptionist exists to hold a list (used by the start page). `knowledge.scan` reads one page or text and stores nothing: the caller follows the links it names.
 // `knowledge.publish` asks for one approval of exactly the facts it is given. Both use the reader and the approval
 // path of the Knowledge screen (knowledge-facts.ts), so the same checks hold.
 import { z } from 'zod';

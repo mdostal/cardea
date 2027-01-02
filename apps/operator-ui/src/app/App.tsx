@@ -24,7 +24,7 @@ export interface AppProps {
   base?: string;
   /** The fetch the sign-in screen posts the pairing code with; tests pass a fake. */
   fetch?: typeof fetch;
-  /** The page is open on the computer itself, so it asks to be let in without a code (PANT-3561). */
+  /** The page is open on the computer itself, so it asks to be let in without a code. */
   thisComputer?: boolean;
   /** Whether the install answers; with it, the offline screen covers the app while it does not. */
   reachability?: Reachability;
@@ -105,7 +105,7 @@ export function App({ services, location, base, fetch, thisComputer, reachabilit
           <UnreadProvider>
             <Router hook={location} base={base} aroundNav={aroundNav}>
               <Switch>
-                {/* The call screen is a window of its own, without the shell's navigation (s24-screen-shell). */}
+                {/* The call screen is a window of its own, without the shell's navigation. */}
                 <Route path={SCREEN_ROUTE}>
                   <CallScreenRoute />
                 </Route>

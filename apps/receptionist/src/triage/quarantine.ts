@@ -1,4 +1,4 @@
-// The quarantine (PANT-2942, S13.7, G28): messages triage routed to quarantine_scam, kept per
+// The quarantine: messages triage routed to quarantine_scam, kept per
 // receptionist with their signals. A quarantined thread is never replied to (held replies refuse it)
 // and never booked. Only the operator releases one, through the protected `quarantine.release`.
 // Sender, subject and excerpt came from outside: they are stored and shown as untrusted data.

@@ -1,4 +1,4 @@
-// What `cardea start` warns about before a meeting fails on it (PANT-3268): a ready receptionist that
+// What `cardea start` warns about before a meeting fails on it: a ready receptionist that
 // joins meetings by browser while no Google Chrome Stable is found for the service. Without it every
 // Google Meet join fails with chrome_missing.
 import { MEET_BROWSER_ID, stableChrome } from '../adapters/index.js';

@@ -1,4 +1,4 @@
-// The operator's own rules for calls (PANT-3530), as the call path reads them: their shape, a caller the operator
+// The operator's own rules for calls, as the call path reads them: their shape, a caller the operator
 // names as it is compared, and whether a moment falls inside urgent hours. Pure, and outside settings/ so the call
 // path (screening/through.ts) reaches it without the settings model (test/boundary/no-operations-from-model.test.ts).
 // settings/house-rules.ts holds the stored block and its defaults, and re-exports these.
@@ -17,7 +17,7 @@ export interface HouseRulesSettings {
   never_through: readonly string[];
   urgent_signs: readonly string[];
   urgent_hours: string;
-  /** Real questions somebody answers before a put-through or a booking, per kind of enquiry (PANT-4292). */
+  /** Real questions somebody answers before a put-through or a booking, per kind of enquiry. */
   questions_first_project: number;
   questions_first_job: number;
   questions_first_partner: number;

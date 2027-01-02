@@ -1,9 +1,9 @@
-// Character operations (s9-character-format, s20-character-library, D27, D41, D65):
+// Character operations:
 // character.list, character.show, character.validate, character.import (confirmed into the library from Flayr or
 // the default, else approval_required),
 // character.remove (approval_required). Characters live in the install's library and are named by id; the
 // slug form (`--slug <receptionist>`) names the character that receptionist's own assistant wears, for one
-// release (PANT-3378).
+// release.
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import {
@@ -49,7 +49,7 @@ const listOutput = z.strictObject({
       name: untrusted(z.string(), { source: 'operator' }),
       adapter: z.string(),
       source: untrusted(z.string(), { source: 'operator' }),
-      /** The maker's credit kept with it (PANT-3535); null when it came with none. */
+      /** The maker's credit kept with it; null when it came with none. */
       credit: untrusted(z.string(), { source: 'operator' }).nullable(),
       /** The assistants wearing it: stored ones, and receptionists' own by their slug. */
       worn_by: z.array(z.string()),
@@ -98,7 +98,7 @@ const showOutput = z.strictObject({
   source: untrusted(z.string(), { source: 'operator' }).nullable(),
   /** When it was imported or last refreshed (ISO 8601); null when not installed or not recorded. */
   imported_at: z.string().nullable(),
-  /** The maker's credit kept with a character taken from the starter catalogue (PANT-3535). */
+  /** The maker's credit kept with a character taken from the starter catalogue. */
   credit: untrusted(z.string(), { source: 'operator' }).nullable(),
   /** The licence it was taken under, as the catalogue listed it. */
   taken_under: z.strictObject({ name: z.string(), url: z.string() }).nullable(),
@@ -127,7 +127,7 @@ const showOutput = z.strictObject({
   hasLayers: z.boolean(),
   mouthShapes: z.array(z.string()),
   models: z.array(z.strictObject({ format: z.string(), bytes: z.number() })),
-  /** The parts of its manner (PANT-3656); null when it has none. */
+  /** The parts of its manner; null when it has none. */
   manner: z
     .strictObject({
       traits: z.array(untrusted(z.string(), { source: 'operator' })),
@@ -329,7 +329,7 @@ const importOutput = z.strictObject({
   receptionist: z.string().nullable(),
   /** Its library id: a new one, or that of an identical character already there. */
   id: z.string(),
-  // A Flayr character's name and source are outside text (D47).
+  // A Flayr character's name and source are outside text.
   name: untrusted(z.string(), { source: 'operator' }),
   adapter: z.string(),
   source: untrusted(z.string(), { source: 'operator' }),
@@ -356,8 +356,7 @@ const importSummary = byName((input: z.infer<typeof importInput>): string =>
 /**
  * Imports a validated character into the library. Into the library alone, from Flayr or the bundled default, it
  * is a confirmed change: no call changes until an assistant wears it, and wearing it asks (decision 6). Putting
- * it on a receptionist's assistant, or reading a folder on this machine, is approval-required over API and MCP
- * (D41).
+ * it on a receptionist's assistant, or reading a folder on this machine, is approval-required over API and MCP.
  */
 export const characterImportOperation: Operation<typeof importInput, typeof importOutput> = {
   name: 'character.import',
@@ -471,7 +470,7 @@ async function removeSummary(input: z.infer<typeof removeInput>, check?: Approva
 
 /**
  * Removes a character from the library, refused while any assistant wears it and for the default one; or, by
- * --slug, takes the character off that receptionist's own assistant (D41: approval_required over API/MCP).
+ * --slug, takes the character off that receptionist's own assistant (approval_required over API/MCP).
  */
 export const characterRemoveOperation: Operation<typeof removeInput, typeof removeOutput> = {
   name: 'character.remove',

@@ -1,4 +1,4 @@
-// Web push for this browser (s12-push): the service worker subscribes with the install's public VAPID
+// Web push for this browser: the service worker subscribes with the install's public VAPID
 // key (`ui.push.key`) and the subscription is stored with this browser's session (`ui.push.subscribe`);
 // switching it off drops both (`ui.push.unsubscribe`). A push is `{kind, id}` only; `notify-sw.js` shows
 // a fixed line for the kind and opens its screen with the item selected. Runs only from a button.

@@ -1,4 +1,4 @@
-// The reserved `voice_runtime` contract type (D29, D42). The runtimes
+// The reserved `voice_runtime` contract type. The runtimes
 // themselves (Pipecat, LiveKit Agents) are adapters in the next epic; this
 // fixes the kill path they must provide.
 
@@ -9,7 +9,7 @@ export interface TerminateOptions {
 
 /**
  * The reserved contract a `voice_runtime` adapter implements. `terminate` is
- * the kill path (B4.32): idempotent (a second call resolves with no second
+ * the kill path: idempotent (a second call resolves with no second
  * effect), cuts audio at once and completes within 500 ms.
  */
 export interface VoiceRuntimeContract {

@@ -1,4 +1,4 @@
-// The improvement loop's history and proposals in the receptionist's own database (PANT-3316, D106). Applying a
+// The improvement loop's history and proposals in the receptionist's own database. Applying a
 // change writes the settings document, one audit row per key and one version in one transaction; `undo` puts back
 // what that version found, and is refused when a later change touched the same keys. A proposal waits for a person
 // to agree, and goes stale when its setting changed since it was drafted.

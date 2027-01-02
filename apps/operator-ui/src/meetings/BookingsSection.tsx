@@ -1,7 +1,7 @@
 // Bookings on the Calendar screen: requests that wait for a yes and the meetings Cardea booked.
-// PANT-3419: the heading counts only the requests that wait for you, and cancelling a booked meeting asks once
+// The heading counts only the requests that wait for you, and cancelling a booked meeting asks once
 // and says that the guest is told.
-// PANT-3434: a meeting that has started offers no cancel, the video link opens in a new tab, the caller's fields are
+// A meeting that has started offers no cancel, the video link opens in a new tab, the caller's fields are
 // label and value rows as on Messages, and a cancelled booking no longer says invitations went out or shows its link.
 // Every action runs through the existing `booking.*` operations; caller text is always rendered as
 // marked text via `UntrustedText`, never HTML.
@@ -119,7 +119,7 @@ export function BookingsSection({ slug }: { slug: string }) {
     back.current = null;
     button.focus();
   };
-  // s21: the value rating of each booking, loaded again with the list.
+  // The value rating of each booking, loaded again with the list.
   const ratings = useValueRatings(slug, 'booking', list);
 
   // A notice links to a row that arrives after the browser first follows the fragment.

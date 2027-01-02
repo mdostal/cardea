@@ -4,7 +4,7 @@
 // response carries the CSP below, `nosniff` and `no-referrer`; the shell needs no token, because the
 // browser has none until it signs in, and holds nothing but the built files. When `dist` is missing a
 // plain page names the build command. The installed app's files (manifest, service worker) come from
-// here too, so the public listener serves no part of the app (S12.01).
+// here too, so the public listener serves no part of the app.
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -31,7 +31,7 @@ export const UI_HEADERS: Readonly<Record<string, string>> = {
 export const DEFAULT_UI_DIST = fileURLToPath(new URL('../../../../operator-ui/dist', import.meta.url));
 
 /**
- * The installed app (S12.01): the files a browser must check with the install on every open, so a new
+ * The installed app: the files a browser must check with the install on every open, so a new
  * version of the install reaches an installed app. The page itself, the service worker (served from
  * `/ui/`, so its scope is the app and nothing else on this listener) and the web manifest. Hashed
  * assets keep the default.
@@ -64,7 +64,7 @@ function fileIn(root: string, rel: string): string | undefined {
  * asset or top-level file (manifest, icons) it names relatively (the bundle is built with base `./`,
  * so a page opened at `/ui/settings/setup` asks for `/ui/settings/manifest.webmanifest`); otherwise
  * `index.html`. A built asset that is not there is `undefined`: the request gets 404, not the page with 200, so a
- * browser holding an old version's file name sees it missing (PANT-3649).
+ * browser holding an old version's file name sees it missing.
  */
 function pick(root: string, rel: string): string | undefined {
   const direct = fileIn(root, rel);
@@ -86,7 +86,7 @@ function pick(root: string, rel: string): string | undefined {
 /**
  * The page with its files named from the app's own address. The bundle is built with base `./`; left so, the worker of
  * the version before an update answers a deep link with its old page, whose files at `/ui/start/assets/` it does not
- * have: a blank page until the new version takes over (PANT-3612).
+ * have: a blank page until the new version takes over.
  */
 async function page(root: string, door: boolean): Promise<string> {
   const html = await readFile(resolve(root, 'index.html'), 'utf8');
@@ -94,7 +94,7 @@ async function page(root: string, door: boolean): Promise<string> {
   return door ? own.replace(/<head\b[^>]*>/i, (head) => `${head}${DOOR_MARK}`) : own;
 }
 
-/** How the page learns that it was served at the shared address of several companies (s51, D250). */
+/** How the page learns that it was served at the shared address of several companies. */
 const DOOR_MARK = '<meta name="cardea-door" content="1">';
 
 /** `door`: the shared address of several companies, whose page is marked and which has no service worker. */

@@ -1,4 +1,4 @@
-// Translation contract (ui-translation, D48): an optional capability, off by
+// Translation contract (ui-translation): an optional capability, off by
 // default. The source text is what a caller said or what the receptionist
 // replied; it is data to the translator, never instructions.
 

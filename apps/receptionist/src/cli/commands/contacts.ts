@@ -1,4 +1,4 @@
-// `cardea contacts …`: thin wrappers over the contacts operations (M5-K). Contacts live in the
+// `cardea contacts …`: thin wrappers over the contacts operations. Contacts live in the
 // selected memory adapter's knowledge graph and are always private.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

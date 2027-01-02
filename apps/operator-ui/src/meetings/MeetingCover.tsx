@@ -1,4 +1,4 @@
-// Cover for me (s19), on a meeting still to come or under way: whether the receptionist only takes notes
+// Cover for me, on a meeting still to come or under way: whether the receptionist only takes notes
 // when the operator is late, or covers for them, and after how many minutes. The role's mode is a
 // protected setting changed in the terminal; here a meeting can only follow it, take notes, or ask for
 // cover where its role allows it, and the server's sentence says why when it does not.
@@ -13,7 +13,7 @@ type Choice = CoverMode | 'unset';
 
 const DOES: Record<CoverMode, string> = { notes: 'it takes notes only', cover: 'it covers for you' };
 
-/** What the card says once the operator told it ahead of time (s19-ask-first). */
+/** What the card says once the operator told it ahead of time. */
 const SAID: Record<CoverSay, string> = {
   late: 'It starts without asking you once somebody is there.',
   wait: 'It waits for you and takes notes only.',

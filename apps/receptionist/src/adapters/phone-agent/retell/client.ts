@@ -1,4 +1,4 @@
-// The Retell AI adapter for the `phone_agent` capability (s28-phone-agent). Everything that is the service's own
+// The Retell AI adapter for the `phone_agent` capability. Everything that is the service's own
 // lives here: its paths, field names, signature and call shape. The core in src/phone-agent/ never sees them.
 //
 // Read on 2026-12-27 (docs.retellai.com):

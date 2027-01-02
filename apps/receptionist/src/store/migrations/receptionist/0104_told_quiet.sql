@@ -1,4 +1,4 @@
--- PANT-4524: a running meeting in which the assistant was told to be quiet: `rest` for the rest of the meeting, `now`
+-- A running meeting in which the assistant was told to be quiet: `rest` for the rest of the meeting, `now`
 -- until `quiet_until`; `quiet_by`: on the operator's page or by a voice in the room. Kept so that a return or a restart
 -- finds it quiet still. `lifted_at`, `lifted_sign`: a voice in the room lifted it, and how sure it was that this was the
 -- operator. `sent_on`: somebody who may not tell it that was told so once.

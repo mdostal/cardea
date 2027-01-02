@@ -1,4 +1,4 @@
-// The row to the right of the company (s34, PANT-3817): Everyone, then the receptionists by group, each with its own
+// The row to the right of the company: Everyone, then the receptionists by group, each with its own
 // face. On Conversations it says whose are listed. A page that shows one receptionist at a time has the same faces
 // without Everyone and marks the one it shows. It is one Tab stop with the arrows inside; arrows only move the focus,
 // so a list is not read again at each step. It is not drawn for one receptionist, on a phone (`PhoneBar`), or on the

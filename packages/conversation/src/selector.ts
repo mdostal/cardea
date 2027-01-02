@@ -1,4 +1,4 @@
-// The D34 selection hook. Selection must not be steerable by guest content,
+// The selection hook. Selection must not be steerable by guest content,
 // so the context carries ids only, never caller text.
 
 /** What a selector sees: ids only, no content from the conversation. */

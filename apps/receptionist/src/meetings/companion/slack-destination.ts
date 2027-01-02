@@ -1,11 +1,11 @@
-// Where the internal assistant's private notes go in Slack (s18-private-notes): a direct message with
+// Where the internal assistant's private notes go in Slack: a direct message with
 // one Slack user, and nowhere else.
 //
 // - Setting it names a Slack user (`U…`/`W…`) or a direct message (`D…`). A channel (`C…`), a group DM
 //   (`G…`, or a `D…` with several people in it), or a DM with somebody other than the verified user is
 //   refused, and nothing is sent there.
 // - Setting it sends a six-digit code to that DM. Typing the code back at the terminal, or with the approval in
-//   the signed-in browser (D110), verifies it (D41); until then no note goes there. Five wrong codes, or ten minutes, and the code is gone.
+//   the signed-in browser, verifies it; until then no note goes there. Five wrong codes, or ten minutes, and the code is gone.
 // - Both the waiting code and the verified DM are kept in secrets under `channel.slack`, never in settings,
 //   and are not among the adapter's declared secrets, so no other path can write them past the code.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';

@@ -1,9 +1,9 @@
-// The wizard's "Asking for context first" step (PANT-2946, S13.8, D16, D62, G29). When triage routes a message to
+// The wizard's "Asking for context first" step. When triage routes a message to
 // `request_context_first`, Cardea drafts a reply made only of the operator's own lines; this step is where the
 // operator writes them during setup. Every line is optional, so Enter on each stores nothing and no context-first
 // ask is drafted until the operator writes one (later with `cardea settings set <slug> context_asks.<key> ...`).
 //
-// The lines are the protected `context_asks` block (D41): an answer that writes any line counts only from the
+// The lines are the protected `context_asks` block: an answer that writes any line counts only from the
 // terminal; over the API and MCP, receptionist.add with one waits for a person's approval.
 import type { Answers } from '@cardea/conversation';
 import {

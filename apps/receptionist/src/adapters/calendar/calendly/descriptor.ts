@@ -1,4 +1,4 @@
-// The `calendar.calendly` adapter descriptor (d4-calendar-calendly, D16-D19, D45, D49):
+// The `calendar.calendly` adapter descriptor:
 // reads the operator's Calendly scheduled events with a personal access token; read-only.
 import type { AdapterDescriptor, WizardStep } from '@cardea/conversation';
 import { calendlyGuide } from '../../provider-guides.js';

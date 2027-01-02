@@ -6,7 +6,7 @@ export interface Notes {
   seconds: number;
 }
 
-/** What a notetaker's provider says of its bot in one meeting; `unknown` when it does not say (PANT-2763). */
+/** What a notetaker's provider says of its bot in one meeting; `unknown` when it does not say. */
 export type NotetakerPresence = 'present' | 'removed' | 'not_admitted' | 'not_invited' | 'unknown';
 
 export interface NotesSource {

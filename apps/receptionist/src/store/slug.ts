@@ -1,5 +1,5 @@
-// The only place a receptionist slug becomes a filesystem path (R0.2, B2.6, B2.6b).
-// Every entry point (the CLI, the F6 answers file, a registry read, the `.tmp-*` work
+// The only place a receptionist slug becomes a filesystem path.
+// Every entry point (the CLI, the answers file, a registry read, the `.tmp-*` work
 // directory and orphan adoption) calls parseSlug and then containedReceptionistDir; the
 // source-scan test in test/store/slug.test.ts fails if any other module joins the
 // receptionists directory name with a variable.
@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
-/** Branded instance home path. f2-home-token declares it in home/resolve.ts; until then this structural alias stands in. */
+/** Branded instance home path. */
 export type HomePath = string & { __brand: 'HomePath' };
 
 /** `[a-z0-9-]{1,32}`, no leading hyphen, not reserved. Only parseSlug produces one. */
@@ -34,7 +34,7 @@ export const RECEPTIONISTS_DIR = 'receptionists';
 
 export const SLUG_MAX_LENGTH = 32;
 
-/** Names that never become a slug. `_install` is the install-level secret scope (F4). */
+/** Names that never become a slug. `_install` is the install-level secret scope. */
 export const RESERVED_SLUGS: readonly string[] = [
   '_install',
   '.',

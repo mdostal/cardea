@@ -1,5 +1,5 @@
 import { checkOwner } from '../adapters/storage/fs-store.js';
-// Adapter findings for `cardea doctor` and `cardea adapters check` (R0.14, B4.3, B4.8, B4.16).
+// Adapter findings for `cardea doctor` and `cardea adapters check`.
 //
 // One adapter's `doctor` is run for one receptionist with a read-only context. The run never throws:
 // a check that throws becomes a `warn` finding naming the adapter. Every finding passes `redact()`
@@ -110,8 +110,8 @@ function missingFix(adapter: AdapterDescriptor<string>, name: string, receptioni
   if (adapter.capability === 'secrets' || adapter.capability === 'host' || adapter.capability === 'storage') {
     return `Run the setup wizard for ${receptionist} and enter ${name} at the ${adapter.id} step; ${where}`;
   }
-  // A carrier key left for later (PANT-2743) blocks every call; the phone is finished once it is given.
-  // A listener's key left for later (PANT-2932) leaves callers unheard until it is given.
+  // A carrier key left for later blocks every call; the phone is finished once it is given.
+  // A listener's key left for later leaves callers unheard until it is given.
   const then = carrierKey(adapter)
     ? ` Until it is given, ${receptionist} answers no phone calls; then finish the phone with cardea settings wizard ${receptionist} phone.`
     : keyMayWait(adapter)
@@ -168,7 +168,7 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
       try {
         const value = (await secrets.get(spec.name))?.reveal();
         if (value !== undefined && value.length >= SCRUB_MIN_LENGTH) values.add(value);
-        // A receptionist is never reported ready while a value its adapter requires is missing (B6.17).
+        // A receptionist is never reported ready while a value its adapter requires is missing.
         if (spec.required && (value === undefined || value === '')) {
           raw.push({
             level: 'fail',
@@ -230,7 +230,7 @@ export async function allAdapterFindings(targets: readonly AdapterDoctorTarget[]
 }
 
 // ---------------------------------------------------------------------------------------------
-// The instance checks behind `cardea doctor` (R0.3, R0.5, B3.10, B3.19).
+// The instance checks behind `cardea doctor`.
 //
 // Every check is its own function and runs whatever the others found; a check that throws becomes
 // a `fail` naming the check, so one broken thing never hides another. A loose mode on a database
@@ -435,7 +435,7 @@ const modesCheck: Check = ({ home, probes }) => {
 /**
  * The private-files check on Windows, where a mode says nothing: each database and secrets file must be open to
  * no one but the current user, SYSTEM and Administrators by its access list. When Windows cannot report the
- * lists, the check fails; it never passes without having looked (PANT-3727).
+ * lists, the check fails; it never passes without having looked.
  */
 function accessListCheck(home: HomePath, access: AccessHost): DoctorFinding[] {
   const findings: DoctorFinding[] = [];
@@ -557,7 +557,7 @@ const listenCheck: Check = async ({ home, env }) => {
 };
 
 /**
- * The local voice runtime's ports (PANT-3634) against the install's listeners and each other. Every
+ * The local voice runtime's ports against the install's listeners and each other. Every
  * receptionist in the home is counted, since any of them may have local voice; three ports each from
  * `CARDEA_VOICE_PORT_BASE` (default 7880) and, when set, from `CARDEA_VOICE_LINK_PORT`.
  */
@@ -861,7 +861,7 @@ const storageCheck: Check = async ({ home, env }) => {
 };
 
 /**
- * How many meetings in a browser this machine has memory for (PANT-2888). A join that would not fit is held
+ * How many meetings in a browser this machine has memory for. A join that would not fit is held
  * by the service; this says ahead of time when the machine is smaller than the install's meeting limit.
  */
 const seatsCheck: Check = async ({ home, probes }) => {
@@ -897,7 +897,7 @@ const seatsCheck: Check = async ({ home, probes }) => {
 };
 
 /**
- * Where adapter keys are read from (PANT-5009). Silent for the local secrets file; a note when the home holds a
+ * Where adapter keys are read from. Silent for the local secrets file; a note when the home holds a
  * Portunus config; a `fail` when that file is there but cannot be used, since the service would not start.
  */
 const secretsCheck: Check = ({ home, probes }) => {

@@ -1,4 +1,4 @@
-// The setup chat as stored (PANT-3394): in the registry, because there is no receptionist yet to keep it. One is
+// The setup chat as stored: in the registry, because there is no receptionist yet to keep it. One is
 // open at a time. Every change reads the row and writes it in one transaction, so a hand edit made while the
 // model is answering is not lost.
 import { randomBytes } from 'node:crypto';

@@ -1,4 +1,4 @@
-// What the service says about its bot, as the meeting-join contract says it (J3.105). The service asks
+// What the service says about its bot, as the meeting-join contract says it. The service asks
 // not to treat its codes as a closed list: one that is not known here never becomes a reason of its own.
 import { z } from 'zod';
 import type { JoinResult, MeetingEnd } from '../../../contracts/index.js';

@@ -1,4 +1,4 @@
-// Usage facts per finished conversation (PANT-2889, D8). The `usage.recorded` event of a session is
+// Usage facts per finished conversation. The `usage.recorded` event of a session is
 // written into `call_usage` with its call, in the call's one end-of-call transaction, so every finished
 // call and meeting carries its usage. Facts only: amounts per capability, adapter and unit; no price.
 import type { ConversationEvent } from '../events/types.js';

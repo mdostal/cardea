@@ -1,4 +1,4 @@
-// Talk by voice (PANT-3415, D110): the Talk page's own voice conversation, in the same tab. The
+// Talk by voice: the Talk page's own voice conversation, in the same tab. The
 // microphone goes to the operator listener as 16 kHz mono PCM over one same-origin WebSocket
 // (`/api/v1/ui/voice`) and the assistant's audio comes back the same way, played as it arrives.
 //
@@ -30,9 +30,9 @@ export type VoiceNotice =
 export interface VoiceOptions {
   slug: string;
   token: string;
-  /** Holds this setup interview instead of a test call (PANT-3461). */
+  /** Holds this setup interview instead of a test call. */
   interview?: string;
-  /** Answers as this assistant, which is not saved (PANT-3532). */
+  /** Answers as this assistant, which is not saved. */
   trying?: TriedAssistant;
   onNotice(notice: VoiceNotice): void;
 }

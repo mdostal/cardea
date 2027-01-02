@@ -1,4 +1,4 @@
-// The one model call of the value rating (s21-value-rating, D38): what a request is for, as one closed
+// The one model call of the value rating: what a request is for, as one closed
 // kind. The model reads the request as data and answers one enum value; it never gives a number, a
 // weight, an outcome or a role. Any failure, timeout or answer outside the enum is `unknown`, worth 0.
 import {

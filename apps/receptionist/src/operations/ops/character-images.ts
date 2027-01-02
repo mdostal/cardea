@@ -47,7 +47,7 @@ const galleryLayers = z.strictObject({
 const faceName = z.enum(FACES);
 const gallery = z.strictObject({
   ...characterRefFields,
-  /** With --slug: the character of the assistant that answers for the receptionist, else its own (PANT-3708). */
+  /** With --slug: the character of the assistant that answers for the receptionist, else its own. */
   answering: z.boolean().optional(),
   image: imageId.optional(),
 });
@@ -59,8 +59,8 @@ const view = z.strictObject({
   preview: z.string().nullable(),
   layers: galleryLayers.optional(),
   /**
-   * With --slug, how the receptionist's own assistant (the one wearing this character) has its face drawn
-   * (PANT-3429): its choice, what is drawn before anything fails, and what each face needs.
+   * With --slug, how the receptionist's own assistant (the one wearing this character) has its face drawn:
+   * its choice, what is drawn before anything fails, and what each face needs.
    */
   face: z
     .strictObject({

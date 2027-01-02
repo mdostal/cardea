@@ -1,4 +1,4 @@
-# Cardea from the published container image (PANT-5039). In the directory of this file:
+# Cardea from the published container image. In the directory of this file:
 #
 #   docker compose up -d
 #

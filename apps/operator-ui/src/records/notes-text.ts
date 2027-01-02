@@ -1,4 +1,4 @@
-// A call's or meeting's notes as plain text, for Copy on the meeting page (PANT-3659): summary, decisions,
+// A call's or meeting's notes as plain text, for Copy on the meeting page: summary, decisions,
 // action items with their ticks, then topics, in the order the page shows them. The words came from the
 // meeting, so they are copied as the text they are and never as markup. Nothing in it points back at this
 // install: an address of this install is left out, whether the notes carry it or not, so pasted notes do not
@@ -15,7 +15,7 @@ export const OWNERS: Record<Exclude<CallNotesOwner, 'someone'>, string> = {
   unassigned: 'Nobody yet',
 };
 
-/** In a meeting nobody is a caller (PANT-3740): the others are in the meeting, and the operator's own microphone is you. */
+/** In a meeting nobody is a caller: the others are in the meeting, and the operator's own microphone is you. */
 export const IN_MEETING = 'Someone in the meeting';
 
 export const ownerText = (owner: Exclude<CallNotesOwner, 'someone'>, meeting = false): string =>

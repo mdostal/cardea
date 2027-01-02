@@ -1,5 +1,5 @@
-// "Improve for others" (s23-setting-and-approval, docs/plan.md sections 4.1 to 4.3 of
-// cardea-s23-improve-for-others), on the CLI, the operator API and MCP alike (D27):
+// "Improve for others",
+// on the CLI, the operator API and MCP alike:
 //
 //   share.list     the setting, the line a person reads above each share, the help, and each share with its full file
 //   share.set      switches the install-wide setting `share.improve_for_others` on or off
@@ -8,10 +8,10 @@
 //   share.edit     rewords one lesson of a share; the whole file is checked again and waits for its own approval
 //   share.drop     deletes a share's file; its candidates are not prepared again
 //
-// Switching on and approving a share are protected (D41): over the API and MCP (and so the setup chat) they only
+// Switching on and approving a share are protected: over the API and MCP (and so the setup chat) they only
 // store a pending approval, applied when a person approves it at the terminal (typing the code back) or, signed in,
-// in the browser (D110); at the CLI a person confirms in an interactive terminal, which a script cannot. Switching
-// off is not protected and takes effect at once. All six need install authority (D10): a token limited to some
+// in the browser; at the CLI a person confirms in an interactive terminal, which a script cannot. Switching
+// off is not protected and takes effect at once. All six need install authority: a token limited to some
 // receptionists is refused.
 //
 // A share's file is Cardea's own text, every field written by code or passed by the checker, so it is returned as it
@@ -121,7 +121,7 @@ async function checkContext(ctx: OperationContext): Promise<ShareCheckContext> {
 const listInput = z.strictObject({});
 const listOutput = z.strictObject({
   on: z.boolean(),
-  /** The public repository a link is made for, as owner/name; null until a person sets it (s23-export). */
+  /** The public repository a link is made for, as owner/name; null until a person sets it. */
   repository: z.string().nullable(),
   /** The line shown above every share. */
   notice: z.string(),

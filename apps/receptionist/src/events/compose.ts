@@ -1,6 +1,5 @@
 // The one place the event decorators are applied (ui-event-model). The
-// composition root calls it where the real host is built (one line, once
-// s1-console-channel is on dev); until then the tests call it on the stub
+// composition root calls it where the real host is built (one line); the tests call it on the stub
 // host. The outcome sink is decorated first because the host passes each
 // call's outcome to it inside `finish`, so `message.taken` lands before
 // `session.ended`.
@@ -104,11 +103,11 @@ export function composeEvents<C extends LiveChannelAdapter, S extends OutcomeSin
  */
 function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(host: EventingHost): EventingHost } {
   const pending = new Map<string, { entry: OutcomeEntry; endedAt: string }>();
-  // What the phone network said about each live call's number (PANT-3622), as its channel began it.
+  // What the phone network said about each live call's number, as its channel began it.
   const checks = new Map<string, NumberCheck>();
-  // The name each live call's number is listed under (PANT-3641): outside text, kept for the operator only.
+  // The name each live call's number is listed under: outside text, kept for the operator only.
   const listed = new Map<string, string>();
-  // The two numbers of each live phone call (PANT-3747, D157): for the operator's record and nothing else.
+  // The two numbers of each live phone call: for the operator's record and nothing else.
   const phoneEnds = new Map<string, PhoneEnds>();
   const events = createSqliteEventStore(deps.store);
   const writeEvents =
@@ -118,9 +117,9 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       const callId = continued?.callId ?? sessionId;
       const stoppedBefore = beganStopped || kept?.stoppedBefore === true;
       await events.writeAll(tx, callId, kept?.events ?? [], stoppedBefore, continued?.eventsAfter);
-      // The usage facts go with the call (PANT-2889), whatever the journal kept of the transcript.
+      // The usage facts go with the call, whatever the journal kept of the transcript.
       await writeUsage(tx, callId, usageOf(kept?.events ?? []));
-      // A phone caller who got nobody and left no word is a missed call (PANT-3654), as its end said.
+      // A phone caller who got nobody and left no word is a missed call, as its end said.
       const ended = kept?.events.find((e) => e.type === 'session.ended');
       const missed = ended?.type === 'session.ended' ? missedKindOf(ended) : undefined;
       if (missed !== undefined) await markMissed(tx, callId, missed);

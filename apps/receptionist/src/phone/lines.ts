@@ -1,4 +1,4 @@
-// Every phone number of the install (PANT-3521): the receptionist whose phone company account holds it, the one that
+// Every phone number of the install: the receptionist whose phone company account holds it, the one that
 // answers it, and the public route it rings. Each number has a route of its own, so a move changes one row here and
 // nothing at the phone company: the account keeps the signing keys, and the destination brings its own rules,
 // knowledge, memory and assistants. A released number keeps its row with nobody behind it, so it stays closed across
@@ -20,7 +20,7 @@ export const LINE_LABEL_MAX = 60;
 
 export interface PhoneEntry {
   number: string;
-  /** The line's own id (PANT-3747): random, and the same when the number moves or is taken again. */
+  /** The line's own id: random, and the same when the number moves or is taken again. */
   line_id: string;
   /** The receptionist whose phone company account holds the number. */
   account: Slug;
@@ -39,15 +39,15 @@ export interface PhoneEntry {
   /** What kept the phone company from taking the address, in Cardea's words. */
   problem: string | null;
   last_call: number | null;
-  /** 1 once the phone company was told to look up each caller's registered name (PANT-3641); it bills each call. */
+  /** 1 once the phone company was told to look up each caller's registered name; it bills each call. */
   name_lookup: number;
-  /** When Cardea found that lookup changed at the phone company, not here (ms, PANT-4168); null for a change made here. */
+  /** When Cardea found that lookup changed at the phone company, not here (ms); null for a change made here. */
   name_lookup_changed_at: number | null;
-  /** When the number was given to Cardea (ms); null for one from before PANT-3654. */
+  /** When the number was given to Cardea (ms); null for one connected by an older version. */
   connected_at: number | null;
-  /** The end of the last check of the phone company's list for calls Cardea never saw (ms, PANT-3654). */
+  /** The end of the last check of the phone company's list for calls Cardea never saw (ms). */
   missed_checked_at: number | null;
-  /** The https address the phone company uses when Cardea cannot be reached (PANT-3654); null for none. */
+  /** The https address the phone company uses when Cardea cannot be reached; null for none. */
   fallback_url: string | null;
 }
 
@@ -153,7 +153,7 @@ export async function markNameLookup(home: HomePath, number: string, on: boolean
   );
 }
 
-/** Takes over a lookup that was changed at the phone company (PANT-4168); false when it was so here already. */
+/** Takes over a lookup that was changed at the phone company; false when it was so here already. */
 export async function adoptNameLookup(home: HomePath, number: string, on: boolean, at: number): Promise<boolean> {
   const { changes } = await withRegistry(home, (store) =>
     store.run(
@@ -164,14 +164,14 @@ export async function adoptNameLookup(home: HomePath, number: string, on: boolea
   return changes > 0;
 }
 
-/** Notes the end of a check of the phone company's list for calls Cardea never saw (PANT-3654). */
+/** Notes the end of a check of the phone company's list for calls Cardea never saw. */
 export async function markMissedChecked(home: HomePath, number: string, at: number): Promise<void> {
   await withRegistry(home, (store) =>
     store.run('update phone_lines set missed_checked_at = ? where number = ?', [at, number]),
   );
 }
 
-/** Notes the address the phone company uses for `number` when Cardea cannot be reached, or none (PANT-3654). */
+/** Notes the address the phone company uses for `number` when Cardea cannot be reached, or none. */
 export async function markFallback(home: HomePath, number: string, url: string | null): Promise<void> {
   await withRegistry(home, (store) =>
     store.run('update phone_lines set fallback_url = ? where number = ?', [url, number]),
@@ -273,7 +273,7 @@ export async function importLines(home: HomePath): Promise<void> {
       for (const line of found) {
         if ((await byNumber(home, line.number)) !== undefined) continue;
         const role = await withRegistry(home, (store) => assistantsIn(home, store));
-        // An inside role answers the team only; its number stays closed, as before (PANT-3339).
+        // An inside role answers the team only; its number stays closed, as before.
         if (role.pairings.find((p) => p.role === row.slug)?.audience === 'inside') continue;
         if (line.channel !== 'channel.phone-sip') {
           const { routeId } = await bindings.bindRoute({ receptionistId: row.id }, line.channel);

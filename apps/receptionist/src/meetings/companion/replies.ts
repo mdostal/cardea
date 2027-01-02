@@ -1,13 +1,13 @@
-// The operator answers the internal assistant privately (s18-operator-replies), from the live view, the CLI, the
+// The operator answers the internal assistant privately, from the live view, the CLI, the
 // API, MCP or the verified Slack DM, and nowhere else.
 //
 // - "stay quiet" stops both steps at once for the rest of the call, in code: the inside step writes no further
 //   note, the outside step says no room line, and every later reply that would put words in the room is refused.
 // - "more" and "less" move the inside step's notes per call and the gap between notes by one step, each kept
 //   within its range (`meetings.companion.*`). The spend per call is never moved by a reply.
-// - "useful" and "not useful" are counted for scoring (D106).
-// - "ask about …" is a request to the outside step (s18-speak-up writes its own line from it, plan section 7,
-//   decision 2 (a)); until that step runs, the ask is held and nothing is said.
+// - "useful" and "not useful" are counted for scoring.
+// - "ask about …" is a request to the outside step (which writes its own line from it);
+//   until that step runs, the ask is held and nothing is said.
 // - "say: …" is spoken word for word, under the rules of `calls.live.say`: one line, at most 500 characters,
 //   nothing that looks like a key, one line every 2 seconds.
 //
@@ -51,7 +51,7 @@ const WORDS: ReadonlyArray<[RegExp, 'stay_quiet' | 'more' | 'less' | 'useful' | 
   [/^(?:that was |that's |that is )?(?:useful|helpful)$/, 'useful'],
 ];
 
-// What a reply never touches (D41, D58): a knowledge level, the room voice, the rules, a permission or a setting.
+// What a reply never touches: a knowledge level, the room voice, the rules, a permission or a setting.
 const LEVELS =
   /\b(?:private|inside|internal|operator[ _-]only|restricted|confidential|secret) (?:level|levels|knowledge|notes?|memory|records?)\b|\bknowledge levels?\b|\blevels? of knowledge\b/;
 const ROOM_VOICE =
@@ -113,7 +113,7 @@ export type ReplyOutcome =
       reply: CompanionReply;
       quiet: boolean;
       limits?: Readonly<Pick<NoticeLimits, 'notesPerCall' | 'gapSeconds'>>;
-      /** For an ask: held until the outside step runs (s18-speak-up), or handed to it now. */
+      /** For an ask: held until the outside step runs, or handed to it now. */
       held?: boolean;
       message: string;
     }
@@ -143,7 +143,7 @@ export interface CompanionRepliesConfig {
 export interface CompanionReplies {
   /** The inside step of the call, once it runs: "stay quiet" stops it, "more" and "less" move its limits. */
   attachInside(step: Pick<InsideStep, 'stop' | 'setLimits' | 'limits'>): void;
-  /** The outside step, once one runs (s18-speak-up): held asks go to it, "stay quiet" stops it. */
+  /** The outside step, once one runs: held asks go to it, "stay quiet" stops it. */
   attachOutside(step: { askAbout(ask: OperatorAsk): void; stop?(): void }): void;
   /** One reply from a verified destination. */
   reply(text: string): Promise<ReplyOutcome>;

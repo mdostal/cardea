@@ -1,4 +1,4 @@
-// The last step of `cardea knowledge approve` at the terminal (PANT-3284): entries are heard only when
+// The last step of `cardea knowledge approve` at the terminal: entries are heard only when
 // answering is on, so the person who just approved them is asked about it once, with what it changes.
 import { parseSlug } from '../../store/slug.js';
 import type { CommandSpec } from '../commander.js';

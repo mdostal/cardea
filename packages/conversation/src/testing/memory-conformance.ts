@@ -1,7 +1,7 @@
-// The conformance suite every memory adapter must pass (R0.8, D24): default
+// The conformance suite every memory adapter must pass: default
 // private, scopes apart, a public reader that returns only `PublicEntry`,
-// values as inert data, contact keying, contact assurance and provenance
-// (B5.10, B5.23, B5.25, B5.26). Built with `defineConformance`; the caller
+// values as inert data, contact keying, contact assurance and provenance.
+// Built with `defineConformance`; the caller
 // passes the test framework in, so this file imports none.
 import type { AdapterDescriptor } from '../capabilities/descriptor.js';
 import { createScope } from '../capabilities/scope.js';
@@ -35,7 +35,7 @@ export interface MemoryFixture {
   rewriteStored(scopeId: string, change: (stored: string) => string): Promise<void>;
   /**
    * True for external memory adapters whose `public()` reader is always empty because public
-   * knowledge stays in the receptionist's own database (plan section 4.7).
+   * knowledge stays in the receptionist's own database.
    */
   readonly publicEmpty?: boolean;
 }
@@ -81,7 +81,7 @@ export function memoryUnderTest(descriptor: AdapterDescriptor<'memory'>): Adapte
   return { id: descriptor.id, create: async () => memoryFixture(descriptor) };
 }
 
-// A channel adapter fixture: the only place in the suite that sets assurance (B4.35, B5.25).
+// A channel adapter fixture: the only place in the suite that sets assurance.
 const channel = {
   contact: (contactId: string, assurance: ContactRef['assurance']): ContactRef =>
     Object.freeze({ contactId, assurance }),

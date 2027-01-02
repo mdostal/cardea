@@ -1,4 +1,4 @@
-// Mounts adapter routes on the public listener (S1.71 to S1.74). The composition root builds the
+// Mounts adapter routes on the public listener. The composition root builds the
 // mount and hands it to `createPublicServer`; this module sees no store, registry, resolver or
 // adapter, only the functions and the route list it is given.
 //

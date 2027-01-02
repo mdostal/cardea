@@ -1,4 +1,4 @@
-// The Inbox operation (PANT-2943, S13.12, D27): one row per inbound thread a receptionist triaged, with
+// The Inbox operation: one row per inbound thread a receptionist triaged, with
 // the connection and account, who answers it, its route and signals, its newest draft and whether
 // Cardea can send it, its quarantine, and the lane the Inbox page shows it in. Sender, subject, preview,
 // thread id and the draft came from outside or from the model: the output marks them untrusted, so the
@@ -121,7 +121,7 @@ export const inboundListOperation: Operation<typeof listInput, typeof listOutput
     try {
       const threads = await listInbox(file.store, { ...(lane === undefined ? {} : { lane }), limit });
       // Approve is offered exactly where `replies.approve` would send: for Gmail, by the connection's
-      // autonomy mode (PANT-2940).
+      // autonomy mode.
       const rows = [];
       for (const t of threads) {
         const from =

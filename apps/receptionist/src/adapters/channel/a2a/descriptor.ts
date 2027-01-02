@@ -1,4 +1,4 @@
-// The `channel.a2a` descriptor (c4-a2a-exposure, channels plan 4.6): another agent can leave a message
+// The `channel.a2a` descriptor: another agent can leave a message
 // with a receptionist over the A2A protocol, held to the same rules as a caller. It needs no account
 // anywhere: the operator adds each agent and makes its token here.
 import type { RouteTemplate, Scope } from '@cardea/conversation';

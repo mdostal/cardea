@@ -1,4 +1,4 @@
-// The engine as the LiveKit pipeline's LLM node (s1-livekit-runtime). The
+// The engine as the LiveKit pipeline's LLM node. The
 // agent worker overrides the framework's `llmNode` and hands each final
 // transcript here; the engine is the brain and the pipeline never calls a
 // model itself. Pure: no LiveKit import (the boundary test checks it).
@@ -85,7 +85,7 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
         }
       }
     } catch {
-      // The call does not just drop (PANT-2780): the caller is told before the hang-up.
+      // The call does not just drop: the caller is told before the hang-up.
       yield { type: 'text', text: NEVER_SILENT_LINES.failure };
       yield { type: 'finish', by: 'error', reasonCode: 'turn_failed', how: { by: 'engine' } };
       return;
@@ -93,7 +93,7 @@ export function createEngineLlmNode(conversation: LiveConversation, opts: Engine
     // An interrupted turn says nothing more; the caller has moved on.
     if (abort.aborted) return;
     const ending = engineEnded || conversation.signal.aborted;
-    // A call never ends, and a blank reply never passes, without words (PANT-2780). A forward speaks its own
+    // A call never ends, and a blank reply never passes, without words. A forward speaks its own
     // line below; a turn with no reply at all stays quiet (the operator holds the call, or a filter took it).
     if (!spoke && ending && conversation.outcome()?.action.type !== 'forward')
       yield {

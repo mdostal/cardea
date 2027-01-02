@@ -1,4 +1,4 @@
-// Discrete times to offer under a calendar policy (S13.6, PANT-2941).
+// Discrete times to offer under a calendar policy.
 //
 // Never a range: two or three segments of the policy's size, each inside the operator's working hours,
 // outside every hard block and approval-only window, clear of every busy interval of every listed calendar,
@@ -244,7 +244,7 @@ function screenerCall(policy: CalendarPolicy, now: number): Extract<FallbackOffe
 }
 
 /**
- * The fallbacks of a policy that need no calendar (PANT-2946, S13.8): an async video and a screener call, in the
+ * The fallbacks of a policy that need no calendar: an async video and a screener call, in the
  * policy's order, when it has them on. A context-first ask offers these instead of a time.
  */
 export function policyFallbacks(policy: CalendarPolicy, now: number): FallbackOffer[] {

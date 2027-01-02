@@ -1,7 +1,7 @@
-// The call screen's one spend limit per call (s24-points, proposed D125 (4)). The points, ask and lookup steps
+// The call screen's one spend limit per call. The points, ask and lookup steps
 // share it: `screen.spend_cents` (default 40, range 5 to 300), separate from the inside step's
 // `meetings.companion.spend_cents`, so neither can eat the other's budget. Spend is counted the way the s18 inside
-// step counts it (`noticeCostCents`: an estimate, not the configured model's price; Cardea keeps no prices, D8).
+// step counts it (`noticeCostCents`: an estimate, not the configured model's price; Cardea keeps no prices).
 //
 // Code holds the limits, never a model: each step has a cap on its runs (points 60, asks 20, lookups 10), and once
 // the spend reaches the limit every model step stops for the rest of the call. Each charge publishes the running

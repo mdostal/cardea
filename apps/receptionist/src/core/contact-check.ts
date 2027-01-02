@@ -1,4 +1,4 @@
-// Opens a receptionist's chosen contact check for the dispatch engine (PANT-4920). Like the outreach guard, it
+// Opens a receptionist's chosen contact check for the dispatch engine. Like the outreach guard, it
 // throws when the resolver does not hand back exactly the chosen adapter; the engine reads that as unreachable.
 import { CONTACT_CHECK_CAPABILITY, CONTACT_CHECK_NONE_ID, type ContactCheck } from '../contracts/contact-check.js';
 import type { HomePath } from '../home/resolve.js';

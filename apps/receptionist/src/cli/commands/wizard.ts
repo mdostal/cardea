@@ -1,5 +1,5 @@
 // `cardea wizard next` and `cardea wizard stack`: thin wrappers over wizard.next, the plan the browser
-// wizard reads (ui-wizard-settings), and wizard.stack, the recommended stack (D75).
+// wizard reads (ui-wizard-settings), and wizard.stack, the recommended stack.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { wizardNextOperation, wizardStackOperation } from '../../operations/ops/wizard.js';

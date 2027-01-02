@@ -1,4 +1,4 @@
-// Finding one person in a receptionist's own file and in its memory adapter (plan section 4.11). A
+// Finding one person in a receptionist's own file and in its memory adapter. A
 // contact id is derived from the address, so calls are found by id; a person node is found by its keys
 // and then gives every other number stored for that person.
 import type { ExportRecord, KnowledgeNode, MemoryCapability } from '@cardea/conversation';
@@ -127,12 +127,12 @@ export async function findPerson(
     nodeIds.add(person.node.id);
     for (const id of person.contactIds) contactIds.add(id);
   }
-  // A mail conversation is kept under the address's own id, a contact card under another one (D58).
+  // A mail conversation is kept under the address's own id, a contact card under another one.
   for (const email of [ref.email, ...matched.flatMap((person) => person.emails)])
     for (const id of addressIds(salt, { email: email ?? null })) contactIds.add(id);
   // The chat accounts linked to this person are this person, with whatever they wrote before the link.
   for (const id of await aliasesOf(db, contactIds)) contactIds.add(id);
-  // Pre-migration contact ids mapped to or from this person's ids are this person too (S8.05).
+  // Pre-migration contact ids mapped to or from this person's ids are this person too.
   const hasOldIds = await db.get(
     "select 1 as found from sqlite_master where type = 'table' and name = 'old_contact_ids'",
   );
@@ -201,7 +201,7 @@ async function messageIds(db: Store, contactIds: string, callIds: string): Promi
 }
 
 /**
- * The meeting lines of a person named by email (PANT-3069): the contact review rows whose email is one of
+ * The meeting lines of a person named by email: the contact review rows whose email is one of
  * theirs, every chat line and transcript turn in those meetings written by the authors those rows came from
  * (compared as extraction groups them), and any line anywhere that holds one of the addresses whole. With the lines gone a later extraction cannot
  * propose the person again; the outbox follows the review rows (`forgetGoneMeetingPeople`).
@@ -351,7 +351,7 @@ export async function deletePerson(
     `delete from audit_log where subject_id in ${IN()} or session_id in ${IN()} or contact_id in ${IN()}`,
     [subjects, subjects, contacts],
   );
-  // The meeting service still has their words: nothing is fetched afterwards for a meeting they are taken out of (PANT-4312).
+  // The meeting service still has their words: nothing is fetched afterwards for a meeting they are taken out of.
   await tx.run(
     `update meeting_transcripts set stopped = 1 where meeting_id in (
        select meeting_id from calls where id in ${IN()}
@@ -362,7 +362,7 @@ export async function deletePerson(
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
   await forgetMessages(tx, salt, found.contactIds, JSON.parse(callIds) as string[], written);
-  // The greeting they heard last and the assistant they met (PANT-3657).
+  // The greeting they heard last and the assistant they met.
   await tx.run(`delete from greeting_picks where contact_id in ${IN()}`, [contacts]);
   await tx.run(`delete from assistant_picks where contact_id in ${IN()}`, [contacts]);
   await tx.run(
@@ -381,14 +381,14 @@ export async function deletePerson(
     contacts,
     callIds,
   ]);
-  // The operator's own notes on the screen of a call with them (s24-own-notes); their meetings take the rest.
+  // The operator's own notes on the screen of a call with them; their meetings take the rest.
   await tx.run(
     `delete from screen_notes where meeting_id in (select meeting_id from calls where id in ${IN()})
        or meeting_id in ${IN()}`,
     [callIds, list(meetings)],
   );
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
-  // The words of a meeting that is still running (PANT-4247); its lines go with the row.
+  // The words of a meeting that is still running; its lines go with the row.
   await tx.run(`delete from meeting_live where contact_id in ${IN()}`, [contacts]);
   await deleteMeetings(tx, meetings);
   // The person's contact review rows in meetings that stay, and the lines a later extraction would read.

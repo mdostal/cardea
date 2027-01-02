@@ -1,4 +1,4 @@
-// Starter personas (PANT-3532): a manner somebody picks and changes instead of writing from nothing. Each is one
+// Starter personas: a manner somebody picks and changes instead of writing from nothing. Each is one
 // YAML file in `starters/` beside this file, or in `personas/` in the instance home, in the format of
 // docs/persona-format.md. A starter is words only: a name to suggest, a tone, a bio, a line to hear and how the
 // voice speaks. It has no field that could change what a role may know, say or do, and once saved its words

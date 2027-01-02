@@ -1,4 +1,4 @@
-// The shared conversation loop of every text joiner (j3-meeting-join-contract, plan section 4.1): a
+// The shared conversation loop of every text joiner: a
 // joiner whose service transcribes and speaks (browser join, hosted bot) hands the runner a media of
 // kind `text`, and this loop runs the conversation over it. One loop, so the turn queue, the silence
 // tick, interruption, the closing line, the runtime id and the operator's output behave the same on
@@ -88,7 +88,7 @@ export type MeetingDuplex = (input: {
   words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none';
   /** What was said since the model was last given words, for it to know. */
   missed(): readonly string[];
-  /** It only listens now (PANT-4301): not a sound of the model is played. */
+  /** It only listens now: not a sound of the model is played. */
   onlyListens?(): boolean;
   /** Told at the moment it begins to only listen; what is returned takes the call back. */
   onListens?(cb: () => void): () => void;
@@ -107,23 +107,23 @@ export interface TextSessionDeps {
   mayInterrupt?(text?: string, speaker?: string): boolean;
   /**
    * Told of all that is heard, at once and also while the opening is said: true when it is a command to the
-   * receptionist, such as to be quiet (PANT-4524). That is a turn whenever it is said.
+   * receptionist, such as to be quiet. That is a turn whenever it is said.
    */
   hearCommand?(text: string, speaker?: string): boolean;
-  /** It only listens now (PANT-4301): the captions are what is written down, and no sound goes to a speech model. */
+  /** It only listens now: the captions are what is written down, and no sound goes to a speech model. */
   onlyListens?(): boolean;
   /** See `MeetingDuplex`. */
   onListens?(cb: () => void): () => void;
   /** The speech model was let go because it only listens. */
   onUnlinked?(): void;
   /**
-   * It only listened, and that is over (PANT-4524): true once, and the speech model is linked again. Without it such
+   * It only listened, and that is over: true once, and the speech model is linked again. Without it such
    * a runtime has nothing that answers.
    */
   speaksAgain?(): boolean;
-  /** A model that answers by itself gets the words the meeting shows, and no sound (PANT-4527). */
+  /** A model that answers by itself gets the words the meeting shows, and no sound. */
   wordsFirst?(): boolean;
-  /** What a model that gets words only has not had yet (PANT-4527). */
+  /** What a model that gets words only has not had yet. */
   missed?(): readonly string[];
   /** Before it is linked again: the model is given what was said meanwhile. */
   onRelink?(): void;
@@ -143,7 +143,7 @@ export interface TextSessionDeps {
   /** A line was spoken to close the conversation, outside a turn. */
   onSaid?(line: string): void;
   /**
-   * A line of the opening or the welcome was said (PANT-4927): for the transcript only. The model is not told it, as
+   * A line of the opening or the welcome was said: for the transcript only. The model is not told it, as
    * it may name the meeting.
    */
   onOpening?(line: string): void;
@@ -200,7 +200,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   let captioned = false;
   let finished: Promise<CallOutcome> | undefined;
   /**
-   * After the opening asked whether anyone else is coming (PANT-4924): `asked` until the first real answer or
+   * After the opening asked whether anyone else is coming: `asked` until the first real answer or
    * `EXPECTING_PAUSE_MS` of quiet, `coming` while it waits for somebody they said is on the way.
    */
   let expecting: 'asked' | 'coming' | undefined;
@@ -248,7 +248,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   }
   stopper.signal.addEventListener('abort', stopExpecting, { once: true });
   /**
-   * Words heard before the welcome says anything, while the first guest is given time to arrive (PANT-4924): they
+   * Words heard before the welcome says anything, while the first guest is given time to arrive: they
    * are the guest's own opening, kept and taken as turns once the welcome is over.
    */
   let early: { text: string; utterance: MeetingUtterance }[] | undefined;
@@ -335,7 +335,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     (deps.mayInterrupt?.(text, speaker) ?? true);
 
   /**
-   * A caption while the model is linked (PANT-4527). Once: the model answers it, or it is a turn here, which is kept
+   * A caption while the model is linked. Once: the model answers it, or it is a turn here, which is kept
    * and gets a fixed answer at most.
    */
   function words(line: MeetingUtterance, audioSent?: boolean): 'answer' | 'stop' | 'none' {
@@ -398,7 +398,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       deps.duplex !== undefined &&
       media.pcm !== undefined &&
       deps.onlyListens?.() !== true;
-    // Listening starts before the welcome, so an answer to it is heard and not only read from the captions (PANT-4924).
+    // Listening starts before the welcome, so an answer to it is heard and not only read from the captions.
     let listening = false;
     if (deps.welcome && held === conversation && media.listen && !duplexed()) {
       media.listen(interruptible, (metric) => deps.onAudio?.(metric));
@@ -501,7 +501,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         } else {
           if (isFillerOnly(heard.text)) continue;
           const right = deps.answerRight?.(heard.text, heard.speaker);
-          // An answer to the welcome is no turn, but it was said after the room was told: it is kept (PANT-4927).
+          // An answer to the welcome is no turn, but it was said after the room was told: it is kept.
           if (expectsOthers(heard.text)) {
             current.lastWords?.(heard.text);
             if (expecting === 'asked') {

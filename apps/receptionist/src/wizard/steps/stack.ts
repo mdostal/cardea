@@ -1,4 +1,4 @@
-// The wizard's fifth choice, "How it is built" (D75, s11-wizard-under-the-hood): the technical stack
+// The wizard's fifth choice, "How it is built": the technical stack
 // under the receptionist. It comes after the four main choices, takes the recommended set when the
 // operator presses Enter or skips it, and asks each piece by hand on "choose each piece".
 //
@@ -85,7 +85,7 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     id: STACK_STEP_ID,
     title: STACK_TITLE,
     help: [
-      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (PANT-2746, f15).
+      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (f15).
       'These are the technical parts, for those who want to know; you do not need to understand them.',
       'Not sure? Keep the recommended set. It works as it is.',
       ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` (${row.note})`}`),
@@ -110,8 +110,8 @@ const CARRIER_COVERS: readonly string[] = STACK_GROUPS.filter((group) => group.i
 
 /**
  * What a piece best left empty reads as. "None (recommended)" looked broken on a phone receptionist
- * (PANT-3162, walkthrough #12), so it says why the piece is empty. Browser voice hears and speaks
- * with its own speech provider, so without a phone those pieces are its (PANT-3321).
+ * (walkthrough #12), so it says why the piece is empty. Browser voice hears and speaks
+ * with its own speech provider, so without a phone those pieces are its.
  */
 function emptyLabel(capability: string, carrierSpeaks: boolean, browserVoice: boolean): string {
   if (!CARRIER_COVERS.includes(capability)) return 'Not needed';
@@ -121,7 +121,7 @@ function emptyLabel(capability: string, carrierSpeaks: boolean, browserVoice: bo
 
 /**
  * The "Listening and speaking" row when browser voice was chosen: its runtime is held beside the active
- * one (`response_rules.local_voice`), so the row names it instead of reading "Not needed" (PANT-3321).
+ * one (`response_rules.local_voice`), so the row names it instead of reading "Not needed".
  */
 function withBrowserVoice(row: StackRow): StackRow {
   if (row.capability !== VOICE_RUNTIME_CAPABILITY || row.adapter === LOCAL_VOICE_ADAPTER || row.state === 'skipped')
@@ -218,8 +218,8 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     const piece = pieceLabel(capability);
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
-  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786); a runtime that
-  // is offered only after a pass is refused until the run is on record (PANT-2922, D82).
+  // A voice runtime and model pair over its safety-run budget cannot be chosen; a runtime that
+  // is offered only after a pass is refused until the run is on record.
   if (capability === VOICE_RUNTIME_CAPABILITY) {
     const unproven = runtimeRunConflict(adapter, context);
     if (unproven !== undefined) return unproven;

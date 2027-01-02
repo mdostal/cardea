@@ -1,4 +1,4 @@
-// The sound of a meeting on the phone, for the recording Cardea makes itself (PANT-4256, PANT-4250): what the line
+// The sound of a meeting on the phone, for the recording Cardea makes itself: what the line
 // brings and what Cardea says, mixed, as the room hears it. The phone company keeps none of it.
 //
 // What is said is sent faster than it is heard, so both sides are queues read by the clock. A line nobody has spoken

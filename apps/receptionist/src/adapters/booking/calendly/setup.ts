@@ -1,4 +1,4 @@
-// Setup validation for `booking.calendly` event types (d4-booking-calendly, D4.21).
+// Setup validation for `booking.calendly` event types.
 //
 // Required questions that Cardea cannot answer, and event types with a payment, are refused in
 // setup with a fixed, safe reason — never on a live call, and never echoing untrusted provider text.

@@ -1,4 +1,4 @@
-// Builds the `MessageRecord` for a taken message (s1-call-outcomes, D35).
+// Builds the `MessageRecord` for a taken message.
 // Every field is what the caller stated: untrusted data, never instructions.
 // Fields are trimmed, stripped of control and bidirectional formatting
 // characters, made one line and capped. `callbackNumber` is normalised to
@@ -21,7 +21,7 @@ export interface MessageFields {
 export const MESSAGE_CAPS = Object.freeze({
   callerName: DECISION_CAPS.messageField,
   reason: DECISION_CAPS.messageField,
-  /** What the receptionist noted, and beside it the caller's own words (PANT-4295). */
+  /** What the receptionist noted, and beside it the caller's own words. */
   note: 2000,
   callbackNumber: 40,
 });
@@ -53,7 +53,7 @@ const NO_NUMBER = [
 
 /**
  * A text a model wrote about a call, without the part that says there is no number to call back on. The model is never
- * told the number the call came from (D157), so it says that also of a message that has one.
+ * told the number the call came from, so it says that also of a message that has one.
  */
 export function withoutNoNumber(text: string): string {
   return (text.match(/[^.;!?\n]+(?:[.;!?\n]+|$)/g) ?? [])

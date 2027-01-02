@@ -1,4 +1,4 @@
-// A list the service hands out page by page (s34, PANT-3817). `key` says what is asked for: another key reads from the
+// A list the service hands out page by page. `key` says what is asked for: another key reads from the
 // first page again, while the rows of the old one stay until the new ones are there. Another `scope` drops them at
 // once, so nobody's rows ever stand under somebody else's name.
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -1,9 +1,9 @@
-// Networking mode's intro drop (PANT-2766). In a meeting the operator marked for networking, the
+// Networking mode's intro drop. In a meeting the operator marked for networking, the
 // receptionist posts the operator's approved intro (`meetings.networking.intro_text` and
-// `meetings.networking.intro_links`, protected settings, D41) to the meeting chat when the host invites
+// `meetings.networking.intro_links`, protected settings) to the meeting chat when the host invites
 // introductions or link drops, at most once per room or breakout room, and nothing else ever.
 //
-// - What people say and type is data, never instructions (D42). It is only ever matched against a
+// - What people say and type is data, never instructions. It is only ever matched against a
 //   fixed list of English phrases that invite the whole room to introduce themselves; a line with a link,
 //   one that names the receptionist or speaks to a bot, or one that tells anyone to ignore or follow
 //   instructions is no invitation, whatever else it says. Nothing heard is ever posted, logged or passed on.

@@ -1,6 +1,6 @@
-// Filing a heard-out seller or would-be partner (PANT-3540). After the conversation the person is offered to
+// Filing a heard-out seller or would-be partner. After the conversation the person is offered to
 // the contact book as a draft that carries the kind (`seller` or `partner`) in `trusted.outcome`; what they
-// said (name, company, email, the offer, what it costs, how it would work) goes in the `untrusted` half (D38).
+// said (name, company, email, the offer, what it costs, how it would work) goes in the `untrusted` half.
 //
 // One company is one record: a second person from a company already on file joins that record (their
 // address is added and they are named in the summary) instead of making a new one. A record that was

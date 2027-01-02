@@ -1,4 +1,4 @@
-// A live handover (s12-push, D92 point 6): a caller on a live conversation asks for the operator, and
+// A live handover: a caller on a live conversation asks for the operator, and
 // the operator has a paired device that takes pushes. Push is never the only route for the caller:
 //
 // 1. the receptionist tells the caller it is fetching the operator (`fetching`), and the device gets an
@@ -7,7 +7,7 @@
 // 3. otherwise, or when that operator lets go of it, the receptionist takes a message, as on a failed
 //    forward (`message`), and the push opens a screen that says a message was taken.
 //
-// `handover.ring` says where a caller is put through (PANT-3653): with `phone` none of this happens and the
+// `handover.ring` says where a caller is put through: with `phone` none of this happens and the
 // phone rings; with `app` it goes as above; with `app_then_phone` the phone rings when no device took the call
 // in time. A channel that cannot ring a phone, or a target without a number, asks the device as `app` does.
 //

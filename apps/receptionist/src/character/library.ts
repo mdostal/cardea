@@ -1,6 +1,6 @@
-// One library of characters per install, under `<home>/characters/<id>/` (s20-character-library, D65, D108).
+// One library of characters per install, under `<home>/characters/<id>/`.
 //
-// A character is look, voice and capped manner text; it holds no knowledge (D10, D58). Assistants wear a
+// A character is look, voice and capped manner text; it holds no knowledge. Assistants wear a
 // character by its id; a receptionist's own character is the one its derived assistant wears, recorded as a
 // pointer file in the receptionist's directory. Ids are generated here, never taken from imported text, and
 // an import identical to a character already in the library (same files, same placements) reuses its id.
@@ -79,7 +79,7 @@ export interface InstalledCharacter {
   images: ValidatedImage[];
   wiki: ValidatedWikiPage[];
   models: ValidatedModel[];
-  /** Its picture face's files (`picture-face/`), when it has a good one (PANT-4773). */
+  /** Its picture face's files (`picture-face/`), when it has a good one. */
   pictureFace?: { files: string[]; bytes: number };
   defaultBackground: string;
   source: CharacterSourceMeta;
@@ -114,7 +114,7 @@ function readSourceJson(dir: string): (Partial<CharacterSourceMeta> & StoredChoi
   }
 }
 
-/** The credit and licence kept in `source.json`, when both are well formed (PANT-3535). */
+/** The credit and licence kept in `source.json`, when both are well formed. */
 function creditOf(parsed: Partial<CharacterSourceMeta>): Pick<CharacterSourceMeta, 'credit' | 'licence'> {
   const out: Pick<CharacterSourceMeta, 'credit' | 'licence'> = {};
   if (typeof parsed.credit === 'string') out.credit = parsed.credit;
@@ -274,7 +274,7 @@ function commit(home: HomePath, staging: string, id: string): void {
 
 /**
  * Validates `sourceFolder`, refuses a character that may not be placed on an assistant (an unconsented
- * likeness or a licence without live-agent use, PANT-2894), and copies `character.yaml`, `manner.json` and every
+ * likeness or a licence without live-agent use), and copies `character.yaml`, `manner.json` and every
  * validated file into the library. `id` replaces that character in place (a refresh); otherwise an identical character
  * already in the library is reused, and a new one gets a generated id (`default` for the bundled one).
  */
@@ -334,7 +334,7 @@ export function importIntoLibrary(
 
 /**
  * An identical character already in the library is reused; a credit taken with this import is written to it
- * when it has none, so the maker's credit is never lost to the reuse (PANT-3535).
+ * when it has none, so the maker's credit is never lost to the reuse.
  */
 function keepCredit(
   home: HomePath,

@@ -1,4 +1,4 @@
-// The operator's private replies in Slack (s18-operator-replies): the verified user in the verified DM, and nobody
+// The operator's private replies in Slack: the verified user in the verified DM, and nobody
 // else, nowhere else.
 //
 // - A message from the user who typed the code back, in the DM the code went to, is read by the internal assistant
@@ -6,7 +6,7 @@
 // - A message that reads as a reply from anybody else, or in a channel, changes nothing; the attempt is recorded and
 //   the message goes on to the conversation like any other.
 // - Each reply from the verified DM is answered there with a short fixed confirmation of what it did, or why it
-//   changed nothing (s18-speak-up); never with the reply's own words.
+//   changed nothing; never with the reply's own words.
 import type { SecretBackend } from '@cardea/conversation';
 import type { SlackOperatorMessage } from '../../adapters/channel/chat-sdk/types.js';
 import { looksLikeReply } from './replies.js';

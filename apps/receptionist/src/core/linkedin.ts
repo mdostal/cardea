@@ -77,7 +77,7 @@ export function linkedinService(
   readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
   live?: LiveSide,
 ) {
-  // `desk` is set when the install desk hands this receptionist an item (S13.17): the reply is filed under
+  // `desk` is set when the install desk hands this receptionist an item: the reply is filed under
   // the item's reference, an existing one is returned as is, and a refusal the operator must look at is a
   // DeskHoldError so the desk holds the item instead of retrying it.
   async function draft(home: HomePath, slug: Slug, input: DirectMessage | SignedMessage, desk?: { ref: string }) {
@@ -216,7 +216,7 @@ export function linkedinService(
       return draft(home, slug, { source: 'linkedin', sender: profile, name, text }, { ref });
     },
     /**
-     * A screener's fixed-text draft for the desk (S13.18): no model, no tools, held for manual sending in the
+     * A screener's fixed-text draft for the desk: no model, no tools, held for manual sending in the
      * screener's own file under the item's reference. Idempotent by `ref`; a quarantined thread gets none.
      */
     async fixed(home: HomePath, slug: Slug, { profile }: Paste, ref: string, text: string) {

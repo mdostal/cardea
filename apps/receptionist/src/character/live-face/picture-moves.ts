@@ -1,4 +1,4 @@
-// How the shared face driver moves a picture face (PANT-4773). The driver turns a head in space and shapes a
+// How the shared face driver moves a picture face. The driver turns a head in space and shapes a
 // modelled mouth; a portrait can only be bent a little, so each movement is brought down to this person's own
 // measure, softly. A drawn head that jumps looks wrong long before a modelled one does: the head has a highest
 // speed and gathers it gently, the lids take their time at the camera's own frame rate, and the lips never move

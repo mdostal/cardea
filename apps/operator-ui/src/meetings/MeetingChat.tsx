@@ -1,4 +1,4 @@
-// The chat of one meeting (PANT-2758), under its details: who wrote what, and when. Every author and
+// The chat of one meeting, under its details: who wrote what, and when. Every author and
 // every message is what somebody in the meeting typed, so each is shown as marked text, never as
 // markup, a link or an instruction.
 import { useCallback, useEffect, useState } from 'react';

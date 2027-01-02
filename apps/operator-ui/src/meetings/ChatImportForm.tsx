@@ -1,4 +1,4 @@
-// "Import a meeting chat" (PANT-2758): a chat copied from Google Meet, Zoom or Microsoft Teams, or the
+// "Import a meeting chat": a chat copied from Google Meet, Zoom or Microsoft Teams, or the
 // file one of them saved, stored as data against a meeting on this screen or a new one. "Read it" shows
 // what would be stored and changes nothing; "Import" asks first. The chat is read by the server only:
 // nothing on this page follows what a message says, and the preview is marked text.
@@ -121,7 +121,7 @@ export function ChatImportForm({
 
   return (
     <form className="card meeting-chat-import" aria-labelledby={`${id}-title`} autoComplete="off" onSubmit={submit}>
-      {/* Seldom needed, so it opens when asked for (PANT-3612). */}
+      {/* Seldom needed, so it opens when asked for. */}
       <details>
         <summary>
           <h2 id={`${id}-title`}>Import a meeting chat</h2>

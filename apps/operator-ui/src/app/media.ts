@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-/** The width from which a screen lays out wide (the live panel beside the talk, PANT-2739). */
+/** The width from which a screen lays out wide (the live panel beside the talk). */
 export const WIDE = '(min-width: 900px)';
 
-/** The width from which the shell shows the menu beside the screen: a rail of icons until FULL_MENU (PANT-3645). */
+/** The width from which the shell shows the menu beside the screen: a rail of icons until FULL_MENU. */
 export const PANES = '(min-width: 700px)';
 
 /** The width from which the menu beside the screen is the full side menu, with its names beside the icons. */

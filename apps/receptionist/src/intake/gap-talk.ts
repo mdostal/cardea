@@ -1,4 +1,4 @@
-// The short interview about what the Knowledge screen could not find (PANT-3520). Its name says which questions it
+// The short interview about what the Knowledge screen could not find. Its name says which questions it
 // asks: `gaps-<letters>-<number>`, the letters of knowledge/gaps.ts. The questions are fixed and asked one at a time,
 // and an answer is kept in the person's own words without a model reading more into it: each is checked in the list
 // afterwards. No text of a website enters the talk.

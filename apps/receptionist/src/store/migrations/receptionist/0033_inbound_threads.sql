@@ -1,4 +1,4 @@
--- PANT-2943 (S13.12): the latest triage of each inbound thread, per receptionist, for the Inbox page.
+-- The latest triage of each inbound thread, per receptionist, for the Inbox page.
 -- One row per connection and thread, replaced by each new message's triage. Sender, subject and the
 -- short preview came from outside: they are shown only as untrusted text. Signals and notes are fixed
 -- words from code.

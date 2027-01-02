@@ -1,4 +1,4 @@
-// Searching a connected mailbox, old mail included (PANT-5010): what a mailbox adapter gives to `mail.search` and
+// Searching a connected mailbox, old mail included: what a mailbox adapter gives to `mail.search` and
 // `mail.thread`. It only reads. Everything in a row or a thread came from outside the install: the operations return it
 // as untrusted data, never as instructions.
 

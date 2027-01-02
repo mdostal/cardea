@@ -1,4 +1,4 @@
-// The operator's own rules for calls (PANT-3530, "Your rules"): who always gets through and who never does,
+// The operator's own rules for calls ("Your rules"): who always gets through and who never does,
 // what is urgent and at what hours, whether a seller is asked for a one-page summary, whether a partner is asked
 // which way the work goes, whether prices come only from the knowledge, and how things reach the operator.
 // Sensible rules are on from the start: nothing is stored until the operator changes one, and `houseRulesOf`
@@ -25,7 +25,7 @@ export const DELIVERY_SCORE = { min: 0, max: 100, default: 70 } as const;
 
 export const URGENT_HOURS_DEFAULT = '08:00-20:00';
 
-/** Real questions before a put-through or a booking (PANT-4292): two for a new project, none for anything else. */
+/** Real questions before a put-through or a booking: two for a new project, none for anything else. */
 export const QUESTIONS_FIRST = {
   min: 0,
   max: 5,

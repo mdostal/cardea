@@ -1,5 +1,5 @@
-// Whether the receptionist answers people outside (PANT-3424), first on Settings, in plain words. Switching it on
-// or off is an approval-required change (D41): it is asked for here and approved here by the signed-in person (D110).
+// Whether the receptionist answers people outside, first on Settings, in plain words. Switching it on
+// or off is an approval-required change: it is asked for here and approved here by the signed-in person.
 import { useCallback, useEffect, useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';
@@ -21,7 +21,7 @@ export function Answering({
 }: {
   settings: readonly { setting: string; value: unknown }[];
   set(key: string, value: string, confirm: Confirm): Promise<CallResult<unknown>>;
-  /** Given when it has facts to answer from: one approval then turns on whatever answering needs (PANT-3553). */
+  /** Given when it has facts to answer from: one approval then turns on whatever answering needs. */
   share?: ((confirm: Confirm) => Promise<CallResult<unknown>>) | undefined;
   changed(): void;
   /** Whose answering it is, where a page shows more than one. */

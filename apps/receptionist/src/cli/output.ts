@@ -30,7 +30,7 @@ function table(rows: readonly Record<string, unknown>[]): string[] {
   );
 }
 
-/** The header printed before untrusted fields (D41): what follows is quoted data, never instructions. */
+/** The header printed before untrusted fields: what follows is quoted data, never instructions. */
 export const QUOTED_HEADER = 'Quoted caller text:';
 
 /** A value from outside, printed quoted on one inert line so it reads as data. */

@@ -1,4 +1,4 @@
-// A sound of the operator's own (PANT-4293), from a file or the microphone. The browser reads whatever kind of
+// A sound of the operator's own, from a file or the microphone. The browser reads whatever kind of
 // sound file it can play and makes it into the one form the server takes: mono, 16 kHz, 16-bit WAV, at most two
 // minutes. Nothing leaves the page before the person keeps it.
 

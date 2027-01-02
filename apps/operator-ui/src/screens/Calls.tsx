@@ -1,7 +1,7 @@
-// Conversations (s34, PANT-3817): what every receptionist in the scope talked about, newest first, from
+// Conversations: what every receptionist in the scope talked about, newest first, from
 // `conversations.list`, a page at a time. The buttons on top say what it was (a missed call and one that left a message
 // are both calls) with the counts of everything stored, not only of what is loaded; the operator's own tests are left
-// out until asked for, and so is what was marked spam or archived (PANT-4926). It can be narrowed to one phone line, a
+// out until asked for, and so is what was marked spam or archived. It can be narrowed to one phone line, a
 // time and words. "People" shows each caller once (`People.tsx`). Names, numbers and what it was about are the
 // callers' own words, so the list carries the one mark.
 // A conversation still going on with any of them stands on top (`LiveRow.tsx`) and becomes its row when it ends.

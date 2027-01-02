@@ -1,4 +1,4 @@
-// The checked list of the Knowledge screen (PANT-3520), in the receptionist's own file (migration 0069): readings of
+// The checked list of the Knowledge screen, in the receptionist's own file (migration 0069): readings of
 // a site and their pages, and the facts found, written or changed by a person. Nothing a conversation reads is here.
 // A later reading only adds what is new or changed: what a person kept, dropped, edited or wrote is never overwritten.
 import { createHash } from 'node:crypto';

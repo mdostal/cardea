@@ -1,4 +1,4 @@
--- Built-in memory knowledge graph and public projection tables (M5-G, D10, D18, D29).
+-- Built-in memory knowledge graph and public projection tables.
 -- FTS5 indexes are code-maintained (no triggers) so projection and secure deletion stay in one place.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 

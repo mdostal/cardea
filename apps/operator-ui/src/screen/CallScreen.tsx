@@ -1,27 +1,27 @@
-// The call screen (s24-screen-shell): one window to keep open during a meeting, on a second monitor or a phone.
-// It is a view on the live panel's event stream (D46 to D48), not a second pipeline: `screen.show` answers once
+// The call screen: one window to keep open during a meeting, on a second monitor or a phone.
+// It is a view on the live panel's event stream, not a second pipeline: `screen.show` answers once
 // with the meeting's times, its purpose and what the running service last saw, and the stream's `meeting.people`,
 // `meeting.state` and `companion.note` events keep it current.
 //
 // - The band: "Only for you: keep this off a shared screen", the time left (a `timer`, never a live region), how many are on and the
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
-// - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
+// - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes,
 //   Research holds the brief and the lookups, Overview lists who is on, Cardea shows the inside step's private notes.
 // - 1280 px and wider: three columns. From 768 px: Notes and Cardea side by side, Overview and Research in tabs
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
-// - The gate (s24-listening-gate): the screen's steps run only while Cardea is announced and listening. Otherwise
+// - The gate: the screen's steps run only while Cardea is announced and listening. Otherwise
 //   Notes and Cardea say why: not in this call, no longer in it, or who stopped it, in s18's words.
-// - The points step (s24-points): Notes lists Cardea's quick points, pinned first, each with Hide and Pin
+// - The points step: Notes lists Cardea's quick points, pinned first, each with Hide and Pin
 //   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
 //   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
 //   far"; at the limit Notes says the model steps stopped and own notes still work.
-// - The research (s24-research): Research shows the booking's brief, its claims with sources, the names and sites
+// - The research: Research shows the booking's brief, its claims with sources, the names and sites
 //   heard, each with Look up (`screen.lookup`), and what each lookup found, the homepage's description quoted with
 //   its host and time.
-// - Asking Cardea (s24-ask-cardea): the Cardea panel has a question box above its notes; "Thinking…" shows at once
-//   and the answer names the lines and entries it came from. Each note shows its delivery state (s18). The panel
+// - Asking Cardea: the Cardea panel has a question box above its notes; "Thinking…" shows at once
+//   and the answer names the lines and entries it came from. Each note shows its delivery state. The panel
 //   has no "say this" button; s18's replies stay on the live panel's meeting bar, as they target the meeting, not
 //   one note.
 //
@@ -458,7 +458,7 @@ function LookupRow({ lookup }: { lookup: ScreenLookupShown }) {
 }
 
 /**
- * The booking's brief, its claims with sources (s24-research), the names and sites heard with Look up
+ * The booking's brief, its claims with sources, the names and sites heard with Look up
  * (`screen.lookup`), and what each lookup found: the homepage's own description, quoted with its host and time.
  */
 function Research({

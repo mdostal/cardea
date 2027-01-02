@@ -1,4 +1,4 @@
-// The SIP trunk phone channel (PANT-3025, D29, D33): calls arrive over the operator's SIP trunk and run on the
+// The SIP trunk phone channel: calls arrive over the operator's SIP trunk and run on the
 // LiveKit voice runtime's own SIP support (livekit-sip), not on a SIP stack of ours. The operator gives the
 // trunk host, the numbers on it and, at the terminal, the trunk's credentials. Carrier presets name where
 // those are; buying a number stays with the company's portal for now (`numbers.sip-trunk`).

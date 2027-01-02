@@ -1,4 +1,4 @@
-// Hearing a room sound as a caller would (PANT-4293). The server makes the whole of it, through the mixer and the
+// Hearing a room sound as a caller would. The server makes the whole of it, through the mixer and the
 // phone codec of a call; the page only plays it. It plays on a press, stops on a second one and on leaving the page.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';

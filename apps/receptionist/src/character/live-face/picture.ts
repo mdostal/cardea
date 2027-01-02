@@ -1,4 +1,4 @@
-// Draws a picture face with WebGL 2 inside the Meet page (PANT-4773): the layers of one portrait, bent by a
+// Draws a picture face with WebGL 2 inside the Meet page: the layers of one portrait, bent by a
 // mesh, with the mouth, lids and brows blended from pictures of the same portrait. The figure is drawn without
 // a background; the camera draws that under it.
 //

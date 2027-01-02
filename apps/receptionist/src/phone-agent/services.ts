@@ -1,5 +1,5 @@
-// The functions behind the `phone_agent.*` operations (s28-phone-agent, proposed D139): what runs once a person
-// approved a publish or a remove (D41), and what `show` reads. They open the home, find the adapter the receptionist
+// The functions behind the `phone_agent.*` operations: what runs once a person
+// approved a publish or a remove, and what `show` reads. They open the home, find the adapter the receptionist
 // chose for `phone_agent`, and hand it to publish.ts. No provider is named here.
 
 import { isPhoneAgentInstance, PHONE_AGENT_CAPABILITY, type PhoneAgentInstance } from '../contracts/phone-agent.js';
@@ -43,7 +43,7 @@ export interface PhoneAgentShown {
   readonly monitor: string;
 }
 
-/** The voices and numbers in the chosen provider account, for the page that sets the agent up (PANT-3646). */
+/** The voices and numbers in the chosen provider account, for the page that sets the agent up. */
 export interface PhoneAgentChoices {
   readonly adapter: string | null;
   readonly voiceId: string | null;
@@ -103,7 +103,7 @@ async function targetFor(
   now: () => Date,
 ): Promise<PhoneAgentTarget> {
   const config = await settingsConfigSource({ readSettings: async () => (await readSettings(store)).document }).load();
-  // Public entries only, with the shared levels the receptionist is granted (D58): never memory or contacts.
+  // Public entries only, with the shared levels the receptionist is granted: never memory or contacts.
   const entries = await publicKnowledgeFor(store).list();
   return {
     adapterId: chosen.adapterId,

@@ -1,4 +1,4 @@
-// Audio recording on the phone path (s1-recording-minimum, D26): Twilio's call recording service,
+// Audio recording on the phone path: Twilio's call recording service,
 // driven through the `twilio` SDK. Cardea holds no audio: the carrier records the call and keeps the
 // recording under the operator's own account; Cardea keeps the recording's id with the call record.
 //

@@ -1,11 +1,11 @@
-// The value rating (s21-value-rating, PANT-3402): a number from 0 to 100 on every new booking and mail
+// The value rating: a number from 0 to 100 on every new booking and mail
 // thread, worked out in code from facts, with the reasons and the source of each one. Every fact name,
 // note and weight here is fixed text from code; text that came from outside (a claim, a source page) is
 // kept apart as untrusted data and never moves the number.
 
 /**
- * Where a fact came from. Fewer than two of these on one rating marks it `thin`. `crm` is a CRM's suggestion
- * (s21-crm-gigradar); a CRM that did not answer adds a reason line but no source.
+ * Where a fact came from. Fewer than two of these on one rating marks it `thin`. `crm` is a CRM's suggestion;
+ * a CRM that did not answer adds a reason line but no source.
  */
 export const VALUE_SOURCES = ['brief', 'request', 'history', 'crm'] as const;
 export type ValueSource = (typeof VALUE_SOURCES)[number];
@@ -102,8 +102,8 @@ export const FACT_NOTES: Record<ValueFact, string> = {
 };
 
 /**
- * The shipped weights: points added to the base of 50 for each fact. The operator's own weights come
- * with s21-value-policy; until then these are the only ones. No model ever gives a weight.
+ * The shipped weights: points added to the base of 50 for each fact. The operator's own weights, when
+ * set, are in the value policy. No model ever gives a weight.
  */
 export const DEFAULT_WEIGHTS: Record<ValueFact, number> = {
   brief_company_found: 10,
@@ -131,9 +131,9 @@ export const DEFAULT_WEIGHTS: Record<ValueFact, number> = {
 };
 
 /**
- * The most a CRM's rating moves the number, either way (s21-crm-gigradar, PROPOSED D119). Its points are its
+ * The most a CRM's rating moves the number, either way. Its points are its
  * rating minus the base of 50, held to this cap. The operator sets it as the policy's `crm_suggestion`
- * points (D117); never above 50.
+ * points; never above 50.
  */
 export const CRM_CAP_MAX = 50;
 
@@ -163,7 +163,7 @@ export const VALUE_BASE = 50;
 
 /**
  * The bands the number falls in: who would take it. A low number alone never declines. Where each band
- * starts is the operator's value policy (D117): 70 and up goes to the operator, everything else to the
+ * starts is the operator's value policy: 70 and up goes to the operator, everything else to the
  * assistant, and `together` only when the operator switches it on (see `value/policy.ts`).
  */
 export const VALUE_BANDS = ['operator', 'together', 'assistant'] as const;
@@ -216,7 +216,7 @@ export interface CrmDetail {
   refs: string[];
 }
 
-/** A guest's own claim (budget, size): shown as a claim, worth 0 points (plan decision 1). */
+/** A guest's own claim (budget, size): shown as a claim, worth 0 points. */
 export interface ValueClaim {
   source: ValueSource;
   /** The words as the guest wrote them: untrusted. */

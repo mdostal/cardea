@@ -1,5 +1,5 @@
 // The connection to the meeting bot: MCP over HTTP on this machine, through the MCP client SDK. Only
-// this file under `meet-browser/` imports the SDK (J3.99).
+// this file under `meet-browser/` imports the SDK.
 //
 // Trust rules.
 // - Every request, whatever made it, goes through `loopbackFetch`: an address that is not loopback is

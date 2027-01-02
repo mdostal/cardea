@@ -75,12 +75,12 @@ const fieldOutput = z.strictObject({
   suggestedFrom: z.string().optional(),
   silent: z.boolean().optional(),
   labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
-  /** Shown as a checkbox rather than two options (PANT-3161: the integrations checklist). */
+  /** Shown as a checkbox rather than two options (the integrations checklist). */
   display: z.literal('checkbox').optional(),
   /**
-   * How each choice reads, in the order of `choices` (PANT-2740): a plain label, what it is for, and
+   * How each choice reads, in the order of `choices`: a plain label, what it is for, and
    * its cost and speed. `value` is the raw id, shown only under the technical names. Planned options
-   * (PANT-3021) follow the built ones and are not in `choices`.
+   * follow the built ones and are not in `choices`.
    */
   options: z
     .array(
@@ -90,13 +90,13 @@ const fieldOutput = z.strictObject({
         about: z.string().optional(),
         note: z.string().optional(),
         /** Set on an option that is planned and not built yet: after the built ones, never a choice. */
-        planned: z.strictObject({ ticket: z.string() }).optional(),
+        planned: z.literal(true).optional(),
       }),
     )
     .optional(),
 });
 
-/** One piece of the stack on the "How it is built" step (D75). */
+/** One piece of the stack on the "How it is built" step. */
 const stackRowOutput = z.strictObject({
   group: z.string(),
   capability: z.string(),
@@ -111,7 +111,7 @@ const stackRowOutput = z.strictObject({
   recommendedLabel: z.string(),
 });
 
-/** Where a step stands in its section (PANT-3161): "Phone · step 3 of 9". */
+/** Where a step stands in its section: "Phone · step 3 of 9". */
 const sectionOutput = z.strictObject({ title: z.string(), step: z.number().int(), of: z.number().int() });
 
 const stepOutput = z.strictObject({
@@ -124,7 +124,7 @@ const stepOutput = z.strictObject({
   fields: z.array(fieldOutput),
   stack: z.array(stackRowOutput).optional(),
   /**
-   * Set on a step that reads best as one table (PANT-3395): per row, the `multi` field with who may do it and
+   * Set on a step that reads best as one table: per row, the `multi` field with who may do it and
    * the `choice` field with the usual one. Both are ordinary fields of the step too.
    */
   grid: z
@@ -154,7 +154,7 @@ const nextOutput = z.strictObject({
    * link: the browser may send it with the setup, and it is kept secret until approved at the terminal.
    * `optional` marks a model's key that the model may not need, as a local one does not. `at_approval` marks
    * a key a Settings change of a carrier, calendar, joiner or channel still needs: the signed-in person types
-   * it in the page while approving the change (PANT-3412), so the plan goes on without it.
+   * it in the page while approving the change, so the plan goes on without it.
    */
   protected_values: z.array(
     z.strictObject({
@@ -169,7 +169,7 @@ const nextOutput = z.strictObject({
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
-  /** The same review, one card per section with only its decisions (PANT-3165); empty until then too. */
+  /** The same review, one card per section with only its decisions; empty until then too. */
   review_sections: z.array(z.strictObject({ title: z.string(), lines: z.array(z.string()) })),
 });
 
@@ -185,7 +185,7 @@ function wizardServices(ctx: OperationContext): WizardServices {
  * The guide of the adapter a step belongs to, when its key step is not the step shown and that step's
  * keys wait for the terminal: the browser never shows a key step, so the guide would otherwise be lost.
  * Only a step that itself asks for a key carries it: a page that asks for none (the local voice server's,
- * say) never shows how to get one (PANT-3460).
+ * say) never shows how to get one.
  */
 export function deferredGuide(
   registry: Registry,
@@ -207,7 +207,7 @@ export function deferredGuide(
 
 /**
  * True when the key of `adapterId` may be typed by the person approving a Settings change in the page: not the
- * model's (its own form), a rented host's or remote backup's (money and their terminal rules, D110), nor
+ * model's (its own form), a rented host's or remote backup's (money and their terminal rules), nor
  * Flayr's (linked, never typed).
  */
 const KEYS_AT_APPROVAL = (capability: string, adapterId: string): boolean =>
@@ -236,7 +236,7 @@ function capabilitySteps(registry: Registry, capability: string, steps: readonly
 function attribute(step: PlanStep, problem: string): { field: string | null; message: string } {
   const named = step.fields.find((field) => problem.startsWith(`${field.name} `));
   if (named !== undefined) return { field: named.name, message: problem };
-  // A refusal led by the label (PANT-3163) is shown beside its field without the answers key.
+  // A refusal led by the label is shown beside its field without the answers key.
   const worded = step.fields.find((field) => problem.startsWith(`${fieldWords(field.label)} `));
   if (worded !== undefined) return { field: worded.name, message: problem.replace(` (${worded.name})`, '') };
   const own = `${step.id}: `;
@@ -328,7 +328,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     for (const key of Object.keys(input.answers)) {
       const secret = secretFieldOf(secrets, key);
       if (secret !== undefined) {
-        // The page names where it is typed instead; the terminal's form keeps its command (PANT-3649).
+        // The page names where it is typed instead; the terminal's form keeps its command.
         throw new OperationError(
           readOnPage(ctx)
             ? `${key} is a protected value; it is never sent with these answers. Type it in the page when you approve the change, on the Approvals page.`
@@ -368,12 +368,12 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const registered = row !== undefined;
     // The suggested short name avoids the receptionists that exist; a limited caller's suggestion
     // only avoids those it may reach, so it learns nothing of the others.
-    // memory.mnemosyne is offered only where a Mnemosyne server with install spaces answers (PANT-2794).
+    // memory.mnemosyne is offered only where a Mnemosyne server with install spaces answers.
     const options = {
       settings: input.capability !== undefined,
       takenSlugs: await reachableSlugs(ctx, answers),
       mnemosyneSpaces: (await wizard.mnemosyneSpaces?.()) === true,
-      // The assistants and pairings already stored (PANT-3336). A limited caller is offered none: they name
+      // The assistants and pairings already stored. A limited caller is offered none: they name
       // other receptionists. Apply reads them itself, so its pairing choices only grow.
       ...(ctx.receptionists === undefined ? await storedRoles(ctx) : {}),
     };
@@ -405,7 +405,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
           row !== undefined
             ? await secretPresent(ctx.home, { slug: row.slug, adapterId: secret.adapterId, name: secret.name })
             : false;
-        // A Settings change asks a missing key of the person approving it, in the page (PANT-3412).
+        // A Settings change asks a missing key of the person approving it, in the page.
         const atApproval =
           registered &&
           !present &&
@@ -449,7 +449,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         required: true,
       });
     }
-    // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead (PANT-3360).
+    // A key step deferred to the terminal takes its guide with it; the adapter's next step shows the guide instead.
     if (shown !== null) {
       const guided = deferredGuide(registry, shown, held);
       if (guided !== undefined) shown.help = [...guided, shown.help].filter(Boolean).join('\n');
@@ -468,15 +468,15 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       ...pendingAfterApply(held),
       ...Object.fromEntries(atApproval.map((field) => [field, SECRET_AT_APPROVAL])),
     };
-    // The terminal's words for `review`, the browser's for its cards (PANT-3411).
+    // The terminal's words for `review`, the browser's for its cards.
     const sections = next === null ? reviewSections(steps, reviewed, adapterTitles(registry)) : [];
     const cards = next === null ? reviewSections(steps, reviewed, adapterTitles(registry), 'browser') : [];
-    // What the terminal says under its review: what else is made, what waits for a person (PANT-3395).
+    // What the terminal says under its review: what else is made, what waits for a person.
     if (next === null && input.capability === undefined && plan.notes !== undefined) {
       sections.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
       cards.push({ title: NOTES_SECTION_TITLE, lines: [...plan.notes] });
     }
-    // A new receptionist's browser review opens with what pressing Create does (PANT-3458, f77).
+    // A new receptionist's browser review opens with what pressing Create does.
     if (next === null && input.capability === undefined && input.slug === undefined) {
       cards.unshift({ title: CREATE_SECTION_TITLE, lines: createSectionLines(answers) });
     }
@@ -538,7 +538,7 @@ const stackOutput = z.strictObject({
 });
 
 /**
- * `wizard.stack`: the "How it is built" choice as data (D75): the pieces in their four groups, the
+ * `wizard.stack`: the "How it is built" choice as data: the pieces in their four groups, the
  * recommended adapter of each with why, what each adapter costs and how fast it is, and, for a
  * receptionist, what it uses now and the command that changes one piece.
  */

@@ -1,4 +1,4 @@
-// Character voice resolution, style-prompt delimiting and meeting-bot env file management (s9-character-voice, D67).
+// Character voice resolution, style-prompt delimiting and meeting-bot env file management.
 // When a character defines a voice, it overrides the TTS model, voice and speaking style instructions
 // (capped and delimited like the persona). With no character voice, nothing changes from today.
 import { createHash } from 'node:crypto';
@@ -22,7 +22,7 @@ import { type InstalledCharacter, readInstalledCharacter } from './store.js';
 export const VOICE_STYLE_BEGIN = '--- BEGIN VOICE STYLE ---';
 export const VOICE_STYLE_END = '--- END VOICE STYLE ---';
 
-/** Holds a key value, so no backup and no pack may carry it (PANT-4235). */
+/** Holds a key value, so no backup and no pack may carry it. */
 export const ENV_FILE_NAME = 'meeting-bot.env';
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
@@ -49,7 +49,7 @@ export function hasCharacterVoice(voice: CharacterVoice | undefined): voice is C
   );
 }
 
-/** The voices an operator brings with a key or a server of their own (PANT-3533), by adapter id. */
+/** The voices an operator brings with a key or a server of their own, by adapter id. */
 const BRING_YOUR_OWN_VOICE: readonly string[] = [
   TTS_ELEVENLABS_ID,
   TTS_DEEPGRAM_ID,
@@ -66,7 +66,7 @@ export function ttsAdapterIdForProvider(provider: string | undefined): string | 
   if (normalized === 'xai') return TTS_XAI_ID;
   const own = BRING_YOUR_OWN_VOICE.find((id) => normalized === id.slice('tts.'.length));
   if (own !== undefined) return own;
-  // Any other speech adapter is named by its own id (PANT-3532); the registry says whether this build has it.
+  // Any other speech adapter is named by its own id; the registry says whether this build has it.
   if (/^tts\.[a-z0-9][a-z0-9-]{0,40}$/.test(normalized)) return normalized;
   return undefined;
 }
@@ -96,7 +96,7 @@ export function applyCharacterVoiceToTtsChoice(
   if (instructions !== undefined) baseSettings.instructions = instructions;
 
   // The character is not part of the stored revision: its voice is, so a changed character gets a new
-  // adapter instead of the one made with the voice before it (PANT-2785).
+  // adapter instead of the one made with the voice before it.
   const digest = createHash('sha256')
     .update(JSON.stringify([targetAdapterId, baseSettings]))
     .digest('hex')
@@ -111,8 +111,8 @@ export function applyCharacterVoiceToTtsChoice(
 /**
  * Wraps a `choose` function so `tts` resolution applies the receptionist's installed character voice
  * when one is present, and leaves all other capabilities and characters without a voice untouched.
- * A role paired with an assistant speaks with the assistant's voice instead, on every role it holds
- * (PANT-3338); its own character's voice is not used then.
+ * A role paired with an assistant speaks with the assistant's voice instead, on every role it holds;
+ * its own character's voice is not used then.
  */
 export function withCharacterVoice<
   TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
@@ -128,7 +128,7 @@ export function withCharacterVoice<
   }) as TChoose;
 }
 
-/** The scope of one assistant's voice on one role (PANT-3386): a resolver key, never a receptionist slug. */
+/** The scope of one assistant's voice on one role: a resolver key, never a receptionist slug. */
 export function assistantVoiceScope(role: string, assistant: string): string {
   return JSON.stringify([role, assistant]);
 }
@@ -144,7 +144,7 @@ export function roleOfVoiceScope(scopeId: string): string {
 }
 
 /**
- * The `tts` choice of a role spoken in one assistant's voice (PANT-3386): a mixed role whose call picked an
+ * The `tts` choice of a role spoken in one assistant's voice: a mixed role whose call picked an
  * assistant other than its default speaks that call with the picked one's voice. Scope ids are
  * `assistantVoiceScope`; an assistant the role does not allow, or one without a voice, keeps the role's choice.
  */

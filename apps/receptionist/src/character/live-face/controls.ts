@@ -1,10 +1,10 @@
-// Binds the live face's few controls (smile, blink, jaw and so on) to a model's own morph targets
-// (PANT-3170). A VRM says which morphs make each expression; any other model is matched by its morph
+// Binds the live face's few controls (smile, blink, jaw and so on) to a model's own morph targets.
+// A VRM says which morphs make each expression; any other model is matched by its morph
 // names, which covers the OpenXR face set (the GNM test head) and the ARKit blendshape names most
-// character makers export. The five mouth shapes and the gaze (PANT-3422) bind to a VRM's own aa, ih, ou,
+// character makers export. The five mouth shapes and the gaze bind to a VRM's own aa, ih, ou,
 // ee, oh and look presets, to VRoid and VRChat viseme morphs, or are put together from ARKit and OpenXR
 // mouth and eye morphs. A model with none of the jaw or mouth morphs opens its jaw bone instead, and one
-// with no blink morph shuts its eyelid bones (PANT-3455); one with neither bone does without.
+// with no blink morph shuts its eyelid bones; one with neither bone does without.
 
 /** What the face driver moves. Each control runs 0..1. */
 export const FACE_CONTROLS = [

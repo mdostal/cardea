@@ -1,11 +1,11 @@
-// `numbers.existing.list|add|verify|retire` (s11-one-phone, D27): the operator's old lines brought to
+// `numbers.existing.list|add|verify|retire`: the operator's old lines brought to
 // the receptionist's one number, on every surface. A line counts as forwarded only after a test call
 // to it came back to the receptionist, and is retired only after that (or after its port completed).
 //
 // Nothing here changes a carrier setting or places a call: forwarding is switched on by the operator
-// at the old carrier, the test call is the operator's own from a phone they name (J3.50: Cardea's only
+// at the old carrier, the test call is the operator's own from a phone they name (Cardea's only
 // outbound call is the meeting dial-in), and a port-in order is placed in the carrier's own console, so
-// no step needs the terminal approval of D41. Labels are operator text and go out as `untrusted` data.
+// no step needs the terminal approval. Labels are operator text and go out as `untrusted` data.
 import { z } from 'zod';
 import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
 import { untrusted } from '../../control/untrusted.js';

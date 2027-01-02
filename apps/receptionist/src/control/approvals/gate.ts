@@ -1,4 +1,4 @@
-// Shared approval gate for the operator API and MCP tool call paths (F6b, D41).
+// Shared approval gate for the operator API and MCP tool call paths.
 // Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
 // directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
 import type { Secret } from '@cardea/conversation';
@@ -51,7 +51,7 @@ export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
 }
 
 /**
- * What the thing `op` would change holds now, for an operation that can say (PANT-3542). Never fails a request:
+ * What the thing `op` would change holds now, for an operation that can say. Never fails a request:
  * what cannot be read is simply not compared.
  */
 export async function readApprovalTarget(
@@ -69,7 +69,7 @@ export async function readApprovalTarget(
   }
 }
 
-/** A value a request would change that was changed since it was asked (PANT-3542): both values, as text. */
+/** A value a request would change that was changed since it was asked: both values, as text. */
 export interface TargetChange {
   name: string;
   /** What it held when the request was made; null when it was not set. */
@@ -80,7 +80,7 @@ export interface TargetChange {
 
 /**
  * The value `approval` would change, when it was changed since the request was made. A person sees both values
- * before approving, and nothing is applied without that (PANT-3542). Undefined when it was not changed, or when
+ * before approving, and nothing is applied without that. Undefined when it was not changed, or when
  * the operation cannot say.
  */
 export async function targetChangedSince(

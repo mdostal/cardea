@@ -1,5 +1,5 @@
 // Whether a wizard step waits for a protected value, typed at a terminal (SecretHandOff) or, for a change that waits
-// for approval, by the person approving it (PANT-3412).
+// for approval, by the person approving it.
 import type { WizardNext, WizardStepView } from '../api/operations';
 
 /** True when a step asks for a required protected value that is not held yet: only a person at a terminal moves it on. */

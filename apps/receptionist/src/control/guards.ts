@@ -7,7 +7,7 @@
 // address the listener is bound to, the local address the request arrived on (for a listener bound
 // to every address, so a phone on the network can reach it by IP), and the names listed in
 // `CARDEA_UI_HOSTS` (a comma-separated list, for an https address or private tunnel in front of the
-// operator listener), and the host of the stored operator address (D92), which `CARDEA_UI_HOSTS` adds to.
+// operator listener), and the host of the stored operator address, which `CARDEA_UI_HOSTS` adds to.
 import { isIP } from 'node:net';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { callerOf, onAuthFailed } from '../http/auth.js';
@@ -25,7 +25,7 @@ export const DEFAULT_API_RATE_LIMIT = 120;
 export const DEFAULT_FAILED_AUTH_LIMIT = 20;
 /**
  * A signed-in browser gets this many times the limit of a token: one screen reads about ten operations, so a
- * person going through the app quickly would otherwise be told to wait (PANT-3424).
+ * person going through the app quickly would otherwise be told to wait.
  */
 export const BROWSER_RATE_FACTOR = 8;
 
@@ -34,7 +34,7 @@ export interface OriginPolicy {
   bindHost: string;
   /** Extra host names the operator allowed (`CARDEA_ALLOWED_HOSTS` / `CARDEA_UI_HOSTS`). */
   allowedHosts?: readonly string[];
-  /** Host names allowed for this request beyond those: the stored operator address and a check in progress (D92). */
+  /** Host names allowed for this request beyond those: the stored operator address and a check in progress. */
   extraHosts?: (request: FastifyRequest) => readonly string[];
 }
 
@@ -119,7 +119,7 @@ function isReturnFromAnotherSite(request: FastifyRequest): boolean {
   );
 }
 
-/** Route config of the one page Google Meet may show in its frame (D197); the page's own rules name who may. */
+/** Route config of the one page Google Meet may show in its frame; the page's own rules name who may. */
 export const FRAMED_ROUTE = Object.freeze({ framedByGoogleMeet: true });
 
 /** True for the load of that page in a frame: a GET page load, never a fetch or a form post. */
@@ -134,7 +134,7 @@ function isFramedPage(request: FastifyRequest): boolean {
 }
 
 /**
- * Pure scope filter (B6b.6): returns the operations in `registry` that are exposed on `surface`
+ * Pure scope filter: returns the operations in `registry` that are exposed on `surface`
  * (not excluded) and whose declared scopes are all held in `scopes`.
  */
 export function operationsForScopes(
@@ -155,7 +155,7 @@ interface Bucket {
   lastRefill: number;
 }
 
-/** Small in-process token bucket (B6b.12), no external dependency. */
+/** Small in-process token bucket, no external dependency. */
 export class TokenBucketLimiter {
   private readonly buckets = new Map<string, Bucket>();
   private readonly refillPerMs: number;
@@ -209,7 +209,7 @@ function isJsonContentType(header: string | string[] | undefined): boolean {
 }
 
 /**
- * Registers the shared operator-listener guards on `app` (B6b.4, B6b.12, B6b.24):
+ * Registers the shared operator-listener guards on `app`:
  * - Host validation against DNS rebinding (runs before route logic)
  * - HTTP hardening (POST Content-Type: application/json, no CORS, Origin allowlist, Sec-Fetch-Site)
  * - In-process per-token rate limit and per-IP failed-auth rate limit

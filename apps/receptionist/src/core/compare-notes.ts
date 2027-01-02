@@ -102,7 +102,7 @@ export async function compareWaiting(store: ReceptionistStore, deps: Dependencie
       );
       continue;
     }
-    // Cardea's action items take part in the comparison (PANT-3400): wait for the notes job, which shares the round.
+    // Cardea's action items take part in the comparison: wait for the notes job, which shares the round.
     const notes = await ownActions(store, id);
     if (notes === undefined) continue;
     try {
@@ -144,8 +144,8 @@ export async function compareWaiting(store: ReceptionistStore, deps: Dependencie
           "update call_comparisons set state='compared',result=? where call_id=? and state='waiting'",
           [JSON.stringify(comparison), id],
         );
-        // What Circleback found and Cardea missed joins Cardea's notes, marked as Circleback's (PANT-3400). It is
-        // added as item rows after Cardea's own (PANT-3658): the notes are not written back, so a tick set while
+        // What Circleback found and Cardea missed joins Cardea's notes, marked as Circleback's. It is
+        // added as item rows after Cardea's own: the notes are not written back, so a tick set while
         // the comparison ran stays.
         if (!compared.changes || !notes || circlebackOnly.length === 0) return;
         const added: CallAction[] = circlebackOnly.map((text) => ({

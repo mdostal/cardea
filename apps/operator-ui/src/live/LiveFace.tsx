@@ -1,4 +1,4 @@
-// The character's own 3D face, moving (PANT-3421): its expression follows the conversation's state, its mouth
+// The character's own 3D face, moving: its expression follows the conversation's state, its mouth
 // follows the voice the page is playing, and it blinks, looks about, breathes and nods. The still picture stays
 // under it until the first frame is drawn, and comes back when the model cannot be drawn here.
 import { useEffect, useRef, useState } from 'react';
@@ -31,7 +31,7 @@ function modelBytes(client: OperationsClient, slug: string, version: string, ans
 
 export interface LiveFaceProps {
   slug: string;
-  /** The model of the assistant that answers for `slug`, not the receptionist's own (PANT-3708). */
+  /** The model of the assistant that answers for `slug`, not the receptionist's own. */
   answering?: boolean;
   /** Changes when the character's model does. */
   version: string;

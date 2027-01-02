@@ -1,4 +1,4 @@
-// The "New meeting" form on the Meetings screen (PANT-2718). It calls `booking.create`, which holds
+// The "New meeting" form on the Meetings screen. It calls `booking.create`, which holds
 // the meeting for approval unless the receptionist's `booking.create_mode` is `book`.
 import { type FormEvent, useState } from 'react';
 import type { NewMeetingAttendee } from '../api/operations';

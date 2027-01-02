@@ -1,4 +1,4 @@
-// Reads a picture face (PANT-4773) from the character's folder: `picture-face/face.json` beside
+// Reads a picture face from the character's folder: `picture-face/face.json` beside
 // `character.yaml`, one binary and a few pictures. Everything is checked before any of it is used, and what is
 // wrong is said in plain words. Nothing in it is code; the page's renderer takes numbers and pictures only.
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';

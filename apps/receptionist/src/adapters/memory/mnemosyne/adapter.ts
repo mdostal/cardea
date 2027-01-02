@@ -1,4 +1,4 @@
-// `memory.mnemosyne` adapter (D58, M6-08): adapts an install's Mnemosyne space behind Cardea's
+// `memory.mnemosyne` adapter (M6-08): adapts an install's Mnemosyne space behind Cardea's
 // `MemoryCapability` contract. Each receptionist authenticates with its own key limited to its
 // knowledge levels.
 //

@@ -1,5 +1,5 @@
-// What a signed-in person does in this browser and no operation can (D110): decide a waiting change, give the
-// install's model its key, give a receptionist's other keys (PANT-3412), and link the install's Flayr account (s20-flayr-link). The routes take the browser
+// What a signed-in person does in this browser and no operation can: decide a waiting change, give the
+// install's model its key, give a receptionist's other keys, and link the install's Flayr account. The routes take the browser
 // session only, so an API token, the setup chat or MCP cannot use them. A key goes out once, in the body of one
 // request, and no answer ever holds it; a linked Flayr key never reaches the browser at all.
 
@@ -16,12 +16,12 @@ export const BOOKING_ROUTE = '/api/v1/ui/booking';
 export const PHONE_ROUTE = '/api/v1/ui/phone';
 export const OPERATOR_PHONE_ROUTE = '/api/v1/ui/operator-phone';
 export const DEVICE_ROUTE = '/api/v1/ui/device';
-/** Approves the code a Google Meet side panel shows (PANT-4315). */
+/** Approves the code a Google Meet side panel shows. */
 export const PANEL_ROUTE = '/api/v1/ui/panel';
 export const GOOGLE_ROUTE = '/api/v1/ui/google';
 export const INSTALLS_ROUTE = '/api/v1/ui/installs';
 
-/** One Cardea on this computer (PANT-3663, D140): a name and a local address, nothing else. */
+/** One Cardea on this computer: a name and a local address, nothing else. */
 export interface InstallEntry {
   name: string;
   address: string;
@@ -40,7 +40,7 @@ export type NewOrganisation =
   | { state: 'ready' | 'slow'; name: string; address: string; page: string }
   | { state: 'terminal'; name: string; address: string; page: string; command: string };
 
-/** The install's one Google client and sign-in (PANT-3661), as far as this session reaches. */
+/** The install's one Google client and sign-in, as far as this session reaches. */
 export interface GoogleState {
   client: boolean;
   client_id: string | null;
@@ -59,7 +59,7 @@ export interface GoogleState {
   problem: string | null;
   /** The quick way instead: Cal.com. */
   quick: string;
-  /** Google Meet's own transcripts, each a right of its own (PANT-4313): reading them, and having Google write them. */
+  /** Google Meet's own transcripts, each a right of its own: reading them, and having Google write them. */
   transcripts: { read: boolean; auto: boolean; steps: { text: string; url?: string }[] };
   receptionists: {
     slug: string;
@@ -78,12 +78,12 @@ export type GoogleConnected =
   | { consent_url: string }
   | { connected: string[]; failed: { receptionist: string; problem: string }[]; untrusted: { account: string | null } };
 
-/** What "Add a device" answers (PANT-3603). `elsewhere`: this browser is not on the computer Cardea runs on. */
+/** What "Add a device" answers. `elsewhere`: this browser is not on the computer Cardea runs on. */
 export type NewDevice =
   | { state: 'elsewhere' | 'no_address' }
   | { state: 'ready'; code: string; minutes: number; address: string; qr: string[] };
 
-/** The one number Cardea may ring by itself (PANT-3665). Numbers come back masked. */
+/** The one number Cardea may ring by itself. Numbers come back masked. */
 export interface OperatorPhone {
   number: string | null;
   /** Typed, but no call to it was answered yet. */
@@ -116,7 +116,7 @@ export interface PhoneCompany {
   keys: KeyField[];
 }
 
-/** How one receptionist's phone line stands (PANT-3453). */
+/** How one receptionist's phone line stands. */
 export interface PhoneLine {
   /** It works for the team only, so it gets no phone number. */
   inside: boolean;
@@ -148,7 +148,7 @@ export interface PhoneOffer {
   needs: 'address' | 'address_in_country' | 'address_in_town' | 'address_abroad' | 'papers' | 'terms' | null;
 }
 
-/** A typical minute of call, in US dollars (PANT-3715). */
+/** A typical minute of call, in US dollars. */
 export interface PhoneMinute {
   calls: string;
   company: string;
@@ -212,7 +212,7 @@ export interface PhoneNumbers {
   nearby: PhoneNearby[];
 }
 
-/** One key an adapter takes (PANT-3412): what it is in one sentence and where to get it, from the adapter. */
+/** One key an adapter takes: what it is in one sentence and where to get it, from the adapter. */
 export interface KeyField {
   name: string;
   label: string;
@@ -237,15 +237,15 @@ export interface WaitingChange {
   terminal_only: boolean;
   /** Why it can no longer be approved, in Cardea's words; it can only be removed. */
   outdated?: string;
-  /** Cannot be approved through the shared page of several companies (s51); says where it is done. */
+  /** Cannot be approved through the shared page of several companies; says where it is done. */
   not_here?: string;
-  /** The keys the person approving types with it (PANT-3412); absent or empty when it takes none. */
+  /** The keys the person approving types with it; absent or empty when it takes none. */
   keys?: KeyField[];
-  /** Connecting Gmail (PANT-3413): where Google sends the person back after its consent page. */
+  /** Connecting Gmail: where Google sends the person back after its consent page. */
   google_consent?: GoogleConsent;
-  /** Which helper asked; null when it is not known (PANT-3542). */
+  /** Which helper asked; null when it is not known. */
   asked_by?: string | null;
-  /** What it would change was changed since it was asked (PANT-3542): both values, seen before Approve. */
+  /** What it would change was changed since it was asked: both values, seen before Approve. */
   changed?: TargetChanged;
 }
 
@@ -258,7 +258,7 @@ export interface TargetChanged {
   text: string;
 }
 
-/** How each approval of one Approve-all went; each was applied and recorded on its own (PANT-3542). */
+/** How each approval of one Approve-all went; each was applied and recorded on its own. */
 export interface ApprovedAll {
   approved: number;
   results: { id: string; ok: boolean; message?: string }[];
@@ -272,7 +272,7 @@ export interface AskedAgain {
   expires_at: string;
 }
 
-/** Google's consent for a Gmail or Google Calendar connection, approved in this browser (PANT-3413, PANT-3414). */
+/** Google's consent for a Gmail or Google Calendar connection, approved in this browser. */
 export interface GoogleConsent {
   /** The address Google sends the person back to; null when this page's address is not one Cardea serves. */
   redirect_uri: string | null;
@@ -280,7 +280,7 @@ export interface GoogleConsent {
   ready: boolean;
   /** What to register in Google Cloud first, in plain words; null when ready. */
   register: string | null;
-  /** Google cannot come back to the page of several companies; `register` says where it works (s51). */
+  /** Google cannot come back to the page of several companies; `register` says where it works. */
   not_here?: boolean;
   /** The terminal command that approves it instead. */
   terminal: string;
@@ -317,7 +317,7 @@ export interface FlayrLinkStarted {
 
 export type FlayrLinkState = 'waiting' | 'linked' | 'expired' | 'denied' | 'failed';
 
-/** A pasted Flayr key (PANT-3536): kept, with how many characters it read; or not kept, as it can do more than read. */
+/** A pasted Flayr key: kept, with how many characters it read; or not kept, as it can do more than read. */
 export type FlayrKeyGiven = { stored: true; characters: number } | { stored: false; wide: true; scopes: string[] };
 
 export interface FollowUpOffer {
@@ -327,7 +327,7 @@ export interface FollowUpOffer {
   booked?: boolean;
   link?: string;
 }
-/** Who answers a phone number (PANT-3521). What is left out stays as it is. */
+/** Who answers a phone number. What is left out stays as it is. */
 export interface PhoneAnswer {
   receptionist: string;
   assistant?: string;
@@ -387,7 +387,7 @@ export interface PersonClient {
   /** Makes a new, empty Cardea for another organisation on this computer. */
   addOrganisation(name: string): Promise<NewOrganisation>;
   /**
-   * Which separate Cardeas answer at their local address within a second, by address (PANT-3702); asked after the
+   * Which separate Cardeas answer at their local address within a second, by address; asked after the
    * list is shown, so the menu never waits for it. Empty where this browser is not shown the list.
    */
   checkInstalls(): Promise<Record<string, boolean>>;

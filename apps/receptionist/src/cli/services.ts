@@ -44,7 +44,7 @@ import { homeProgress } from '../wizard/progress.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
 
-/** Starts Cardea's bundled file-backed MCP memory server over stdio (M5-07). */
+/** Starts Cardea's bundled file-backed MCP memory server over stdio. */
 export async function cliStartMemoryServer(filePath?: string): Promise<void> {
   await serveMemoryStdio({ filePath });
 }
@@ -82,15 +82,15 @@ export interface CliSeams {
   channelsPollMs?: number;
   /** How web pushes reach the push service, in place of the global fetch. */
   pushFetch?: typeof fetch;
-  /** How setup checks typed keys with their provider, in place of the global fetch (PANT-3360). */
+  /** How setup checks typed keys with their provider, in place of the global fetch. */
   keyCheckFetch?: typeof fetch;
-  /** How a phone agent adapter reaches its provider, in place of the global fetch (PANT-3646). */
+  /** How a phone agent adapter reaches its provider, in place of the global fetch. */
   phoneAgentFetch?: typeof fetch;
-  /** How the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  /** How the page asks the public address whether it answers, in place of the network. */
   addressFetch?: Fetcher;
-  /** How the call screen's default lookup reads a homepage, in place of the network (s24-rehearsal). */
+  /** How the call screen's default lookup reads a homepage, in place of the network. */
   lookupGet?: StartServiceOptions['lookupGet'];
-  /** The Talk page's voice legs, in place of the local voice pair (PANT-3415). */
+  /** The Talk page's voice legs, in place of the local voice pair. */
   talkVoice?: TalkVoiceSeam;
   talkGoogle?: StartServiceOptions['talkGoogle'];
 }
@@ -129,7 +129,7 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
         ...(scope ? { scope } : {}),
         mnemosyneSpaces: () => mnemosyneSpacesHere(env),
         // At a person's terminal the keys typed are checked with their provider, and the answers
-        // are kept in the home so setup left part way picks up at the same step (PANT-3360).
+        // are kept in the home so setup left part way picks up at the same step.
         checkKeys: seams.keyCheckFetch ?? globalThis.fetch,
         ...(home ? { progress: homeProgress(home) } : {}),
       }),
@@ -137,7 +137,7 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
 }
 
 /**
- * The services of `cardea mcp` over stdio (PANT-3396): those of the CLI, and try-it conversations held by this
+ * The services of `cardea mcp` over stdio: those of the CLI, and try-it conversations held by this
  * process, as `cardea try` holds them in a terminal. So an agent can hold a test talk before any service runs.
  * They read and write no memory and store nothing, so a service on the same home is not disturbed.
  */
@@ -271,7 +271,7 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       return {
         host: receptionist.host,
         salt: receptionist.salt,
-        // A vouched session (PANT-3005) lets its card update finish before the process ends.
+        // A vouched session lets its card update finish before the process ends.
         settle: () => receptionist.settle(),
         async close() {
           await receptionist.close();
@@ -286,7 +286,7 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
 }
 
 /**
- * Opens one stored receptionist for a try-it conversation (`cardea try <slug>`, PANT-3007): its stored rules, model
+ * Opens one stored receptionist for a try-it conversation (`cardea try <slug>`): its stored rules, model
  * and knowledge with no memory, recording or stored outcome, and the persona being tried on top.
  */
 export function cliOpenTry(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openTry']> {
@@ -336,7 +336,7 @@ export function cliOpenVoice(
       const desk = await openStoredVoice(
         { home, slug, runtime, registry: mechanism.registry, settings: storedSettings },
         signal,
-        // A spoken try-it conversation (PANT-3007): the stored persona, with no memory and nothing stored.
+        // A spoken try-it conversation: the stored persona, with no memory and nothing stored.
         trial === true ? { persona: () => ({}) } : undefined,
       );
       if (!desk) throw new Error(`Set up browser voice for ${slug} in the setup wizard.`);

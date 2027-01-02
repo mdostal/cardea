@@ -1,5 +1,5 @@
-// "Kept apart" among the companies (s29-org-menu, PANT-3663, D140; s34): the other Cardeas of this computer, each a
-// plain link to its own page, and nothing else of them, since nothing of them can be read here. After the list is drawn, the server is asked which of them answer (PANT-3702): one that
+// "Kept apart" among the companies: the other Cardeas of this computer, each a
+// plain link to its own page, and nothing else of them, since nothing of them can be read here. After the list is drawn, the server is asked which of them answer: one that
 // does not is shown as "not running" instead of a link, and can be taken off the list after one question. Only the
 // entry goes; that Cardea's home, files and service stay, and it adds itself again when it starts.
 import { useEffect, useRef, useState } from 'react';

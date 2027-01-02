@@ -1,4 +1,4 @@
--- An assistant's own voice and meeting name (PANT-3338, D108): what callers hear and what a meeting shows,
+-- An assistant's own voice and meeting name: what callers hear and what a meeting shows,
 -- the same on every role it holds. Its look is the character it wears (character_of).
 -- voice_json: provider, model, voice and speaking style, in the character voice format; null keeps the
 -- worn character's voice, or the role's speech settings when it wears none.

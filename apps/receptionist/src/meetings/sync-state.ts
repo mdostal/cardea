@@ -1,4 +1,4 @@
-// How the last reads of one receptionist's calendar went (j3-invite-auto-join). Kept in its own file,
+// How the last reads of one receptionist's calendar went. Kept in its own file,
 // so `cardea doctor` and `cardea status` show it from any process. Times and a fixed reason only: no
 // address, no answer of the calendar service, nothing of an event.
 import type { DoctorFinding } from '@cardea/conversation';

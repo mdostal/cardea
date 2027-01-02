@@ -1,4 +1,4 @@
-// The capture source adapters (PANT-2762): where the two tracks come from on Linux. PipeWire first
+// The capture source adapters: where the two tracks come from on Linux. PipeWire first
 // (`pw-record`), PulseAudio as the fallback (`parec`); both are run as a child process that writes raw
 // 24 kHz mono 16-bit samples to its standard output. The room track is the monitor of the default output
 // (what the meeting app plays), the mic track the default input.
@@ -88,7 +88,7 @@ const AU_MAGIC = Buffer.from('.snd');
 const AU_HEADER_BYTES = 24;
 
 /**
- * Reads 16-bit samples from what a recorder writes (PANT-3740). `pw-record -` gives plain little-endian samples on
+ * Reads 16-bit samples from what a recorder writes. `pw-record -` gives plain little-endian samples on
  * older PipeWire and an AU stream on newer (seen on 1.6): read as plain ones, those are noise nobody can transcribe.
  */
 export function sampleReader(samples: (chunk: Int16Array) => void): (data: Buffer) => void {

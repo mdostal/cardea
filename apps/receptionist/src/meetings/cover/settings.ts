@@ -1,4 +1,4 @@
-// Cover for me (s19): what one meeting does when the operator is late, from its role's settings and the
+// Cover for me: what one meeting does when the operator is late, from its role's settings and the
 // meeting's own override. Pure: no store, no clock.
 import type { CoverMode, MeetingSettings } from '../../settings/schema.js';
 import type { MeetingCoverOverride } from './store.js';

@@ -1,9 +1,9 @@
-// A model for tests that writes its answer bit by bit (PANT-4120).
+// A model for tests that writes its answer bit by bit.
 import type { LlmAdapter, LlmRequest, LlmResponse } from '../index.js';
 
 /**
  * `inner`, writing its answer piece by piece in the order of the schema it was asked with, the way a model that streams
- * does (PANT-4120). `afterSay` runs once `say` is whole, before anything that follows it.
+ * does. `afterSay` runs once `say` is whole, before anything that follows it.
  */
 export function writingLlm(
   inner: LlmAdapter,

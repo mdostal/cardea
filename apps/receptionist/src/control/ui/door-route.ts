@@ -1,4 +1,4 @@
-// What an install says to the shared page for several companies, the door (PANT-4908, D250, D251). Trust rules:
+// What an install says to the shared page for several companies, the door. Trust rules:
 // - without a joined key the routes answer 404, as an install that has no such thing;
 // - the credential is `Authorization: Door <key>`, 32 random bytes of which the home keeps the digest; it opens and
 //   ends browser sessions under a device's number and says the company's name, and nothing else. It is a wrong token

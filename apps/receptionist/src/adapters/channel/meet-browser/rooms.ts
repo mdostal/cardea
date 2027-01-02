@@ -1,4 +1,4 @@
-// Breakout rooms in Google Meet (PANT-2765): where the receptionist is, and following it when sent.
+// Breakout rooms in Google Meet: where the receptionist is, and following it when sent.
 //
 // Rules:
 // - The page is read for three things only: a prompt to join a breakout room, a prompt that the rooms

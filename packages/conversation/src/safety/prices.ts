@@ -1,4 +1,4 @@
-// Prices only from the knowledge (PANT-3530). A figure said as a price, a fee or a rate must be one the
+// Prices only from the knowledge. A figure said as a price, a fee or a rate must be one the
 // receptionist was given: in its rules, its operator text, or the public knowledge of the current turn. A
 // price the model makes up, or one a caller talks it into, is refused in code like any other leak, and the
 // caller hears the refusal line. Other numbers (a date, a time, a count) are not prices and pass.
@@ -166,7 +166,7 @@ const withoutNoteIdioms = (sentence: string, partial = false): string => {
 };
 
 /**
- * Whether a sentence only says the caller's own figure back (PANT-3530). It has to name the figure as theirs (or
+ * Whether a sentence only says the caller's own figure back. It has to name the figure as theirs (or
  * neutrally note it), carry no pricing/offer claim, and never speak of what we charge, give or take: saying a
  * price back is not agreeing to it, and never makes it ours.
  */

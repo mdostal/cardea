@@ -1,4 +1,4 @@
-// The meetings operations (meetings plan 4.10): what a receptionist is invited to, and what the
+// The meetings operations: what a receptionist is invited to, and what the
 // operator decides about it.
 //
 // - Title and organiser are text from outside: they come back only under `untrusted`. The way in is
@@ -8,7 +8,7 @@
 //   platform or the number only; on the CLI the text is typed at the prompt or read from a file.
 // - `meetings.decline`, `meetings.leave` and `meetings.open` are not MCP tools: src/control/exclusions.ts.
 //   `meetings.approve` and `meetings.join` are on MCP when `meetings.ai_clients_may_join` is true.
-// - `meetings.joiners.add` waits for a person, who types the joiner's secrets at the terminal (D41).
+// - `meetings.joiners.add` waits for a person, who types the joiner's secrets at the terminal.
 import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -75,7 +75,7 @@ const meetingFields = {
   fix: z.string().nullable(),
   platform: MeetingPlatformSchema,
   way_in: z.enum(['link', 'dial_in', 'both', 'none']),
-  /** How it gets in and what it can do there (PANT-4299); null once it is over, or where nothing goes in any more. */
+  /** How it gets in and what it can do there; null once it is over, or where nothing goes in any more. */
   goes_in: z
     .strictObject({
       /** Null: this receptionist has no way into it. */
@@ -99,7 +99,7 @@ const meetingFields = {
   can_take_last_call: z.boolean(),
   /** What the receptionist still lacks for this meeting, before it is over; empty when it is ready. */
   missing: z.array(z.strictObject({ piece: z.enum(READY_PIECES), says: z.string(), fix: z.string() })),
-  /** Sent in from a Google Meet panel (PANT-4315). */
+  /** Sent in from a Google Meet panel. */
   from_panel: z.literal(true).optional(),
   title: outside(),
   organiser: outside(),
@@ -217,12 +217,12 @@ const showOutput = z.strictObject({
     number: z.string().nullable(),
     /** You let it take the last call your phone account holds. */
     last_call: z.boolean(),
-    /** The recorded call it was held in, for `calls notes` and `calls items` (PANT-3658); null before it is held. */
+    /** The recorded call it was held in, for `calls notes` and `calls items`; null before it is held. */
     call_id: z.string().nullable(),
     history: z.array(
       z.strictObject({ state: z.enum(MEETING_STORE_STATES), reason: z.string().nullable(), at: z.string() }),
     ),
-    /** Each way in it was tried by or passed over, in order, and what came of it (PANT-4311). */
+    /** Each way in it was tried by or passed over, in order, and what came of it. */
     ways_tried: z.array(z.strictObject({ way: z.string(), came: z.string(), says: z.string(), at: z.string() })),
     /** A person's no to this meeting: no way goes in and nothing is fetched any more. Null when nobody said one. */
     nothing_more: z.string().nullable(),
@@ -310,7 +310,7 @@ export async function assertMcpMayJoin(
 }
 
 const approveInput = oneInput.extend({
-  /** It may take the last call the phone account holds (PANT-4256); a meeting that is already planned can be given it. */
+  /** It may take the last call the phone account holds; a meeting that is already planned can be given it. */
   last_call: z.boolean().optional(),
 });
 
@@ -374,9 +374,9 @@ const joinInput = z.strictObject({
   way_in: wayInField,
   /** Holds the setup interview of this name there, in place of a call (S16-09). */
   intake: intakeNameField.optional(),
-  /** Just take notes (s29-just-take-notes): it says who it is and that it takes notes, and only answers its name. */
+  /** Just take notes: it says who it is and that it takes notes, and only answers its name. */
   notes: z.boolean().optional(),
-  /** By its number, it may take the last call the phone account holds (PANT-4256); a caller then gets no ring. */
+  /** By its number, it may take the last call the phone account holds; a caller then gets no ring. */
   last_call: z.boolean().optional(),
   operator_there: operatorThereField.optional(),
 });
@@ -575,7 +575,7 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
     // A joiner that draws on the operator's own screen (a visible window) is only ever chosen at the
-    // terminal, whichever surface asked (PANT-3218).
+    // terminal, whichever surface asked.
     if (settings?.display === 'desktop' && surfaceOf(ctx) !== 'cli') {
       throw new RefusedOperationError(
         'display desktop opens Chrome on your own screen, so it is chosen at the terminal only: run cardea meetings joiners add there. Nothing changed.',

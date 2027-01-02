@@ -1,4 +1,4 @@
-// One meeting's override of the role's research settings (PANT-3342), in the receptionist's own file. The operator
+// One meeting's override of the role's research settings, in the receptionist's own file. The operator
 // sets it with `meetings.research`; nothing in the invitation's text or said in the meeting changes it.
 import type { ResearchDepth, ResearchInCalls, ResearchOverride } from '../settings/research.js';
 import type { Store } from '../store/sqlite.js';

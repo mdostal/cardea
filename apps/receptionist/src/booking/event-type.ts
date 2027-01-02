@@ -1,4 +1,4 @@
-// Which meeting type is offered (PANT-3418): the one chosen in `booking.event_type`, or else the provider's own
+// Which meeting type is offered: the one chosen in `booking.event_type`, or else the provider's own
 // single type. Google Calendar has one slot length and nothing to choose, so a receptionist that connects it
 // books without a further setting; Cal.com and Calendly hold a choice of events and need one chosen.
 import type { BookingAdapter } from '../contracts/booking.js';

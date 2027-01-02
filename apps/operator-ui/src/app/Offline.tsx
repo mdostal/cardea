@@ -1,4 +1,4 @@
-// The offline screen (S12.02). The service worker keeps only the app shell, so an installed Cardea
+// The offline screen. The service worker keeps only the app shell, so an installed Cardea
 // opens with no network but has nothing of the install to show: no call, message or event is ever
 // kept on the device. The screen names the install the app belongs to by its address (an install has
 // no other name the app could know without asking it), says why nothing is shown, and tries again.

@@ -1,4 +1,4 @@
--- Shared mail and incoming calls through the install desk (S13.20, PANT-3243, D103).
+-- Shared mail and incoming calls through the install desk.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
 -- A desk connection may now be a shared mailbox or the install's call line as well as LinkedIn. SQLite

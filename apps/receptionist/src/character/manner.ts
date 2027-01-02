@@ -1,4 +1,4 @@
-// How a character is, part by part (PANT-3656): its traits, humour, how it treats people, catchphrases and
+// How a character is, part by part: its traits, humour, how it treats people, catchphrases and
 // examples. They live in `manner.json` beside `character.yaml`, never inside it: an older release reads the whole
 // package as no character when `character.yaml` holds a field it does not know, and never looks at this file.
 //

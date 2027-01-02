@@ -1,6 +1,6 @@
-// The leak guard on a mail Cardea is about to send (PANT-2940, on PANT-2938's `guardOutbound`). The
+// The leak guard on a mail Cardea is about to send (on `guardOutbound`). The
 // recipients' tier is the lowest of theirs: a recipient is above `outsiders` only when the channel
-// handed over the answered sender's authentication and DMARC passed for a known contact (G12). A
+// handed over the answered sender's authentication and DMARC passed for a known contact. A
 // recipient the operator added in Gmail is never verified. A text with a higher-tier page in it is
 // refused whole: Cardea sends a draft as it stands or not at all, and never rewrites the operator's
 // draft. With no calendar policy imported there are no tier pages to keep back.

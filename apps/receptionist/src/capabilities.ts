@@ -1,14 +1,14 @@
-// The capability ids of the application (D30 to D32, D59, B4.26). The engine declares `secrets`, `memory`,
+// The capability ids of the application. The engine declares `secrets`, `memory`,
 // `llm`, `stt` and `tts`; the application reserves twenty-one more. `channel` is one capability with two
-// kinds, `message` and `live`. `translation` (D48) and `room_sound` (D79) are optional and off by default. `storage` (D59)
-// is install-level: where backups, exports and recordings are kept. `crm` (s21-crm-gigradar) is read-only: a
-// pipeline's suggestion for the value rating, never a CRM Cardea keeps (D87). `lookup` (s24-research) reads one
+// kinds, `message` and `live`. `translation` and `room_sound` are optional and off by default. `storage`
+// is install-level: where backups, exports and recordings are kept. `crm` is read-only: a
+// pipeline's suggestion for the value rating, never a CRM Cardea keeps. `lookup` reads one
 // company homepage for the call screen on the operator's press; only a host leaves the install. `phone_agent`
-// (s28-phone-agent) is a voice agent another company runs on a number: optional, none by default. The earlier ids
-// `calls` and `meetings` do not exist. `send_approvals` (PANT-3807) files what Cardea
+// is a voice agent another company runs on a number: optional, none by default. The earlier ids
+// `calls` and `meetings` do not exist. `send_approvals` files what Cardea
 // would send in the owner's name with an approval service such as Human Review: optional, none by default.
-// `meeting_transcript` (s45-after, proposed D184) fetches the transcript a meeting service made itself, after the
-// meeting: its adapters are entries of `meetings.joiners`, never a choice of their own. `contact_check` (PANT-4920)
+// `meeting_transcript` fetches the transcript a meeting service made itself, after the
+// meeting: its adapters are entries of `meetings.joiners`, never a choice of their own. `contact_check`
 // is asked before a first message to somebody: free, hold or taken; optional, none by default.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
@@ -56,7 +56,7 @@ export const NOT_AVAILABLE = 'not available in this version';
 /** What `adapters list` says of an adapter that is nobody's default and can be chosen. */
 export const CAN_BE_CHOSEN = 'can be chosen';
 
-/** What `adapters list` says of an adapter that is planned and not built yet (PANT-3021). */
+/** What `adapters list` says of an adapter that is planned and not built yet. */
 export const PLANNED = 'planned';
 
 /** What `adapters check` says of a capability the receptionist has no adapter for, when the build has one. */

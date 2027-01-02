@@ -1,4 +1,4 @@
-// One Gmail connection (PANT-2937): a history cursor per mailbox and account, read every
+// One Gmail connection: a history cursor per mailbox and account, read every
 // `poll_seconds` with jitter, in every audience. Each new inbound message becomes a turn in its
 // thread's text session. A message Cardea may not draft for (the connection only observes, the
 // thread is the operator's or another tool's, it is Spam, or somebody is drafting in it) is still
@@ -50,7 +50,7 @@ import {
 import { type MailSettings, signed } from './settings.js';
 
 interface Waiting {
-  /** The draft in the mailbox; empty for one Cardea keeps itself, because the check stopped it (s46-approve). */
+  /** The draft in the mailbox; empty for one Cardea keeps itself, because the check stopped it. */
   draft: string;
   /** Which version of the draft is ours: another one means somebody changed it. */
   stamp?: string | undefined;
@@ -63,11 +63,11 @@ interface Waiting {
   thread: string;
   session: string;
   held: string;
-  /** The message a reply answers; empty for a mail Cardea starts (PANT-2939). */
+  /** The message a reply answers; empty for a mail Cardea starts. */
   parent: string;
   /** For a mail Cardea starts: how many mails of the thread were sent when its draft was made. */
   outbound?: number;
-  /** For a mail Cardea starts: how many mails of the thread neither we sent nor are drafts (PANT-3807). */
+  /** For a mail Cardea starts: how many mails of the thread neither we sent nor are drafts. */
   heard?: number;
 }
 
@@ -117,7 +117,7 @@ const OLDER_READ = 20;
 const heardIn = (messages: readonly { labelIds: readonly string[] }[]): number =>
   messages.filter((m) => !m.labelIds.includes('SENT') && !m.labelIds.includes('DRAFT')).length;
 
-/** A new mail to prepare as a draft (PANT-2939): never sent from here. */
+/** A new mail to prepare as a draft: never sent from here. */
 export interface ComposeMessage {
   to: string;
   subject: string;
@@ -128,7 +128,7 @@ export interface ComposeMessage {
   thread?: string | undefined;
 }
 
-/** What a connection may do with mail (PANT-2940): one of the autonomy modes. */
+/** What a connection may do with mail: one of the autonomy modes. */
 export type MailAutonomy = Autonomy;
 
 /** A stretch of history that could not be read: Gmail no longer knew the cursor. */
@@ -155,7 +155,7 @@ export interface MailboxContext {
   threads?: ThreadOwners;
   /** What the connection may do now; by default it drafts only while it serves guests. */
   autonomy?(): MailAutonomy;
-  /** The check every draft and every mail to somebody passes (s46-gate); without it Cardea writes and sends none. */
+  /** The check every draft and every mail to somebody passes; without it Cardea writes and sends none. */
   gate?: ChannelContext['gate'];
   /** The leak guard every mail passes before Cardea sends it; without it Cardea sends nothing. */
   outbound?(draft: OutboundDraft): Promise<boolean>;
@@ -167,7 +167,7 @@ export interface MailboxContext {
   mismatch?(sessionId: string): void;
   gap?(note: GapNote): void;
   /**
-   * Inbound triage (PANT-2985): routes each message before it is handed over, observe-only included, and
+   * Inbound triage: routes each message before it is handed over, observe-only included, and
    * records the route in the session it was taken into (`sessionId` undefined: none was opened). Absent,
    * nothing is routed.
    */
@@ -176,12 +176,12 @@ export interface MailboxContext {
     record(vetted: VettedMail, sessionId: string | undefined, routed: boolean): Promise<void>;
   };
   /**
-   * A message arrived in `thread` (PANT-2939): lets a dispatch that started the thread note the reply,
+   * A message arrived in `thread`: lets a dispatch that started the thread note the reply,
    * or a scam signal. Told once per message, whatever the connection does with it.
    */
   dispatch?: { inbound(event: { thread: string; ref: string; scam: boolean }): Promise<void> };
   /**
-   * A message arrived from `sender` (PANT-3540): lets the one-page summary a heard-out seller or would-be partner
+   * A message arrived from `sender`: lets the one-page summary a heard-out seller or would-be partner
    * was asked for be filed onto their record. Not told about Spam or a scam.
    */
   onePager?: { inbound(mail: { sender: string; text: string }): Promise<void> };
@@ -433,7 +433,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       }
       const messages = await api.thread(item.thread, item.parent);
       const sentMessages = messages.filter((m) => m.labelIds.includes('SENT'));
-      // A reply is found by its In-Reply-To; a dispatch's new thread (PANT-2939) by one more sent message.
+      // A reply is found by its In-Reply-To; a dispatch's new thread by one more sent message.
       const sent =
         item.outbound === undefined
           ? sentMessages.find((m) => isOurs(m) && header(m.payload, 'in-reply-to') === item.parent)
@@ -481,7 +481,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   }
 
   /**
-   * A draft in the mailbox that a later message of ours makes wrong could still be sent there by hand (s46-approve). It
+   * A draft in the mailbox that a later message of ours makes wrong could still be sent there by hand. It
    * is taken back when it is as Cardea wrote it; one that somebody changed is theirs, stays, and the operator is told.
    */
   async function standsOnTop(item: Waiting, look: boolean) {
@@ -689,7 +689,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   // The runner swallows delivery errors. Persist one turn before doing network I/O,
   // then flush it from the serial poll loop before advancing the mailbox cursor.
   const hold = (input: HeldReplyDraft) => keepPending({ ...input, text: signed(input.text, s) });
-  // A version before PANT-4633 kept a single one, and no list.
+  // An older version kept a single one, and no list.
   const NO_PENDING: Pending | Pending[] = [];
   const keepPending = (input: Pending) =>
     change('pending', NO_PENDING, (all) => [...[all].flat().filter((one) => one.inReplyTo !== input.inReplyTo), input]);
@@ -805,12 +805,12 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   }
 
   /**
-   * Sends one held draft the operator approved (PANT-2940): as Gmail holds it now, with the
+   * Sends one held draft the operator approved: as Gmail holds it now, with the
    * operator's edits, and only after the leak guard passed it for every recipient. Throws, with
    * nothing sent, when the connection does not send on approval, the draft is gone, or it is refused.
    */
   /**
-   * The held draft as Gmail holds it now, the operator's edits included (PANT-3807): what is filed with
+   * The held draft as Gmail holds it now, the operator's edits included: what is filed with
    * Human Review. Throws when the draft is gone.
    */
   async function heldDraft(held: string): Promise<HeldDraftContent> {
@@ -830,7 +830,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   }
 
   /**
-   * `sendHeld` for an approval given in Human Review (PANT-3807): sends only when the draft is still exactly
+   * `sendHeld` for an approval given in Human Review: sends only when the draft is still exactly
    * the approved text to the approved recipients and nothing new was heard in the thread. Every refusal
    * before the send is a `NotSentError`; an error from the send itself may come after the mail left.
    */
@@ -874,7 +874,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     if (!clear) throw new Error(UNCLEAR_TO);
     if (!text.trim() || recipients.length === 0) throw new Error('This draft has no text or no recipient in Gmail');
     // Only the sender of the message answered can be verified, by that message's own results.
-    // A dispatch's first message (PANT-2939) answers nothing, and its new thread has no history to read.
+    // A dispatch's first message answers nothing, and its new thread has no history to read.
     const history = item.parent === '' ? [] : await api.thread(item.thread);
     const before = item.parent === '' && (item.outbound ?? 0) > 0 ? await api.thread(item.thread) : history;
     const unreadMail = await unreadIn(before, item.parent);
@@ -964,7 +964,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
     return unreadMail;
   }
 
-  /** Sends a draft Cardea kept (s46-approve): the text as it is here, in the thread it belongs to. */
+  /** Sends a draft Cardea kept: the text as it is here, in the thread it belongs to. */
   async function sendKept(
     held: string,
     kept: KeptDraft,
@@ -1036,7 +1036,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
       : drafted({ sender: mail.to, subject: mail.subject, parent: mail.parent, thread }, address, text).message;
 
   /**
-   * Writes a draft Cardea kept into the mailbox (s46-approve): the yes to it on a connection that only drafts. The
+   * Writes a draft Cardea kept into the mailbox: the yes to it on a connection that only drafts. The
    * operator sends it there. Throws `StoppedError`, with nothing written, when the yes does not name what is out.
    */
   async function writeHeld(held: string, how: { seen?: string } = {}): Promise<void> {
@@ -1130,7 +1130,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   }
 
   /**
-   * Prepares a new mail as a draft in the mailbox and holds it for the operator (PANT-2939): to one
+   * Prepares a new mail as a draft in the mailbox and holds it for the operator: to one
    * person, in a thread of its own or in `message.thread`. Nothing is sent: the draft is approved like
    * any other (`sendHeld`) or sent by the operator in Gmail. Throws, with nothing made, when the
    * connection does not draft.
@@ -1263,10 +1263,10 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
         await handOver(sink, one, why ?? stops ?? 'with_newest', vetted);
         why ??= stops;
       }
-      // Before anything could be drafted, in every mode (G23): a thread the operator or another tool
-      // answers is read for its owner only, and Spam for scam records only (G14).
+      // Before anything could be drafted, in every mode: a thread the operator or another tool
+      // answers is read for its owner only, and Spam for scam records only.
       const vetted = theirs ? undefined : await vet(mail);
-      // The context-first ask (PANT-2946): the operator's own lines are the draft, so the model takes no turn.
+      // The context-first ask: the operator's own lines are the draft, so the model takes no turn.
       if (vetted !== undefined) why ??= stopsDraft(vetted) ?? (vetted.ask === undefined ? undefined : 'context_ask');
       await handOver(sink, mail, why, vetted);
       for (const one of older) await storage.set(`${prefix}seen/${one.ref}`, '1');
@@ -1496,7 +1496,7 @@ export function gmailChannel(api: MailApi, storage: ScopeStorage, s: MailSetting
   };
   /**
    * Sends one mail from this mailbox to this mailbox's own address, the one Gmail reports for the account
-   * (the operator's daily brief, PANT-3340). The recipient is never a parameter, so nothing a caller wrote
+   * (the operator's daily brief). The recipient is never a parameter, so nothing a caller wrote
    * and no stored address can redirect it; the draft is sent at once and never held. Throws, with nothing
    * sent, when the connection cannot compose and send, or the account has no address.
    */

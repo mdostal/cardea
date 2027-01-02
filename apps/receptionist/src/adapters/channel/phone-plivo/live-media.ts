@@ -1,4 +1,4 @@
-// The Plivo media stream for a speech-to-speech runtime (PANT-2921). Carrier speech gets the stream
+// The Plivo media stream for a speech-to-speech runtime. Carrier speech gets the stream
 // through the Deepgram bridge (media.ts); a runtime that takes raw media (Gemini Live) gets the stream
 // itself. Frames that arrive before the runtime listens are kept, in order, and handed over then.
 import type { PublicSocket } from '../../../contracts/public-routes.js';

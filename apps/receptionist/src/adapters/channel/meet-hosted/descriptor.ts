@@ -1,4 +1,4 @@
-// The `channel.meet-hosted` descriptor (j3-hosted-bot-join, D33, D45): one setting, two secrets that
+// The `channel.meet-hosted` descriptor: one setting, two secrets that
 // belong to one receptionist, the service's event route, and the checks made before it is added. It is
 // added with `meetings.joiners.add`, by a person at the terminal who was told that a third party will
 // hear the meeting, and is never chosen as the receptionist's phone channel.

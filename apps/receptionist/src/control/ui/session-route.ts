@@ -6,7 +6,7 @@
 // leave an audit row), and so does a burst of requests of any kind; the token is in the response body
 // only, never in a header, a cookie or a log line.
 //
-// On the computer Cardea runs on no code is needed (PANT-3561, D133): the page asks with `this_computer` and
+// On the computer Cardea runs on no code is needed: the page asks with `this_computer` and
 // this-computer.ts decides from the connection, never from what the page says.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -26,7 +26,7 @@ const DEFAULT_DEVICE = 'Browser';
 
 const DEFAULT_THIS_COMPUTER = 'This computer';
 
-/** Without a code: the page runs on the computer Cardea runs on (PANT-3561). */
+/** Without a code: the page runs on the computer Cardea runs on. */
 const hereBody = z.strictObject({ this_computer: z.literal(true), installed: z.boolean().optional() });
 
 const sessionBody = z.strictObject({

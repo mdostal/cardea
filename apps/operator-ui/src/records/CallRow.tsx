@@ -1,5 +1,5 @@
 // One ended call of one receptionist, as Home shows it: who called and what about, both the caller's own words, then
-// when, where and how it ended (PANT-3425). The list over all receptionists has its own row (`ConversationRow`).
+// when, where and how it ended. The list over all receptionists has its own row (`ConversationRow`).
 import { Link } from 'wouter';
 import { type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
 import { rowProps } from '../app/rows';

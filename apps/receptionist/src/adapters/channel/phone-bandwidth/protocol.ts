@@ -1,4 +1,4 @@
-// Bandwidth's call language (BXML) and media stream on Plivo's desk (PANT-3026). Checked on 2026-12-21
+// Bandwidth's call language (BXML) and media stream on Plivo's desk. Checked on 2026-12-21
 // against https://dev.bandwidth.com/docs/voice/programmable-voice/ (bxml/startStream, bxml/stopStream,
 // bxml/transfer, bxml/gather, bxml/redirect, webhooks/initiate, transferAnswer, transferComplete,
 // gather, redirect, and the media stream messages).

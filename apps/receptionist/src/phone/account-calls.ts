@@ -1,4 +1,4 @@
-// How many calls the phone account of an install holds at once, and whether a meeting may take one (PANT-4256).
+// How many calls the phone account of an install holds at once, and whether a meeting may take one.
 //
 // A phone company counts every leg of the whole account: a caller, the phone it rings, a meeting. Over the limit a
 // new caller gets no ring at all and Cardea never hears of them, so no meeting is dialled when that would leave no

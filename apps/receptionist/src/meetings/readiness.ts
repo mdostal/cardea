@@ -1,4 +1,4 @@
-// Whether a receptionist is ready to be sent into a meeting (PANT-3284). Decided from its settings and
+// Whether a receptionist is ready to be sent into a meeting. Decided from its settings and
 // the number of its public entries alone: no text of an entry, no title and no address is in the answer,
 // so it can be shown and sent anywhere. Each missing piece comes with the command that adds it.
 

@@ -1,4 +1,4 @@
-// What a meeting turn could be, by the languages the receptionist speaks (PANT-3314). Captions write a burst of
+// What a meeting turn could be, by the languages the receptionist speaks. Captions write a burst of
 // noise as a few letters of another script, and a person who speaks another language comes out in that script
 // too. The script alone cannot tell them apart: the transcriber's confidence can, when it gives one, and a
 // second turn in the same script says it is a person. Pure: text and settings in, a judgement out.
@@ -94,7 +94,7 @@ export const UNSURE_BELOW = 0.4;
 export const SURE_FROM = 0.8;
 
 /**
- * What a turn could be (PANT-3314). `unclear`: the transcriber says it was not sure of it. `other`: most of its
+ * What a turn could be. `unclear`: the transcriber says it was not sure of it. `other`: most of its
  * letters are in a script none of the receptionist's languages is written in; `sure` when the transcriber is
  * sure of the words anyway, so a person said them. `words` otherwise, also whenever the languages cannot tell.
  */
@@ -129,7 +129,7 @@ const SHARED_LETTER = /[\p{Script=Common}\p{Script=Inherited}]/u;
 
 /**
  * A line without the words in a script none of the languages is written in, when three or more words it can read
- * are left (s48-language-once): recognizers write noise into the middle of a sentence like that. Otherwise the line
+ * are left: recognizers write noise into the middle of a sentence like that. Otherwise the line
  * as it is, and `hearingOf` says what it could be.
  */
 export function readableOf(text: string, languages: readonly string[] | 'any'): string {
@@ -155,7 +155,7 @@ export function readableOf(text: string, languages: readonly string[] | 'any'): 
   return dropped && readable >= READABLE_WORDS ? kept.join(' ') : text;
 }
 
-// Who says which language is spoken (s48-language-once): in a meeting that is code's line, once. These find a
+// Who says which language is spoken: in a meeting that is code's line, once. These find a
 // sentence of the model's that says it too, and the question that code answers. English, like the fixed lines.
 const LANGUAGE = `(?:${[
   ...new Set([...LATIN, ...Object.keys(WRITTEN_IN)].map((code) => plain(languageName(code)))),

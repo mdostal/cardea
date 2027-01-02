@@ -1,13 +1,13 @@
-// Contact ids (s1-contracts, D10, D32): identity and memory are keyed on the
+// Contact ids: identity and memory are keyed on the
 // contact and the receptionist, never on a channel session.
 import { createHmac } from 'node:crypto';
 
 /**
  * The channels a contact id is derived for. `scripted` is the scripted text adapter of the tests;
- * `meeting` is one meeting, keyed on its invitation's event uid (j3-meeting-join-contract); `a2a`
- * is another agent, keyed on the peer its token belongs to (c4-a2a-exposure);
+ * `meeting` is one meeting, keyed on its invitation's event uid; `a2a`
+ * is another agent, keyed on the peer its token belongs to;
  * `operator` is the operator on a call Cardea placed to them, a fixed value and never their number, so nobody who
- * calls in is taken for them (PANT-3665).
+ * calls in is taken for them.
  */
 export type ContactIdKind =
   | 'email'
@@ -27,7 +27,7 @@ export type ContactIdKind =
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the
- * install's salt (D58), over `kind:normalised`. Stable per install,
+ * install's salt, over `kind:normalised`. Stable per install,
  * different across installs, opaque: it never contains the number and
  * is never a channel session id.
  */

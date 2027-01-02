@@ -1,4 +1,4 @@
-// The files of the whole install, open for reading together (s46-gate, D181): what was last said to a person is known
+// The files of the whole install, open for reading together: what was last said to a person is known
 // only when every receptionist's record can be read.
 import { StoppedError } from '../contracts/outgoing.js';
 import { type ReceptionistStore, readReceptionistFile } from '../store/receptionist-store.js';

@@ -1,4 +1,4 @@
--- When each transcript line was said (s7-turn-times, PANT-3310).
+-- When each transcript line was said.
 --
 -- `call_turns.at_ms` is the line's offset in milliseconds from the start of the call: when the voice
 -- runtime or the meeting capture handed the line over, or when a text channel's message arrived.

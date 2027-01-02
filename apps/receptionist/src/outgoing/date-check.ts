@@ -1,4 +1,4 @@
-// The check of the dates in a finished text (s46-dates, D180): reads what was said with this person in the files of the
+// The check of the dates in a finished text: reads what was said with this person in the files of the
 // whole install, their bookings, and once all connected calendars, and has `date-judge.ts` say what does not fit.
 import { bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';

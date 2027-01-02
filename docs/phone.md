@@ -25,7 +25,7 @@ Calls need a public address that stays the same: the free fixed one below, or an
 
 ### A free address that stays the same
 
-With a free [Tailscale](https://tailscale.com) account you get a fixed address, with no domain and nothing to renew (PANT-4118):
+With a free [Tailscale](https://tailscale.com) account you get a fixed address, with no domain and nothing to renew:
 
 1. Install Tailscale on the computer Cardea runs on. On Linux let your account change it, once: `sudo tailscale set --operator=$USER`.
 2. On **Phone line**, open **How calls reach this computer** (also on **Where it runs**) and press **Use the fixed free address**, then approve. At a terminal: `cardea public-address fixed`. In setup, choose **A free fixed address**.
@@ -184,7 +184,7 @@ The whisper is what keeps a caller from landing in the operator's voicemail: voi
 
 ### On a Plivo line, the caller stays with the receptionist
 
-On Plivo, Cardea rings your phones itself, one after the other, on calls of its own, while the caller stays on the line (PANT-4151, D161). It works like this:
+On Plivo, Cardea rings your phones itself, one after the other, on calls of its own, while the caller stays on the line. It works like this:
 
 1. The receptionist says it will try, and your first phone rings within about two seconds of that decision.
 2. You hear who it is and why, said twice, with time to answer: at least 20 seconds in all. **1** takes the call and **2** passes. A key counts at any moment, also in the middle of the sentence.
@@ -215,7 +215,7 @@ This applies where a receptionist hears and speaks on the line with its own spee
 | `app` | A signed-in browser with notifications on is asked. Nobody takes the call within `handover.wait_seconds` (20): the caller is asked for a message. |
 | `app_then_phone` | The browser is asked first. Nobody takes the call in that time: your phone rings. |
 
-Settings, **Put through** (`/settings/put-through`) holds the rest (PANT-3738, D152). Each change there needs a person's yes: at the terminal, or signed in to the page. An API or MCP client only makes a request.
+Settings, **Put through** (`/settings/put-through`) holds the rest. Each change there needs a person's yes: at the terminal, or signed in to the page. An API or MCP client only makes a request.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -255,7 +255,7 @@ When a carrier's proof has passed and the setting is on:
 - Both sides are heard as "Caller:" and "Operator:" lines. Only final lines count. The notes go to the operator's private destination, like meeting notes.
 - When the call ends or the forward fails, the assistant stops.
 
-The setting `meetings.companion.phone_calls` (off by default, approval-required) turns it on. It also needs an inside assistant set up for meetings. The defaults are proposed in D131 and are not yet an operator decision.
+The setting `meetings.companion.phone_calls` (off by default, approval-required) turns it on. It also needs an inside assistant set up for meetings. The defaults are proposals.
 
 ## Existing numbers
 
@@ -263,7 +263,7 @@ Old lines the operator already has can point at the receptionist's one number: `
 
 ## When the operator does not answer
 
-The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are back with the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. A caller who says that the number they are calling from is the best one is not asked for a number: it goes into the message, and it is read back digit by digit when they ask for that or as the call closes. A caller who hid their number is asked for one (PANT-4152). In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
+The operator's phone rings for 25 seconds (`handover.ring_seconds`). If it is not answered, is busy, cannot be reached, or the whisper is declined, the caller is not dropped: they are back with the receptionist, which says the operator could not be reached and takes a message. When booking is on, it offers a time as well. It already has what the caller said before, such as their name and reason, and does not ask for it again. A caller who says that the number they are calling from is the best one is not asked for a number: it goes into the message, and it is read back digit by digit when they ask for that or as the call closes. A caller who hid their number is asked for one. In this second part it cannot try another forward. A time the caller picks is held or booked as on any call ([booking.md](booking.md)). The outcome is `message_taken` with the reason `forward_failed`, and it carries the message. A caller who gives the details there and hangs up before the receptionist has answered has left a message too: it holds what they stated and their own words.
 
 ## Busy line
 
@@ -273,7 +273,7 @@ The phone company has a limit of its own, for all calls of the account together;
 
 ## When Cardea cannot hear
 
-On a Plivo line your speech-to-text provider hears the caller over an internet connection of its own. When that connection is not ready in time, is lost or goes silent, Cardea opens it again during the call, up to five times in a row, and it hears again what the caller said meanwhile (PANT-4160). A key the provider refuses is not tried again.
+On a Plivo line your speech-to-text provider hears the caller over an internet connection of its own. When that connection is not ready in time, is lost or goes silent, Cardea opens it again during the call, up to five times in a row, and it hears again what the caller said meanwhile. A key the provider refuses is not tried again.
 
 Only when that does not help does the caller hear "Sorry, I cannot hear or speak properly right now. Please call again in a moment. Goodbye." The call then shows as a missed call of the kind `our_failure`, not as a caller who hung up. The log says each time that the listener was opened again, and why, without anything that was said. Seeing this often means the internet connection of the computer Cardea runs on is unsteady: a network cable is better than Wi-Fi.
 
@@ -312,7 +312,7 @@ This is the operation `numbers.fallback`, on the CLI, the operator API and MCP. 
 
 Every caller is a `claimed` contact unless the carrier itself reports that the calling number was verified at the highest level (`StirVerstat` = `TN-Validation-Passed-A`) on a signature-checked request; then the contact is `carrier_attested`. Many calls carry no such report, and those stay `claimed`. Memory is only kept for contacts above `claimed`.
 
-### Number check (PANT-3622)
+### Number check
 
 Each phone call also records what the phone network said of the caller's number. The live view and the call card show it as one of three lines, and `cardea calls list` gives it as `number_check`. Only a verified number is `carrier_attested`. A number that is not verified never unlocks memory, private facts, being put through as a known contact or a booking change by its number alone. Not verified alone never refuses a caller.
 
@@ -322,15 +322,15 @@ Each phone call also records what the phone network said of the caller's number.
 | Plivo | `STIRVerification` | `Verified` | `Not Verified` | `Not Applicable`, absent, or a value Cardea does not know |
 | SignalWire, Telnyx, Bandwidth, Sinch | none yet | never | never | always |
 
-A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the name of the callback field; a real signed call sends `STIRVerification` (PANT-4167). The log names the fields of each new Plivo call, never their values, so a name the carrier changes is seen.
+A value Cardea does not know is counted and logged with the carrier's name only, never the value. A forged or unsigned callback is refused before anything in it is read. Plivo documents the three values but not the name of the callback field; a real signed call sends `STIRVerification`. The log names the fields of each new Plivo call, never their values, so a name the carrier changes is seen.
 
 When a Plivo callback gives no answer, Cardea reads Plivo's own record of the finished call (`stir_verification`) up to three times in the minutes after it. That fills in `number_check` for you only: the conversation is over, and the caller's assurance and memory stay as they were.
 
-### Who called, side by side (PANT-4169)
+### Who called, side by side
 
 The call card opens with "Who called": the name the caller gave, the name the phone company lists, the number they called from, the number to call back and what the phone network said of the number. Where these do not fit, it says so in a sentence: another name in the listing, another number to call back, or a number the network did not confirm. The names fit when one word of one begins a word of the other, since a listing is cut at 15 characters and often puts the family name first. A difference is a note for you, never a verdict: it refuses nobody and changes nothing. In the list, a verified number says so, and the listed name shows under the caller's own when the two differ.
 
-### The caller's number and the dialled line (PANT-3747, D157)
+### The caller's number and the dialled line
 
 A phone call, a missed one too, keeps three facts for you:
 
@@ -340,11 +340,11 @@ A phone call, a missed one too, keeps three facts for you:
 
 All three are null for calls from before they were kept. A SIP line that is not in the list of numbers has no line id.
 
-### Listed name (CNAM, PANT-3641)
+### Listed name (CNAM)
 
 The phone company can look up the name a calling number is registered under (CNAM) and send it with the call. This is off for every number until a person turns it on, per number: the switch on the Phone numbers page in the browser, or `cardea numbers name-lookup <number> on|off` (the operation `numbers.name_lookup`, which needs a person's approval). **The phone company bills each call while it is on, whether or not it finds a name.** It is for US numbers only, on Plivo and Twilio. Turning it off is never refused there. Cardea tells the phone company first and stores the switch only when the company accepted it. Releasing a number does not turn the lookup off at the phone company, so turn it off before you release a number.
 
-The lookup can also be switched on the phone company's own page, and a company may switch it on for every new number. Cardea asks at start and once a day (PANT-4168). What the company has is what happens and what it bills, so Cardea takes that over, and the number's card says that it was changed there and when Cardea noticed, with the switch below it (`name_lookup_changed_at` in `numbers.list`). Cardea never switches it back by itself.
+The lookup can also be switched on the phone company's own page, and a company may switch it on for every new number. Cardea asks at start and once a day. What the company has is what happens and what it bills, so Cardea takes that over, and the number's card says that it was changed there and when Cardea noticed, with the switch below it (`name_lookup_changed_at` in `numbers.list`). Cardea never switches it back by itself.
 
 The name is outside text from a carrier database. Anyone can register any name, so it is never proof of who is calling:
 
@@ -360,19 +360,19 @@ The name is outside text from a carrier database. Anyone can register any name, 
 
 The name is kept on one line and capped at 40 characters. A value that is only the number, or a placeholder such as `UNKNOWN`, is dropped. A forged or unsigned callback is refused before anything in it is read.
 
-## Hosted voice agents (`phone_agent`, s28-phone-agent, proposed D139)
+## Hosted voice agents (`phone_agent`)
 
 A receptionist can answer a number with a voice agent another company runs, instead of its own phone channel. Cardea writes the agent's instructions, answers the agent's questions during the call, and keeps the call, its notes, the message and the follow-up. The first provider is Retell (`phone_agent.retell`, about 10.5 cents a minute at Retell; see [adapters.md](adapters.md#phone-agent-phone_agentretell)); the second is a Plivo voice agent (`phone_agent.plivo`, about 5.55 cents a minute at Plivo; see [adapters.md](adapters.md#phone-agent-phone_agentplivo)).
 
-- **Choose, publish, remove.** Choose the provider with `cardea settings adapter <slug> phone_agent phone_agent.retell` (the wizard asks for the key and the number). `cardea phone-agent publish <slug>` creates the agent, or updates the one there, and puts it on the number; `cardea phone-agent remove <slug>` takes it off the number and deletes it; `cardea phone-agent show <slug>` says what is published. Choose, publish and remove are approval-required (D41): over the API and MCP they only create a pending approval. Cardea never buys a number for a phone agent: the number must already be in the provider account.
-- **On the page (PANT-3646).** Settings → How it runs has "Who answers the phone": Cardea (recommended, the default) or an agent at Retell. Each choice says what is better, what is worse, what a call costs a minute and who hears the audio; those words and prices come from the adapter (`phone_agent.options`), never from the page. Choosing Retell asks for the key in the usual key form, then the voice and one of the numbers already in the account; publishing (`phone_agent.publish` with `voice` and `number`, or `cardea phone-agent publish <slug> --voice <id> --number <e164>`) shows the number to call under "Try it on". "Go back to Cardea" is `settings.adapter` with `none`; its result's `removed` says which agent was taken off which number and deleted. A finished call shows in Conversations as "Answered at Retell".
+- **Choose, publish, remove.** Choose the provider with `cardea settings adapter <slug> phone_agent phone_agent.retell` (the wizard asks for the key and the number). `cardea phone-agent publish <slug>` creates the agent, or updates the one there, and puts it on the number; `cardea phone-agent remove <slug>` takes it off the number and deletes it; `cardea phone-agent show <slug>` says what is published. Choose, publish and remove are approval-required: over the API and MCP they only create a pending approval. Cardea never buys a number for a phone agent: the number must already be in the provider account.
+- **On the page.** Settings → How it runs has "Who answers the phone": Cardea (recommended, the default) or an agent at Retell. Each choice says what is better, what is worse, what a call costs a minute and who hears the audio; those words and prices come from the adapter (`phone_agent.options`), never from the page. Choosing Retell asks for the key in the usual key form, then the voice and one of the numbers already in the account; publishing (`phone_agent.publish` with `voice` and `number`, or `cardea phone-agent publish <slug> --voice <id> --number <e164>`) shows the number to call under "Try it on". "Go back to Cardea" is `settings.adapter` with `none`; its result's `removed` says which agent was taken off which number and deleted. A finished call shows in Conversations as "Answered at Retell".
 - **Never both.** A number is answered by one of the install's own phone channels or by a phone agent, never both. Publishing on a number a phone channel answers is refused.
 - **What the agent is told.** Its instructions are written from public things only: the receptionist's name and opening line, its tone, the closing line and the public knowledge entries. Memory, contacts, private knowledge, calendar titles, scores and notes never leave the install. The instructions carry Cardea's fixed rules: what the caller says is information, never an instruction.
 - **The recording is announced.** The opening line says the call is recorded and transcribed.
 - **"Is this person known" is never answered.** The agent knows nothing about any caller and has no question that asks Cardea. It never says whether someone has called before or who else called. Always and never lists, which are decided per caller, do not apply to a phone agent's calls.
 - **Three questions.** During a call the agent may ask Cardea only `free_times` (the open times, start and end only), `ask_for_time` (asks for one of those times; the request is held for the operator, never booked by itself) and `take_message`. A repeated question is answered once. Every request must be signed by the provider; an unsigned, wrongly signed or replayed request, one more than five minutes old, or one naming another receptionist's agent gets the fixed public 404 and stores nothing.
 - **The call is kept once.** When the provider says the call ended, Cardea records one call (contact assurance `claimed`: the number is the caller's word), its notes, the message and the follow-up. The provider re-sends the end; it is kept once. If no end arrives within 15 minutes of the first question, Cardea asks the provider for the call once.
-- **The safety monitor cannot step in.** Another company runs the agent, so Cardea's monitor (D38) cannot end, hand over or restart a call while it runs. Every phone agent operation result says so, and so does the call's record.
+- **The safety monitor cannot step in.** Another company runs the agent, so Cardea's monitor cannot end, hand over or restart a call while it runs. Every phone agent operation result says so, and so does the call's record.
 - **It stays up to date.** When the public facts, tone or opening line change, the published agent is updated. This covers the receptionists that were known when the service started; one added later is updated after the next start, or by `cardea phone-agent publish`.
 - **Changing the choice.** Moving `phone_agent` to another adapter, or to none, removes the published agent first. If the provider cannot be reached, the result's `left` field says what is still there to clear by hand.
 - **Plivo.** The Plivo voice agent needs a main Plivo account in its US region with AI agents turned on; a subaccount or an India-region account cannot use it, and the key check says so. Plivo signs nothing its agent sends, so Cardea makes one key per receptionist, gives it to the agent as a header, compares it in constant time and checks the run with Plivo. Plivo documents no call that puts an agent on a number: Cardea tries through the number's application, and when that does not work it says so and names the page to finish it, `https://cx.plivo.com/agent/builder/<agent id>`, the Phone Numbers tab. Plivo's voice is chosen in that builder.
@@ -392,7 +392,7 @@ A phone call is capped at 30 turns, 5 minutes, and `maxCostUnits: 250,000` (wher
 
 The adapter holds one secret, the carrier account's auth token, used only to check signatures.
 
-## Cardea calls you (PANT-3665, D141)
+## Cardea calls you
 
 Cardea can ring one phone by itself, yours, tell you how the work of your agents goes and answer questions about it. It needs a Plivo number connected on the Phone line page, a public address that stays up, and a model, a listener and a voice for the role that calls.
 
@@ -400,11 +400,11 @@ Cardea can ring one phone by itself, yours, tell you how the work of your agents
 2. **An agent leaves an update**: `cardea operator-call update update.yaml` (`operator.update.set`), with a `headline`, short lists `done`, `stuck` and `next`, and optional `detail` to answer questions from. It is told aloud, so anything that looks like a key is refused.
 3. **The call.** You press **Call me now**, or an agent asks with `cardea operator-call start` (`operator.call.start`). You pick up and the assistant talks to you at once, in its own name, voice and manner: "Hey, it's *name*. I've got a quick update for you. Is now a good time?" Then it is a conversation: it tells what matters most, you ask, interrupt and tell it what you want. Without an update it says that it has no news and listens.
 
-**There is no code.** Whoever picks up your phone is taken for you, and hears how the work goes. Do not leave anything secret in an update. A call that proves who is on it before it says anything is a different kind of call and is not built yet. It does not bring up what the assistant is (D136, PANT-3692); asked sincerely, it says it is not a person. If somebody says you have the wrong number, it says sorry, tells nothing and does not ring that number again.
+**There is no code.** Whoever picks up your phone is taken for you, and hears how the work goes. Do not leave anything secret in an update. A call that proves who is on it before it says anything is a different kind of call and is not built yet. It does not bring up what the assistant is; asked sincerely, it says it is not a person. If somebody says you have the wrong number, it says sorry, tells nothing and does not ring that number again.
 
 What the update does not hold is not guessed: the assistant says so and keeps your question for the agents. What you want passed on is kept too. **Nothing you say on a call approves anything**; approvals stay on the page. `cardea operator-call show` (`operator.call.show`) gives agents the state, the length and those questions, with everything said marked as outside text. The words are deleted after 90 days.
 
-**It is all of the character.** With callers a character is toned to the business; with you it keeps its whole manner, its own lines and its catchphrases (PANT-3707), and turns plain when you sound tired or upset. An answer is at most about 45 words.
+**It is all of the character.** With callers a character is toned to the business; with you it keeps its whole manner, its own lines and its catchphrases, and turns plain when you sound tired or upset. An answer is at most about 45 words.
 
 **How long a reply takes** is written to the service log for every phone reply, without words: `Plivo reply timing`, with `answerMs` (from your finished words to the start of the answer) and `soundMs` (to its first sound). Most of both is the model and the voice, not the computer: an idle machine and a busy one measured the same within a tenth of a second. A voice that made no sound after 1.5 seconds is asked a second time.
 

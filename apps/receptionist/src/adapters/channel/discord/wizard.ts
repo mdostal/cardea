@@ -1,4 +1,4 @@
-// Wizard step for `channel.discord` (c4-discord-adapter, D45, C4.92).
+// Wizard step for `channel.discord`.
 // Prints the exact steps to create the Discord bot, asks for the bot token with masked input,
 // validates its shape offline before anything is stored, and asks for the notice destination.
 import type { WizardStep } from '@cardea/conversation';

@@ -1,4 +1,4 @@
-// The wizard's first section, "Assistants and roles" (PANT-3336, PANT-3395, D108), in the order a person thinks:
+// The wizard's first section, "Assistants and roles", in the order a person thinks:
 // the assistants (who answers), the roles (what they do), who they answer for, what each role may know, and
 // a grid of which assistant does which role. The model, the test talk, the phone and the rest follow.
 //
@@ -10,11 +10,11 @@
 // Several assistants on one role. The ticked ones are the role's allowed assistants and one is the usual one,
 // the default a call gets. That is the pairing of assistants/model.ts, unchanged.
 //
-// Protected (D41): a role for the team, knowledge that is not for everyone, an assistant on both sides of the
+// Protected: a role for the team, knowledge that is not for everyone, an assistant on both sides of the
 // wall, and a manner written in your own words are taken from a person at the terminal; from a browser or an
 // AI client the whole setup waits as one pending approval.
 //
-// Answers files written before PANT-3395 use `assistant.mode`, `role.template` and so on, one role per run.
+// Answers files of older versions use `assistant.mode`, `role.template` and so on, one role per run.
 // `normalizeRoleAnswers` turns them into the keys below, so they set up exactly what they did.
 import type { Answers } from '@cardea/conversation';
 import {
@@ -185,7 +185,7 @@ export interface AssistantSetup {
   character: string | null;
   /** Already stored under this name: used as it is, nothing about it changes. */
   stored: boolean;
-  /** Its manner is in the operator's own words: a protected change (D41). */
+  /** Its manner is in the operator's own words: a protected change. */
   ownWords: boolean;
 }
 
@@ -292,7 +292,7 @@ function assistantStep(n: number, answers: Answers, onFile?: RolesOnFile): CoreW
           about: MANNER_WORDS[value].about,
         })),
       },
-      // Offered only when there is one to take: a character is brought in at the terminal (D41).
+      // Offered only when there is one to take: a character is brought in at the terminal.
       ...(looks.length === 0
         ? []
         : [
@@ -406,7 +406,7 @@ export function templateKnowledge(template: Pick<RoleTemplate, 'knowledge'>): st
     .join(',');
 }
 
-/** The levels a role may be given at all: a role for people outside reads only what anyone may hear (D58). */
+/** The levels a role may be given at all: a role for people outside reads only what anyone may hear. */
 const offeredLevels = (template: RoleTemplate): string[] =>
   DEFAULT_LEVELS.filter((level) => template.audience === 'inside' || isOutsideLevel(level)).map((level) => level.id);
 
@@ -607,7 +607,7 @@ export function roleChoiceOf(answers: Answers, onFile?: RolesOnFile): RoleChoice
   return roleChoicesOf(answers, onFile)[0] as RoleChoice;
 }
 
-/** True for a role for the team, or one that reads a level that is not for everyone: both need a person (D41). */
+/** True for a role for the team, or one that reads a level that is not for everyone: both need a person. */
 export function readsInside(choice: Pick<RoleChoice, 'audience' | 'knowledge'>): boolean {
   return choice.audience === 'inside' || internalLevels(choice.knowledge ?? []).length > 0;
 }
@@ -642,7 +642,7 @@ export function wallRefusal(crossings: readonly { role: string; assistants: stri
 }
 
 /**
- * Whether these answers need a person at the terminal (D41), read from normalised answers: a role for the
+ * Whether these answers need a person at the terminal, read from normalised answers: a role for the
  * team, knowledge that is not for everyone, an assistant on both sides of the wall, or a manner in own words.
  */
 export function rolesNeedPerson(answers: Answers, onFile?: RolesOnFile): boolean {
@@ -656,7 +656,7 @@ export function rolesNeedPerson(answers: Answers, onFile?: RolesOnFile): boolean
 /** Text someone typed, safe on one terminal line: quoted, with control and direction characters escaped. */
 const quoted = (value: string): string => escapedForTerminal(JSON.stringify(value));
 
-/** What a person approves when a setup waits for them: each role, what it reads, and each assistant (D41). */
+/** What a person approves when a setup waits for them: each role, what it reads, and each assistant. */
 export function roleApprovalSummary(given: Answers): string {
   const normalized = normalizeRoleAnswers(given);
   const answers = normalized.ok ? normalized.answers : given;
@@ -692,7 +692,7 @@ export function roleNotes(answers: Answers, onFile?: RolesOnFile): string[] {
   const warning = wallRefusal(crossings);
   if (warning !== undefined) {
     notes.push(
-      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval (D41, D110).`,
+      `Warning: ${warning} A person confirms it at the terminal (--yes does not apply); from a browser it waits for a person's approval.`,
     );
   } else if (rolesNeedPerson(answers, onFile)) {
     notes.push('From a browser, this waits for your OK. Nothing is made until you give it.');

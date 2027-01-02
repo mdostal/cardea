@@ -1,5 +1,5 @@
-// Exporting an approved share (s23-export, docs/plan.md section 5.1 of cardea-s23-improve-for-others), on the CLI,
-// the operator API and MCP alike (D27):
+// Exporting an approved share, on the CLI,
+// the operator API and MCP alike:
 //
 //   share.export      writes an approved share's exact bytes as lesson-<id>.yaml and gives the prefilled issue link(s)
 //   share.repository  sets or clears the public repository a link is made for, as owner/name
@@ -7,10 +7,10 @@
 // Cardea sends nothing itself: a person opens the link in their own browser, signed in to their own GitHub account,
 // and submits the form. This file and everything it imports at run time make no network call and hold no credential;
 // test/boundary/share-export-imports.test.ts keeps it that way, so it stays apart from ops/share.ts, which reaches the
-// judge model. Setting the address is protected (D41): over the API and MCP (and so the setup chat) it only stores a
-// pending approval, applied when a person approves it at the terminal or, signed in, in the browser (D110); at the
+// judge model. Setting the address is protected: over the API and MCP (and so the setup chat) it only stores a
+// pending approval, applied when a person approves it at the terminal or, signed in, in the browser; at the
 // CLI a person confirms it in an interactive terminal, which a script cannot. The address has no default. Clearing
-// it takes effect at once. Both need install authority (D10).
+// it takes effect at once. Both need install authority.
 import { z } from 'zod';
 import {
   exportFolder,

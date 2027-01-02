@@ -1,4 +1,4 @@
--- PANT-4312 (s45-after): lines of a call that Cardea did not hear itself. `call_turns.source` is the adapter whose
+-- Lines of a call that Cardea did not hear itself. `call_turns.source` is the adapter whose
 -- transcript a line is from, null for Cardea's own. They come after the call's own lines by `idx` and belong where
 -- `at_ms` says. A call on the channel `channel.transcript` has no other lines. Deleting the meeting deletes what was
 -- fetched for it, wherever it is; the notes of a call that keeps lines of its own are written again from those.

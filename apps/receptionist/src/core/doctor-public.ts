@@ -1,4 +1,4 @@
-// The doctor finding for the public address (S1.76): adapters that declare routes are reachable only
+// The doctor finding for the public address: adapters that declare routes are reachable only
 // through `public_base_url`, which must be set and https. Offline, like every doctor check.
 
 export interface PublicEndpointFinding {

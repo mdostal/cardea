@@ -1,5 +1,5 @@
-// `calendar.google`: reads one calendar through the provider's API, live and read-only (j3-calendar-google,
-// J3.59, J3.61, J3.62). The requests are plain ones: two kinds of them need no client package.
+// `calendar.google`: reads one calendar through the provider's API, live and read-only.
+// The requests are plain ones: two kinds of them need no client package.
 //
 // Each read asks for the whole window, page by page. A page that fails after the first gives what there
 // is with `complete: false`, so that nothing missing is taken for cancelled. The provider's change token
@@ -227,7 +227,7 @@ export function createGoogleReader(
       return { events: events.map(({ event }) => event), ...rest };
     },
 
-    /** freebusy.query for the receptionist's calendar and every listed one (S13.6): intervals only. */
+    /** freebusy.query for the receptionist's calendar and every listed one: intervals only. */
     async busy(window, signal, options): Promise<BusyResult> {
       const ids = [...new Set([settings.calendar, ...(options?.calendars ?? [])])].slice(0, FREEBUSY_MAX_CALENDARS);
       const body = JSON.stringify({ timeMin: window.from, timeMax: window.to, items: ids.map((id) => ({ id })) });

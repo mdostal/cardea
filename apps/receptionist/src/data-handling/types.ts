@@ -1,4 +1,4 @@
-// What an operator holding other people's data can do with it (m5-forget-export-retention): erase one
+// What an operator holding other people's data can do with it: erase one
 // person, export a receptionist's knowledge, and delete what is older than the period they set. Types
 // only, so the operations layer can name them without importing the code that deletes.
 import type { AuditActor, AuditSurface } from '../log/audit.js';

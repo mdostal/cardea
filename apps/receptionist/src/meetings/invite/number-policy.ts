@@ -1,5 +1,5 @@
-// The number policy for dialling into a meeting (j3-invite-parser, plan sections
-// 4.3 and 4.8). A dial-in number comes from an invitation a stranger wrote, so
+// The number policy for dialling into a meeting.
+// A dial-in number comes from an invitation a stranger wrote, so
 // it is called only when it is an ordinary number in a country the operator
 // allowed. Number types come from libphonenumber-js with its full metadata
 // (`/max`): the default metadata cannot tell number types apart.

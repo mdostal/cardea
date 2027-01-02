@@ -1,4 +1,4 @@
-// Which time in a room is this meeting's (PANT-4313). Rooms are used back to back, so the service's transcript of one
+// Which time in a room is this meeting's. Rooms are used back to back, so the service's transcript of one
 // may hold the words of the meeting before it or after it. Those are never taken: in doubt nothing is, because a
 // missing line is a small fault and another meeting's line a large one. `ownTime` says it from what Cardea knows of the
 // room, `ownSessions` from what the service knows of who met there. Times are epoch ms.

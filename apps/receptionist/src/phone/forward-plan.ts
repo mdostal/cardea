@@ -1,4 +1,4 @@
-// The list of phones callers are put through to, as an operator changes it (PANT-3738, D152). Pure: what is asked is
+// The list of phones callers are put through to, as an operator changes it. Pure: what is asked is
 // laid over what is stored, and every new number is checked. A number is never repeated in a refusal.
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { z } from 'zod';

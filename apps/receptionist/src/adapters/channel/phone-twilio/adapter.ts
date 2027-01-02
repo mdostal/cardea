@@ -1,10 +1,10 @@
-// `channel.phone-twilio` (s1-phone-twilio, D35): the live channel for a phone number on Twilio. The
+// `channel.phone-twilio`: the live channel for a phone number on Twilio. The
 // carrier does the speech; Cardea answers its webhooks, runs each call through the conversation host
 // and the carrier-speech runtime, and forwards with a cold dial or takes a message.
 //
 // The carrier pulls every step of an answered call from a webhook, so the channel calls nobody's API
 // for one: a forward is the TwiML returned to the `action` webhook. The one call it places itself is to
-// a meeting's dial-in number (meeting.ts, j3-dial-in-join), when the meeting runner asks it to join. `forward()` is that same step for a caller
+// a meeting's dial-in number (meeting.ts), when the meeting runner asks it to join. `forward()` is that same step for a caller
 // in core: it marks the session's call as dialling and resolves when the operator accepted (`yes`)
 // or the dial failed (`no`).
 import type {

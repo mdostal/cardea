@@ -1,4 +1,4 @@
-// The way one meeting is gone into, in the operator's words (PANT-4299, s45-shown): which way it is, what it can do
+// The way one meeting is gone into, in the operator's words: which way it is, what it can do
 // there, why nothing earlier in the order is used, and what would give a way in where there is none. Before the
 // meeting it is worked out from the settings and what the invitation holds; while it runs it is the way it is in by.
 // Fixed words only: nothing from the invitation, no link and no number.

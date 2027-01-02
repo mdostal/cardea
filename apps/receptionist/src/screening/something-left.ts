@@ -1,4 +1,4 @@
-// Whether a caller left anything that can be passed on (PANT-4161). "I have kept your message" is only said to a
+// Whether a caller left anything that can be passed on. "I have kept your message" is only said to a
 // caller who left one: wanting to speak to somebody, a greeting, a name or a yes is not a message. Decided from their
 // words in code, because the model may not have kept a reason yet. Their words are read here and go nowhere.
 

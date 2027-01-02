@@ -1,5 +1,5 @@
 // The pieces of "How it is built", by group: what each is set to, and whether that is the recommended
-// one, each adapter by its plain label (PANT-2740); the ids are behind "Technical names". Every value
+// one, each adapter by its plain label; the ids are behind "Technical names". Every value
 // is shown as text, never as markup.
 import type { WizardStackRow } from '../api/operations';
 

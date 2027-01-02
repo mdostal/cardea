@@ -1,4 +1,4 @@
-// Contact levels screen (D55, D58, D68): basic lists of people waiting at each knowledge level,
+// Contact levels screen: basic lists of people waiting at each knowledge level,
 // showing their level and why. No pipeline views, reports or funnels.
 // All outside text (person name, reason) is rendered through `UntrustedText` as text, never HTML.
 

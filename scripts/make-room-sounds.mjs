@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes the room sounds that ship with Cardea (D79, PANT-4293): four soft beds of a minute each, and the
+// Makes the room sounds that ship with Cardea: four soft beds of a minute each, and the
 // short music a caller hears while people are rung. Every sample is computed here from a seeded random
 // generator and plain arithmetic: no recording, no sample library, no real or cloned voice and no
 // speech service goes in, so they are the project's own work under the project's licence (see the

@@ -1,7 +1,7 @@
-// The operator address (s12-operator-address, D92), on the CLI, the operator API and MCP alike (D27):
+// The operator address, on the CLI, the operator API and MCP alike:
 //
 //   operator_address.get  the trusted https address a phone reaches the operator listener on (read)
-//   operator_address.set  chooses it: none, tailscale or own_url (D41: changing the adapter is approved
+//   operator_address.set  chooses it: none, tailscale or own_url (changing the adapter is approved
 //                         by a person at the terminal; API and MCP only leave a pending approval)
 import { z } from 'zod';
 import {
@@ -30,8 +30,8 @@ const getOutput = z.strictObject({
   host: z.string().nullable(),
   /** Host names `CARDEA_UI_HOSTS` adds on top, as an override. */
   override_hosts: z.array(z.string()),
-  /** Ways not built yet, shown greyed (D90). */
-  planned: z.array(z.strictObject({ id: z.string(), label: z.string(), ticket: z.string() })),
+  /** Ways not built yet, shown greyed. */
+  planned: z.array(z.strictObject({ id: z.string(), label: z.string() })),
 });
 
 export const operatorAddressGetOperation: Operation<typeof getInput, typeof getOutput> = {
@@ -50,7 +50,7 @@ export const operatorAddressGetOperation: Operation<typeof getInput, typeof getO
       url: view.url ?? null,
       host: view.host ?? null,
       override_hosts: view.overrideHosts,
-      planned: view.planned.map((p) => ({ id: p.id, label: p.label, ticket: p.ticket })),
+      planned: view.planned.map((p) => ({ id: p.id, label: p.label })),
     };
   },
 };
@@ -94,7 +94,7 @@ export const operatorAddressSetOperation: Operation<typeof setInput, typeof setO
       );
       return { provider: outcome.provider, url: outcome.url ?? null, lines: outcome.lines };
     } catch (error) {
-      // The page gets its own words where the terminal's name a command (PANT-3649).
+      // The page gets its own words where the terminal's name a command.
       if (error instanceof OperatorAddressError)
         throw new OperationError(readOnPage(ctx) && error.page !== undefined ? error.page : error.message);
       throw error;

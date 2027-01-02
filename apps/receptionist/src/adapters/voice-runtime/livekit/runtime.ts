@@ -1,4 +1,4 @@
-// The LiveKit voice runtime (s1-livekit-runtime). LiveKit Agents does the
+// The LiveKit voice runtime. LiveKit Agents does the
 // speech-to-text, voice activity detection and text-to-speech in its worker;
 // the engine is the only brain (the worker's LLM node calls back over the
 // link). No warm transfer, and no audio

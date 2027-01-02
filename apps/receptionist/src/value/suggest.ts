@@ -1,4 +1,4 @@
-// The operator's answer to each value outcome (s21-suggest-confirm, PANT-3404, D117). Every outcome the policy
+// The operator's answer to each value outcome. Every outcome the policy
 // decides for a rated item becomes a suggestion in the registry (`value_suggestions`). Under the default
 // setting (`confirm: operator_calls`) an assistant outcome that does not wait is assigned at once; an operator
 // call, a together call (when that band is on), and anything that waits (a thin rating, a limit, a block) is
@@ -8,7 +8,7 @@
 // becomes a new pending suggestion; the confirmed one stays in force until that is answered. An unanswered
 // suggestion leaves the item on the path it would take without this epic: the receptionist it came in on, with
 // the assistant it would pick (decision 3). The scam hold (`decline_hold`) is no assignment: it makes no
-// suggestion and drops a pending one, and the hold for approval (D95, D113) is unchanged.
+// suggestion and drops a pending one, and the hold for approval is unchanged.
 //
 // Only ids, enums and numbers are stored here; the item's id is shown to API and MCP clients as untrusted data.
 import { randomBytes } from 'node:crypto';
@@ -47,7 +47,7 @@ export interface Suggestion {
   waits: boolean;
   state: SuggestionState;
   /**
-   * True for an operator or together call assigned at once under `assign_and_tell` (s21-autonomy-ladder): the
+   * True for an operator or together call assigned at once under `assign_and_tell`: the
    * operator was told, and can still change or drop it until the call starts.
    */
   told: boolean;
@@ -134,7 +134,7 @@ async function assignedRow(store: Store, slug: string, item: ValueItemRef): Prom
 }
 
 /**
- * Whether an outcome is assigned without asking at this autonomy level (s21-autonomy-ladder): never at
+ * Whether an outcome is assigned without asking at this autonomy level: never at
  * `suggest`, never for anything that waits (a thin rating, a limit, a block) and never for a scam hold; an
  * assistant call at the default and above; an operator or together call only at `assign_and_tell`.
  */
@@ -433,7 +433,7 @@ export interface SuggestionCount {
   dropped: number;
 }
 
-/** Confirmations, changes and drops per request kind, for s21-autonomy-ladder. */
+/** Confirmations, changes and drops per request kind. */
 export function suggestionCounts(home: HomePath, slug: string): Promise<SuggestionCount[]> {
   return withRegistry(home, async (store) => {
     const rows = await store.all<{ request_kind: string; confirmed: number; changed: number; dropped: number }>(
@@ -459,7 +459,7 @@ export const isPolicyOutcome = (value: string): value is PolicyOutcome =>
   (POLICY_OUTCOMES as readonly string[]).includes(value);
 
 /**
- * Applies what is in force for a booking to its meetings in the receptionist's own file (S21.11): an assistant
+ * Applies what is in force for a booking to its meetings in the receptionist's own file: an assistant
  * or together outcome whose role is this receptionist names the pair's assistant for each meeting of the
  * booking. Returns the meetings changed. A pair on another receptionist, and an operator outcome, change no
  * meeting yet: moving a meeting to another receptionist and the operator joining in its place are not built

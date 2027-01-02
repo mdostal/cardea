@@ -1,4 +1,4 @@
-// What the points step (s24-points) puts on the call screen, from the `screen.show` answer and the stream: Cardea's
+// What the points step puts on the call screen, from the `screen.show` answer and the stream: Cardea's
 // quick points with whether the operator hid or pinned each, the agreed and open list, the names and sites heard,
 // and the screen's spend in the call. Pure: no React. The words are outside text, only ever shown through
 // `UntrustedText`; ids, line numbers, kinds and cents come from the events' data.
@@ -152,7 +152,7 @@ const word = (value: unknown): string | null =>
   typeof value === 'string' && /^[a-z_]{1,32}$/.test(value) ? value : null;
 
 /**
- * The lookups of the call (s24-research), oldest first, each at its latest state: what `screen.show` saw, then the
+ * The lookups of the call, oldest first, each at its latest state: what `screen.show` saw, then the
  * stream's `screen.lookup` events, and `answered`, what this screen's own presses were answered, until the stream
  * brings them. The host and the description are the page's own words, never instructions.
  */

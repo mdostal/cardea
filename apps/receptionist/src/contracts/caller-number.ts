@@ -1,4 +1,4 @@
-// The two ends of a phone call as the operator's record keeps them (PANT-3747, D157): the number that called, or
+// The two ends of a phone call as the operator's record keeps them: the number that called, or
 // that it was withheld, and the line that was dialled. For the operator only: a channel hands them to the host
 // beside the contact, the events layer takes them off before the conversation begins, and they never reach a
 // model, an event, a log or a spoken line.

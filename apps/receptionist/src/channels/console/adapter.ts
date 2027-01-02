@@ -1,12 +1,12 @@
-// channel.console (s1-console-channel): a text channel of kind `message` that
+// channel.console: a text channel of kind `message` that
 // runs one conversation in the terminal. The caller is whoever types; their
 // label is a claim, so the contact's assurance is `claimed`. Only the operator at
-// the terminal can vouch for it, with `cardea talk --vouched` (PANT-3005): the contact is then
+// the terminal can vouch for it, with `cardea talk --vouched`: the contact is then
 // `carrier_attested`, as a returning phone caller is, and the session is marked `vouchedBy: terminal`.
 // Its id is still derived under `console`, so a vouched label never reaches a phone caller's card.
 //
-// It keeps its own session loop (`session.ts`) rather than the text session runner
-// (c4-channel-message-contract): `talk` shows the opening line, polls the limits each second and
+// It keeps its own session loop (`session.ts`) rather than the text session runner:
+// `talk` shows the opening line, polls the limits each second and
 // simulates a forward, none of which a text channel does. It still has the parts of the message
 // contract, so it passes the same conformance suite: `listen` reports each typed line as a direct
 // message in the one thread `console`, and `deliver` prints a line. `run` and `listen` read the
@@ -35,11 +35,11 @@ export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> 
   /** The channel session reference; one per run. */
   sessionRef?: string;
   /**
-   * The operator vouched for the label at the terminal (PANT-3005): set only by `cardea talk --vouched`,
+   * The operator vouched for the label at the terminal: set only by `cardea talk --vouched`,
    * never from what is typed, an API or MCP call.
    */
   vouched?: boolean;
-  /** Holds the setup interview of this name in place of a call (S16-09). */
+  /** Holds the setup interview of this name in place of a call. */
   intake?: string;
 }
 

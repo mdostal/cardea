@@ -1,7 +1,7 @@
-// The operator's existing numbers (s11-one-phone, D74). Each old line is either forwarded to the
+// The operator's existing numbers. Each old line is either forwarded to the
 // receptionist's number or ported to its carrier. A forward counts only once a test call to the old
 // number has come back to the receptionist; a line is retired only after that. The test call is the
-// operator's, from a phone they name: Cardea places no call for it (J3.50). Retiring is the operator's
+// operator's, from a phone they name: Cardea places no call for it. Retiring is the operator's
 // own act: Cardea never cancels service at another carrier.
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
@@ -283,7 +283,7 @@ export interface ForwardTestOutcome {
 }
 
 /**
- * Proves a line. Cardea places no call for it (J3.50: the meeting dial-in is its only outbound call):
+ * Proves a line. Cardea places no call for it (the meeting dial-in is its only outbound call):
  * this opens a test window, and the operator calls the old number from the phone they named. When
  * that call comes back to the receptionist through the forward, the service marks the line
  * forward-verified (`recordForwardArrival`); a window that runs out leaves it forward-pending with a

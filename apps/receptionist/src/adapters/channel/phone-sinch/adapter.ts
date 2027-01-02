@@ -114,7 +114,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     };
 
     if (event.event === 'call.webhook.stream.ended') {
-      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
+      // The stream closed on a failure: say so with the carrier's own voice before hanging up.
       if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
       if (current && leg !== current.leg) return nothing();
       if (current?.phase !== 'forward' || !current.target || !settings.numberE164)
@@ -155,7 +155,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
       wiring.reports?.forwardResult(current.live?.sessionId ?? '', current.target, 'no');
       const result: ForwardResult = { mode: 'cold', targetId: current.target, reached: 'no', by: by(current) };
       // Nobody took it: the caller is told and asked for a message, on a new stream that can only take
-      // one (S11.16, PANT-3090). Its outcome is `message_taken` why `forward_failed`.
+      // one. Its outcome is `message_taken` why `forward_failed`.
       clearTimeout(current.timer);
       current.settle(result);
       let line: string | undefined;
@@ -212,13 +212,13 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     if (!settings.numberE164 || international(event.call.to?.phone?.number) !== settings.numberE164) return refused;
     const from = international(event.call.from?.phone?.number);
     const ends: PhoneEnds = { from: callerNumberOf(from), to: settings.numberE164 };
-    // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
+    // A new call answered busy never reaches a conversation: it is kept as a missed call.
     const missed = () => {
       busyMissed(self, from, ends, id);
       return busy;
     };
     if (full(self)) return missed();
-    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    // The operator's forwarding test of an old line, come back through it.
     if (wiring.forwardTestArrived !== undefined) {
       const test = await wiring.forwardTestArrived({ from }).catch(() => false);
       if (test) return svaml({ commands: [{ command: 'answer' }, say(FORWARD_TEST_LINE), hangup()] });
@@ -226,7 +226,7 @@ export function sinchChannel(settings: Settings, wiring: SinchWiring, speech: Sp
     let greeting: string | undefined;
     let contact: ContactRef;
     try {
-      // The caller's assistant is picked before the greeting, and the call's voice is that assistant's (PANT-3386).
+      // The caller's assistant is picked before the greeting, and the call's voice is that assistant's.
       contact = await callerOf(self, from, id);
       greeting = await wiring.openingLine('screen', contact);
       // Sinch does not record: a call that would be announced and could not be recorded is not taken.

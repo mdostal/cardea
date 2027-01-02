@@ -1,4 +1,4 @@
-# Google Meet listening (PANT-3266)
+# Google Meet listening
 
 Use the existing remote receiver tap and caption queue. Test refusal before setup, mid-turn close, silence, delayed captions and local shutdown independently. Keep keys in Node and send receiver audio with an empty vocabulary. Supplying the assistant or company name can cause Google to substitute it for a similar name the caller gives. Only final words enter the ordinary meeting conversation. The model and its rules still decide replies.
 

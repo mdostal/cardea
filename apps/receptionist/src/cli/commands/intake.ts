@@ -1,4 +1,4 @@
-// `cardea intake …`: thin wrappers over the setup-interview operations (S16-09, S16-10). An interview is started
+// `cardea intake …`: thin wrappers over the setup-interview operations. An interview is started
 // with `cardea talk <slug> --intake <name>` or `cardea meetings join <slug> --intake <name>`; `review` shows its
 // cards and `apply` creates them after one confirmation.
 import type { Command } from 'commander';

@@ -1,4 +1,4 @@
-// The value ratings' own store (s21-value-rating): one row per version, newest is current.
+// The value ratings' own store: one row per version, newest is current.
 import type { Store } from '../store/sqlite.js';
 import type {
   RequestKind,
@@ -133,7 +133,7 @@ export async function saveRating(
   });
 }
 
-/** A kind still owed for one item (PANT-3457): failed model calls for this request text, and the next try. */
+/** A kind still owed for one item: failed model calls for this request text, and the next try. */
 export interface KindTries {
   requestHash: string;
   failures: number;

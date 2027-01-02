@@ -1,9 +1,9 @@
-// What a finished call does about the person who called (PANT-2881, D81, D41): offers them to the
+// What a finished call does about the person who called: offers them to the
 // receptionist's contact book by putting a proposal in the contacts outbox, where it waits for the
 // operator. With `contacts_sink.auto_send` on, the proposal is sent at once instead. It runs after the
 // call is written and after the caller has hung up, off the audio path: a failure here is reported and
 // swallowed, so a contact book that is down, or an outbox that cannot be written, never touches a
-// call. With no contact book chosen nothing is held and nothing is offered anywhere (D9).
+// call. With no contact book chosen nothing is held and nothing is offered anywhere.
 
 import { type FinishedCall, proposalFromCall } from '../contacts-outbox/call.js';
 import { sendRow } from '../contacts-outbox/send.js';

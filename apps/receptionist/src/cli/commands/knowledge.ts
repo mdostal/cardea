@@ -1,4 +1,4 @@
-// `cardea knowledge …`: thin wrappers over the knowledge operations (M5-K). Making an entry public
+// `cardea knowledge …`: thin wrappers over the knowledge operations. Making an entry public
 // is approval-required: at a terminal the command shows the exact text a caller could hear and asks.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -157,7 +157,7 @@ export function registerCommands(program: Command): void {
   });
 }
 
-/** The checked list behind the Knowledge screen (PANT-3520): a site read into facts, and one approval for the kept ones. */
+/** The checked list behind the Knowledge screen: a site read into facts, and one approval for the kept ones. */
 function registerSiteAndFacts(knowledge: Command): void {
   const site = knowledge.command('site').description("Read a company's website into the checked list of facts.");
   registerOperationCommand(site, knowledgeSiteReadOperation, {

@@ -1,4 +1,4 @@
-// Rings the operator (PANT-3665, D141). Together with the approved dispatch in core/main.ts this is the only caller
+// Rings the operator. Together with the approved dispatch in core/main.ts this is the only caller
 // of the phone company's dial, and it takes no number: it reads the operator's own from the store. A boundary test
 // (test/boundary/operator-dial.test.ts) holds both.
 import type { PlivoNumbers } from '../adapters/numbers/plivo/adapter.js';

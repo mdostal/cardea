@@ -44,7 +44,7 @@ Ask in one message, in plain words:
 
 You need no phone number, calendar or meeting account for the first test talk. Those come later.
 
-<!-- setup chat (setup.chat.*, PANT-3394): once it is on dev, say here that the person can have this conversation with Cardea itself in the browser, and when to choose which. -->
+<!-- setup chat (setup.chat.*): once it is on dev, say here that the person can have this conversation with Cardea itself in the browser, and when to choose which. -->
 
 ## 4. Walk the wizard
 

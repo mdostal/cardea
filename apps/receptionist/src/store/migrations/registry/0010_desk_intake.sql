@@ -1,4 +1,4 @@
--- Shared LinkedIn intake through the install desk (S13.17, PANT-3240, D103).
+-- Shared LinkedIn intake through the install desk.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
 -- The install's enrolled connection per provider (the lease): one active row per provider, so a second
@@ -44,7 +44,7 @@ create table desk_items (
 ) strict;
 create index desk_items_thread on desk_items (connection_id, thread_key, received_at);
 
--- Every step of every item, in order: the item history and the desk's event outbox (D47). Ids, enums and
+-- Every step of every item, in order: the item history and the desk's event outbox. Ids, enums and
 -- fixed reason codes only, never the sender's text.
 create table desk_item_events (
   seq integer primary key autoincrement,

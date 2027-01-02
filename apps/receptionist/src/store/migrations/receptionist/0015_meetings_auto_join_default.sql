@@ -1,4 +1,4 @@
--- D50 (d4-meeting-defaults): new receptionists default meetings.auto_join to 'anyone',
+-- New receptionists default meetings.auto_join to 'anyone',
 -- so any existing stored settings document without an explicit auto_join value records
 -- 'trusted_organisers' here so its behaviour does not change under it.
 

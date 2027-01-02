@@ -1,14 +1,14 @@
-// Meeting links in an invitation (j3-invite-parser, plan section 4.8). Pure code:
+// Meeting links in an invitation. Pure code:
 // nothing here fetches, resolves or follows an address. A link is recognised
 // only when its scheme is https, it has no user part and no unusual port, its
 // host is a platform's domain or ends with a dot and that domain, and its path
 // has the shape the platform uses for a meeting. Everything else is not a link.
 //
 // The host rules are data, one line per platform. They were checked against the
-// platforms' own documentation when this file was written; the evidence is in
-// the pull request of j3-invite-parser and the list is in docs/meetings.md.
+// platforms' own documentation when this file was written; the
+// list is in docs/meetings.md.
 
-/** The platforms of the meeting-join contract (plan section 4.1); this file adds no name. */
+/** The platforms of the meeting-join contract; this file adds no name. */
 export type InvitePlatform = 'zoom' | 'google_meet' | 'teams' | 'webex' | 'unknown';
 
 /** A platform's host rule and the path shapes of its meeting links. */

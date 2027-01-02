@@ -1,4 +1,4 @@
-// Conversation-safety contract (D38, D42): the three layers' types. Fixed
+// Conversation-safety contract: the three layers' types. Fixed
 // rules reach the model only as `TrustedRules`; limits are enforced in code
 // by the engine's `LimitCounter`; every reply passes an `OutputGuard` before
 // it reaches a Transport; a monitor may end, hand off or restart a session.
@@ -7,7 +7,7 @@ import type { ContactRef, ContentPart, ReplyEvent, Turn } from './turn.js';
 
 /**
  * What a model is given for one step: the trusted rules, then context. Every
- * context part carries its origin, and none of them is a rule (B4.29).
+ * context part carries its origin, and none of them is a rule.
  */
 export interface ModelInput {
   rules: TrustedRules;
@@ -15,7 +15,7 @@ export interface ModelInput {
 }
 
 /**
- * Hard budgets enforced in code outside the model (B4.30). Every member is
+ * Hard budgets enforced in code outside the model. Every member is
  * required and finite; `validateLimits` rejects `Infinity`, `NaN` and
  * negative values. The engine's `LimitCounter` reads them; a `Transport`
  * never does.
@@ -60,7 +60,7 @@ export interface GuardVerdict {
  * counters and tool-call attempts; never the rules text or a secret.
  */
 export type MonitorEvent =
-  /** `repeatAsked`: the engine asked the party to say it once more, so this turn repeating their last is no loop (PANT-3706). */
+  /** `repeatAsked`: the engine asked the party to say it once more, so this turn repeating their last is no loop. */
   | { type: 'turn'; sessionId: string; turn: Turn; repeatAsked?: boolean }
   | { type: 'reply'; sessionId: string; event: ReplyEvent }
   /** The last reply was reworded before it was spoken: the other party never heard that text again. */
@@ -158,8 +158,8 @@ export interface GuardContext {
 }
 
 /**
- * Applied to every `reply` and `partial` before anything reaches a Transport
- * (B4.31). Returns a verdict, or a replacement event (for example a shortened
+ * Applied to every `reply` and `partial` before anything reaches a Transport.
+ * Returns a verdict, or a replacement event (for example a shortened
  * reply).
  */
 export type OutputGuard = (event: ReplyEvent, ctx: GuardContext) => GuardVerdict | ReplyEvent;
@@ -183,14 +183,14 @@ export function createOperatorTargets(ids: readonly string[]): OperatorTargets {
 }
 
 /**
- * What a conversation may do (B4.31, B4.36). Exactly three actions: no
+ * What a conversation may do. Exactly three actions: no
  * recording, settings or tool variant, and `forward` takes an operator target
  * id, never a phone number.
  */
 export type Action = { type: 'forward'; targetId: OperatorTargetId } | { type: 'take_message' } | { type: 'end' };
 
 /**
- * The narrow recording port (B4.36): it can only stop a recording, and stopping
+ * The narrow recording port: it can only stop a recording, and stopping
  * is final. Starting, settings and retention stay with the operator.
  */
 export interface RecordingControl {

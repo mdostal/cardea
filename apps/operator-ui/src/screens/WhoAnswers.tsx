@@ -1,8 +1,8 @@
-// "Who answers the phone" on How it runs (PANT-3646): Cardea, recommended and chosen by default, or a phone agent at
+// "Who answers the phone" on How it runs: Cardea, recommended and chosen by default, or a phone agent at
 // another company such as Retell. Each choice says what is better, what is worse, what a minute costs and who receives
 // the audio; a phone agent's price and words come from its adapter through `phone_agent.options`, never from this page.
-// Choosing one, putting it on a number and going back are approval-required (D41): the page asks, and a signed-in
-// person approves each one right here (D110). The key goes in the adapter's own key box; the page never reads it.
+// Choosing one, putting it on a number and going back are approval-required: the page asks, and a signed-in
+// person approves each one right here. The key goes in the adapter's own key box; the page never reads it.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { PhoneAgentOptions, PhoneAgentShown, SettingChange } from '../api/operations';

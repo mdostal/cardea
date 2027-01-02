@@ -1,4 +1,4 @@
-// One past meeting on a page of its own (PANT-3659, s29-meetings-page): when it was and what the invitation
+// One past meeting on a page of its own: when it was and what the invitation
 // called it, then its notes in the order they are read (summary, decisions, action items to tick, topics),
 // Copy, and the transcript. The notes and the transcript are the recorded call the meeting was held in
 // (`meetings.show` gives its `call_id`); ticks go through `calls.items.tick`, so they are kept by the service
@@ -71,7 +71,7 @@ function MeetingTranscript({ slug, callId, phone }: { slug: string; callId: stri
 const RECORD_MS = 1000;
 const RECORD_TRIES = 30;
 
-/** Where a meeting was: its platform, or this computer for one started here (PANT-3740). */
+/** Where a meeting was: its platform, or this computer for one started here. */
 const placeOf = (meeting: MeetingRecord) =>
   meeting.reason === 'started_here' ? 'on this computer' : platformText(meeting.platform);
 

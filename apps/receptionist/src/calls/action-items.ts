@@ -1,4 +1,4 @@
-// Action items as rows of their own (PANT-3658, s29-meeting-notes). The notes job writes one row per
+// Action items as rows of their own. The notes job writes one row per
 // item beside the notes; the comparison with Circleback appends its items here instead of writing the
 // whole notes value back, so a done mark set meanwhile stays. Notes stored before this get their rows
 // the first time they are read, in the order of the stored value, so `idx` is the place the operator
@@ -104,7 +104,7 @@ export async function addItems(db: Store, callId: string, actions: readonly Call
 }
 
 /**
- * Gives written notes their item rows when they have none yet: notes stored before PANT-3658, read for
+ * Gives written notes their item rows when they have none yet: notes stored by an older version, read for
  * the first time. Nothing happens to notes that have rows, so ticks are never touched.
  */
 export async function ensureItems(db: Store, callId: string): Promise<void> {

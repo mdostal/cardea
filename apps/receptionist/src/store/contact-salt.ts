@@ -1,4 +1,4 @@
-// The contact-id salt of one install (D58, s8-install-contact-identity). A contact id is the
+// The contact-id salt of one install. A contact id is the
 // caller's address hashed with this salt, so one caller has the same id at every receptionist of
 // one install and a different id in another install; an id says nothing about the number behind it.
 // The salt is made once, on first open of `instance.db`, and kept in `instance.db` `meta`; it is

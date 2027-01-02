@@ -1,10 +1,10 @@
-// Rolodex-only filing of a soft networker (PANT-2996, PRD R2.6, `ROLODEX_ONLY`). Triage routes a
+// Rolodex-only filing of a soft networker (`ROLODEX_ONLY`). Triage routes a
 // vendor or peer who wants to network or swap referrals to `rolodex_or_deflect` with `networking` set
 // (never to the pitch controller). The receptionist asks at most the two questions below, closes with
 // the fixed wrap-up line, books nothing, and offers the person to the contacts outbox with this proposal.
 //
 // What the person said (their name, company, what they do, who they serve, the referrals they give or
-// want) goes in the `untrusted` half and stays there (D38). Cardea's own vetting (signals, notes,
+// want) goes in the `untrusted` half and stays there. Cardea's own vetting (signals, notes,
 // domain age) is never put in the proposal and never in anything the person sees.
 import { createHash } from 'node:crypto';
 import { type ContactProposal, contactProposalSchema, deriveInstallRef } from '../contracts/contacts-sink.js';

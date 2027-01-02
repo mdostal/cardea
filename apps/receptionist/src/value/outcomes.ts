@@ -1,9 +1,9 @@
-// Deciding the outcome of each rated item under the operator's value policy (s21-value-policy, PANT-3403).
+// Deciding the outcome of each rated item under the operator's value policy.
 // Runs after the rating sweep. Only fixed values reach the policy: the booking's event type and start, where
 // the item came from, and the rating's number, kind, thin mark and hold. The outcome is computed and shown
-// here; each new outcome becomes a suggestion (s21-suggest-confirm, PANT-3404): one the default setting assigns
+// here; each new outcome becomes a suggestion: one the default setting assigns
 // at once, or one that waits for the operator. What is in force for a booking is applied to its meetings; a
-// mail draft's link (D88) is stored only, for the mail work that reads it.
+// mail draft's link is stored only, for the mail work that reads it.
 import { openBookingStore } from '../booking/store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Store } from '../store/sqlite.js';
@@ -33,7 +33,7 @@ const DECIDE_LIMIT = 100;
  * Decides every current rating of one receptionist that has no outcome under the active policy yet, oldest
  * rated first, so the operator's places for a day go to items in the order they came, and turns each new one
  * into a suggestion; `ask` hears each one that waits for the operator, and `tell` each operator or together call
- * assigned at once under `assign_and_tell` (s21-autonomy-ladder). Returns the new outcomes.
+ * assigned at once under `assign_and_tell`. Returns the new outcomes.
  */
 export async function decideOutcomes(
   home: HomePath,

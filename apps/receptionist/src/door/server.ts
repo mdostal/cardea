@@ -1,11 +1,11 @@
-// The shared page of several companies (PANT-4909, D250 to D256): one address outside every install, which serves the
+// The shared page of several companies: one address outside every install, which serves the
 // page itself, signs a device in once and passes each company's calls on. In the code and the documents it is called
 // the door. Trust rules:
 // - it listens on loopback only; other devices come through the private address, never through Funnel;
 // - the name in Host is one of its own, a request another site sent is refused everywhere, and a change must come
 //   from a page of this address (the table in section 4 of the epic's design);
-// - the token of the door comes in the Authorization header only, there is no cookie, and it always takes a code (D254);
-// - only the path names the company (D253): no header, body or stored choice does;
+// - the token of the door comes in the Authorization header only, there is no cookie, and it always takes a code;
+// - only the path names the company: no header, body or stored choice does;
 // - it keeps and logs nothing a company says: method, the company's tag, the name of the route and the status.
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -210,7 +210,7 @@ export function createDoorServer(opts: DoorOptions): FastifyInstance {
     return undefined;
   });
 
-  // The page. No service worker here (D250): one of an older page would answer for it.
+  // The page. No service worker here: one of an older page would answer for it.
   registerUiShell(app, { door: true, ...(opts.dist === undefined ? {} : { dist: opts.dist }) });
   app.get('/health', async () => ({ status: 'ok', version }));
 

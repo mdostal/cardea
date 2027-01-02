@@ -175,7 +175,7 @@ export function passesBy(m: Message, address: string, s: MailSettings): boolean 
   return automated(m.payload) || (isReceived(m) && sender !== address.toLowerCase() && excluded(sender, s));
 }
 
-/** Why a message is read and kept in its session but never drafted for (PANT-2937). */
+/** Why a message is read and kept in its session but never drafted for. */
 export type ObserveReason = 'operator' | 'other_tool' | 'spam' | 'drafting';
 
 /** The headers a mail message carries on its `mail` metadata, lower-case; nothing else is kept. */
@@ -284,7 +284,7 @@ export function readMail(m: Message, address: string, s: MailSettings) {
 export type Mail = Exclude<ReturnType<typeof readMail>, string>;
 
 /**
- * How one thread reads now (PANT-2937): the last message a person wrote and Cardea can read, unless we wrote after it,
+ * How one thread reads now: the last message a person wrote and Cardea can read, unless we wrote after it,
  * and whether it may only be observed. A later one that cannot be read is for the caller to look for. `ours(parent)`
  * says whether Cardea drafted the reply to that message, so a sent draft of Cardea's is not taken for the operator's. Undefined: nothing to read at all.
  */
@@ -342,7 +342,7 @@ function headerValue(value: string): string {
 }
 
 /**
- * A new mail as a draft (PANT-2939): to one person, with a subject, in a thread of its own or, for a
+ * A new mail as a draft: to one person, with a subject, in a thread of its own or, for a
  * follow-up, in `thread`. It carries no In-Reply-To: nothing is being answered.
  */
 export function compose(to: string, address: string, subject: string, text: string, thread?: string) {
@@ -379,7 +379,7 @@ export function attachmentsOf(p: Part): number {
 }
 
 /**
- * A draft as it will leave (PANT-2940): all of its text, quoted parts and signature included, and
+ * A draft as it will leave: all of its text, quoted parts and signature included, and
  * every address it goes to; `clear` is false when a part of those cannot be read. Gmail holds the draft, and the
  * operator may have changed both.
  */
@@ -394,7 +394,7 @@ export function outgoing(p: Part): { text: string; recipients: string[]; clear: 
 }
 
 /**
- * Who a reply to this message goes to, for the calendar policy's booking tier (PANT-2938, PANT-2985):
+ * Who a reply to this message goes to, for the calendar policy's booking tier:
  * the From address with the receiving server's DMARC result and the domain it was evaluated for. A
  * message without a result of the receiving server's is never verified.
  */

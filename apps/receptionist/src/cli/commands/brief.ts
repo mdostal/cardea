@@ -1,4 +1,4 @@
-// `cardea brief daily …` (PANT-3340): thin wrappers over the daily brief operations; no logic here.
+// `cardea brief daily …`: thin wrappers over the daily brief operations; no logic here.
 import type { Command } from 'commander';
 import { parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {

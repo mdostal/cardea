@@ -70,14 +70,14 @@ const NOT_NOW = [401, 403, 408, 429];
 /** Gmail's "too many requests": 429, or 403 with a rate limit as its reason. A search backs off and asks again. */
 const tooMany = (error: unknown): boolean =>
   error instanceof MailRequestError && (error.reason === 'status 429' || error.reason === 'status 403');
-/** The headers a search row shows (PANT-5010). */
+/** The headers a search row shows. */
 const FIND_HEADERS = ['From', 'Subject'];
 /** A page token as Gmail gives them out. */
 const PAGE = /^[A-Za-z0-9_-]{1,500}$/;
 /** What may stand in a quoted search term: Gmail has no escape for a quote. */
 const quoted = (value: string): string => `"${value.replace(/["\\]/g, ' ').trim()}"`;
 
-/** The Gmail search for a query (PANT-5010): the days are UTC, as seconds, and chats and drafts are no mail. */
+/** The Gmail search for a query: the days are UTC, as seconds, and chats and drafts are no mail. */
 export function gmailQuery(q: Omit<MailQuery, 'limit' | 'page'>): string {
   const terms: string[] = [];
   if (q.words?.trim()) terms.push(q.words.trim());
@@ -115,8 +115,8 @@ export function gmailApi(
     refreshToken: () => scope.secrets.get(GMAIL_GRANT),
     limits,
   });
-  // What writes: drafts.create, drafts.send for one draft the operator approved (PANT-2940), messages.send for one
-  // Cardea kept itself, and drafts.delete for one of its own that nobody changed (s46-approve). Never follow a redirect with mailbox credentials.
+  // What writes: drafts.create, drafts.send for one draft the operator approved, messages.send for one
+  // Cardea kept itself, and drafts.delete for one of its own that nobody changed. Never follow a redirect with mailbox credentials.
   async function ask<T>(
     path: string,
     schema: z.ZodType<T>,
@@ -159,7 +159,7 @@ export function gmailApi(
   }
   /** What the live channel asks: at once, and searches wait while it is out. */
   const request: typeof ask = (...args) => pace.live(() => ask(...args));
-  /** What a mailbox search asks (PANT-5010): one or two at a time, and only while the live channel is not asking. */
+  /** What a mailbox search asks: one or two at a time, and only while the live channel is not asking. */
   const slowly = <T>(
     path: string,
     schema: z.ZodType<T>,
@@ -291,7 +291,7 @@ export function gmailApi(
       return { mails: [], unclear: 'many' };
     },
     /**
-     * Searches the whole mailbox, old mail included (PANT-5010): one page of rows, newest first, with Gmail's own
+     * Searches the whole mailbox, old mail included: one page of rows, newest first, with Gmail's own
      * preview. It asks for the list and then each mail's headers, one request after another at the search's pace.
      */
     async find(q: MailQuery, within: AbortSignal): Promise<MailRows> {
@@ -327,7 +327,7 @@ export function gmailApi(
       return { mails, next: found.nextPageToken ?? null };
     },
     /**
-     * One thread a search found, oldest first, each mail with its plain text (PANT-5010). A thread too long for one
+     * One thread a search found, oldest first, each mail with its plain text. A thread too long for one
      * answer is read mail by mail; a mail too long for one is given without its text.
      */
     async open(threadId: string, within: AbortSignal): Promise<readonly ThreadMail[]> {
@@ -420,7 +420,7 @@ export function gmailApi(
       if (!sent) throw new Error('Gmail send unavailable');
       return sent;
     },
-    /** A new mail as a draft, in a thread of its own or in `thread` (PANT-2939); nothing is sent. */
+    /** A new mail as a draft, in a thread of its own or in `thread`; nothing is sent. */
     async compose(to: string, address: string, subject: string, text: string, permit: SendPermit, thread?: string) {
       await handOver(permit, { thread: thread ?? '', text });
       const created = await request(

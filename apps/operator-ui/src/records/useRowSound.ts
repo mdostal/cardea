@@ -1,4 +1,4 @@
-// Plays a call's recording from its row in the list (PANT-3736). The sound is fetched with the session, on Play only,
+// Plays a call's recording from its row in the list. The sound is fetched with the session, on Play only,
 // into a blob address that goes with it. One at a time: another Play, or leaving the list, stops it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';

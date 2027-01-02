@@ -1,4 +1,4 @@
-// What waits (PANT-3615): one meaning in the whole app. Pending approvals that have not expired and the selected
+// What waits: one meaning in the whole app. Pending approvals that have not expired and the selected
 // receptionist's held booking requests, counted in one place. Home's menu entry, Home's "Waiting for you" and
 // Conversations all read this hook, so they always say the same number. Deciding one updates it everywhere without a
 // reload: an approval leaves `useApprovals().items` at once, and a booking sends `BOOKINGS_CHANGED`.
@@ -51,7 +51,7 @@ export function useWaiting(): Waiting {
 /** The count on Home in the menu; nothing when nothing waits. A screen reader hears both parts. */
 export function WaitingBadge() {
   const { count, label, loaded } = useWaiting();
-  // It pops once each time the count goes up (PANT-3618), never when it goes down or when the app opens.
+  // It pops once each time the count goes up, never when it goes down or when the app opens.
   const rises = useRise(count, loaded);
   if (count === 0) return null;
   return (

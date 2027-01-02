@@ -1,4 +1,4 @@
-// What the operator app adds to the shared face driver (PANT-3421): a mouth that speaks when the page cannot hear the voice itself (a typed conversation, a call
+// What the operator app adds to the shared face driver: a mouth that speaks when the page cannot hear the voice itself (a typed conversation, a call
 // drawn from its state, the preview on the character's page).
 import type { FaceVoice } from '../../../receptionist/src/character/live-face/driver';
 

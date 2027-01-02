@@ -1,5 +1,5 @@
-// Google's consent, started by a signed-in person approving "Connect Gmail" (D110, PANT-3413) or a Google calendar
-// for reading or booking (PANT-3414) in the browser, or the install's one Google sign-in (PANT-3661).
+// Google's consent, started by a signed-in person approving "Connect Gmail" or a Google calendar
+// for reading or booking in the browser, or the install's one Google sign-in.
 //
 // The terminal wizard listens on a loopback port of its own for Google's answer (adapters/calendar/google/grant.ts).
 // The browser cannot use that: the person's browser comes back to the operator listener instead, at
@@ -109,7 +109,7 @@ export function createConsents(now: () => number = () => Date.now()): Consents {
   };
 }
 
-/** Said before the button, and as the refusal: Google cannot send a person back to the page for all companies (D250). */
+/** Said before the button, and as the refusal: Google cannot send a person back to the page for all companies. */
 export const GOOGLE_ELSEWHERE =
   "Google is connected on this company's own page, not on the page for all companies. Open this company at its own address, on the computer Cardea runs on or on a device signed in there, and do it there.";
 

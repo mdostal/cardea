@@ -1,4 +1,4 @@
-// The `channel.telegram` descriptor (c4-telegram-adapter, plan section 4.7): long polling only, so it
+// The `channel.telegram` descriptor: long polling only, so it
 // declares no route and needs no public address. All Chat SDK imports stay in `adapters/channel/chat-sdk/`.
 import type { DoctorFinding, Scope } from '@cardea/conversation';
 import { type ChannelContext, type MessageChannelDescriptor, resolveChannelSalt } from '../../../channels/kind.js';

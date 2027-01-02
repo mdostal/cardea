@@ -1,6 +1,6 @@
 // Links the install's one Flayr account with a device code (S20, RFC 8628). Cardea asks Flayr for a code,
 // a person approves it on Flayr's link page, and Cardea polls until a read key arrives or the code runs out.
-// D112 (b): the key is written to the install's secret store the moment it arrives. Trust rules:
+// The key is written to the install's secret store the moment it arrives. Trust rules:
 // - only a person at the terminal (`cardea character flayr link`) or in the signed-in browser (its person
 //   route) starts a link; there is no operation for it, so the operator API and MCP have no form of it;
 // - the key goes from Flayr's answer to the secret store and nowhere else: no return value, log line,
@@ -115,7 +115,7 @@ export async function startFlayrLink(home: HomePath, opts: { base?: string; now?
     machine_name: machineName(),
   });
   if (answer === undefined) throw new FlayrLinkError('Flayr could not be reached. Try again in a moment.');
-  // Flayr without a device link yet answers 404 (PANT-3536): trying again cannot work, a key can.
+  // Flayr without a device link yet answers 404: trying again cannot work, a key can.
   if (answer.status === 404) throw new FlayrLinkError(FLAYR_CANNOT_LINK);
   if (answer.status !== 200) throw new FlayrLinkError('Flayr did not start a link. Try again, or use a key instead.');
   const { device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval } = answer.json;

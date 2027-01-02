@@ -1,11 +1,11 @@
-// What a person wrote after a message to them was written (s46-gate, D180). A reply that waited is judged against the
+// What a person wrote after a message to them was written. A reply that waited is judged against the
 // message it answers, not against the moment it is approved: whoever approves may not have seen what came in between.
 // They say that they have with the mark `replies.show` gives, which names the last row of every record at that moment.
 // The mark is signed with the install's own key for that one reply and that person, with every account that was known as
 // theirs, and for the text it had then: a changed number or text, a mark of another reply, or one from before an account
 // was linked says nothing.
 //
-// The same mark names what of ours was out then (s46-approve): a message of ours the approver was shown may be written
+// The same mark names what of ours was out then: a message of ours the approver was shown may be written
 // on top of, any later one may not. And it names what could not be read, so that a yes never covers a gap nobody was
 // shown.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';

@@ -1,5 +1,5 @@
-// The operator token (R0.5): 256 bits from the CSPRNG, kept in the install secrets.env and never
-// printed or logged. `cardea token show` and `cardea token rotate` (F3a) use the functions below.
+// The operator token: 256 bits from the CSPRNG, kept in the install secrets.env and never
+// printed or logged. `cardea token show` and `cardea token rotate` use the functions below.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
@@ -175,7 +175,7 @@ function lstatOrUndefined(path: string): Stats | undefined {
 /**
  * A regular file, mode 0600, owned by this user, holding exactly one Authorization header line. On
  * Windows, owned by this user and open to no one but this user, SYSTEM and Administrators by its access
- * list (PANT-3727); a list that cannot be read means it is not Cardea's own. Elsewhere, where the owner
+ * list; a list that cannot be read means it is not Cardea's own. Elsewhere, where the owner
  * cannot be checked (no `process.getuid`), the file is not Cardea's own either.
  */
 function isOwnHeaderFile(path: string, info: Stats, access: AccessHost): boolean {
@@ -255,7 +255,7 @@ function parseEnv(text: string): Map<string, string> {
 
 export const UI_SESSIONS_FILE = 'ui-sessions.json';
 
-/** The scopes of every `ui` token. `admin` is never among them: approvals stay at the terminal (D41). */
+/** The scopes of every `ui` token. `admin` is never among them: approvals stay at the terminal. */
 export const UI_SCOPES = ['read', 'read_sensitive', 'write'] as const;
 export type UiScope = (typeof UI_SCOPES)[number];
 
@@ -268,7 +268,7 @@ export interface UiSession {
   scopes: readonly UiScope[];
   receptionists: readonly string[];
   device: string;
-  /** The browser said at sign-in that it runs as the installed app (s12-phone-pairing). Display only. */
+  /** The browser said at sign-in that it runs as the installed app. Display only. */
   installed: boolean;
   /** Whether the session holds a push subscription; never the subscription itself. */
   push: boolean;
@@ -279,7 +279,7 @@ export interface UiSession {
 }
 
 /**
- * A browser's web push subscription (s12-push stores it). It lives inside its session record, so
+ * A browser's web push subscription. It lives inside its session record, so
  * revoking the session, or the session expiring and being dropped, deletes it in the same write.
  */
 export interface UiPushSubscription {
@@ -442,7 +442,7 @@ export function extendWholeSessions(home: HomePath, id: string, slugs: readonly 
 }
 
 /**
- * After a receptionist was made, on whatever surface (PANT-3650): every session that reached all of `before` reaches
+ * After a receptionist was made, on whatever surface: every session that reached all of `before` reaches
  * `made` too. One paired for some receptionists still sees only those. `aside` counts for nobody (the setup helper).
  */
 export function extendWholeInstall(home: HomePath, before: readonly string[], made: string, aside: string): void {
@@ -565,7 +565,7 @@ export function createUiSessionReader(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Token records (f6b-api-guards). Metadata lives in `<home>/tokens.json` (0600, no secret values);
+// Token records. Metadata lives in `<home>/tokens.json` (0600, no secret values);
 // secret values live in `<home>/secrets.env` under reserved names (`CARDEA_TOKEN_<NAME>`).
 
 export const TOKENS_FILE = 'tokens.json';
@@ -754,7 +754,7 @@ export function createTokenRecord(
 
 /**
  * Resolves a presented bearer token against the operator token and any records in `<home>/tokens.json`.
- * Both `secrets.env` and `tokens.json` are re-read whenever their mtime, size or inode changes (B3.22).
+ * Both `secrets.env` and `tokens.json` are re-read whenever their mtime, size or inode changes.
  */
 export function createTokenResolver(home: HomePath): (bearer: string) => Promise<TokenRecord | undefined> {
   const envFile = secretsPath(home);

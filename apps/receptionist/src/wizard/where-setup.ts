@@ -1,7 +1,7 @@
-// What setup does about "Where it runs" once the receptionist exists (s11-where-it-runs):
+// What setup does about "Where it runs" once the receptionist exists:
 //
 // - own server: nothing moves. A pending approval for `where.move` is left, whatever surface ran
-//   setup, and a person approves it at the terminal (D41) with `cardea approve <id>`.
+//   setup, and a person approves it at the terminal with `cardea approve <id>`.
 // - this machine with "start at boot": the user service is installed, when a person runs setup at the
 //   terminal; a remote client only gets the command that does it.
 // - a model on this machine: one check call times it; a model too slow for calls gets a warning.
@@ -33,7 +33,7 @@ import {
 } from './steps/where.js';
 
 /**
- * A person in the browser reads these lines on the finished page (PANT-3649): renting a server is decided at a
+ * A person in the browser reads these lines on the finished page: renting a server is decided at a
  * terminal on purpose, so the page names Settings, Where it runs, which keeps the commands under At a terminal.
  */
 export const RENT_ON_THE_PAGE =

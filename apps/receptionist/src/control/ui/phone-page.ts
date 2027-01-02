@@ -1,5 +1,5 @@
-// The page another device opens (s12-phone-pairing, D92): the operator address's `/ui/`. Printed by `cardea ui pair`
-// and shown by "Add a device" (PANT-3603).
+// The page another device opens: the operator address's `/ui/`. Printed by `cardea ui pair`
+// and shown by "Add a device".
 import type { HomePath } from '../../home/resolve.js';
 import type { OperationServices } from '../../operations/types.js';
 

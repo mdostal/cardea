@@ -1,4 +1,4 @@
-// The install-level settings document (B5.14): `{ public_base_url? }`, stored in the registry file.
+// The install-level settings document: `{ public_base_url? }`, stored in the registry file.
 // The stored address is what `doctor` checks when the public listener is on; the environment
 // variable CARDEA_PUBLIC_BASE_URL stays as the fallback for an install that has stored none.
 import { existsSync, lstatSync } from 'node:fs';
@@ -37,7 +37,7 @@ export const INSTALL_KEYS = [
   'concierge.google.poll_seconds',
   'flayr.base_url',
   'approvals.wait_minutes',
-  // Whether setup's sign-up links may be referral links, and the install's own pages (PANT-3528).
+  // Whether setup's sign-up links may be referral links, and the install's own pages.
   'sign_up.referrals',
   'sign_up.links',
   // The public picture Google Meet shows beside the side panel; the project's own when unset (src/project.ts).
@@ -54,14 +54,14 @@ const CONCIERGE_ACCOUNT_EMAIL = /^[^\s@+]+@[^\s@]+\.[^\s@]+$/;
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
 
 /**
- * Memory one meeting joined in a browser is budgeted, in MB (PANT-2888; docs/install-server.md). A meeting on a
+ * Memory one meeting joined in a browser is budgeted, in MB (docs/install-server.md). A meeting on a
  * Raspberry Pi took 515 to 638 MB; 800 leaves a quarter on top. The 1300 used before came from a Mac, whose count adds
  * the pages Chrome's processes share once per process, and it refused meetings that small machines hold.
  */
 export const INSTALL_MEETING_SEAT_MB = { default: 800, min: 256, max: 8192 } as const;
 
 /**
- * How many calls the phone account holds at once (PANT-4256; docs/phone.md). Every leg counts, on every receptionist.
+ * How many calls the phone account holds at once (docs/phone.md). Every leg counts, on every receptionist.
  * 2 is the smallest account a carrier sells today.
  */
 export const INSTALL_PHONE_CALLS_AT_ONCE = { default: 2, min: 1, max: 500 } as const;
@@ -76,8 +76,8 @@ export interface InstallDocument {
   /** Calls the phone account holds at once, every leg counted. */
   phone_calls_at_once?: number;
   /**
-   * Caller memory sharing (D58). `keep_receptionist` is not a setting yet: nothing chooses a
-   * receptionist for a known caller, so it would change nothing (PANT-2796). It comes back with the
+   * Caller memory sharing. `keep_receptionist` is not a setting yet: nothing chooses a
+   * receptionist for a known caller, so it would change nothing. It comes back with the
    * story that builds that choice; `caller_last_receptionist` is already recorded for it.
    */
   callers?: {
@@ -89,7 +89,7 @@ export interface InstallDocument {
   storage_folder?: string;
   /** restic repository when `storage_adapter` is `storage.restic`; its password and keys are secrets. */
   storage_restic_repository?: string;
-  /** Shared concierge Google Calendar account settings (s10-calendar-plus-tags). */
+  /** Shared concierge Google Calendar account settings. */
   concierge?: {
     google?: {
       account?: string;
@@ -247,7 +247,7 @@ export async function projectLogo(home: HomePath): Promise<string> {
   }
 }
 
-/** Reads `callers.shared_memory` from stored install settings (default true per D58). */
+/** Reads `callers.shared_memory` from stored install settings (default true). */
 export function installSharedMemory(stored: Readonly<Record<string, string>>): boolean {
   return stored['callers.shared_memory'] !== 'false';
 }

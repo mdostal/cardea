@@ -1,4 +1,4 @@
-// The last rehearsal of a receptionist (S16-12, PANT-3292), kept in `rehearsal.json` in its own directory. It holds
+// The last rehearsal of a receptionist, kept in `rehearsal.json` in its own directory. It holds
 // scores, area names, counts and approval ids only: no word a simulated caller or the receptionist said.
 
 import { readPrivateFile, withHomeLock, writePrivateFile } from '../home/private-file.js';

@@ -1,4 +1,4 @@
-// What the install says about voice for one receptionist (PANT-3420, PANT-3517): whether it is ready,
+// What the install says about voice for one receptionist: whether it is ready,
 // who hears what is said, and what is missing. Talk by voice and dictation into a text box read the
 // same answer, from `talk.voice`, because they use the same speech-to-text.
 
@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TriedAssistant, VoiceMissing } from '../api/operations';
 import { useServices } from '../app/services';
 
-/** Who hears the voice, said before the microphone is asked for (PANT-3420). */
+/** Who hears the voice, said before the microphone is asked for. */
 export const VOICE_HEARD_BY = {
   google: 'By voice, what you say goes to Google to be written down.',
   openai: 'By voice, what you say goes to OpenAI to be written down.',
@@ -33,7 +33,7 @@ export type VoiceState =
   | { kind: 'missing'; missing?: VoiceMissing }
   | { kind: 'unchecked' };
 
-/** `trying` asks about an assistant that is not saved: the Customize page's voice (PANT-3532). */
+/** `trying` asks about an assistant that is not saved: the Customize page's voice. */
 export function useVoiceState(slug: string | null, trying?: TriedAssistant): [VoiceState, () => void] {
   const { client } = useServices();
   const { voice_provider, voice_model, voice } = trying ?? {};

@@ -1,4 +1,4 @@
-// One running local capture (PANT-2762): the tracks of one start, each pushed to its own speech stream,
+// One running local capture: the tracks of one start, each pushed to its own speech stream,
 // and each final transcript attributed and handed on. `stop` closes every track and every speech stream
 // before it returns: from then on nothing more is counted, transcribed or handed on, even when a source
 // or a speech adapter still calls back.
@@ -6,7 +6,7 @@
 // The session opens audio and nothing else. Whether it may (confirmation, notice, objection) is decided
 // before it is made, and the notice is recorded before it is made (src/core/meetings-capture.ts).
 //
-// A speech stream that ends is opened again (PANT-3740): a provider closes a long one (Google after about ten
+// A speech stream that ends is opened again: a provider closes a long one (Google after about ten
 // minutes), and a meeting is longer than that. What is said in between is kept for a few seconds and heard by the
 // next one, and words that were not yet a whole sentence are written down as they were.
 import type { StreamingStt } from '../../contracts/meeting.js';
@@ -45,7 +45,7 @@ export interface CaptureSessionOptions {
   /** The names the meeting is known to have: the only names a remote speaker can be given. */
   participants: readonly string[];
   segment: (segment: CapturedSegment) => void;
-  /** Every sample of every track, with when its last one was heard: the sound that is kept (PANT-4250). */
+  /** Every sample of every track, with when its last one was heard: the sound that is kept. */
   sound?: (track: CaptureTrack, samples: Int16Array, atMs: number) => void;
   /** Called once, after the session stopped by itself (a track ended) or was stopped. */
   stopped: (reason: CaptureStopReason) => void;

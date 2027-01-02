@@ -1,4 +1,4 @@
-// Setup as the operations see it (R0.16): `init` and `receptionist.add` hand over an answers
+// Setup as the operations see it: `init` and `receptionist.add` hand over an answers
 // document and get back what was created. Both run the same plan, the same rules and the same apply
 // as the terminal wizard, without a terminal: the runner's scripted front end takes declared
 // defaults, refuses a missing or unusable answer naming the field, and can never set `may_respond`.
@@ -88,14 +88,14 @@ export interface SetupCore {
   open(home: HomePath): HomeRuntime;
   /** Carries out the phone path's staged effects after apply; without it a phone path stays pending. */
   phone?: PhoneSetup;
-  /** Installs the user service and checks a local model after apply (s11-where-it-runs). */
+  /** Installs the user service and checks a local model after apply. */
   where?: WhereServices;
   operatorAddress?: OperatorAddressService;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
   osUser?: () => string;
-  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered. */
   mnemosyneSpaces?: () => Promise<boolean>;
 }
 
@@ -109,13 +109,13 @@ interface SetupNotes {
   phone?: { state: 'ready' | 'pending'; lines: string[] };
   /** What "Where it runs" did or left for the terminal, when it asked anything. */
   where?: string[];
-  /** The calendar chosen away from the terminal, waiting for a person's approval (D41). */
+  /** The calendar chosen away from the terminal, waiting for a person's approval. */
   calendar?: CalendarSetupNote;
-  /** Every role this run made and who does it, the main one first (PANT-3395). */
+  /** Every role this run made and who does it, the main one first. */
   made?: readonly MadeRole[];
 }
 
-/** Where a person in the browser connects a calendar setup left out: the Calendar page, never a command (PANT-3649). */
+/** Where a person in the browser connects a calendar setup left out: the Calendar page, never a command. */
 export const CALENDAR_ON_THE_PAGE = 'Connect it later on the Calendar page with Connect a calendar.';
 
 function text(error: unknown): string {
@@ -156,7 +156,7 @@ async function checkReceptionist(core: SetupCore, home: HomePath, slug: Slug): P
 }
 
 /**
- * Turns a calendar chosen away from the terminal into one pending `settings.wizard` approval (D41). The
+ * Turns a calendar chosen away from the terminal into one pending `settings.wizard` approval. The
  * request carries the answers of the calendar's own steps only, as that wizard asks them of the new
  * receptionist; the link waits apart and reaches the calendar only when a person approves it.
  */
@@ -197,7 +197,7 @@ async function requestCalendar(
 }
 
 /**
- * The calendars whose sign-in a browser may type and leave waiting (PANT-3072). Google is not one:
+ * The calendars whose sign-in a browser may type and leave waiting. Google is not one:
  * its permission is granted only in a browser opened from the terminal, so it is refused as before.
  */
 const BROWSER_CALENDARS: ReadonlySet<string> = new Set([
@@ -208,7 +208,7 @@ const BROWSER_CALENDARS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A calendar chosen away from the terminal with a protected value left empty (PANT-3072): a pending
+ * A calendar chosen away from the terminal with a protected value left empty: a pending
  * approval could not set it up, since approving asks for nothing. The run goes on without the calendar,
  * its answers dropped, and the calendar is set up at the terminal instead. `undefined` when no calendar
  * is chosen, the run is at the terminal, or every protected value it asks for was given.
@@ -287,7 +287,7 @@ async function runSetup(
       if (applied.phone !== undefined) {
         const retry = `Run ${phoneSetupCommand(slug)} to finish it.`;
         if (keysLeftForLater(input.answers)) {
-          // A carrier key waits (PANT-2743): nothing is bought or bound, so no call reaches this
+          // A carrier key waits: nothing is bought or bound, so no call reaches this
           // receptionist until the key is given and the phone is finished.
           const reason = 'a carrier key is given later';
           if (core.phone !== undefined) await core.phone.defer(home, slug, applied.phone, reason);
@@ -298,8 +298,8 @@ async function runSetup(
         } else if (core.phone === undefined) {
           phone = { state: 'pending', lines: [`This build has no phone setup wired. ${retry}`] };
         } else if (request.by.via !== 'cli') {
-          // A remote client never buys or binds (D41): what it asked for is kept for a person, on the browser's
-          // Phone line page (PANT-3453) or at the terminal.
+          // A remote client never buys or binds: what it asked for is kept for a person, on the browser's
+          // Phone line page or at the terminal.
           const reason = 'a person finishes it in the browser under Settings, Phone line';
           await core.phone.defer(home, slug, applied.phone, reason);
           phone = { state: 'pending', lines: [`phone: pending (${reason}). ${retry}`] };
@@ -449,11 +449,11 @@ export async function collectAnswers(opts: {
    * reconfigure; for `receptionist add`, the home whose short names the suggestion avoids.
    */
   scope?: CollectScope;
-  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered. */
   mnemosyneSpaces?: () => Promise<boolean>;
-  /** Set at a real terminal: typed keys are checked live against their provider (PANT-3360). */
+  /** Set at a real terminal: typed keys are checked live against their provider. */
   checkKeys?: typeof globalThis.fetch;
-  /** Where the answers are kept between runs, so setup left part way picks up at the same step (PANT-3360). */
+  /** Where the answers are kept between runs, so setup left part way picks up at the same step. */
   progress?: SetupProgress;
 }): Promise<CollectedAnswers> {
   if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
@@ -530,7 +530,7 @@ async function pickNumber(
   if (adapter === undefined || adapter.capability !== NUMBERS_CAPABILITY) return undefined;
   if (!numberLeftOpen(answers) || answers[PHONE_BUY_KEY] === 'first_match') return undefined;
   const prefix = adapterFieldKey(adapter.id, '');
-  // The account's key is given later (PANT-2743): there is nothing to list numbers with yet.
+  // The account's key is given later: there is nothing to list numbers with yet.
   if (keysLeftForLater(answers, prefix)) return undefined;
   const own: Record<string, Answers[string]> = {};
   for (const [key, value] of Object.entries(answers)) {
@@ -627,7 +627,7 @@ async function collectCapability(
       'Choose what to reconfigure',
       `Only that capability's questions are asked; nothing else changes.`,
     );
-    // Each piece by its name (PANT-2740); the capability id is its technical name.
+    // Each piece by its name; the capability id is its technical name.
     const options = choices.map((value) => ({
       value,
       label: value === ANSWERS_SECTION ? "Answering callers' questions" : choiceWords(value).name,

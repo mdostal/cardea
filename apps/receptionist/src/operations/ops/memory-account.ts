@@ -1,4 +1,4 @@
-// Operator commands to load and inspect per-caller account records (M5-T, plan 4.8, 4.11, 4.12):
+// Operator commands to load and inspect per-caller account records:
 // `memory.account.set`, `memory.account.show`, and `memory.account.import`.
 import { z } from 'zod';
 import { accountKeySchema, accountKeysSchema } from '../../answers/account-rules.js';

@@ -87,7 +87,7 @@ const bibleSchema = z.object({
     })
     .optional(),
   wiki: z.array(wikiInputSchema).optional(),
-  // Flayr's live-agent pack (PANT-2871). Read leniently: an unknown chattiness is dropped, not a failed import.
+  // Flayr's live-agent pack. Read leniently: an unknown chattiness is dropped, not a failed import.
   liveAgent: z
     .object({
       greeting: z.string().optional(),
@@ -250,7 +250,7 @@ function examplesOf(value: unknown): { said: string; answer: string }[] {
     .slice(0, MANNER_CAPS.examples);
 }
 
-/** The parts of its personality, one to one (PANT-3656). */
+/** The parts of its personality, one to one. */
 function mannerSettings({ personality: p }: z.infer<typeof bibleSchema>): CharacterManner | undefined {
   if (!p) return undefined;
   return mannerOf({
@@ -550,7 +550,7 @@ export const characterFlayrDescriptor: AdapterDescriptor<typeof CHARACTER_CAPABI
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: z.strictObject({ [FLAYR_PICK]: id }),
-  // One linked Flayr account per install (S20): the key is stored at the install and serves every receptionist.
+  // One linked Flayr account per install: the key is stored at the install and serves every receptionist.
   secrets: [{ name: FLAYR_KEY, purpose: 'Read Flayr characters', required: true }],
   guide: flayrGuide,
   wizardSteps: [

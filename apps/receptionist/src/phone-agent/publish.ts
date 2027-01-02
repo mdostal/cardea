@@ -1,5 +1,5 @@
-// Publishing and removing one receptionist's phone agent (s28-phone-agent, proposed D139). Both are
-// approval-required operations (D41); this module is what runs once a person approved them, and what keeps the
+// Publishing and removing one receptionist's phone agent. Both are
+// approval-required operations; this module is what runs once a person approved them, and what keeps the
 // published agent in step with the public facts afterwards. No provider is named here.
 //
 // - Publish writes the spec from public things only (brief.ts), creates the agent or updates the one there, puts it
@@ -22,7 +22,7 @@ import type { Store } from '../store/sqlite.js';
 import { phoneAgentSpec, specHash } from './brief.js';
 import { clearPublished, type PublishedRecord, readPublished, writePublished } from './store.js';
 
-/** Said in every result, the docs and the call data: the monitor (D38) cannot reach a call another company runs. */
+/** Said in every result, the docs and the call data: the monitor cannot reach a call another company runs. */
 export const MONITOR_CANNOT_STEP_IN =
   "Cardea's safety monitor cannot step in on these calls: another company runs the agent, so Cardea cannot end, hand over or restart a call while it runs. Cardea's fixed rules are in the agent's instructions, and Cardea answers only its three questions.";
 

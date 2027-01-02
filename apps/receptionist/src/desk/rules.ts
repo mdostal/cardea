@@ -1,12 +1,12 @@
-// Install desk rules (S13.16, PANT-3239, D103): which receptionist of this install an arrival goes to.
+// Install desk rules: which receptionist of this install an arrival goes to.
 //
 // The rules are an ordered array with unique ids. Each holds optional exact predicates on the
 // arrival's source, a sender flag, the preliminary verdict, the contact's level id and the model's
 // class, plus one destination (a receptionist of this install) and a category. Every predicate a rule
 // gives must match; the first rule that matches wins; otherwise the arrival goes to the required
 // default with the category `other`. An `unknown` fact matches no specific value. There are no
-// expressions, actions or addresses: nothing here is taken from a model or from outside text (D38).
-// A rule may also name the assistant that answers for its destination (PANT-3337, D108): one the
+// expressions, actions or addresses: nothing here is taken from a model or from outside text.
+// A rule may also name the assistant that answers for its destination: one the
 // destination's role allows, checked when the rules are proposed and applied, and again on the call.
 import { z } from 'zod';
 import { parseSlug } from '../store/slug.js';

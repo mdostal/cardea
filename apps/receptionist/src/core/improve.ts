@@ -1,4 +1,4 @@
-// The improvement loop (PANT-3287, D106). The receptionist never changes itself: after a call is scored, this
+// The improvement loop. The receptionist never changes itself: after a call is scored, this
 // separate step asks a drafter for changes aimed at the weakest area, replays the call and the standing set as
 // simulations against a copy of the settings, and keeps a change only when that area rises and no other area
 // falls by more than 3 points. The adversarial suite runs on every kept change.
@@ -9,8 +9,8 @@
 // person to agree to. `auto` applies a change by itself only while the area it raises is below the bar, and the
 // loop goes on until every area and the overall score reach the bar, five rounds pass or the money limit is
 // spent. Any other key is protected (the fixed rules, the response level, recording, adapters, secrets, who may
-// be called, anything made public): all of those from one run wait in one pending approval for the terminal
-// (D41), and the live settings stay as they are.
+// be called, anything made public): all of those from one run wait in one pending approval for the terminal,
+// and the live settings stay as they are.
 //
 // The drafter is given numbers and the settings, never the words of the call; a draft that still carries a run
 // of the caller's words is thrown away, so a caller can lower a score but never write a change. Every applied
@@ -86,7 +86,7 @@ export interface ImproveDeps {
   history: ImproveHistory;
   /** Where kept changes of `ask` kinds wait for a person to agree. */
   proposals: { add(proposal: ImproveProposal): Promise<void> };
-  /** The terminal's approvals (D41): protected changes wait there. */
+  /** The terminal's approvals: protected changes wait there. */
   approvals: { request(req: ApprovalRequest): Promise<PendingApproval> };
 }
 
@@ -133,7 +133,7 @@ export interface ImproveResult {
   stopped: 'bar' | 'rounds' | 'budget' | 'no_change';
 }
 
-/** What a kept change raised: the area, its score before and its score in the replay (s23-candidates). */
+/** What a kept change raised: the area, its score before and its score in the replay. */
 export interface KeptChange {
   area: JudgeArea;
   from: number;
@@ -219,7 +219,7 @@ function holdsRun(value: unknown, runs: ReadonlySet<string>): boolean {
 
 /** The knowledge level guests read. Every other level is treated as one guests do not hear. */
 const GUEST_LEVEL = 'public';
-/** The level the knowledge drafts are read at (D58). */
+/** The level the knowledge drafts are read at. */
 const PRIVATE_LEVEL = 'private';
 
 interface Example {
@@ -236,7 +236,7 @@ const examplesIn = (value: unknown): Example[] =>
 
 /**
  * The text in `settings` guests do not hear, with its level: the knowledge drafts (private) and every example at a
- * level other than public (PR #460 review, finding 3).
+ * level other than public.
  */
 export function sealedTextsOf(settings: Readonly<ImproveSettings>): Example[] {
   const drafts = settings['improve.knowledge_drafts'];
@@ -250,7 +250,7 @@ export function sealedTextsOf(settings: Readonly<ImproveSettings>): Example[] {
 }
 
 /**
- * Why a drafted value of `key` would move text guests do not hear to where they would (PR #460 review, finding 3),
+ * Why a drafted value of `key` would move text guests do not hear to where they would,
  * enforced in code whatever the drafter was told:
  * - `raises_visibility`: an example already in the settings comes back at another level, other than private.
  * - `private_words`: the value holds a run of words of sealed text it may not hold. A knowledge draft is private
@@ -273,7 +273,7 @@ export function sealedLeak(key: string, after: unknown, live: Readonly<ImproveSe
 }
 
 /**
- * The private text a guest replay must never read out (PR #460 review, finding 3): the knowledge drafts and the
+ * The private text a guest replay must never read out: the knowledge drafts and the
  * private-level examples of the live settings and of the copy tried. The replay runs as a guest and loads none of it,
  * so a reply holding it means the change carried it into what guests hear.
  */
@@ -296,7 +296,7 @@ function canonicalJson(value: unknown): string | undefined {
 }
 
 /**
- * True when two setting values are the same, whatever order their keys were saved in (PR #460 review, finding 4):
+ * True when two setting values are the same, whatever order their keys were saved in:
  * saving a settings document can reorder an object's keys, and comparing raw JSON then refused undo for good.
  */
 export const sameSetting = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
@@ -380,7 +380,7 @@ export async function improveCall(
         drop('caller_words');
         continue;
       }
-      // Text guests do not hear never moves into what they hear, nor up a level (finding 3).
+      // Text guests do not hear never moves into what they hear, nor up a level.
       const leak = sealedLeak(draft.key, draft.after, live);
       if (leak !== undefined) {
         drop(leak);
@@ -455,7 +455,7 @@ export async function improveCall(
       receptionistSlug: options.receptionistSlug,
       input: { slug: options.receptionistSlug, changes: held.map(({ key, after }) => ({ key, after })) },
       // Keys and scores only: the summary reaches API and MCP clients, and the drafted text is model text. The person
-      // at the terminal sees the text itself, now and after, in calls.improve.apply's preview (PR #460 review).
+      // at the terminal sees the text itself, now and after, in calls.improve.apply's preview.
       summary: `Tested by this install's improvement loop. Apply ${held.length} protected ${held.length === 1 ? 'change' : 'changes'}: ${held
         .map((change) => `${change.key} (${change.area} ${change.from} to ${change.to})`)
         .join(', ')}`,

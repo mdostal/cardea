@@ -1,4 +1,4 @@
-// Persona (PANT-3532): start from one of the starter personas or from nothing; every word stays free text. The
+// Persona: start from one of the starter personas or from nothing; every word stays free text. The
 // starters come from `assistants.starters`; they are words only and sit below the role's fixed rules.
 import { useEffect, useId, useState } from 'react';
 import { type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';

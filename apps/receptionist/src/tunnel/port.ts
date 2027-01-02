@@ -1,18 +1,18 @@
-// The public-address port (D45, s1-tunnel). The carrier must reach Cardea over https and wss; a
+// The public-address port. The carrier must reach Cardea over https and wss; a
 // TunnelProvider gives the install one public base URL for its local listener. It is an internal port,
-// not a registry capability (B4.26 fixes the capability ids); the install setting
+// not a registry capability; the install setting
 // `tunnel.provider` selects the implementation.
 
 /**
- * `tailscale`: a free fixed address through Tailscale Funnel (PANT-4118). `own_url`: an https address the
+ * `tailscale`: a free fixed address through Tailscale Funnel. `own_url`: an https address the
  * operator already has.
  */
 export const TUNNEL_PROVIDER_IDS = ['tailscale', 'own_url'] as const;
 export type TunnelProviderId = (typeof TUNNEL_PROVIDER_IDS)[number];
 
 /**
- * What an install before 0.1.3 stored for the free changing link. That link is not part of Cardea any more
- * (D264): an install still set to it gets no public address, and is told so wherever it looks.
+ * What an install before 0.1.3 stored for the free changing link. That link is not part of Cardea any more:
+ * an install still set to it gets no public address, and is told so wherever it looks.
  */
 export const REMOVED_PROVIDER = 'cloudflared';
 

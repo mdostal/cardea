@@ -1,4 +1,4 @@
--- D58. Public ids are unique within the writing receptionist only.
+-- Public ids are unique within the writing receptionist only.
 create table install_knowledge (
   owner text not null references receptionists(id) on delete cascade,
   level text not null check (level = 'public'),

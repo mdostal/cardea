@@ -1,6 +1,6 @@
 // own_url: an https address the operator already runs in front of the operator listener on their own
 // network (a reverse proxy with a certificate their devices trust). Cardea changes nothing there; it
-// only refuses an address that is not https, has a path, or resolves to a public IP (D92): an operator
+// only refuses an address that is not https, has a path, or resolves to a public IP: an operator
 // address is never on the internet.
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';

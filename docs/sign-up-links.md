@@ -1,6 +1,6 @@
 # Sign-up links
 
-When setup sends someone to make an account with a phone company, server, voice, model or calendar provider, the page it links to comes from one table: `apps/receptionist/src/adapters/sign-up-links.ts` (PANT-3528). Each provider has its plain sign-up page. Once Cardea's makers join a provider's referral programme, that provider can also get a `referral` link.
+When setup sends someone to make an account with a phone company, server, voice, model or calendar provider, the page it links to comes from one table: `apps/receptionist/src/adapters/sign-up-links.ts`. Each provider has its plain sign-up page. Once Cardea's makers join a provider's referral programme, that provider can also get a `referral` link.
 
 ## What a person sees
 

@@ -7,13 +7,13 @@
 // live panel; the replies `talk.say` returns sit in the envelope's `untrusted` part and are not used
 // here. The outcome line is built from trusted codes and the configured target's label.
 //
-// "Talk by voice" (PANT-3415, D110) starts a voice conversation in the same tab: the microphone goes to
+// "Talk by voice" starts a voice conversation in the same tab: the microphone goes to
 // the receptionist's own voice runtime through the operator listener, and the transcript and character
 // come from the same event stream. The session is the signed-in browser's, its token goes in the voice
 // socket's first message, and the page never shows a voice link or anything that holds a token. When
 // voice is not set up the page says what is missing and leads to the setting or the key box.
 //
-// Voice is the one main way (PANT-3518): the large button is always the voice one. With a name it reads
+// Voice is the one main way: the large button is always the voice one. With a name it reads
 // "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
 // beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
 // who is speaking.
@@ -296,15 +296,15 @@ export function Talk() {
 
 export interface TalkWithProps {
   slug: string | null;
-  /** The setup interview to hold in place of a test call (PANT-3461); the page around it says what it is. */
+  /** The setup interview to hold in place of a test call; the page around it says what it is. */
   interview?: string;
   /** Runs once each conversation is over, however it ended. */
   onEnded?(): void;
-  /** Who you call (PANT-3518): the button reads "Call Emily" and the live line says who is speaking. */
+  /** Who you call: the button reads "Call Emily" and the live line says who is speaking. */
   name?: string;
   /** Drawn inside a card of its own: no page title and no list of things to try. */
   embedded?: boolean;
-  /** Answers as this assistant, which is not saved (PANT-3532): the voice and the manner of the Customize page. */
+  /** Answers as this assistant, which is not saved: the voice and the manner of the Customize page. */
   trying?: TriedAssistant;
   /** Drawn in place of the receptionist's own character, for one that is not saved. */
   portrait?: ReactNode;
@@ -547,7 +547,7 @@ export function TalkWith({ slug, interview, onEnded, name, embedded = false, try
               ) : null}
             </div>
           </div>
-          {/* In the setup talk the operator is the party: asking how calls come through leads to Your rules (PANT-3530). */}
+          {/* In the setup talk the operator is the party: asking how calls come through leads to Your rules. */}
           {interview !== undefined &&
           (view?.lines ?? []).some((line) => line.kind === 'party' && wantsRules(line.text.text)) ? (
             <RulesOffer />

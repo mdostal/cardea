@@ -1,4 +1,4 @@
-// The two installers of a release, as a running Cardea gets them (D263). They are not part of the program:
+// The two installers of a release, as a running Cardea gets them. They are not part of the program:
 // each release publishes `install` and `install-server` as files of their own, and the program names the two
 // it ships with by SHA-256 in `release-files.sha256`, a file of the signed release archive. So the list is
 // signed with the release, and an installer is used only when it is the named file, byte for byte. This is

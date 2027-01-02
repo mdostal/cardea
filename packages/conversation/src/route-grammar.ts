@@ -1,4 +1,4 @@
-// The grammar of an adapter's route templates (S1.70). The registry applies it when it is built, and
+// The grammar of an adapter's route templates. The registry applies it when it is built, and
 // the application's public mount builds its paths from the same rules, so the two cannot drift.
 // A template is static: a fixed suffix under a prefix the core owns, never a pattern.
 

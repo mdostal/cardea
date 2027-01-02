@@ -1,4 +1,4 @@
-// "Who takes it" (s21-suggest-confirm, PANT-3404, D117): the selected receptionist's value suggestions that
+// "Who takes it": the selected receptionist's value suggestions that
 // wait for the operator, on the Approvals screen. Each shows the rating with its reasons and the proposed
 // outcome, role and assistant, with Confirm, Change (another outcome, or another allowed pair on an outside
 // role) and Drop. These are confirmed operations, not approvals: each asks once, with the server's own text.

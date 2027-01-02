@@ -1,14 +1,14 @@
-// Where Cardea runs (s11-where-it-runs, D75), on the CLI, the operator API and MCP alike (D27):
+// Where Cardea runs, on the CLI, the operator API and MCP alike:
 //
 //   where.show            the user service of this machine (read)
 //   where.service.install writes and starts the user service that runs Cardea at boot (write)
 //   where.service.remove  stops and removes it (write, confirmed)
-//   where.move            moves a receptionist to the operator's own server over SSH (D41: approved
+//   where.move            moves a receptionist to the operator's own server over SSH (approved
 //                         by a person at the terminal; API and MCP only leave a pending approval)
-//   where.receive         the server's side of a move: takes in the copied receptionist (D41)
-//   where.pack            stops this install and writes all of it into one folder, to run somewhere else (D41)
-//   where.unpack          makes this machine's install the one in such a folder (D41)
-//   where.answer          says this copy answers its numbers from now on (D41)
+//   where.receive         the server's side of a move: takes in the copied receptionist
+//   where.pack            stops this install and writes all of it into one folder, to run somewhere else
+//   where.unpack          makes this machine's install the one in such a folder
+//   where.answer          says this copy answers its numbers from now on
 //   where.model.check     times the receptionist's model when it runs on this machine (read)
 
 import { z } from 'zod';

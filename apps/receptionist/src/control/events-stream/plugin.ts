@@ -1,6 +1,6 @@
 // `GET /api/v1/events/stream?slug=<slug>[&session=<id>]` (ui-sse-stream): the streaming form of
 // `calls.events`. With `?receptionists=all` in place of `slug` one stream carries every receptionist the caller may
-// reach (PANT-3886): the caller never names them, its token does, and they are looked up again with it. It is served
+// reach: the caller never names them, its token does, and they are looked up again with it. It is served
 // on the operator listener only. This is the only file of the stream that touches the HTTP response. It is written on the raw Node response (about forty lines) rather than with
 // `@fastify/sse`: that package is pre-1.0 (0.6.x) and owns its own encoding and buffering, while
 // this route needs the pure encoder in `frames.ts` and the byte-level backpressure check in
@@ -129,7 +129,7 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     );
   });
 
-  /** One stream for everyone the caller may reach (PANT-3886). */
+  /** One stream for everyone the caller may reach. */
   async function several(
     request: FastifyRequest,
     reply: FastifyReply,

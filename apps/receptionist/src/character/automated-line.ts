@@ -1,7 +1,7 @@
-// The check on a character's "are you a person?" line (PANT-2871, `persona.automated_line`). The same rule as
+// The check on a character's "are you a person?" line (`persona.automated_line`). The same rule as
 // Flayr's live-agent pack (flayr src/lib/character/live-agent.ts): the line must say it is automated, must not
 // deny it and must not claim to be a person. A line that fails is refused by the format and dropped by the Flayr
-// adapter; the fixed rule that the receptionist says it is an automated assistant stays above it either way (D52).
+// adapter; the fixed rule that the receptionist says it is an automated assistant stays above it either way.
 
 import { claimsHuman } from '@cardea/conversation';
 
@@ -41,7 +41,7 @@ export const PERSON_ANSWER_RULE =
   'the answer to "are you a person?" must say that it is not one, for example "I\'m not a person, no."';
 
 /**
- * Does the operator's answer to "are you a person?" tell the truth (PANT-3621)? Their own words, as long as the
+ * Does the operator's answer to "are you a person?" tell the truth? Their own words, as long as the
  * line says that it is not a person, or that it is automated, and claims nothing else.
  */
 export function tellsTheTruth(line: string): boolean {

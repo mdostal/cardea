@@ -1,7 +1,7 @@
-// The 2D face (PANT-3430): the shared face driver's pose, drawn from the character's separate layers (body,
+// The 2D face: the shared face driver's pose, drawn from the character's separate layers (body,
 // eyes, brows, mouth shapes). The same control names move the 3D face and this one, so one driver serves
 // both: blinks close the eyes, the voice's shapes pick a mouth, the brows and smile follow the state, gaze
-// shifts the eyes, and the head turns, nods and tilts a little. Cardea makes no art (D65): the layers come
+// shifts the eyes, and the head turns, nods and tilts a little. Cardea makes no art: the layers come
 // from the character format and its adapters.
 //
 // `layeredFace` runs inside the Meet page as well as the operator UI: it is sent as source text, so it uses

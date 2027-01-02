@@ -1,6 +1,6 @@
-// Where the internal assistant's private notes go in Slack (s18-private-notes): a direct message with one
-// Slack user, verified by a code typed back at the terminal or in the signed-in browser (D41, D110), and
-// nowhere else. The Settings screen does all four (PANT-3505).
+// Where the internal assistant's private notes go in Slack: a direct message with one
+// Slack user, verified by a code typed back at the terminal or in the signed-in browser, and
+// nowhere else. The Settings screen does all four.
 //
 // - `meetings.companion.slack.set` names the user or DM and sends the code there. A channel, a group or
 //   something that is no Slack id is refused before anybody is asked; a group DM or a DM with anybody but the
@@ -73,7 +73,7 @@ export const meetingsCompanionSlackSetOperation: Operation<typeof setInput, type
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
-  // A channel or a group is refused before a person is asked to approve sending anything (PANT-3505).
+  // A channel or a group is refused before a person is asked to approve sending anything.
   refuse: ({ destination }) => destinationRefusal(destination)?.reason,
   approvalSummary: byName(setText),
   confirm: {
@@ -167,7 +167,7 @@ export const meetingsCompanionSlackClearOperation: Operation<typeof slugInput, t
   output: clearOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
-  // Clearing only narrows where notes go, like quarantining by hand: `write`, so the browser may do it (PANT-3505).
+  // Clearing only narrows where notes go, like quarantining by hand: `write`, so the browser may do it.
   scopes: ['write'],
   mutates: true,
   confirm: {

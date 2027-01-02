@@ -1,4 +1,4 @@
-// The `booking.calendly` adapter descriptor (d4-booking-calendly, D16-D19, D45, D49).
+// The `booking.calendly` adapter descriptor.
 import type { AdapterDescriptor, WizardStep } from '@cardea/conversation';
 import { calendlyGuide } from '../../provider-guides.js';
 import { type CalendlyBookingLimits, createCalendlyBookingAdapter } from './adapter.js';

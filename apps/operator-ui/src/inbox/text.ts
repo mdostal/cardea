@@ -1,4 +1,4 @@
-// The words the Inbox page (PANT-2943) shows for what triage decided. Every one is fixed text keyed by
+// The words the Inbox page shows for what triage decided. Every one is fixed text keyed by
 // an enum from the operation, never text from a message.
 import type { InboxThreadRow, ThreadOwner, TriageRoute } from '../api/operations';
 import type { Tone } from '../components/StatusLine';
@@ -48,11 +48,11 @@ export function accountText(row: Pick<InboxThreadRow, 'connection' | 'account'>)
   return row.account ? `${name} · ${row.account}` : name;
 }
 
-/** Shown where approving a Gmail draft would not send it: its connection does not send on approval (PANT-2940). */
+/** Shown where approving a Gmail draft would not send it: its connection does not send on approval. */
 export const GMAIL_SEND_LATER =
   'Cardea does not send on this connection: send or change this draft in Gmail. No page lets Cardea send what you approve yet.';
 
-/** The kept terminal way to let Cardea send on a mail connection, under a closed "At a terminal" line (PANT-3649). */
+/** The kept terminal way to let Cardea send on a mail connection, under a closed "At a terminal" line. */
 export const GMAIL_SEND_COMMAND = 'cardea settings set <receptionist> autonomy.<connection> approve_before_send';
 
 /** Shown on a card that would offer times: booking on mail has not been built yet. */

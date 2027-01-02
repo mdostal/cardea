@@ -1,4 +1,4 @@
-# Review meeting contacts (PANT-2759)
+# Review meeting contacts
 
 Run `cardea meetings contacts extract <slug> <meeting>` after importing chat or ending a call.
 Confirm to send message text to the configured model. Cardea takes only labelled party turns
@@ -12,7 +12,7 @@ Run `approve` or `reject` with the same arguments followed by the row id.
 Use `edit <slug> <meeting> <row> <field> --from <file>` to correct a value.
 An edit returns the row to draft. Approval records a decision only. No contact is written or sent.
 
-## The contacts outbox (PANT-2884)
+## The contacts outbox
 
 When the receptionist has a contact book chosen (`contacts_sink`), extraction also holds one
 `ContactProposal` per person the review has not rejected in the contacts outbox, as `waiting`. Nothing
@@ -45,7 +45,7 @@ terminal. A meeting's proposals are always held, even with `contacts_sink.auto_s
   `avery@`, belongs to a different person and stays. A later `extract` of that meeting has nothing left
   to propose them from. The lines are counted as `messages` and `turns` in the erase.
 
-## The follow-up packet (PANT-2767)
+## The follow-up packet
 
 `cardea meetings followup build <slug> <meeting>` (confirmed) reads the people of the review, leaves out
 those you rejected, and sends their own chat lines and labelled turns to the configured model as numbered
@@ -68,9 +68,9 @@ build no longer count, and a person rejected since then drops out. The operator 
 under the meeting's details. A networking meeting builds it after extraction and mentions it in its one
 push ([networking-mode.md](networking-mode.md#after-the-meeting)).
 
-The suggested lines are drafts for your outreach product (D55). Cardea never sends them, and building the
+The suggested lines are drafts for your outreach product. Cardea never sends them, and building the
 packet writes nothing to the contacts outbox: a contact reaches the contact book only after you approve
-them in the review (D99). A packet row goes with its review row, with the chat line or turn its quote came
+them in the review. A packet row goes with its review row, with the chat line or turn its quote came
 from, and with the meeting.
 
 ## Review boundaries and checks

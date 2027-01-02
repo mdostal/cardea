@@ -1,14 +1,14 @@
-// The thinking brain (PANT-2904, PANT-3537): one conversation, a quick front and a deep thinker behind it.
+// The thinking brain: one conversation, a quick front and a deep thinker behind it.
 // The front model answers every turn at its normal speed. The deep model never speaks to the other party:
 // it works in the background on jobs (`jobs.ts`), and what it brings back goes into a later front turn as
 // data, for the front to say in its own words. Two ways a job starts: the front hands over a question it
 // cannot answer well in time, or code sees something worth preparing for (an offer, a hard question,
 // something from memory or knowledge) and starts on notes without being asked.
-// The rules in this file hold in code, outside both models (D38):
+// The rules in this file hold in code, outside both models:
 // - a front turn never waits for the brain: a job starts after the reply left;
 // - the brain is called as the front is: tool-free, under the same `TrustedRules`, with only what the
 //   front saw on the turn that asked (its memory and context parts, the history) plus what the
-//   application's `context` hook gives, which is what this receptionist may read (D10, D58);
+//   application's `context` hook gives, which is what this receptionist may read;
 // - what the brain says is model output over the other party's words: it reaches the front model only
 //   as `origin: "brain"` parts, never as a rule or a notice, and the caller hears it only through a
 //   front reply, which passes the guard, the limits and the monitor like any other;
@@ -106,7 +106,7 @@ export interface BrainConfig {
   maxOutputTokens?: number;
   maxThoughts?: number;
   maxOpen?: number;
-  /** Prepares notes without being asked, when code sees something worth preparing for (PANT-3537). Off unless set. */
+  /** Prepares notes without being asked, when code sees something worth preparing for. Off unless set. */
   prepare?: boolean;
   maxPrepares?: number;
   /** The brain's own budget, in cost units. Reaching it stops the brain, never the call. */
@@ -116,7 +116,7 @@ export interface BrainConfig {
   /**
    * More for one job to read: this contact's memory and what this receptionist may know, asked with the
    * question once per brain call. Only text parts of origin `memory` are taken, up to `BRAIN_CONTEXT_MAX_CHARS`; any other part
-   * is dropped. It must hand out only what this receptionist may read (D58). A hook that fails adds nothing.
+   * is dropped. It must hand out only what this receptionist may read. A hook that fails adds nothing.
    */
   context?: (question: string, turn: Turn) => Promise<readonly ContentPart[]>;
   /** Told of every change to a thought. A hook that throws changes nothing. */
@@ -150,7 +150,7 @@ export const readyNotice = (id: string): string =>
 export const failedNotice = (id: string): string =>
   `Thought ${id} could not be finished. Tell them you will get back to them on it, and list ${id} in thought.told.`;
 
-/** How the front picks its move, with a brain that prepares (PANT-3537). */
+/** How the front picks its move, with a brain that prepares. */
 export const MOVES_NOTICE =
   'You are the voice of a conversation with somebody thinking behind you. In thought.move pick one move for this turn. answer: whenever you can answer from what you have; small talk, who you are, simple facts and anything urgent are always answered at once. hold: only for something that deserves real thought, such as an offer or a hard question: say in your own words that you want to understand it first, then ask one thing that helps you judge it, about their point and not about them. The first time, ask whether a few questions are all right. park: when they raise something else that cannot be answered now, say you will come back to it, put it in thought.ask, and go on with what helps. return: bring back what was parked or prepared, by yourself, without being asked. Never hold or park twice running, never use the same holding line twice, and ask one question at a time. Every reply is at most three short sentences. Take in what they just said before you go on. Do not finish while something is open, while they are still answering, or before you know how to reach them, unless they are leaving or will not say. When you finish, say what happens next.';
 

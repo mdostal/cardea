@@ -1,4 +1,4 @@
-// Builds the `ModelInput` for one model call (B4.29). The rules are the
+// Builds the `ModelInput` for one model call. The rules are the
 // configured `TrustedRules` object itself, never a copy and never a string
 // built from content; everything else is an origin-tagged context part.
 import type { TrustedRules } from '../rules.js';

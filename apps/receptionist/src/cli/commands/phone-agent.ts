@@ -1,4 +1,4 @@
-// `cardea phone-agent options|publish|remove|show` (s28-phone-agent, PANT-3646): thin wrappers over the
+// `cardea phone-agent options|publish|remove|show`: thin wrappers over the
 // `phone_agent.*` operations. The agent is chosen with `cardea settings adapter <slug> phone_agent <adapter>`.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

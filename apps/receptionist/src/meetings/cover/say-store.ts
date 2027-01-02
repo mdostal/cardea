@@ -1,4 +1,4 @@
-// What the operator said ahead of time about one meeting (s19-ask-first, `meetings.cover.say`): the one
+// What the operator said ahead of time about one meeting (`meetings.cover.say`): the one
 // module that reads and writes `meeting_cover_say`. Holds a meeting id and one word only.
 import type { Store } from '../../store/sqlite.js';
 import type { CoverSay } from './ask.js';

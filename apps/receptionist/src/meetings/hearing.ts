@@ -1,11 +1,11 @@
-// Whether the receptionist can hear the meeting (PANT-2804). Pure: looks and times in, a change out.
+// Whether the receptionist can hear the meeting. Pure: looks and times in, a change out.
 //
 // A meeting where nothing reaches it is not a quiet meeting. Two things say it is deaf:
 // - captions are off (or gone) for `lostAfterMs` in a row: nothing said can reach it at all;
 // - somebody else is shown speaking for `lostAfterMs`, mostly without a break, and not one of their words came
 //   through (the captions are empty, or show only the receptionist's own lines). Quiet takes off that count as fast
 //   as speech adds to it: coughs, laughter and typing far apart never add up to speech.
-// Silence alone is neither, however long it lasts (PANT-4301).
+// Silence alone is neither, however long it lasts.
 // A word from somebody else that came through, or captions back on after they were off, is hearing again.
 // Each change is told once: `lost`, then `restored`, then `lost` again only after a new stretch.
 import type { MeetingHearingSample } from '../contracts/meeting.js';

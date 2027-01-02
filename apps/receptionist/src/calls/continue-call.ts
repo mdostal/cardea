@@ -1,4 +1,4 @@
-// One meeting, one call (PANT-4247): a conversation that goes on with an earlier one, after its connection dropped or
+// One meeting, one call: a conversation that goes on with an earlier one, after its connection dropped or
 // the service was killed, is written into that one's call. Its turns and events follow the ones that are there, each
 // with its time from the start of the first; the notes are written again from the whole of it.
 import { writeCompanion } from '../meetings/companion/record.js';
@@ -127,7 +127,7 @@ export async function continueCall(
     const more = JSON.parse(earlier.more_audio_recording_ids ?? '[]') as string[];
     const first = earlier.audio_recording_id ?? audioIds[0];
     const rest = earlier.audio_recording_id === null ? audioIds.slice(1) : audioIds;
-    // One meeting has one recording, which both parts name (PANT-4250).
+    // One meeting has one recording, which both parts name.
     const all = [...new Set([...more, ...rest])].filter((id) => id !== first);
     await tx.run(
       `update calls set recording_mode = 'audio', audio_recording_id = ?, more_audio_recording_ids = ? where id = ?`,

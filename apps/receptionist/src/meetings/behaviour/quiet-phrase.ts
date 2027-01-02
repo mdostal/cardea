@@ -1,4 +1,4 @@
-// "Robin, be quiet for the rest of the call" (PANT-4524): which command was said in the room, decided by code and
+// "Robin, be quiet for the rest of the call": which command was said in the room, decided by code and
 // not by the model; who may give it is commands.ts. It counts with the assistant's name in it, or right after its own
 // words when nobody else's name is in it. A command is a part of what was said that asks for it and nothing else, so a
 // story about being quiet is not one. English, like the other fixed phrases. Text from outside: it is only compared.

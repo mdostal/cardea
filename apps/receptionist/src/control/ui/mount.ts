@@ -39,7 +39,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: SESSION_ROUTE,
     reason:
-      'the pairing exchange: a one-time code from `cardea ui pair` is the credential, or a loopback connection from the account Cardea runs as (PANT-3561); same origin, JSON and rate limited',
+      'the pairing exchange: a one-time code from `cardea ui pair` is the credential, or a loopback connection from the account Cardea runs as; same origin, JSON and rate limited',
   },
   {
     url: VOICE_ROUTE,
@@ -49,12 +49,12 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
   {
     url: DICTATION_ROUTE,
     reason:
-      'speaking into a text box (PANT-3517): a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only; words come back, sound is never kept',
+      'speaking into a text box: a browser cannot put a header on a WebSocket, so the signed-in session token is its first message; same origin, ui sessions with write only; words come back, sound is never kept',
   },
   {
     url: GOOGLE_RETURN_ROUTE,
     reason:
-      "Google's consent answer for Gmail, the Google read and booking calendars and the install's one Google sign-in (PANT-3413, PANT-3414, PANT-3661): a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
+      "Google's consent answer for Gmail, the Google read and booking calendars and the install's one Google sign-in: a page load from Google carries no token; the single-use 256-bit state given only to the signed-in session that approved, plus PKCE, is the credential",
   },
   ...PANEL_OPEN_ROUTES,
   ...DOOR_OPEN_ROUTES,
@@ -62,7 +62,7 @@ export const UI_OPEN_ROUTES: readonly OpenRoute[] = [
 
 export interface OperatorUiOptions {
   openSignIn?: (slug: string) => Promise<SignInView>;
-  /** What a signed-in person decides in the browser (D110): approvals, the model's key and adapter keys. */
+  /** What a signed-in person decides in the browser: approvals, the model's key and adapter keys. */
   person: {
     ops: OperationRegistry;
     services: OperationServices;
@@ -74,19 +74,19 @@ export interface OperatorUiOptions {
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
   bindHost: string;
-  /** Host names allowed beyond `CARDEA_UI_HOSTS`: the stored operator address (D92). */
+  /** Host names allowed beyond `CARDEA_UI_HOSTS`: the stored operator address. */
   extraHosts?: (request: FastifyRequest) => readonly string[];
   audit(kind: UiAuditKind): Promise<void>;
-  /** A receptionist's voice leg for the Talk page (PANT-3415), while its local voice runs. */
+  /** A receptionist's voice leg for the Talk page, while its local voice runs. */
   bus?: VoiceRouteDeps['bus'];
   voice?: VoiceRouteDeps['leg'];
-  /** A receptionist's speech-to-text for speaking into a text box (PANT-3517), as Talk by voice uses it. */
+  /** A receptionist's speech-to-text for speaking into a text box, as Talk by voice uses it. */
   dictation?: (slug: string) => Promise<StreamingStt | undefined>;
-  /** The other Cardeas of this computer and adding one (s29-org-menu); without it the menu shows this install only. */
+  /** The other Cardeas of this computer and adding one; without it the menu shows this install only. */
   installs?: {
     list: InstallsList;
     add?(name: string, ownPort: number): Promise<NewHome>;
-    /** Whether a separate Cardea answers (PANT-3702); `answers` from home/install-probe.ts when left out. */
+    /** Whether a separate Cardea answers; `answers` from home/install-probe.ts when left out. */
     probe?(address: string): Promise<boolean>;
   };
   /** Test seams. */

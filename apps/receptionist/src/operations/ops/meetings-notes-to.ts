@@ -1,11 +1,11 @@
-// Where the full notes of meetings go (PANT-4251, s42-notes-to-me), on the CLI, the operator API and MCP alike (D27):
+// Where the full notes of meetings go, on the CLI, the operator API and MCP alike:
 //
 //   meetings.notes_to.show  the destination, the connections one can be chosen from, and how many were not sent
 //   meetings.notes_to.set   the operator's own mailbox, an operator_only channel, or off
 //
-// The notes hold what people said, so choosing or changing the destination is protected (D41): over the API and MCP
+// The notes hold what people said, so choosing or changing the destination is protected: over the API and MCP
 // it waits for a person's approval, and at the terminal a person confirms it. Turning it off goes straight through.
-// Both need install authority: the notes of every receptionist here go to the one destination (D10).
+// Both need install authority: the notes of every receptionist here go to the one destination.
 import { z } from 'zod';
 import {
   briefDestinationProblem,

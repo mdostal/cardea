@@ -1,4 +1,4 @@
-// Character format schema, byte-level image validation and folder validator (s9-character-format, D65-D67).
+// Character format schema, byte-level image validation and folder validator.
 // Cardea defines the character format and checks every character against it; it makes no art.
 // Image parsing checks magic bytes, file size and pixel dimensions without rendering SVG or HTML.
 import { createHash } from 'node:crypto';
@@ -54,11 +54,11 @@ export const CHARACTER_IMAGE_MAX_DIMENSION = 4096;
 /** Neutral fallback background colour when neither backgrounds nor palette.background is set. */
 export const CHARACTER_DEFAULT_BACKGROUND = '#1e242b';
 
-/** Standard Rhubarb-compatible viseme mouth shapes (A–F plus G, H, X) for layered 2D art (D70). */
+/** Standard Rhubarb-compatible viseme mouth shapes (A–F plus G, H, X) for layered 2D art. */
 export const MOUTH_SHAPES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X'] as const;
 export type MouthShape = (typeof MOUTH_SHAPES)[number];
 
-/** Supported 3D model formats for open-character packages (D70). */
+/** Supported 3D model formats for open-character packages. */
 export const CHARACTER_MODEL_FORMATS = ['gltf', 'glb', 'vrm'] as const;
 export type SupportedModelFormat = (typeof CHARACTER_MODEL_FORMATS)[number];
 
@@ -91,7 +91,7 @@ export const CHARACTER_CAPS = Object.freeze({
   tagline: 160,
   pronouns: 40,
   wikiTitle: 120,
-  /** Live-agent manner notes from Flayr's pack (PANT-2871): greeting, decline, handoff. */
+  /** Live-agent manner notes from Flayr's pack: greeting, decline, handoff. */
   mannerNote: 500,
   automatedLine: 300,
   licenceHolder: 120,
@@ -156,32 +156,32 @@ export const CharacterPersonaSchema = z.strictObject({
     .array(operatorText(CHARACTER_CAPS.boundary))
     .max(CHARACTER_CAPS.boundaries, `at most ${CHARACTER_CAPS.boundaries} boundaries`)
     .optional(),
-  /** The character's manner: how much it chats (PANT-2720). The receptionist's own `chattiness` wins. */
+  /** The character's manner: how much it chats. The receptionist's own `chattiness` wins. */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
-  /** Live-agent manner notes (PANT-2871): style only, rendered as operator text below the fixed rules. */
+  /** Live-agent manner notes: style only, rendered as operator text below the fixed rules. */
   greeting: operatorText(CHARACTER_CAPS.mannerNote).optional(),
   decline: operatorText(CHARACTER_CAPS.mannerNote).optional(),
   handoff: operatorText(CHARACTER_CAPS.mannerNote).optional(),
-  /** The answer to a sincere "are you a person?"; refused unless it says it is automated (D52). */
+  /** The answer to a sincere "are you a person?"; refused unless it says it is automated. */
   automated_line: operatorText(CHARACTER_CAPS.automatedLine).refine(saysAutomated, AUTOMATED_LINE_RULE).optional(),
 });
 
-/** Who holds the rights to the character and whether it may be used as a live agent (PANT-2894). */
+/** Who holds the rights to the character and whether it may be used as a live agent. */
 export const CharacterLicenceSchema = z.strictObject({
   holder: operatorText(CHARACTER_CAPS.licenceHolder),
   live_agent_use: z.boolean({ error: () => 'live_agent_use must be true or false' }),
 });
 
-/** Whether the character is a real person's likeness, and the reference to that person's consent (PANT-2894). */
+/** Whether the character is a real person's likeness, and the reference to that person's consent. */
 export const CharacterLikenessSchema = z.strictObject({
   real_person: z.boolean({ error: () => 'real_person must be true or false' }),
   consent_ref: operatorText(CHARACTER_CAPS.consentRef).optional(),
 });
 
 export const CharacterSheetSchema = z.strictObject({
-  /** Always adult (D70). */
+  /** Always adult. */
   age: z.literal('adult'),
-  /** Always labeled as AI (D70). */
+  /** Always labeled as AI. */
   ai_labeled: z.literal(true),
   look: operatorText(CHARACTER_CAPS.look).optional(),
   tagline: operatorText(CHARACTER_CAPS.tagline).optional(),
@@ -319,11 +319,11 @@ export type CharacterValidationResult =
       wiki: ValidatedWikiPage[];
       /** All validated 3D models referenced by the manifest. */
       models: ValidatedModel[];
-      /** The picture face's files, from `picture-face/` beside `character.yaml` (PANT-4773). */
+      /** The picture face's files, from `picture-face/` beside `character.yaml`. */
       pictureFace?: { files: string[]; bytes: number };
       /** Resolved default background (image path or hex colour). */
       defaultBackground: string;
-      /** The parts of its manner, from `manner.json` beside `character.yaml` (PANT-3656). */
+      /** The parts of its manner, from `manner.json` beside `character.yaml`. */
       manner?: CharacterManner;
     }
   | {
@@ -332,7 +332,7 @@ export type CharacterValidationResult =
     };
 
 /**
- * Reasons a valid character may not be placed on a receptionist (PANT-2894): a real person's likeness
+ * Reasons a valid character may not be placed on a receptionist: a real person's likeness
  * without `consent_ref`, or a licence that does not allow live-agent use. Empty when it may be placed.
  */
 export function placementRefusals(manifest: CharacterManifest): CharacterValidationIssue[] {

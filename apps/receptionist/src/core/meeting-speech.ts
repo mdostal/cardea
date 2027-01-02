@@ -1,5 +1,5 @@
 // The CLI loads this service only when Meet has a configured LiveKit speech provider: OpenAI with its key,
-// or a speech server of your own, whose key may be absent (PANT-3460).
+// or a speech server of your own, whose key may be absent.
 // The adapter and its settings schema are fixed at build time.
 import type { Secret } from '@cardea/conversation';
 import { LiveKitSettingsSchema } from '../adapters/voice-runtime/livekit/descriptor.js';

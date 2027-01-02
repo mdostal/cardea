@@ -1,5 +1,5 @@
-// The agents that may talk to one receptionist over A2A (c4-a2a-exposure, channels plan 4.6): their
-// rows in the receptionist's own file, so a peer of one receptionist means nothing to another (D10).
+// The agents that may talk to one receptionist over A2A: their
+// rows in the receptionist's own file, so a peer of one receptionist means nothing to another.
 //
 // - A token is 32 random bytes. It is returned once, to the command that shows it at a terminal, and
 //   only its hash is kept; a lookup compares hashes in constant time and looks at every one.

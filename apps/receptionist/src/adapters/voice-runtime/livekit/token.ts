@@ -1,4 +1,4 @@
-// Access tokens for the local talk page (s1-livekit-runtime). The server runs
+// Access tokens for the local talk page. The server runs
 // in development mode on loopback with a key pair made fresh at each start
 // (`devKeys`), so no published default key ever opens it. A token lets one
 // browser participant join one receptionist's room, publish its microphone

@@ -1,4 +1,4 @@
-// The demo company of the first five minutes (PANT-3527): an invented bicycle repair shop, read by knowledge.scan
+// The demo company of the first five minutes: an invented bicycle repair shop, read by knowledge.scan
 // like a typed page, so one press shows the whole way without a website. Nothing here is a real business.
 export const DEMO_NAME = 'Cogwheel Cycle Repair';
 export const DEMO_FILE = 'cogwheel-demo.html';

@@ -1,4 +1,4 @@
-// The operator's own calendars on the Meetings page (PANT-3758): which are shown, the coming meetings on them,
+// The operator's own calendars on the Meetings page: which are shown, the coming meetings on them,
 // and sending an assistant to one.
 //
 // - A calendar's name, a title and an organiser are the operator's private data. They come back only from the two
@@ -297,7 +297,7 @@ const joinsMore = async (
   return yours.joinsMore(check.home, slug, { calendars: ids, ...(per_day === undefined ? {} : { perDay: per_day }) });
 };
 
-/** "Take notes in my meetings" (PANT-4248). */
+/** "Take notes in my meetings". */
 export const meetingsYoursNotesOperation: Operation<typeof notesInput, typeof notesOutput> = {
   name: 'meetings.yours.notes',
   description:

@@ -1,4 +1,4 @@
-// One LiveKit voice session (s1-livekit-runtime): binds the link from one
+// One LiveKit voice session: binds the link from one
 // worker job (one room, one participant) to one engine conversation. The
 // worker sends the caller's final transcripts; each runs through the engine
 // LLM node and its text goes back as chunks for the worker to speak. Pure:
@@ -36,7 +36,7 @@ export interface VoiceSessionOptions {
   timers: VoiceTimers;
   onEvent(e: RuntimeEvent): void;
   labelOf?(targetId: string): string | undefined;
-  /** A turn still running after this long gets the wait line (PANT-2780); default `WAIT_LINE_AFTER_MS`. */
+  /** A turn still running after this long gets the wait line; default `WAIT_LINE_AFTER_MS`. */
   waitLineAfterMs?: number;
   log?: VoiceLog;
 }
@@ -136,7 +136,7 @@ export function createVoiceSession(
   };
 
   const waits = waitLines();
-  /** Turns that wait for the one before: their words are kept when the call ends first (PANT-4295). */
+  /** Turns that wait for the one before: their words are kept when the call ends first. */
   const waitingTurns = new Map<number, string>();
   const runTurn = async (id: number, text: string): Promise<void> => {
     if (ended) {
@@ -147,7 +147,7 @@ export function createVoiceSession(
     const abort = new AbortController();
     inFlight = abort;
     let end: VoiceEnd | undefined;
-    // A slow model is not silence (PANT-2780): past the wait, the caller hears one wait line, once. It
+    // A slow model is not silence: past the wait, the caller hears one wait line, once. It
     // goes out as the start of this turn's reply stream, so the reply follows it in the same breath.
     const waiting = opts.timers.setInterval(
       () => {
@@ -177,7 +177,7 @@ export function createVoiceSession(
         queue = queue.then(() =>
           runTurn(message.id, message.text).catch((error: unknown) => {
             log.warn({ err: (error as Error).message }, 'turn failed');
-            // The call does not just drop (PANT-2780): the caller is told before the hang-up.
+            // The call does not just drop: the caller is told before the hang-up.
             finish({ by: 'error', reasonCode: 'turn_failed', how: { by: 'engine' } }, [NEVER_SILENT_LINES.failure]);
           }),
         );

@@ -1,5 +1,5 @@
-// What `conversations.list`, `.people` and `.find` read of one receptionist's own file (PANT-3747). Each function reads
-// one file; the operation merges what several give, so nothing here knows of another receptionist (D10). Texts and
+// What `conversations.list`, `.people` and `.find` read of one receptionist's own file. Each function reads
+// one file; the operation merges what several give, so nothing here knows of another receptionist. Texts and
 // numbers are outside data. The time of a conversation is when it ended, as in every other list of calls.
 import type { Store } from '../store/sqlite.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
@@ -7,14 +7,14 @@ import type { StoredCall } from './records.js';
 
 /**
  * What a stored conversation is: a phone call, one in a meeting, a typed one with a guest, the operator's test, or one
- * the operator marked spam (PANT-4926). A conversation marked a test is a test, whatever channel it came in on.
+ * the operator marked spam. A conversation marked a test is a test, whatever channel it came in on.
  */
 export const CONVERSATION_TYPES = ['call', 'meeting', 'typed', 'test', 'spam'] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 
 /**
  * What a list may be narrowed to: a type, the phone calls that were missed or left a message, or what the operator put
- * away (PANT-4926). An archived conversation is in `archived` only, of every type; every other kind leaves it out.
+ * away. An archived conversation is in `archived` only, of every type; every other kind leaves it out.
  */
 export const CONVERSATION_KINDS = [
   'call',
@@ -28,14 +28,14 @@ export const CONVERSATION_KINDS = [
 ] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 
-/** What the operator can say a conversation was (PANT-4926); `real` changes nothing of where it is listed. */
+/** What the operator can say a conversation was; `real` changes nothing of where it is listed. */
 export const CALL_LABELS = ['real', 'test', 'spam'] as const;
 export type CallLabel = (typeof CALL_LABELS)[number];
 
 /** What is listed when nothing is asked for: everything but the operator's own tests, spam and what was put away. */
 export const LISTED_KINDS: readonly ConversationKind[] = ['call', 'meeting', 'typed'];
 
-/** What came of a conversation, or was made of it since (PANT-3892): each narrows a list, and is a figure of Insights. */
+/** What came of a conversation, or was made of it since: each narrows a list, and is a figure of Insights. */
 export const CONVERSATION_MARKS = [
   'answered',
   'put_through',
@@ -111,7 +111,7 @@ export interface ConversationReads {
   callers(filter: ConversationFilter): Promise<FoundCallers>;
   details(contactIds: readonly string[]): Promise<CallerDetails[]>;
   find(id: string): Promise<RecordKind[]>;
-  /** What was said or noted with all these words, the newest conversation first (PANT-4255). */
+  /** What was said or noted with all these words, the newest conversation first. */
   said(query: import('./find.js').SaidQuery): Promise<import('./find.js').SaidPage>;
   /** What Insights adds up, by the filters of the list. */
   figures(filter: ConversationFilter): Promise<import('./insights.js').FileFigures>;
@@ -134,7 +134,7 @@ export interface FoundCallers {
 
 const LABEL = '(select l.label from call_labels l where l.call_id = c.id)';
 
-/** Put away with `calls.archive` (PANT-4926). */
+/** Put away with `calls.archive`. */
 export const ARCHIVED = 'exists (select 1 from call_labels l where l.call_id = c.id and l.archived_at is not null)';
 
 /** `callPathOf` in SQL: a meeting dialled into by phone is a meeting. What the operator marked comes first. */

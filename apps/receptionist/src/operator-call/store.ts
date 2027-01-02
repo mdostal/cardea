@@ -1,4 +1,4 @@
-// What Cardea keeps of its calls to the operator (PANT-3665, D141), in the install's registry and nowhere else: no
+// What Cardea keeps of its calls to the operator, in the install's registry and nowhere else: no
 // receptionist's file holds a row of them, so nothing that reads finished calls can find one.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ export const operatorUpdateSchema = z.strictObject({
 });
 export type OperatorUpdate = z.output<typeof operatorUpdateSchema>;
 
-/** `no_code` and `wrong_code` are of calls placed before PANT-3705, when a code was asked for. */
+/** `no_code` and `wrong_code` are of calls an older version placed, when a code was asked for. */
 export const CALL_STATES = [
   'ringing',
   'talking',

@@ -1,12 +1,12 @@
-// What moves the live face (PANT-3170, PANT-3422): the conversation state sets an expression the face blends
+// What moves the live face: the conversation state sets an expression the face blends
 // into over 300 ms, the voice's own sound shapes the mouth (aa, ih, ou, ee, oh or closed, from
 // `createVoiceAnalyser`), stress in the voice lifts the brows and nods the head, and the face blinks and
 // moves its eyes at natural times, more at the end of a phrase. The head follows the eyes on a soft spring, takes
 // a new bearing now and then, nods while it listens and beats time while it speaks; the body breathes, the neck
-// and chest come after the head, and wings, ears and tail have a life of their own (PANT-4483). Everything random
+// and chest come after the head, and wings, ears and tail have a life of their own. Everything random
 // comes from the seed.
 //
-// At rest the face is neutral and a smile is an action (PANT-4681): one as the face first appears (unless it is
+// At rest the face is neutral and a smile is an action: one as the face first appears (unless it is
 // listening or thinking by then), one with `pleased` and `goodbye`, easing off as it speaks after either. No other state smiles, and one that begins ends
 // the smile that is on.
 //
@@ -21,7 +21,7 @@ export interface FacePose {
   pitch: number;
   roll: number;
   /**
-   * The body under and around the head (PANT-4483), each part's own turn in degrees: `body`, `neck` (both carry
+   * The body under and around the head, each part's own turn in degrees: `body`, `neck` (both carry
    * the head, whose own turn above is the whole of it), `wingLeft`, `wingRight`, `earLeft`, `earRight` (roll
    * raises them, whichever side they are on) and `tail1` to `tail4`. A model without a part leaves it out.
    */

@@ -1,4 +1,4 @@
-// The guides an MCP client is offered as prompts and resources (PANT-3396): the skills in `skills/` at the root
+// The guides an MCP client is offered as prompts and resources: the skills in `skills/` at the root
 // of the repository, word for word, so a client without skills reads the same text. `npm run build` copies them
 // into `dist/skills` (scripts/copy-assets.mjs). They are fixed files that ship with Cardea: no stored or outside
 // text is ever put into one. test/control/skills.test.ts checks every operation, argument and command they name.

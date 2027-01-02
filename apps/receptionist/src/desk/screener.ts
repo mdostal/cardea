@@ -1,8 +1,8 @@
-// The desk's cautious screener (S13.18, PANT-3241, D103): what a `cautious-screener` receptionist may do
+// The desk's cautious screener: what a `cautious-screener` receptionist may do
 // with an arrival the desk suspects, and how its three endings read.
 //
 //   ask       one neutral question about the claim, drafted from fixed text (no model, no links, no promise).
-//             It waits for the operator to copy and send it: the channel is manual (D88).
+//             It waits for the operator to copy and send it: the channel is manual.
 //   clarify   one reply from the sender is recorded; a second, a refusal or no reply in time escalates to the
 //             operator as unsure. A plausible reply or a model's opinion never clears anyone.
 //   resolve   only the operator's own independent check ends the screening: a confirmed scam is quarantined

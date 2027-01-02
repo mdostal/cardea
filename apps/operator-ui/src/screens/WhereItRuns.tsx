@@ -1,8 +1,8 @@
-// Settings, "Where it runs" (PANT-3529): the steps of docs/deploy.md in the browser, from this computer to a
+// Settings, "Where it runs": the steps of docs/deploy.md in the browser, from this computer to a
 // server. What Cardea does itself has a button: start at boot, check for a new release, show server prices
 // (OVH US and Vultr, which need no key), and ask to move a receptionist, install an update or back it up. Those
-// three only store a pending approval, decided at a terminal on purpose (D41). Renting and giving back a server
-// take the provider's keys, so no page does them; their commands sit under a closed "At a terminal" line (PANT-3649).
+// three only store a pending approval, decided at a terminal on purpose. Renting and giving back a server
+// take the provider's keys, so no page does them; their commands sit under a closed "At a terminal" line.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError, type PendingApproval } from '../api/client';
@@ -78,7 +78,7 @@ function useStep() {
   return { busy, problem, run };
 }
 
-/** A kept command: what no page does here, closed under "At a terminal" (PANT-3649, docs/operator-ui.md). */
+/** A kept command: what no page does here, closed under "At a terminal" (docs/operator-ui.md). */
 function Command({ children, note }: { children: string; note?: ReactNode }) {
   return <AtATerminal command={children.split('\n')}>{note}</AtATerminal>;
 }

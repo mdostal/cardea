@@ -1,4 +1,4 @@
-// Where this page is, and so whose it is (s51, D253). Cardea's page is served at two kinds of address: `/ui/`, the page
+// Where this page is, and so whose it is. Cardea's page is served at two kinds of address: `/ui/`, the page
 // of one install, and `/ui/c/<tag>/`, one company of several behind one address. Only the path says which company it is.
 //
 // Every address the page asks and every name it stores under goes through this file. There an address begins with

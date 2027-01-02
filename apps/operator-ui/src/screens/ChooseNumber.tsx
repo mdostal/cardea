@@ -1,4 +1,4 @@
-// Choosing a phone number (PANT-3544): the search opens near the company and says why, offers only the ways to look
+// Choosing a phone number: the search opens near the company and says why, offers only the ways to look
 // that this phone company has, and shows places nearby when one has nothing. Several numbers can be picked; each is
 // bought in a step of its own, after its price was shown. A number somebody else took says so and the list comes
 // back; nothing is bought again by itself. Text from the phone company is rendered as text.
@@ -32,7 +32,7 @@ export function priceOf(offer: PhoneOffer, onRequest = false): string {
   if (offer.price === null) return `${onRequest ? 'price on request' : 'price shown by the phone company'}${once}`;
   return `${amountOf(offer.price)} a month${once}`;
 }
-/** Said beside the numbers and above Buy (PANT-3715, persona finding f14). */
+/** Said beside the numbers and above Buy (persona finding f14). */
 export const NOTHING_BOUGHT = 'Nothing is bought until you press Buy.';
 
 /** A dollar figure as people read it: cents from ten cents up, otherwise to a hundredth of a cent. */

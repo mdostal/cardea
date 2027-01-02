@@ -1,7 +1,7 @@
-// The calendar policy's part in one conversation (S13.5, PANT-2938): the recipient's tier, decided once
+// The calendar policy's part in one conversation: the recipient's tier, decided once
 // as the session starts, the leak guard around every reply, and, on a typed channel only, the one booking
 // page the recipient may be given. On a call no page is put in front of the model at all: links are
-// never read aloud (PANT-2727), and a one-use link goes out through the booking flow instead.
+// never read aloud, and a one-use link goes out through the booking flow instead.
 import { type ContentPart, type OutputGuard, systemNotice } from '@cardea/conversation';
 import type { TierDecision } from './identity.js';
 import {
@@ -14,7 +14,7 @@ import {
 import type { BookingTier, CalendarPolicy } from './schema.js';
 
 export interface SessionPolicy {
-  /** The policy itself, for the times offered (S13.6). Never put into a prompt. */
+  /** The policy itself, for the times offered. Never put into a prompt. */
   readonly policy: CalendarPolicy;
   readonly tier: BookingTier;
   readonly verified: boolean;

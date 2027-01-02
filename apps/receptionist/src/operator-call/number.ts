@@ -1,4 +1,4 @@
-// The operator's own number (PANT-3665, PANT-3705, D141). A signed-in person types it; it counts as theirs once they
+// The operator's own number. A signed-in person types it; it counts as theirs once they
 // answered a call to it and spoke.
 import { z } from 'zod';
 import type { HomePath } from '../home/resolve.js';

@@ -1,4 +1,4 @@
-// Calls Cardea never saw (PANT-3654). While Cardea could not be reached, a caller got nothing from it and left no
+// Calls Cardea never saw. While Cardea could not be reached, a caller got nothing from it and left no
 // trace here. When the number is bound again at start, the phone company's list of incoming calls the number did not
 // answer is read from the later of the time the number was connected and the end of the last check, so a call from
 // before Cardea had the number is never shown. Each one is kept as an `unseen` missed call under the phone company's
@@ -7,7 +7,7 @@
 //
 // Only a phone company whose numbers adapter has `incomingSince` is read; for the others nothing changes. A failed
 // read leaves the last check where it was, so the next start reads the same stretch again. No number is logged: the
-// caller's number becomes a contact id here and is kept for the operator (D157), as on a call Cardea answered.
+// caller's number becomes a contact id here and is kept for the operator, as on a call Cardea answered.
 import { phoneContact } from '../adapters/channel/phone-twilio/handlers.js';
 import { recordMissedCall } from '../calls/sqlite-store.js';
 import { callerNumberOf } from '../contracts/caller-number.js';
@@ -38,7 +38,7 @@ export async function checkUnseen(
   const { incomingSince } = deps.numbers;
   if (incomingSince === undefined || line.target === null) return 0;
   const from = Math.max(line.connected_at ?? 0, line.missed_checked_at ?? 0);
-  // A number connected before PANT-3654 has no start: its checks begin now, never with older calls.
+  // A number connected by an older version has no start: its checks begin now, never with older calls.
   if (from === 0) {
     await markMissedChecked(deps.home, line.number, now);
     return 0;

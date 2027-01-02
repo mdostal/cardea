@@ -1,4 +1,4 @@
--- What the operator said a conversation was, and whether it is put away (PANT-4926): `calls.label` marks one `real`,
+-- What the operator said a conversation was, and whether it is put away: `calls.label` marks one `real`,
 -- `test` or `spam`, and `calls.archive` takes it out of the list of conversations without deleting anything. A call
 -- row is written once at its end, so this sits beside it. No row, or a null label, is a conversation nobody marked.
 -- A `test` counts as the operator's own test and a `spam` as spam, whatever channel it came in on; `real` changes

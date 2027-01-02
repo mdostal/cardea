@@ -1,4 +1,4 @@
-// The registered-name lookup of a number can also be switched on the phone company's own page (PANT-4168). What the
+// The registered-name lookup of a number can also be switched on the phone company's own page. What the
 // company has is what happens on a call and what it bills, so Cardea takes that over and notes when it found it; the
 // Phone numbers page says so and offers the switch. Nothing is ever sent to the phone company here.
 import type { NumbersAdapter } from '../contracts/numbers.js';

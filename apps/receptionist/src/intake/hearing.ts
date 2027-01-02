@@ -1,4 +1,4 @@
-// What code hears in an answer beside the model's notes (S16-09): a yes, a no, which sentence belongs to which
+// What code hears in an answer beside the model's notes: a yes, a no, which sentence belongs to which
 // item, and what no note covers. The model files most answers well; these checks catch the halves it drops and
 // the ones it files in the wrong place. Pure functions on what was said, which stays data.
 import { plain } from '../meetings/behaviour/text.js';
@@ -172,7 +172,7 @@ const short = (said: string): boolean => said.split(' ').length <= SHORT;
 
 const WAIT =
   /\b(?:be (?:right |straight )?back|brb|back in (?:a|one|two|five|a few) (?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|bear with me|give me (?:(?:a|one|two|five|a few|a couple of) )?(?:sec|secs|second|seconds|minute|minutes|min|mins|moment|tick)|(?:hold|hang) on|one (?:sec|second|moment|minute|min)|just a (?:sec|second|moment|minute|min)|wait a (?:sec|second|moment|minute|min|bit)|(?:can|could) you (?:wait|hold)|please wait)\b/;
-/** "Hang on, I will be right back": they step away and the call stays open (PANT-3398). */
+/** "Hang on, I will be right back": they step away and the call stays open. */
 export const asksToWait = (text: string): boolean => {
   const said = plain(text);
   return short(said) && WAIT.test(said);

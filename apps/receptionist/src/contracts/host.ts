@@ -6,7 +6,7 @@ export interface Offer {
   region: string;
   /** The month-to-month price before tax. Never a price that needs a longer term paid in advance. */
   monthlyUsd: string;
-  /** The tax on it, only when the provider tells it (PANT-3688). */
+  /** The tax on it, only when the provider tells it. */
   taxUsd?: string;
   /** The most a month may cost with tax: the order goes through at this total or less and is refused above it. */
   totalUsd?: string;
@@ -36,7 +36,7 @@ export interface HostAdapter {
   release(service: string, token: Secret, confirmation?: Secret): Promise<'requested' | 'confirmed'>;
 }
 
-/** A rental that stopped before the provider was asked to buy: nothing was ordered (PANT-3323). */
+/** A rental that stopped before the provider was asked to buy: nothing was ordered. */
 export class OrderNotPlaced extends Error {
   /** `tell` is Cardea's own sentence for the operator: what to redo. Never a provider's words. */
   constructor(
@@ -48,7 +48,7 @@ export class OrderNotPlaced extends Error {
 }
 
 /**
- * The keys cannot do the operation, or the account cannot pay: nothing was ordered or changed (PANT-3392).
+ * The keys cannot do the operation, or the account cannot pay: nothing was ordered or changed.
  * `tell` names the step to redo, in Cardea's own words.
  */
 export class KeyProblem extends OrderNotPlaced {
@@ -60,7 +60,7 @@ export class KeyProblem extends OrderNotPlaced {
 
 /**
  * The provider's checkout asks more than the approved total, usually because it adds sales tax that the quote did
- * not show: nothing was ordered (PANT-3688). `checkout` is what it asks, so the operator can approve that total.
+ * not show: nothing was ordered. `checkout` is what it asks, so the operator can approve that total.
  */
 export class TotalAboveApproved extends OrderNotPlaced {
   constructor(readonly checkout: { monthlyUsd: string; taxUsd: string; totalUsd: string }) {

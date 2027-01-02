@@ -1,4 +1,4 @@
-// The `character` capability contract (s9-character-format, D65).
+// The `character` capability contract.
 // Every character adapter imports into the same folder format (`character.yaml` + validated images).
 import type { CharacterValidationResult } from '../character/format.js';
 
@@ -12,9 +12,9 @@ export interface CharacterSourceMeta {
   source: string;
   /** ISO-8601 timestamp when the character was copied into the receptionist's directory. */
   imported_at: string;
-  /** The maker's credit line, kept with a character taken from a catalogue (PANT-3535). */
+  /** The maker's credit line, kept with a character taken from a catalogue. */
   credit?: string;
-  /** The licence it was taken under, as the catalogue listed it (PANT-3535). */
+  /** The licence it was taken under, as the catalogue listed it. */
   licence?: { name: string; url: string };
 }
 

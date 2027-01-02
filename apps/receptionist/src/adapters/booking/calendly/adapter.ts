@@ -1,4 +1,4 @@
-// `booking.calendly`: Calendly API v2 booking adapter (d4-booking-calendly, D49).
+// `booking.calendly`: Calendly API v2 booking adapter.
 //
 // Endpoints:
 // - GET /users/me (resolves the authenticated user URI)
@@ -9,7 +9,7 @@
 // - POST /scheduled_events/{uuid}/cancellation
 //
 // Calendly has no reschedule endpoint, so this adapter has no `reschedule`: the booking service cancels
-// and sends a new one-use link instead (PANT-2718). Guests go in `event_guests`; a title cannot be set.
+// and sends a new one-use link instead. Guests go in `event_guests`; a title cannot be set.
 //
 // No provider error text, URL or secret ever enters `BookingError`.
 
@@ -312,7 +312,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
       const { status, json } = await requestJson('POST', url, signal, body);
       if (status >= 400 && status < 500) {
         if (status === 401 || status === 403) throw new BookingError('unauthorised');
-        // The provider's own reason goes to the operator only, marked untrusted (S21-03).
+        // The provider's own reason goes to the operator only, marked untrusted.
         const providerReason = providerReasonOf(json);
         const refused = new BookingBusyError({ blockers: [], ...(providerReason ? { providerReason } : {}) });
         if (status === 409) throw refused;

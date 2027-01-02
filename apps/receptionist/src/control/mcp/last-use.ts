@@ -1,4 +1,4 @@
-// When an AI assistant last used this install over MCP (PANT-3534), for "Works with your AI": the time and the
+// When an AI assistant last used this install over MCP, for "Works with your AI": the time and the
 // scope it had, nothing else. No client name, tool name or argument is kept, so nothing from outside lands here.
 // A tool call writes `<home>/mcp-last-use.json` at most once a minute per process; a failed write never fails
 // the call.

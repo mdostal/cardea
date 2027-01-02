@@ -1,4 +1,4 @@
-// Putting a caller through on Plivo with calls of our own (PANT-4151). `<Dial>` with a confirm key dropped people who
+// Putting a caller through on Plivo with calls of our own. `<Dial>` with a confirm key dropped people who
 // had answered and pressed the key, and left the caller with a ring tone. Here the caller stays on their stream,
 // with sound, while one phone after the other is rung on an outgoing call. Whoever presses 1 waits in a room, the
 // caller's stream closes, and the redirect that follows it brings the caller into the same room.
@@ -94,7 +94,7 @@ export interface PutThrough {
   /** The caller came out of the room: true when they had their talk, false when they should be asked for a message. */
   callerDone(gone: boolean): boolean;
   callerLeft(): void;
-  /** How many calls of its own are up or ringing: each holds one of the account's (PANT-4256). */
+  /** How many calls of its own are up or ringing: each holds one of the account's. */
   legs(): number;
   /** No phone was rung at all, because the account had no call left for one. */
   noLine(): boolean;

@@ -1,4 +1,4 @@
-// The room sound mixer (D79): a looping background bed under the receptionist's outgoing voice.
+// The room sound mixer: a looping background bed under the receptionist's outgoing voice.
 // It works on 16-bit mono samples at one rate and knows nothing about carriers or meetings; the
 // channel that owns the outgoing audio feeds its voice through `mix` and fills the gaps with `bed`.
 //

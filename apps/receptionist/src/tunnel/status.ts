@@ -1,4 +1,4 @@
-// `tunnel.status` (s1-wizard-e2e): how callers reach this install, read from the stored install
+// `tunnel.status`: how callers reach this install, read from the stored install
 // settings with the offline doctor checks. Starts nothing and reaches no network.
 import type { HomePath } from '../home/resolve.js';
 import type { TunnelStatus } from '../operations/types.js';

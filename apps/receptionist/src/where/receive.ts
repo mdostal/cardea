@@ -1,4 +1,4 @@
-// The receiving side of a move (s11-where-it-runs): on the operator's own server, `cardea where
+// The receiving side of a move: on the operator's own server, `cardea where
 // receive` takes in a receptionist copied there by `where.move`. It creates the instance home, its
 // registry and its own operator token when they are missing, then restores the copy the way
 // `receptionist restore` does. The copy holds no secret, so the receptionist stays blocked until its

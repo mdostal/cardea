@@ -39,17 +39,17 @@ export interface MeetBrowser {
 
 export interface GoogleMeetCameraOptions {
   onChat?: (meetingId: string, lines: LiveChatLine[]) => Promise<void>;
-  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  /** Hears why the still picture is shown in place of the live face, and when the face is back. */
   onFace?: (news: MeetFaceNews) => void;
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
   /**
-   * Where the operator's copy of the camera goes while the meeting lasts (s20-camera-mirror): the
+   * Where the operator's copy of the camera goes while the meeting lasts: the
    * receptionist's live media, in memory. Undefined leaves the page without the bridge.
    */
   openCameraCopy?: () => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
   /**
-   * Where the operator's copy of the character's voice goes while the meeting lasts (s20-voice-listen):
+   * Where the operator's copy of the character's voice goes while the meeting lasts:
    * the receptionist's live media, in memory. Undefined leaves the page without the bridge.
    */
   openVoiceCopy?: () => GoogleMeetVoiceCopy | undefined;
@@ -64,20 +64,20 @@ export interface GoogleMeetVoiceCopy {
 /** One meeting's feed of camera copies; closed when the seat leaves. */
 export interface GoogleMeetCameraCopy {
   frame(jpeg: Uint8Array): unknown;
-  /** Set when `meetings.room_picture` is `ask` (s20-room-picture): the page composes the room picture. */
+  /** Set when `meetings.room_picture` is `ask`: the page composes the room picture. */
   readonly takesRoom?: boolean;
   room?(jpeg: Uint8Array): unknown;
   close(): void;
 }
 
-/** Room sound of a meeting (D79). */
+/** Room sound of a meeting. */
 export interface GoogleMeetRoomSound {
   /** One seamless loop as a WAV file at its set level, or undefined for none. */
   resolve(): Promise<Uint8Array | undefined> | Uint8Array | undefined;
 }
 
 /**
- * A meeting heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings): the page
+ * A meeting heard and spoken through LiveKit (`speech: voice_runtime`): the page
  * joins `join`'s room, publishes what the meeting says and plays the agent; the runner's conversation
  * runs on the voice runtime through `attach`.
  */
@@ -102,13 +102,13 @@ type Controls = ReturnType<typeof meetPage>;
 const LOOK_LIMIT_MS = 10_000;
 /** How often the caption loop also looks for breakout rooms: every so many reads. */
 const ROOMS_EVERY = 5;
-/** How often, in reads, captions found off are turned on again (PANT-2804). */
+/** How often, in reads, captions found off are turned on again. */
 const CAPTIONS_EVERY = 25;
 /** How many looks somebody who came in may stay without a name before they count as a person: one second. */
 const UNNAMED_READS = 5;
 /** For how many looks somebody must be shown speaking, with only recorders here, to be a person after all. */
 const VOICED_READS = 4;
-/** How long Meet may show no picture of the receptionist before the operator is told (PANT-4774). */
+/** How long Meet may show no picture of the receptionist before the operator is told. */
 export const UNSEEN_MS = 15_000;
 
 export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
@@ -157,7 +157,7 @@ export function mediaFor(
   stt?: StreamingStt | 'realtime',
   configured = false,
   initialCount?: number,
-  /** Who may be shown in the room picture (s20-guest-allow); only when the seat takes room pictures. */
+  /** Who may be shown in the room picture; only when the seat takes room pictures. */
   allow?: RoomAllow,
   /** Whether it has a picture to show. */
   pictured = false,
@@ -172,7 +172,7 @@ export function mediaFor(
   /** Whether the others see its picture, as told last, and since when Meet shows none. */
   let seen = true;
   let unseenSince: number | undefined;
-  /** Meet takes the camera a moment after the join, so only a picture that stays away is told (PANT-4774). */
+  /** Meet takes the camera a moment after the join, so only a picture that stays away is told. */
   const lookAtCamera = (sending: boolean) => {
     if (sending) unseenSince = undefined;
     else unseenSince ??= clock.now();
@@ -299,7 +299,7 @@ export function mediaFor(
         return;
       }
       misses = 0;
-      // Recorders are no people: with only those left the receptionist is alone (D104).
+      // Recorders are no people: with only those left the receptionist is alone.
       let recorders = 0;
       machines.now = [];
       let named = true;
@@ -320,7 +320,7 @@ export function mediaFor(
       // missing panel, and keep the headcount fallback for tabs without a roster.
       const previous = roster;
       // Whoever comes in is named a moment after being counted. Until then it may be a recorder, which is no
-      // person: greeting it would leave the first guest without the opening and the notices (PANT-4774).
+      // person: greeting it would leave the first guest without the opening and the notices.
       // The first look waits too, but only where the page has names to give at all.
       const first = people === undefined;
       const waiting =
@@ -353,7 +353,7 @@ export function mediaFor(
         }
       }
       // Allowing and stopping are matched in fixed code before anything else reads the captions: a stop
-      // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
+      // acts on the caption still being written, an allow only on a finished line.
       allow?.present(sample.tiles);
       allow?.captionRows(sample.captions);
       if (!left.aborted) for (const cb of captionReaders) cb(sample.captions);
@@ -374,7 +374,7 @@ export function mediaFor(
           if (theirs.get(id) !== text && !echo.isEcho(text)) othersCaptioned = true;
         }
         theirs = seen;
-        // Who is shown speaking, the captions and the sound together (PANT-4301): with the recogniser at work the
+        // Who is shown speaking, the captions and the sound together: with the recogniser at work the
         // captions may be off, and then a voice in the sound is somebody speaking too. With the captions on the page
         // says who speaks; loud music that nobody says a word in is not a meeting it cannot hear.
         const heardNow = ears.look({ captionsOn, othersSpeaking, othersCaptioned });
@@ -751,7 +751,7 @@ export function googleMeet(
         },
         list,
       );
-      // Somebody without a name yet may be a recorder: the first look counts, once the name shows (PANT-4774).
+      // Somebody without a name yet may be a recorder: the first look counts, once the name shows.
       // Where the page gives no names at all there is nothing to wait for.
       const initialCount = whole || !list.listed ? counted : undefined;
       if (left.signal.aborted) return stopped;
@@ -825,7 +825,7 @@ export function googleMeet(
     },
     async leave(id: string, reason?: LeaveReason) {
       if (active?.id === id) await active.close(reason === 'asked_to_end');
-      // A service that stopped without warning left this one: its Chrome may still be in there (PANT-4311).
+      // A service that stopped without warning left this one: its Chrome may still be in there.
       else if (active === undefined && reason === 'lost' && !(await closeOldChrome(dir)))
         throw new Error('the Chrome of an earlier run is still open');
     },

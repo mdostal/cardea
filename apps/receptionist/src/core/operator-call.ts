@@ -1,4 +1,4 @@
-// Opens what a call to the operator runs on (PANT-3665, D141): the line it goes out on, the role that holds it, and
+// Opens what a call to the operator runs on: the line it goes out on, the role that holds it, and
 // the talk. The talk always goes through a listener, a model and a voice in turn, whatever the line's
 // receptionist uses for callers, because code has to stand between the voice and the model. It runs in the
 // receptionist runtime's trial mode, which reads and writes nothing of any caller and has no live side.
@@ -71,7 +71,7 @@ export function createOperatorCallSide(deps: OperatorCallSideDeps): OperatorCall
       role,
     )?.account;
 
-  /** The role's listener, or without one the listener of the number it calls from, as on any call (PANT-3689). */
+  /** The role's listener, or without one the listener of the number it calls from, as on any call. */
   async function listenerOf(role: string): Promise<{ chosen: boolean; stt?: SttAdapter }> {
     const runtime = deps.runtime();
     const from = await speechRoleOf(runtime, role, await accountOf(role), 'stt');

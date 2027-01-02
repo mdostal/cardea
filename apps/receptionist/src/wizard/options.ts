@@ -1,4 +1,4 @@
-// Every choice of the setup wizard as the operator reads it (PANT-2740): a plain label, one line on
+// Every choice of the setup wizard as the operator reads it: a plain label, one line on
 // what it is for and, for an adapter, what it costs and how fast it is. The words come from one table,
 // adapters/labels.ts, with the cost and speed from adapters/stack.ts. The value stays the raw id: the
 // answer an answers file holds and settings store. A front end shows the label and keeps the id for
@@ -33,10 +33,10 @@ export interface ChoiceOption {
   /** What it costs and how fast it is, in words. */
   note?: string;
   /**
-   * Set on an option that is planned and not built yet (PANT-3021): shown after the built ones,
-   * greyed, with the ticket that builds it. It is never a choice: the field's `choices` do not hold it.
+   * Set on an option that is planned and not built yet: shown after the built ones,
+   * greyed. It is never a choice: the field's `choices` do not hold it.
    */
-  planned?: { ticket: string };
+  planned?: true;
 }
 
 /** The words of one value of the choice field `fieldName`, or undefined when the table has none. */
@@ -50,7 +50,7 @@ export function optionWords(fieldName: string, value: string): OptionWords | und
   return ADAPTER_LABELS[value];
 }
 
-/** `llm.google.model`: the choice of a model the model study has ranked (PANT-2911). */
+/** `llm.google.model`: the choice of a model the model study has ranked. */
 const STUDIED_MODEL_FIELD = /^llm\.(openai|anthropic|google)\.model$/;
 
 /** What the model study says of one model of a provider's model step, for the profile the wizard asks for. */
@@ -84,7 +84,7 @@ export function choiceOption(fieldName: string, value: string, recommended?: str
   return option;
 }
 
-/** The ids of a `multi` answer (PANT-3395): comma-separated text, each id once, in the order given. */
+/** The ids of a `multi` answer: comma-separated text, each id once, in the order given. */
 export function pickedOf(value: unknown): string[] {
   if (typeof value !== 'string') return [];
   const ids = value.split(',').map((id) => id.trim());
@@ -105,7 +105,7 @@ export function plannedOptions(capability: string): ChoiceOption[] {
     value: entry.id,
     label: entry.label,
     about: entry.about,
-    planned: { ticket: entry.ticket },
+    planned: true,
   }));
 }
 
@@ -142,7 +142,7 @@ export function labelChoices(
  * its number in the list, each without regard to case. Undefined when it names none.
  */
 export function answerFor(all: readonly ChoiceOption[], typed: string): string | undefined {
-  // A planned option has no number and is never an answer (PANT-3021).
+  // A planned option has no number and is never an answer.
   const options = pickableOptions(all);
   const text = typed.trim().toLowerCase();
   if (text === '') return undefined;

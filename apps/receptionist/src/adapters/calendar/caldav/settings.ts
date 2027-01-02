@@ -1,4 +1,4 @@
-// What is stored for `calendar.caldav`, and which server address can be used (J3.53, J3.55, J3.56).
+// What is stored for `calendar.caldav`, and which server address can be used.
 import { z } from 'zod';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
 import { parseFeedUrl } from '../ics-feed/index.js';

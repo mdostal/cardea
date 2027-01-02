@@ -1,13 +1,13 @@
-// Where the internal assistant's switch is kept (s18-sit-in): the one module that reads and writes
+// Where the internal assistant's switch is kept: the one module that reads and writes
 // `meeting_companion` and `meeting_companion_series`. Holds a meeting id, an event uid, on or off, and where a
-// room line may go (s18-speak-up), only.
+// room line may go, only.
 import type { CompanionRoomVoice, MeetingSettings } from '../../settings/schema.js';
 import type { Store } from '../../store/sqlite.js';
 
 export const COMPANION_SWITCH = ['on', 'off'] as const;
 export type CompanionSwitch = (typeof COMPANION_SWITCH)[number];
 /**
- * Where a room line may go in one meeting (s18-speak-up, proposed D127): nowhere, aloud, or the meeting chat.
+ * Where a room line may go in one meeting: nowhere, aloud, or the meeting chat.
  * It only narrows what the role's `meetings.companion.room_voice` allows; a meeting without one follows the
  * role, aloud.
  */
@@ -93,7 +93,7 @@ export function createMeetingCompanionStore(db: Store, now: () => number = Date.
 
 /**
  * A meeting's switch: its own if the operator set one, else on when its series is switched on, else on for
- * a meeting the operator attends when the role sits in on every one, else off (proposed D118, default 3a).
+ * a meeting the operator attends when the role sits in on every one, else off (default 3a).
  */
 export async function companionOf(
   store: MeetingCompanionStore,
@@ -110,7 +110,7 @@ export async function companionOf(
 }
 
 /**
- * Whether a room line may be said or posted in one meeting, and how (s18-speak-up): the narrower of the role's
+ * Whether a room line may be said or posted in one meeting, and how: the narrower of the role's
  * room voice and the meeting's room choice. Undefined when the role's is off or the meeting's is private.
  */
 export function roomOutputOf(

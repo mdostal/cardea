@@ -1,4 +1,4 @@
-// Vetting signals found by rules in code (PANT-2942, S13.7). Each check reads the message as data and
+// Vetting signals found by rules in code. Each check reads the message as data and
 // returns fixed words; no text of the message is copied into a signal or a note.
 import type { DomainAge } from '../contracts/domain-lookup.js';
 import type { FoundSignal, MailAuth, TriageInput, TriageWorkingHours, Weekday } from './types.js';
@@ -82,7 +82,7 @@ export function isFreeMail(domain: string, extra: readonly string[] = []): boole
   return FREE_MAIL_DOMAINS.includes(d) || extra.some((x) => x.toLowerCase() === d);
 }
 
-/** DMARC counts as passed only for the From domain itself (G12). */
+/** DMARC counts as passed only for the From domain itself. */
 export function dmarcPassed(auth: MailAuth | undefined, fromDomain: string): boolean {
   if (auth?.dmarc !== 'pass') return false;
   if (auth.dmarcDomain === undefined) return true;
@@ -230,7 +230,7 @@ export function soundsLikeAgency(input: TriageInput): boolean {
   return AGENCY.test(`${input.subject ?? ''}\n${input.body}`.slice(0, 16000));
 }
 
-// --- Soft networking (PANT-2996) ---------------------------------------------------------------------
+// --- Soft networking ---------------------------------------------------------------------
 
 const NETWORKING =
   /\b(?:network(?:ing)?\s+(?:call|chat|intro)|(?:to|and|just)\s+network\b|(?:be|being)\s+(?:genuinely\s+)?useful|(?:stay|keep)\s+in\s+touch|on\s+(?:your|each\s+other'?s)\s+radar|(?:mutual|swap|trade|exchange)\s+referrals?|referrals?\s+(?:both\s+ways|partner(?:ship)?|swap)|send\s+(?:each\s+other\s+)?referrals|(?:get(?:ting)?|be(?:ing)?)\s+in\s+front\s+of\s+more|compare\s+notes|(?:like|love)\s+to\s+connect)\b/i;

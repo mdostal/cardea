@@ -1,4 +1,4 @@
-// What a new page load would take away (s51-swap): a talk that is going on, or words not sent yet. Changing the
+// What a new page load would take away: a talk that is going on, or words not sent yet. Changing the
 // company loads the page anew, so it asks first when there is something. The words are never read here, only whether a
 // box in the page holds something else than when the person came to it.
 import { useEffect } from 'react';

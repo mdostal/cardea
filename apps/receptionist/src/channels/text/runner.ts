@@ -1,4 +1,4 @@
-// The text session runner (c4-channel-message-contract, plan section 4.1): the one place where a text
+// The text session runner: the one place where a text
 // channel's inbound messages become engine turns. An adapter writes only the parts of the message
 // contract; `runTextChannel` adds the one `run(host, signal)` and keeps every session rule: one session
 // per thread and author, one message per turn, the host's message-only mode, idle ends, the flood
@@ -92,7 +92,7 @@ export interface TextLine {
   readonly at: string;
 }
 
-/** The durable record of what a channel hears (s46-record); the gate writes down what leaves. */
+/** The durable record of what a channel hears; the gate writes down what leaves. */
 export interface TextRecord {
   heard(line: TextLine & { ref: string }): Promise<void>;
   /** The session a message heard was taken into, and its words when they are kept. */
@@ -104,18 +104,18 @@ export interface TextRunnerDeps {
   salt: string;
   /** Who the channel talks to, asked on every message; `operator_only` holds no conversation. */
   audience(): TextAudience;
-  /** Whether outgoing replies on this channel are held for operator approval (D61). */
+  /** Whether outgoing replies on this channel are held for operator approval. */
   repliesHold?(): boolean;
   /** Stores a held reply draft and notifies the operator; called instead of delivering when `repliesHold()` is true. */
   onHoldReply?(draft: HeldReplyDraft): Promise<void>;
   /** Where every message heard is written down at that moment. */
   record?: TextRecord;
-  /** The check every message passes before it leaves (s46-gate); without it nothing is sent. */
+  /** The check every message passes before it leaves; without it nothing is sent. */
   gate?: ChannelGate;
-  /** The contact id a session is keyed on, from the author's own id; identity by default (`c4-contact-identity-linking`). */
+  /** The contact id a session is keyed on, from the author's own id; identity by default. */
   resolveContact?(aliasId: string): string | Promise<string>;
   /**
-   * Linking a chat account to a phone (channels plan 4.4). Absent, or with an identity that does not
+   * Linking a chat account to a phone. Absent, or with an identity that does not
    * declare `selfPairing`, the words `link` and `unlink` are ordinary text.
    */
   pairing?: TextPairing;
@@ -130,7 +130,7 @@ export interface TextRunnerDeps {
   events?: { bus: ConversationEventBus; scopeId: string; channelId: string };
   onNote?(note: TextRunnerNote): void;
   /**
-   * Whether a message is only observed (PANT-2937), and why: it joins its thread's session as the
+   * Whether a message is only observed, and why: it joins its thread's session as the
    * other party's line, is published as heard, and gets no model turn, no reply and no fixed line.
    * Asked before the audience, so a channel that serves the operator only still keeps its sessions.
    */
@@ -138,7 +138,7 @@ export interface TextRunnerDeps {
   /** The session a message was taken into, observed or queued for a turn, and the contact of that session. */
   taken?(event: Extract<InboundEvent, { type: 'message' }>, sessionId: string, contactId: string): void;
   /**
-   * What the channel knows about the sender of a message that opens a session (PANT-2985): who the
+   * What the channel knows about the sender of a message that opens a session: who the
    * replies go to as the channel verified them, and how inbound triage routed the message. Handed to
    * `host.begin` with the session; a session already open keeps what it began with.
    */

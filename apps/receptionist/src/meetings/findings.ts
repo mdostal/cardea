@@ -1,6 +1,6 @@
-// What of a booking's research reaches a call the assistant hosts (PANT-3342). Only the public part of the brief
-// (PANT-3324), each claim with the page it came from; never the operator's private notes, Rolodex, memories, calendar
-// titles or vetting. Read before the call, capped, and handed to the rules as data below the fixed rules (D38): a page
+// What of a booking's research reaches a call the assistant hosts. Only the public part of the brief,
+// each claim with the page it came from; never the operator's private notes, Rolodex, memories, calendar
+// titles or vetting. Read before the call, capped, and handed to the rules as data below the fixed rules: a page
 // that gives orders is a line of text that changes nothing.
 import { type PublicClaim, readPublicResearch } from '../booking/brief.js';
 import { plainLine } from '../knowledge/page-lines.js';
@@ -67,7 +67,7 @@ async function bookingOf(store: Store, link: string, start: string): Promise<str
 export const SCREEN_BRIEF_CLAIMS = 10;
 
 /**
- * The public part of the brief of the booking this meeting came from, for the operator's call screen (s24-research):
+ * The public part of the brief of the booking this meeting came from, for the operator's call screen:
  * each claim with its https source, nothing private. Undefined when the meeting is no booking of this receptionist
  * or its brief has no public claim ("No brief for this meeting").
  */
@@ -118,7 +118,7 @@ const wordsOf = (text: string): Set<string> =>
   new Set((text.toLowerCase().match(/\p{L}{5,}/gu) ?? []).filter((word) => !COMMON.has(word)));
 
 /**
- * Which findings the assistant mentioned, and where (PANT-3342): a turn of its own that names the source's host, or
+ * Which findings the assistant mentioned, and where: a turn of its own that names the source's host, or
  * that has two of the finding's own words. A rough mark for the operator, never a decision.
  */
 export function findingUses(

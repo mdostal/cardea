@@ -1,4 +1,4 @@
-// What an assistant changes in a role's screening setup (PANT-3333, D108): only the name callers hear and
+// What an assistant changes in a role's screening setup: only the name callers hear and
 // the manner. Everything the role decides in code (its questions, targets, front desk, knowledge levels and
 // the audience its search runs with) is left exactly as the role has it.
 import { sameName } from '../character/meeting-name.js';

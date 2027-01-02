@@ -1,4 +1,4 @@
-// `cardea dev-phone --config <file> --public-url <https-url>` (s1-phone-twilio): the hidden
+// `cardea dev-phone --config <file> --public-url <https-url>`: the hidden
 // development launcher that needs no instance home (a set-up receptionist is served by `cardea start`). Not an operation; it is
 // listed in operations/exclusions.ts. No flag takes a secret.
 import type { Command } from 'commander';

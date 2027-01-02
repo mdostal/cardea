@@ -1,4 +1,4 @@
-// Who may write to a SQLite file inside this process (PANT-2503). The service opens one file through
+// Who may write to a SQLite file inside this process. The service opens one file through
 // several connections: the API, each webhook, a call, a meeting. SQLite lets one of them write at a time
 // and node:sqlite waits for the lock without giving the process a turn, so a write that meets another
 // connection's open transaction can only time out: the transaction it waits for cannot go on either, and

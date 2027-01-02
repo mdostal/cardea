@@ -1,4 +1,4 @@
-// Transcript translation for the operator (ui-translation, D48). A bus subscriber: for each
+// Transcript translation for the operator (ui-translation). A bus subscriber: for each
 // `turn.heard` and `reply.spoken` of one receptionist it schedules a translation after the event
 // has been delivered, off the turn path, and publishes `translation.ready` naming the original
 // `seq`. The listener itself only queues work, so it cannot delay a turn; a failure, a timeout or

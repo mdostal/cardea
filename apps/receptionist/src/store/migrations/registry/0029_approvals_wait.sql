@@ -1,4 +1,4 @@
--- Approvals wait a day, say when they ran out, and can be approved together (PANT-3542).
+-- Approvals wait a day, say when they ran out, and can be approved together.
 --   requester       who asked, as the surface knows them: `token:<id>` for an API token, `ui` for a signed-in
 --                   browser, `mcp:<token or client>` for MCP, `cli` at the terminal. Requests from one requester
 --                   may be approved together. Never a secret, never a person's name.

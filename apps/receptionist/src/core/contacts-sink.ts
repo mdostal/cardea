@@ -1,6 +1,6 @@
-// Opens one receptionist's contact book (`contacts_sink`, D81) outside a conversation, for the
+// Opens one receptionist's contact book (`contacts_sink`) outside a conversation, for the
 // `contacts.sink.*` and `contacts.outbox.*` operations: which sink it uses, the contacts outbox that
-// holds every proposal for the operator (PANT-2881, D41), and one contact the operator offers by hand,
+// holds every proposal for the operator, and one contact the operator offers by hand,
 // which goes into the outbox like any other. With no sink chosen the receptionist uses the built-in
 // `contacts_sink.none`, which keeps nothing, and nothing is held for it. A sink that is chosen but
 // cannot be built is a refusal that names why; it never falls back to `none`, so the operator is not
@@ -65,9 +65,9 @@ export interface ManualContact {
   title?: string | undefined;
   where?: string | undefined;
   summary?: string | undefined;
-  /** What their one-pager says about them (PANT-3325): their words, read by fixed rules. */
+  /** What their one-pager says about them: their words, read by fixed rules. */
   networking?: UntrustedContact['networking'] | undefined;
-  /** The three summary lines of their one-pager (PANT-3540); filed onto their heard-out record when there is one. */
+  /** The three summary lines of their one-pager; filed onto their heard-out record when there is one. */
   onePagerLines?: string | undefined;
 }
 
@@ -95,12 +95,12 @@ export interface ContactsSinkAccess {
    * Holds one contact in the outbox for the operator (it reaches the contact book only when sent).
    * The same person offered again is the same row: the details are replaced and it waits again.
    * With no contact book chosen nothing is held. A one-pager from a seller or would-be partner on file is
-   * filed onto their record instead, chosen book or not (PANT-3540); `filedWith` says which kind.
+   * filed onto their record instead, chosen book or not; `filedWith` says which kind.
    */
   propose(
     contact: ManualContact,
   ): Promise<{ proposal: ContactProposal; key: string; result: ProposeOutcome; filedWith?: HeardKind }>;
-  /** Whether this address belongs to a seller or would-be partner on file (PANT-3540). */
+  /** Whether this address belongs to a seller or would-be partner on file. */
   heardOut(email: string): Promise<HeardKind | undefined>;
   outbox: {
     list(opts: { state?: OutboxState | undefined; limit?: number | undefined }): Promise<{
@@ -242,7 +242,7 @@ export async function openContactsSink(
           trusted: {},
         });
         const key = idempotencyKey(proposal.source, proposal.cardeaContactId);
-        // With no contact book chosen nothing is held: there is nowhere for it to go (D81, D9).
+        // With no contact book chosen nothing is held: there is nowhere for it to go.
         if (!inUse.chosen) return { proposal, key, result: { status: 'not_kept' } };
         const held: EnqueueResult = await enqueue(db, {
           receptionistId,

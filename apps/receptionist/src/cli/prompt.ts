@@ -1,4 +1,4 @@
-// The terminal front end of the wizard, and the only file that imports `@clack/prompts` (D33). The
+// The terminal front end of the wizard, and the only file that imports `@clack/prompts`. The
 // plan builder, the runner and apply never see a terminal: they talk to the `WizardPrompter` this
 // file implements. A `secret` field is read with the masked password prompt, so nothing typed for
 // one is written to the output; the value leaves here only inside a `Secret`. The input and output
@@ -9,8 +9,8 @@
 // before the last question cancels setup with nothing created. A protected value is never read
 // this way: it is typed at a terminal or named as a file, so a required one stops the run.
 //
-// A question reads by its label only, and each option by its plain label and what it is for
-// (PANT-2740). The raw ids stay available: in the terminal list they are the dim hint of the option
+// A question reads by its label only, and each option by its plain label and what it is for.
+// The raw ids stay available: in the terminal list they are the dim hint of the option
 // under the cursor, and over plain lines "?" lists them; an id, a label or the option's number is
 // taken as the answer.
 import { createInterface } from 'node:readline';
@@ -41,7 +41,7 @@ function answered<T>(value: T): Exclude<T, symbol> {
   return value as Exclude<T, symbol>;
 }
 
-/** A question as it is shown: its label only, never its key in the answers (PANT-2741, PANT-2740). */
+/** A question as it is shown: its label only, never its key in the answers. */
 function label(field: PlanField): string {
   return inert(field.label);
 }
@@ -134,7 +134,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     validate: (value: string | boolean) => string | undefined,
   ): Promise<string> => {
     const all = optionsOf(field);
-    // Only the built options are numbered and can be taken; the planned ones follow, unnumbered (PANT-3021).
+    // Only the built options are numbered and can be taken; the planned ones follow, unnumbered.
     const options = pickableOptions(all);
     const planned = all.filter((option) => option.planned !== undefined);
     // The same preselection as the terminal prompt: the declared one, or the first choice.
@@ -150,9 +150,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     });
     for (const option of planned) {
       const more = detail(option);
-      write(
-        `  -  ${inert(option.label)} (planned, ${inert(option.planned?.ticket ?? '')})${more === '' ? '' : `: ${inert(more)}`}\n`,
-      );
+      write(`  -  ${inert(option.label)} (planned)${more === '' ? '' : `: ${inert(more)}`}\n`);
     }
     for (;;) {
       const help = technical ? 'Type a number, or ? for the technical names' : 'Type a number';
@@ -176,7 +174,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
     }
   };
 
-  /** Tick boxes over plain lines (PANT-3395): the options numbered, answered by their numbers. */
+  /** Tick boxes over plain lines: the options numbered, answered by their numbers. */
   const askMulti = async (
     field: PlanField,
     initial: string | boolean | undefined,
@@ -221,7 +219,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(`${plain(lines)}\n`);
     },
     async ask(field, validate) {
-      // A suggestion is what a person is offered; the default is what a script takes (PANT-3162).
+      // A suggestion is what a person is offered; the default is what a script takes.
       const initial = field.suggested ?? field.default;
       if (field.kind === 'boolean') {
         return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
@@ -243,7 +241,7 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(
         `${label(field)}: a protected value is typed at a terminal or named as a file in an answers file; this input is not a terminal.\n`,
       );
-      // A key that may wait (PANT-2743, PANT-3163): the wizard asks next whether it is given later.
+      // A key that may wait: the wizard asks next whether it is given later.
       if (field.required && field.later === undefined) throw new WizardCancelled();
       write(`${label(field)} is left empty.\n`);
       return undefined;
@@ -291,7 +289,7 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
         const all = optionsOf(field);
         const options = pickableOptions(all);
         // The option under the cursor shows what it is for, its cost, and its technical name last. The
-        // planned ones follow the built ones, dimmed and skipped by the cursor (PANT-3021).
+        // planned ones follow the built ones, dimmed and skipped by the cursor.
         return answered(
           await select<string>({
             ...io,
@@ -311,7 +309,7 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
                 .filter((option) => option.planned !== undefined)
                 .map((option) => ({
                   value: option.value,
-                  label: inert(`${option.label} (planned, ${option.planned?.ticket ?? ''})`),
+                  label: inert(`${option.label} (planned)`),
                   disabled: true,
                 })),
             ],
@@ -343,13 +341,13 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
           message: label(field),
           placeholder: offered,
           defaultValue: offered,
-          // Enter on an empty line takes what is offered, so that is what gets checked (PANT-3222).
+          // Enter on an empty line takes what is offered, so that is what gets checked.
           validate: (value) => validate(value || (offered ?? '')),
         }),
       );
     },
     async askSecret(field) {
-      // A key that may wait is left empty with Enter (PANT-2743, PANT-3163); the wizard asks next whether it is given later.
+      // A key that may wait is left empty with Enter; the wizard asks next whether it is given later.
       const mayWait = field.later !== undefined;
       const value = answered(
         await password({

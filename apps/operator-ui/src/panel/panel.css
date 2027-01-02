@@ -1,4 +1,4 @@
-/* The side panel of Google Meet (PANT-4315): narrow, one column, tokens only. The shared styles are taken in here, and
+/* The side panel of Google Meet: narrow, one column, tokens only. The shared styles are taken in here, and
    not in main.ts: a style sheet both pages import becomes a file of its own, which changed the app's order of styles. */
 @import "../styles/tokens.css";
 @import "../styles/base.css";

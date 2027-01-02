@@ -1,5 +1,5 @@
-// `cardea token show [--scope operator|read|mcp] [--header-file <path>]` (f3-token-cmds, B3.16;
-// f6b-scopes-tokens, B6b.27). It prints a token, so it is not an operation and has no API or MCP
+// `cardea token show [--scope operator|read|mcp] [--header-file <path>]`.
+// It prints a token, so it is not an operation and has no API or MCP
 // form; it is listed in operations/exclusions.ts.
 // Trust rule: the token goes to a terminal only after the person there types a confirmation, or to a
 // private header file outside any git work tree; never to a redirected stdout, a log or an error.

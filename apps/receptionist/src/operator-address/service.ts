@@ -1,5 +1,5 @@
 // The operator address service behind `operator_address.get`, `operator_address.set`, the wizard step
-// "Your phone" and `cardea doctor` (D92). Setting an address runs its adapter, checks the address by
+// "Your phone" and `cardea doctor`. Setting an address runs its adapter, checks the address by
 // fetching a one-time nonce from this operator listener through it, and only then stores it; a refused
 // or failed address stores nothing, and a serve the adapter added for it is taken down again.
 

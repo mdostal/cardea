@@ -1,4 +1,4 @@
-// The wizard's "how people reach it" step (s1-wizard-e2e, D32, D45). The terminal always works
+// The wizard's "how people reach it" step. The terminal always works
 // (`cardea talk <slug>`). Answering a phone number is one yes: it selects the phone channel, the
 // carrier's speech and the carrier's numbers together, so the operator is not asked to pick three
 // adapters by id. The adapter choices stay ordinary answers: a script may still set each one.
@@ -36,7 +36,7 @@ export function reachesByBrowserVoice(answers: Answers): boolean {
 }
 
 /**
- * True when the answers name Twilio's phone path without saying so: they predate `reach.carrier` (D71)
+ * True when the answers name Twilio's phone path without saying so: they predate `reach.carrier`
  * and name only Twilio's adapters or fields.
  */
 export function legacyTwilio(answers: Answers): boolean {
@@ -47,7 +47,7 @@ export function legacyTwilio(answers: Answers): boolean {
   );
 }
 
-/** True when the phone these answers set up is a Plivo line: chosen, or the default carrier (D71). */
+/** True when the phone these answers set up is a Plivo line: chosen, or the default carrier. */
 export function onPlivo(answers: Answers): boolean {
   const carrier = answers['reach.carrier'];
   if (carrier !== undefined) return carrier === 'plivo';
@@ -60,7 +60,7 @@ export function reachesByPhone(answers: Answers): boolean {
 }
 
 // The phone comes first: fifteen of thirty simulated personas who chose to set up the phone left
-// "Answer a phone number?" on its preselected no when it was the second question (PANT-2702, f05).
+// "Answer a phone number?" on its preselected no when it was the second question (f05).
 export const REACH_STEP: CoreWizardStep = {
   id: REACH_STEP_ID,
   title: 'How do people reach it?',
@@ -91,8 +91,8 @@ export const REACH_STEP: CoreWizardStep = {
 
 /**
  * The reach step for these answers. Once the operator chose "set up now" for the phone provider, the phone is
- * suggested, so Next sets up the phone they came for (PANT-3162, walkthrough #3; persona finding f05). Enter
- * at the section skips it, so Enter through setup still gives no phone (B6.6); a script still takes "not now".
+ * suggested, so Next sets up the phone they came for (walkthrough #3; persona finding f05). Enter
+ * at the section skips it, so Enter through setup still gives no phone; a script still takes "not now".
  */
 export function reachStep(answers: Answers): CoreWizardStep {
   if (answers['phone.skip'] !== false) return REACH_STEP;

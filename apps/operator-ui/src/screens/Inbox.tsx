@@ -1,12 +1,12 @@
-// The Inbox (PANT-2943, S13.12): one card per inbound thread the selected receptionist triaged, from
+// The Inbox: one card per inbound thread the selected receptionist triaged, from
 // `inbound.list`, in three sections: to handle (new threads and waiting drafts), sent, and quarantine.
 // Each card can approve or edit its draft (`replies.approve`, `replies.edit`), take the thread over or
 // hand it back (`threads.owner.set`), quarantine it (`quarantine.add`, with its confirmation) or release
-// it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal
-// (D41): they create a pending approval, which the person decides on the card (D110). What a card shows afterwards is
+// it (`quarantine.release`). Taking over, handing back and releasing wait for a person at a terminal:
+// they create a pending approval, which the person decides on the card. What a card shows afterwards is
 // what `inbound.list` says, read again after each action and whenever the event stream reports triage,
-// an owner change or a channel note for this receptionist. Held booking requests come first (PANT-3416). Below them, the install desk backlog
-// (S13.19) needs a device paired for the whole install.
+// an owner change or a channel note for this receptionist. Held booking requests come first. Below them, the install desk backlog
+// needs a device paired for the whole install.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult } from '../api/client';
 import { type InboxThreadRow, type Untrusted, untrustedAt } from '../api/operations';
@@ -50,7 +50,7 @@ export function Inbox() {
   const [outcomes, setOutcomes] = useState<Record<string, { tone: 'ok' | 'bad'; text: string }>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // s21: the value rating of each thread, loaded again with the inbox.
+  // The value rating of each thread, loaded again with the inbox.
   const ratings = useValueRatings(slug, 'thread', loaded);
 
   const reload = useCallback(

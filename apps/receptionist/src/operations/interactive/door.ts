@@ -1,4 +1,4 @@
-// `cardea door …` (PANT-4909, D250, D255): the shared page of all companies on this computer. These commands act
+// `cardea door …`: the shared page of all companies on this computer. These commands act
 // outside every install, so they are no operations and have no API or MCP form; each is listed in
 // operations/exclusions.ts. Trust rules: a company joins only here, at the terminal of the account that owns its
 // folder; the code that signs a device in is printed at a terminal only, once; the address and the ports it may take

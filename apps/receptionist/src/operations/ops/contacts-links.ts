@@ -1,4 +1,4 @@
-// The contact identity operations (channels plan 4.4, 4.9): link an account on a text channel to a
+// The contact identity operations: link an account on a text channel to a
 // phone contact, undo a link, and list the links, on the CLI, the operator API and MCP.
 //
 // - `contacts.identities.link` is approval-required. Over the API and MCP it only creates a pending

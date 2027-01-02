@@ -1,4 +1,4 @@
-// Joining a meeting by dialling in (j3-dial-in-join, meetings plan 4.3, D33): the meeting-join contract
+// Joining a meeting by dialling in: the meeting-join contract
 // over the phone channel. `join` places one outbound call to the meeting's dial-in number; the carrier
 // then runs the same speech relay as on an inbound call.
 //

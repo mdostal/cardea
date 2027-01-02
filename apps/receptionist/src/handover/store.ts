@@ -1,4 +1,4 @@
-// Screening handovers and per-contact knowledge levels (D27, D54, D55, D58, D68).
+// Screening handovers and per-contact knowledge levels.
 // Another product hands a person over for screening (who, thread so far, what they asked for);
 // Cardea keeps each contact's knowledge level and why, and hands them back with the outcome.
 import { randomUUID } from 'node:crypto';

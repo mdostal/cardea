@@ -1,4 +1,4 @@
-// The Twilio `NumbersAdapter` (s1-numbers-twilio, D16, D24): connect the account, search local numbers
+// The Twilio `NumbersAdapter`: connect the account, search local numbers
 // with voice, buy one only against the typed number, list the account's numbers and bind a number's voice
 // webhook. It talks to Twilio only through `TwilioNumbersClient` (client.ts), so it never sees the SDK or
 // a credential.
@@ -166,7 +166,7 @@ export function createTwilioNumbers(
       });
     },
 
-    // `VoiceCallerIdLookup` makes the voice webhook carry `CallerName` (PANT-3641); only Twilio's own client has it.
+    // `VoiceCallerIdLookup` makes the voice webhook carry `CallerName`; only Twilio's own client has it.
     ...(client.setCallerIdLookup === undefined
       ? {}
       : {

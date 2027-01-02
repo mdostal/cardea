@@ -1,9 +1,9 @@
-// Recording state for live sessions, and the one control over it (s1-recording-minimum, D26, D42).
+// Recording state for live sessions, and the one control over it.
 //
 // `RecordingSessions` is one receptionist's table: per live session, how it is recorded (carrier
 // audio or a transcript only), whether recording has been stopped, the transcript kept so far and
 // the carrier's recording handle. A receptionist has its own table, so a session id from another
-// receptionist finds nothing here (D10).
+// receptionist finds nothing here.
 //
 // `createRecordingControl` builds the engine's `RecordingControl`: its only member is
 // `stop(sessionId)`. Stopping is idempotent, and a caller's stop is final for the call: nothing
@@ -68,7 +68,7 @@ export type ResumeResult =
   | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live'; unconfirmed?: true }
   | { result: 'failed'; audioError: unknown };
 
-/** Told of what a session keeps as it is kept (PANT-4247): synchronous, never awaited, and only what the transcript has. */
+/** Told of what a session keeps as it is kept: synchronous, never awaited, and only what the transcript has. */
 export interface RecordingSink {
   /** `openedAt` in the clock's ms: every turn's `atMs` counts from it. Not told of a session that shares another's. */
   opened(sessionId: string, openedAt: number): void;

@@ -1,4 +1,4 @@
--- What was heard from a person and what really left to them (s46-record, PANT-4338): one row for each message,
+-- What was heard from a person and what really left to them: one row for each message,
 -- call and invitation, written at that moment, so a conversation cut off half way is on record too. A draft that
 -- was held, edited or dropped is not in here. `contact_id` is the address itself and not the contact it is linked to,
 -- so an unlink changes nothing. `words` is null when they were not kept: recording off, "stop recording", or the

@@ -1,4 +1,4 @@
-// The browser demo (PANT-3399): the real app on the demo client, for people who have not installed
+// The browser demo: the real app on the demo client, for people who have not installed
 // Cardea. `cardea demo` serves this build on their own machine; the same files can be hosted as a
 // static page, so the address is a hash route and nothing is asked of a server. No service worker,
 // no sign-in, no network: the demo client answers every call in the page.

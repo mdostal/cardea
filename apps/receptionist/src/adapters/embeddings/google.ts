@@ -1,4 +1,4 @@
-// The Google embeddings adapter (m6-embeddings): Google embedding models through the Vercel AI SDK.
+// The Google embeddings adapter: Google embedding models through the Vercel AI SDK.
 import { z } from 'zod';
 import { googleKeyGuide } from '../provider-guides.js';
 import { embeddingsDescriptor } from './descriptor-common.js';

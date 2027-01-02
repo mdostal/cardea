@@ -1,4 +1,4 @@
-// Passage chunking, vector storage, and in-process cosine search in `cardea.db` (m6-embeddings).
+// Passage chunking, vector storage, and in-process cosine search in `cardea.db`.
 // One caller has hundreds of passages, not millions: no vector database and no native module.
 // Memory rules: only carrier_attested / verified contacts are indexed or searched, and only their own rows.
 import { type ContactRef, mayHoldPrivate } from '@cardea/conversation';

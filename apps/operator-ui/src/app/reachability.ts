@@ -1,4 +1,4 @@
-// Whether this app can reach the install that serves it (S12.02). The installed app opens from the
+// Whether this app can reach the install that serves it. The installed app opens from the
 // service worker's copy of the shell even with no network, but nothing it shows is ever cached, so
 // without the operator listener there is nothing to show: the app says so on the offline screen.
 //

@@ -1,4 +1,4 @@
-// Which character a character operation is about (PANT-3378, s20-character-library): a library id, or, for one
+// Which character a character operation is about: a library id, or, for one
 // release, the slug of a receptionist, which names the character its derived assistant wears (plan decision 5).
 //
 // The slug stays the operation's `slugArg`, so a token limited to some receptionists may still use the slug

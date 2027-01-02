@@ -1,4 +1,4 @@
-// Cover for me (s19-ask-first): before the assistant stands in for a late operator, it asks them.
+// Cover for me: before the assistant stands in for a late operator, it asks them.
 //
 // One controller per meeting in cover mode. Pure apart from the clock it is given: what it decides goes
 // out through `on`, and the live meeting turns that into the live view, a push and a notice (live.ts).
@@ -10,10 +10,10 @@
 //   leaves. A later wait asks again two minutes before the new start.
 // - Said ahead of time (`meetings.cover.say`): `late` starts without asking once somebody is there; `wait`
 //   keeps notes only. A later word replaces an earlier one, until it stands in or leaves.
-// - Joined after N had passed: it asks at once and starts 2 minutes later unless told otherwise (G17).
+// - Joined after N had passed: it asks at once and starts 2 minutes later unless told otherwise.
 // - Never alone: with nobody else in the room nothing is asked and nothing starts; the start waits.
 //
-// Answers reach it only through `reply` and `say`, which only the operator's own surfaces call (G2).
+// Answers reach it only through `reply` and `say`, which only the operator's own surfaces call.
 // Nothing the room, the chat or a notice channel says ever reaches it.
 
 import type { HandBackBy } from './hand-back.js';
@@ -21,7 +21,7 @@ import type { HandBackBy } from './hand-back.js';
 /**
  * The operator's answers (`meetings.cover.reply`): the four to the ask, then `hand_back` (it stops hosting, says
  * where things stand and goes back to notes) and `carry_on` (after a hand-back, it hosts again, with no new
- * opening line) (s19-hand-back).
+ * opening line).
  */
 export const COVER_REPLIES = ['start_now', 'wait_5', 'notes_only', 'cancel', 'hand_back', 'carry_on'] as const;
 export type CoverReply = (typeof COVER_REPLIES)[number];
@@ -50,20 +50,20 @@ export type CoverWhy =
   | 'notes_only'
   | 'said_wait'
   | 'cancel'
-  /** Somebody in the room asked it to stop hosting (s19-step-in). */
+  /** Somebody in the room asked it to stop hosting. */
   | 'room_stop'
-  /** The operator arrived, or pressed "I am here" or "hand back": notes again (s19-hand-back). */
+  /** The operator arrived, or pressed "I am here" or "hand back": notes again. */
   | 'hand_back'
-  /** After a hand-back, the operator told it to carry on hosting (s19-hand-back). */
+  /** After a hand-back, the operator told it to carry on hosting. */
   | 'carry_on';
 
 export type CoverDecision =
   | { type: 'asked'; waiting: number; startsAt: number; offers: readonly CoverAskOffer[] }
   | { type: 'started'; why: Extract<CoverWhy, 'no_answer' | 'start_now' | 'said_late'> }
   | { type: 'notes'; why: Extract<CoverWhy, 'notes_only' | 'said_wait' | 'room_stop'> }
-  /** It hosted and hands back to the operator (s19-hand-back). */
+  /** It hosted and hands back to the operator. */
   | { type: 'handed_back'; by: HandBackBy; at: number }
-  /** Handed back, the operator told it to host again: no new opening (s19-hand-back). */
+  /** Handed back, the operator told it to host again: no new opening. */
   | { type: 'carried_on'; at: number }
   | { type: 'cancelled' };
 
@@ -105,18 +105,18 @@ export interface CoverAsk {
   say(word: CoverSay): CoverAnswerResult;
   status(): CoverStatus;
   /**
-   * Somebody in the room asked it to stop hosting (s19-step-in): notes only for the rest of the meeting. It only
+   * Somebody in the room asked it to stop hosting: notes only for the rest of the meeting. It only
    * ever takes hosting away, never starts it; false where it was not hosting.
    */
   stopHosting(): boolean;
   /**
-   * The operator is here (s19-hand-back): seen in the room, or pressed "I am here". Hosting stops and it goes
+   * The operator is here: seen in the room, or pressed "I am here". Hosting stops and it goes
    * back to notes; false where it was not hosting. A name on a tile only ever narrows, so a guest renamed to the
    * operator's name makes it hand back too; the real operator can `carry_on`.
    */
   handBack(by: HandBackBy): boolean;
   /**
-   * The operator chose that it only listens in this meeting (PANT-4301): it neither asks nor stands in any more, and
+   * The operator chose that it only listens in this meeting: it neither asks nor stands in any more, and
    * stops hosting where it did. The operator's latest word, so nothing said ahead of time brings it back.
    */
   listenOnly(): void;
@@ -158,7 +158,7 @@ export function createCoverAsk(deps: CoverAskDeps): CoverAsk {
   let startWhenSomebody = false;
   let timer: unknown;
 
-  // Joined after N had passed: ask at once, start 2 minutes later (G17).
+  // Joined after N had passed: ask at once, start 2 minutes later.
   if (clock.now() >= startsAt) startsAt = clock.now() + COVER_ASK_LEAD_MS;
 
   const askAt = (): number => (after <= COVER_ASK_LEAD_MS ? deps.startsAt : startsAt - COVER_ASK_LEAD_MS);

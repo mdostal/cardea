@@ -1,4 +1,4 @@
-// The ways into a setup interview (S16-11, D105). The interview runs wherever a conversation can: the local
+// The ways into a setup interview. The interview runs wherever a conversation can: the local
 // voice page, which needs nothing but a model and a voice; a call to the person's own phone; a booked
 // meeting; or typed. The setup page offers only the ways that work on this install, each with what it
 // needs when it does not. A person's first booking on a setup link is the intake call: its title and its

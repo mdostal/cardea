@@ -1,6 +1,6 @@
 /** How the notice with the free times starts. The rules name it, and the booking session writes it. */
 export const FREE_TIMES = 'Available appointment times';
-/** How the notice starts while the free times are still being looked up (PANT-3418). */
+/** How the notice starts while the free times are still being looked up. */
 export const CHECKING_TIMES = 'Free times are still being looked up';
 /** How the notice starts when the calendar could not be read. */
 export const NO_CALENDAR = 'The calendar could not be read';

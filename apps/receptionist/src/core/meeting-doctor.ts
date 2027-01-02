@@ -100,7 +100,7 @@ export async function meetingDoctor(home: HomePath, slug: Slug, core: Pick<Adapt
         runtime,
         { slug, adapter, settings: { ...settings, display_existing_ok: false } },
         async (check) => {
-          // PANT-3219's light status path never submits credentials.
+          // The light status path never submits credentials.
           if ('accountStatus' in check && typeof check.accountStatus === 'function')
             return (await check.accountStatus(false)).status as string;
         },

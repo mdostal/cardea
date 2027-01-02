@@ -1,4 +1,4 @@
--- PANT-4311 (s45-order): a meeting has several ways in, tried in order and never two at once. `meeting_objections` is a
+-- A meeting has several ways in, tried in order and never two at once. `meeting_objections` is a
 -- person's no, kept with the meeting for as long as the meeting is: after it no way goes in, nothing is captured and no
 -- transcript is fetched, also not after a restart. It is written by the triggers below, in the write that stores what
 -- happened, so a service that is killed right after still knows. The way that is live now is in the registry

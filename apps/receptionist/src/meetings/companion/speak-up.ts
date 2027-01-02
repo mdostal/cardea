@@ -1,4 +1,4 @@
-// Speaking up (s18-speak-up, proposed D127): when a line the outside step wrote is said aloud or posted to the
+// Speaking up: when a line the outside step wrote is said aloud or posted to the
 // meeting chat. Nothing reaches the room unless the role's `meetings.companion.room_voice` is ask or auto and the
 // meeting's own choice is voice or chat; this module is only built then.
 //
@@ -15,7 +15,7 @@ import { isFragment } from '../behaviour/turns.js';
 import type { NoticeTimers } from './notice.js';
 import type { OutsideStep, RoomCandidate } from './outside.js';
 
-/** How long the operator has to say yes to a line in ask mode (plan section 7). */
+/** How long the operator has to say yes to a line in ask mode. */
 export const ROOM_LINE_ASK_MS = 60_000;
 /** How long a line that may be said waits for a pause before it is too old to say. */
 export const ROOM_LINE_STALE_MS = 120_000;

@@ -1,4 +1,4 @@
-// The install's desk rule revisions in the registry database (`instance.db`) (S13.16, PANT-3239, D103).
+// The install's desk rule revisions in the registry database (`instance.db`).
 // Revisions are append-only. A new one is written only for an approved proposal whose base revision is
 // still the active one, in one transaction with the check, so two proposals made against the same
 // revision cannot both apply: the second is stale. The revision number is the primary key, so even two
@@ -55,7 +55,7 @@ async function active(store: Store): Promise<ActiveDeskRules> {
   };
 }
 
-/** Every assistant a rule names must be one its destination's role allows (PANT-3337, D108). */
+/** Every assistant a rule names must be one its destination's role allows. */
 async function checkRuleAssistants(home: HomePath, store: Store, rules: DeskRules): Promise<void> {
   try {
     await checkAllowedIn(

@@ -1,4 +1,4 @@
-// The ask step of the call screen (s24-ask-cardea, proposed D125 (3)): the operator types a question to Cardea and
+// The ask step of the call screen: the operator types a question to Cardea and
 // gets one short answer that names its sources. It is an inside step of the internal role, modelled on the s18 inside
 // step (notice.ts) and the points step: one model call per question with no tools, under fixed rules it cannot
 // change. It reads the call so far (the last 8,000 tokens or so, the lines numbered as the points step numbers them),
@@ -115,7 +115,7 @@ export interface AskStep {
   hear(line: { text: string }): void;
   /**
    * The operator's question. Never throws; the answer comes through `onAnswer`. With `only` the model is given the
-   * lines said and these entries, and none of the step's sources is read (PANT-4315).
+   * lines said and these entries, and none of the step's sources is read.
    */
   ask(question: string, only?: readonly AskEntry[]): AskResult;
   /** Hears nothing more; questions about what was heard before may still be answered. */
@@ -280,7 +280,7 @@ export function createAskStep(cfg: AskConfig): AskStep {
       const answered = new Promise<KeptAnswer>((resolve) => {
         settleAnswer = resolve;
       });
-      // The operator's question is inside text like an own note: to the wall before it is published (S24.61).
+      // The operator's question is inside text like an own note: to the wall before it is published.
       cfg.wall.register(question);
       hook(() => cfg.onAsk({ askId, question }));
       running = answer(askId, question, only)

@@ -1,4 +1,4 @@
-// The public https address of an install on a server (PANT-2886, D45): the setup page asks for it, says which DNS
+// The public https address of an install on a server: the setup page asks for it, says which DNS
 // record to make, checks the record and the address, and takes it into use only once it answers. It carries the
 // phone company's calls to the public listener and nothing else; the operator's own page is never behind it.
 //
@@ -8,7 +8,7 @@
 //   check  looks up the record, asks the address over https for the fixed body of the public listener and, when it
 //          answers, makes it the install's public address and points the phone numbers at it.
 //
-// Without a domain: `fixed` publishes the public listener at a free ts.net name that never changes (PANT-4118,
+// Without a domain: `fixed` publishes the public listener at a free ts.net name that never changes (
 // tunnel/tailscale-funnel.ts). A person approves it once; Tailscale may then want to be opened at a link, and each
 // `check` goes on from there until the name answers.
 import { Resolver } from 'node:dns/promises';
@@ -34,7 +34,7 @@ const DNS_MS = 4_000;
 export type PublicAddressState =
   /** Nothing chosen yet. */
   | 'none'
-  /** Still set to the changing link of versions before 0.1.3, which is gone (D264): a fixed address must be chosen. */
+  /** Still set to the changing link of versions before 0.1.3, which is gone: a fixed address must be chosen. */
   | 'link_removed'
   /** The fixed free address waits for a person to open `link`. */
   | 'open_link'

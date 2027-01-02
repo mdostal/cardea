@@ -1,4 +1,4 @@
-// The `tts.cartesia` descriptor (PANT-3533): speech with a Cartesia voice, cloned ones included, and the
+// The `tts.cartesia` descriptor: speech with a Cartesia voice, cloned ones included, and the
 // operator's own key. The API was read on 2026-12-25: POST /tts/bytes with a Bearer key and the required
 // `Cartesia-Version` header, the format in `output_format`, and GET /voices for the account's voices.
 import type { AdapterDescriptor, Scope, TtsAdapter, WizardStep } from '@cardea/conversation';

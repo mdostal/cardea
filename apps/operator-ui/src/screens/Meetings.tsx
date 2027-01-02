@@ -1,10 +1,10 @@
-// The meetings of the selected receptionist (j3-meetings-ui), an entry of its own in the menu (PANT-3659):
+// The meetings of the selected receptionist, an entry of its own in the menu:
 // coming (what waits for the operator, what it is in now, what it will join), then past, what became of the
 // rest. A past meeting opens its own page (`/meetings/<id>/notes`) with what was decided and who does what.
 // Everything here is an operation; what a row shows afterwards is what `meetings.list` says, never a guess that a button worked.
 //
 // Approving takes the operation's own confirmation and lets one meeting in, no other of its series. It is
-// not an approval of D41: those are given at a terminal only.
+// not an approval: those are given at a terminal only.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'wouter';
@@ -154,7 +154,7 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
     void run(async () => {
       switch (what) {
         case 'release':
-          // It waits because it takes the last call: the yes says so (PANT-4256).
+          // It waits because it takes the last call: the yes says so.
           if (reason === 'no_line_free')
             await client.call(
               'meetings.approve',

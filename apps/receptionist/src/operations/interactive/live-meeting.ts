@@ -1,4 +1,4 @@
-// `cardea check live meeting <slug>` (PANT-3224): the live check against a real Google Meet meeting. It
+// `cardea check live meeting <slug>`: the live check against a real Google Meet meeting. It
 // books a real meeting, asks once at the terminal before it does, and drives signed-in browser profiles,
 // so it is a terminal command only (operations/exclusions.ts) and has no API or MCP form. The check itself
 // is scripts/live/meet-e2e.mjs in a Cardea checkout; this runs it with the terminal attached and returns

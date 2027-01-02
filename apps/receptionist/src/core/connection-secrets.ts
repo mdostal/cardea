@@ -1,4 +1,4 @@
-// The secrets of one connection (PANT-2937). An adapter's first (default) account keeps the secret
+// The secrets of one connection. An adapter's first (default) account keeps the secret
 // names its descriptor declares, so an install that connected before accounts existed changes
 // nothing. Another account of the same adapter stores each secret under `<NAME>_<ACCOUNT>`, in the
 // same receptionist namespace, and its adapter still asks for `<NAME>`: the scope it is given maps

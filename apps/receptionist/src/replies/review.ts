@@ -1,4 +1,4 @@
-// Human Review before Cardea sends in the owner's name (PANT-3807, cardea#726). With `human_review.<kind>` on,
+// Human Review before Cardea sends in the owner's name (cardea#726). With `human_review.<kind>` on,
 // a held reply or new message that Cardea itself would send is filed with the approvals service: its exact
 // text, recipients and conversation. It goes out only after an approval for that exact text, only once, and
 // only while nothing new was heard in the conversation; what came of it is reported back. The owner is told
@@ -88,7 +88,7 @@ export interface ReviewDeps {
   /** The receptionist's approvals adapter; undefined when none is set or it cannot be made. */
   client: ApprovalsClient | undefined;
   sender: ReviewSender;
-  /** What of ours is out to this person and what they wrote since, to be filed with the request (s46-approve). */
+  /** What of ours is out to this person and what they wrote since, to be filed with the request. */
   shown?(reply: StoredHeldReply): Promise<Shown>;
   /** Whether Cardea sends this reply on approval now (a Gmail connection may only draft). */
   sendsHere?(reply: StoredHeldReply): Promise<boolean>;

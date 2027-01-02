@@ -1,7 +1,7 @@
-// What a screen shows while it reads, and when a read failed (PANT-3425): quiet grey lines in place of the text, and
+// What a screen shows while it reads, and when a read failed: quiet grey lines in place of the text, and
 // a plain sentence with "Try again", so a slow or restarted service is never a dead end.
 //
-// PANT-3618: the grey lines are held back for 150 ms, so an answer that comes quickly draws none and nothing flickers;
+// The grey lines are held back for 150 ms, so an answer that comes quickly draws none and nothing flickers;
 // a screen reader still hears "Loading" at once. A list can ask for lines in the shape of its rows (`shape="rows"`): a
 // round mark, a name and a shorter line under it, so the rows that arrive take the place the grey ones held.
 import { useHeldBack } from '../app/motion';

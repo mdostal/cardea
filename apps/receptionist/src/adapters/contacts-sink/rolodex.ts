@@ -1,5 +1,5 @@
 // `contacts_sink.rolodex`: offers the people a receptionist meets to a Rolodex contact book over
-// contacts-slot/1 (PANT-2882). Two ways in, one adapter:
+// contacts-slot/1. Two ways in, one adapter:
 //
 // - `serve`: straight to `rolodex serve` (`POST <url>/v1/<op>`), signed with the caller's token
 //   (Bearer, X-Rolodex-Scopes, X-Rolodex-Ts, X-Rolodex-Sig). The token is the one Rolodex's callers
@@ -221,7 +221,7 @@ function handle({ kind, value }: UntrustedContact['handles'][number]) {
 }
 
 /**
- * The labelled summary: the person's own, then their networking account (PANT-2996, PANT-3325) under
+ * The labelled summary: the person's own, then their networking account under
  * Cardea's fixed labels. Rolodex's guest block has no networking fields, and every word here stays in
  * it, labelled untrusted.
  */

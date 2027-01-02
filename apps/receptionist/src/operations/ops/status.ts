@@ -8,9 +8,9 @@ const statusInput = z.strictObject({});
 
 const statusOutput = z.strictObject({
   receptionists: z.array(statusEntry),
-  /** This machine's user service that starts Cardea at boot, when one is installed (s11-where-it-runs). */
+  /** This machine's user service that starts Cardea at boot, when one is installed. */
   service: serviceView.optional(),
-  /** When an AI assistant last used this install over MCP, and with which scope (PANT-3534); left out when never. */
+  /** When an AI assistant last used this install over MCP, and with which scope; left out when never. */
   ai: z.strictObject({ last_used_at: z.string(), scope: z.enum(['read', 'write', 'full']) }).optional(),
 });
 

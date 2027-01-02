@@ -1,4 +1,4 @@
-// The demo's example business (PANT-3734): what the screens read for Example Studio, typed by each operation's own
+// The demo's example business: what the screens read for Example Studio, typed by each operation's own
 // output, so a changed operation fails the typecheck here. Everything is invented: example.com addresses and
 // +1 303 555 01xx numbers, no real person or company. Outside text goes in `untrusted`, as the service sends it.
 import type {
@@ -347,7 +347,7 @@ export const EXAMPLES: Examples = {
     },
     untrusted: { 'calendars[0].name': text('Work', 'party'), 'calendars[1].name': text('Studio', 'party') },
   }),
-  // The work calendar's meetings are the ones it only takes notes in; everywhere else it decides (PANT-4301).
+  // The work calendar's meetings are the ones it only takes notes in; everywhere else it decides.
   'meetings.stance.status': (input) => {
     const listens = input.calendar === 'work';
     const meeting = {

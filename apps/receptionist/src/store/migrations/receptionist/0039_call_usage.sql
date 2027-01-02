@@ -1,4 +1,4 @@
--- Usage facts per finished call or meeting (PANT-2889, D8): amounts only, under the adapter that did
+-- Usage facts per finished call or meeting: amounts only, under the adapter that did
 -- the work. No price, rate or plan is ever kept here; a wrapper product prices them from usage.list.
 create table call_usage (
   call_id text not null references calls(id) on delete cascade,

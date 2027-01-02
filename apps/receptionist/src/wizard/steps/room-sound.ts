@@ -1,4 +1,4 @@
-// The wizard's room sound step (D79): a quiet room sound under the receptionist's voice on calls and
+// The wizard's room sound step: a quiet room sound under the receptionist's voice on calls and
 // in meetings. "none" is offered and is the default, so a scripted run that leaves the answer out
 // gets no room sound. Which kinds `random` picks from and the level are not asked at the prompt:
 // they take their defaults unless an answers document sets them, and are settings afterwards.

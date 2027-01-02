@@ -1,4 +1,4 @@
-// An ended hosted call, kept the way the receptionist keeps its own (s28-phone-agent). The provider's transcript
+// An ended hosted call, kept the way the receptionist keeps its own. The provider's transcript
 // becomes the call's history and stored turns, a message the agent took becomes the outcome, and `finishCall`
 // writes the summary, message, memory, notes and outcome once. The caller is only `claimed`: a number a provider
 // passed on is no proof of who rang. Every line of the transcript is untrusted text, kept as data.

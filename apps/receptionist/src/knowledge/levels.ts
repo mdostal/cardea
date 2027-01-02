@@ -18,7 +18,7 @@ export type LevelSearch = (words: string | undefined, contact: ContactRef) => Pr
 export interface LevelWall {
   /**
    * Only what a guest may hear, as for an outside persona: set for an inside role on a path that is not verified
-   * as inside (PANT-3339), such as a public number reaching it.
+   * as inside, such as a public number reaching it.
    */
   outsideOnly?: boolean;
 }
@@ -77,7 +77,7 @@ async function named(
   const stems = words === undefined ? undefined : stemsOf(words);
   return rows.flatMap(({ level, ...row }) => {
     const definition = levels.find((l) => l.id === level);
-    // Stems, as the public search's porter tokenizer does: "working" finds "Work in progress" (PANT-2678).
+    // Stems, as the public search's porter tokenizer does: "working" finds "Work in progress".
     if (!definition || (stems !== undefined && relevance(stems, row) === 0)) return [];
     const parsed = PublicEntrySchema.safeParse({
       ...row,
@@ -140,8 +140,8 @@ export function levelSearchFor(scope: ReceptionistStore, audience: Audience, wal
 }
 
 /**
- * The ids of the knowledge levels this receptionist reads on a path (D58), for what it may name of them, such as
- * its example tasks (PANT-3003): `public`, and each level it is granted that the audience may hear, by the same
+ * The ids of the knowledge levels this receptionist reads on a path, for what it may name of them, such as
+ * its example tasks: `public`, and each level it is granted that the audience may hear, by the same
  * rule as `levelSearchFor` (a private level only where only the operator talks to it, and no internal level for an
  * outside persona, nor where the wall asks for outside levels only).
  */

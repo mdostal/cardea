@@ -1,6 +1,6 @@
-// What a channel sees of linking a chat account to a phone (channels plan 4.4): the two words a text
+// What a channel sees of linking a chat account to a phone: the two words a text
 // channel hands on, and the keyed code a call does. Both are handed in by whoever composes the channel;
-// the codes, the links and their limits are in `knowledge/pairing.ts`, which no channel imports (M5.21).
+// the codes, the links and their limits are in `knowledge/pairing.ts`, which no channel imports.
 
 /** What the text session runner asks when a person writes one of the two words. */
 export interface TextPairing {

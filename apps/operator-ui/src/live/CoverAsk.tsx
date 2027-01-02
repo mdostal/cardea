@@ -1,8 +1,8 @@
-// Cover for me, ask first (s19-ask-first) on the live panel: the ask a meeting you are late for sends
+// Cover for me, ask first on the live panel: the ask a meeting you are late for sends
 // before it stands in ("2 people are waiting. I start at 10:05."), with its answers, and where it stands
 // after. Numbers and enums from `meeting.cover` events only: the meeting's title is not on the stream.
 // An answer is `meetings.cover.reply`, the same operation as the CLI, API, MCP and a push.
-// While it stands in, Hand back gives the meeting back to you; once handed back (s19-hand-back), the catch-up
+// While it stands in, Hand back gives the meeting back to you; once handed back, the catch-up
 // is shown as untrusted text (it quotes the room), with Carry on to have it host again.
 import { useState } from 'react';
 import type { StreamEvent } from '../api/events';

@@ -1,5 +1,5 @@
-// Joining a meeting by dialling in, whichever phone company carries the call (j3-dial-in-join, meetings plan 4.3;
-// lifted out of the Twilio channel for PANT-4256): the table of the calls to meetings, the wait until the bridge has
+// Joining a meeting by dialling in, whichever phone company carries the call (
+// lifted out of the Twilio channel): the table of the calls to meetings, the wait until the bridge has
 // let the receptionist in, and the meeting-join contract over them. A carrier's own file answers its requests, writes
 // its instructions and opens the stream; everything it decides about a leg goes through this table.
 //

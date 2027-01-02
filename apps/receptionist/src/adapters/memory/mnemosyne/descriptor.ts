@@ -1,4 +1,4 @@
-// The `memory.mnemosyne` descriptor (D58, M6-08): one Mnemosyne space per install, per-receptionist
+// The `memory.mnemosyne` descriptor (M6-08): one Mnemosyne space per install, per-receptionist
 // key limited to its knowledge levels, wizard discovery & space setup, and doctor queue/health check.
 import type { AdapterDescriptor, DoctorFinding, ScopeStorage, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';

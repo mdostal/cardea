@@ -1,4 +1,4 @@
-// `cardea meetings …`: thin wrappers over the meetings operations (meetings plan 4.10). The link or the
+// `cardea meetings …`: thin wrappers over the meetings operations. The link or the
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
 
@@ -237,7 +237,7 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--handed-over', field: 'handed_over', description: 'you are in the meeting yourself now' }],
   });
   registerOperationCommand(meetings, meetingsOpenOperation, { name: 'open', arguments: [slug, id] });
-  // Test calls with a brief (PANT-3288).
+  // Test calls with a brief.
   registerOperationCommand(meetings, meetingsTestCallOperation, {
     name: 'test-call',
     arguments: [slug],
@@ -275,12 +275,12 @@ export function registerCommands(program: Command): void {
       { name: 'mark', field: 'mark', description: 'passed, failed or not_tried' },
     ],
   });
-  // Networking mode (PANT-2766).
+  // Networking mode.
   registerOperationCommand(meetings, meetingsModeOperation, {
     name: 'mode',
     arguments: [slug, id, { name: 'mode', field: 'mode', description: 'networking or standard' }],
   });
-  // Listen only, take part or run it (PANT-4301); the receptionist's own is `settings set <slug> meetings.stance`.
+  // Listen only, take part or run it; the receptionist's own is `settings set <slug> meetings.stance`.
   const stance = meetings
     .command('stance')
     .description('Listen only, take part or run the meeting, for one meeting or one of your calendars.');
@@ -315,7 +315,7 @@ export function registerCommands(program: Command): void {
     arguments: [slug],
     options: ofWhich,
   });
-  // Cover for me (s19): a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
+  // Cover for me: a meeting's own; the role's are `settings set <slug> meetings.cover.*`.
   const cover = meetings.command('cover').description('Notes only or cover for you when you are late, per meeting.');
   registerOperationCommand(cover, meetingsCoverOperation, {
     name: 'set',
@@ -335,7 +335,7 @@ export function registerCommands(program: Command): void {
     arguments: [slug],
     options: [{ flags: '--id <id>', field: 'id', description: "a meeting id; default the role's own values" }],
   });
-  // Cover for me, ask first (s19-ask-first): answer the ask, or say ahead of time how it goes.
+  // Cover for me, ask first: answer the ask, or say ahead of time how it goes.
   registerOperationCommand(cover, meetingsCoverReplyOperation, {
     name: 'reply',
     arguments: [slug, id, { name: 'answer', field: 'answer', description: 'start_now, wait_5, notes_only or cancel' }],
@@ -348,7 +348,7 @@ export function registerCommands(program: Command): void {
       { name: 'word', field: 'say', description: 'late (start without asking) or wait (notes only)' },
     ],
   });
-  // The internal assistant sitting in (s18-sit-in): a meeting's own switch, or its series'.
+  // The internal assistant sitting in: a meeting's own switch, or its series'.
   const companion = meetings
     .command('companion')
     .description('Whether the internal assistant stays in a meeting with you, listening only.');
@@ -362,7 +362,7 @@ export function registerCommands(program: Command): void {
     options: [{ flags: '--series', field: 'series', description: "for every meeting of this meeting's series" }],
   });
   registerOperationCommand(companion, meetingsCompanionStatusOperation, { name: 'status', arguments: [slug, id] });
-  // The operator's private replies while it sits in (s18-operator-replies).
+  // The operator's private replies while it sits in.
   registerOperationCommand(companion, meetingsCompanionReplyOperation, {
     name: 'reply',
     arguments: [
@@ -383,7 +383,7 @@ export function registerCommands(program: Command): void {
     name: 'approve',
     arguments: [slug, id, { name: 'line', field: 'line_id', description: 'the waiting room line, e.g. r1' }],
   });
-  // Where its private notes go (s18-private-notes): one verified Slack DM, or the live view only.
+  // Where its private notes go: one verified Slack DM, or the live view only.
   const noteSlack = companion
     .command('slack')
     .description("Send the internal assistant's private notes to a verified Slack direct message.");
@@ -569,7 +569,7 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id, contact, { name: 'field', field: 'field', description: 'field to correct' }],
     options: [{ flags: '--from <file>', field: 'value', description: 'file holding the corrected text', read: 'text' }],
   });
-  // The assistant one meeting's invitation names (PANT-3337).
+  // The assistant one meeting's invitation names.
   registerOperationCommand(meetings, meetingsAssistantOperation, {
     name: 'assistant',
     arguments: [slug, id],
@@ -578,7 +578,7 @@ export function registerCommands(program: Command): void {
       { flags: '--clear', field: 'clear', description: "back to the role's default assistant" },
     ],
   });
-  // What it found out about a guest, in this one meeting (PANT-3342).
+  // What it found out about a guest, in this one meeting.
   registerOperationCommand(meetings, meetingsResearchOperation, {
     name: 'research',
     arguments: [slug, id],
@@ -594,7 +594,7 @@ export function registerCommands(program: Command): void {
       { flags: '--clear', field: 'clear', description: "back to the role's research settings" },
     ],
   });
-  // The operator's own calendars (PANT-3758).
+  // The operator's own calendars.
   const yours = meetings.command('yours').description('The meetings on your own calendars, and sending an assistant.');
   registerOperationCommand(yours, meetingsYoursCalendarsOperation, { name: 'calendars', arguments: [slug] });
   registerOperationCommand(yours, meetingsYoursChooseOperation, {

@@ -1,4 +1,4 @@
--- PANT-4301: listen only, take part or run the meeting, and what is missing when nobody was heard.
+-- Listen only, take part or run the meeting, and what is missing when nobody was heard.
 -- `meeting_stance` is the choice made on one meeting (`meetings.stance`): how Cardea is there, and whether it answers
 -- its name while it only listens. A null column takes the calendar's choice, then the receptionist's. Deleting the
 -- meeting deletes the row.

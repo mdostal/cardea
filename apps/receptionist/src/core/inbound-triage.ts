@@ -1,9 +1,9 @@
-// Inbound triage of one receptionist's mail connections (PANT-2985, S13.7b), as the running service
+// Inbound triage of one receptionist's mail connections, as the running service
 // composes it: the code router over a domain lookup and the receptionist's own model, with the contact
 // levels and the calendar policy's working hours read as each message is vetted.
 //
-// The domain lookup is a fixed adapter, not a registered capability with a wizard step (D16/D19
-// considered): RDAP is public, needs no account, key or setting, and sends only the domain name. One
+// The domain lookup is a fixed adapter, not a registered capability with a wizard step:
+// RDAP is public, needs no account, key or setting, and sends only the domain name. One
 // lookup serves every connection of the receptionist, so its cache does too. Tests pass a fake.
 import type { LlmAdapter } from '@cardea/conversation';
 import { rdapDomainLookup } from '../adapters/domain-lookup/rdap.js';
@@ -54,7 +54,7 @@ export function inboundTriage(deps: InboundTriageDeps): (store: Store, connectio
     const read = policy();
     return read === undefined ? undefined : workingHoursOf(read);
   };
-  // The context-first ask (PANT-2946): the operator's lines as the settings hold them, and the policy's
+  // The context-first ask: the operator's lines as the settings hold them, and the policy's
   // fallbacks from now.
   const fallbacks = () => {
     const read = policy();

@@ -1,4 +1,4 @@
-// The "Character" part of the operator block (PANT-3656): the manner of the character an assistant wears, and how to
+// The "Character" part of the operator block: the manner of the character an assistant wears, and how to
 // use it. It is operator text below the fixed rules and changes none of them. Whole items are left out until it fits;
 // nothing is ever cut in half.
 import type { CharacterManner } from '../contracts/screening.js';
@@ -15,7 +15,7 @@ export const NOT_NOW_LINE =
   '- This comes before the manner. With somebody who is upset, worried, in trouble or in a hurry, and whenever you say no, leave the humour out from your first reply on: no joke, pun, quip, teasing, funny comparison or catchphrase, not even a light one to cheer them up. Be kind, plain and quick.';
 export const CATCHPHRASE_ONCE_LINE =
   '- Say at most one catchphrase, once, in the whole conversation. If one was already said, say none.';
-/** In place of the line above when the assistant talks to its own operator (PANT-3707). */
+/** In place of the line above when the assistant talks to its own operator. */
 export const CATCHPHRASES_OWN_LINE =
   '- Drop a catchphrase in now and then where it fits, or a new one in the same spirit. Never say the same one twice.';
 export const EXAMPLES_LINE = '- The examples only show the manner. Never repeat them as they are.';

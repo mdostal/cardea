@@ -1,5 +1,5 @@
-// Restating candidates as general lessons (s23-restate, docs/plan.md sections 2 and 3.3 of
-// cardea-s23-improve-for-others). The judge model drafts only the wording; code fills every other field of the record
+// Restating candidates as general lessons.
+// The judge model drafts only the wording; code fills every other field of the record
 // from the candidate, and the shared checker with the install's private index decides whether the lesson may leave.
 // The model never passes a lesson, and nothing overrides a refusal.
 //

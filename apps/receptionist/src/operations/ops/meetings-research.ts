@@ -1,5 +1,5 @@
-// meetings.research (PANT-3342): one coming meeting's override of the role's research settings, or clearing it.
-// Whatever lets more of the brief reach the conversation is protected (D41): over the API and MCP it waits for a
+// meetings.research: one coming meeting's override of the role's research settings, or clearing it.
+// Whatever lets more of the brief reach the conversation is protected: over the API and MCP it waits for a
 // person's approval, and at the CLI a person confirms it. Only the lowest values (off, basic, no drive) go straight
 // through, since they can never raise anything.
 import { z } from 'zod';

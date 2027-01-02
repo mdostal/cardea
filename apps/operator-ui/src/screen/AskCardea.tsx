@@ -1,4 +1,4 @@
-// Asking Cardea on the call screen (s24-ask-cardea): the operator types a question, `screen.ask` takes it without
+// Asking Cardea on the call screen: the operator types a question, `screen.ask` takes it without
 // waiting, the stream's `screen.ask` shows "Thinking…" at once and `screen.answer` brings one answer that names the
 // lines and entries it came from. One question at a time per call; a refusal shows the service's message. The answer
 // is for the operator only: there is no "say this" button, and nothing here reaches the room or the chat.

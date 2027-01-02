@@ -1,4 +1,4 @@
-// `cardea calls …`: thin wrappers over the calls operations (s1-call-records-ops).
+// `cardea calls …`: thin wrappers over the calls operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';

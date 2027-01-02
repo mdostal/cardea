@@ -1,4 +1,4 @@
--- Recording (s1-recording-minimum, D26, D42). A call says how it was recorded: `audio` when the
+-- Recording. A call says how it was recorded: `audio` when the
 -- carrier recorded it, `transcript_only` otherwise; null for a call written before this migration.
 -- `audio_recording_id` is the carrier's id of the audio recording, never the audio or an address.
 -- `audit_log.reason` is set only on `recording_state_changed` rows: `caller_request` or `operator`.

@@ -1,10 +1,10 @@
-// Attach mode for Google Meet (PANT-2851). Google Meet does not admit the test browser that Playwright
+// Attach mode for Google Meet. Google Meet does not admit the test browser that Playwright
 // starts ("You can't join this video call"), so for Meet Cardea starts the Google Chrome installed on the
 // machine, on the receptionist's own signed-in profile, and steers its tab over the DevTools protocol.
 //
 // What it does not do: it hides nothing from the meeting service. No switch masks that the browser is
 // remote-controlled (`navigator.webdriver` stays set while the debugging port is open), and Cardea neither
-// stores nor types a Google password: a person signs the profile in (D257).
+// stores nor types a Google password: a person signs the profile in.
 //
 // Rules.
 // - The command line carries no automation or test switch: no --enable-automation, no headless, no
@@ -12,9 +12,9 @@
 // - The debugging port is chosen by Chrome and bound to a loopback address; any other address is refused
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
-// - Never copy a profile, and never enter a password into it (D257, which amends D102).
+// - Never copy a profile, and never enter a password into it.
 // - A Chrome a killed service left behind sits in the meeting and holds the profile. Cardea writes down which Chrome
-//   is its own (OWNER_FILE), and closes that one, and only when the service that started it is gone (PANT-4247).
+//   is its own (OWNER_FILE), and closes that one, and only when the service that started it is gone.
 // - Chrome draws on the service's separate virtual display (display.ts), never on the operator's desktop unless
 //   the operator chose `desktop` at the terminal. It starts with an environment written out in full (that
 //   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
@@ -216,7 +216,7 @@ async function closeLeftBehind(dir: string, address: string, endpoint: Endpoint)
   return !(await answers(address, endpoint));
 }
 
-/** Closes the Chrome a killed service left on this profile, and so in its meeting; false when it stays (PANT-4311). */
+/** Closes the Chrome a killed service left on this profile, and so in its meeting; false when it stays. */
 export async function closeOldChrome(dir: string): Promise<boolean> {
   const endpoint = readEndpoint(dir);
   if (endpoint === undefined || !leftBehind(dir, endpoint.path)) return true;

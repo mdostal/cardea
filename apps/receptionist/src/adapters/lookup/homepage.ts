@@ -1,5 +1,5 @@
-// `lookup.homepage` (s24-research, proposed D125 (5)): the default lookup. It reads one HTTPS homepage of the host
-// through the booking brief's `publicCompany` (D109): no redirect is followed, nothing but the host goes out, and the
+// `lookup.homepage`: the default lookup. It reads one HTTPS homepage of the host
+// through the booking brief's `publicCompany`: no redirect is followed, nothing but the host goes out, and the
 // page's own description is quoted with no model. A page that does not answer within 10 seconds is `failed`.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

@@ -1,7 +1,7 @@
 // DigitalOcean (API v2) rents a Droplet billed by the hour up to the size's monthly price. Sizes,
 // regions, the Debian image and that monthly price are read from DigitalOcean on every call, never
 // hard-coded. DigitalOcean shows sizes and prices only to an account, so every call, the quote
-// included, uses the API token typed at the terminal (D45). The service is the Droplet ID; DigitalOcean
+// included, uses the API token typed at the terminal. The service is the Droplet ID; DigitalOcean
 // has no order number.
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';

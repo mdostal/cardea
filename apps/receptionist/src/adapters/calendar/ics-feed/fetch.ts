@@ -1,4 +1,4 @@
-// Bounded, same-host HTTPS fetch for the calendar adapters (plan section 4.5, J3.22, J3.23, J3.25, J3.56).
+// Bounded, same-host HTTPS fetch for the calendar adapters.
 //
 // - Enforces a time limit (`timeoutMs`) combined with caller `signal`.
 // - Never follows a redirect to another host or non-https scheme (`redirect: 'manual'`).

@@ -1,4 +1,4 @@
-// The `response_rules.accounts` block (memory and rules plan 4.6, 4.8, 4.12): which account keys an
+// The `response_rules.accounts` block: which account keys an
 // `internal-call-centre` receptionist may read for the caller on the line, and the minimum contact
 // assurance required. Pure: reads and writes nothing.
 import { z } from 'zod';
@@ -77,7 +77,7 @@ export function changedAccountRules(before: AccountRules | undefined, change: Ac
 /**
  * What `after` lets a caller hear that `before` did not, one line each; empty when it only narrows.
  * Creating the block, adding a key, and lowering `min_assurance` (`verified` -> `carrier_attested`)
- * are widening (approval-required, D41, plan section 4.12). Removing a key and raising the floor
+ * are widening (approval-required). Removing a key and raising the floor
  * are narrowing (confirmed).
  */
 export function widenedAccounts(before: AccountRules | undefined, after: AccountRules): string[] {

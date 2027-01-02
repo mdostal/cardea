@@ -1,4 +1,4 @@
-// Room sound (D79, PANT-4293): the quiet background a caller hears under the receptionist's voice. The
+// Room sound: the quiet background a caller hears under the receptionist's voice. The
 // kinds are fixed: four soft beds that ship with Cardea, and `own`, the beds an operator added.
 
 /** The beds that ship with Cardea. */

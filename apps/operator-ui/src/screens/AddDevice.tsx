@@ -1,4 +1,4 @@
-// "Add a device" on the Devices page (PANT-3603, D135): a one-time code for a phone or another computer, with the
+// "Add a device" on the Devices page: a one-time code for a phone or another computer, with the
 // address to open and its QR code, which holds the address only. The code is kept in this component and nowhere else.
 import { useState } from 'react';
 import type { NewDevice } from '../api/person';

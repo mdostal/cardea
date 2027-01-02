@@ -1,4 +1,4 @@
--- Install desk rules (S13.16, PANT-3239, D103): every approved revision of the install's routing rules,
+-- Install desk rules: every approved revision of the install's routing rules,
 -- append-only, and the typed reason a terminal approval was rejected.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 

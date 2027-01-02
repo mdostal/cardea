@@ -1,4 +1,4 @@
-// `cardea demo` (PANT-3399): the browser demo for people who have not set Cardea up. It owns the
+// `cardea demo`: the browser demo for people who have not set Cardea up. It owns the
 // process like `start`, so it wraps no operation and is listed in operations/exclusions.ts.
 import type { Command } from 'commander';
 import { cliRuntimeOf } from '../../operations/commander.js';

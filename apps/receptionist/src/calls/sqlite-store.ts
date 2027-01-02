@@ -1,4 +1,4 @@
-// Calls and messages in a receptionist's own SQLite file (s1-call-records-ops, D35, D10).
+// Calls and messages in a receptionist's own SQLite file.
 // Every call is written once, at call end, in ONE transaction: the call row, its turns, the
 // message taken (if any) and the `call_recorded` audit row. Of a phone call nothing is written while it
 // is live, so the audio path never waits on the disk. A meeting's words are also written aside while it runs
@@ -68,7 +68,7 @@ export interface CallFacts {
   /** `off`: no transcript is kept. `stopped`: kept up to `transcriptStoppedAtTurn` only. */
   recordingState: 'on' | 'off' | 'stopped';
   transcriptStoppedAtTurn?: number;
-  /** How the call was recorded (s1-recording-minimum): carrier audio, or a transcript only. */
+  /** How the call was recorded: carrier audio, or a transcript only. */
   recordingMode?: 'audio' | 'transcript_only';
   /** The carrier's id of the audio recording, when one was started. An id, never audio or an address. */
   audioRecordingId?: string;
@@ -76,32 +76,32 @@ export interface CallFacts {
   moreAudioRecordingIds?: readonly string[];
   /** How long after the call started the first audio recording began, in ms; set when it starts. */
   audioLeadMs?: number;
-  /** When the sound stopped before the transcript did, in ms from the call's start (PANT-4250). */
+  /** When the sound stopped before the transcript did, in ms from the call's start. */
   audioEndMs?: number;
-  /** Somebody had said "stop recording" before this conversation began (PANT-4247): it kept nothing from the start. */
+  /** Somebody had said "stop recording" before this conversation began: it kept nothing from the start. */
   beganStopped?: boolean;
   /**
-   * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it
-   * (PANT-3342), if any.
+   * The meeting the conversation was held in, why the receptionist left it, and the public findings read for it,
+   * if any.
    */
   meeting?: {
     id: string;
     leaveReason: LeaveReason;
     companion?: readonly CompanionEvent[];
     research?: readonly PublicClaim[];
-    /** The call of the same meeting this conversation goes on with (PANT-4247): it is added to that one. */
+    /** The call of the same meeting this conversation goes on with: it is added to that one. */
     continues?: string;
     /** Why Cardea was out of the meeting from here on, when it left as `lost`; a dropped connection by default. */
     gap?: GapWhy;
-    /** The stretches in which it was there and heard nobody (PANT-4301); one still open covers the time after it left. */
+    /** The stretches in which it was there and heard nobody; one still open covers the time after it left. */
     unheard?: readonly Unheard[];
   };
   /**
-   * Which assistant answered and how it was picked (PANT-3359), with the contact the pick was kept for; the
+   * Which assistant answered and how it was picked, with the contact the pick was kept for; the
    * pick is closed when the call is recorded, so that person's next call is a new one.
    */
   assistant?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning'; contactId: string };
-  /** The contact a greeting was picked for (PANT-3657), absent for the usual first words; the pick closes the same way. */
+  /** The contact a greeting was picked for, absent for the usual first words; the pick closes the same way. */
   greetedContact?: string;
   turns: readonly StoredTurn[];
 }
@@ -119,11 +119,11 @@ export interface CallWrite {
   callId: string;
   contactId: string;
   callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
-  /** What the phone network said about the calling number (PANT-3622); absent off the phone. */
+  /** What the phone network said about the calling number; absent off the phone. */
   numberCheck?: NumberCheck;
-  /** The name the calling number is listed under (PANT-3641): outside text; absent when none was sent. */
+  /** The name the calling number is listed under: outside text; absent when none was sent. */
   listedName?: string;
-  /** The caller's number and the dialled line (PANT-3747, D157); absent off the phone. */
+  /** The caller's number and the dialled line; absent off the phone. */
   ends?: StoredEnds;
   outcome: CallOutcome;
   endedAt: string;
@@ -294,7 +294,7 @@ export async function recordCall(
         call.callId,
       ]);
       if (facts.recordingState !== 'off') await writeCompanion(tx, call.callId, facts.meeting.companion ?? []);
-      // Migration 0057: each finding the call had and the turn that mentioned it (PANT-3342).
+      // Migration 0057: each finding the call had and the turn that mentioned it.
       for (const [idx, use] of findingUses(facts.meeting.research ?? [], turns).entries()) {
         await tx.run('insert into call_research (call_id, idx, claim, source, said_at) values (?, ?, ?, ?, ?)', [
           call.callId,
@@ -342,7 +342,7 @@ export async function recordCall(
         ]);
       }
     }
-    // Notes by topic with owned action items (PANT-3308), written in the background from what is kept.
+    // Notes by topic with owned action items, written in the background from what is kept.
     if (facts.recordingState !== 'off' && turns.some((t) => t.role === 'party')) {
       await tx.run('insert into call_notes (call_id) values (?)', [call.callId]);
     }
@@ -399,7 +399,7 @@ const auditCall = (tx: Store, receptionistId: string, call: CallWrite, actor: Au
     modelId: call.facts.modelId,
   });
 
-/** A missed call no conversation ran for (PANT-3654): the line answered busy, or the phone company lists it unseen. */
+/** A missed call no conversation ran for: the line answered busy, or the phone company lists it unseen. */
 export interface MissedCallWrite {
   /** Cardea's id of the call: the carrier's call id for a busy answer, a new id for an unseen call. */
   callId: string;
@@ -457,7 +457,7 @@ export async function recordMissedCall(store: ReceptionistStore, call: MissedCal
   });
 }
 
-/** Marks a stored call as missed (PANT-3654), inside the transaction that wrote it. */
+/** Marks a stored call as missed, inside the transaction that wrote it. */
 export async function markMissed(tx: Store, callId: string, kind: MissedKind): Promise<void> {
   await tx.run('update calls set missed = ? where id = ?', [kind, callId]);
 }
@@ -635,7 +635,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     },
     async callOfMeeting(meetingId) {
       const row = await store.get<{ id: string }>(
-        // What Cardea heard itself comes before what a meeting service wrote down (PANT-4312).
+        // What Cardea heard itself comes before what a meeting service wrote down.
         'select id from calls where meeting_id = ? order by channel_id = ?, ended_at desc, rowid desc limit 1',
         [meetingId, TRANSCRIPT_CHANNEL],
       );

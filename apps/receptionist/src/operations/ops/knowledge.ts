@@ -1,4 +1,4 @@
-// Operator knowledge as operations (M5-K, plan sections 4.5, 4.12, 4.13): offers, FAQs, info and
+// Operator knowledge as operations: offers, FAQs, info and
 // policies, with the `experience` and `network` statement tags. Entries are private unless public;
 // making one public is approval-required and the approval shows the exact text a caller could hear.
 // Making one private, removing one and pruning an import are confirmed. Entries always live in the
@@ -94,7 +94,7 @@ const addInput = z
       .string()
       .regex(/^ct_[a-f0-9]{24}$/)
       .optional(),
-    // Also switch on answering from public entries (PANT-3524): one approval for the entry and the switches.
+    // Also switch on answering from public entries: one approval for the entry and the switches.
     answering: z.boolean().default(false),
   })
   .refine((input) => !input.answering || (input.public && input.level === undefined), {

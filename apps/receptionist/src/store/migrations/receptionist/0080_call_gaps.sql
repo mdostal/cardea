@@ -1,4 +1,4 @@
--- PANT-4247 (s42-nothing-lost): one meeting is one call, also when its connection dropped or the service was killed.
+-- One meeting is one call, also when its connection dropped or the service was killed.
 -- `call_gaps` is each stretch Cardea was not in the meeting, as offsets from the call's start in ms; `to_ms` is null
 -- when it did not get back in. `call_parts` is each later conversation written into the call: its own session id,
 -- which the live view still names, and where in the call it began. No words are kept here.

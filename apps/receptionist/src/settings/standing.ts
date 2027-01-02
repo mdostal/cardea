@@ -1,4 +1,4 @@
-// Which install answers (PANT-2886): two copies of one install must never both answer the same number. Three install
+// Which install answers: two copies of one install must never both answer the same number. Three install
 // settings, written here only and never by `cardea settings install set`:
 //   where.moved     when `cardea where pack` stopped this install because it moves somewhere else; empty otherwise
 //   numbers.held    the ids of receptionists restored from a copy: their phone numbers are left alone until a person

@@ -1,4 +1,4 @@
-// Maps a failed model call to the engine's `LlmError` (s1-llm-ai-sdk). The
+// Maps a failed model call to the engine's `LlmError`. The
 // wrapper (`ai-sdk.ts`) classifies what the SDK threw into an `LlmFailure`;
 // this file turns that into a fixed message. Messages are built from the
 // provider id and the failure only, never from the error, the request, the

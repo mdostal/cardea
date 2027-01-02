@@ -1,4 +1,4 @@
-// Speak into a text box (PANT-3517): dictation, not a conversation. The microphone goes to the
+// Speak into a text box: dictation, not a conversation. The microphone goes to the
 // operator listener as 24 kHz mono PCM over one same-origin WebSocket (`/api/v1/ui/dictation`), the
 // install's own speech-to-text writes it down, and the words come back to be put in the box. Nothing
 // is sent anywhere else and no sound is kept: frames go out as they are heard and are not stored here.

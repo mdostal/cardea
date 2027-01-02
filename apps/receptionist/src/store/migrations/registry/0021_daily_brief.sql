@@ -1,4 +1,4 @@
--- The daily morning brief to the operator (PANT-3340): one per install.
+-- The daily morning brief to the operator: one per install.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
 -- The one settings row. destination_json is null while the brief is off; it names a receptionist and one of

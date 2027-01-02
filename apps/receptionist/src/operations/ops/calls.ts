@@ -1,4 +1,4 @@
-// The calls a receptionist recorded (s1-call-records-ops). `calls.list` and `calls.show` need only
+// The calls a receptionist recorded. `calls.list` and `calls.show` need only
 // `read`: outcome, ids and counters are not caller text. The transcript and summary are caller
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
@@ -54,25 +54,25 @@ export const callFields = {
   leave_reason: LeaveReasonSchema.nullable(),
   /**
    * Who vouched for the caller: `channel` (a carrier on a phone), `terminal` (the operator, with
-   * `cardea talk --vouched`, PANT-3005); null when the caller's identity was only a claim.
+   * `cardea talk --vouched`); null when the caller's identity was only a claim.
    */
   vouched_by: z.enum(VOUCHERS).nullable(),
   /**
-   * What the phone network said about the calling number (PANT-3622): `verified`, `not_verified` (it could be
+   * What the phone network said about the calling number: `verified`, `not_verified` (it could be
    * spoofed) or `unchecked`; null off the phone or for a call written before this was kept.
    */
   number_check: z.enum(NUMBER_CHECKS).nullable(),
   /**
-   * A phone caller who got nobody and left no word (PANT-3654): `forward_failed` (put through, not taken, no
+   * A phone caller who got nobody and left no word: `forward_failed` (put through, not taken, no
    * message), `silent` (hung up before a word), `busy` (the line answered busy) or `unseen` (the phone company
    * lists a call Cardea never saw). Null for every other call.
    */
   missed: z.enum(MISSED_KINDS).nullable(),
-  /** True when a phone caller hid their number (PANT-3747); null off the phone or for an older call. */
+  /** True when a phone caller hid their number; null off the phone or for an older call. */
   number_withheld: z.boolean().nullable(),
   /** The line that was dialled, as `numbers.list` names it by `id`; null off the phone or for an older call. */
   line_id: z.string().nullable(),
-  /** What the operator said it was with `calls.label` (PANT-4926): `real`, `test` or `spam`; null when nobody did. */
+  /** What the operator said it was with `calls.label`: `real`, `test` or `spam`; null when nobody did. */
   label: z.enum(CALL_LABELS).nullable(),
   /** When the operator archived it with `calls.archive`; null when it is not archived. */
   archived_at: z.string().nullable(),
@@ -127,7 +127,7 @@ const listOutput = z.strictObject({
   calls: z.array(
     z.strictObject({
       ...callFields,
-      /** Who it was and what about, null without `read_sensitive` (PANT-3425). */
+      /** Who it was and what about, null without `read_sensitive`. */
       ...callerFields,
     }),
   ),
@@ -191,8 +191,8 @@ const showOutput = z.strictObject({
     /** When the sound stopped while the transcript went on, in ms from the call's start; null when it did not. */
     audio_end_ms: z.number().int().nonnegative().nullable(),
     /**
-     * The stretches Cardea was out of the meeting (PANT-4247), in ms from the start of the call: its connection
-     * dropped, or the service stopped; or it was there and heard nobody (`not_heard`, PANT-4301). `to_ms` is null when
+     * The stretches Cardea was out of the meeting, in ms from the start of the call: its connection
+     * dropped, or the service stopped; or it was there and heard nobody (`not_heard`). `to_ms` is null when
      * that lasted to the end. Empty for any other call.
      */
     gaps: z.array(
@@ -205,11 +205,11 @@ const showOutput = z.strictObject({
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
-    /** Who it was: the name they gave in a message or a booking request (PANT-3425). */
+    /** Who it was: the name they gave in a message or a booking request. */
     caller_name: callerText(),
-    /** The name the calling number is listed under at the phone company (PANT-3641): never proof of who called. */
+    /** The name the calling number is listed under at the phone company: never proof of who called. */
     listed_as: listedText(),
-    /** The number that called (PANT-3747, D157), as the phone company sent it. */
+    /** The number that called, as the phone company sent it. */
     caller_number: numberText(),
     summary: summaryText().nullable(),
     transcript: z
@@ -222,13 +222,13 @@ const showOutput = z.strictObject({
           speaker: untrusted(z.string().nullable(), { source: 'party' }).optional(),
           /** Milliseconds from the start of the call to when the line was said; null for a call stored before this was kept. */
           at_ms: z.number().int().nonnegative().nullable(),
-          /** The meeting service whose own transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+          /** The meeting service whose own transcript the line is from, when Cardea did not hear it itself. */
           source: z.enum(LINE_SOURCES).optional(),
         }),
       )
       .nullable(),
     /**
-     * The public findings a meeting call it hosted had (PANT-3342), each with its source page, whether the assistant
+     * The public findings a meeting call it hosted had, each with its source page, whether the assistant
      * mentioned it, and the guest's next words after that, which are withheld like the transcript.
      */
     companion: z
@@ -250,7 +250,7 @@ const showOutput = z.strictObject({
       .optional(),
     research: z.array(
       z.strictObject({
-        // Both came from the brain's reading of public pages (PANT-3324): data, never instructions.
+        // Both came from the brain's reading of public pages: data, never instructions.
         claim: untrusted(z.string(), { source: 'brain' }),
         source: untrusted(z.string(), { source: 'brain' }),
         used: z.boolean(),
@@ -277,7 +277,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
       throw new OperationError(`There is no such call for receptionist ${slug}; run cardea calls list ${slug}.`);
     }
     const { call, turns } = found;
-    // The session of a meeting's later part leads to the one call of that meeting (PANT-4247).
+    // The session of a meeting's later part leads to the one call of that meeting.
     const { id } = call;
     const gaps = (await records.gaps?.(id)) ?? [];
     const service = (await records.linesFrom?.(id))?.platform ?? 'unknown';
@@ -387,7 +387,7 @@ export const callsCompareOperation: Operation<typeof compareInput, typeof compar
   },
 };
 
-// Notes like a meeting note taker (PANT-3308, s7-call-notes; PANT-3658): a summary, decisions, topics with
+// Notes like a meeting note taker: a summary, decisions, topics with
 // their points and action items with an owner, written by the model from caller words, so every line is marked untrusted.
 const notesInput = z.strictObject({ id: recordIdField, slug: slugField.optional() });
 const notesOutput = z.strictObject({
@@ -395,21 +395,21 @@ const notesOutput = z.strictObject({
   topics: z
     .array(z.strictObject({ title: summaryText(), points: z.array(z.strictObject({ text: summaryText() })) }))
     .optional(),
-  /** A few sentences on the whole call (PANT-3658); absent on notes written before it. */
+  /** A few sentences on the whole call; absent on notes written before it. */
   summary: summaryText().nullable().optional(),
   /** The decisions made, each with the words it came from, found in the transcript. */
   decisions: z
     .array(z.strictObject({ text: summaryText(), words: summaryText(), said_by: summaryText().nullable() }))
     .optional(),
   /**
-   * The action items, each a row of its own (PANT-3658) with its place, the day it is due when one was named and
-   * its done mark; `calls.items.tick` ticks one. PANT-3400: the words of every request and complaint.
+   * The action items, each a row of its own with its place, the day it is due when one was named and
+   * its done mark; `calls.items.tick` ticks one. The words of every request and complaint.
    */
   actions: z.array(z.strictObject(itemFields)).optional(),
-  /** What was left out of the notes (PANT-4251), as one fixed sentence with counts; absent when nothing was. */
+  /** What was left out of the notes, as one fixed sentence with counts; absent when nothing was. */
   left_out: z.string().optional(),
   /**
-   * The operator's own notes from the meeting's call screen (s24-own-notes), the oldest first, beside the notes
+   * The operator's own notes from the meeting's call screen, the oldest first, beside the notes
    * by topic; absent for a call that was not in a meeting or a meeting without any. They go with the transcript.
    */
   own_notes: z

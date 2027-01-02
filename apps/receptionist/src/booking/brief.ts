@@ -1,4 +1,4 @@
-// D109. No model, browsing tools or calendar writes. The caller can name a host,
+// No model, browsing tools or calendar writes. The caller can name a host,
 // never a path, port, query, credential or redirect target.
 import { pageLines, plainLine } from '../knowledge/page-lines.js';
 import { isPublicHttps, publicGet } from '../net/public-get.js';
@@ -50,7 +50,7 @@ export interface PublicClaim {
 }
 
 /**
- * Public research is stored apart from the operator's private notes, so a hosting assistant (PANT-3342)
+ * Public research is stored apart from the operator's private notes, so a hosting assistant
  * can be handed `public` alone. Private notes come from the booking itself and stay with the operator.
  */
 export interface Brief {
@@ -114,7 +114,7 @@ export async function readBrief(db: Store, id: string) {
   return parseBrief(await db.get<BriefRow>(`SELECT brief_public,brief_private ${CURRENT}`, [id]));
 }
 
-/** Only the public research with its sources, never the private notes (for PANT-3342). */
+/** Only the public research with its sources, never the private notes. */
 export async function readPublicResearch(db: Store, id: string) {
   return (await readBrief(db, id))?.public ?? null;
 }

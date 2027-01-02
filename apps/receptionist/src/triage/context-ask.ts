@@ -1,9 +1,9 @@
-// The context-first ask (PANT-2946, S13.8, D62, G29). When triage routes a message to `request_context_first`,
+// The context-first ask. When triage routes a message to `request_context_first`,
 // Cardea drafts a reply made only of the lines the operator wrote under `context_asks`, picked by why it needs
 // context, followed by the fallbacks the calendar policy offers instead of a time (an async video, a screener
 // call from a date). No model writes any of it, and nothing about why it asked goes out: no signal name, no
 // note, no red flag, no score. The only words that are not the operator's are the screener call's date label,
-// which code makes from the policy. A draft holding a figure that is in neither is refused (D62).
+// which code makes from the policy. A draft holding a figure that is in neither is refused.
 import { numbersInText } from '@cardea/conversation';
 import type { FallbackOffer } from '../policy/slots.js';
 import type { ContextAskKey, ContextAsks } from './context-ask-keys.js';
@@ -76,7 +76,7 @@ export function buildContextAsk(input: ContextAskInput): ContextAsk | undefined 
   if (asks.closing !== undefined) add('closing');
 
   const text = paragraphs.join('\n\n');
-  // Every word is the operator's or the date label, so this never fires; it is the D62 check, kept in code.
+  // Every word is the operator's or the date label, so this never fires; it is a check kept in code.
   if (extraNumbersInAsk(text, allowed).length > 0) return undefined;
   return { text, lines, fallbacks: offered };
 }

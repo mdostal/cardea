@@ -1,4 +1,4 @@
-// Whether the other party just said goodbye (PANT-4295). A guess from words is sometimes wrong, so nothing ends on it:
+// Whether the other party just said goodbye. A guess from words is sometimes wrong, so nothing ends on it:
 // they get a goodbye back, and the conversation ends only after `GOODBYE_WAIT_MS` of quiet. Whatever they say in that
 // time is answered, and the goodbye is forgotten. Pure, and read by code only; nothing here is copied. English only.
 import { asksForAMoment } from './quiet.js';
@@ -111,7 +111,7 @@ const EMPTY = new RegExp(`^(?:(?:${GREETS}|${FILLED}|${PART}|${WRONG_NUMBER})(?:
 
 /**
  * Whether `lines`, all that the other party said, hold anything but greetings, goodbyes and a wrong number. No guess
- * whether it is a message: one word more, and it says something (PANT-4295).
+ * whether it is a message: one word more, and it says something.
  */
 export function saidSomething(lines: readonly string[]): boolean {
   const all = plain(lines.map((line) => `${line} `).join(''));

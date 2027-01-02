@@ -1,4 +1,4 @@
-// The route grammar as the public mount uses it (S1.70). The rules themselves live in the engine,
+// The route grammar as the public mount uses it. The rules themselves live in the engine,
 // beside the registry that enforces them when it is built; this module adds the two path prefixes
 // the core owns and the lookup of one template. An adapter never chooses a path: it names a suffix.
 import {

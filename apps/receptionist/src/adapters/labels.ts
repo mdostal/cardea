@@ -1,10 +1,10 @@
-// What every option of the setup wizard is called, in plain words (PANT-2740). The wizard, in the
+// What every option of the setup wizard is called, in plain words. The wizard, in the
 // browser and at the terminal, shows each option by its label and one line on what it is for; the
 // cost and speed come from `ADAPTER_NOTES` in stack.ts. The raw id stays the answer: it is what an
 // answers file holds, what `cardea settings` stores, and what the browser shows under "Technical
 // names" and the terminal on "?".
 //
-// The persona simulation (PANT-2702, f06, f09, f11, f27, f35) found that fourteen of thirty simulated
+// The persona simulation (f06, f09, f11, f27, f35) found that fourteen of thirty simulated
 // operators stopped at options shown as `own_url`, `llm.google` or `memory.mcp`. Every adapter
 // has an entry here (a test holds every registered one to it), and so does every choice of a wizard
 // field whose values are not plain words.
@@ -321,12 +321,12 @@ export interface ConnectionWords {
   readonly about: string;
   /**
    * Shown first; the others are one step further, under "More connections". What sets Cardea apart (its memory, where
-   * it runs) is never only there (PANT-3534).
+   * it runs) is never only there.
    */
   readonly main?: boolean;
 }
 
-/** Every capability by its id, as a connection an operator sets up (PANT-3424). */
+/** Every capability by its id, as a connection an operator sets up. */
 export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Object.freeze({
   channel: {
     label: 'Phone line and messages',
@@ -381,7 +381,7 @@ export const NO_ADAPTER_WORDS: OptionWords = Object.freeze({
  * words, by the field's key in the answers (`where.place`, `numbers.twilio.number_choice`).
  */
 export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, OptionWords>>>> = Object.freeze({
-  // How the receptionist sounds (PANT-3007): the wizard's one question about it.
+  // How the receptionist sounds: the wizard's one question about it.
   'persona.sound': {
     casual: {
       label: 'Casual and human',
@@ -466,7 +466,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
-    // Deepgram named for what it is (PANT-2746, f22).
+    // Deepgram named for what it is (f22).
     sinch: {
       label: 'Sinch',
       about:
@@ -645,7 +645,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
     custom: { label: 'Your own memory program', about: 'Give the command that starts it next.' },
   },
-  // Each choice says where the audio goes (PANT-3460).
+  // Each choice says where the audio goes.
   'voice_runtime.livekit.stt_provider': {
     openai: { label: 'OpenAI', about: 'OpenAI receives the audio. Uses your OpenAI key.' },
     'openai-compatible': {

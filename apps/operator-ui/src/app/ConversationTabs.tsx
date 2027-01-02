@@ -39,7 +39,7 @@ export function ConversationTabs({ section, location }: { section: Section; loca
   const { count: unread } = useUnread();
   const { count, label } = useWaiting();
   const active = section.screens.find((screen) => matchRoute(parser, screen.pattern ?? screen.path, location)[0])?.path;
-  // One row (s34): the types of a conversation are buttons on the list itself; here stand the screens with a list of
+  // One row: the types of a conversation are buttons on the list itself; here stand the screens with a list of
   // their own.
   return (
     <nav aria-label="Conversations screens" className="section-tabs conversation-tabs">

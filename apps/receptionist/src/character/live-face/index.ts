@@ -1,4 +1,4 @@
-// `character.live-face` (PANT-3170): the character's own rigged model on the Meet camera, moved by the
+// `character.live-face`: the character's own rigged model on the Meet camera, moved by the
 // conversation state and the voice, with the still images whenever a frame misses its 15 fps budget.
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
@@ -28,7 +28,7 @@ export const LIVE_FACE_MAX_FALLBACKS = 3;
 /**
  * A model to draw when the character has none yet, such as the GNM OpenXR test head converted with
  * `scripts/research/gnm-openxr-head-glb.mjs` of the cardea-ops repository. It is read once per meeting and named on the camera.
- * Process-wide, like `CARDEA_EXPRESSION_MS`, and excluded from runtime operations (D27).
+ * Process-wide, like `CARDEA_EXPRESSION_MS`, and excluded from runtime operations.
  */
 export const LIVE_FACE_TEST_MODEL_ENV = 'CARDEA_LIVE_FACE_TEST_MODEL';
 
@@ -73,7 +73,7 @@ export function loadLiveFace(
 }
 
 /**
- * The character's picture face (PANT-4773), or undefined when it brings none. One that is there but cannot be
+ * The character's picture face, or undefined when it brings none. One that is there but cannot be
  * used says why.
  */
 export function loadPictureFace(
@@ -91,10 +91,10 @@ export interface LiveFaceKit {
   createFrameBudget: typeof createFrameBudget;
   createFaceRenderer: typeof createFaceRenderer;
   createVoiceAnalyser: typeof createVoiceAnalyser;
-  /** Draw and move a picture face (PANT-4773). */
+  /** Draw and move a picture face. */
   createPictureRenderer: typeof createPictureRenderer;
   createPictureMoves: typeof createPictureMoves;
-  /** Picks the 2D face's layers for a pose (PANT-3430). */
+  /** Picks the 2D face's layers for a pose. */
   layeredFace: typeof layeredFace;
 }
 

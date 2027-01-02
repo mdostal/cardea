@@ -1,4 +1,4 @@
-// The re-ask check on a speech-to-speech path (PANT-3009, D38 layer two). On the text path code takes a
+// The re-ask check on a speech-to-speech path (safety layer two). On the text path code takes a
 // sentence that asks a held question out of the reply before it is spoken (`AskedTracker.shape`). A model
 // that speaks for itself (Gemini Live) has made the audio already, so code cannot take words out: the speech
 // gate holds the audio back until the guarded transcript covers it, and this check says how far that is.

@@ -1,18 +1,18 @@
-// MEMORY SEAM (s1-call-outcomes), now a thin layer over the engine's memory
-// contract (f5-memory-contract-builtin). The types, `MemoryRefusedError` and
+// MEMORY SEAM, now a thin layer over the engine's memory
+// contract. The types, `MemoryRefusedError` and
 // `mayHoldPrivate` are the engine's own, so a refusal thrown by `memory.builtin`
 // is the same class the post-call code checks for. What stays here:
 // - `MemoryCapability`, the part of the contract post-call code uses (`put`
 //   and `get`; it never reads the public entries);
 // - an in-memory implementation for the console, tests and the development
 //   launcher, which keeps the contract's rules: default visibility private
-//   and default provenance `external` (B5.26); a private record about a
-//   contact needs `carrier_attested` or better, on `put` and on `get` (B5.25,
-//   D42), and a refused `put` throws and stores nothing; memory is keyed on
-//   the contact, never on a channel session (B5.23); an entry reads as public
+//   and default provenance `external`; a private record about a
+//   contact needs `carrier_attested` or better, on `put` and on `get`,
+// and a refused `put` throws and stores nothing; memory is keyed on
+//   the contact, never on a channel session; an entry reads as public
 //   only when its stored visibility is exactly `public`, and anything else, a
-//   tampered or damaged value included, reads as private (catalogue case 10,
-//   s1-safety-minimum).
+//   tampered or damaged value included, reads as private (the safety tests
+//   hold this).
 import {
   type MemoryCapability as EngineMemoryCapability,
   type MemoryProvenance,

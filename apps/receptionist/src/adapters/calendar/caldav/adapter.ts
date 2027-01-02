@@ -1,4 +1,4 @@
-// `calendar.caldav`: reads one calendar of a CalDAV account, live (j3-calendar-caldav, J3.52–J3.57).
+// `calendar.caldav`: reads one calendar of a CalDAV account, live.
 //
 // `list` asks the server for the chosen calendar and the window only, reads each entry with the feed
 // adapter's parser, and returns the whole window. `calendars` is for setup, which asks a person which

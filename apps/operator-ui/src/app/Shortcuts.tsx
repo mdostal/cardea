@@ -1,8 +1,8 @@
-// Single-key shortcuts (PANT-3425): "g" and a letter goes to a screen, "/" the search box, "j" and "k" through the
+// Single-key shortcuts: "g" and a letter goes to a screen, "/" the search box, "j" and "k" through the
 // list on the screen, "?" shows them all. They are quiet while someone types or a dialog is open and can be switched
 // off (WCAG 2.1.4), since a screen reader or dictation may send single keys. Those that work everywhere never approve
 // or change anything.
-// PANT-3644: "j" and "k" move a visible focus from row to row (`rows.tsx`), Enter opens the row in focus, and a button
+// "j" and "k" move a visible focus from row to row (`rows.tsx`), Enter opens the row in focus, and a button
 // of that row answers its own key (Approve "y", Turn it down "n", tick "x", Mark read "r") only while the focus is in
 // that row. One press presses one button of one row once: a held-down key does not repeat it, and nothing decides
 // several changes at once.

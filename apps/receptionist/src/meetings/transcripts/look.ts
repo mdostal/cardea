@@ -1,4 +1,4 @@
-// Looks for a meeting's transcript at its service (PANT-4312, s45-after): from the end of the meeting, for a day, with
+// Looks for a meeting's transcript at its service: from the end of the meeting, for a day, with
 // growing pauses, and only while there is something Cardea lacks. When and how often is written down before the service
 // is asked, so a restart asks no sooner and no more often, and a crash in the middle costs one try. A person's no ends
 // it here, before every question and once more in the write that would store the answer.

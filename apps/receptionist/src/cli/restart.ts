@@ -1,4 +1,4 @@
-// How `cardea start` restarts on the program the installer put in its place (PANT-3605). The service
+// How `cardea start` restarts on the program the installer put in its place. The service
 // decides when (update/new-install.ts); this decides how, by what runs it:
 //
 // - this machine's `cardea.service` under the user's service manager: the manager restarts it;
@@ -48,7 +48,7 @@ export async function restartOnNewProgram(io: RestartIo): Promise<void> {
   const agent = io.launchAgent ?? launchAgentPath();
   if (io.platform === 'darwin' && existsSync(agent)) {
     await io.close();
-    // An agent installed with nobody signed in at the screen runs in the background session (the installer, PANT-3711).
+    // An agent installed with nobody signed in at the screen runs in the background session (the installer).
     const domain = macAgent.domain(readFileSync(agent, 'utf8'), io.uid ?? process.getuid?.() ?? 0);
     const loaded = await io.shell.run(macAgent.bootstrap(domain, agent), { timeoutMs: 15_000 });
     // Already loaded (it waited for the port this window held): start it now.

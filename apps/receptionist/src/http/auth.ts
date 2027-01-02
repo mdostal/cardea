@@ -1,4 +1,4 @@
-// Bearer authentication for the operator listener (R0.7). The token is read from the
+// Bearer authentication for the operator listener. The token is read from the
 // `Authorization` header only, compared in constant time, and never reaches a log line.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -43,7 +43,7 @@ export type BearerCaller =
       id: string;
       scopes: readonly string[];
       receptionists: readonly string[];
-      /** The shared page for several companies opened this session (PANT-4908): its browser may be anywhere. */
+      /** The shared page for several companies opened this session: its browser may be anywhere. */
       throughDoor?: boolean;
     };
 

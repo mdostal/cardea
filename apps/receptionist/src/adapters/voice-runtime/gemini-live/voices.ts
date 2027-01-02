@@ -1,4 +1,4 @@
-// The Gemini Live voices this adapter accepts (PANT-2921). The list is the adapter's own: a Live
+// The Gemini Live voices this adapter accepts. The list is the adapter's own: a Live
 // voice name outside it is refused with a plain message naming the setting, so a typo never
 // reaches Google as a silent default. The names are Google's 30 documented prebuilt voices, which
 // the Google TTS adapter speaks too, so a scripted line can be said in the voice of the same name.

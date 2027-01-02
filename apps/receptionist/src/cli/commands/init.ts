@@ -37,10 +37,10 @@ export function registerCommands(program: Command): void {
       { flags: '--receptionist <slug>', field: 'receptionist', description: 'the slug of the first receptionist' },
       ...SETUP_OPTIONS,
     ],
-    // Once set up at the terminal, the wizard offers to try it (PANT-3007).
+    // Once set up at the terminal, the wizard offers to try it.
     after: tryAfterSetup,
   }).alias('setup');
-  // Its subcommands are typed as `cardea setup …`, so their help says so (PANT-3410); `init` keeps its own.
+  // Its subcommands are typed as `cardea setup …`, so their help says so; `init` keeps its own.
   // Commands made under `setup` from here on inherit this.
   setup.configureHelp({
     commandUsage: (cmd) => {
@@ -57,7 +57,7 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(setup, setupChromeOperation, { name: 'chrome' });
   registerOperationCommand(setup, setupOverviewOperation, { name: 'overview' });
   registerOperationCommand(setup, setupPrepareOperation, { name: 'prepare' });
-  // PANT-3394: setting up by chatting; the browser's start page uses the same operations.
+  // Setting up by chatting; the browser's start page uses the same operations.
   const chatId = { flags: '--chat <id>', field: 'chat_id', description: 'the setup chat; the open one when left out' };
   const chat = setup.command('chat').description('Set up assistants and what they do by saying what you want.');
   registerOperationCommand(chat, setupChatStartOperation, {
@@ -102,7 +102,7 @@ export function registerCommands(program: Command): void {
     ],
   });
   registerOperationCommand(chat, setupChatFinishOperation, { name: 'finish', options: [chatId] });
-  // PANT-3461: the same by talking. It prints the interview to hold: `cardea talk setup-helper --intake <name>`.
+  // The same by talking. It prints the interview to hold: `cardea talk setup-helper --intake <name>`.
   registerOperationCommand(setup, setupTalkStartOperation, {
     name: 'talk',
     options: [{ flags: '--fresh', field: 'fresh', description: 'leave the last interview and begin another one' }],
@@ -135,7 +135,7 @@ export function registerCommands(program: Command): void {
         runtime.setExitCode(1);
       }
     });
-  // PANT-3320: the first setup in the browser. It owns the process and prints a pairing code, so it
+  // The first setup in the browser. It owns the process and prints a pairing code, so it
   // wraps no operation and is listed in operations/exclusions.ts.
   setup
     .command('browser')

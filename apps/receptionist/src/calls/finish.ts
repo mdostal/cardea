@@ -1,4 +1,4 @@
-// Finishing a call (s1-call-outcomes, D35): how the conversation ended, and
+// Finishing a call: how the conversation ended, and
 // what the channel saw, become exactly one `CallOutcome`. Then, once and
 // after the call (never in the audio path): the summary, the message record
 // when one was taken, the contact's memory, and one write to the outcome sink.
@@ -12,14 +12,14 @@
 //   when a limit, the monitor or the guard caused it, `operator_unavailable`
 //   when the model failed or the receptionist has no forward target (a
 //   message-only receptionist takes every caller's message, fit or not, so the
-//   message says nothing about fit: PANT-2675);
+//   message says nothing about fit);
 // - engine `end` is `ended`, why the guard reason when there is one;
 // - a call that ended because something of ours broke is `ended` why `our_failure`, whatever the engine had
-//   decided (PANT-4160);
+//   decided;
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`;
 // - a conversation in which nobody said a word (a meeting with only the bridge's prompts in it) is
 //   `ended`, why the limit that ended it, and leaves no message;
-// - a phone caller who was not put through leaves one record, whoever ended the call and why (PANT-4295): `leftBehind`
+// - a phone caller who was not put through leaves one record, whoever ended the call and why: `leftBehind`
 //   puts their own words beside the message, or writes one from them when none was taken. The call is then
 //   `message_taken`. One that broke on our side, that the operator ended, that booked a time or that was a seller's
 //   keeps its `ended` and has the message beside it, so there is one alert at most. A call without words has none;
@@ -53,10 +53,10 @@ export interface FinishDeps {
   now: () => string;
   /** No forward target is configured: a message is all the receptionist can take, so it is never `no_fit`. */
   messageOnly?: boolean;
-  /** The message with what code knows of it: the number the caller said they call from (PANT-4152). */
+  /** The message with what code knows of it: the number the caller said they call from. */
   completeMessage?: (message: MessageFields) => MessageFields;
   /**
-   * What a caller leaves the operator (PANT-4295): `message`, when one was taken, with their own words and the way back
+   * What a caller leaves the operator: `message`, when one was taken, with their own words and the way back
    * beside it. Undefined when they said nothing, or an operator had them.
    */
   leftBehind?: (
@@ -65,7 +65,7 @@ export interface FinishDeps {
     message: MessageFields | undefined,
   ) => MessageFields | undefined;
   /**
-   * The message with a way back, asked after the summary is written: the number of the line goes to no model (D157).
+   * The message with a way back, asked after the summary is written: the number of the line goes to no model.
    * `lineNumber`: it is the one the call came from and not one they said, so it goes into no event either.
    */
   withWayBack?: (message: MessageFields) => { message: MessageFields; lineNumber: boolean };
@@ -76,14 +76,14 @@ export interface FinishDeps {
   /** Told when an operator takes the conversation, and when they let go of it: what was said until then reached them. */
   heldByOperator?: (held: boolean) => void;
   /**
-   * What the record of a put-through nobody took starts with: who it was, what about, what they answered (PANT-4292).
+   * What the record of a put-through nobody took starts with: who it was, what about, what they answered.
    * Their words, so untrusted like the summary it goes into.
    */
   notTaken?: (history: readonly HistoryMessage[]) => string;
   /** Why the engine's own end ended the call, when a limit outside the model decided it (a seller kept: `pitch_kept`). */
   endedWhy?: () => 'pitch_kept' | undefined;
   /**
-   * A seller or a would-be partner was heard out (PANT-3540): once the call is written, what they left is read
+   * A seller or a would-be partner was heard out: once the call is written, what they left is read
    * from the transcript and filed. A failure here is the filer's to report; it never touches the call's record.
    */
   heardOut?: {
@@ -101,7 +101,7 @@ export interface FinishingConversation {
   /** A message the channel took after a forward failed; undefined when it took none. */
   messageAfterForward?(): MessageFields | undefined;
   /**
-   * The background brain's thoughts once none is still thinking (PANT-2904). Each has a deadline, so
+   * The background brain's thoughts once none is still thinking. Each has a deadline, so
    * this settles; the ones the caller did not get an answer to go into the notes for the operator.
    */
   thoughts?(): Promise<readonly ThoughtRecord[]>;
@@ -190,7 +190,7 @@ export function mapCallOutcome(
 /** Ends that settled what the caller came for: a time they chose or moved is the operator's to see as a booking. */
 export const BOOKED: ReadonlySet<string | undefined> = new Set(['select', 'booking_reschedule']);
 
-/** `mapped`, with what the caller left beside it or in place of nothing (PANT-4295). */
+/** `mapped`, with what the caller left beside it or in place of nothing. */
 function withLeftBehind(
   deps: FinishDeps,
   conversation: FinishingConversation,

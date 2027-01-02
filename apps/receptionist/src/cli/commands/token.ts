@@ -1,4 +1,4 @@
-// `cardea token show` and `cardea token rotate` (f3-token-cmds). `rotate` is a thin wrapper over the
+// `cardea token show` and `cardea token rotate`. `rotate` is a thin wrapper over the
 // `token.rotate` operation; `show` prints the token, so it wraps no operation and is listed in
 // operations/exclusions.ts. No flag takes the token: `--header-file` names where to write it.
 import type { Command } from 'commander';

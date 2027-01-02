@@ -1,9 +1,9 @@
-// The usage facts of a receptionist's finished calls and meetings (PANT-2889, D8): minutes on the
+// The usage facts of a receptionist's finished calls and meetings: minutes on the
 // carrier, minutes STT listened, characters TTS spoke and the model's tokens in and out, each under the
 // adapter that did the work. Facts only: Cardea has no prices and no plans, so nothing here is money;
 // the operator or a wrapper product prices them. Ids and numbers only, so `read` is enough.
-// `ended_after` and the `next` cursor let a wrapper read every call since its last read, page by page
-// (PANT-3635), not only the newest 500.
+// `ended_after` and the `next` cursor let a wrapper read every call since its last read, page by page,
+// not only the newest 500.
 import { z } from 'zod';
 import { UsageCursorError } from '../../calls/usage.js';
 import { USAGE_CAPABILITIES, USAGE_UNITS } from '../../events/types.js';

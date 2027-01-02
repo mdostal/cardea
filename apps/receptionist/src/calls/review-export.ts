@@ -1,8 +1,8 @@
 // Exports a reviewed call as a conversation fixture (`*.convo.yaml`) in the JSON-compatible YAML
-// flow style of `apps/receptionist/test/fixtures/conversations` (s7-call-review, D63).
+// flow style of `apps/receptionist/test/fixtures/conversations`.
 // Names, phone numbers, email addresses, street addresses and organisations are replaced by
 // placeholders before the fixture is returned or written to a local file. Nothing is sent anywhere.
-// The fixture asserts what the operator expected, not what happened (PANT-2790): a `needs_work`
+// The fixture asserts what the operator expected, not what happened: a `needs_work`
 // export needs the expected outcome, and a reply text it must or must not hold unless that outcome
 // differs from the call's, so the fixture fails until the behaviour it reviews changes.
 import { mkdir, writeFile } from 'node:fs/promises';

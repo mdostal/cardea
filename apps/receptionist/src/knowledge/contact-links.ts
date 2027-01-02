@@ -1,4 +1,4 @@
-// The links between a receptionist's channel identities and its contacts (channels plan 4.4, D32). A
+// The links between a receptionist's channel identities and its contacts. A
 // link says that the identity `alias` is the contact `contactId`: from then on its sessions read and
 // write that contact's memory. It holds two derived ids and never a phone number or an account id.
 //
@@ -7,7 +7,7 @@
 //   an alias. So a lookup is one read and cannot loop.
 // - A link never moves or copies what was written before it, and never changes an assurance.
 // - The rows live in the receptionist's own file, where they are made, paired and audited. A link is a fact
-//   about the install's contact (D58): with `callers.shared_memory` on, a link made at one receptionist
+//   about the install's contact: with `callers.shared_memory` on, a link made at one receptionist
 //   resolves the same person at every other one (`resolveAcross`); with it off, it means nothing elsewhere.
 import type { Store } from '../store/sqlite.js';
 
@@ -69,7 +69,7 @@ export async function hasAliases(db: Store, contactId: string): Promise<boolean>
 }
 
 /**
- * The contact `contactId` belongs to across the install (D58): its link in this receptionist's file
+ * The contact `contactId` belongs to across the install: its link in this receptionist's file
  * first; when it has none and is no contact of its own here, the one contact the other receptionists'
  * links agree on. When they name different contacts, it is nobody's: the session runs under its own id.
  * Still one hop: the contact found is not looked up again.

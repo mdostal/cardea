@@ -1,5 +1,5 @@
 -- Level and handover updates commit together. Only the originating receptionist
--- can open or complete a handover. The level belongs to the install (D58).
+-- can open or complete a handover. The level belongs to the install.
 CREATE TABLE handovers (
   id TEXT PRIMARY KEY,
   receptionist_id TEXT NOT NULL,

@@ -1,4 +1,4 @@
-// xAI speech over its own endpoint (PANT-3625): the AI SDK has no xAI voice that streams. One request gives a
+// xAI speech over its own endpoint: the AI SDK has no xAI voice that streams. One request gives a
 // whole file or, asked for raw samples, the sound as it is made. The rest of the application sees `TtsAdapter` only.
 
 const URL_ = 'https://api.x.ai/v1/tts';

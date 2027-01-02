@@ -1,4 +1,4 @@
-// Whether a port of this computer is free (PANT-3663 follow-up): another program may hold the port the next Cardea
+// Whether a port of this computer is free: another program may hold the port the next Cardea
 // would get, and a service given it never answers. The list of Cardea services alone does not show that.
 import { createServer } from 'node:net';
 

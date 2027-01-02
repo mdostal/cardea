@@ -1,4 +1,4 @@
-// Setting up the Google Meet side panel (PANT-4315): the manifest Google's console takes, filled in with the operator's
+// Setting up the Google Meet side panel: the manifest Google's console takes, filled in with the operator's
 // own address, and the steps there one by one. Google's pages, read on 30 December 2026: developers.google.com/workspace/
 // meet/add-ons/guides (deploy-add-on, add-on-security, publish). Cardea opens nothing at Google and signs in nowhere.
 import { PROJECT } from '../project.js';

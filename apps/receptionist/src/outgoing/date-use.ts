@@ -1,4 +1,4 @@
-// What a date is said for (s46-dates, PANT-4343): a day of the meeting, one that is refused, one that was, or one of
+// What a date is said for: a day of the meeting, one that is refused, one that was, or one of
 // another errand. A "not" never switches the check off: only a refusal that stands right at the date rules it out. In
 // doubt a date counts as one of the meeting, so that the operator is asked rather than a stranger told a wrong day.
 import type { Day, Mention, Odd, Read } from './date-words.js';

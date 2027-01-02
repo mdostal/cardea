@@ -1,4 +1,4 @@
-// D110: booking and authorizing the scheduled join are one same-origin browser decision.
+// Booking and authorizing the scheduled join are one same-origin browser decision.
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';

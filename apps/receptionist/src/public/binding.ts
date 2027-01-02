@@ -1,4 +1,4 @@
-// Route bindings (S1.71): which receptionist and adapter an opaque route id belongs to. The rows
+// Route bindings: which receptionist and adapter an opaque route id belongs to. The rows
 // live in the registry (`route_bindings`); this module never opens it. The composition root hands in
 // the two store functions, so the public side reaches a binding only through `resolveBinding`.
 import { newRouteId, parseRouteId } from './route-id.js';

@@ -1,4 +1,4 @@
-// `translation.llm` (ui-translation, D48): a `Translator` over the receptionist's configured
+// `translation.llm` (ui-translation): a `Translator` over the receptionist's configured
 // `LlmAdapter`. The model gets a fixed instruction as its trusted rules and the source text only as
 // untrusted context; it is offered no tools, its answer is capped and parsed, and the call has its own
 // timeout. A translation that repeats the instruction is refused, so the rules never reach an event.

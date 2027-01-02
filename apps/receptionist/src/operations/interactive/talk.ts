@@ -1,9 +1,9 @@
-// `cardea talk <slug>` (s1-console-channel, D39): a text conversation with a
+// `cardea talk <slug>`: a text conversation with a
 // receptionist in the terminal, through the same host, engine, gate and guard
 // as a call. It is an interactive session, not a request/response operation,
 // so it is listed in operations/exclusions.ts and has no API or MCP form.
 //
-// `cardea talk <slug>` talks to the receptionist as it is stored (s1-wizard-e2e): the model, the
+// `cardea talk <slug>` talks to the receptionist as it is stored: the model, the
 // screening rules, the memory and the recording choice the setup wizard stored, with the finished
 // conversation written to the receptionist's own file like a call. Nothing is read from a config
 // file or the environment. `--script <file>` replays a conversation fixture in place of the model.
@@ -12,12 +12,12 @@
 // from the file and the model from environment variables (CARDEA_TALK_PROVIDER, CARDEA_TALK_MODEL,
 // CARDEA_TALK_API_KEY, CARDEA_TALK_BASE_URL), and nothing is stored. No flag ever takes a secret.
 //
-// `--vouched` (PANT-3005): the typed caller is a claim, and memory gives a claim no card, so returning-caller
+// `--vouched`: the typed caller is a claim, and memory gives a claim no card, so returning-caller
 // memory could not be tried by typing. With `--caller <label> --vouched` the operator vouches for the label at
-// the terminal, where approvals happen too (D41): the session reads and writes that label's card as a
+// the terminal, where approvals happen too: the session reads and writes that label's card as a
 // carrier-vouched call would, and is marked `vouched_by: terminal`. It is a terminal flag only: no operation
 // takes it, so the API and MCP cannot claim an identity (`talk --vouched` in control/exclusions.ts). Nothing the
-// caller types changes it (D38).
+// caller types changes it.
 import { createInterface } from 'node:readline';
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, Secret } from '@cardea/conversation';
 import { createAiSdkLlm, type LlmProviderId } from '../../adapters/llm/ai-sdk.js';
@@ -53,7 +53,7 @@ export interface TalkOptions {
   mode?: HostMode;
   /** The operator vouches for `caller` at the terminal: the session reads and writes its memory card. */
   vouched?: boolean;
-  /** Holds the setup interview of this name (S16-09): the person typing is interviewed, not a caller. */
+  /** Holds the setup interview of this name: the person typing is interviewed, not a caller. */
   intake?: string;
 }
 
@@ -64,7 +64,7 @@ export interface StoredTalk {
   salt: string;
   /**
    * Waits for what the finished conversation still writes to memory, which `close` cuts short. A `--vouched`
-   * session calls it first (PANT-3005): the process ends after it, and the next session must read the card.
+   * session calls it first: the process ends after it, and the next session must read the card.
    */
   settle?(): Promise<void>;
   close(): Promise<void>;

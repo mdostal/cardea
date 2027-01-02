@@ -1,9 +1,9 @@
-// From the drafts of a setup interview to the receptionists they describe (S16-10, D105): one card per
+// From the drafts of a setup interview to the receptionists they describe: one card per
 // receptionist, the answers that were assumed marked as such, the person's edits laid over them, and the
 // connections the drafts need, in the order they are asked. Pure: nothing is applied here. The words in a
 // draft came from a conversation and are data; only the edits a person typed, and the fixed rules below,
 // decide what is created. Every protected setting a card holds is listed, so it is applied only after a
-// person confirms the whole batch at the terminal (D41).
+// person confirms the whole batch at the terminal.
 
 import { PERSONA_CAPS } from '../settings/persona.js';
 import { DEFAULT_MEMORY_ADAPTER, TYPE_PRESETS } from '../settings/presets.js';
@@ -17,7 +17,7 @@ import { type DraftView, draftsOf, openQuestionsOf } from './draft.js';
 import { ITEMS } from './items.js';
 
 /**
- * The connections the wizard goes on with after the interview, in this order (D105):
+ * The connections the wizard goes on with after the interview, in this order:
  * - `calendar`: only when a receptionist holds or books meetings;
  * - `reach`: a number to call, or a meeting account to invite, so callers reach it at all;
  * - `mail`: where the messages it takes go, when the interview said which calls go to a person;
@@ -264,7 +264,7 @@ export function planIntake(
 
 /**
  * The setup answers a card's receptionist is made with. How callers reach it is a connection asked after
- * the batch (D105), so both ways start off here, as does recording unless the card turns it on.
+ * the batch, so both ways start off here, as does recording unless the card turns it on.
  */
 export function creationAnswersOf(one: PlannedReceptionist): Record<string, string | boolean> {
   const holder = one.assistant === undefined ? undefined : (shortNameFrom(one.assistant) ?? 'assistant');
@@ -276,7 +276,7 @@ export function creationAnswersOf(one: PlannedReceptionist): Record<string, stri
     ...(one.sound === undefined ? {} : { [SOUND_KEY]: one.sound }),
     [RECORDING_AUDIO_KEY]: one.recording,
     'adapters.memory': one.memory,
-    // Who it is and what it does are kept apart (D108): the name is an assistant that does this role.
+    // Who it is and what it does are kept apart: the name is an assistant that does this role.
     ...(holder === undefined || one.assistant === undefined
       ? {}
       : {

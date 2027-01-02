@@ -1,4 +1,4 @@
-// The devices of an address with several companies (s51-swap): one list for all of them, and one Remove that ends a
+// The devices of an address with several companies: one list for all of them, and one Remove that ends a
 // device everywhere. A company that is not running then is told as soon as it is back; the device cannot get in
 // meanwhile, because the address itself no longer knows it.
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';

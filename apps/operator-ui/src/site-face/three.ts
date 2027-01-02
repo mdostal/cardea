@@ -1,4 +1,4 @@
-// The website's 3D face (PANT-3713), loaded only when a visitor asks for it: Doorway's head built in code,
+// The website's 3D face, loaded only when a visitor asks for it: Doorway's head built in code,
 // drawn by the operator UI's own 3D face code. This file and everything it imports (three.js) are one chunk
 // the page does not fetch until then.
 import { type FaceScene, openFaceScene } from '../live/face-scene';

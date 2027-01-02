@@ -1,4 +1,4 @@
-// The private address of the shared page (PANT-4909): `tailscale serve` publishes its loopback listener to the
+// The private address of the shared page: `tailscale serve` publishes its loopback listener to the
 // operator's own tailnet at the computer's name, and nobody else. Trust rules:
 // - never through Funnel: with Funnel on at its port, or leading to it from any other, nothing is published and the
 //   shared page does not start;

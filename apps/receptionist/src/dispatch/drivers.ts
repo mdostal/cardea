@@ -1,7 +1,7 @@
-// The drivers a dispatch uses (PANT-2939): one per channel, each preparing a message and never sending
+// The drivers a dispatch uses: one per channel, each preparing a message and never sending
 // it. Email goes through a `MailComposer`, which only the running service has (it holds the mail
 // connection); LinkedIn holds the draft in the receptionist's own file for the operator to send by
-// hand, as `linkedin.paste` does. A call driver (PANT-2950) is one more entry of the same shape.
+// hand, as `linkedin.paste` does. A call driver is one more entry of the same shape.
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import { createGate } from '../outgoing/gate.js';
 import type { OutgoingGate } from '../outgoing/message.js';
@@ -64,7 +64,7 @@ export function linkedinDriver(store: Store, gate?: OutgoingGate): DispatchDrive
       // The thread of a LinkedIn person is their contact id, as `linkedin.paste` keeps it.
       const { itemId, sessionId, text, expireDays } = work;
       const { contactId } = work.person;
-      // Sent by hand, so nothing stops it here: the draft says what of ours is still without an answer (s46-gate).
+      // Sent by hand, so nothing stops it here: the draft says what of ours is still without an answer.
       const seen = await gate?.draft(
         { channelId: LINKEDIN, thread: contactId, text, to: { contactIds: [contactId] } },
         async () => {},

@@ -1,4 +1,4 @@
-// The `cardea start` hook for local voice (s1-livekit-runtime): a running service owns the LiveKit pair of
+// The `cardea start` hook for local voice: a running service owns the LiveKit pair of
 // every receptionist whose voice runtime is `voice_runtime.livekit`. Each gets its own server and worker
 // on loopback (ports `basePort + 3 * i` up, and with `linkPort` its link, talk page and worker health server
 // on `linkPort + 3 * i` up), and its one-time talk link is handed to `announce`, never to

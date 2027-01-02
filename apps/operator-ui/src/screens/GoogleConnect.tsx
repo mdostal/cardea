@@ -1,4 +1,4 @@
-// Google Calendar by one sign-in for the whole install (s29-google-one-sign-in, PANT-3661). The Google client is
+// Google Calendar by one sign-in for the whole install. The Google client is
 // asked once, with numbered steps and the exact return address to copy; after that, choosing Google goes straight to
 // Google's own page, and one consent reads and books for every receptionist chosen. The client secret goes from its
 // box into one request and is never read into the page's state. The account name came from Google: it is text.

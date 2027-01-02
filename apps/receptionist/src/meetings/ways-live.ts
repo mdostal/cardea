@@ -1,4 +1,4 @@
-// The install's list of ways into meetings that are live now (PANT-4311, registry migration 0044). It is what makes two
+// The install's list of ways into meetings that are live now (registry migration 0044). It is what makes two
 // receptionists, two ways and two running copies of Cardea on the same data see each other.
 //
 // A holder of this program is live while it is on the list below. One of another program is live while it renews its row:

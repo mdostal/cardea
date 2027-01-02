@@ -1,4 +1,4 @@
-// The operator's SSH public key, as the operator hands it to Cardea (D265). Cardea does not look for a key on
+// The operator's SSH public key, as the operator hands it to Cardea. Cardea does not look for a key on
 // the machine: where a hosting provider needs one to let the operator sign in to a new server, the operator
 // pastes the public key line or names the file that holds it (`cardea host rent --public-key-file <file>`).
 //

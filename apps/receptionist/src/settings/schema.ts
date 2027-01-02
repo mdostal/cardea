@@ -1,9 +1,9 @@
-// The settings document of one receptionist (R0.15) and its validation. The document is stored as
+// The settings document of one receptionist and its validation. The document is stored as
 // one JSON value in the receptionist's own file; nothing here reads or writes a file.
 //
 // `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
-// outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
-// changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
+// outside src/settings reads them yet. Only a person confirming at the CLI prompt
+// changes either of them; see the settings service and src/settings/safety.ts.
 
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
@@ -117,7 +117,7 @@ const ruleBlock = z.looseObject({ version: z.number().int().positive() });
 
 /**
  * `version` and `may_respond` are the keys this version knows. Any other key is a rule block owned
- * by a later feature: it is kept as it is and must carry its own `version` (B5.7). `answers` is
+ * by a later feature: it is kept as it is and must carry its own `version`. `answers` is
  * this version's: it is checked strictly, so a never-say list that cannot be read is never ignored.
  */
 const responseRules = z
@@ -156,7 +156,7 @@ const recording = z
     audio_default: z.boolean({ error: () => 'recording.audio_default must be true, false or not chosen' }).nullable(),
     per_call_override: flag('recording.per_call_override'),
     announce: flag('recording.announce'),
-    // How callers are told (PANT-4294): short, long or an own sentence. Left out, long. What is said is checked as it
+    // How callers are told: short, long or an own sentence. Left out, long. What is said is checked as it
     // is said (recording/wording.ts), so a sentence a later check no longer knows is never a broken document.
     wording: z
       .string({ error: () => 'recording.wording must be text' })
@@ -193,7 +193,7 @@ const days = (name: string) =>
     .nullable()
     .default(null);
 
-/** How long a receptionist set up from now on keeps the sound of phone calls (PANT-3736). */
+/** How long a receptionist set up from now on keeps the sound of phone calls. */
 export const NEW_RECORDINGS_DAYS = 30;
 
 /** How long what is stored about callers is kept, in days; null keeps it. */
@@ -211,11 +211,11 @@ export type RetentionSettings = Omit<z.infer<typeof retention>, 'card_follows_tr
 
 const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
 
-/** Who a text channel serves (channels plan 4.3): only the operator, or guests as well. */
+/** Who a text channel serves: only the operator, or guests as well. */
 export const AUDIENCES = ['operator_only', 'guests'] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
-/** At most this many text channels on one receptionist (channels plan 4.2). */
+/** At most this many text channels on one receptionist. */
 export const CHANNELS_MAX = 8;
 
 /**
@@ -230,14 +230,14 @@ const channelEntry = z.strictObject({
   settings: z.record(z.string(), z.unknown()),
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
   /**
-   * What the connection may do on its own (PANT-2940, D88). Absent: it drafts only once it serves
+   * What the connection may do on its own. Absent: it drafts only once it serves
    * guests, as before modes existed. Set by `settings set <slug> autonomy.<connection> <mode>`.
    */
   autonomy: z.enum(AUTONOMY_MODES).optional(),
   replies_hold: z.boolean().optional(),
 });
 
-/** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
+/** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off. */
 const HOLD_BY_DEFAULT = /^channel\.(gmail|imap|mail|email|linkedin)([._-]|$)/;
 export const defaultRepliesHold = (adapterIdValue: string): boolean => HOLD_BY_DEFAULT.test(adapterIdValue);
 
@@ -263,7 +263,7 @@ const replies = z.strictObject({
 });
 
 /**
- * What waits for an approval in Human Review before it goes out in the owner's name (PANT-3807), per kind of
+ * What waits for an approval in Human Review before it goes out in the owner's name, per kind of
  * message: `reply` answers a message that came in; `new_message` is one Cardea starts. Absent or off: as before.
  */
 const humanReview = z.strictObject({
@@ -290,7 +290,7 @@ const channels = z
   });
 
 /**
- * The text limits (channels plan 4.1): each key is optional, its default is also its hard upper
+ * The text limits: each key is optional, its default is also its hard upper
  * bound except `idle_minutes`, which defaults to 30 and may go up to 240.
  */
 export const TEXT_LIMITS = {
@@ -316,40 +316,40 @@ const text = z.strictObject({
   sessions_per_day: limit('sessions_per_day'),
 });
 
-/** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
+/** Notices to the operator's own channels. `include_summary` is a protected key. */
 const notices = z.strictObject({
   include_summary: flag('notices.include_summary').optional(),
   include_brief: flag('notices.include_brief').optional(),
 });
 
 /**
- * What a receptionist's contact book does without asking (PANT-2881, D81). `auto_send` is off unless an
+ * What a receptionist's contact book does without asking. `auto_send` is off unless an
  * operator turned it on at the terminal: every proposal then waits in the contacts outbox for a send.
  */
 const contactsSink = z.strictObject({ auto_send: flag('contacts_sink.auto_send') });
 
-/** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
+/** What people may do about their own identity. `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
 
-/** Push notifications to the operator's browsers (s12-push): every kind is on until it is switched off. */
+/** Push notifications to the operator's browsers: every kind is on until it is switched off. */
 const push = z.strictObject({
   approval: flag('push.approval').optional(),
   handover: flag('push.handover').optional(),
   booking: flag('push.booking').optional(),
   message: flag('push.message').optional(),
-  // PANT-3400: a call's notes and action items are written.
+  // A call's notes and action items are written.
   notes: flag('push.notes').optional(),
-  // PANT-3366: people wait in a meeting the operator is late for, and the assistant asks before it starts.
+  // People wait in a meeting the operator is late for, and the assistant asks before it starts.
   cover: flag('push.cover').optional(),
-  // PANT-3416: a booking was held and waits for the operator's yes.
+  // A booking was held and waits for the operator's yes.
   request: flag('push.request').optional(),
-  // s18-private-notes: the internal assistant wrote a private note; the push says "new note" only.
+  // The internal assistant wrote a private note; the push says "new note" only.
   companion: flag('push.companion').optional(),
-  // PANT-3654: a caller was missed (forward failed, busy, never reached Cardea, hung up before a word).
+  // A caller was missed (forward failed, busy, never reached Cardea, hung up before a word).
   missed: flag('push.missed').optional(),
 });
 
-/** How long a live conversation that asks for the operator waits for a paired device, in seconds (s12-push). */
+/** How long a live conversation that asks for the operator waits for a paired device, in seconds. */
 export const HANDOVER_WAIT_SECONDS = { default: 20, min: 5, max: 120 } as const;
 const HANDOVER_WAIT_RULE = `handover.wait_seconds must be a whole number from ${HANDOVER_WAIT_SECONDS.min} to ${HANDOVER_WAIT_SECONDS.max}`;
 const RING_SECONDS_RULE = `handover.ring_seconds must be a whole number from ${RING_SECONDS.min} to ${RING_SECONDS.max}`;
@@ -376,7 +376,7 @@ const handover = z.strictObject({
 });
 
 /**
- * The numbers of the search through a caller's earlier conversations (m6-recall): how much of them one
+ * The numbers of the search through a caller's earlier conversations: how much of them one
  * turn brings along, how much of the last one, both in characters and 0 for nothing, and how long a turn
  * waits for the search.
  */
@@ -403,7 +403,7 @@ const memory = z.strictObject({
 });
 
 /**
- * The background brain (PANT-2904, PANT-3537): a second, stronger model that thinks while the quick one
+ * The background brain: a second, stronger model that thinks while the quick one
  * talks. `mode` is the operator's choice: `layered` or `quick`; without one it is on when the provider has a
  * stronger model than the front one (adapters/llm/deep.ts). The numbers are the brain's own budget.
  */
@@ -454,7 +454,7 @@ export function brainOf(document: object): BrainSettings {
   };
 }
 
-/** The model that scores finished calls (PANT-3286): `<model>` of the receptionist's own llm adapter, or `llm.<adapter>/<model>`. */
+/** The model that scores finished calls: `<model>` of the receptionist's own llm adapter, or `llm.<adapter>/<model>`. */
 const judge = z.strictObject({
   model: z
     .string()
@@ -469,14 +469,14 @@ export function judgeModelOf(document: object): string | undefined {
   return typeof model === 'string' && model !== '' ? model : undefined;
 }
 
-/** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
+/** Which invitations the receptionist joins with no person involved. */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
 export const MEETING_SELECT = ['attendee', 'every_event'] as const;
-/** The ways into a meeting, in the order they are tried by default (D33). */
+/** The ways into a meeting, in the order they are tried by default. */
 export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
 export type JoinKind = (typeof JOIN_KINDS)[number];
-/** The meeting services that have an order of their own (PANT-4311, D182); any other link goes by `meetings.order`. */
+/** The meeting services that have an order of their own; any other link goes by `meetings.order`. */
 export const MEETING_SERVICES = ['google_meet', 'zoom', 'teams', 'webex'] as const;
 export type MeetingService = (typeof MEETING_SERVICES)[number];
 /**
@@ -489,13 +489,13 @@ export const MEETING_STT = ['captions', 'stt.google', VOICE_RUNTIME_CAPABILITY] 
 /** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
 export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 /**
- * How the receptionist is in a meeting (PANT-2716, PANT-3281): `host` runs the conversation, `meeting` takes part
+ * How the receptionist is in a meeting: `host` runs the conversation, `meeting` takes part
  * as a guest that answers and keeps notes, `screen` runs the screening of a call, and `auto` hosts a meeting its
  * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
  */
 export const MEETING_STANCE = STANCE_SETTINGS;
 /**
- * How it is in a meeting the operator is in, or expected in (PANT-4525): `polite` answers its name and seldom adds
+ * How it is in a meeting the operator is in, or expected in: `polite` answers its name and seldom adds
  * something, `listen` only answers its name, and `take_part` is as in any other meeting. The operator speaks for
  * themselves there.
  */
@@ -504,28 +504,28 @@ export type MeetingWithOperator = (typeof MEETING_WITH_OPERATOR)[number];
 /** The one place that says which it is where nobody chose. */
 export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'polite';
 
-/** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
+/** What becomes of a meeting whose receptionist is not ready: `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
-/** Whether the seat sends the operator a picture of the meeting room (PANT-3375): never, or on the operator's ask. */
+/** Whether the seat sends the operator a picture of the meeting room: never, or on the operator's ask. */
 export const ROOM_PICTURE = ['off', 'ask'] as const;
 
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
-/** The operator's own calendars listed on the Meetings page (PANT-3758). */
+/** The operator's own calendars listed on the Meetings page. */
 export const YOUR_CALENDARS_MAX = 20;
 /** A calendar's id as its account names it: one word, and never shown as text of ours. */
 export const CALENDAR_ID = /^[^\s/?#]{1,254}$/;
 export const DIAL_IN_COUNTRIES_MAX = 20;
 export const MEETING_OPENING_LINE_MAX = 300;
 export const MEETING_DISPLAY_NAME_MAX = 120;
-/** Networking mode's intro (PANT-2766): the blurb and its links, posted to a meeting chat. */
+/** Networking mode's intro: the blurb and its links, posted to a meeting chat. */
 export const INTRO_TEXT_MAX = 500;
 export const INTRO_LINKS_MAX = 5;
 export const INTRO_LINK_MAX = 300;
 /** Whether the intro is approved by the operator first (the default, draft / hold) or posted by itself. */
 export const INTRO_POST = ['ask', 'auto'] as const;
 /**
- * Cover for me (s19): whether the role only takes notes when the operator is late (the default) or may
+ * Cover for me: whether the role only takes notes when the operator is late (the default) or may
  * stand in for them, after how many whole minutes, and the names the operator joins under.
  */
 export const COVER_MODES = ['notes', 'cover'] as const;
@@ -535,15 +535,15 @@ export const COVER_OPERATOR_NAMES_MAX = 5;
 export const COVER_OPERATOR_NAME_MAX = 60;
 export const COVER_SPOKEN_NAME_MAX = 40;
 /**
- * The internal assistant in a meeting the operator attends (s18-sit-in, proposed D118). The two lines are
+ * The internal assistant in a meeting the operator attends. The two lines are
  * the operator's own text; the four choices are the plan's open decisions, each a setting with the plan's
  * default first.
  */
 export const COMPANION_LINE_MAX = 300;
 /**
- * Whether the assistant sitting in may speak or post to the room (s18-speak-up, proposed D127): `off` (the default),
+ * Whether the assistant sitting in may speak or post to the room: `off` (the default),
  * `ask` (the operator says yes to each line first) or `auto` (within the limits, its own step up). Every move is
- * approved at the terminal (D41).
+ * approved at the terminal.
  */
 export const COMPANION_ROOM_VOICE = ['off', 'ask', 'auto'] as const;
 export type CompanionRoomVoice = (typeof COMPANION_ROOM_VOICE)[number];
@@ -556,14 +556,14 @@ export const COMPANION_SIT_IN = ['switched_on', 'every_attended'] as const;
 /** What a verified Slack direct message gets: the full note, or only that there is one and a link. */
 export const COMPANION_PRIVATE_NOTE = ['full_note', 'link_only'] as const;
 /**
- * The inside step's limits (s18-notice, proposed D121), each a whole number in its range: notes per call (0 is off),
+ * The inside step's limits, each a whole number in its range: notes per call (0 is off),
  * seconds between notes, and spend per call in cents.
  */
 export const COMPANION_NOTES_PER_CALL = { default: 5, min: 0, max: 12 } as const;
 export const COMPANION_NOTE_GAP_SECONDS = { default: 90, min: 30, max: 600 } as const;
 export const COMPANION_SPEND_CENTS = { default: 25, min: 5, max: 200 } as const;
 /**
- * The room voice's limits (s18-speak-up, plan section 5): lines said or posted per call (0 is none), minutes between
+ * The room voice's limits: lines said or posted per call (0 is none), minutes between
  * two of them, and seconds of silence before one. The length of a line is fixed (`ROOM_LINE_MAX_CHARS`).
  */
 export const COMPANION_ROOM_LINES_PER_CALL = { default: 2, min: 0, max: 4 } as const;
@@ -572,7 +572,7 @@ export const COMPANION_ROOM_PAUSE_SECONDS = { default: 2, min: 1, max: 5 } as co
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
-/** The whole-number meeting settings: default and limits. Every one is finite (D42). */
+/** The whole-number meeting settings: default and limits. Every one is finite. */
 export const MEETING_NUMBERS = {
   'dial_in.settle_seconds': { default: 8, min: 1, max: 60 },
   sync_minutes: { default: 5, min: 1, max: 60 },
@@ -583,14 +583,14 @@ export const MEETING_NUMBERS = {
   max_minutes: { default: 60, min: 1, max: 240 },
   max_joins_per_day: { default: 8, min: 1, max: 50 },
   max_concurrent_meetings: { default: 1, min: 1, max: 10 },
-  /** Null keeps meetings, with their title and page, until the operator sets a period (PANT-4255). */
+  /** Null keeps meetings, with their title and page, until the operator sets a period. */
   keep_days: { default: null, min: 1, max: RETENTION_DAYS_MAX },
   /** How long nothing may be heard while people are there before it says it cannot hear anyone; 0 never. */
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
-  /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
+  /** How long the one rejoin after a dropped connection may take before it gives up; 0 never rejoins. */
   rejoin_seconds: { default: 30, min: 0, max: 300 },
   /**
-   * Hosting, how long after it was let in it waits for the first person (PANT-4933); null, the default, waits until
+   * Hosting, how long after it was let in it waits for the first person; null, the default, waits until
    * the booked end. Recorders and note-takers are nobody. Its longest stay (`max_minutes`) still ends the wait.
    */
   guest_wait_minutes: { default: null, min: 1, max: 240 },
@@ -645,7 +645,7 @@ const companionLine = (key: string) =>
 const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
 export const WAY_ORDER_RULE = `one or more of ${WAY_KINDS.join(', ')}, each at most once; this_computer only asks, so nothing but afterwards comes after it, and afterwards is last`;
 /**
- * The order each service gets by default (PANT-4311, D183): what a person in the meeting sees least of a stranger's
+ * The order each service gets by default: what a person in the meeting sees least of a stranger's
  * browser for, and what costs least, first; a hosted bot last of the live ones. Written into a receptionist when it is
  * made; one made before goes on as it did, and the operator is offered these.
  */
@@ -673,7 +673,7 @@ const wayOrder = z
 const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
 
 /**
- * Meetings (meetings plan 4.6). Every key is optional and only what was changed is stored;
+ * Meetings. Every key is optional and only what was changed is stored;
  * `meetingsOf` fills in the defaults. `joiners` is written by the `meetings.joiners.*` operations
  * only, and whether an id names a joiner of this build is checked there, against the registry.
  */
@@ -692,13 +692,13 @@ const meetings = z.strictObject({
     .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
     .refine((entries) => noRepeats(entries.map((entry) => entry.id)), 'meetings.joiners must name each adapter once')
     .optional(),
-  /** Written by `meetings.yours.choose` only (PANT-3758). */
+  /** Written by `meetings.yours.choose` only. */
   your_calendars: z
     .array(z.string().regex(CALENDAR_ID, 'meetings.your_calendars must hold calendar ids'))
     .max(YOUR_CALENDARS_MAX, `meetings.your_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
     .refine(noRepeats, 'meetings.your_calendars must hold each calendar once')
     .optional(),
-  /** Written by `meetings.yours.notes` only (PANT-4248). */
+  /** Written by `meetings.yours.notes` only. */
   notes_calendars: z
     .array(z.string().regex(CALENDAR_ID, 'meetings.notes_calendars must hold calendar ids'))
     .max(YOUR_CALENDARS_MAX, `meetings.notes_calendars must be at most ${YOUR_CALENDARS_MAX} calendars`)
@@ -842,11 +842,11 @@ const meetings = z.strictObject({
     .optional(),
 });
 
-/** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
+/** Booking mode: off, hold (default) or book. */
 export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
 export type BookingMode = (typeof BOOKING_MODES)[number];
 
-/** What `booking.create` does with a meeting the operator sets up (PANT-2718): hold (default) or book. */
+/** What `booking.create` does with a meeting the operator sets up: hold (default) or book. */
 export const BOOKING_CREATE_MODES = ['hold', 'book'] as const;
 export type BookingCreateMode = (typeof BOOKING_CREATE_MODES)[number];
 
@@ -927,7 +927,7 @@ const sellers = z.strictObject({
 });
 
 const speech = z.strictObject({
-  /** Start the model on the words heard so far when the caller goes quiet (PANT-3435). Off until it is set. */
+  /** Start the model on the words heard so far when the caller goes quiet. Off until it is set. */
   early_answer: flag('speech.early_answer').optional(),
   pronunciations: z
     .record(
@@ -959,8 +959,8 @@ const speech = z.strictObject({
 });
 
 /**
- * The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). What an
- * install stored before PANT-4293 is read as what it is now: an old name as the nearest bed, a level that was
+ * The quiet room sound under the receptionist's voice. Each field is optional (`roomSoundOf`). What an
+ * install of an older version stored is read as what it is now: an old name as the nearest bed, a level that was
  * louder than is allowed today as the loudest one. The document changes with the next setting that is saved.
  */
 const roomSoundKind = z.enum([...ROOM_SOUND_KINDS, ...OLD_ROOM_SOUND_NAMES]).transform(roomSoundNameNow);
@@ -1020,39 +1020,39 @@ export const settingsDocument = z.strictObject({
     })
     .optional(),
   memory: memory.optional(),
-  /** The background brain (PANT-2904). Absent or without a model: off. `brain.model` is a protected key (D41). */
+  /** The background brain. Absent or without a model: off. `brain.model` is a protected key. */
   brain: brain.optional(),
-  /** What scores finished calls (PANT-3286). Absent: calls are not scored. `judge.model` is a protected key (D41). */
+  /** What scores finished calls. Absent: calls are not scored. `judge.model` is a protected key. */
   judge: judge.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),
   human_review: humanReview.optional(),
   sellers: sellers.optional(),
-  /** The operator's own rules for calls (PANT-3530); absent means every default (`houseRulesOf`). */
+  /** The operator's own rules for calls; absent means every default (`houseRulesOf`). */
   house_rules: houseRulesBlock.optional(),
   speech: speech.optional(),
   room_sound: roomSound.optional(),
   /**
-   * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
-   * `normal`. A protected key, since it changes the fixed rules text (D41).
+   * How much the receptionist chats: `brief`, `normal` or `chatty`. Absent: the character's, else
+   * `normal`. A protected key, since it changes the fixed rules text.
    */
   chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
   /**
-   * How it answers "what can you do" (PANT-3003): offers, fillers, internal example tasks, department and
-   * purpose. Operator text below the fixed rules; protected keys (D41), since they change what callers hear.
+   * How it answers "what can you do": offers, fillers, internal example tasks, department and
+   * purpose. Operator text below the fixed rules; protected keys, since they change what callers hear.
    */
   persona: personaBlock.optional(),
-  /** The operator's lines a context-first ask is built from (PANT-2946, S13.8, G29). Protected (D41). */
+  /** The operator's lines a context-first ask is built from. Protected. */
   context_asks: contextAsksBlock.optional(),
-  /** The improvement loop (PANT-3316, D106). `improve.auto.*` are protected keys (D41). */
+  /** The improvement loop. `improve.auto.*` are protected keys. */
   improve: improveBlock.optional(),
   /**
-   * The research brief in calls it hosts (PANT-3342): when the public part reaches the conversation, how much,
-   * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys (D41).
+   * The research brief in calls it hosts: when the public part reaches the conversation, how much,
+   * and whether it may steer. Absent: `when_hosting`, `basic`, no steering. `research.*` are protected keys.
    */
   research: researchBlock.optional(),
-  /** The operator's call screen (s24-points): its spend per call. Absent: 40. `screen.spend_cents` is protected (D41). */
+  /** The operator's call screen: its spend per call. Absent: 40. `screen.spend_cents` is protected. */
   screen: screenBlock.optional(),
 });
 
@@ -1072,7 +1072,7 @@ export interface ElevationSettings {
   internal_call: boolean;
 }
 
-/** Per-receptionist in-call knowledge elevation settings (D56: both off by default). */
+/** Per-receptionist in-call knowledge elevation settings (both off by default). */
 export function elevationOf(document: Pick<SettingsDocument, 'knowledge'>): ElevationSettings {
   return {
     passphrase: document.knowledge?.elevation?.passphrase ?? false,
@@ -1094,7 +1094,7 @@ export function effectiveRepliesHold(
 export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
 }
-/** Whether a push of `kind` goes for this receptionist (s12-push). On until it is switched off. */
+/** Whether a push of `kind` goes for this receptionist. On until it is switched off. */
 export function pushKindOn(document: Pick<SettingsDocument, 'push'>, kind: PushKind): boolean {
   return document.push?.[kind] ?? true;
 }
@@ -1106,7 +1106,7 @@ export function handoverRingOf(document: object): HandoverRing {
   const { handover } = document as Partial<Pick<SettingsDocument, 'handover'>>;
   return handover?.ring ?? 'phone';
 }
-/** Who is put through, how long a phone rings and what follows when nobody answers (PANT-3738), defaults filled in. */
+/** Who is put through, how long a phone rings and what follows when nobody answers, defaults filled in. */
 export function putThroughOf(document: object): {
   through: ThroughChoice;
   ring_seconds: number;
@@ -1162,7 +1162,7 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 /** What setup was told about which events are invitations. Without an address the one in use, if any, stands. */
 export interface InvitationsChoice {
   hearing?: (typeof MEETING_STT)[number];
-  /** Whether it joins meetings at all (PANT-3161): no turns auto_join off, yes turns an 'off' back on. */
+  /** Whether it joins meetings at all: no turns auto_join off, yes turns an 'off' back on. */
   join?: boolean;
   /** Left out with a no to joining: which events are invitations was not asked. */
   select?: MeetingSettings['select'];
@@ -1181,15 +1181,15 @@ export interface MeetingSettings {
   /** Lower case: the operator's own, so that nobody phones them about a meeting they are invited to. */
   operator_address?: string;
   joiners: readonly AdapterChoice[];
-  /** Ids of the operator's own calendars whose meetings are offered to them (PANT-3758); none are read otherwise. */
+  /** Ids of the operator's own calendars whose meetings are offered to them; none are read otherwise. */
   your_calendars: readonly string[];
   /**
-   * Ids of the operator's own calendars whose meetings it takes notes in by itself (PANT-4248): only those they
+   * Ids of the operator's own calendars whose meetings it takes notes in by itself: only those they
    * organised or accepted. Empty: "Take notes in my meetings" is off.
    */
   notes_calendars: readonly string[];
   order: readonly JoinKind[];
-  /** The services whose order the operator chose; one that is not in here goes by `order` (PANT-4311). */
+  /** The services whose order the operator chose; one that is not in here goes by `order`. */
   orders: Readonly<Partial<Record<MeetingService, readonly WayKind[]>>>;
   /**
    * The services whose meetings "Take notes in my meetings" is for, each approved by itself. Undefined where nobody
@@ -1197,18 +1197,18 @@ export interface MeetingSettings {
    */
   notes_services?: readonly MeetingService[];
   record_audio: boolean;
-  /** Whether anybody has answered that question; until then no sound is kept (PANT-4250). */
+  /** Whether anybody has answered that question; until then no sound is kept. */
   record_audio_chosen: boolean;
   hearing: (typeof MEETING_STT)[number];
   listen: (typeof MEETING_LISTEN)[number];
   /**
    * `auto` (the default) decides between `host` and `meeting` for each meeting; `screen` screens it as a call; `notes`
-   * only takes notes and answers only its name (s29-just-take-notes).
+   * only takes notes and answers only its name.
    */
   tools?: string;
   stance: (typeof MEETING_STANCE)[number];
   dial_in: {
-    /** Whether it may call a meeting's phone number (PANT-4256). Not chosen: joiners.ts says it per phone company. */
+    /** Whether it may call a meeting's phone number. Not chosen: joiners.ts says it per phone company. */
     allowed?: boolean;
     /** "Take notes in my meetings" also takes meetings that have only a number. */
     notes: boolean;
@@ -1228,11 +1228,11 @@ export interface MeetingSettings {
   keep_days: number | null;
   /** Seconds of hearing nothing while people are there before it says so; 0 never says it. */
   deaf_notice_seconds: number;
-  /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
+  /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins. */
   rejoin_seconds: number;
-  /** Hosting, minutes it waits for the first person; null waits until the booked end (PANT-4933). */
+  /** Hosting, minutes it waits for the first person; null waits until the booked end. */
   guest_wait_minutes: number | null;
-  /** Hosting, minutes without a person before the operator is told once; 0 never (PANT-4933). */
+  /** Hosting, minutes without a person before the operator is told once; 0 never. */
   guest_alert_minutes: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
@@ -1240,21 +1240,21 @@ export interface MeetingSettings {
   display_name?: string;
   /** Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. */
   ai_clients_may_join: boolean;
-  /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title (PANT-3003). */
+  /** Whether the opening names the title of this meeting's invitation, when it reads as a plain title. */
   say_title: boolean;
-  /** What happens to a meeting the receptionist is not ready for (PANT-3284): joined all the same, or held. */
+  /** What happens to a meeting the receptionist is not ready for: joined all the same, or held. */
   when_not_ready: (typeof WHEN_NOT_READY)[number];
   /** The operator's waiver: fewer public entries than the readiness check asks for are enough. */
   few_entries_ok: boolean;
-  /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name (PANT-4301). */
+  /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name. */
   answer_to_name: boolean;
-  /** How it is in a meeting the operator is in, or expected in (PANT-4525). */
+  /** How it is in a meeting the operator is in, or expected in. */
   with_operator: MeetingWithOperator;
   greet_arrivals: boolean;
   wait_for_people: boolean;
-  /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
+  /** Whether the live view may show the meeting room, drawn only from tiles it may show. */
   room_picture: (typeof ROOM_PICTURE)[number];
-  /** Networking mode's intro (PANT-2766): the operator's own text, never anything from a meeting. */
+  /** Networking mode's intro: the operator's own text, never anything from a meeting. */
   networking: {
     intro_text?: string;
     intro_links: readonly string[];
@@ -1262,7 +1262,7 @@ export interface MeetingSettings {
     /** Whether a chat line can invite the intro too; captions always can. Off: chat text never triggers a post. */
     chat_invites: boolean;
   };
-  /** Cover for me (s19): the role's own mode and N; a meeting may override them (`meeting_cover`). */
+  /** Cover for me: the role's own mode and N; a meeting may override them (`meeting_cover`). */
   cover: {
     mode: CoverMode;
     after_minutes: number;
@@ -1270,7 +1270,7 @@ export interface MeetingSettings {
     /** The name it says aloud for the operator; undefined uses the first operator name. */
     operator_spoken_name?: string;
   };
-  /** The internal assistant sitting in (s18-sit-in): undefined lines use the built-in ones. */
+  /** The internal assistant sitting in: undefined lines use the built-in ones. */
   companion: {
     announcement?: string;
     not_person_line?: string;
@@ -1278,23 +1278,23 @@ export interface MeetingSettings {
     ask_about: (typeof COMPANION_ASK_ABOUT)[number];
     sit_in: (typeof COMPANION_SIT_IN)[number];
     private_note: (typeof COMPANION_PRIVATE_NOTE)[number];
-    /** The inside step's limits (s18-notice). */
+    /** The inside step's limits. */
     notes_per_call: number;
     note_gap_seconds: number;
     spend_cents: number;
-    /** The room voice's limits (s18-speak-up). */
+    /** The room voice's limits. */
     room_lines_per_call: number;
     room_line_gap_minutes: number;
     room_pause_seconds: number;
-    /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice, D97). */
+    /** Local capture feeds the inside step too (opt-in; capture keeps its own confirmation and notice). */
     capture_feed: boolean;
     /**
-     * The inside assistant also sits in on phone calls Cardea put through to the operator (s18-phone-sit-in, opt-in),
+     * The inside assistant also sits in on phone calls Cardea put through to the operator (opt-in),
      * on carriers whose listening proof passed only; the caller hears a notice first.
      */
     phone_calls: boolean;
     /**
-     * The internal role's own inside step limits (PANT-3493): read only on the internal role, where each one set
+     * The internal role's own inside step limits: read only on the internal role, where each one set
      * overrides the meeting receptionist's value; undefined when not set.
      */
     role_max_notes?: number;
@@ -1454,12 +1454,12 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
   };
 }
 
-/** The seller-handling settings of a receptionist with every default filled in (D62, s6-pitch-or-chance). */
+/** The seller-handling settings of a receptionist with every default filled in. */
 export interface SellersSettings {
   signs: readonly string[];
   standing_offer?: string;
   keep_limit: number;
-  /** Hear them out and ask for one page by default (PANT-3540). */
+  /** Hear them out and ask for one page by default. */
   handling: SellerHandling;
 }
 

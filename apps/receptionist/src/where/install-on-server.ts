@@ -1,4 +1,4 @@
-// A rented server made into one that answers calls (PANT-3688): what an operator does by hand with
+// A rented server made into one that answers calls: what an operator does by hand with
 // the server installer (docs/install-server.md), done for them right after the order, each step shown.
 //
 //   1. log in once and put this machine's SSH key there (OpenSSH asks the fingerprint and password);
@@ -6,7 +6,7 @@
 //      one is given (both installers are release files, checked against the list this release names);
 //   3. run it: Cardea as its own user started at boot, Caddy with a certificate, a firewall, signed updates;
 //   4. copy the receptionist there without secrets and take it in with `cardea where receive`;
-//   5. name the web address there: `cardea public-address set` asks the person to approve it (D41);
+//   5. name the web address there: `cardea public-address set` asks the person to approve it;
 //   6. look once whether that address answers, and say plainly whether callers' phone company can reach it.
 //
 // No secret crosses: the backup excludes every secret value, and the server makes its own operator token.
@@ -232,7 +232,7 @@ export async function installOnServer(
     rmSync(scratch, { recursive: true, force: true });
   }
 
-  // 5. The web name: a D41 change, so the person approves it there.
+  // 5. The web name: an approval-required change, so the person approves it there.
   say(`5/6 Naming ${url} on ${host}; type what it asks to approve it.`);
   const named = deps.terminal('ssh', [
     '-t',

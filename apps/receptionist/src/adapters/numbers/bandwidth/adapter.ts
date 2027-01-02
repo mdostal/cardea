@@ -1,4 +1,4 @@
-// Bandwidth's Numbers API (PANT-3026). Checked on 2026-12-21 against https://dev.bandwidth.com/docs/:
+// Bandwidth's Numbers API. Checked on 2026-12-21 against https://dev.bandwidth.com/docs/:
 //   account/credentials (OAuth2 client credentials; Basic API users ended 2 Dec 2026)
 //   numbers/guides/searchingForNumbers and spec/numbers.yml (GET availableNumbers, read again on 25 December 2026):
 //     areaCode, state (two letters), city ("state becomes a required parameter"), npaNxx, zip, rateCenter,

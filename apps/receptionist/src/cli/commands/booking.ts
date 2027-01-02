@@ -1,4 +1,4 @@
-// `cardea booking ...`: thin wrappers over the booking operations (d4-booking-contract, D27, PANT-2718).
+// `cardea booking ...`: thin wrappers over the booking operations.
 import { type Command, InvalidArgumentError } from 'commander';
 import { parseYesNo, registerOperationCommand } from '../../operations/commander.js';
 import {

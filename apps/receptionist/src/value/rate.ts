@@ -1,4 +1,4 @@
-// The rating itself (s21-value-rating): pure code, no model. Base 50 plus the weight of each fact,
+// The rating itself: pure code, no model. Base 50 plus the weight of each fact,
 // clamped to 0..100. Claims and steering add nothing. Fewer than two sources marks it `thin`. A scam
 // suspect is held for a decline whatever the number; a low number alone never declines.
 import { DEFAULT_VALUE_POLICY, type ValuePolicy, weightsOf } from './policy.js';
@@ -29,7 +29,7 @@ export interface FoundFact {
 }
 
 /**
- * What a CRM answered for this item (s21-crm-gigradar), with the role checks already done. `none` (no CRM
+ * What a CRM answered for this item, with the role checks already done. `none` (no CRM
  * chosen) is left out of the input altogether, so the rating is exactly what it was before this story.
  */
 export type CrmFinding =
@@ -60,7 +60,7 @@ export interface RatingInput {
 
 export type ComputedRating = Omit<ValueRating, 'version' | 'ratedAt'>;
 
-/** What the operator's policy sets for the number: the points and the bands (D117: all browser settings). */
+/** What the operator's policy sets for the number: the points and the bands (all browser settings). */
 export type Scoring = Pick<ValuePolicy, 'bands' | 'weights' | 'kind_weights'>;
 
 /** The band a number falls in under the policy's bands; the shipped ones send 70 and up to the operator. */

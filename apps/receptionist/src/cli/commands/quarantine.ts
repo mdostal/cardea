@@ -1,6 +1,6 @@
 // `cardea quarantine ...`, `cardea inbound list` and `cardea inbound cheatsheet`: thin wrappers over the
-// quarantine operations (PANT-2942, S13.7), the Inbox operation (PANT-2943, S13.12) and the pre-call
-// cheatsheet (PANT-2946, S13.8), D27.
+// quarantine operations, the Inbox operation and the pre-call
+// cheatsheet.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { inboundCheatsheetOperation } from '../../operations/ops/cheatsheet.js';

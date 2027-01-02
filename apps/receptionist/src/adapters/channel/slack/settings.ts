@@ -1,4 +1,4 @@
-// Strict settings and secret definitions for `channel.slack` (c4-slack-adapter, plan section 4.7).
+// Strict settings and secret definitions for `channel.slack`.
 // No raw Slack workspace id, user id or channel id is ever stored in the settings document:
 // the notice destination is kept in the receptionist's secret namespace alongside the tokens.
 import { z } from 'zod';

@@ -1,6 +1,6 @@
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
-// Held replies service (s6-replies-that-wait, D61): coordinates storing, listing, showing,
+// Held replies service: coordinates storing, listing, showing,
 // editing, approving (atomic single-send), dropping, and expiring held replies, plus notifying the
 // operator through the notices dispatcher.
 import { type Autonomy, draftsIn, effectiveAutonomy, sendsOnApproval, storedAutonomy } from '../channels/autonomy.js';
@@ -51,7 +51,7 @@ export type YesDoes = (typeof YES_DOES)[number];
 
 type Answer = { ok: true } | { ok: false; reason: string };
 
-/** The connections a receptionist has stored, and whether it may respond at all (PANT-2940). */
+/** The connections a receptionist has stored, and whether it may respond at all. */
 export interface MailConnections {
   channels: readonly {
     id: string;
@@ -66,7 +66,7 @@ export interface RepliesServiceDeps {
   /** Delivers an approved held reply to its channel thread. */
   deliver(slug: Slug, reply: StoredHeldReply, text: string, how?: SendHow): Promise<void>;
   /**
-   * Sends a held reply the platform holds as a draft (a Gmail draft, PANT-2940), once approved: the
+   * Sends a held reply the platform holds as a draft (a Gmail draft), once approved: the
    * text that left, as the platform held it. Only the running service has the channel to do it.
    */
   sendHeld?(slug: Slug, reply: StoredHeldReply, how?: SendHow): Promise<{ text: string }>;
@@ -147,7 +147,7 @@ async function runExpiry(
 
 /** Mailbox drafts belong to the operator, including on named accounts. */
 const isImap = (channelId: string) => /^channel\.imap(:|$)/.test(channelId);
-/** A draft that lies in the mailbox; one that Cardea keeps itself is edited, dropped and approved here (s46-approve). */
+/** A draft that lies in the mailbox; one that Cardea keeps itself is edited, dropped and approved here. */
 const inMailbox = (reply: Pick<StoredHeldReply, 'channelId' | 'keptMail'> | undefined) =>
   reply !== undefined && reply.keptMail === null && (isImap(reply.channelId) || isGmail(reply.channelId));
 const IMAP_DRAFT_REASON = 'Manage this draft in your IMAP mail client. Cardea cannot send it.';
@@ -159,9 +159,9 @@ export const GMAIL_DRAFT_REASON = 'Manage this draft in Gmail.';
 /**
  * Where a held reply of a channel is approved, edited and sent: `cardea` (the replies operations send
  * it) or `in_gmail` (every Gmail connection, the default account's and another's,
- * `channel.gmail:<account>`: the operator sends the draft from Gmail). The Inbox page (PANT-2943) reads
+ * `channel.gmail:<account>`: the operator sends the draft from Gmail). The Inbox page reads
  * the same answer, so it offers Approve exactly where `replies.approve` would send. This is the answer
- * from the channel alone; `replySentFrom` also reads the connection's autonomy mode (PANT-2940).
+ * from the channel alone; `replySentFrom` also reads the connection's autonomy mode.
  */
 export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' | 'in_imap' | 'manual' {
   if (isImap(channelId)) return 'in_imap';
@@ -170,9 +170,9 @@ export function heldReplySentFrom(channelId: string): 'cardea' | 'in_gmail' | 'i
 }
 
 /**
- * Whether Cardea may send this held Gmail draft on approval (PANT-2940, D88): only while its
+ * Whether Cardea may send this held Gmail draft on approval: only while its
  * connection is in approve-before-send or auto-screen, and nothing holds it at observe-only.
- * Undefined for a reply that is not a mail. A draft that Cardea kept (s46-approve) may also be approved on a connection
+ * Undefined for a reply that is not a mail. A draft that Cardea kept may also be approved on a connection
  * that only drafts, IMAP too: `write` then says that the yes writes it into the mailbox and sends nothing.
  */
 async function mailSendCheck(
@@ -217,7 +217,7 @@ async function mailSendCheck(
 }
 
 /**
- * Where approving this held reply sends it, now (PANT-2940, PANT-2943): `cardea` when
+ * Where approving this held reply sends it, now: `cardea` when
  * `replies.approve` would send it (any channel the replies operations send on, or a Gmail draft whose
  * connection is in approve_before_send or auto_screen and not held at observe-only), else `in_gmail`.
  */
@@ -274,7 +274,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
 
   const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
     withStore(home, slug, async (store) => {
-      // Gmail holds the draft: it is edited or dropped there, and sent only by an approval (PANT-2940).
+      // Gmail holds the draft: it is edited or dropped there, and sent only by an approval.
       const reply = await getHeldReply(store, id);
       if (inMailbox(reply))
         return { ok: false as const, reason: isImap(reply?.channelId ?? '') ? IMAP_DRAFT_REASON : GMAIL_DRAFT_REASON };
@@ -423,7 +423,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     },
 
     async approve(home, slug, id, text, how = {}) {
-      // With Human Review on for this kind, the approval is given there, for the exact text (PANT-3807).
+      // With Human Review on for this kind, the approval is given there, for the exact text.
       // A yes that only writes a draft sends nothing: it needs none there, and nobody would be asked for one.
       const { held, waits, mail } = await withStore(home, slug, async (store) => {
         const held = await getHeldReply(store, id);

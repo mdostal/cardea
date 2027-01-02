@@ -1,4 +1,4 @@
-// Contacts as operations (M5-K, plan section 4.11): people and organizations in the selected memory
+// Contacts as operations: people and organizations in the selected memory
 // adapter's knowledge graph, always private. A person is named by phone or email, never by a raw id;
 // an adapter with no graph is a plain refusal naming it. Names are text from outside the operator's
 // own typing (often copied from a mail or a call), so they come back as marked data with a source.

@@ -1,5 +1,5 @@
-// The functions behind the `storage` operations (PANT-2887): list the backups the install storage
-// adapter holds, run a copy now, and connect `storage.restic`. Connecting is approval-required (D41):
+// The functions behind the `storage` operations: list the backups the install storage
+// adapter holds, run a copy now, and connect `storage.restic`. Connecting is approval-required:
 // the repository password and bucket keys are typed by a person at the terminal, checked against the
 // repository with restic, and only then stored with the repository and the adapter choice.
 import { Secret } from '@cardea/conversation';

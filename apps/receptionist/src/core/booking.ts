@@ -1,5 +1,5 @@
 import { BOOKING_GOOGLE_ID } from '../adapters/booking/google/index.js';
-// Composition root wiring for booking operations (d4-booking-contract, D4.16).
+// Composition root wiring for booking operations.
 import { refreshBrief, showBrief } from '../booking/brief.js';
 import { createBookingService, NO_EVENT_TYPE, openBookingStore, withDefaultEventType } from '../booking/index.js';
 import { pickSpreadSlots, withinWorkingHours } from '../booking/pick.js';
@@ -21,7 +21,7 @@ import { withReceptionistFile } from './meetings-access.js';
 
 export interface BookingServicesDeps {
   open(home: HomePath): HomeRuntime;
-  /** The clock a request is expired against (PANT-3416); the real one when absent. */
+  /** The clock a request is expired against; the real one when absent. */
   now?(): number;
 }
 
@@ -45,7 +45,7 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
         } catch {
           adapter = undefined;
         }
-        // A calendar with one meeting type of its own books it when none is chosen (PANT-3418).
+        // A calendar with one meeting type of its own books it when none is chosen.
         const settings = withDefaultEventType(bookingOf((await readSettings(db)).document), adapter);
         return await fn(
           createBookingService(store, adapter, {

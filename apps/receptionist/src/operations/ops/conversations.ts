@@ -1,13 +1,13 @@
-// Conversations across receptionists (PANT-3747), on the CLI, the operator API and MCP alike (D27):
+// Conversations across receptionists, on the CLI, the operator API and MCP alike:
 //
 //   conversations.list    one page of what every receptionist talked about, newest first, with counts by type
 //   conversations.people  everyone who called, each once per company, and the calls with a withheld number
-//   conversations.search  the lines of transcripts and notes that hold the words, newest conversation first (PANT-4255)
+//   conversations.search  the lines of transcripts and notes that hold the words, newest conversation first
 //   conversations.find    which receptionist holds a conversation, message, meeting, booking or thread id
 //
 // No `slugArg` stands guard here, so each reads the receptionists the caller may reach and no other; one that is out
-// of reach is refused in the words used for one that does not exist (D10). Every file is read by itself and the pages
-// are merged in memory. A person is never joined across two companies (D58, D157): the brand is the company.
+// of reach is refused in the words used for one that does not exist. Every file is read by itself and the pages
+// are merged in memory. A person is never joined across two companies: the brand is the company.
 import { z } from 'zod';
 import { isTimeZone, localDay, zoneStretches } from '../../brief/clock.js';
 import {
@@ -160,7 +160,7 @@ const listInput = z.strictObject({
   ...filterInput,
   /**
    * `missed` and `message` are parts of `call`. Left out: everything but the operator's own tests, spam and what was
-   * archived. An archived conversation is in `archived` only (PANT-4926).
+   * archived. An archived conversation is in `archived` only.
    */
   types: z.array(z.enum(CONVERSATION_KINDS)).min(1).max(CONVERSATION_KINDS.length).optional(),
 });

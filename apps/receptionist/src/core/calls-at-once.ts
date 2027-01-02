@@ -1,4 +1,4 @@
-// How many calls the phone account of a receptionist holds at once, where that decides about a meeting (PANT-4256):
+// How many calls the phone account of a receptionist holds at once, where that decides about a meeting:
 // on a Plivo line that may call meetings. Everybody else's meetings take none of them, and the setting is not read.
 import { installGoogle } from '../adapters/calendar/google/install.js';
 import type { HomePath } from '../home/resolve.js';

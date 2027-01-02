@@ -1,4 +1,4 @@
-// The live panel's media column (s20-live-layout): the meeting picture on top, the character under it,
+// The live panel's media column: the meeting picture on top, the character under it,
 // "Listen" with a level meter for its voice, and a line saying who is not shown and why. Wide screens
 // put it beside the transcript; narrow ones stack it above, collapsed until opened.
 //
@@ -16,14 +16,14 @@ import type { SessionView } from './reduce';
 
 /** How often the meeting picture is asked for; the meeting page makes one at most once a second. */
 export const LIVE_ROOM_POLL_MS = 1_000;
-/** With reduced motion, the latest picture is shown every 5 seconds instead (plan 4.4). */
+/** With reduced motion, the latest picture is shown every 5 seconds instead. */
 export const REDUCED_MOTION_POLL_MS = 5_000;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 export const VOICE_UNAVAILABLE = 'Not available for this call';
 export const NOT_AVAILABLE = 'Not available for this kind of call';
 
-/** Seats that can send a meeting picture at all (plan 4.5); others say it is not available. */
+/** Seats that can send a meeting picture at all; others say it is not available. */
 const ROOM_SEATS: readonly string[] = ['channel.meet-browser'];
 
 /**

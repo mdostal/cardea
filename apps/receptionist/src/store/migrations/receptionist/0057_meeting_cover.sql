@@ -1,4 +1,4 @@
--- Cover for me (s19). A meeting the operator gave its own cover setting has a row in `meeting_cover`: the
+-- Cover for me. A meeting the operator gave its own cover setting has a row in `meeting_cover`: the
 -- mode (notes or cover) and N, the whole minutes it waits for the operator, each null to follow the role.
 -- Any other meeting follows its role's `meetings.cover` settings. It holds no word of the meeting.
 -- Deleting the meeting deletes the row. (0054 to 0056 are taken by other open pull requests.)

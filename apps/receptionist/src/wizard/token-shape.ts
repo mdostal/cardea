@@ -1,4 +1,4 @@
-// Whether a value looks like a key or token. A leaf module, so a conversation can use it too (S16-09).
+// Whether a value looks like a key or token. A leaf module, so a conversation can use it too.
 
 /** Shapes of well-known provider keys and tokens. A match anywhere in a value refuses it. */
 const TOKEN_PREFIXES = [

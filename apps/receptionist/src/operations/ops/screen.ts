@@ -1,29 +1,29 @@
-// The operator's call screen (s24-screen-shell): one read of what the screen's overview and Cardea panel show
+// The operator's call screen: one read of what the screen's overview and Cardea panel show
 // for a meeting, for a script or an AI client that has no browser.
 //
 // - `screen.show` returns the meeting's state and times, its purpose, who is on (the latest roster the running
 //   service saw: names, recorders as a count, whether every name could be read) and the inside step's private
 //   notes. Names, the purpose and the notes are outside text: they come back only under `untrusted`.
 // - The purpose is the meeting title from the operator's own calendar, else none. A meeting record does not name
-//   its booking yet, so the booking brief's private part is not read here (s24-research brings the brief).
+//   its booking yet, so the booking brief's private part is not read here.
 // - Who is on and the notes live in the memory of the process that runs the meetings. A process that runs none
 //   (the CLI, stdio MCP) answers with the record only and `live: false`.
-// - `listening` says whether the screen's steps may run (s24-listening-gate): only while Cardea is announced and
+// - `listening` says whether the screen's steps may run: only while Cardea is announced and
 //   listening there; else why not, and who stopped it. Null in a process that runs no meetings.
-// - The points step's output (s24-points): quick points (with whether the operator hid or pinned each), the agreed
+// - The points step's output: quick points (with whether the operator hid or pinned each), the agreed
 //   and open list, the names and hosts heard, and the screen's spend in the call. Their text is outside text.
 // - `screen.point.hide` and `screen.point.pin` hide or pin one of Cardea's points, or undo either; never its text.
-// - `own_notes` are the operator's own notes on the meeting (s24-own-notes), read from the receptionist's file in
+// - `own_notes` are the operator's own notes on the meeting, read from the receptionist's file in
 //   any process. `screen.note.add`, `.edit`, `.delete` and `.pin` change them on the CLI and the API; none is an
 //   MCP tool (src/control/exclusions.ts): an own note is the operator's own word, never an AI client's.
 // - Every note is registered with the wall the meeting's outside step checks against (`screen/notes-wall.ts`), so
-//   that step can never carry its words into the room (S24.21). A note works whatever the listening gate says. From
+//   that step can never carry its words into the room. A note works whatever the listening gate says. From
 //   a process that runs no meetings (the CLI) the note is kept and open screens show it on their next read, not
 //   within the second.
-// - `screen.ask` hands the operator's question to Cardea in a meeting the running service holds (s24-ask-cardea):
+// - `screen.ask` hands the operator's question to Cardea in a meeting the running service holds:
 //   one question at a time per call, one short answer that names the call lines and entries it came from, for the
 //   operator only. It is on the CLI and the API, never an MCP tool (src/control/exclusions.ts): an AI client
-//   driving the inside step would be the boundary of s22 (D114) crossed. `screen.show` returns the questions and
+//   driving the inside step would be the boundary of s22 crossed. `screen.show` returns the questions and
 //   answers so far under `asks`; an answer is outside text.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
@@ -130,7 +130,7 @@ const showOutput = z.strictObject({
       at: z.string(),
     })
     .nullable(),
-  /** Whether the screen's steps may run in this meeting, and why not (s24-listening-gate). */
+  /** Whether the screen's steps may run in this meeting, and why not. */
   listening: z
     .strictObject({
       state: z.enum(['listening', 'stopped']),
@@ -179,10 +179,10 @@ const showOutput = z.strictObject({
       at: z.string(),
     }),
   ),
-  /** The lookups of the call (s24-research), the oldest first: the host and, when found, the page's description. */
+  /** The lookups of the call, the oldest first: the host and, when found, the page's description. */
   lookups: z.array(lookupOutput),
   /**
-   * The public part of the brief of the booking this meeting came from (D109), each claim with the page it came from;
+   * The public part of the brief of the booking this meeting came from, each claim with the page it came from;
    * null when there is none ("No brief for this meeting"). Never the operator's private notes.
    */
   brief: z

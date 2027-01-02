@@ -1,4 +1,4 @@
--- PANT-3654: a phone caller who got nobody and left no word is a missed call (`src/calls/missed.ts`).
+-- A phone caller who got nobody and left no word is a missed call (`src/calls/missed.ts`).
 -- `missed` is its kind: `forward_failed` (put through, nobody took it, no message), `silent` (hung up before a
 -- word), `busy` (the line answered busy, no conversation ran) or `unseen` (the phone company lists a call Cardea
 -- never saw). Null for every other call. `carrier_call_id` is the phone company's id of an unseen call, so a

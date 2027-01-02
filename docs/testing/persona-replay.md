@@ -1,4 +1,4 @@
-# Wizard replay (PANT-2808)
+# Wizard replay
 
 Run `npm run build` then `npm run acceptance:personas`. The same check runs in
 `scripts/verify`. It needs no model account. Each line of success means one fresh marked

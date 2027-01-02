@@ -1,4 +1,4 @@
-// Filesystem safety for the instance home (B2.8, B2.14). Every file and directory Cardea creates under
+// Filesystem safety for the instance home. Every file and directory Cardea creates under
 // the home goes through these helpers, so the private mode is given when the entry is created and is
 // never fixed afterwards with a chmod.
 import { existsSync, mkdirSync, openSync, realpathSync } from 'node:fs';
@@ -42,7 +42,7 @@ export function setPrivateUmask(): void {
  * Creates `path` (and any missing parents) with mode 0700. An existing directory is left as it is. On
  * Windows, where a mode means nothing, the first directory it creates gets an access list that lets in
  * only the current user, SYSTEM and Administrators (inheritance off), so everything Cardea later creates
- * inside inherits it; it throws when Windows refuses (PANT-3727).
+ * inside inherits it; it throws when Windows refuses.
  */
 export function mkdirPrivate(path: string, access: AccessHost = defaultAccessHost()): void {
   const first = mkdirSync(path, { recursive: true, mode: PRIVATE_DIR_MODE });

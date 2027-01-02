@@ -1,4 +1,4 @@
-// What a setup interview reads back (S16-09): everything the draft holds, line by line, so that a yes covers
+// What a setup interview reads back: everything the draft holds, line by line, so that a yes covers
 // only what was heard. Lines are packed into short spoken pieces with a question after each; a long answer is
 // split over pieces and never cut. After a correction only the changed lines are read, then the rest is asked
 // about in one go. Built from the checklist by code: the model words none of it.

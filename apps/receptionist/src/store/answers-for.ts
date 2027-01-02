@@ -1,4 +1,4 @@
-// Whom a receptionist answers for (PANT-4260): a company, or a person. The brand of a receptionist holds it, in one
+// Whom a receptionist answers for: a company, or a person. The brand of a receptionist holds it, in one
 // written form that every list, menu, backup and move already carries: "Example Studio" is a company, "Personal" is a
 // person who gave no name, and "Personal: Ann Example" is one who did. Callers never hear the word Personal: they hear
 // the name, or, without one, sentences that leave it out.

@@ -1,7 +1,7 @@
-// How callers are told that a call is recorded (PANT-4294): short, as part of the greeting, in a full sentence, or in
+// How callers are told that a call is recorded: short, as part of the greeting, in a full sentence, or in
 // the operator's own words. Under each choice stands exactly what a caller hears: `settings.recording` puts the stored
-// greeting through the code that answers a call, so nothing here words it again. `recording.wording` is protected
-// (D41), like whether calls are recorded at all.
+// greeting through the code that answers a call, so nothing here words it again. `recording.wording` is protected,
+// like whether calls are recorded at all.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { Operations } from '../api/operations';

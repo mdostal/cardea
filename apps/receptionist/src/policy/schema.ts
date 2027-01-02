@@ -1,4 +1,4 @@
-// The calendar policy (S13.5, PANT-2938, D6, D7, D10): one receptionist's scheduling rules, imported
+// The calendar policy: one receptionist's scheduling rules, imported
 // from the operator's own file with `cardea policy import` and kept in the receptionist's directory.
 //
 // What it holds: the operator's time zone, hard blocks per weekday (never offered), approval-only
@@ -84,7 +84,7 @@ const tier = z.strictObject({
     .max(64)
     .default([])
     .refine((ids) => new Set(ids).size === ids.length, 'a tier names each level once'),
-  /** The static booking page this tier may be given (D7). Absent: the next lower tier's page. */
+  /** The static booking page this tier may be given. Absent: the next lower tier's page. */
   link: httpsLink.optional(),
   /** Other addresses of the same page (the provider's own address of it): guarded like `link`, never offered. */
   other_links: z.array(httpsLink).max(POLICY_OTHER_LINKS_MAX).default([]),
@@ -129,7 +129,7 @@ export const CalendarPolicySchema = z
       .min(1)
       .max(80)
       .refine(validTimeZone, 'time_zone must be an IANA time zone, for example America/Chicago'),
-    /** Discrete segments are offered in this size (S13.6); never wide ranges. */
+    /** Discrete segments are offered in this size; never wide ranges. */
     segment_minutes: z
       .number()
       .int()
@@ -146,7 +146,7 @@ export const CalendarPolicySchema = z
       clients: tier.optional(),
       insiders: tier.optional(),
     }),
-    /** When ordinary times are offered (S13.6); blocks still apply inside. Default Monday to Friday 09:00-17:00. */
+    /** When ordinary times are offered; blocks still apply inside. Default Monday to Friday 09:00-17:00. */
     working_hours: z
       .strictObject({
         days: z
@@ -160,7 +160,7 @@ export const CalendarPolicySchema = z
       .refine((w) => minutesOf(w.start) < minutesOf(w.end), { message: 'working_hours ends after it starts' })
       .default({ days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' }),
     /**
-     * Further calendars of the same account whose busy times count (S13.6, read-only half of D57): ids the
+     * Further calendars of the same account whose busy times count (read-only half): ids the
      * calendar adapter knows (Google calendar ids). Never written to; only start and end are read.
      */
     busy_calendars: z.array(z.string().min(1).max(254).regex(SINGLE_LINE)).max(20).default([]),

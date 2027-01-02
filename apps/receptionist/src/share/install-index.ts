@@ -1,4 +1,4 @@
-// The install's private index (s23-private-index, docs/plan.md section 3.3 of cardea-s23-improve-for-others): at share
+// The install's private index: at share
 // time, everything the install keeps, read into memory for layer 3 of the lesson checker (private-index.ts). It reads
 // every table of every database the install keeps (`instance.db`, `install/memory.db`, each registered receptionist's
 // `cardea.db`) and the text files of every character folder, so a table added later is indexed without a change here.
@@ -61,7 +61,7 @@ function eachLeaf(text: string, visit: (leaf: string, path: string) => void): vo
 /**
  * Adds every text value of every regular table of `store`. Virtual tables are read through their shadow tables. The
  * share tables are left out: they hold only checked lesson text, and a share's own text must not refuse it when it is
- * checked again after an edit (s23-setting-and-approval).
+ * checked again after an edit.
  */
 async function addDatabase(store: Store, builder: PrivateIndexBuilder): Promise<void> {
   const tables = await store.all<{ name: string; sql: string | null }>(
@@ -73,7 +73,7 @@ async function addDatabase(store: Store, builder: PrivateIndexBuilder): Promise<
     for (const row of rows) {
       for (const [column, value] of Object.entries(row)) {
         if (typeof value !== 'string' || value === '') continue;
-        // A role template's id (PANT-3519): one of Cardea's own four words, nobody's text.
+        // A role template's id: one of Cardea's own four words, nobody's text.
         if (column === 'job' && 'operator_name' in row) continue;
         eachLeaf(value, (leaf, path) => {
           if (isOwnText(name, column, row, path)) builder.addOwnText(leaf);

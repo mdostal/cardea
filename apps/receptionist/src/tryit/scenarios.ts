@@ -1,4 +1,4 @@
-// Try a rule on the spot (PANT-3530, "Your rules"): the operator picks a kind of caller and reads what the
+// Try a rule on the spot ("Your rules"): the operator picks a kind of caller and reads what the
 // receptionist does with it under the rules as stored. Each scenario is a fixed script in code, played as the caller
 // of a try-it conversation (core/stored-try.ts), so no memory is read or written and nothing is stored. The lines
 // are invented and carry no real name, number or company.

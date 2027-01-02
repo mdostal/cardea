@@ -1,4 +1,4 @@
-// What the Gmail and IMAP searches of PANT-5010 share: how a header reads in one row, and the days of a query as times.
+// What the Gmail and IMAP searches share: how a header reads in one row, and the days of a query as times.
 
 const LINE_MAX = 300;
 /** A header as one short line: no control characters, at most 300 characters. */

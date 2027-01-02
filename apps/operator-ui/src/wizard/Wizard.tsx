@@ -1,5 +1,5 @@
 // The browser front end of the setup wizard: the third, after the interactive terminal and the
-// answers file, over the same plan (D16 to D19). Every step comes from `wizard.next`, which builds
+// answers file, over the same plan. Every step comes from `wizard.next`, which builds
 // the foundation plan from the answers so far; this screen draws the step it names, sends the
 // answers back on Next and shows what the plan's own rules said. It has no plan, no rule and no
 // adapter of its own.
@@ -29,7 +29,7 @@ function missingKeys(values: WizardNext['protected_values'], slug: string, made:
     .filter((v) => !v.present && !v.held_for_approval && !v.optional)
     .filter((v) => !v.at_approval)
     .map((v) => ({ adapter: v.field.replace(/\.[^.]+$/, ''), command: v.command, slug }));
-  // The other roles name the same keys, each with its own short name in the command (PANT-3395).
+  // The other roles name the same keys, each with its own short name in the command.
   const adapterOf = (command: string, other: string) =>
     own.find((key) => key.command.replace(` ${slug} `, ` ${other} `) === command)?.adapter ?? '';
   const others = made
@@ -49,7 +49,7 @@ export interface WizardProps {
   start?: WizardAnswers;
   /** True inside another page, which has the title already. */
   inside?: boolean;
-  /** The business a new receptionist answers for, already known: it is not asked again (PANT-3519). */
+  /** The business a new receptionist answers for, already known: it is not asked again. */
   company?: string;
 }
 
@@ -116,7 +116,7 @@ const text = (value: string | boolean | undefined) => (typeof value === 'string'
 
 /**
  * What a change under Settings ends with. A run that kept everything as it was says so: it used to read "Applied",
- * and the page before it offered the same step again (PANT-3608).
+ * and the page before it offered the same step again.
  */
 function SettingApplied({ changed, notes }: { changed: boolean; notes: readonly string[] }) {
   return (
@@ -143,9 +143,9 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
   const [answers, setAnswers] = useState<WizardAnswers>(begin);
   /** Calendar links typed for a new receptionist, by field: in memory only, never in `answers`. */
   const [heldValues, setHeldValues] = useState<Record<string, string>>({});
-  /** What `receptionist.add` said about the calendar, for the finished page (PANT-3321). */
+  /** What `receptionist.add` said about the calendar, for the finished page. */
   const [calendarNotes, setCalendarNotes] = useState<readonly string[]>([]);
-  /** Every role `receptionist.add` made and who does it, for the finished page (PANT-3395). */
+  /** Every role `receptionist.add` made and who does it, for the finished page. */
   const [made, setMade] = useState<readonly MadeRole[]>([]);
   /** The label each held value was typed under, so the review names it in words. */
   const [heldLabels, setHeldLabels] = useState<Record<string, string>>({});
@@ -212,8 +212,8 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
   useEffect(() => () => clearTimeout(suggestTimer.current), []);
 
   /**
-   * A field whose suggestion is made from another (the short name from the name callers hear,
-   * PANT-2741) follows that one as the person types, until they change it themselves. The plan makes
+   * A field whose suggestion is made from another (the short name from the name callers hear)
+   * follows that one as the person types, until they change it themselves. The plan makes
    * the suggestion: the step is asked for again without the following field, after typing rests.
    */
   const follow = (step: WizardStepView, name: string, given: WizardAnswers) => {
@@ -287,7 +287,7 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
     setFailed(null);
     try {
       let data = await ask(given);
-      // Next pressed before a suggestion arrived (PANT-3163): the refusal carries it; fill and ask once more.
+      // Next pressed before a suggestion arrived: the refusal carries it; fill and ask once more.
       const fill = data.next?.id === shown.id ? suggestedFill(data.next, given) : undefined;
       if (fill !== undefined) {
         given = fill;
@@ -312,7 +312,7 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
 
   /**
    * "Skip to review": this step and every one after it answered as pressing Next through them would, with each
-   * step's starting answers and the optional parts skipped for now (PANT-2703; the help says "press Enter through
+   * step's starting answers and the optional parts skipped for now (the help says "press Enter through
    * the rest"). It stops at the first step that needs the operator: a decision without a default,
    * a refusal or a missing protected value. Back still goes one step at a time.
    */
@@ -522,7 +522,7 @@ export function Wizard({ slug, capability, company, start, inside = false }: Wiz
           apply={apply}
           taken={(data) => taken(data) || null}
           onBack={history.length > 0 ? back : undefined}
-          // A new receptionist gets a finished page with its commands and a way to talk to it (PANT-3007, PANT-3321).
+          // A new receptionist gets a finished page with its commands and a way to talk to it.
           {...(slug
             ? { after: (changed: boolean) => <SettingApplied changed={changed} notes={calendarNotes} /> }
             : {

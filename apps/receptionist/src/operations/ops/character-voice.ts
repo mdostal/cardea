@@ -1,9 +1,9 @@
-// Hearing a voice before choosing it (PANT-2918, D27, D41): `character.voices` lists the voices a
+// Hearing a voice before choosing it: `character.voices` lists the voices a
 // speech adapter documents, and `character.sample` has one of them say a short line, by default the
 // receptionist's opening line in its character's name. Neither changes a setting; choosing a voice stays
 // the character's `voice` (cardea character import) or the tts settings (cardea settings wizard).
 //
-// D41: `character.sample` is not in the approval_required class. It changes no setting, no rule and no
+// `character.sample` is not in the approval_required class. It changes no setting, no rule and no
 // adapter, and enters no secret; it only spends the operator's own provider credits on one capped line
 // and writes a cache file in the receptionist's directory. It therefore needs the `write` scope, so a
 // read-only token, the default read-only MCP server and `read` API tokens cannot spend credits, and each
@@ -277,7 +277,7 @@ export async function speakSample(
   const own = (ttsAdapterIdForProvider(character?.provider) ?? TTS_GOOGLE_ID) === adapterId;
   const instructions = formatVoiceInstructions(style ?? (own ? character?.instructions : undefined));
   const wanted = model ?? (own ? character?.model : undefined);
-  // A speech server's address is the receptionist's stored one; the speaker adds it (PANT-3533).
+  // A speech server's address is the receptionist's stored one; the speaker adds it.
   const schema =
     adapterId === TTS_OPENAI_COMPATIBLE_ID
       ? SpeechServerSettingsSchema.omit({ baseUrl: true })
@@ -331,7 +331,7 @@ export async function speakSample(
   return { adapterId, resolvedModel, line, sample, own: own && character !== undefined };
 }
 
-/** Has one voice say a short line, cached in the receptionist's directory (D41: see the file header). */
+/** Has one voice say a short line, cached in the receptionist's directory (see the file header). */
 export const characterSampleOperation: Operation<typeof sampleInput, typeof sampleOutput> = {
   name: 'character.sample',
   description:

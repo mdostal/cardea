@@ -1,4 +1,4 @@
-// First words (PANT-3609, D136): what the assistant says first on a call and in a meeting, chosen here, heard before
+// First words: what the assistant says first on a call and in a meeting, chosen here, heard before
 // it is saved. Saying at once that it is automated is a switch, off unless somebody turns it on; asked, it always says
 // so, and a recording is always announced, whatever the line. Each line is a setting of the receptionist, so it holds
 // for whoever answers: {name} and {answers_for} are filled in by the server.

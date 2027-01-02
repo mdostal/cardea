@@ -1,4 +1,4 @@
-// "Your receptionist" (PANT-3527): one receptionist to begin with, already drafted from the company, how it would
+// "Your receptionist": one receptionist to begin with, already drafted from the company, how it would
 // answer the likeliest caller (heard only on a press), and three direct questions: emergencies, private matters and
 // what it must never say. The answers go into its playbook once it is made, as an approval. Characters come later.
 import { useEffect, useState } from 'react';

@@ -1,4 +1,4 @@
-// A microphone button for any text box (PANT-3517): Speak starts listening, Stop stops it, and the
+// A microphone button for any text box: Speak starts listening, Stop stops it, and the
 // words are handed to the box to be changed before it is sent. Nothing is sent by itself.
 //
 // It uses the speech-to-text the install already has for this receptionist, the same as Talk by voice,

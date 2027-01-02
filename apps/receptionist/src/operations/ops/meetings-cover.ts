@@ -1,16 +1,16 @@
-// Cover for me (s19): what one meeting does when the operator is late to it.
+// Cover for me: what one meeting does when the operator is late to it.
 //
 // - `meetings.cover` gives one coming or running meeting its own mode (notes or cover) or N, the whole
 //   minutes it waits for the operator, or puts either back on the role's (`unset`). Cover is refused for a
 //   meeting whose role only takes notes (decision 1(a)): turning cover on for a role is the protected
-//   setting `meetings.cover.mode` (D41), approved in the terminal. Notes is always allowed.
+//   setting `meetings.cover.mode`, approved in the terminal. Notes is always allowed.
 // - `meetings.cover.status` reads the mode and N of a role, or of one of its meetings, and where each
 //   comes from. It holds no word of any meeting.
-// - `meetings.cover.reply` answers the ask a covering meeting sends 2 minutes before it stands in
-//   (s19-ask-first): start_now, wait_5 (5 more minutes, at most 3 times), notes_only or cancel. It is
-//   the only way an answer comes in (G2): the CLI, API, MCP, the live view and a push all call it; text
+// - `meetings.cover.reply` answers the ask a covering meeting sends 2 minutes before it stands in:
+// start_now, wait_5 (5 more minutes, at most 3 times), notes_only or cancel. It is
+//   the only way an answer comes in: the CLI, API, MCP, the live view and a push all call it; text
 //   written back to a notice is never read. It needs the running service, which holds the ask.
-//   While it hosts, hand_back gives the meeting back to the operator (s19-hand-back); after that, carry_on
+//   While it hosts, hand_back gives the meeting back to the operator; after that, carry_on
 //   hosts again with no new opening. "Carry on" said in the room does nothing (decision 4 (a)).
 // - `meetings.cover.say` tells a coming or running meeting ahead of time: late (start without asking once
 //   somebody is there) or wait (notes only). A later word replaces an earlier one.

@@ -1,4 +1,4 @@
-// Inbound triage (PANT-2942, S13.7): finds the vetting signals of one message and routes it. Rules run
+// Inbound triage: finds the vetting signals of one message and routes it. Rules run
 // first; the domain age comes from a `DomainLookup` adapter (a failed lookup holds, never quarantines);
 // at most one classification call may add caution signals; `decideRoute` picks the route in code.
 import type { LlmAdapter } from '@cardea/conversation';
@@ -49,7 +49,7 @@ export interface Triage {
 
 export const HELD_LOOKUP_NOTE = 'The sender domain could not be checked; held for the operator, not quarantined.';
 export const RELEASED_NOTE = 'The operator released this thread from quarantine.';
-/** Why a message is held when triage itself could not run (PANT-2985). */
+/** Why a message is held when triage itself could not run. */
 export const TRIAGE_FAILED_NOTE = 'Triage could not check this message; held for the operator, not quarantined.';
 
 /** The id of the note a held decision carries. */
@@ -69,7 +69,7 @@ export function createTriage(deps: TriageDeps): Triage {
       const freeMail = isFreeMail(fromDomain, deps.freeMailDomains);
       let held = false;
 
-      // Scam signals (G28): impersonation, fraud domain, harvesting.
+      // Scam signals: impersonation, fraud domain, harvesting.
       if (!verified && claimsCompanyRole(input)) {
         if (freeMail) add(byRules('impersonation', 'A free-mail sender claims a role at a company.'));
         else if (input.auth?.dmarc === 'fail')
@@ -104,7 +104,7 @@ export function createTriage(deps: TriageDeps): Triage {
       // Context and deflect signals.
       if (soundsLikeSeller(input)) add(byRules('seller', 'Reads like a sales pitch.'));
       if (soundsLikeAgency(input)) add(byRules('agency', 'Recruits for a client.'));
-      // Rules only: the model may add caution, never the softer networking path (PANT-2996).
+      // Rules only: the model may add caution, never the softer networking path.
       if (soundsLikeNetworking(input)) add(byRules('networking', 'Asks to network or swap referrals, not to sell.'));
       const roles = subjectAndBodyRoles(input);
       if (rolesDiffer(roles.subject, roles.body)) {

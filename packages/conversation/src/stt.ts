@@ -1,4 +1,4 @@
-// The `stt` capability port (D16): one stream of a caller's audio in, the caller's phrases out.
+// The `stt` capability port: one stream of a caller's audio in, the caller's phrases out.
 // An adapter turns speech into text, finds where a phrase ends and keeps its own buffer bounded;
 // what is done with the phrases is the channel's business.
 

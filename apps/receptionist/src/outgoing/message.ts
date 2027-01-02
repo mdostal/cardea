@@ -1,4 +1,4 @@
-// What is asked of the check in front of every message to an outside person (s46-gate): the types a channel and its
+// What is asked of the check in front of every message to an outside person: the types a channel and its
 // text runner use. The check itself is in `gate.ts`, which reads the files of the whole install; an adapter must not
 // reach those, so it imports this file only.
 import type { SendPermit } from '../contracts/outgoing.js';

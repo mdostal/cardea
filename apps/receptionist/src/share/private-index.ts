@@ -1,4 +1,4 @@
-// Layer 3 of the lesson checker (s23-private-index, docs/plan.md section 3.3 of cardea-s23-improve-for-others): the
+// Layer 3 of the lesson checker: the
 // install's own private data, compared in code. At share time install-index.ts reads everything the install keeps
 // into a `PrivateIndex`, in memory only; a lesson that holds an indexed word, an indexed run of words or an indexed
 // number is refused. This module is pure and imports no store, so scripts/lesson-check.mjs can load the checker from

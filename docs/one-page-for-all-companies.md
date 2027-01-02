@@ -1,6 +1,6 @@
 # One page for all your companies
 
-Every company has a Cardea of its own: its own service, folder, databases and keys (D58). A small service beside them, called the door in the code and in this document, gives your devices one address and one sign-in for all of them. It passes calls on and holds nothing of a company. A Cardea that never joined it works as before.
+Every company has a Cardea of its own: its own service, folder, databases and keys. A small service beside them, called the door in the code and in this document, gives your devices one address and one sign-in for all of them. It passes calls on and holds nothing of a company. A Cardea that never joined it works as before.
 
 ## Setting it up (six commands for three companies)
 
@@ -40,7 +40,7 @@ This stops and removes the `one-cardea.service` unit, ends every session the sha
 | `cardea door devices` | Lists the devices that are signed in. |
 | `cardea door devices remove <device>` | Signs one device out of every company at once, by its number or name. |
 
-These commands act outside every company, so the operator API and MCP do not have them (D27, D255).
+These commands act outside every company, so the operator API and MCP do not have them.
 
 ## Staying up, updates and doctor
 

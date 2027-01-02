@@ -1,5 +1,5 @@
--- PANT-4339: what is being sent to whom right now, by any receptionist of the install, so that two never write to one
--- person at the same moment, and a send whose end is unknown counts as sent (D180, D181).
+-- What is being sent to whom right now, by any receptionist of the install, so that two never write to one
+-- person at the same moment, and a send whose end is unknown counts as sent.
 -- It holds derived ids, channel, time and state. Never words, a title, a name or an address.
 -- state: claimed (up to `until`, then free), handed (the service was called), sent, unknown.
 -- Forward-only: never edit this file after it ships; add the next number instead.

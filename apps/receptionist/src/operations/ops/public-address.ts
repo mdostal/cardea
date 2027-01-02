@@ -1,8 +1,8 @@
-// The public https address (PANT-2886), on the CLI, the operator API and MCP alike (D27):
+// The public https address, on the CLI, the operator API and MCP alike:
 //
 //   public_address.show   the address calls use, the DNS record to make and whether it answers (read)
-//   public_address.set    names the address (D41: a person approves it; the signed-in browser may ask and approve)
-//   public_address.fixed  a free address that stays the same, through Tailscale (D41, as set)
+//   public_address.set    names the address (a person approves it; the signed-in browser may ask and approve)
+//   public_address.fixed  a free address that stays the same, through Tailscale (as set)
 //   public_address.check  looks again and, once the approved address answers, takes it into use (write)
 import { z } from 'zod';
 import { originOf, PublicAddressError, type PublicAddressService } from '../../public-address/service.js';

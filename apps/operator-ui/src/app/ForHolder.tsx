@@ -1,4 +1,4 @@
-// Opens a record with the receptionist that has it (s34, PANT-3817). A link written now says whose it is (`?of=`). An
+// Opens a record with the receptionist that has it. A link written now says whose it is (`?of=`). An
 // older one does not: the service is asked once which receptionist in reach holds the id, so a call opens whoever is on
 // screen. The page then works with that receptionist, as every page of one record does.
 import { type ReactNode, useEffect, useRef, useState } from 'react';

@@ -1,4 +1,4 @@
--- Control-surface audit columns (F6b, B6b.10, B6b.28): which surface a call came through,
+-- Control-surface audit columns: which surface a call came through,
 -- the MCP client name (capped at 64 chars), the token id, and denied-call audit fields.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 

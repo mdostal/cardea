@@ -1,7 +1,7 @@
-// `approvals.list` (D41): what waits for a person at the terminal. It only reads. Approving is
+// `approvals.list`: what waits for a person at the terminal. It only reads. Approving is
 // `cardea approve <id>` at a terminal and has no API or MCP form (operations/exclusions.ts).
-// `approvals.ran_out` (PANT-3542): what expired in the last 30 days and nobody asked again. Asking again is
-// `cardea ask-again <id>` or a signed-in browser, never the API or MCP (D41).
+// `approvals.ran_out`: what expired in the last 30 days and nobody asked again. Asking again is
+// `cardea ask-again <id>` or a signed-in browser, never the API or MCP.
 import { z } from 'zod';
 import { withApprovalsStore } from '../../control/approvals/store.js';
 import { mayReach, type Operation } from '../types.js';
@@ -19,7 +19,7 @@ const listOutput = z.strictObject({
       /** Who asked (`token:<id>`, `ui`, `mcp:<token or client>`); requests from one may be approved together. */
       asked_by: z.string().nullable(),
       expires_at: z.string(),
-      /** Why it can never apply any more, in fixed words; null while it can be approved (PANT-3520). */
+      /** Why it can never apply any more, in fixed words; null while it can be approved. */
       outdated: z.string().nullable(),
     }),
   ),

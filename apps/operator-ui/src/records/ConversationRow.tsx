@@ -1,4 +1,4 @@
-// One conversation in the list (s34, PANT-3817): who and from which number, what about, who handled it with their
+// One conversation in the list: who and from which number, what about, who handled it with their
 // face, how it ended and when. The whole row is one link, and it says whose the conversation is, so it opens whoever is
 // chosen. Names, numbers and what it was about are outside text.
 import { Link } from 'wouter';

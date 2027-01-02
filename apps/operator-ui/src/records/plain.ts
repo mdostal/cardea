@@ -1,4 +1,4 @@
-// Plain words for where a conversation ran and how it ended (PANT-3419). Ids such as `channel.local`, runtime and
+// Plain words for where a conversation ran and how it ended. Ids such as `channel.local`, runtime and
 // model ids and the rules hash stay out of the headline; screens put them in a closed "Technical details" part.
 // Everything here is built from trusted codes only; caller text never passes through it.
 import type { CallOutcome, CallRecord, CallSummary } from '../api/operations';
@@ -37,7 +37,7 @@ export function outcomeWords(outcome: CallOutcome): string {
   }
 }
 
-/** A missed call's kind in words (PANT-3654); empty for a call that is not missed. */
+/** A missed call's kind in words; empty for a call that is not missed. */
 export function missedWords(missed: CallSummary['missed']): string {
   switch (missed) {
     case 'forward_failed':
@@ -62,12 +62,12 @@ export function recordingWords(state: CallSummary['recording_state']): string {
 
 const minuteOf = (ms: number): number => Math.floor(ms / 60_000) + 1;
 
-/** Lines of the meeting service's own transcript stand in the gap (PANT-4312); each of them says so. */
+/** Lines of the meeting service's own transcript stand in the gap; each of them says so. */
 const FILLED = "What was said then is from the meeting service's own transcript.";
 
 /**
- * What is missing from a meeting's transcript, one line for each time: Cardea was out of it (PANT-4247), or was there
- * and heard nobody (PANT-4301), then as times on the clock like the notes say it.
+ * What is missing from a meeting's transcript, one line for each time: Cardea was out of it, or was there
+ * and heard nobody, then as times on the clock like the notes say it.
  */
 export function gapWords(
   { from_ms, to_ms, why }: CallRecord['gaps'][number],

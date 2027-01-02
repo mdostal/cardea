@@ -1,4 +1,4 @@
-// Pure JSON -> CalendarEvent mapping for `calendar.calendly` (d4-calendar-calendly, D4.9).
+// Pure JSON -> CalendarEvent mapping for `calendar.calendly`.
 import { z } from 'zod';
 import type { CalendarAddress, CalendarConferenceEntry, CalendarEvent } from '../../../contracts/calendar.js';
 
@@ -112,7 +112,7 @@ function deduplicateAddresses(emails: readonly string[]): CalendarAddress[] {
 
 /**
  * Calendly says neither whether the host agreed to a booking nor whether it is private, so `answer` and `private`
- * stay unset (PANT-4248).
+ * stay unset.
  *
  * Maps a parsed Calendly scheduled event + its invitee emails to the read-only `CalendarEvent` contract.
  */

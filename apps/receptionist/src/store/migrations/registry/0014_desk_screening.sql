@@ -1,4 +1,4 @@
--- The desk's cautious screener and its one safe hand-off (S13.18, PANT-3241, D103).
+-- The desk's cautious screener and its one safe hand-off.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 -- desk_item_events references desk_items(id), so it is copied aside and rebuilt after desk_items.
 

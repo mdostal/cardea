@@ -33,7 +33,7 @@ CARDEA_HOME="$HOME/cardea-annex" cardea where service remove    # removes that h
 
 Cardea finds a home's service by the home its file names (`Environment=CARDEA_HOME=` or the Podman `Volume=`), so installing a service again, an update, `cardea where answer` and a restart from the operator page each stop and start that home's service only. Removing a home's service, and `cardea update mode off` for it, remove only that home's files. A `cardea.service` that names no home (one written by hand) is taken as the home's own, as before. Ports you set yourself in the environment win over the ones Cardea picks. Two homes installed with the installer into the same install folder share its program, so an update takes both along: it waits until neither has a call or a meeting, stops both, copies the databases of each aside, migrates them, and starts and checks both; if one does not answer, both go back to the old version with the databases they had. A home that was switched off is copied and migrated too, and stays off.
 
-On the computer Cardea runs on, **Add a company, or Personal**, where you choose a company, makes such a second home with its service in one step, and the list of companies links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer-pant-3663-d140).
+On the computer Cardea runs on, **Add a company, or Personal**, where you choose a company, makes such a second home with its service in one step, and the list of companies links the homes of this computer to each other; see [Separate Cardeas on this computer](receptionist-names.md#separate-cardeas-on-this-computer).
 
 ### macOS: keeps running after the window closes
 
@@ -48,7 +48,7 @@ To remove it for good, stop it as above and delete the entry's file, the one `ca
 
 On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
 
-### Windows: stopping Cardea (PANT-3724)
+### Windows: stopping Cardea
 
 Windows has no `SIGTERM`: ending Cardea from outside would stop it at once, before it closes its calls and the programs it started. So on Windows, from another window:
 
@@ -102,7 +102,7 @@ ssh -t <host> .local/share/cardea/bin/cardea settings wizard <slug> <capability>
 ssh -t <host> .local/share/cardea/bin/cardea doctor
 ```
 
-The copy on this machine is not changed or removed, and only one copy answers a number: the server holds the numbers it was given until `cardea where answer` is run there. Once the server copy is ready, remove the one here with `cardea receptionist remove <slug>`, then run `cardea where answer` on the server. A request to move over the API or MCP only creates the pending approval (D41).
+The copy on this machine is not changed or removed, and only one copy answers a number: the server holds the numbers it was given until `cardea where answer` is run there. Once the server copy is ready, remove the one here with `cardea receptionist remove <slug>`, then run `cardea where answer` on the server. A request to move over the API or MCP only creates the pending approval.
 
 To set up an empty Debian server with its web server, certificate and firewall in one command, use [install-server.md](install-server.md).
 
@@ -120,7 +120,7 @@ How much memory a server needs for the meetings it joins, and what happens when 
 
 ## What runs the model
 
-There is one question for it, the AI model (PANT-3459). It opens with "Cardea itself runs on this computer either way; this is only about which AI it uses to think." and lists the recommended model online first, then the other models online, each with what it typically costs for 100 conversations, then "A model on your own computer" for people who already run one (Ollama, for example). A model online uses the provider's API with your key. A model on your own computer points at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. An answers file or script that still gives `where.models` (`hosted` or `local`) works as before and is asked nothing more. Setup then makes one short check call and times it:
+There is one question for it, the AI model. It opens with "Cardea itself runs on this computer either way; this is only about which AI it uses to think." and lists the recommended model online first, then the other models online, each with what it typically costs for 100 conversations, then "A model on your own computer" for people who already run one (Ollama, for example). A model online uses the provider's API with your key. A model on your own computer points at an OpenAI-compatible endpoint, by default `http://localhost:11434/v1`, and needs no key. An answers file or script that still gives `where.models` (`hosted` or `local`) works as before and is asked nothing more. Setup then makes one short check call and times it:
 
 ```sh
 cardea where model check <slug>                 # ok, slow, failed, or hosted (not timed)
@@ -128,7 +128,7 @@ cardea where model check <slug>                 # ok, slow, failed, or hosted (n
 
 A live call needs the model's first words quickly. When the timed call takes longer than 1500 ms, setup, this check and `cardea start` (for each receptionist that answers calls) warn that callers would hear long pauses, and suggest a smaller model, a faster machine or a hosted model for calls. A local model runs on this machine; Cardea never signs you up for a hosted one.
 
-## Rent a server for me (PANT-3022)
+## Rent a server for me
 
 Choose **Rent a server for me**, then OVH US and a US region, and give the web name callers' phone company will use (like `calls.example.org`). Setup shows the VPS-2 quote read from OVH's catalog at that moment, for the month-to-month term with no commitment (a price that needs a year paid in advance is never shown), and leaves a pending request. Run `cardea approve <id>` at the terminal. The approval names the price before tax, the tax when OVH tells it, and the total; check those, the region and the destination receptionist before approving. Setup shows these steps with links, and the terminal shows them again when it asks for the keys:
 
@@ -137,23 +137,23 @@ Choose **Rent a server for me**, then OVH US and a US region, and give the web n
 3. Open OVH's key page from the link in setup. The rights are filled in; leave the validity at one day.
 4. Type the application key, application secret and consumer key at the hidden prompts. They are used for that step only and are not saved.
 
-Cardea first asks OVH what the keys may do (`GET /auth/currentCredential`) and checks that the account has a payment method. A wrong key, an expired or unconfirmed key, a key missing rights (each missing right is named) or an account with no payment method says which step to redo, and nothing is ordered. These checks run before the approval is used up, so after fixing the keys or the payment method run the same `cardea approve <id>` again. Inspecting and releasing check the keys the same way before changing anything (PANT-3392).
+Cardea first asks OVH what the keys may do (`GET /auth/currentCredential`) and checks that the account has a payment method. A wrong key, an expired or unconfirmed key, a key missing rights (each missing right is named) or an account with no payment method says which step to redo, and nothing is ordered. These checks run before the approval is used up, so after fixing the keys or the payment method run the same `cardea approve <id>` again. Inspecting and releasing check the keys the same way before changing anything.
 
-The order uses the preferred payment method. A changed monthly rate stops the purchase. OVH US adds sales tax at checkout (PANT-3688): the order goes through when the checkout total is at most the total you approved, and stops with nothing bought when it is higher. That message names OVH's price, tax and total, and gives the `cardea host rent <slug> ... --tax-usd <tax> --total-usd <total>` that asks again at that total. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. When a step after the order stops, the message says how to finish by hand (fetch the release's `install-server` there as [Install on a server](install-server.md) shows and run it, then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there).
+The order uses the preferred payment method. A changed monthly rate stops the purchase. OVH US adds sales tax at checkout: the order goes through when the checkout total is at most the total you approved, and stops with nothing bought when it is higher. That message names OVH's price, tax and total, and gives the `cardea host rent <slug> ... --tax-usd <tax> --total-usd <total>` that asks again at that total. If checkout is interrupted, check orders at OVH before trying again. Keep the order number. A delayed deployment or failed SSH connection does not cancel a paid server. Inspect it with `cardea host inspect <service>`. When a step after the order stops, the message says how to finish by hand (fetch the release's `install-server` there as [Install on a server](install-server.md) shows and run it, then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there).
 
 Run `cardea host release <service>` and approve at the terminal to request termination. Leave the email token blank on the first request. Repeat with the confirmation token OVH emails the administrator to confirm termination. Check the effective date with OVH.
 
 Acceptance uses a fake catalog, checkout, order details and termination API with the own-server SSH test host. Check refusal, price drift, the tax and total, a yearly-only price, the install steps and the first check, terminal approval, and pending-only API and MCP requests. Live ordering waits for home call and meeting checks. The operator listener stays on loopback; [install-server.md](install-server.md) sets up the public address and WireGuard.
 
-After the server exists, Cardea does what [install-server.md](install-server.md) does and shows each step (PANT-3688). For the first login it runs `ssh-copy-id`, which installs your SSH key and chooses it as OpenSSH does (the keys your agent holds, else your newest public key): compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. Every later SSH session requires that known host key. It copies the server installer there (the `install-server` file of its own release, used only when its SHA-256 is the one `release-files.sha256` names, and fetched before the order) and runs it with sudo (Cardea as its own user started at boot, Caddy with a certificate, a firewall, signed updates), copies the receptionist without secrets into `/var/lib/cardea/moves` and takes it in with `cardea where receive`, then runs `cardea public-address set <web name>` there for you to approve. Last it runs `cardea public-address check` once and says plainly whether `https://<web name>` answers; when it does not, it names the DNS record to make and how to check again, because no call can arrive until it does. No provider token goes to the VPS.
+After the server exists, Cardea does what [install-server.md](install-server.md) does and shows each step. For the first login it runs `ssh-copy-id`, which installs your SSH key and chooses it as OpenSSH does (the keys your agent holds, else your newest public key): compare the SSH fingerprint against the server console before accepting it, then enter the initial Debian password at the SSH prompt. Every later SSH session requires that known host key. It copies the server installer there (the `install-server` file of its own release, used only when its SHA-256 is the one `release-files.sha256` names, and fetched before the order) and runs it with sudo (Cardea as its own user started at boot, Caddy with a certificate, a firewall, signed updates), copies the receptionist without secrets into `/var/lib/cardea/moves` and takes it in with `cardea where receive`, then runs `cardea public-address set <web name>` there for you to approve. Last it runs `cardea public-address check` once and says plainly whether `https://<web name>` answers; when it does not, it names the DNS record to make and how to check again, because no call can arrive until it does. No provider token goes to the VPS.
 
 install-server installs the release that the releases page marks as the newest. To install another signed release, set `CARDEA_SERVER_RELEASE` to its archive on this machine (`cardea-x.y.z.tar.gz`, its `.sig` beside it, and for 0.1.3 or newer its `install` file too) and Cardea copies them and installs with `--from`. The server installer takes only an archive signed with a Cardea release key, so a build signed with a key of your own is refused; Cardea checks the signature, and that the archive is not older than the Cardea you run, before anything is ordered. install-server sets up no backups; connect them on the server ([deploy.md](deploy.md#7-backup-and-restore)).
 
 To request a new quote outside setup run `cardea host quote --region US-EAST-VA` (or `US-WEST-OR`). Use its exact price in `cardea host rent <slug> --region US-EAST-VA --monthly-usd <amount> --address <web name>`. Each pending rental approval can attempt checkout once; a key or payment problem found before the order does not use it up. If checkout fails, check the OVH order list before creating a fresh request.
 
-Each rental gets its own order name, `cardea-<slug>-<id>`. Hetzner, IONOS and Vultr give it to the server, data center or instance; an OVH cart takes no name. When a rental fails after the order was sent, or the answer never comes, the error names the order and says where to look for it, and Cardea keeps `host-pending-<order>.json` in the Cardea home. While such a file exists, the next `cardea host rent` shows a warning with the order before you approve. Check the provider for that order, then delete the file. A rental that stops before anything was ordered (a changed price, a missing key or image) says that nothing was bought and keeps no file (PANT-3323).
+Each rental gets its own order name, `cardea-<slug>-<id>`. Hetzner, IONOS and Vultr give it to the server, data center or instance; an OVH cart takes no name. When a rental fails after the order was sent, or the answer never comes, the error names the order and says where to look for it, and Cardea keeps `host-pending-<order>.json` in the Cardea home. While such a file exists, the next `cardea host rent` shows a warning with the order before you approve. Check the provider for that order, then delete the file. A rental that stops before anything was ordered (a changed price, a missing key or image) says that nothing was bought and keeps no file.
 
-### Hetzner Cloud (PANT-3031)
+### Hetzner Cloud
 
 Choose Hetzner during setup and continue at the terminal. Run `cardea host quote --provider host.hetzner --json` with a project token at the hidden prompt. The [pricing API](https://docs.hetzner.cloud/reference/cloud) supplies plans and locations. The USD host contract accepts only USD projects. Quotes include the gross monthly server and primary IPv4 charges. Usage charges such as extra traffic can add to the bill.
 
@@ -162,7 +162,7 @@ Register your SSH public key in the project. Run `cardea host rent <slug> --prov
 Keep the numeric server ID. Run `cardea host inspect <id> --provider host.hetzner`. After verifying the fingerprint in the console and preparing a non-root account with Podman, use the own-server move above. Run `cardea host release <id> --provider host.hetzner` to approve permanent deletion. Check completion in the console.
 
 Fake API acceptance covers quote, approval, price changes, inspection and deletion. Live rental remains unverified.
-### IONOS (PANT-3029)
+### IONOS
 
 IONOS sells its monthly VPS without an ordering API, so `host.ionos` rents an IONOS Cloud Cube instead, billed by the hour. Choose IONOS under **Rent a server for me**: setup rents nothing and points you to the terminal, because IONOS prices are only shown to an account and the token is entered there only.
 
@@ -174,7 +174,7 @@ Request the rental with `cardea host rent <slug> --provider host.ionos --region 
 
 Not proven live yet (live check `host-rent-ionos`): that the Billing API meter for a Cube names its template and is priced per hour, and that the public Debian image carries the `debian:latest` alias in each location. Acceptance runs the host conformance suite against a fake IONOS API.
 
-### Vultr (PANT-3032)
+### Vultr
 
 `host.vultr` rents a Vultr cloud instance, billed by the hour up to the plan's monthly price. Choose Vultr under **Rent a server for me**: setup rents nothing and points you to the terminal, because Vultr offers a plan for each size in each region.
 
@@ -186,7 +186,7 @@ Request the rental with `cardea host rent <slug> --provider host.vultr --region 
 
 Not proven live yet (live check `host-rent-vultr`): the shapes of the plans, regions, operating systems, SSH keys and instances responses the adapter reads. Acceptance runs the host conformance suite against a fake Vultr API.
 
-### DigitalOcean (PANT-3033)
+### DigitalOcean
 
 `host.digitalocean` rents a DigitalOcean Droplet, billed by the hour up to the size's monthly price. Choose DigitalOcean under **Rent a server for me**: setup rents nothing and points you to the terminal, because DigitalOcean shows sizes and prices only to an account.
 

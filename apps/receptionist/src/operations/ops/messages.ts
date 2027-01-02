@@ -1,4 +1,4 @@
-// The messages a receptionist took (s1-call-records-ops). Caller fields are untrusted data: the
+// The messages a receptionist took. Caller fields are untrusted data: the
 // output schema marks them, so the API and MCP return them in the `untrusted` envelope and the CLI
 // prints them under "Quoted caller text:". Reading them needs `read_sensitive`.
 import { z } from 'zod';

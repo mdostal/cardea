@@ -53,7 +53,7 @@ const rentInput = offer
     slug: slugField,
     sshKey: resourceId.optional(),
     address: webName.optional(),
-    // The operator's SSH public key line, for the providers that install one on the new server (D265).
+    // The operator's SSH public key line, for the providers that install one on the new server.
     publicKey: z
       .string()
       .trim()
@@ -123,7 +123,7 @@ const target = z
   );
 const inspection = z.strictObject({ service: serviceId, state: z.string() });
 const releaseOutput = z.strictObject({ termination: z.enum(['requested', 'confirmed']), next: z.string() });
-// The three values OVH's key page shows (PANT-3358).
+// The three values OVH's key page shows.
 const ovhFields = [
   { name: 'ovhApplicationKey', label: 'OVH application key', required: true },
   { name: 'ovhApplicationSecret', label: 'OVH application secret', required: true },
@@ -190,7 +190,7 @@ function credential(ctx: OperationContext, provider: string, approve = true) {
 }
 /**
  * Wrong, expired or under-permitted keys, or (to rent) no way to pay, found before anything is ordered or changed.
- * Run before an approval is used up, so the same approval works again once the keys or payment are fixed (PANT-3392).
+ * Run before an approval is used up, so the same approval works again once the keys or payment are fixed.
  */
 async function checked(ctx: OperationContext, provider: string, need: 'rent' | 'inspect' | 'release') {
   const token = credential(ctx, provider);
@@ -240,7 +240,7 @@ function unknownOutcome(provider: string, label: string): string {
     provider === HETZNER ? 'a Hetzner server' : provider === IONOS ? 'an IONOS data center' : 'a Vultr instance';
   return `Order ${label} has an unknown outcome. Look for ${where} named ${label} before renting again.`;
 }
-/** OVH told the tax only at checkout: what it asks, and the command that orders at that total (PANT-3688). */
+/** OVH told the tax only at checkout: what it asks, and the command that orders at that total. */
 function aboveApproved(
   input: z.infer<typeof rentInput>,
   { monthlyUsd, taxUsd, totalUsd }: TotalAboveApproved['checkout'],
@@ -287,12 +287,12 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     const rows = await ctx.services.listReceptionists(ctx.home);
     if (!rows.some((row) => row.slug === input.slug && row.state !== 'removing'))
       throw new OperationError('Choose an existing receptionist before renting.');
-    // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
+    // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed.
     await checked(ctx, input.provider, 'rent');
     // The same for what the install takes from this machine: the server installer this release names, checked,
     // and the release the server would install (the newest published one, or an archive that was handed over):
     // not older than this Cardea, and with a signed archive. What can be known before the order is checked
-    // before it (PANT-4975).
+    // before it.
     let kit: ServerInstallKit | undefined;
     if (input.provider === OVH) {
       try {
@@ -311,7 +311,7 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
         throw new OperationError('Cannot claim this order. Check provider orders before requesting another rental.');
       }
     }
-    // Each order has its own name at the provider, so one whose answer is lost can be found there (PANT-3323).
+    // Each order has its own name at the provider, so one whose answer is lost can be found there.
     const label = `cardea-${input.slug}-${randomBytes(4).toString('hex')}`;
     const pending = join(ctx.home, `${PENDING}${label}.json`);
     const record = { label, provider: input.provider, region: input.region, plan: input.plan };

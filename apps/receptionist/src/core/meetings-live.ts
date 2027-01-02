@@ -1,11 +1,10 @@
-// Joining and leaving meetings in the running service (j3-meetings-store-policy-ops, j3-invite-auto-join,
-// meetings plan 4.2, 4.10). A join by hand obeys the limits of the join policy: it is stored only when
+// Joining and leaving meetings in the running service. A join by hand obeys the limits of the join policy: it is stored only when
 // none stops it. An invitation is joined by the receptionist's own calendar loop (meetings-watch.ts).
 // Either way the runner walks in with the receptionist's own joiners, and the conversation is held by
 // the receptionist's own host, guard, memory and limits, like a phone call. What it writes about one
 // meeting, the meeting's states and the conversation's record, goes through one connection.
 //
-// One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
+// One receptionist's meetings only: a meeting is left by the slug it was joined under.
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, type Registry } from '@cardea/conversation';
 import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
 import { type TranslationSettings, TranslationSettingsSchema } from '../adapters/translation/llm/descriptor.js';
@@ -203,7 +202,7 @@ import { hostMemory, type MemoryProbe, SEAT_BUDGET, seatRefusal } from './seat-m
 import { joinFollowUp } from './setup-follow-up.js';
 export interface LiveMeetingsDeps {
   /**
-   * Keeps the operator's name after "This is me" on the page (PANT-4524). Handed in, because nothing on this side of a
+   * Keeps the operator's name after "This is me" on the page. Handed in, because nothing on this side of a
    * conversation writes settings.
    */
   keepName(tx: Store, receptionistId: string, name: string, by: ChangeBy): Promise<readonly string[]>;
@@ -221,37 +220,37 @@ export interface LiveMeetingsDeps {
   installMaxConcurrent?: () => Promise<number>;
   /** Reads the memory of the machine before a meeting in a browser is joined; `hostMemory` by default. */
   memory?: MemoryProbe;
-  /** Whether a receptionist is ready for a meeting (PANT-3284); without it every join goes on unchecked. */
+  /** Whether a receptionist is ready for a meeting; without it every join goes on unchecked. */
   readiness?: ReadReadiness;
-  /** Tells the operator on their own channels (networking mode's intro ask, PANT-2766); one fixed line. */
+  /** Tells the operator on their own channels (networking mode's intro ask); one fixed line. */
   notify?(slug: Slug, text: string): Promise<void>;
-  /** After a networking meeting: extracts held contact drafts from its chat and transcript (PANT-2759). */
+  /** After a networking meeting: extracts held contact drafts from its chat and transcript. */
   harvest?(slug: Slug, meetingId: string): Promise<void>;
-  /** After any run: how it left may be a notetaker fallback signal, which offers local capture (PANT-2763). */
+  /** After any run: how it left may be a notetaker fallback signal, which offers local capture. */
   fallback?(slug: Slug, meetingId: string): Promise<void>;
-  /** Cover for me's ask (s19-ask-first): a push of kind `cover` whose body is the meeting id only (D77, D92). */
+  /** Cover for me's ask: a push of kind `cover` whose body is the meeting id only. */
   push?(slug: Slug, meetingId: string): Promise<void>;
   /** The operator UI's link to a meeting's live view, for the ask's notice; undefined without an address. */
   coverLink?(slug: Slug, meetingId: string): string | undefined;
   /**
-   * The meeting's agenda items, for the hand-back status line and catch-up (s19-hand-back); none until the brief
+   * The meeting's agenda items, for the hand-back status line and catch-up; none until the brief
    * and agenda story fills them. Operator text: never read from the room.
    */
   coverAgenda?(slug: Slug, meetingId: string): readonly string[];
   /**
-   * A private note the inside step kept (s18-private-notes), after it is on the operator's stream: to the verified
+   * A private note the inside step kept, after it is on the operator's stream: to the verified
    * Slack DM and a push of kind `companion`, nowhere else. `mode` is `meetings.companion.private_note`.
    */
   privateNote?(slug: Slug, meetingId: string, note: KeptNote, mode: PrivateNoteMode): void;
   /**
-   * A room line waiting for the operator's yes (s18-speak-up), after it is on the operator's stream: to the verified
+   * A room line waiting for the operator's yes, after it is on the operator's stream: to the verified
    * Slack DM, with how to approve it, nowhere else. The line is the outside step's words.
    */
   roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
   /**
-   * The call screen's room (s24-points): its gate, the meeting's wall and the one spend per call the points and ask
-   * steps run under, the s18 notes the ask step reads, and where `screen.ask` finds the meeting's ask step
-   * (s24-ask-cardea). Without it neither step runs; sitting in goes on all the same.
+   * The call screen's room: its gate, the meeting's wall and the one spend per call the points and ask
+   * steps run under, the s18 notes the ask step reads, and where `screen.ask` finds the meeting's ask step.
+   * Without it neither step runs; sitting in goes on all the same.
    */
   screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
 }
@@ -262,7 +261,7 @@ class CapacityRefusal extends MeetingRefusal {}
 export interface LiveMeetings {
   readonly home: HomePath;
   /**
-   * Picks up what a service that stopped without warning left open in these receptionists' files (PANT-4247): the
+   * Picks up what a service that stopped without warning left open in these receptionists' files: the
    * words written so far become the meeting's call, each joiner is told to leave, and the meeting is closed as
    * `failed` and `lost`, or kept for `watch` to walk into again when it may (meetings/unfinished.ts).
    */
@@ -280,16 +279,16 @@ export interface LiveMeetings {
   /** The operator is in the meeting themselves; `name`: this is their tile. */
   here?(slug: Slug, meeting: { id: string; name?: string }, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
-  /** Answers the intro waiting in a meeting `slug` is in now (PANT-2766). */
+  /** Answers the intro waiting in a meeting `slug` is in now. */
   intro(slug: Slug, meeting: { id: string; answer: IntroAnswer }, by: ChangeBy): Promise<MeetingIntroResult>;
-  /** Answers cover for me's ask in a meeting `slug` is in now (s19-ask-first); audited with who and from where. */
+  /** Answers cover for me's ask in a meeting `slug` is in now; audited with who and from where. */
   coverReply(slug: Slug, meeting: { id: string; answer: CoverReply }, by: ChangeBy): Promise<MeetingCoverReplyResult>;
   /** Tells a running meeting's ask what the operator said; false when this service runs no such meeting. */
   coverSay(slug: Slug, meetingId: string, say: CoverSay): boolean;
   /** The operator chose how it is in a meeting: one that runs here follows at once, not at its next look. */
   follow?(slug: Slug, meetingId: string): void;
   /**
-   * One private reply to the internal assistant in a meeting `slug` sits in (s18-operator-replies). Without an id
+   * One private reply to the internal assistant in a meeting `slug` sits in. Without an id
    * it goes to the one meeting `slug` sits in now: the verified Slack DM names none. Audited, never with its text.
    */
   companionReply(slug: Slug, reply: { id?: string; text: string }, by: ChangeBy): Promise<MeetingCompanionReplyResult>;
@@ -299,7 +298,7 @@ export interface LiveMeetings {
    */
   companionIgnored(slug: Slug, reason: 'other_user' | 'not_dm'): Promise<void>;
   /**
-   * The operator's yes to a room line waiting in a meeting `slug` sits in (s18-speak-up): it may be said in the next
+   * The operator's yes to a room line waiting in a meeting `slug` sits in: it may be said in the next
    * pause. Refused when no line of that id waits, or its minute is over. Audited with who and from where.
    */
   companionRoomLineApprove(
@@ -310,7 +309,7 @@ export interface LiveMeetings {
   /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
   joiner(slug: string, adapterId: string): unknown;
   /**
-   * What local capture feeds when `meetings.companion.capture_feed` is on (s18-notice): the inside step already
+   * What local capture feeds when `meetings.companion.capture_feed` is on: the inside step already
    * running while the assistant sits in (`own` false), or one started for the capture (`own` true, the capture
    * stops it). Undefined with the setting off, no model, or the limits at 0.
    */
@@ -336,7 +335,7 @@ const oneLine = (text: string): string => {
 };
 
 /**
- * A meeting's own limits (meetings plan 4.9, D42): a call's would end every meeting early. Only what is
+ * A meeting's own limits: a call's would end every meeting early. Only what is
  * said to the receptionist is a turn. The time in the meeting and the silence are ended by the leave rules
  * (behaviour/leave-rules.ts), each with its reason; the engine's own limits end them a little later, so a
  * conversation is bounded whoever holds it.
@@ -347,7 +346,7 @@ export function meetingLimits(maxMinutes: number, toTheEnd = false): Conversatio
     ...firstNumberLimits,
     maxDurationMs: maxMinutes * MINUTE + MINUTE,
     maxTurns,
-    // Notes are taken to the end, however quiet it gets (PANT-4249): the leave rules say when nobody is left.
+    // Notes are taken to the end, however quiet it gets: the leave rules say when nobody is left.
     maxSilenceMs: toTheEnd ? maxMinutes * MINUTE + MINUTE : SILENT_MS + MINUTE,
     // The budget of a call grows with the turns there can be.
     maxCostUnits: Math.ceil((firstNumberLimits.maxCostUnits * maxTurns) / firstNumberLimits.maxTurns),
@@ -355,7 +354,7 @@ export function meetingLimits(maxMinutes: number, toTheEnd = false): Conversatio
 }
 
 /**
- * How long it may stay, in minutes. Only to take notes it stays to the end (PANT-4249): the hour nobody chose
+ * How long it may stay, in minutes. Only to take notes it stays to the end: the hour nobody chose
  * would cut a long meeting off, so then the longest the setting allows counts. A limit the operator set holds.
  */
 export const staysFor = (document: Pick<SettingsDocument, 'meetings'>, justNotes: boolean): number =>
@@ -363,10 +362,10 @@ export const staysFor = (document: Pick<SettingsDocument, 'meetings'>, justNotes
     ? MEETING_NUMBERS.max_minutes.max
     : meetingsOf(document).max_minutes;
 
-/** How long the first guest is there before the operator, expected and not seen, is told (PANT-4525). */
+/** How long the first guest is there before the operator, expected and not seen, is told. */
 const OPERATOR_LATE_MS = 5 * MINUTE;
 
-/** How often a running meeting looks whether another choice was made for it (PANT-4301). */
+/** How often a running meeting looks whether another choice was made for it. */
 const CHOICE_EVERY_MS = 2_000;
 
 /**
@@ -393,11 +392,11 @@ interface Live {
   joiners: readonly OrderedJoiner[];
   /** The meeting may be joined in a browser, which takes a seat of memory. */
   seat: boolean;
-  /** Only taking notes: when the meeting is over by its invitation, so the next one can begin (PANT-4249). */
+  /** Only taking notes: when the meeting is over by its invitation, so the next one can begin. */
   notesUntil(): number | undefined;
   /** Set once somebody asked to leave. */
   leaving: boolean;
-  /** It stays as the operator's internal assistant (s18-sit-in): the next leave takes it out. */
+  /** It stays as the operator's internal assistant: the next leave takes it out. */
   sitting?: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
   finished: Promise<void>;
@@ -410,15 +409,15 @@ interface Live {
   isMe(name: string | undefined, by: ChangeBy): Promise<boolean>;
   /** Networking mode's intro drop, once a text way in is in the meeting. */
   intro?: AttachedIntro;
-  /** Cover for me's ask, when the meeting covers for a late operator (s19-ask-first). */
+  /** Cover for me's ask, when the meeting covers for a late operator. */
   cover?: CoverAsk;
-  /** The findings read for the meeting so far, one line each: the inside step's brief (s18-notice). */
+  /** The findings read for the meeting so far, one line each: the inside step's brief. */
   brief(): readonly string[];
-  /** The inside step, once the assistant sits in with a model to read for it (s18-notice). */
+  /** The inside step, once the assistant sits in with a model to read for it. */
   inside?: InsideStep;
-  /** The operator's private replies, while the assistant sits in (s18-operator-replies). */
+  /** The operator's private replies, while the assistant sits in. */
   replies?: CompanionReplies;
-  /** Speaking up, while the assistant sits in and the role and the meeting allow a room line (s18-speak-up). */
+  /** Speaking up, while the assistant sits in and the role and the meeting allow a room line. */
   speakUp?: SpeakUp;
 }
 
@@ -426,11 +425,11 @@ interface Live {
 const otherInsideText = (other: string | undefined, title: string | undefined): string =>
   `I did not go into ${title === undefined ? 'a meeting' : `the meeting "${title}"`}: ${other ?? 'another receptionist'} is in it already, and two of your receptionists are never in one meeting. To send me instead, take ${other ?? 'that one'} out first and then send me there by hand.`;
 
-/** It ran the meeting and a voice it could not name told it to be quiet (PANT-4524): the operator is told once. */
+/** It ran the meeting and a voice it could not name told it to be quiet: the operator is told once. */
 const quietText = (title: string | undefined, link: string | undefined): string =>
   `Somebody in ${title ? `the meeting "${title}"` : 'the meeting I was running'} told me to be quiet for ${QUIET_NOW_MS / MINUTE} minutes. To let me speak again sooner, open the live view${link === undefined ? ' in Cardea' : `: ${link}`}`;
 
-/** The operator is expected in a meeting, does not stand in for nobody, and is not there (PANT-4525): told once. */
+/** The operator is expected in a meeting, does not stand in for nobody, and is not there: told once. */
 const lateText = (title: string | undefined, link: string | undefined): string =>
   `Somebody has been waiting for five minutes in ${title ? `the meeting "${title}"` : 'a meeting you are expected in'}, and I do not see you there. I said nothing about it. To have me take part or run it, open the live view${link === undefined ? ' in Cardea' : `: ${link}`}`;
 
@@ -443,7 +442,7 @@ const SIGN_IN_LOST_TEXT =
   'I am not signed in to the meeting service any more, so I could not join your meeting that way. If another way in is set up, I tried it. To sign me in again, open Meetings in Cardea.';
 
 /**
- * At the door, and at a locked one, for the operator at once (PANT-4299): the organiser is who can do something. Turned
+ * At the door, and at a locked one, for the operator at once: the organiser is who can do something. Turned
  * away or left waiting, the offer to record here says so (fallback/types.ts).
  */
 const doorText = (came: string, title: string | undefined): string | undefined => {
@@ -461,10 +460,10 @@ interface Opened {
   document: SettingsDocument;
   settings: MeetingSettings;
   assistant: string | undefined;
-  /** How the meeting's assistant was set: named by the operator, or picked from the role's mix (PANT-3387). */
+  /** How the meeting's assistant was set: named by the operator, or picked from the role's mix. */
   assistantFrom: MeetingAssistantFrom | undefined;
   receptionistName: string;
-  /** The name the meeting shows, as written: the assistant's, or `meetings.display_name` (PANT-3338). */
+  /** The name the meeting shows, as written: the assistant's, or `meetings.display_name`. */
   displayName?: string;
   answersFor: string;
   salt: string;
@@ -479,21 +478,21 @@ interface Entering {
   source: MeetingSource;
   target: HandWay;
   expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
-  /** This meeting's own invitation, for what the opening may say about it (PANT-3003); never another one's. */
+  /** This meeting's own invitation, for what the opening may say about it; never another one's. */
   invitation?: { agenda?: readonly string[]; title?: string; organiser?: string };
-  /** The setup interview held there in place of a call (S16-09). */
+  /** The setup interview held there in place of a call. */
   intake?: string;
-  /** Just take notes, chosen for this meeting (s29-just-take-notes). */
+  /** Just take notes, chosen for this meeting. */
   notes?: boolean;
   feedback?: string;
-  /** Walked into again after the service was cut off (PANT-4247): the call it goes on with, and who had silenced it. */
+  /** Walked into again after the service was cut off: the call it goes on with, and who had silenced it. */
   again?: Pick<Resumed, 'continues' | 'silenced' | 'listened' | 'heldCall' | 'toldSound' | 'quiet' | 'sentOn'>;
   /** What is left of a meeting joined by hand, in minutes; `meetings.max_minutes` otherwise. */
   maxMinutes?: number;
 }
 
 /**
- * What the opening may say about this meeting (PANT-3003, D38): its own invitation's title when it reads as a plain
+ * What the opening may say about this meeting: its own invitation's title when it reads as a plain
  * title, the guest's company from the organiser's own domain when the organiser is not the operator's side, and the
  * operator's department and purpose. Undefined when there is none of these: the default purpose line is said.
  */
@@ -519,7 +518,7 @@ function meetingAbout(
   return Object.keys(about).length === 0 ? undefined : about;
 }
 
-/** The translation settings, when a translation adapter is chosen and its settings read (PANT-3314). */
+/** The translation settings, when a translation adapter is chosen and its settings read. */
 const translationOf = (document: SettingsDocument): TranslationSettings | undefined => {
   const parsed = TranslationSettingsSchema.safeParse(document.adapters.translation?.settings ?? {});
   return document.adapters.translation && parsed.success ? parsed.data : undefined;
@@ -533,7 +532,7 @@ const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
 
 export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   const runs = new Map<string, Live>();
-  // PANT-3368 reads this snapshot at hand-back, even if the calendar has since changed.
+  // The hand-back reads this snapshot, even if the calendar has since changed.
   const deps = {
     coverAgenda(slug: Slug, id: string) {
       const current = runs.get(id);
@@ -593,7 +592,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }
   };
 
-  /** A meeting that may be joined in a browser runs a Chrome of its own (PANT-2888). */
+  /** A meeting that may be joined in a browser runs a Chrome of its own. */
   const takesSeat = (joiners: readonly OrderedJoiner[]): boolean =>
     joiners.some(({ id }) => deps.kinds(id) === 'browser');
   /** Seats claimed by joins still on their way in, so that two at once cannot both take the last one. */
@@ -674,9 +673,9 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         .catch(() => {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
-      // In a meeting the receptionist goes by its character's name when it has one (PANT-2801). A role paired
-      // with an assistant goes by the assistant's name and shows the assistant's meeting name (PANT-3338).
-      // A mixed role picked the meeting's assistant when it was booked (PANT-3387); a meeting stored before the
+      // In a meeting the receptionist goes by its character's name when it has one. A role paired
+      // with an assistant goes by the assistant's name and shows the assistant's meeting name.
+      // A mixed role picked the meeting's assistant when it was booked; a meeting stored before the
       // role had a mix gets its pick now, once, and keeps it.
       const pick = invitationId === undefined ? undefined : await pickMeetingAssistant(home, slug, store, invitationId);
       const assistant = pick?.assistant;
@@ -770,7 +769,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           await auditMeeting(tx, store.receptionistId, 'join', meetingId, by);
         },
       );
-      // A mixed role picks for a join by hand too (PANT-3387): nobody booked it, so the pick is by weight.
+      // A mixed role picks for a join by hand too: nobody booked it, so the pick is by weight.
       const pick = await pickMeetingAssistant(home, slug, store, id);
       const paired = pick === undefined ? undefined : await pairedPresence(home, slug, pick.assistant);
       const names = meetingNamesOf(paired, () => ({
@@ -863,7 +862,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         }
       },
     };
-    // Its words are written while it runs (PANT-4247), so a service that is killed loses none of them.
+    // Its words are written while it runs, so a service that is killed loses none of them.
     const transcript = createLiveTranscript({
       store,
       meetingId: id,
@@ -881,7 +880,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         warn(error, 'why a meeting is being left could not be written'),
       );
     };
-    // The operator hears at once that somebody asked for nothing more to be kept, and in which words (PANT-4250).
+    // The operator hears at once that somebody asked for nothing more to be kept, and in which words.
     let lastSaid = '';
     const heardStop: LiveTranscript = {
       ...transcript,
@@ -903,7 +902,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     };
     // An interview may hear a password before code takes it out of the text: its sound is never kept.
     const keepsSound = intake === undefined && settings.record_audio;
-    /** It said goodbye and is about to be gone: the sound goes on as silence, so the times stay right (PANT-4301). */
+    /** It said goodbye and is about to be gone: the sound goes on as silence, so the times stay right. */
     let soundOver = (): boolean => false;
     const recorders = new Map<string, CallRecorder | undefined>();
     /** The way in's own recorder, or Cardea's over the sound it hands over. */
@@ -936,7 +935,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     /** The way in the conversation was opened for. */
     let spokeBy: string | undefined;
     const about = meetingAbout(document, settings, invitation);
-    // Its first words, picked once as it joins (PANT-3657): a rejoin, another room and whoever joins later are told
+    // Its first words, picked once as it joins: a rejoin, another room and whoever joins later are told
     // from this one. An interview has its own first question.
     const greeted =
       intake !== undefined
@@ -970,16 +969,16 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     // Cut off and in again: the people there heard the whole opening already.
     const names =
       again === undefined ? firstNames : { ...firstNames, greeting: undefined, openingLine: backAgainLine(firstNames) };
-    // How it is here, and who chose that (PANT-4301): this meeting, its calendar, or the receptionist's settings.
+    // How it is here, and who chose that: this meeting, its calendar, or the receptionist's settings.
     const chosenNow = () => effectiveStance(store, settings, { id, notes: notes === true });
     let chosen = await chosenNow();
-    // Its own account's meeting: the invitation says so, or it booked the event this room belongs to (PANT-3281).
+    // Its own account's meeting: the invitation says so, or it booked the event this room belongs to.
     const organises =
       intake === undefined &&
       (organisedByAccount(invitation?.organiser, settings) ||
         (target.link !== undefined && (await bookedRoom(store, target.link).catch(() => false))));
-    // Just take notes (s29-just-take-notes): chosen for this meeting, or the receptionist's default. It never steps in.
-    // Told in the room to be quiet (PANT-4524) it does no more than that either, until the operator lifts it.
+    // Just take notes: chosen for this meeting, or the receptionist's default. It never steps in.
+    // Told in the room to be quiet it does no more than that either, until the operator lifts it.
     let hushed = (): boolean => again?.quiet !== undefined;
     const justNotes = (): boolean => intake === undefined && (chosen.stance === 'notes' || hushed());
     await beginRun(store, {
@@ -1004,7 +1003,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? effectiveCover(settings.cover, await createMeetingCoverStore(store).get(id))
         : undefined;
     let sessionId: string | undefined;
-    /** The stretches of this conversation in which it heard nobody (PANT-4301). */
+    /** The stretches of this conversation in which it heard nobody. */
     let unheard: Unheard[] = [];
     let history: ReturnType<typeof collectCompanion> | undefined;
     let asking: CoverAsk | undefined;
@@ -1020,7 +1019,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             publish({ state, reason, name }) {
               // The operator is there: nobody waits for them, so it neither asks nor stands in.
               if (state === 'present') asking?.people(0);
-              // Seen while it hosts, or "I am here" pressed: it hands back (s19-hand-back). A name only narrows (G1).
+              // Seen while it hosts, or "I am here" pressed: it hands back. A name only narrows.
               if (state === 'present' && asking?.status().phase === 'hosting')
                 asking.handBack(reason === 'operator' ? 'button' : 'seen');
               const session = sessionId && live.bus.session(sessionId);
@@ -1161,7 +1160,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       );
       return own.map(({ name }) => name.trim()).filter((name) => name !== '' && !name.includes('@'));
     };
-    /** Seen once, they are there to the end of the meeting (PANT-4525). */
+    /** Seen once, they are there to the end of the meeting. */
     const operatorSeen = async (): Promise<boolean> => {
       if (chosen.operator === 'seen') return false;
       chosen = { ...chosen, operator: 'seen' };
@@ -1199,7 +1198,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const tell of tapped) tell();
     };
     let liftRefused = false;
-    /** "This is me" (PANT-4524): that person is the operator here, and the name is kept for the next meeting. */
+    /** "This is me": that person is the operator here, and the name is kept for the next meeting. */
     const isMe = async (given: string | undefined, by: ChangeBy): Promise<boolean> => {
       const name = operatorVoice.confirm(given);
       if (name === undefined) return false;
@@ -1244,7 +1243,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       operatorAttends: expected?.operatorAttends === true,
       operatorExpected: () => chosen.operator === 'seen' || chosen.operator === 'expected',
       languages: meetingLanguages(translationOf(document)),
-      // Cover for me (s19-step-in): it can step in and host; somebody in the room can stop that.
+      // Cover for me: it can step in and host; somebody in the room can stop that.
       ...(presence
         ? { cover: { summary, spokenName: coverSpoken, agenda, stopped: () => void asking?.stopHosting() } }
         : {}),
@@ -1281,7 +1280,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         });
     };
     opened.push(async () => (await conversation)?.close());
-    // One way at a time, whoever starts it (PANT-4311): asked and written down before each.
+    // One way at a time, whoever starts it: asked and written down before each.
     const hold = holdWays(id, (write) => write(store), {
       lost(same) {
         if (same) {
@@ -1357,8 +1356,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 async () => (await runtime.choose(slug, 'stt'))?.adapterId,
               ),
             runtimeAudioRecording: recorder !== undefined,
-            // The assistant the operator named for this meeting (PANT-3337, D108), or the one a mixed role picked
-            // at booking (PANT-3387); never the invitation's text.
+            // The assistant the operator named for this meeting, or the one a mixed role picked
+            // at booking; never the invitation's text.
             ...(assistant === undefined ? {} : { assistant }),
             ...(assistantFrom === 'mix' || assistantFrom === 'returning' ? { assistantFrom } : {}),
             meeting: {
@@ -1378,7 +1377,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
                 ...(read === undefined ? {} : { research: read.findings }),
               }),
               recordAudio: keepsSound,
-              // Covering never puts anybody through: it hosts for an operator who is not there (G5).
+              // Covering never puts anybody through: it hosts for an operator who is not there.
               // Taking notes only, it puts nobody through either.
               // Over a Plivo line it cannot bring anybody into the meeting either.
               mayForward:
@@ -1399,17 +1398,17 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
               toldOfSound,
               announcement: () =>
                 [meetingAnnouncement(names, held?.recording.kept(id)), feedback].filter(Boolean).join(' '),
-              // A setup interview ends with its own goodbye, not with the host's "anything else?" (PANT-3307).
+              // A setup interview ends with its own goodbye, not with the host's "anything else?".
               ...(intake === undefined ? { proposeEnd: behaviour.proposeEnd } : {}),
               greeted: greeted !== undefined,
               openingLine: (mode) => behaviour.openingLine(mode),
               wrap: (inner) => behaviour.wrap(inner),
-              // The booking's public findings (PANT-3342), read once; never in a setup interview.
+              // The booking's public findings, read once; never in a setup interview.
               ...(intake === undefined ? { research: () => (findings ??= researchOfMeeting()) } : {}),
             },
           },
           ...(recorder === undefined ? {} : { recorder }),
-          // By phone a quiet meeting is no reason to go; the runner's own rules say when it is (PANT-4256).
+          // By phone a quiet meeting is no reason to go; the runner's own rules say when it is.
           limits: roomToListen(meetingLimits(stays(), justNotes() || deps.kinds(joinerId) === 'dial_in'), intake),
           clock,
           warn,
@@ -1458,7 +1457,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         untrusted: { name: untrustedText(name, 'party') },
       }),
     );
-    // Cover for me (s19-ask-first): asks the operator before it stands in. Never in a setup interview.
+    // Cover for me: asks the operator before it stands in. Never in a setup interview.
     const cover = intake === undefined ? await coverFor() : undefined;
     asking = cover;
     async function coverFor(): Promise<CoverAsk | undefined> {
@@ -1493,14 +1492,14 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             if (held !== undefined) held.leaving = true;
             await run.leave('operator');
           },
-          // It stands in (s19-step-in): the opening, then the recording notice, said as its own lines.
+          // It stands in: the opening, then the recording notice, said as its own lines.
           stepIn() {
             const lines = behaviour.stepIn();
             void (async () => {
               for (const line of lines) await ownLine(line);
             })().catch((error: unknown) => warn(error, 'the cover opening could not be said'));
           },
-          // The operator is here (s19-hand-back): the turn being answered plays out, then one status line after a
+          // The operator is here: the turn being answered plays out, then one status line after a
           // pause in the room, dropped when nobody pauses in 5 seconds. Then notes, as before it covered.
           handBack() {
             const agenda = (() => {
@@ -1556,7 +1555,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         onTap: (cb) => void tapped.add(cb),
       },
       ...(presence ? { presence } : {}),
-      // People wait for the operator: the quiet rule does not send it away before it may step in (G7).
+      // People wait for the operator: the quiet rule does not send it away before it may step in.
       ...(cover === undefined
         ? {}
         : {
@@ -1572,7 +1571,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? {}
         : {
             async duplex() {
-              // Only listening, it hears the captions, which are what is written down (PANT-4301).
+              // Only listening, it hears the captions, which are what is written down.
               if (justNotes()) return undefined;
               const resolved = await runtime.resolver.get(slug, 'voice_runtime');
               if (!resolved.ok || liveRuntimeKind(resolved.adapterId) === undefined)
@@ -1649,7 +1648,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (until === undefined) unheard.push({ since });
         else unheard = unheard.map((one) => (one.until === undefined ? { ...one, until } : one));
       },
-      // Told once, on the usual way; the live page shows it by itself (PANT-4301).
+      // Told once, on the usual way; the live page shows it by itself.
       onDeaf: (news) => {
         const title = invitation?.title;
         const text = deafNotice(news, {
@@ -1662,7 +1661,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           .notify?.(slug, text)
           .catch((error: unknown) => warn(error, 'the operator could not be told that a meeting is not heard'));
       },
-      // Told once that nobody came to the meeting it hosts (PANT-4933).
+      // Told once that nobody came to the meeting it hosts.
       onNoGuest: (news) => {
         const title = invitation?.title;
         const text = noGuestNotice(news, {
@@ -1716,7 +1715,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             return {
               text: intro.intro_text ?? '',
               links: intro.intro_links,
-              // Only listening, it posts nothing by itself: the operator says yes to this one (PANT-4301).
+              // Only listening, it posts nothing by itself: the operator says yes to this one.
               post: behaviour.listens() ? 'ask' : intro.intro_post,
               names,
               chatInvites: intro.chat_invites,
@@ -1750,7 +1749,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         await finished;
       },
     });
-    // Another choice for this meeting or its calendar holds within seconds, wherever it was made (PANT-4301). It is
+    // Another choice for this meeting or its calendar holds within seconds, wherever it was made. It is
     // read from the file, so every surface and process reaches it. The receptionist's own is for the next meeting.
     let choosing = false;
     let asked = false;
@@ -1793,7 +1792,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
           if (chosen.polite === true) onlyListens();
           if (chosen.stance === 'notes') {
             onlyListens();
-            // Nobody is stood in for either: the cover waiting to start, or hosting, is over (s19-ask-first).
+            // Nobody is stood in for either: the cover waiting to start, or hosting, is over.
             asking?.listenOnly();
           }
           // Joined to screen, it keeps those rules to the end: only listening is open to it then.
@@ -1837,7 +1836,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       });
     /** What is done with a meeting that is over. */
     const wrapUp = async () => {
-      // A networking meeting's contacts are harvested as held drafts for the operator (PANT-2759).
+      // A networking meeting's contacts are harvested as held drafts for the operator.
       if (deps.harvest !== undefined && inside) {
         const mode = await createMeetingNetworkingStore(store)
           .mode(id)
@@ -1845,7 +1844,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (mode === 'networking')
           await deps.harvest(slug, id).catch((error: unknown) => warn(error, 'contacts could not be harvested'));
       }
-      // Kept out, removed, or ended early: the operator is offered local capture, once (PANT-2763).
+      // Kept out, removed, or ended early: the operator is offered local capture, once.
       if (deps.fallback !== undefined) {
         await deps.fallback(slug, id).catch((error: unknown) => warn(error, 'the fallback offer could not be made'));
       }
@@ -1889,12 +1888,12 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
-   * The inside step for a meeting the assistant sits in (s18-notice): it reads the call with the brief, the agenda
+   * The inside step for a meeting the assistant sits in: it reads the call with the brief, the agenda
    * and the inside levels granted for the operator alone, within the limits, and its notes go to the operator's
    * stream only. Without a model it does not run; sitting in goes on all the same.
    *
-   * The limits are the meeting receptionist's, each overridden by the internal role's own value when it sets one
-   * (PANT-3493). When the role's settings cannot be read the step does not start: an override may be the stricter.
+   * The limits are the meeting receptionist's, each overridden by the internal role's own value when it sets one.
+   * When the role's settings cannot be read the step does not start: an override may be the stricter.
    */
   const insideStepFor = async (
     {
@@ -1931,7 +1930,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
-   * The call screen's points step for a meeting the assistant sits in (s24-points): it runs only while the listening
+   * The call screen's points step for a meeting the assistant sits in: it runs only while the listening
    * gate allows it and under the screen's one spend per call (`screen.spend_cents`), and registers every string with
    * the meeting's wall before it is published. Without a model or the screen room it does not run.
    */
@@ -1945,7 +1944,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     const model = await deps.runtime().resolver.get(held.slug, 'llm');
     if (!model.ok) return undefined;
     const screen = screenOf(document);
-    // `screen.lookup.auto` (s24-research, off by default): every candidate host is looked up once, within the cap.
+    // `screen.lookup.auto` (off by default): every candidate host is looked up once, within the cap.
     const looked = new Set<string>();
     const lookUp = (candidate: KeptCandidate) => {
       const host = lookupHost(candidate.text);
@@ -1969,7 +1968,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
-   * The call screen's ask step for a meeting the assistant sits in (s24-ask-cardea): the operator's questions reach
+   * The call screen's ask step for a meeting the assistant sits in: the operator's questions reach
    * it through the screen room. It reads the call, the brief, the s18 notes, the operator's own notes and the inside
    * levels granted for the operator alone, under the screen's one spend per call. Without a model or the screen room
    * it does not run.
@@ -2026,7 +2025,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       listeningStopped(held.slug, id, 'no_inside_role');
       return false;
     }
-    // The call's wall (s18-room-writer): only when a line may reach the room is there an outside step to keep apart.
+    // The call's wall: only when a line may reach the room is there an outside step to keep apart.
     // With the call screen it is the screen room's wall of the meeting, which its points are registered with too.
     const output = roomOutputOf(settings.companion.room_voice, room);
     const wall = deps.screen?.wall(held.slug, id) ?? (output === undefined ? undefined : createCallWall());
@@ -2045,7 +2044,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       );
       return undefined;
     });
-    // The operator's own notes are inside text too (s24-own-notes): the kept ones and every new one go to this one wall
+    // The operator's own notes are inside text too: the kept ones and every new one go to this one wall
     // of the meeting, whether speaking up is on or not. When they cannot be read, nothing speaks up.
     const notesOnWall =
       wall === undefined
@@ -2080,7 +2079,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         ? undefined
         : {
             hear(line: { text: string }) {
-              // Every line said is what the wall compares the screen's strings with (s24-points); with speaking
+              // Every line said is what the wall compares the screen's strings with; with speaking
               // up on, the room's hearing tells the wall instead.
               if (speakUp === undefined) wall?.heard(line.text);
               step?.hear(line);
@@ -2090,7 +2089,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             stop() {
               step?.stop();
               points?.stop();
-              // The operator may still ask about what was heard before (proposed D125 (1)).
+              // The operator may still ask about what was heard before.
               ask?.stopHearing();
             },
           };
@@ -2136,7 +2135,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
-   * Speaking up in one meeting (s18-speak-up): the outside step reads the call and the outside levels behind the
+   * Speaking up in one meeting: the outside step reads the call and the outside levels behind the
    * wall, and a line it writes reaches the room in a pause, within the role's limits, after the operator's yes in
    * ask mode. Every step goes to the operator's stream and the audit; the line's words to the operator only.
    */
@@ -2305,7 +2304,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         await enter(slug, from, { id, source: sourceOf(way), target: way, maxMinutes: left, ...resumed });
         return;
       }
-      // One of the operator's own meetings (PANT-4248): it only takes notes there, whatever its own stance is.
+      // One of the operator's own meetings: it only takes notes there, whatever its own stance is.
       const notes = await isForNotes(from.store, id);
       await enter(slug, from, {
         id,
@@ -2338,7 +2337,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
             ? (['failed', 'busy'] as const)
             : (['failed', 'provider_error'] as const);
       const failed = await withReceptionistFile(home, slug, async (store) => {
-        // Nobody got in, and the service may have its own transcript all the same (PANT-4312).
+        // Nobody got in, and the service may have its own transcript all the same.
         const { document } = await readSettings(store);
         await planTranscript(store, deps.kinds, document, { id, platform, ...target }, clock.now());
         return createMeetingStore(store, () => clock.now()).move(id, to, { reason });
@@ -2377,7 +2376,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
   };
 
   /**
-   * A service that was killed leaves its calls in the meetings (PANT-4256): each is ended by its id before anything is
+   * A service that was killed leaves its calls in the meetings: each is ended by its id before anything is
    * dialled again, so that nobody sits in a meeting twice. One that cannot be ended is said, and written off: its own
    * stream is gone, and so it ends.
    */
@@ -2428,7 +2427,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
     }, elsewhere);
     if (lost.length === 0 && again.length === 0) return;
     const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
-    // The way that was live is out before any goes in again, whichever is first in the order now (PANT-4311).
+    // The way that was live is out before any goes in again, whichever is first in the order now.
     const goesBack: Resumed[] = [];
     for (const one of again) {
       const { id, joinerId } = one.meeting;
@@ -2543,7 +2542,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       for (const slug of slugs) {
         try {
           await withReceptionistFile(home, slug, async (store) => {
-            // Another Cardea on the same data may be in a meeting now: that one is not cut off (PANT-4311).
+            // Another Cardea on the same data may be in a meeting now: that one is not cut off.
             const elsewhere = await heldElsewhere(store);
             if (elsewhere.size > 0) heldBefore.set(slug, elsewhere);
             await pickUp(slug, store, elsewhere);
@@ -2665,7 +2664,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         return { ok: true, id, state: stored.state, changed: false };
       }
       if (handedOver) held.presence?.here();
-      // A meeting switched on keeps its seat when the operator is in it: the internal assistant sits in (s18-sit-in).
+      // A meeting switched on keeps its seat when the operator is in it: the internal assistant sits in.
       if (handedOver && !held.leaving && !held.sitting && (await sitsIn(held, id))) {
         held.sitting = true;
         await wantedOut(held, id, 'handed_over');
@@ -2718,7 +2717,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       const cover = held?.slug === slug ? held.cover : undefined;
       if (held === undefined || cover === undefined)
         return { ok: false, reason: 'That meeting is not running with cover for me, so there is nothing to answer.' };
-      // Every answer that reaches the ask is audited with who sent it and from which surface (s19-ask-first).
+      // Every answer that reaches the ask is audited with who sent it and from which surface.
       await auditMeeting(held.store, held.store.receptionistId, `cover_reply_${answer}`, id, by);
       const result = cover.reply(answer);
       if (!result.ok) return result;

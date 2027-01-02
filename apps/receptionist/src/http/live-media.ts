@@ -1,6 +1,6 @@
-// The live camera route (s20-camera-mirror): `GET /api/live/:session/camera` answers the latest copy of
+// The live camera route: `GET /api/live/:session/camera` answers the latest copy of
 // the character's meeting camera, as the people in the meeting see it now, to the operator UI's live view.
-// The live voice route (s20-voice-listen): `GET /api/live/:session/voice` streams the character's
+// The live voice route: `GET /api/live/:session/voice` streams the character's
 // outgoing voice (Opus in WebM) as it speaks, and ends when the conversation does.
 //
 // Trust rules: it is mounted on the operator listener only, never on the public one, and like every
@@ -12,7 +12,7 @@
 // The voice route follows the same rules (`calls.live.voice`): each chunk is written to the response and
 // dropped, and a listener that cannot keep up is ended rather than buffered.
 //
-// `GET /api/live/:session/room` (s20-room-picture) sits beside it under the same rules and its own written
+// `GET /api/live/:session/room` sits beside it under the same rules and its own written
 // exclusion (`calls.live.room`). It answers the latest room picture, drawn only from the tiles the page may
 // show; with `meetings.room_picture` `off` there is none, and it answers 404.
 import { PassThrough } from 'node:stream';

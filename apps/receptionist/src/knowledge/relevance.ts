@@ -1,4 +1,4 @@
-// How well a knowledge entry matches what a caller asked (PANT-2678). The public search ranks with FTS5
+// How well a knowledge entry matches what a caller asked. The public search ranks with FTS5
 // and the porter tokenizer; entries read by level come as rows with no index. One score, with a light
 // stemmer close to porter's, orders both before the answers provider keeps its few places.
 
@@ -41,7 +41,7 @@ export function byRelevance<T extends { title: string; body: string }>(words: st
 }
 
 /**
- * Words people use for the same thing, one group to a line (PANT-3762). A caller rarely says the word an
+ * Words people use for the same thing, one group to a line. A caller rarely says the word an
  * entry was written with: "rates" are prices, "call off" is cancel. English, like the porter tokenizer.
  * A word may stand in more than one group. Kept short on purpose: a loose group brings the wrong entry.
  */

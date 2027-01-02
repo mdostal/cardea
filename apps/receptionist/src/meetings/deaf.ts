@@ -1,4 +1,4 @@
-// What it does once it is certain that nothing said in a meeting reaches it (PANT-4301). Pure: times and facts in,
+// What it does once it is certain that nothing said in a meeting reaches it. Pure: times and facts in,
 // the next step out; the runner takes it.
 //
 // - Listening, or taking part: nothing in the room, ever. The way in mends itself quietly first; still deaf after

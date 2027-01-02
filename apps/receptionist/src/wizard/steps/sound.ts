@@ -1,14 +1,14 @@
-// The wizard's "How should it sound?" step (PANT-3007, D56). One plain question with the answer pre-picked and one
+// The wizard's "How should it sound?" step. One plain question with the answer pre-picked and one
 // optional line, both defaulted, so setup can skip it entirely:
 //
 // - `persona.sound`: casual and human (the default: small fillers like "uh" now and then, on calls), polished (no
 //   fillers) or brief (no fillers, small talk kept to a few words). It becomes `persona.fillers` and `chattiness`;
 // - `persona.offers`: anything it should always offer when asked what it can do, separated by ";". Left empty, the
-//   offers are built from what is turned on (PANT-3003). `<kind>: <words>` ties one to what it needs, like
+//   offers are built from what is turned on. `<kind>: <words>` ties one to what it needs, like
 //   `transfer: put you through to sales`; words alone are always offered (kind `message`).
 //
-// Each answer is a setting the operator can change later with `cardea settings set` (D56). They are operator text
-// below the fixed rules (D38, D67): nothing here changes a fixed rule. Both are protected keys (D41), so an answer
+// Each answer is a setting the operator can change later with `cardea settings set`. They are operator text
+// below the fixed rules: nothing here changes a fixed rule. Both are protected keys, so an answer
 // other than the default counts only from the terminal; over the API and MCP it waits for a person's approval.
 import type { Answers } from '@cardea/conversation';
 import { type Chattiness, OFFER_KINDS, type OfferKind } from '../../contracts/screening.js';
@@ -31,7 +31,7 @@ export const SOUND_SETTINGS: Readonly<Record<Sound, { fillers: boolean; chattine
   brief: { fillers: false, chattiness: 'brief' },
 });
 
-/** The line suggested to try first, so the operator hears how it answers "what can you do" (PANT-3003). */
+/** The line suggested to try first, so the operator hears how it answers "what can you do". */
 export const SUGGESTED_FIRST_LINE = 'what can you do?';
 
 /** One offer as the settings keep it. */
@@ -97,7 +97,7 @@ export function soundOf(answers: Answers): { ok: true; choice: SoundChoice } | {
   };
 }
 
-/** True when the answers store nothing: the default sound and no offers. Any other answer is a protected change (D41). */
+/** True when the answers store nothing: the default sound and no offers. Any other answer is a protected change. */
 export function soundIsDefault(answers: Answers): boolean {
   const result = soundOf(answers);
   return result.ok && result.choice.sound === DEFAULT_SOUND && result.choice.offers.length === 0;

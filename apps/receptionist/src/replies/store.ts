@@ -1,4 +1,4 @@
-// Held replies store (s6-replies-that-wait, D61): persists text-channel drafts that wait for the
+// Held replies store: persists text-channel drafts that wait for the
 // operator to approve, edit or drop. Enforces one held reply per conversation at a time, preserves
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
 // an atomic `held -> sending` claim, and drops expired drafts after `replies.expire_days`.
@@ -20,7 +20,7 @@ export const HELD_REPLY_STATES = ['held', 'sent', 'dropped'] as const;
 export type HeldReplyState = (typeof HELD_REPLY_STATES)[number];
 
 /**
- * Where a held reply's approval in Human Review stands (PANT-3807, migration 0079):
+ * Where a held reply's approval in Human Review stands (migration 0079):
  * `unavailable` the service could not be reached or is not set up, `refused` it refused the request,
  * `asked` waiting for the owner, `denied`/`expired`/`cancelled` as the owner or service left it, `stale` a new
  * message came in before it was filed, `thread_changed` one came in after, `used` the approval was taken and the
@@ -63,18 +63,18 @@ export interface StoredHeldReply {
   readonly sentAt: string | null;
   readonly droppedAt: string | null;
   readonly dropReason: string | null;
-  /** Where its approval in Human Review stands (PANT-3807); null when none was needed. */
+  /** Where its approval in Human Review stands; null when none was needed. */
   readonly reviewState: ReviewState | null;
   readonly reviewRequestId: string | null;
   /** What happened when the approved text was sent: reported back to Human Review too. */
   readonly reviewOutcome: ReviewOutcome | null;
   readonly reviewNote: string | null;
   readonly reviewAt: string | null;
-  /** Why it was not sent, or will not be as things stand (s46-gate); words of ours for the operator. */
+  /** Why it was not sent, or will not be as things stand; words of ours for the operator. */
   readonly stopReason: string | null;
   /** Handed to the service with no answer: it counts as sent until the operator says it did not go out. */
   readonly sendUnknown: boolean;
-  /** A mail draft that is not in the mailbox: Cardea keeps it, and a yes here writes or sends it (s46-approve). */
+  /** A mail draft that is not in the mailbox: Cardea keeps it, and a yes here writes or sends it. */
   readonly keptMail: KeptMail | null;
   /** The mark of the yes it was written with, or of the request filed for it: what was out then. */
   readonly yesSeen: string | null;
@@ -182,7 +182,7 @@ export async function holdReply(
   const nowIso = now.toISOString();
   const expiresAt = new Date(now.getTime() + input.expireDays * DAY_MS).toISOString();
   const id = `rpl_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-  // A quarantined thread is never replied to (PANT-2942, G28).
+  // A quarantined thread is never replied to.
   if (await threadQuarantined(store, input.channelId, input.threadId)) {
     return { ok: false, reason: QUARANTINED_REPLY_REASON };
   }
@@ -267,7 +267,7 @@ export async function getActiveHeldReplyForSession(
   return row === undefined ? undefined : mapRow(row);
 }
 
-/** Updates the edited text of a held reply while keeping `draft_text` unchanged (S6.11). */
+/** Updates the edited text of a held reply while keeping `draft_text` unchanged. */
 export async function editHeldReply(
   store: Store,
   id: string,
@@ -292,7 +292,7 @@ export async function editHeldReply(
 }
 
 /**
- * Atomically claims a held reply for single-send delivery (S6.12). Only one concurrent caller wins;
+ * Atomically claims a held reply for single-send delivery. Only one concurrent caller wins;
  * every other caller sees `ok: false` and sends nothing.
  */
 export async function claimHeldReplyForSend(
@@ -364,7 +364,7 @@ export async function markHeldReplySent(
 }
 
 /**
- * A reply that went out, on the record as it was sent and not as it was drafted (s46-record). Its words are kept as
+ * A reply that went out, on the record as it was sent and not as it was drafted. Its words are kept as
  * those of its conversation are; a message Cardea started has no conversation, and its text is the operator's own.
  */
 export async function recordSentReply(tx: Store, salt: string, id: string): Promise<void> {
@@ -397,7 +397,7 @@ export async function releaseHeldReplyClaim(
 }
 
 /**
- * What a failed send of a claimed reply leaves behind (s46-gate, D181): a send whose end nobody knows counts as sent
+ * What a failed send of a claimed reply leaves behind: a send whose end nobody knows counts as sent
  * and is never repeated; after any other failure nothing left, and the reply waits again with the reason.
  */
 export async function settleFailedSend(

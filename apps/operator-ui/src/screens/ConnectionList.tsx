@@ -1,4 +1,4 @@
-// What the receptionist is connected to, in the server's own plain words (PANT-3424): the connections most
+// What the receptionist is connected to, in the server's own plain words: the connections most
 // operators set up first, the rest one step further. Connecting or changing one opens its setup page.
 import { Link } from 'wouter';
 import type { SettingsView } from '../api/operations';
@@ -6,7 +6,7 @@ import { PHONE_PATH, reconfigurePath } from './Settings';
 
 type Row = SettingsView['adapters'][number];
 
-/** The phone company, its keys and the number are one page (PANT-3453), so nobody sets up two rows by hand. */
+/** The phone company, its keys and the number are one page, so nobody sets up two rows by hand. */
 const hrefOf = (row: Row) =>
   row.adapter === null && (row.capability === 'channel' || row.capability === 'numbers')
     ? PHONE_PATH

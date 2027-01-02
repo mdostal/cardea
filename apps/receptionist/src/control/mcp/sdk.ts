@@ -133,7 +133,7 @@ export interface McpServerInfo {
 
 /**
  * Create an MCP server wrapper. This module is the only file in `apps/receptionist/src/`
- * allowed to import `@modelcontextprotocol/*` packages (D33).
+ * allowed to import `@modelcontextprotocol/*` packages.
  */
 export function createMcpSdkServer(info: McpServerInfo): McpServerInstance {
   const tools: StoredTool[] = [];

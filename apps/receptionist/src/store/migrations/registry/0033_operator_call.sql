@@ -1,4 +1,4 @@
--- PANT-3665: the operator's own phone, the update agents leave for a call, and the calls placed to it. A call here
+-- The operator's own phone, the update agents leave for a call, and the calls placed to it. A call here
 -- is in no receptionist's file, so no caller's card, search, score or memory can find it.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table operator_phone (

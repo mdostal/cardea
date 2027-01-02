@@ -1,4 +1,4 @@
-// `cardea assistants …` and `cardea roles …` (PANT-3333, D108): thin wrappers over the assistants and roles
+// `cardea assistants …` and `cardea roles …`: thin wrappers over the assistants and roles
 // operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -38,7 +38,7 @@ const greeting = (value: string, previous: unknown): unknown[] => {
   const match = /^\s*(\w+)(?:@(\w+))?(:off)?\s*=([\s\S]*)$/.exec(value);
   if (match === null)
     throw new OperationError(`--line takes kind=text, e.g. "hello=Hi, {name} here."; got "${value}".`);
-  // Where it is said (PANT-3754): kind@meeting or kind@both; without one, the phone.
+  // Where it is said: kind@meeting or kind@both; without one, the phone.
   const line = { kind: match[1], text: match[4], on: match[3] === undefined, use: match[2] ?? 'phone' };
   return [...(Array.isArray(previous) ? previous : []), line];
 };

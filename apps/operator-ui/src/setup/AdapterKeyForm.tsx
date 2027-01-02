@@ -1,4 +1,4 @@
-// Gives a receptionist's carrier, calendar, joiner or channel key in the browser (D110, PANT-3412). Each box says in
+// Gives a receptionist's carrier, calendar, joiner or channel key in the browser. Each box says in
 // one sentence what the key is and links to where to get it, both from the adapter. The boxes are plain password
 // boxes the page never reads into its state: the value goes from the box into one request, and the box is emptied.
 // A wrong key is refused with the provider's plain words and is typed again in the same box.

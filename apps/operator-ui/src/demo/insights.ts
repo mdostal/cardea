@@ -1,4 +1,4 @@
-// The demo's answer for Insights (PANT-3892): the example calls of the visitor's receptionists, counted as the service
+// The demo's answer for Insights: the example calls of the visitor's receptionists, counted as the service
 // counts them. The calls are of today, so the days before are empty and there is nothing to compare with.
 import type { InsightFigures, Insights, OperationInput } from '../api/operations';
 import { demoConversations } from './conversations';

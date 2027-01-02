@@ -1,7 +1,7 @@
-// The one reader of the recording block outside src/settings (s1-recording-minimum, B5.22). It
+// The one reader of the recording block outside src/settings. It
 // goes through the settings service, so the block is validated before anything here sees it, and
 // hands the rest of the application a small policy object in its own words. Nothing here writes:
-// changing the recording default is a settings change that a person confirms (D41).
+// changing the recording default is a settings change that a person confirms.
 import type { DoctorFinding } from '@cardea/conversation';
 import type { HomePath } from '../home/resolve.js';
 import { openInstalledRegistry } from '../settings/install.js';

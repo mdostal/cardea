@@ -1,5 +1,5 @@
-// A character's 3D model as the operator UI receives it (PANT-3421): one self-contained GLB, checked here
-// before a byte leaves the listener. The file is untrusted data (D66: Cardea makes no art, a character maker
+// A character's 3D model as the operator UI receives it: one self-contained GLB, checked here
+// before a byte leaves the listener. The file is untrusted data (Cardea makes no art, a character maker
 // supplied it), so nothing in it is ever fetched: a GLB or VRM that names an outside file or address is
 // refused, and a glTF JSON file has its embedded `data:` buffers and images packed into one binary chunk.
 // glTF has no scripts; the browser's loader is also told to load no address at all.

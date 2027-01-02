@@ -1,11 +1,11 @@
-// Every home that runs one program folder, updated as one (PANT-3854). "Add an organisation" gives a company a home
+// Every home that runs one program folder, updated as one. "Add an organisation" gives a company a home
 // and a service of its own and leaves the program folder shared; an update that replaced the folder under one home
 // only would leave the others running old code from memory over a changed folder, on databases not migrated.
 //
 // The first home's target owns the folder: the lock, the journal, the build, the swap and putting the old code back
 // are its alone. Each home has its own service and databases: stop, the copy, the migration, start, the health
 // check and putting its databases back run for every home, so a rollback brings all of them back. A step that
-// fails names the home it failed for. A home that was switched off stays off (PANT-4304): an update must not start
+// fails names the home it failed for. A home that was switched off stays off: an update must not start
 // the old copy of an install that moved away, which would take its phone number back.
 import type { UpdateTarget } from './target.js';
 
@@ -19,7 +19,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 /**
  * The target of `first` (which owns the program folder) and `others` together, plus an optional shared-page `door`
- * service that runs the same program folder (PANT-4911). The door stops first and starts last (on rollback too),
+ * service that runs the same program folder. The door stops first and starts last (on rollback too),
  * and has no databases of its own. With no others and no door it is `first.target` itself, so an install with one
  * home updates as it always did.
  */

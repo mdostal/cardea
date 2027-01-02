@@ -1,4 +1,4 @@
-// Carrying one Human Review request to the person and their answer back (D158, PANT-3808).
+// Carrying one Human Review request to the person and their answer back.
 //
 // Cardea only carries. Human Review decides what may be answered here and whether the proof is enough;
 // the verifier (Portunus) checks the person. The relay is a small state machine outside any model:
@@ -42,7 +42,7 @@ export interface RelayOptions {
   readonly channel: RelayChannel;
   /** Where this conversation is: the DM's user, the number that called or was called. */
   readonly address: string;
-  /** The owner's confirmed addresses and numbers (D124 and the operator's settings). */
+  /** The owner's confirmed addresses and numbers, from the operator's settings. */
   readonly confirmedAddresses: readonly string[];
   /** Who the owner is in Human Review's `people`. */
   readonly person: string;
@@ -50,7 +50,7 @@ export interface RelayOptions {
   readonly conversation: string;
   /** The verifier method the person answers with (`totp`, `hardware-code`, ...). */
   readonly method: string;
-  /** D158 point 7: seconds a good check covers later answers in this conversation. 0, the default, is off. */
+  /** Seconds a good check covers later answers in this conversation. 0, the default, is off. */
   readonly sessionSeconds?: number;
   readonly emit?: (event: RelayEvent) => void;
   readonly now?: () => number;

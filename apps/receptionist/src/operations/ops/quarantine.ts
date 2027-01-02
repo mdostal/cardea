@@ -1,8 +1,8 @@
-// The quarantine operations (PANT-2942, S13.7, G28, D27, D41): list and show what triage quarantined
+// The quarantine operations: list and show what triage quarantined
 // for scam signals, and release one. Sender, subject and excerpt came from outside: the output marks
 // them untrusted, so the API and MCP return them in the `untrusted` envelope. Releasing lets the thread
 // be triaged without the quarantine again, so only a person at the terminal approves it. Adding one by
-// hand (PANT-2943, the Inbox page) only narrows what Cardea does, so it needs a confirmation, not an
+// hand (the Inbox page) only narrows what Cardea does, so it needs a confirmation, not an
 // approval.
 import { z } from 'zod';
 import type { HomePath } from '../../home/resolve.js';

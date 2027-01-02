@@ -1,9 +1,9 @@
-// The engine's limit counter (D38 layer two, B4.30). Every limit in
+// The engine's limit counter (safety layer two). Every limit in
 // `ConversationLimits` is enforced here, in code outside the model. A limit is
 // breached when its value goes past the configured maximum; the counter then
 // answers with an `end` verdict carrying the limit's reason code.
 //
-// Counting rules (s1-engine-turn-loop design decisions):
+// Counting rules:
 // - turns: every turn handed to the engine counts, before the model is called;
 // - duration: milliseconds since the conversation started, on the injected clock;
 // - repeats: a reply repeats when its normalised text (lower case, letters and
@@ -18,13 +18,13 @@
 // - tool calls: always zero, because no request carries a tool field;
 // - DTMF: digits received in the last 60,000 ms;
 // - cost units: input tokens plus four times output tokens, summed over the
-//   conversation. A cheap, monotonic proxy until the cost study (D40).
+//   conversation. A cheap, monotonic proxy until the cost study.
 import type { ConversationLimits, GuardReasonCode, GuardVerdict, LimitCounter, LimitEvent } from '../safety-types.js';
 import { validateLimits } from '../safety-types.js';
 
 const DTMF_WINDOW_MS = 60_000;
 
-/** Cost units for one model call: input tokens plus four times output tokens (D40 proxy). */
+/** Cost units for one model call: input tokens plus four times output tokens. */
 export function costUnits(usage: { inputTokens: number; outputTokens: number }): number {
   return usage.inputTokens + 4 * usage.outputTokens;
 }

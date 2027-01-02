@@ -1,4 +1,4 @@
-// How an operator starts Cardea at a terminal, as a command they can paste (PANT-3360). An install kept in one
+// How an operator starts Cardea at a terminal, as a command they can paste. An install kept in one
 // folder (`<folder>/program/app` beside `<folder>/bin/cardea`) is not on PATH, so its commands name the launcher.
 import { accessSync, constants } from 'node:fs';
 import { resolve } from 'node:path';

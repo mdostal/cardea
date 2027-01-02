@@ -1,5 +1,5 @@
-// A second model of a receptionist by name: the deep thinker (`brain.model`, PANT-3537) and the call judge
-// (`judge.model`, PANT-3286). A model of the receptionist's own llm adapter shares its key and endpoint; a
+// A second model of a receptionist by name: the deep thinker (`brain.model`) and the call judge
+// (`judge.model`). A model of the receptionist's own llm adapter shares its key and endpoint; a
 // model of another company is built by that company's adapter with its own stored key.
 import type { AdapterDescriptor, LlmAdapter } from '@cardea/conversation';
 import type { NamedModel } from '../adapters/llm/deep.js';

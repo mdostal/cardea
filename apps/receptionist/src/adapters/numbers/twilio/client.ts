@@ -1,4 +1,4 @@
-// The Twilio numbers client (s1-numbers-twilio): the carrier's API for numbers, through `twilio`. The
+// The Twilio numbers client: the carrier's API for numbers, through `twilio`. The
 // recorder (src/recording) and the dial-in join (channel/phone-twilio/meeting-dial.ts) make their own few
 // requests; the rest of the phone channel uses the package's signature and TwiML helpers, which make none.
 // It narrows the SDK to the six calls the numbers adapter needs, returns plain records, and turns every SDK failure into a
@@ -89,9 +89,9 @@ export interface TwilioNumbersClient {
     sid: string,
     u: { voiceUrl: string; voiceMethod: 'POST'; statusCallback?: string; statusCallbackMethod?: 'POST' },
   ): Promise<TwilioIncomingRecord>;
-  /** Sets `VoiceCallerIdLookup` on a number (PANT-3641); absent for a company that copies Twilio's API without it. */
+  /** Sets `VoiceCallerIdLookup` on a number; absent for a company that copies Twilio's API without it. */
   setCallerIdLookup?(sid: string, on: boolean): Promise<void>;
-  /** Whether that lookup is on there now (PANT-4168); undefined when the answer does not say. */
+  /** Whether that lookup is on there now; undefined when the answer does not say. */
   callerIdLookup?(sid: string): Promise<boolean | undefined>;
 }
 

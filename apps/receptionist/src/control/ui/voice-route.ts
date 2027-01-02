@@ -1,4 +1,4 @@
-// `GET /api/v1/ui/voice` (PANT-3415, D110): the Talk page's voice, in the same tab. The browser
+// `GET /api/v1/ui/voice`: the Talk page's voice, in the same tab. The browser
 // sends the operator's microphone as 16 kHz mono PCM over one WebSocket on the operator listener,
 // and the route plays it into a new `talk-` room on the receptionist's own local voice pair; the
 // assistant's audio comes back the same way. Going through the listener, not straight to the
@@ -53,9 +53,9 @@ export interface VoiceSession {
 }
 
 export interface VoiceLegOptions {
-  /** The setup interview to hold in place of a call (PANT-3461). */
+  /** The setup interview to hold in place of a call. */
   interview?: string;
-  /** Answers as this assistant, as the Customize page has it and not saved (PANT-3532). */
+  /** Answers as this assistant, as the Customize page has it and not saved. */
   trying?: TriedAssistant;
 }
 
@@ -75,7 +75,7 @@ const SLUG = /^[a-z0-9-]{1,32}$/;
 interface Hello {
   token: string;
   receptionist: string;
-  /** The setup interview to hold in place of a call (PANT-3461). */
+  /** The setup interview to hold in place of a call. */
   interview?: string;
   trying?: TriedAssistant;
 }

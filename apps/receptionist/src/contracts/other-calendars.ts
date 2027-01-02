@@ -1,4 +1,4 @@
-// What a calendar adapter offers beside its own calendar (PANT-3758): the further calendars its connected
+// What a calendar adapter offers beside its own calendar: the further calendars its connected
 // account can see, and one of them read by id. Read only, like the calendar contract. An adapter without it
 // keeps reading its one calendar. Names and every text of an event are data from outside.
 import type { CalendarEvent, CalendarOption, CalendarWindow } from './calendar.js';

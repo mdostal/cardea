@@ -11,7 +11,7 @@ export type RecordingEraser = Pick<CallRecorder, 'delete'>;
 /** The recorder of the channel a call came in on; undefined when that channel records nothing it can delete. */
 export type ErasersByChannel = (channelId: string) => RecordingEraser | undefined;
 
-/** A meeting's sound is only ever a file here (PANT-4250): when that is gone, nothing is left. */
+/** A meeting's sound is only ever a file here: when that is gone, nothing is left. */
 const ONLY_HERE: readonly string[] = ['channel.meet-browser', 'channel.capture'];
 
 const unreachable = (error: unknown): boolean => {

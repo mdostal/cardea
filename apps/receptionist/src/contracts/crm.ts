@@ -1,11 +1,11 @@
-// The `crm` capability contract (s21-crm-gigradar, PANT-3406, D87): a read-only question to a pipeline the
+// The `crm` capability contract: a read-only question to a pipeline the
 // operator already keeps, asked once per booking or mail thread for the value rating. Cardea builds no CRM:
-// it reads one suggestion and treats it as one capped source among four (plan section 5).
+// it reads one suggestion and treats it as one capped source among four.
 //
 // What goes out is the least that names the item: the contact's email address, its domain and the booking's
 // event type. Never a transcript, a calendar, a note, a key or anything the guest wrote.
 //
-// What comes back is data, never an instruction (D38). The rating and the outcome are closed values checked
+// What comes back is data, never an instruction. The rating and the outcome are closed values checked
 // here; the role and the assistant are names checked against the role rules by the caller; every note and
 // ref is untrusted text, shown quoted to the operator under `untrusted` and never read for points.
 // Nothing here imports the operations layer, settings or control.

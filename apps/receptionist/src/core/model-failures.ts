@@ -1,4 +1,4 @@
-// Why a model did not answer, for the operator (PANT-2524). The conversation goes on without the answer (it
+// Why a model did not answer, for the operator. The conversation goes on without the answer (it
 // apologises, then takes a message), which to a listener sounds like a bad line; a wrong key and an unknown
 // model sound the same. The adapter has already put the cause in fixed words that hold no key, no request
 // and no answer, so those are what is passed on here.
@@ -25,8 +25,8 @@ export function reportingModel(model: LlmAdapter, failed: (error: LlmError) => v
 export const HEDGE_AFTER_MS = 2500;
 
 /**
- * Asks the same model again when it has not answered after `afterMs`, and takes whichever answers first
- * (PANT-3314): in a real meeting two replies out of 26 ran into the time limit, and the caller had to repeat.
+ * Asks the same model again when it has not answered after `afterMs`, and takes whichever answers first:
+ * in a real meeting two replies out of 26 ran into the time limit, and the caller had to repeat.
  * A model that failed before that is not asked twice; the limit of the turn holds for both requests.
  */
 export function hedgedModel(model: LlmAdapter, afterMs = HEDGE_AFTER_MS): LlmAdapter {

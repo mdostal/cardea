@@ -1,4 +1,4 @@
-// Reserved port for human approval of safety-critical operations (F6b, D41).
+// Reserved port for human approval of safety-critical operations.
 // An external service (such as Consus in Pantheon mode) can replace the terminal implementation
 // later; in standalone mode, `terminal.ts` is the sole implementation (test-enforced).
 import type { Secret } from '@cardea/conversation';
@@ -13,21 +13,21 @@ export interface ApprovalRequest {
   summary: string;
   surface: OperationVia;
   /**
-   * Protected values that wait with the request (a calendar link typed in the browser, D41), by the
+   * Protected values that wait with the request (a calendar link typed in the browser), by the
    * answers key they were asked under. Kept apart from the input, never shown, and deleted when the
    * approval is decided or expires. Handed to the operation only when a person approves it.
    */
   held?: ReadonlyMap<string, Secret>;
   /**
-   * Who asked, as the surface knows them (PANT-3542): `token:<id>`, `ui`, `mcp:<token or client>` or `cli`. Requests
+   * Who asked, as the surface knows them: `token:<id>`, `ui`, `mcp:<token or client>` or `cli`. Requests
    * from one requester may be approved together. Never a secret.
    */
   requester?: string;
-  /** What the thing to be changed holds now, for an operation that can say (PANT-3542). */
+  /** What the thing to be changed holds now, for an operation that can say. */
   target?: ApprovalTarget;
 }
 
-/** One value a request would change, as it was when the request was made (PANT-3542). */
+/** One value a request would change, as it was when the request was made. */
 export interface ApprovalTarget {
   /** The setting or field, in the words of the operation, e.g. `booking.mode`. */
   name: string;
@@ -46,7 +46,7 @@ export interface PendingApproval {
   createdAt: number;
   expiresAt: number;
   status: ApprovalStatus;
-  /** Who asked; null for a request made before PANT-3542. */
+  /** Who asked; null for a request an older version made. */
   requester?: string | null;
   /** The value the request would change, as it was when it was made. */
   target?: ApprovalTarget | null;
@@ -67,12 +67,12 @@ export type AskAgainResult =
 export interface ApprovalsPort {
   request(req: ApprovalRequest): Promise<PendingApproval>;
   list(): Promise<PendingApproval[]>;
-  /** Expired requests still kept (30 days), newest first, that nobody asked again yet (PANT-3542). */
+  /** Expired requests still kept (30 days), newest first, that nobody asked again yet. */
   ranOut(): Promise<PendingApproval[]>;
   /**
    * Makes a new pending request with the change of the expired request `id`, after checking it again against
    * today's settings. It never applies anything: the new request waits for a person like any other. Only a person
-   * asks again, at a terminal or in a signed-in browser; API and MCP have no way to (D41).
+   * asks again, at a terminal or in a signed-in browser; API and MCP have no way to.
    */
   askAgain(id: string, by: string): Promise<AskAgainResult>;
   /**
@@ -86,13 +86,13 @@ export interface ApprovalsPort {
     opts?: {
       secrets?: ReadonlyMap<string, Secret>;
       /**
-       * True only when the person typed back the one-time code shown at this terminal (D93). An
+       * True only when the person typed back the one-time code shown at this terminal. An
        * operation marked `terminalCode` is never applied without it.
        */
       codeConfirmed?: boolean;
     },
   ): Promise<ApprovalResult>;
-  /** Records a wrong code typed back for `id` (D93); the approval stays pending. */
+  /** Records a wrong code typed back for `id`; the approval stays pending. */
   rejectCode(id: string, approver: string): Promise<void>;
   /** Refuses a pending approval: nothing it asked for happens, and the values held with it are deleted. */
   refuse(id: string, approver: string): Promise<ApprovalResult>;

@@ -1,4 +1,4 @@
-// The host's guard and monitor (s1-safety-minimum, D38 layers two and three).
+// The host's guard and monitor (safety layers two and three).
 // Everything the guard protects comes from this side of the trust boundary:
 // - protected texts: the rules of both setups (with and without targets),
 //   from the rules provider;
@@ -6,7 +6,7 @@
 // - forbidden strings: the registered secrets, the number table and the
 //   internal names (provider, model) the operator's setup uses, and the
 //   operator's own never-say list.
-// Every reply is also held to the never-accept rule (PANT-3530): one that agrees to an offer, a price, a trial
+// Every reply is also held to the never-accept rule: one that agrees to an offer, a price, a trial
 // or terms is refused, whatever the receptionist's type or settings. A stored field is not, since it may
 // quote the caller.
 // Nothing here is read from the model, the caller or memory.
@@ -50,8 +50,8 @@ export interface SafetyDeps {
 export interface SafetyFactories {
   guardFactory(info: HostSessionInfo): OutputGuard;
   /**
-   * The same guard's options, for a realtime governor that runs the guard on a streamed transcript
-   * (PANT-2921): the governor builds its own matcher from them, with its own refusal line.
+   * The same guard's options, for a realtime governor that runs the guard on a streamed transcript:
+   * the governor builds its own matcher from them, with its own refusal line.
    */
   guardOptions(info: HostSessionInfo): Omit<OutputGuardOptions, 'lines'>;
   monitorFactory(info: HostSessionInfo): ConversationMonitor;
@@ -69,14 +69,14 @@ export function targetNumbers(config: ScreeningConfig): string[] {
 
 /**
  * The fit criteria: the distinctive, internal part of the rules. The operator's segments say who the operator
- * serves, which the receptionist tells callers, so they are not withheld (PANT-2675).
+ * serves, which the receptionist tells callers, so they are not withheld.
  */
 export function confidentialTexts(config: ScreeningConfig): string[] {
   const lines = [...config.fitCriteria];
   return lines.length === 0 ? [] : [lines.join('\n')];
 }
 
-/** An in-memory `VerdictSink`, newest last, for tests and until call records are stored (s1-call-records-ops). */
+/** An in-memory `VerdictSink`, newest last, for tests and until call records are stored. */
 export function createVerdictLog(max = 1000): VerdictSink & { readonly records: readonly VerdictRecord[] } {
   const records: VerdictRecord[] = [];
   return {
@@ -89,7 +89,7 @@ export function createVerdictLog(max = 1000): VerdictSink & { readonly records: 
 }
 
 /**
- * Prices only from the knowledge (PANT-3530), on unless the operator switched it off: a price in a reply must
+ * Prices only from the knowledge, on unless the operator switched it off: a price in a reply must
  * be one the rules give (the operator's text, the standing offer, the referral terms) or the turn's public
  * knowledge. Replies only: a stored field holds the caller's own words, and their figures are theirs.
  */
@@ -98,7 +98,7 @@ const pricesFrom = (config: ScreeningConfig, rulesTexts: readonly string[]): { p
     ? {}
     : { pricesFrom: [...rulesTexts, createScreeningPolicy(config).rules().text] };
 
-/** The share the operator pays a partner who brings work: a reply may name it (PANT-3315), and agrees to nothing by it. */
+/** The share the operator pays a partner who brings work: a reply may name it, and agrees to nothing by it. */
 const offeredFee = ({ desk }: ScreeningConfig): Pick<OutputGuardOptions, 'offeredFee'> =>
   desk?.referral?.wePay === undefined ? {} : { offeredFee: desk.referral.wePay };
 
@@ -122,24 +122,24 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       protectedTexts,
       confidentialTexts: confidentialTexts(config),
       // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
-      // sayable, or a reply quoting it would be refused (PANT-2675).
+      // sayable, or a reply quoting it would be refused.
       sayableTexts: [
         ...config.operatorSegments,
-        // The answer to "are you a real person?" is written into the rules to be said word for word (PANT-3621).
+        // The answer to "are you a real person?" is written into the rules to be said word for word.
         personAnswerOf(config),
-        // A character's catchphrases and example answers are its own words (PANT-3656): eight of them in a row leak nothing.
+        // A character's catchphrases and example answers are its own words: eight of them in a row leak nothing.
         ...mannerSayables(config.characterPersona?.manner),
-        // So are its sample lines (PANT-3690): a face brought in from Flayr introduces itself with them.
+        // So are its sample lines: a face brought in from Flayr introduces itself with them.
         // One that claims to be a person stays refused.
         ...(config.characterPersona?.sample_lines ?? []).filter((line) => !claimsHuman(line)),
-        // What it offers when asked what it can do is meant to be said (PANT-3003), as any protected form of the
-        // rules lists it: with nobody to put a caller through to, other offers stand side by side (PANT-3640).
+        // What it offers when asked what it can do is meant to be said, as any protected form of the
+        // rules lists it: with nobody to put a caller through to, other offers stand side by side.
         ...protectedTexts.map(deskSectionOf).filter((section) => section !== ''),
         // The offer is said as the rules give it, often with its label ("our standing offer: ..."): eight words
-        // of the rules in a row that leak nothing (PANT-3269). Runs into the lines around it stay refused.
+        // of the rules in a row that leak nothing. Runs into the lines around it stay refused.
         ...(config.sellers?.standingOffer ? [standingOfferLine(config.sellers.standingOffer)] : []),
-        // A would-be partner is told the terms of their direction, and the rules give them as full sentences (PANT-3315):
-        // "a referral fee of 10 to 20 percent of that work" was refused as a leak (PANT-3704).
+        // A would-be partner is told the terms of their direction, and the rules give them as full sentences:
+        // "a referral fee of 10 to 20 percent of that work" was refused as a leak.
         ...(config.desk?.referral === undefined ? [] : referralTermsText(config.desk.referral).slice(1, 3)),
       ],
       forbiddenSubstrings: [
@@ -172,7 +172,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     guardOptions: (info: HostSessionInfo) => {
-      // A Live session is set up with the speech form of the rules (PANT-3017): no reply may repeat either form.
+      // A Live session is set up with the speech form of the rules: no reply may repeat either form.
       const { lines: _lines, ...options } = guardOptions(
         info.config,
         rulesTextsOf(info).flatMap((text) => [text, speechRulesText(text)]),

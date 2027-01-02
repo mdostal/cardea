@@ -1,7 +1,7 @@
 // Vultr (API v2) rents a cloud instance billed by the hour up to the plan's monthly price. Plans,
 // regions, the Debian image and that monthly price are read from Vultr on every call, never hard-coded.
 // Plans and regions are public, so a quote needs no token; renting, inspecting and releasing use the
-// API key typed at the terminal (D45). The service is the instance ID; Vultr has no order number.
+// API key typed at the terminal. The service is the instance ID; Vultr has no order number.
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';

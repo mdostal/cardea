@@ -1,8 +1,8 @@
-// The caller's request to stop recording (s1-recording-minimum, D42), detected by code. The model
+// The caller's request to stop recording, detected by code. The model
 // has no recording action, so these phrases are the only way anything said on a call reaches the
 // recording, and all they can do is stop it. Deterministic: English phrases with the usual
 // speech-to-text spellings. An ordinary refusal counts as well as the phrase of the long
-// announcement (PANT-4294), because the short one names none; where a sentence could be either, it
+// announcement, because the short one names none; where a sentence could be either, it
 // stops. It never detects a request to start recording, to keep it on or to change a setting. A
 // refusal in words it does not know leaves the recording running, and the model then says which
 // words stop it (screening/rules-text.ts).

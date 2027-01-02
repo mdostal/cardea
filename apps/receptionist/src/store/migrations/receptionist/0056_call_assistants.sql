@@ -1,4 +1,4 @@
--- Which assistant answered each call, and how it was picked (PANT-3359, D108): `default`, `requested` (named
+-- Which assistant answered each call, and how it was picked: `default`, `requested` (named
 -- by the line, invitation or desk rule), `mix` (picked by weight) or `returning` (the assistant a person met
 -- before). Null on calls from before assistants were recorded.
 -- assistant_picks: the assistant a person was last given from this role's mix, so they meet it again. `open`

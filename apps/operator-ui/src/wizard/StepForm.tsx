@@ -36,7 +36,7 @@ export interface StepFormProps {
 }
 
 /**
- * A help line that sends a person to a terminal (PANT-3649): one with a `cardea` command, or one that says a
+ * A help line that sends a person to a terminal: one with a `cardea` command, or one that says a
  * change is made at a terminal. The recording paths' "Typing at the terminal" names a channel, not a step to take.
  */
 const TERMINAL_LINE = /`?\bcardea [a-z]|(?<!Typing )\b(?:at|in) (?:the|a|this) terminal\b/i;
@@ -44,7 +44,7 @@ const TERMINAL_LINE = /`?\bcardea [a-z]|(?<!Typing )\b(?:at|in) (?:the|a|this) t
 /**
  * A step's help split for the page: the lines a person reads, and the lines kept closed under "At a terminal".
  * The same help reads in full at the terminal; on the page those lines are what no page does yet, or what is
- * decided at a terminal on purpose (D41), listed in `docs/operator-ui.md`.
+ * decided at a terminal on purpose, listed in `docs/operator-ui.md`.
  */
 export function pageHelp(text: string): { page: string; terminal: string[] } {
   const page: string[] = [];
@@ -97,7 +97,7 @@ export function StepForm({
   // Unwrapped first, so a sentence broken over two lines moves as one.
   const { page: help, terminal: terminalHelp } = pageHelp(browserHelp(fullHelp ?? '', answers.slug));
   // On "How it is built" the recommended set is the primary button and what Enter takes; choosing each
-  // piece is the expert path (PANT-3162, walkthrough #12).
+  // piece is the expert path (walkthrough #12).
   const recommendedFirst = step.stack !== undefined && step.skipField !== undefined;
 
   const inGrid = new Set((step.grid?.rows ?? []).flatMap((row) => [row.pick, row.usual]));

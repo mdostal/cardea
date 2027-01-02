@@ -1,4 +1,4 @@
-// The RDAP domain lookup (PANT-2942, S13.7): when a sender's domain was registered, read from the
+// The RDAP domain lookup: when a sender's domain was registered, read from the
 // public RDAP bootstrap service. Only the domain name leaves the machine; no key is needed. Answers
 // are cached, a failure is never cached for long, and every failure is `failed` (never a throw), so
 // triage holds the message for the operator instead of guessing. Tests pass a fake `fetch`.

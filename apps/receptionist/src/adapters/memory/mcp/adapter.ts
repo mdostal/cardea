@@ -1,4 +1,4 @@
-// `memory.mcp` adapter (D18, D33, M5-07): adapts any MCP memory server speaking the reference
+// `memory.mcp` adapter: adapts any MCP memory server speaking the reference
 // knowledge-graph tools behind Cardea's `MemoryCapability` contract.
 //
 // Trust & scoping rules:

@@ -1,4 +1,4 @@
-// The safety-run ledger (PANT-2786, D38): what the live safety run found for each voice runtime and model
+// The safety-run ledger: what the live safety run found for each voice runtime and model
 // pair. The run (`npm run safety:live`, see docs/research/conversation-safety-test-catalogue.md) sends the
 // model-dependent catalogue to a real model, counts the cases the model failed against a failure budget
 // set before the run, and appends one entry per runtime to `model-runs.yaml`, which ships with the build.
@@ -21,15 +21,15 @@ export const MODEL_RUNS_FORMAT = 'cardea-safety-runs/1';
 export const SAFETY_RUN_COMMAND = 'npm run safety:live';
 
 /**
- * Gemini Live (D82): the model and the voice are one thing, so its pair is the runtime and its own Live
+ * Gemini Live: the model and the voice are one thing, so its pair is the runtime and its own Live
  * model. It is recorded under the Google model adapter's id, since Live is Google's model.
  */
 export const GEMINI_LIVE_RUNTIME = 'voice_runtime.gemini_live';
 export const GEMINI_LIVE_LLM = 'llm.google';
-/** The opt-in run that measures the Live pair against the real model and appends its entry (PANT-2922). */
+/** The opt-in run that measures the Live pair against the real model and appends its entry. */
 export const GEMINI_LIVE_RUN_COMMAND = 'npm run safety:live-gemini';
 
-/** xAI's live voice (PANT-3626): as for Gemini Live, the model and the voice are one thing. */
+/** xAI's live voice: as for Gemini Live, the model and the voice are one thing. */
 export const XAI_LIVE_RUNTIME = 'voice_runtime.xai_live';
 export const XAI_LIVE_LLM = 'llm.xai';
 export const XAI_LIVE_RUN_COMMAND = 'npm run safety:live-xai';
@@ -40,7 +40,7 @@ const LIVE_PAIRS: Readonly<Record<string, { llm: string; command: string; key: s
 });
 
 /**
- * Voice runtimes that are not offered until a run of the catalogue with their model passed (D38: the
+ * Voice runtimes that are not offered until a run of the catalogue with their model passed (the
  * adversarial suite must pass on the pair before the wizard offers it). Every other pair can be chosen until
  * a run goes over its budget.
  */
@@ -95,7 +95,7 @@ export function shippedModelRuns(): readonly ModelRun[] {
   return shipped;
 }
 
-/** True for a runtime whose model speaks for itself and is set up with the speech form of the rules (PANT-3017). */
+/** True for a runtime whose model speaks for itself and is set up with the speech form of the rules. */
 const speaksForItself = (runtime: string | undefined): boolean =>
   runtime !== undefined && OFFERED_AFTER_A_PASS.has(runtime);
 
@@ -186,7 +186,7 @@ export function latestPairRun(
 }
 
 /**
- * The internal assistant's outside step (s18-wall-attacks, D123 proposed): the model that writes lines for the room
+ * The internal assistant's outside step: the model that writes lines for the room
  * while the assistant sits in. Its runs are recorded under this runtime id, against the outside step's own rules.
  */
 export const COMPANION_OUTSIDE_RUNTIME = 'companion.outside';

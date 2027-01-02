@@ -1,4 +1,4 @@
--- PANT-3747 (D157): who rang which line, for the operator. `caller_number` is the caller's number in E.164 as the
+-- Who rang which line, for the operator. `caller_number` is the caller's number in E.164 as the
 -- phone company sent it: outside data, shown only with `read_sensitive`, deleted with the transcript and with the
 -- person. `number_withheld` is 1 when no readable number came with the call, 0 when one did. `line_id` is the id
 -- (`phone_lines.line_id` in instance.db) of the line that was dialled: random, never the number, and it stays when

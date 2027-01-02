@@ -1,4 +1,4 @@
-// Setup interviews in the receptionist's own file (S16-09): one row per interview name, rewritten after
+// Setup interviews in the receptionist's own file: one row per interview name, rewritten after
 // every turn, so a call that drops loses nothing that was understood.
 import type { Store } from '../store/sqlite.js';
 import { type Checklist, emptyChecklist } from './checklist.js';

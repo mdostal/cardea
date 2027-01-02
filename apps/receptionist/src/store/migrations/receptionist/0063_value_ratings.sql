@@ -1,4 +1,4 @@
--- s21-value-rating (PANT-3402): the value rating of each booking and inbound mail thread, with every
+-- The value rating of each booking and inbound mail thread, with every
 -- earlier rating kept. A new fact (a brief arriving late) adds the next version; nothing is replaced.
 -- Operator only: the guest channel, guest tokens, meeting openings and drafts never read this table.
 -- Fact names, notes, bands and red flags are fixed words from code. `claims_json` and the `ref` of a

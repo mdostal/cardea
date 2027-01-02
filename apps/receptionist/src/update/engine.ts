@@ -1,4 +1,4 @@
-// `cardea update apply` (PANT-3318): fetch the newest release, refuse it unless it is verified, build
+// `cardea update apply`: fetch the newest release, refuse it unless it is verified, build
 // it beside the running version, and only then stop, back up the databases, swap, migrate, start and
 // wait for the health check. When any step after the stop fails, the old code and the old databases
 // both go back: a newer build can upgrade a home so far that the older one no longer opens it.
@@ -13,7 +13,7 @@
 // databases are put back at most once; whatever a restore replaces is set aside, never deleted; and
 // nothing is stopped to end it while a call is live or a meeting is held.
 //
-// Several homes can run one program folder (PANT-3854): the target then holds them all (group.ts), every
+// Several homes can run one program folder: the target then holds them all (group.ts), every
 // home is stopped, copied, migrated, started and checked, a rollback brings every one back, and the
 // result names the home that did not answer.
 import type { KeyObject } from 'node:crypto';
@@ -61,7 +61,7 @@ export interface ApplyResult {
   from: string;
   to?: string;
   reason?: string;
-  /** The home whose service did not answer its health check, when the update held several (PANT-3854). */
+  /** The home whose service did not answer its health check, when the update held several. */
   failed?: string;
   lines: string[];
 }

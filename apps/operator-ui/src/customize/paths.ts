@@ -1,4 +1,4 @@
-// Addresses of the Customize page (PANT-3532). It is one assistant's page; from a place that knows only the
+// Addresses of the Customize page. It is one assistant's page; from a place that knows only the
 // receptionist, `role` leads to the assistant that answers for it.
 export type CustomizePart = 'voice' | 'persona' | 'words' | 'greetings' | 'sound' | 'character' | 'thinking' | 'who';
 

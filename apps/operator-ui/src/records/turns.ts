@@ -1,5 +1,5 @@
 // A stored call's transcript as the stream's spoken events, so the shared `Transcript` draws it on the call page
-// and on a meeting's page alike (PANT-3659). Every line stays under `untrusted`.
+// and on a meeting's page alike. Every line stays under `untrusted`.
 import type { StreamEvent } from '../api/events';
 import { type CallRecord, type Untrusted, untrustedAt } from '../api/operations';
 

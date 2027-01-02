@@ -1,4 +1,4 @@
-// Keeps "find what was said" up to date while the service runs (PANT-4255): the words of every finished conversation,
+// Keeps "find what was said" up to date while the service runs: the words of every finished conversation,
 // and after an upgrade those of all earlier ones, are put in the index in short steps with rests between them, and
 // what was deleted is cleaned out of its pages. The start does not wait for it, and it stands still while anybody is in
 // a conversation: a step is short, but a busy disk can hold it, and everything in this process, for seconds. What a

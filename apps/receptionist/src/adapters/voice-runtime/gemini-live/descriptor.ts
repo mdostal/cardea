@@ -1,8 +1,8 @@
-// The Gemini Live runtime's descriptor (PANT-2921, D16 to D19, D41, D45): strict settings, the Google
+// The Gemini Live runtime's descriptor: strict settings, the Google
 // key (copied from the receptionist's Google model on a yes), one wizard step with the two sentences
 // the operator must read before choosing it (Google hears the callers; the Live models are previews),
 // and an offline doctor. Choosing or changing it is an adapter change, which waits for approval in
-// the terminal (D41). It runs on the Plivo phone path only in this version.
+// the terminal. It runs on the Plivo phone path only in this version.
 import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
 import {
@@ -23,7 +23,7 @@ import { createLiveWire } from './wire.js';
 export const GEMINI_LIVE_REUSE_FIELD = 'reuse_model_account';
 
 /**
- * Live models that answer in audio only (PANT-2922 and PANT-3270, measured): Google closes a session that asks
+ * Live models that answer in audio only (measured): Google closes a session that asks
  * one for text with code 1007, "the requested combination of response modalities (TEXT) is not supported", so
  * the `text_out` gate cannot run on them. A model not listed here is tried as asked.
  */
@@ -37,12 +37,12 @@ export const AUDIO_ONLY_LIVE_MODELS: readonly string[] = Object.freeze([
 export const textOutRefusal = (model: string): string =>
   `gate text_out needs a Live model that can answer in text; ${model} answers in audio only, so choose strict or cut`;
 
-/** Live models, the default first. Kept open as a setting (D56): a newer Live model needs no code change. */
+/** Live models, the default first. Kept open as a setting: a newer Live model needs no code change. */
 export const GEMINI_LIVE_MODELS = Object.freeze(['gemini-3.1-flash-live-preview'] as const);
 
-/** The sentence that says Google hears the callers (L15, as D64 says it for mail). */
+/** The sentence that says Google hears the callers. */
 export const LIVE_PRIVACY_SENTENCE = "With Gemini Live, Google hears the callers' voices and answers them itself.";
-/** The sentence that says the Live models are previews (L15). */
+/** The sentence that says the Live models are previews. */
 export const LIVE_PREVIEW_SENTENCE = 'The Gemini Live models are previews, so Google may change or withdraw them.';
 
 const SINGLE_LINE_ID = /^[^\p{Cc}]+$/u;
@@ -114,7 +114,7 @@ export const GEMINI_LIVE_WIZARD_STEPS: readonly WizardStep[] = Object.freeze([
   },
 ]);
 
-/** Where the Live pair stands in the safety-run ledger (PANT-2922, D82): one finding for the doctor. */
+/** Where the Live pair stands in the safety-run ledger: one finding for the doctor. */
 export function liveSafetyFinding(model: string = GEMINI_LIVE_MODELS[0]): DoctorFinding {
   const refused = unsafeRuntimeReason(GEMINI_LIVE_RUNTIME, model);
   if (refused !== undefined) {

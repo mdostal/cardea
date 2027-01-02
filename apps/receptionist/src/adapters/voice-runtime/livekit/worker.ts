@@ -1,9 +1,9 @@
-// The LiveKit agent worker (s1-livekit-runtime): the only file that imports
+// The LiveKit agent worker: the only file that imports
 // `@livekit/agents` and its plugins. It runs as a child process the supervisor
 // starts (`node worker.js start`); LiveKit Agents runs each room's job in a
 // process of its own. A job does the speech: voice activity detection
 // (Silero), speech to text and text to speech (OpenAI, or a speech server of
-// your own that speaks the OpenAI audio API, PANT-3460). It never calls a
+// your own that speaks the OpenAI audio API). It never calls a
 // model: the agent's `llmNode` sends each final transcript over the loopback
 // link to Cardea, where the engine answers, and speaks the reply text that
 // comes back.
@@ -299,7 +299,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       apiKey: process.env.LIVEKIT_API_KEY,
       apiSecret: process.env.LIVEKIT_API_SECRET,
       host: '127.0.0.1',
-      // The worker's health server: the port the service picked for it (PANT-3634), or a free one.
+      // The worker's health server: the port the service picked for it, or a free one.
       port: workerHealthPort(process.env),
       numIdleProcesses: 1,
     }),

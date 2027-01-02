@@ -1,4 +1,4 @@
-// Cardea in Google Meet's side panel (PANT-4315, D197). A page of its own, without the app: it has a pass and no
+// Cardea in Google Meet's side panel. A page of its own, without the app: it has a pass and no
 // sign-in, and asks the panel's own routes only. Rules:
 // - Without a pass it shows a code and nothing about the meeting. A pass that is refused is forgotten, and everything
 //   that was on the page with it.

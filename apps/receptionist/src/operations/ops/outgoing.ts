@@ -1,4 +1,4 @@
-// Messages whose end nobody knows (s46-gate, D181): the service was asked to send and never answered. They count as
+// Messages whose end nobody knows: the service was asked to send and never answered. They count as
 // sent, so nothing goes out twice, until the operator looks and says whether it left.
 import { z } from 'zod';
 import { PURPOSES } from '../../outgoing/record.js';
@@ -76,7 +76,7 @@ export const outgoingSettleOperation: Operation<typeof settleInput, typeof settl
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  // "It did not" clears the way for a second message, so a client with a token only asks (D41). The person at the
+  // "It did not" clears the way for a second message, so a client with a token only asks. The person at the
   // terminal or signed in at the browser has looked and says it at once (`browserDecides`).
   approvalRequiredWhen: ({ left }) => left === 'no',
   approvalRequiredWhenLabel: 'left=no: it did not go out, so it may be sent again',

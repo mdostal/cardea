@@ -1,4 +1,4 @@
-// Reads the important pages of one site (PANT-3520): its home page, then what the sitemap and the pages' own links
+// Reads the important pages of one site: its home page, then what the sitemap and the pages' own links
 // name, best first, at most 40. Every address, and every address a redirect names, goes through the checks of
 // page.ts (public https only, size and time limits, never a private network), stays on the same site, and is asked
 // of the site's robots.txt first. Pages are data: links are followed only as addresses, nothing else in them is.

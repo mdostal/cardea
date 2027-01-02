@@ -1,4 +1,4 @@
-// What the bring-your-own-voice adapters share (PANT-3533): the line every voice step says before it is
+// What the bring-your-own-voice adapters share: the line every voice step says before it is
 // saved about which channels speak with the chosen voice and which use another, the open voice and model
 // fields, and the doctor of a key.
 import type { DoctorContext, DoctorFinding } from '@cardea/conversation';

@@ -1,5 +1,5 @@
-// What runs at `cardea start` after the listeners are up (S1.77). The list is static: a story adds
-// one line to `startHooks`; nothing is discovered or loaded by name (B4.14). Hooks start in list
+// What runs at `cardea start` after the listeners are up. The list is static: a story adds
+// one line to `startHooks`; nothing is discovered or loaded by name. Hooks start in list
 // order and stop in reverse order.
 import { phoneStartHook } from '../phone/start-hook.js';
 import type { RouteBindings } from '../public/binding.js';
@@ -20,7 +20,7 @@ export interface StartHookContext extends BaseStartHookContext {
   };
   /** How many calls are live in the whole install: a repair of the way in waits for them. */
   liveCalls?(): Promise<number>;
-  /** Tells the operator of a missed call found after the fact (a `missed` push, PANT-3654). */
+  /** Tells the operator of a missed call found after the fact (a `missed` push). */
   missed?(slug: Slug, callId: string): void;
 }
 

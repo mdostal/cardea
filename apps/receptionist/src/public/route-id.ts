@@ -1,4 +1,4 @@
-// Opaque route ids (S1.69). A route id is the only thing in a public path that selects a
+// Opaque route ids. A route id is the only thing in a public path that selects a
 // receptionist. It is 128 random bits, so it cannot be guessed, and it is looked up in the registry's
 // `route_bindings` table and nowhere else: a receptionist's slug or id in its place finds nothing.
 import { randomBytes } from 'node:crypto';

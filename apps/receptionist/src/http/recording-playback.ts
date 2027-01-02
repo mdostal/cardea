@@ -1,4 +1,4 @@
-// The recording playback route (s7-recording-playback): `GET /api/v1/calls/:slug/:id/recording` streams
+// The recording playback route: `GET /api/v1/calls/:slug/:id/recording` streams
 // a phone call's audio, from the carrier or from the file kept here, to the operator UI's player and to nothing else.
 //
 // Trust rules: it is mounted on the operator listener only, never on the public one, and like every

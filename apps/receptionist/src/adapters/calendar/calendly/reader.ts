@@ -1,4 +1,4 @@
-// `calendar.calendly`: reads the operator's Calendly scheduled events, live and read-only (d4-calendar-calendly).
+// `calendar.calendly`: reads the operator's Calendly scheduled events, live and read-only.
 //
 // Each read asks for the whole window, page by page. A page that fails after the first returns what was
 // collected with `complete: false`, so nothing missing is taken for cancelled. Invitees are fetched only

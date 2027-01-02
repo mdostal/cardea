@@ -1,7 +1,7 @@
-// The research brief in calls the assistant hosts (PANT-3342): whether the public part of a booking's brief
-// (PANT-3324) reaches the conversation, how much of it, and whether the assistant may suggest work from it. One
+// The research brief in calls the assistant hosts: whether the public part of a booking's brief
+// reaches the conversation, how much of it, and whether the assistant may suggest work from it. One
 // block per role (a receptionist), with an override per meeting (`meetings.research`). Raising any of them is a
-// protected change (D41): only a person at the terminal makes it.
+// protected change: only a person at the terminal makes it.
 import { z } from 'zod';
 
 import {
@@ -54,7 +54,7 @@ export const researchRaises = {
   drive: (from: boolean, to: boolean): boolean => !from && to,
 };
 
-/** What the wizard's role templates start from (PANT-3342): a sales role goes deep and drives, a screener stays basic. */
+/** What the wizard's role templates start from: a sales role goes deep and drives, a screener stays basic. */
 export function researchForTemplate(template: string): ResearchSettings {
   if (template === 'sales') return { in_calls: 'when_hosting', depth: 'deep', drive: true };
   return { ...DEFAULT_RESEARCH };

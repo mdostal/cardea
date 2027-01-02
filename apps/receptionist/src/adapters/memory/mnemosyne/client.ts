@@ -1,4 +1,4 @@
-// HTTP client for Mnemosyne's install-space memory API (D58, M6-08).
+// HTTP client for Mnemosyne's install-space memory API (M6-08).
 //
 // Each install owns one space; each receptionist authenticates with its own bearer key
 // scoped to its allowed knowledge levels. No caller text or secrets are ever logged.
@@ -123,7 +123,7 @@ export async function probeMnemosyne(
 
 /**
  * Probes whether the Mnemosyne server at `baseUrl` has install spaces, which this adapter needs for
- * every call (PANT-2794). A server that answers `/health` is not enough: Mnemosyne without spaces
+ * every call. A server that answers `/health` is not enough: Mnemosyne without spaces
  * may require authentication even for unknown paths. Only trust a successful response or a key
  * challenge when the server distinguishes an unknown route from the spaces route.
  */
@@ -153,8 +153,8 @@ export async function probeMnemosyneSpaces(
  * Whether the setup wizard may offer `memory.mnemosyne` on this machine: a Mnemosyne server with
  * install spaces answers at `CARDEA_MNEMOSYNE_URL`, else the default address. Under `CARDEA_TEST=1`
  * nothing is probed unless a test names the server with `CARDEA_MNEMOSYNE_URL`.
- * `CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS` overrides the probe's 500 ms deadline, for a slow host
- * (PANT-3260); an explicit `opts.timeoutMs` wins over it.
+ * `CARDEA_MNEMOSYNE_PROBE_TIMEOUT_MS` overrides the probe's 500 ms deadline, for a slow host;
+ * an explicit `opts.timeoutMs` wins over it.
  */
 export async function mnemosyneSpacesHere(
   env: NodeJS.ProcessEnv = process.env,

@@ -1,8 +1,8 @@
-// `storage.restic`: encrypted off-site backups with restic (PANT-2887). Each copy cycle stages its
+// `storage.restic`: encrypted off-site backups with restic. Each copy cycle stages its
 // files on this machine, then `commit()` sends them to the restic repository as one snapshot and
 // applies the retention below. The repository is an S3-compatible bucket (Backblaze B2 first), a Google
-// Cloud Storage bucket, an SFTP server (a Storage Box) or a place rclone knows, such as Google Drive
-// (PANT-4119); an absolute local path is accepted for restore drills.
+// Cloud Storage bucket, an SFTP server (a Storage Box) or a place rclone knows, such as Google Drive;
+// an absolute local path is accepted for restore drills.
 //
 // restic encrypts every snapshot with the repository password before it leaves this machine. The
 // password and the bucket keys are install-level secrets; they reach restic through its environment,

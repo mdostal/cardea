@@ -1,4 +1,4 @@
-// The one place Cardea starts a phone call at Twilio (j3-dial-in-join, meetings plan 4.3): the carrier requests
+// The one place Cardea starts a phone call at Twilio: the carrier requests
 // of a dial-in join, through the `twilio` SDK. Only `meeting.ts` imports it, and only the shared leg table's
 // `join` calls `place` (test/boundary/meeting-dial-only-from-join.test.ts). It takes a number the number policy
 // allowed; it decides nothing itself.

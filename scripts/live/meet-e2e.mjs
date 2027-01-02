@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// `cardea check live meeting <slug>` (PANT-3224): books a real 15-minute Google Meet meeting, lets the
+// `cardea check live meeting <slug>`: books a real 15-minute Google Meet meeting, lets the
 // receptionist join it by itself, joins a signed-in tester from a second separate display, asks three
 // recorded questions and records what the tester received in docs/live-checks.yaml. It is a terminal
-// command only (D27 exclusion): it books a real meeting and drives signed-in browser profiles.
+// command only (not over the API or MCP): it books a real meeting and drives signed-in browser profiles.
 //
 // Usage: node scripts/live/meet-e2e.mjs <slug> --home <dir> --attendee <email> --tester-profile <dir>
 //        [--no-record]
 // - Every exit leaves the meeting, closes the tester, cancels the booking and stops a service it started.
 // - Only aggregate energy and timings are printed or recorded; no audio, transcript or address.
 // - The tester seat is test equipment: it is the one place a loopback debugging port is used. The
-//   receptionist seat must carry no automation, test or debugging switch (D96); on Linux this is checked.
+//   receptionist seat must carry no automation, test or debugging switch; on Linux this is checked.
 // The pure parts live in meet-e2e-lib.mjs and are tested in test/scripts/meet-e2e.test.ts.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -154,7 +154,7 @@ async function waitFor(find, limitMs, stepMs = 200) {
 const eventTime = (event) => Date.parse(event.at) || event.receivedAt;
 const textOf = (event) => event.untrusted?.text?.text ?? '';
 
-/** On Linux, the switches of the Chrome running on the receptionist's profile that D96 forbids. */
+/** On Linux, the switches of the Chrome running on the receptionist's profile that Cardea forbids. */
 function seatSwitches(profile) {
   if (process.platform !== 'linux') return { checked: false, found: [] };
   const found = new Set();
@@ -378,7 +378,7 @@ async function main() {
     const testerJoined = Date.now();
     say('tester joined');
 
-    // The receptionist joins the booked meeting by itself (PANT-3220); the sync only reads the calendar now.
+    // The receptionist joins the booked meeting by itself; the sync only reads the calendar now.
     await ask('meetings.sync', { slug });
     run.startsAt = start;
     const inMeeting = await waitFor(
@@ -408,7 +408,7 @@ async function main() {
     say(`receptionist joined ${Math.round((run.joinedAt - start) / 1000)} s after the start`);
     const profile = resolve(home, 'receptionists', slug, 'adapters', 'channel.meet-browser', 'chrome');
     const flags = seatSwitches(profile);
-    if (flags.found.length > 0) throw new Stop(`the receptionist seat carries ${flags.found.join(', ')} (D96)`);
+    if (flags.found.length > 0) throw new Stop(`the receptionist seat carries ${flags.found.join(', ')}`);
     if (!flags.checked) say('receptionist seat switches not checked on this platform');
 
     const opening = await waitFor(
@@ -460,7 +460,7 @@ async function main() {
     }
     run.receive = {
       tester: Number(aggregateRms((await samplesOf(tester, testerJoined)).map((s) => s.rms)).toFixed(4)),
-      // Under D96 the receptionist's seat is not instrumented: its turn.heard events prove it heard.
+      // The receptionist's seat is not instrumented: its turn.heard events prove it heard.
       receptionist: null,
     };
     return assessAndRecord(opts, run) === 'passed' ? 0 : 1;

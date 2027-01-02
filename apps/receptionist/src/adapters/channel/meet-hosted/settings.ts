@@ -1,4 +1,4 @@
-// What `channel.meet-hosted` is and says about itself (j3-hosted-bot-join, D33): the service it uses,
+// What `channel.meet-hosted` is and says about itself: the service it uses,
 // its one setting, and the statement a person accepts before a key is asked for.
 //
 // The service is Recall.ai. Its documentation was read on 2026-12-14 (docs.recall.ai); what the adapter

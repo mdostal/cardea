@@ -1,4 +1,4 @@
-// The wizard step "Where your data is kept" (D59, S8.30).
+// The wizard step "Where your data is kept".
 // Defaults to `storage.local` (this machine); choosing `storage.folder` asks for the folder path.
 import { isAbsolute } from 'node:path';
 import type { Answers } from '@cardea/conversation';

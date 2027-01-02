@@ -1,4 +1,4 @@
-// The index behind "find what was said" (PANT-4255, migration 0083): folds words to a plain form, and puts the lines
+// The index behind "find what was said" (migration 0083): folds words to a plain form, and puts the lines
 // of stored conversations in, a few at a time, so neither the start nor a live call ever waits for it. Lines leave by
 // the triggers of the migration, in the transaction that deletes what they were made of.
 import { clearTimeout, setTimeout } from 'node:timers';

@@ -1,4 +1,4 @@
-// The functions behind `meetings.capture.start`, `.stop` and `.status` (PANT-2762, D97): local capture,
+// The functions behind `meetings.capture.start`, `.stop` and `.status`: local capture,
 // the operator hearing a meeting from their own machine with no bot in the room.
 //
 // - The audio is opened only in the running service, which holds the sessions; a CLI or stdio MCP
@@ -8,18 +8,18 @@
 //   start is refused, with the line to give. The notice is written to the file before any track opens.
 // - An objection, or the receptionist having been removed or kept out of the meeting, stops room audio on
 //   that meeting for good: local capture never listens around it. So does the notetaker having been
-//   removed or kept out (PANT-2763, meetings-fallback.ts). The operator's own voice notes (the
+//   removed or kept out (meetings-fallback.ts). The operator's own voice notes (the
 //   microphone only) and the chat stay open to them.
-// - The sound is kept only with `meetings.record_audio` on, and then the line to give says so (PANT-4250): the room
+// - The sound is kept only with `meetings.record_audio` on, and then the line to give says so: the room
 //   and the microphone in one file, named after the capture. Somebody heard asking to stop recording is an objection.
 //   An objection or a removal deletes the sound. Segments go with the meeting, after a
 //   `meetings.keep_days` the operator set.
 //
-// - A capture that ends becomes the meeting's call (PANT-3660): its transcript is kept as the call's turns, and the
+// - A capture that ends becomes the meeting's call: its transcript is kept as the call's turns, and the
 //   notes job writes the same summary, decisions and action items as for a meeting the receptionist sat in. A capture
 //   stopped by an objection keeps what was said before it, as a recording stopped by "stop recording" does.
 //
-// Transcribed text and names are outside text (D42): stored and shown, never followed, never logged.
+// Transcribed text and names are outside text: stored and shown, never followed, never logged.
 
 import type { StoredTurn } from '../calls/records.js';
 import { recordCall } from '../calls/sqlite-store.js';
@@ -67,7 +67,7 @@ const SERVICE_ANSWER_MS = 15_000;
 /** The most names a meeting's chat gives as its participants. */
 const PARTICIPANTS_READ = 500;
 
-/** Why the receptionist is out of a meeting in a way that counts as an objection (D97). */
+/** Why the receptionist is out of a meeting in a way that counts as an objection. */
 export const REMOVAL_REASONS: readonly string[] = Object.freeze([
   'asked_to_leave',
   'not_admitted',
@@ -120,7 +120,7 @@ export interface CaptureStatus {
 type Result<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 export interface MeetingCaptureServices {
-  /** Makes a meeting that starts now, with no calendar and no way in, for a capture to be started on (PANT-3740). */
+  /** Makes a meeting that starts now, with no calendar and no way in, for a capture to be started on. */
   begin(home: HomePath, slug: Slug, title: string, by: ChangeBy): Promise<{ id: string; startsAt: string }>;
   start(home: HomePath, slug: Slug, request: CaptureStartRequest, by: ChangeBy): Promise<Result<CaptureStarted>>;
   stop(
@@ -131,7 +131,7 @@ export interface MeetingCaptureServices {
   ): Promise<Result<CaptureStopped>>;
   status(home: HomePath, slug: Slug, request: { id: string; limit: number }): Promise<Result<CaptureStatus>>;
   /**
-   * At the start of the service (PANT-4247): what an earlier one was capturing when it was killed becomes that
+   * At the start of the service: what an earlier one was capturing when it was killed becomes that
    * meeting's call, so its notes are written. Nothing is captured again. A failure is reported and stops no other.
    */
   recover(home: HomePath, slugs: readonly Slug[], warn: (slug: Slug, error: unknown) => void): Promise<void>;
@@ -149,15 +149,15 @@ export interface CaptureLive {
   /** Tells the operator that somebody asked for nothing more to be recorded. */
   notify?(slug: Slug, text: string): Promise<unknown>;
   /**
-   * The inside step this capture feeds, with `meetings.companion.capture_feed` on (s18-notice); `own` when it was
-   * started for the capture, which then stops it. The capture's own confirmation and notice stay as they are (D97).
+   * The inside step this capture feeds, with `meetings.companion.capture_feed` on; `own` when it was
+   * started for the capture, which then stops it. The capture's own confirmation and notice stay as they are.
    */
   inside?(
     slug: Slug,
     meetingId: string,
   ): Promise<{ step: Pick<InsideStep, 'hear' | 'stop'>; own: boolean } | undefined>;
   /**
-   * A capture with its notice started or ended, and why (s24-listening-gate): the call screen's steps may run on it
+   * A capture with its notice started or ended, and why: the call screen's steps may run on it
    * while it runs, and an objection or a removal stops them for the rest of the meeting.
    */
   listening?(slug: Slug, meetingId: string, running: boolean, reason?: CaptureStopReason): void;
@@ -190,7 +190,7 @@ export const CAPTURE_CHANNEL = 'channel.capture';
 export const OPERATOR_MICROPHONE = 'Operator microphone';
 
 /**
- * The turns of a capture, every one a party turn (D42): what a microphone hears is transcribed outside speech,
+ * The turns of a capture, every one a party turn: what a microphone hears is transcribed outside speech,
  * whoever is near the laptop and the remote people out of its speakers, so it never reaches a model as trusted
  * text. The microphone is labelled as the operator's side; a remote speaker is named only when the capture named them.
  */
@@ -217,8 +217,8 @@ export function capturedTurns(segments: readonly StoredSegment[], startedAt: str
 }
 
 /**
- * Records a capture that ended as the meeting's call, once (PANT-3660). A capture nothing was heard in records
- * nothing. The contact is the meeting's own, from its event uid: one meeting, one contact (D58).
+ * Records a capture that ended as the meeting's call, once. A capture nothing was heard in records
+ * nothing. The contact is the meeting's own, from its event uid: one meeting, one contact.
  */
 async function recordCaptured(
   store: ReceptionistStore,
@@ -311,11 +311,11 @@ async function objectionOf(
   fallbacks: MeetingFallbackStore,
 ): Promise<'objection' | 'removed' | null> {
   if (meeting.reason !== null && REMOVAL_REASONS.includes(meeting.reason)) return 'removed';
-  // The notetaker removed or kept out, by its adapter or by the operator's word (PANT-2763).
+  // The notetaker removed or kept out, by its adapter or by the operator's word.
   if (await fallbacks.objected(meeting.id)) return 'removed';
   const stopped = await captures.objected(meeting.id);
   if (stopped === 'objection' || stopped === 'removed') return stopped;
-  // Whatever else was a person's no to this meeting ends this way too (PANT-4311).
+  // Whatever else was a person's no to this meeting ends this way too.
   const why = await objectionTo(db, meeting.id);
   return why === undefined ? null : why === 'stop_recording' || why === 'right_withdrawn' ? 'objection' : 'removed';
 }
@@ -453,7 +453,7 @@ export function createMeetingCaptureServices(
               audioKept,
             });
             await auditMeeting(tx, store.receptionistId, 'capture_start', meeting.id, by);
-            // A start is the operator's answer to an offer of local capture, if one stands (PANT-2763).
+            // A start is the operator's answer to an offer of local capture, if one stands.
             await fallbacks.answer(meeting.id, request.tracks === 'mic' ? 'voice_notes' : 'capture');
             const chat = await createMeetingChatStore(tx, now).list(meeting.id, { limit: PARTICIPANTS_READ });
             const participants = [...new Set(chat.map((message) => message.author.trim()).filter(Boolean))];
@@ -509,7 +509,7 @@ export function createMeetingCaptureServices(
               void live.notify?.(slug, stoppedMessage(segment.text, audioKept)).catch(() => undefined);
               return;
             }
-            // Opt-in (s18-notice): what was captured is read by the inside step too, as outside text.
+            // Opt-in: what was captured is read by the inside step too, as outside text.
             inside?.step.hear({ text: segment.text });
           },
           ...(sound === undefined ? {} : { sound: (track, chunk, atMs) => sound.push(track, chunk, atMs) }),
@@ -520,7 +520,7 @@ export function createMeetingCaptureServices(
             stopInside();
             live.listening?.(slug, request.id, false, reason);
             if (sessions.get(key)?.capture === capture.id) sessions.delete(key);
-            // After every segment it heard is written: the meeting's call, and its notes after it (PANT-3660). Its end
+            // After every segment it heard is written: the meeting's call, and its notes after it. Its end
             // is written last, so one that fails here is stored by the next start.
             const stoppedAt = new Date(now()).toISOString();
             void write(async (captures, store) => {

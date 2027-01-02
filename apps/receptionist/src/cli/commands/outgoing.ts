@@ -1,4 +1,4 @@
-// `cardea outgoing ...`: messages whose end nobody knows (s46-gate, D27).
+// `cardea outgoing ...`: messages whose end nobody knows.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { outgoingListOperation, outgoingSettleOperation } from '../../operations/ops/outgoing.js';

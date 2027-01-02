@@ -1,6 +1,6 @@
-// Shared setup-wizard types (D16 to D19). They live in the engine so an
+// Shared setup-wizard types. They live in the engine so an
 // adapter descriptor can carry its own wizard steps; the application's wizard
-// (F6) renders them and may extend them in a recorded amendment.
+// renders them.
 
 /**
  * The answers collected so far, keyed by field name. Plain data only: a
@@ -57,7 +57,7 @@ export interface GuideValue {
 export type GuideCheckResult = { ok: true; detail?: string } | { ok: false; reason: string; redo: number };
 
 /**
- * How a new operator gets what an adapter needs from its provider (PANT-3360): every adapter that
+ * How a new operator gets what an adapter needs from its provider: every adapter that
  * needs an account carries one, and a test holds every such adapter to it. The setup wizard shows it
  * on the step named by `step` at the terminal and in the browser.
  */

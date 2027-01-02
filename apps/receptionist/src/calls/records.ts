@@ -1,6 +1,6 @@
-// The stored calls and messages of one receptionist as its readers see them (s1-call-records-ops).
+// The stored calls and messages of one receptionist as its readers see them.
 // Declared here, beside the store that writes them, so the call path never imports the operations
-// layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
+// layer; `operations/types.ts` re-exports them for the operation handlers.
 
 import type { ContactRef } from '@cardea/conversation';
 import type { NumberCheck } from '../contracts/channel.js';
@@ -16,7 +16,7 @@ import type { JudgeArea } from './judge-facts.js';
 import type { MissedKind } from './missed.js';
 import type { UsagePage, UsageQuery } from './usage.js';
 
-/** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
+/** A stored message as the operations read it. Caller fields are untrusted text. */
 export interface StoredMessage {
   id: string;
   callId: string | null;
@@ -63,11 +63,11 @@ export interface StoredCall {
   leaveReason: LeaveReason | null;
   /** How sure the receptionist was of who called, as the channel (or the operator at the terminal) said. */
   callerAssurance: ContactRef['assurance'];
-  /** What the phone network said about the calling number (PANT-3622); null off the phone or for an older call. */
+  /** What the phone network said about the calling number; null off the phone or for an older call. */
   numberCheck?: NumberCheck | null;
-  /** The name the calling number is listed under (PANT-3641): untrusted carrier text, never proof of who called. */
+  /** The name the calling number is listed under: untrusted carrier text, never proof of who called. */
   listedName?: string | null;
-  /** The number that called, in E.164 (PANT-3747, D157): outside data, for `read_sensitive` only. */
+  /** The number that called, in E.164: outside data, for `read_sensitive` only. */
   callerNumber?: string | null;
   /** True when the caller's number was withheld; null off the phone or for an older call. */
   numberWithheld?: boolean | null;
@@ -75,19 +75,19 @@ export interface StoredCall {
   lineId?: string | null;
   /** The assistant that answered; null when none was stored. */
   assistant?: string | null;
-  /** The kind of missed call it was (PANT-3654): a phone caller who got nobody and left no word; null otherwise. */
+  /** The kind of missed call it was: a phone caller who got nobody and left no word; null otherwise. */
   missed?: MissedKind | null;
   /** The name the caller gave in this call, in the message or the booking request it led to: untrusted text. */
   callerName?: string | null;
   /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */
   messageSummary?: string | null;
-  /** What the operator said it was with `calls.label` (PANT-4926); null when nobody did. */
+  /** What the operator said it was with `calls.label`; null when nobody did. */
   label?: import('./conversations.js').CallLabel | null;
   /** When the operator archived it with `calls.archive`; null when it is not archived. */
   archivedAt?: string | null;
 }
 
-/** One person a receptionist has talked to (PANT-3425). Every text is what the person gave: untrusted. */
+/** One person a receptionist has talked to. Every text is what the person gave: untrusted. */
 export interface StoredPerson {
   contactId: string;
   /** Newest first, each once. One device or number can be several people. */
@@ -108,7 +108,7 @@ export type VouchedBy = (typeof VOUCHERS)[number];
 
 /**
  * Who vouched for the caller of a stored call; null for a claimed one. A terminal conversation is a claim
- * unless the operator vouched for it with `cardea talk --vouched` (PANT-3005), so there it was the terminal.
+ * unless the operator vouched for it with `cardea talk --vouched`, so there it was the terminal.
  */
 export function vouchedByOf(call: Pick<StoredCall, 'channelId' | 'callerAssurance'>): VouchedBy | null {
   if (call.callerAssurance === 'claimed') return null;
@@ -120,7 +120,7 @@ export function callPathOf(call: Pick<StoredCall, 'channelId' | 'runtimeId' | 'm
   // A meeting joined by its dial-in number runs on the phone channel and is a meeting all the same.
   if (call.meetingId !== null) return 'meeting';
   if (call.channelId.startsWith('channel.phone-')) return 'phone';
-  // A call another company's voice agent answered on the receptionist's number (s28-phone-agent).
+  // A call another company's voice agent answered on the receptionist's number.
   if (call.channelId.startsWith('phone_agent.')) return 'phone';
   if (call.channelId === 'channel.console') return 'terminal';
   if (call.channelId === 'channel.local' && call.runtimeId !== 'text') return 'browser_voice';
@@ -135,25 +135,25 @@ export interface StoredTurn {
   speaker?: string;
   /** Milliseconds from the start of the call to when the line was said; absent for a call stored before this was kept. */
   atMs?: number;
-  /** The adapter whose transcript the line is from, when Cardea did not hear it itself (PANT-4312). */
+  /** The adapter whose transcript the line is from, when Cardea did not hear it itself. */
   source?: string;
 }
 
-/** The notes job of a call as stored (PANT-3308): `result` is set once the state is `written`. */
+/** The notes job of a call as stored: `result` is set once the state is `written`. */
 export interface CallNotesRow {
   state: 'waiting' | 'written' | 'failed';
   result: string | null;
 }
 
-/** Operator rating of a finished call or meeting (s7-call-review, D63). */
+/** Operator rating of a finished call or meeting. */
 export const CALL_REVIEW_RATINGS = ['good', 'needs_work'] as const;
 export type CallReviewRating = (typeof CALL_REVIEW_RATINGS)[number];
 
-/** Closed tag set for call reviews (s7-call-review, D63). */
+/** Closed tag set for call reviews. */
 export const CALL_REVIEW_TAGS = ['pitch', 'booking', 'memory', 'tone'] as const;
 export type CallReviewTag = (typeof CALL_REVIEW_TAGS)[number];
 
-/** A person's own score per scorecard area of a reviewed call, each a whole number from 0 to 100 (s23-candidates). */
+/** A person's own score per scorecard area of a reviewed call, each a whole number from 0 to 100. */
 export type CallReviewAreas = Readonly<Partial<Record<JudgeArea, number>>>;
 
 /** One operator review attached to a finished call or meeting. */
@@ -168,7 +168,7 @@ export interface StoredCallReview {
   updatedAt: string;
 }
 
-/** The scorecard of a finished call (PANT-3286). Its quotes and reasons are untrusted text. */
+/** The scorecard of a finished call. Its quotes and reasons are untrusted text. */
 export interface StoredCallScore {
   callId: string;
   judgeModel: string;
@@ -176,11 +176,11 @@ export interface StoredCallScore {
   result: CallScore;
 }
 
-/** One receptionist's calls and messages, read from its own database file only (D10). */
+/** One receptionist's calls and messages, read from its own database file only. */
 export interface CallRecordsAccess {
-  /** The stretches Cardea was out of a meeting's call (PANT-4247); none for a call that ran through. */
+  /** The stretches Cardea was out of a meeting's call; none for a call that ran through. */
   gaps?(id: string): Promise<import('./gaps.js').CallGap[]>;
-  /** The meeting service whose own transcript lines of this call are from (PANT-4312); undefined when none are. */
+  /** The meeting service whose own transcript lines of this call are from; undefined when none are. */
   linesFrom?(id: string): Promise<{ platform: MeetingPlatform } | undefined>;
   companion?(id: string): Promise<import('../meetings/companion/record.js').CompanionEntry[]>;
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
@@ -193,19 +193,19 @@ export interface CallRecordsAccess {
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   firstPhoneId(): Promise<string | null>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
-  /** The people behind the calls, messages and booking requests, newest first (PANT-3425). */
+  /** The people behind the calls, messages and booking requests, newest first. */
   listPeople?(opts: { limit: number; offset: number; search?: string }): Promise<{
     people: StoredPerson[];
     total: number;
   }>;
-  /** What the lists across receptionists read of this one file (PANT-3747). */
+  /** What the lists across receptionists read of this one file. */
   conversations?: import('./conversations.js').ConversationReads;
   comparison?(id: string): Promise<ComparisonRow | undefined>;
-  /** The notes job of a call (PANT-3308); undefined when none was queued. `result` is a JSON `CallNotes`. */
+  /** The notes job of a call; undefined when none was queued. `result` is a JSON `CallNotes`. */
   notes?(id: string): Promise<CallNotesRow | undefined>;
-  /** The action items of a call's notes, as rows with their done marks (PANT-3658); empty when none. */
+  /** The action items of a call's notes, as rows with their done marks; empty when none. */
   actionItems?(id: string): Promise<import('./action-items.js').ActionItem[]>;
-  /** Action items of every call, open ones first by day due (PANT-3658); done ones only when `done`. */
+  /** Action items of every call, open ones first by day due; done ones only when `done`. */
   allActionItems?(opts: { done: boolean; limit: number }): Promise<import('./action-items.js').ActionItem[]>;
   /** Sets or clears one item's done mark; undefined when the call has no such item. */
   tickActionItem?(
@@ -215,7 +215,7 @@ export interface CallRecordsAccess {
     at: string,
   ): Promise<{ doneAt: string | null; changed: boolean } | undefined>;
   /**
-   * Marks a call `real`, `test` or `spam` (null clears it) and archives it or takes it back (PANT-4926); undefined when
+   * Marks a call `real`, `test` or `spam` (null clears it) and archives it or takes it back; undefined when
    * there is no such call. What the change leaves out stays as it is.
    */
   changeLabel?(
@@ -223,16 +223,16 @@ export interface CallRecordsAccess {
     change: import('./labels.js').LabelChange,
     at: string,
   ): Promise<(import('./labels.js').LabelState & { changed: boolean }) | undefined>;
-  /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
+  /** The operator's own call-screen notes of a meeting, the oldest first. */
   ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
-  /** The recorded call a meeting was held in, the latest when it was joined twice (PANT-3658). */
+  /** The recorded call a meeting was held in, the latest when it was joined twice. */
   callOfMeeting?(meetingId: string): Promise<string | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
-  /** The public findings a meeting call had and where the assistant mentioned each (PANT-3342). */
+  /** The public findings a meeting call had and where the assistant mentioned each. */
   research?(id: string): Promise<FindingUse[]>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
-  /** Finished calls and meetings with their usage facts, newest first, paged (PANT-2889, PANT-3635). */
+  /** Finished calls and meetings with their usage facts, newest first, paged. */
   listUsage?(opts: UsageQuery): Promise<UsagePage>;
   /**
    * Stores or updates the operator review for a finished call; undefined when no such call exists. `areas` replaces
@@ -252,7 +252,7 @@ export interface CallRecordsAccess {
   getReview(callId: string): Promise<StoredCallReview | undefined>;
   /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
   listReviews(opts: { rating?: CallReviewRating; tag?: CallReviewTag; limit: number }): Promise<StoredCallReview[]>;
-  /** Titles the caller of this call must not hear: other meetings and other people's bookings (PANT-3286). */
+  /** Titles the caller of this call must not hear: other meetings and other people's bookings. */
   privateTitles(callId: string): Promise<string[]>;
   /** Stores or replaces a call's score; false when the call's text was erased meanwhile, and nothing is kept. */
   saveScore(score: StoredCallScore): Promise<boolean>;

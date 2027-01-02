@@ -1,6 +1,6 @@
 # Your rules
 
-PANT-3530. The operator's own rules for calls live in one place: who always gets through and who never does, what counts as urgent and at what hours, what sellers hear, what partners are asked for, what the receptionist may never say or agree to, and how things reach the operator.
+The operator's own rules for calls live in one place: who always gets through and who never does, what counts as urgent and at what hours, what sellers hear, what partners are asked for, what the receptionist may never say or agree to, and how things reach the operator.
 
 ## The screen
 
@@ -16,7 +16,7 @@ These rules are on from the start, with nothing stored:
 
 - **Nothing is accepted on a call.** This is a hard rule in code, not a setting. A reply that agrees to an offer, a price, a trial or terms is replaced by a decline, and the call goes on (catalogue case 116).
 - **Prices come only from the knowledge** (`house_rules.prices_from_knowledge`, default on). A figure said as a price, a fee, a rate or a percentage must appear in the receptionist's rules, the operator text it may repeat (such as `sellers.standing_offer`) or the public knowledge of that turn. Any other price is refused in code (catalogue case 117). A figure the caller said themselves may be said back as theirs ("your 10%", "you said $900 a month"), in digits or words; a sentence that makes it a price of ours is refused like any other, and repeating is never agreeing. What still gets through: a price spelled out in words, and a bare figure with no currency.
-- **A seller is asked for a one-page summary** (`house_rules.ask_one_pager`, default on). With `sellers.handling: hear_out` (the default, [screening.md](screening.md#hearing-sellers-and-would-be-partners-out-pant-3540)) a seller or would-be partner is asked for it at the end of hearing them out; with the rule off they are filed and nobody mentions a page. With `decline` the rules ask for their name and email address and put the address in the taken message's note as `Email: <address>`; `PITCH_ONE_PAGER_LINE` is said only in place of a first reply that breaks a rule. With `send_through` nothing is asked.
+- **A seller is asked for a one-page summary** (`house_rules.ask_one_pager`, default on). With `sellers.handling: hear_out` (the default, [screening.md](screening.md#hearing-sellers-and-would-be-partners-out)) a seller or would-be partner is asked for it at the end of hearing them out; with the rule off they are filed and nobody mentions a page. With `decline` the rules ask for their name and email address and put the address in the taken message's note as `Email: <address>`; `PITCH_ONE_PAGER_LINE` is said only in place of a first reply that breaks a rule. With `send_through` nothing is asked.
 - **A partner is asked which way the work goes** (`house_rules.partner_direction`, default on): do they bring work to us, or want work from us. Code around the turn model enforces this (`screening/partner-turn.ts`) on every channel the channel host runs. The model names the direction in the same turn, and the first direction it names holds for the rest of the conversation. While nobody knows the direction, a reply that names a referral percentage is replaced with the question, once a call: after that, terms are left to the team. A call with this rule on never also gets the hearing-out question ("would this bring us work, or …"). Once the direction is known, a figure from the other direction is replaced with this direction's terms. The two are never mixed.
 - **The one-pager email waits for a yes** (`house_rules.one_pager_auto_send`, default off). With the setting on it goes out by itself only when all your mail with the person could be read just before and nothing is open between you; else it waits and says why ([The check before sending](channels.md#the-check-before-sending)).
 
@@ -66,7 +66,7 @@ Nothing applies without a yes. Each suggestion is a `settings.set` key and value
 
 ## Settings
 
-| Key | Default | Protected (D41) |
+| Key | Default | Protected |
 |---|---|---|
 | `house_rules.prices_from_knowledge` | `true` | yes |
 | `house_rules.ask_one_pager` | `true` | yes |
@@ -87,6 +87,6 @@ A caller in `always_through` or `never_through` is a phone number in internation
 
 Delivery holds back only the push for a taken message or a booking; the item itself is stored as always and shows in the app and in the daily list. A handover and an approval are always pushed. The score is the value rating of the caller's latest rated booking; a caller nobody has rated waits for the daily list. A message whose note starts with `URGENT:` (an urgent caller outside the urgent hours) is pushed whatever the mode.
 
-The keys that widen what a caller hears or gets, or that send on the operator's behalf, are protected. A change to one waits for a person at the terminal (or in the browser under D110), and an API, MCP or setup-chat call only creates a pending approval. Blocking a caller, urgency and delivery are not protected.
+The keys that widen what a caller hears or gets, or that send on the operator's behalf, are protected. A change to one waits for a person at the terminal (or in the browser), and an API, MCP or setup-chat call only creates a pending approval. Blocking a caller, urgency and delivery are not protected.
 
 What sellers hear stays `sellers.standing_offer` ([screening.md](screening.md)). What partners are asked for stays `persona.referral.we_pay` and `persona.referral.they_pay`. What the receptionist may never say stays the `never_say` list of `settings.rules.set` ([response-rules.md](response-rules.md)).

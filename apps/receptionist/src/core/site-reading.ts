@@ -1,4 +1,4 @@
-// Runs one reading of a site into the checked list of a receptionist (PANT-3520). The receptionist's file is opened
+// Runs one reading of a site into the checked list of a receptionist. The receptionist's file is opened
 // for each step and never held while a page is fetched, so a slow site blocks nothing. Whether it still goes on is
 // asked of the file before every request: a person stops it from any process, and a reading whose process ended is
 // shown as stopped once its mark is old.

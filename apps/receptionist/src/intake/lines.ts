@@ -1,4 +1,4 @@
-// What the setup interview says in fixed words (S16-09): the opening, the goodbyes, and what is said when a
+// What the setup interview says in fixed words: the opening, the goodbyes, and what is said when a
 // password was read out. What is read back is in readback.ts.
 import type { ScriptedLines } from '@cardea/conversation';
 import type { Draftee } from './checklist.js';
@@ -65,7 +65,7 @@ export const zoneAloud = (zone: string): string =>
 
 export const wordsIn = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
-/** How long it waits after "I will be right back" before silence counts again (PANT-3398). */
+/** How long it waits after "I will be right back" before silence counts again. */
 export const WAIT_MINUTES = 15;
 export const WAIT_LINE = `Of course, take your time. I will wait here for up to ${WAIT_MINUTES} minutes. Just say something when you are back.`;
 export const BACK_LINE = 'Welcome back.';

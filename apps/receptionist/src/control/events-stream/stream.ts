@@ -4,8 +4,8 @@
 // - A consumer can never slow the bus. The bus listener only encodes and hands bytes to the sink;
 //   it never waits. A consumer whose unsent bytes pass `maxPendingBytes` gets `event: reset` and is
 //   closed, and its listener is removed in the same call.
-// - One receptionist's stream never carries another's events (D10): the bus subscription and every
-//   replay read are keyed on the receptionist the caller was authorised for. A stream of several (PANT-3886) is one
+// - One receptionist's stream never carries another's events: the bus subscription and every
+//   replay read are keyed on the receptionist the caller was authorised for. A stream of several is one
 //   such feed for each receptionist the caller may reach, and `follow` takes a feed away as soon as the reach shrinks.
 // - Reconnecting misses nothing on a stream of several: it resumes each receptionist where the client stopped, sends
 //   what a call said that ended meanwhile, and the events the journal never holds (a meeting's state) from a short
@@ -62,7 +62,7 @@ export interface StreamLimits {
 }
 
 export const STREAM_LIMITS: Readonly<StreamLimits> = Object.freeze({
-  // More than the six connections a browser opens to one address, so its tabs never meet this limit (PANT-3650).
+  // More than the six connections a browser opens to one address, so its tabs never meet this limit.
   perToken: 8,
   perReceptionist: 32,
   maxPendingBytes: 256 * 1024,
@@ -102,7 +102,7 @@ type AsideEvent =
 
 const isAside = (event: ConversationEvent | AsideEvent): event is AsideEvent =>
   'meetingId' in event || event.type === 'value.rated';
-/** The inside step's notes: never for a caller limited to some receptionists (s18-notice). */
+/** The inside step's notes: never for a caller limited to some receptionists. */
 const isPrivate = (event: AsideEvent) => event.type.startsWith('companion.');
 
 interface Caller {
@@ -186,14 +186,14 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
   const subscribeAside = (scopeId: string, restricted: boolean, fn: (event: AsideEvent) => void): (() => void) => {
     const scope = { scopeId };
     const offs = [
-      // Meeting states (j3-meeting-join-contract), who knocks, cover for me, the chat, who is on (s24-screen-shell).
+      // Meeting states, who knocks, cover for me, the chat, who is on.
       bus.subscribeMeetings(scope, fn),
       bus.subscribeKnock(scope, fn),
       bus.subscribeCover(scope, fn),
       bus.subscribeChat(scope, fn),
       bus.subscribePeople(scope, fn),
       bus.subscribeValue(scope, fn),
-      // The call screen's channel (s24-listening-gate `screen.state`, s24-own-notes `screen.note`).
+      // The call screen's channel (`screen.state`, `screen.note`).
       bus.subscribeScreen(scope, fn),
       ...(restricted ? [] : [bus.subscribeCompanion(scope, fn)]),
     ];
@@ -276,7 +276,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       const write = (feed: Feed, event: FrameEvent) =>
         put(formatFrame(event, several ? { run, receptionist: feed.scopeId } : undefined));
       // Not by the highest `seq` sent: a listener that publishes while the bus fans an event out (the screen room on
-      // `sitting_in`) is heard first, and the event under it still goes out (s24-rehearsal).
+      // `sitting_in`) is heard first, and the event under it still goes out.
       const send = (feed: Feed, event: ConversationEvent | AsideEvent) => {
         if (event.seq <= feed.afterSeq || feed.carried.has(event.seq)) return;
         write(feed, isAside(event) ? event : fromBus(event));

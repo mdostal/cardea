@@ -1,4 +1,4 @@
-// What the operator hears when nobody takes notes in one of their meetings (PANT-4248): the times and why, and
+// What the operator hears when nobody takes notes in one of their meetings: the times and why, and
 // where to choose. Nothing of the calendar is in it, because a notice may go to a chat others can read.
 import type { Uncovered } from './notes-marks.js';
 

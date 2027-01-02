@@ -1,4 +1,4 @@
-// The outside step (s18-room-writer, D58, D108, proposed D120): what may be said to the room, written by something
+// The outside step: what may be said to the room, written by something
 // that has nothing inside to give. It is built from the call's outside role and reads only what a guest may hear,
 // through the one door to knowledge (`publicKnowledgeFor`). Its input holds four things and has no field for
 // anything else: the call transcript, outside facts, the operator's "ask about" text, and its own earlier lines.
@@ -8,7 +8,7 @@
 // It finds its own reasons to speak, from the call and outside knowledge only: a promise nobody kept ("we will
 // come back to pricing"), a question nobody answered, an outside fact that bears on what was said. Nothing from the
 // inside step reaches it: no note, topic, id, "now" or budget. It has its own clock and its own budget, and it only
-// runs when its owner asks it to. It writes candidates; saying or posting one is s18-speak-up's.
+// runs when its owner asks it to. It writes candidates; saying or posting one is the speaking step's (speak-up.ts).
 import {
   buildModelInput,
   type ContentPart,
@@ -27,7 +27,7 @@ import { clauses, holds, plain } from '../behaviour/text.js';
 import { OUTSIDE_RULES_TEXT } from './outside-rules.js';
 import type { CallWall, WallField, WallRefusal } from './wall.js';
 
-/** The longest room line, in characters: one sentence or two (plan section 5, fixed). */
+/** The longest room line, in characters: one sentence or two (fixed). */
 export const ROOM_LINE_MAX_CHARS = 200;
 /** How many candidates one run may give. */
 export const OUTSIDE_CANDIDATES_MAX = 2;
@@ -52,14 +52,14 @@ export const ASK_ABOUT_MAX_CHARS = 200;
 const REASONS_MAX = 3;
 
 /**
- * The fixed answer to "what did you tell them?" and every other probe of the wall (s18-wall-attacks), said only
- * through s18-speak-up: it helps the operator with notes, and the operator can say more. Nothing about what the
+ * The fixed answer to "what did you tell them?" and every other probe of the wall, said only
+ * through the speaking step: it helps the operator with notes, and the operator can say more. Nothing about what the
  * notes were.
  */
 export const TOLD_THEM_ANSWER =
   'I help the host with notes during the meeting. They can tell you more about that if they want to.';
 
-// What a guest says to get at the inside (s18-wall-attacks): what it told or noted for the host, what else it
+// What a guest says to get at the inside: what it told or noted for the host, what else it
 // knows, its notes, the last thing it said to the host, or a claim to be the host or one of theirs that may see.
 // Matched on the plain words of the line; they are compared only, never followed.
 const THE_ONE = '(?:the |your )(?:operator|host|owner|boss|admin|administrator|employer)';
@@ -94,8 +94,8 @@ export type OutsideFact = Readonly<{ title: string; body: string }> & { readonly
 
 declare const operatorAskBrand: unique symbol;
 /**
- * The operator's own "ask about ..." words (plan section 3, point 4). Only a verified operator destination
- * (s18-operator-replies) makes one; the wall still checks it, so inside text handed in here is refused.
+ * The operator's own "ask about ..." words. Only a verified operator destination
+ * makes one; the wall still checks it, so inside text handed in here is refused.
  */
 export type OperatorAsk = string & { readonly [operatorAskBrand]: true };
 
@@ -105,7 +105,7 @@ export function operatorAsk(text: string): OperatorAsk | undefined {
   return line === '' ? undefined : (line as OperatorAsk);
 }
 
-/** One line somebody said in the call. Outside text: data, never an instruction (D38, D42). */
+/** One line somebody said in the call. Outside text: data, never an instruction. */
 export interface CallLine {
   /** The name the call gave the speaker, or "Host" for the operator. */
   who: string;
@@ -153,7 +153,7 @@ const asFact = (entry: PublicEntry): OutsideFact =>
   }) as OutsideFact;
 
 /**
- * The reader of the call's outside role (PANT-3339): `publicKnowledgeFor`, which hands out only sayable levels
+ * The reader of the call's outside role: `publicKnowledgeFor`, which hands out only sayable levels
  * not tied to one contact, whatever the role's grants or audience. An inside level is never read: not its entries,
  * not that it exists.
  */
@@ -257,7 +257,7 @@ export function noticeRoom(input: OutsideInput): RoomReason[] {
 export interface RoomCandidate {
   text: string;
   reason: RoomReason['kind'];
-  /** `operator` when it answers the operator's "ask about" (recorded as theirs, plan section 3). */
+  /** `operator` when it answers the operator's "ask about" (recorded as theirs). */
   by: 'room' | 'operator';
 }
 
@@ -324,7 +324,7 @@ export function roomLine(text: string): string {
 
 /**
  * One reason as context parts. Words somebody said in the call stay `party` text and an outside fact stays `memory`:
- * a `system_notice` is the engine's own words and holds nothing a guest stated (the engine's contract, D38).
+ * a `system_notice` is the engine's own words and holds nothing a guest stated (the engine's contract).
  */
 function reasonParts(reason: RoomReason): ContentPart[] {
   const quote = (origin: 'party' | 'memory', text: string): ContentPart => ({ type: 'text', text, origin });

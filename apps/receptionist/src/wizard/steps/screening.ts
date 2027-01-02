@@ -1,4 +1,4 @@
-// The wizard's screening and forward-target steps (s1-wizard-e2e, D19, D21, D35). Screening is what
+// The wizard's screening and forward-target steps. Screening is what
 // the receptionist asks and what makes a caller a fit; the forward target is the one number a fit
 // caller is put through to. Both have a usable answer on Enter: the three standard questions, no
 // fit criteria and no forward target, which gives a receptionist that takes a message from everyone.
@@ -26,7 +26,7 @@ export const FIT_CRITERIA_KEY = 'screening.fit_criteria';
 export const GREETING_KEY = 'screening.greeting';
 export const FORWARD_LABEL_KEY = 'forward.label';
 export const FORWARD_NUMBER_KEY = 'forward.number';
-/** What the receptionist does with sellers and would-be partners (PANT-3540); the settings key of the same name. */
+/** What the receptionist does with sellers and would-be partners; the settings key of the same name. */
 export const SELLERS_HANDLING_KEY = 'sellers.handling';
 
 /** The three ways, ticked one first. */
@@ -65,7 +65,7 @@ function lines(value: Answers[string]): string[] {
 /** The screening rule block these answers describe, as the settings store it. Throws `ScreeningConfigError`. */
 export function screeningBlock(answers: Answers, brand: string, way?: RoleWay): Record<string, unknown> {
   const receptionistName = spokenName(brand);
-  // A number written as at home is read in the operator's country (PANT-2746, f16).
+  // A number written as at home is read in the operator's country (f16).
   const typed = text(answers[FORWARD_NUMBER_KEY]);
   const number = typed === '' ? '' : (internationalNumber(typed, homeCountry(answers)) ?? typed);
   const greeting = text(answers[GREETING_KEY]) || (way?.opensWithHelp ? teamGreeting(receptionistName) : '');
@@ -85,7 +85,7 @@ export function screeningBlock(answers: Answers, brand: string, way?: RoleWay): 
 }
 
 /** Why the two steps' answers are not usable, in the operator's words, or `undefined`. */
-/** A refusal leads with the field's label; the answers key follows for answers files (PANT-3163). */
+/** A refusal leads with the field's label; the answers key follows for answers files. */
 function worded(field: string): string {
   if (field.startsWith('forwardTargets')) return `What the assistant calls it (${FORWARD_LABEL_KEY})`;
   if (field.startsWith('greeting')) return `Your own greeting (${GREETING_KEY})`;
@@ -110,7 +110,7 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
   }
 }
 
-// Without "Press Enter", which submits a page in a browser (PANT-2746, f18), and saying what an empty
+// Without "Press Enter", which submits a page in a browser (f18), and saying what an empty
 // list means as a choice, with urgent callers as an example, not as a warning (f36).
 export const SCREENING_STEP: CoreWizardStep = {
   id: SCREENING_STEP_ID,
@@ -161,7 +161,7 @@ export function screeningWithBrain(): CoreWizardStep {
 }
 
 // The number format with an example in the operator's own country, and a number written as at home is
-// taken (PANT-2746, f16: ten of thirty simulated personas stopped at "international form").
+// taken (f16: ten of thirty simulated personas stopped at "international form").
 /** `cost` is the carrier's own price for putting a caller through, when it has one. */
 export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {

@@ -1,4 +1,4 @@
-// The wizard step of `channel.a2a` (D45). It asks for the two lines of the public card; there is no
+// The wizard step of `channel.a2a`. It asks for the two lines of the public card; there is no
 // account and no key to get: a peer's token is made here, with `cardea a2a peers token`.
 import type { WizardStep } from '@cardea/conversation';
 import { A2aSettingsSchema } from './settings.js';

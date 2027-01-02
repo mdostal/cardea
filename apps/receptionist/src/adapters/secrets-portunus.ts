@@ -1,5 +1,5 @@
 // `secrets.portunus`: an optional backend of the `secrets` capability that keeps adapter secrets in a Portunus
-// vault (PANT-5009, docs/secrets-portunus.md). It is not chosen by any command or setting (B4.16): the person who
+// vault (docs/secrets-portunus.md). It is not chosen by any command or setting: the person who
 // runs the server writes `secrets-portunus.json` into the home at the terminal, and without that file every read
 // goes to `secrets.local` as before.
 //

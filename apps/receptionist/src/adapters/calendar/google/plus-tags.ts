@@ -1,4 +1,4 @@
-// Plus-tag invitation routing for a shared concierge Google account (s10-calendar-plus-tags, S10.12).
+// Plus-tag invitation routing for a shared concierge Google account.
 //
 // Invitations sent to `<account>+<receptionist>@<domain>` are matched case-insensitively to that
 // receptionist's slug or configured aliases. Invitations without a matching tag are never routed

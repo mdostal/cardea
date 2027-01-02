@@ -1,4 +1,4 @@
-// The one flow `phone_agent.plivo` publishes (PANT-3647): Start → one `ai_agent_v2` conversation → an `http_request`
+// The one flow `phone_agent.plivo` publishes: Start → one `ai_agent_v2` conversation → an `http_request`
 // that tells Cardea the call is over → an end node. The whole graph is sent on every create and update, with ids
 // Cardea made (UUID v4) and keeps in the published agent's parts, sent back unchanged each time.
 //

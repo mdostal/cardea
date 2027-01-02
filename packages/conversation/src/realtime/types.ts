@@ -1,4 +1,4 @@
-// The realtime governor's contract (PANT-2920, D38, proposed D82): what a speech-to-speech runtime
+// The realtime governor's contract: what a speech-to-speech runtime
 // tells the engine and what it gets back. The runtime moves audio and the model speaks; the
 // governor calls no model and decides, in code, what may be heard and what may be done.
 
@@ -52,10 +52,10 @@ export type RealtimeInput =
  * - `end` / `handoff`: the conversation is over. Cut, speak `line`, and close the session.
  * - `drop`: release nothing more of this response and say nothing; it was already cut, interrupted,
  *   or the conversation is over.
- * - `cut`: the application holds back what the response goes on to say (`checkReply`, PANT-3009).
+ * - `cut`: the application holds back what the response goes on to say (`checkReply`).
  *   Release nothing more of it and say nothing instead: the turn ends there. The runtime then reports
  *   what the caller heard of it with `interrupted`, as for a barge-in. With `instead`, and only when the
- *   caller heard next to nothing, it speaks that line word for word and reports it with `said` (PANT-4274).
+ *   caller heard next to nothing, it speaks that line word for word and reports it with `said`.
  */
 export type RealtimeVerdict =
   | { readonly verdict: 'allow'; readonly guardedChars?: number }
@@ -96,7 +96,7 @@ export interface RealtimeFunctionResult {
   readonly data?: readonly ContentPart[];
   /** A fixed line the runtime speaks word for word, through its TTS voice. */
   readonly line?: string;
-  /** What the model is told instead of a fixed line: the application's own words, nothing the caller said (PANT-4292). */
+  /** What the model is told instead of a fixed line: the application's own words, nothing the caller said. */
   readonly note?: string;
   /** Set when the call closed the conversation: the runtime ends the session after `line`. */
   readonly ended?: true;
@@ -150,7 +150,7 @@ export interface RealtimeGovernorConfig
   /** Receives every function call's name and result code. */
   log?: (entry: RealtimeLogEntry) => void;
   /**
-   * The application's check of a reply as it streams, after the guard passed it (PANT-3009): the
+   * The application's check of a reply as it streams, after the guard passed it: the
    * speech-to-speech counterpart of `shapeReply`, which cannot take words out of audio already made.
    * It gets the reply's text so far and returns how many of its characters may be released now, or
    * `cut` when the reply goes on to say something the application holds back (a question it may not
@@ -201,7 +201,7 @@ export interface RealtimeGovernor {
   /**
    * The application's progress notice for the model now (`progressNotice`, with the caller's latest
    * words for the application to read), for the runtime to put in the model's context at a turn
-   * boundary (PANT-3009). It holds no text the caller stated. `undefined` without the hook, when the
+   * boundary. It holds no text the caller stated. `undefined` without the hook, when the
    * hook fails, or when it has nothing to say.
    */
   notice(): string | undefined;

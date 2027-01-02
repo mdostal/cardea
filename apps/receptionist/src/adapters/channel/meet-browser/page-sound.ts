@@ -1,4 +1,4 @@
-// The sound of the whole meeting for its recording (PANT-4250, s42-sound), mixed in the Meet page: what the other
+// The sound of the whole meeting for its recording, mixed in the Meet page: what the other
 // people say and what Cardea says itself. It is apart from the sound a speech service gets (remote-audio.ts) and from
 // the voice runtime's, so it is the same however the meeting is heard, captions too. Installed only for a meeting
 // whose sound may be kept, and silent until it is started, after everybody was told.

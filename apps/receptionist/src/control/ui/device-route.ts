@@ -1,4 +1,4 @@
-// "Add a device" on the Devices page (PANT-3603, D135): a one-time sign-in code for another device, made without a
+// "Add a device" on the Devices page: a one-time sign-in code for another device, made without a
 // terminal. Not an operation: the operator API with a token and MCP have no form of it. Trust rules:
 // - only a signed-in browser session, from a page of this listener, on the computer and account Cardea runs as
 //   (`isThisComputer`). A program of that account could already run `cardea ui pair`, so nothing new is let in, and a
@@ -37,7 +37,7 @@ function qrRows(address: string): string[] {
 }
 
 export function registerDeviceRoute(app: FastifyInstance, deps: DeviceRouteDeps): void {
-  // The page asks this as it opens on the computer Cardea runs on (PANT-3650). That computer signs in without a code
+  // The page asks this as it opens on the computer Cardea runs on. That computer signs in without a code
   // and reaches every receptionist, so a session from before one was made is brought up to date instead of refused.
   app.post(HERE_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
     const caller = signedInPerson(request, reply, deps.policy);

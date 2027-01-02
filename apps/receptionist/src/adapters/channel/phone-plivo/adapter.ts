@@ -69,7 +69,7 @@ export const settingsSchema = z.strictObject({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime' | 'meetings'> {
-  /** What it needs to dial into a meeting (PANT-4256); without it this line joins none. */
+  /** What it needs to dial into a meeting; without it this line joins none. */
   dialsMeetings?: PlivoMeetingConfig;
   /** Counts this line's calls for the account's limit; returns what stops counting them. */
   countCalls?(legs: () => number): () => void;
@@ -78,26 +78,26 @@ export interface PlivoWiring extends Omit<PhoneTwilioWiring, 'runtime' | 'meetin
   /** Carrier speech through the Deepgram bridge, or a runtime that takes the raw stream (Gemini Live or LiveKit). */
   runtime: CarrierSpeechRuntime | GeminiLiveRuntime | LiveKitPhone;
   outbound?(event: import('../../../dispatch/call-event.js').CallEvent): Promise<string | undefined>;
-  /** The calls Cardea places to the operator (PANT-3665); absent, their routes answer with a hangup. */
+  /** The calls Cardea places to the operator; absent, their routes answer with a hangup. */
   operatorCall?: OperatorCallPort;
   resolveLine(slug: string): Promise<object | undefined>;
-  /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
+  /** The room sound of one call at the stream's 8 kHz; undefined for none. */
   roomSound?(): Promise<RoomSoundMixer | undefined>;
-  /** What a caller hears while phones ring when there is no room sound (PANT-4151). */
+  /** What a caller hears while phones ring when there is no room sound. */
   holdSound?(): Promise<RoomSoundMixer | undefined>;
   /**
-   * The Plivo account of the line, to ring people on calls of Cardea's own (PANT-4151). Without it the
+   * The Plivo account of the line, to ring people on calls of Cardea's own. Without it the
    * phone company's `<Dial>` rings them.
    */
   numbers?(): Promise<RingNumbers | undefined>;
   /**
    * The receptionist's text-to-speech adapter, with its character's voice when one is installed, read
-   * afresh for each call (PANT-2785). Without one, or when it gives no WAV, the channel's own voice speaks.
-   * `contact` is the caller: a role with several assistants speaks in the voice of the one picked (PANT-3386).
+   * afresh for each call. Without one, or when it gives no WAV, the channel's own voice speaks.
+   * `contact` is the caller: a role with several assistants speaks in the voice of the one picked.
    */
   tts?(contact?: ContactRef): Promise<TtsAdapter | undefined>;
   /**
-   * The receptionist's speech-to-text adapter, read afresh for each call (PANT-2932). Without one the
+   * The receptionist's speech-to-text adapter, read afresh for each call. Without one the
    * channel's own Deepgram listener hears the call, as before.
    */
   stt?(): Promise<SttAdapter | undefined>;
@@ -109,14 +109,14 @@ export interface Desk {
   host: ConversationHost | undefined;
   calls: Map<string, Call>;
   /**
-   * Calls whose stream closed on a speech or session failure, and when to forget them (PANT-2780). The
+   * Calls whose stream closed on a speech or session failure, and when to forget them. The
    * redirect that follows the stream speaks the failure line with the carrier's own voice, so the
    * caller is told even when the speech provider is the part that failed.
    */
   failed: Map<string, number>;
   dialect?: Dialect;
   draining: boolean;
-  /** Put-throughs of the last day, by contact: one caller cannot ring somebody's phone all day (PANT-4151). */
+  /** Put-throughs of the last day, by contact: one caller cannot ring somebody's phone all day. */
   rung: { contactId: string; at: number }[];
 }
 export interface Call {
@@ -124,11 +124,11 @@ export interface Call {
   from: string;
   /** The caller, known as the call is answered, so its greeting, voice and conversation are one assistant's. */
   contact: ContactRef;
-  /** What the phone network said of the caller's number; absent, it could not be checked (PANT-3622). */
+  /** What the phone network said of the caller's number; absent, it could not be checked. */
   numberCheck?: NumberCheck;
-  /** The name the number is listed under, from the signed callback of a number with the lookup on (PANT-3641). */
+  /** The name the number is listed under, from the signed callback of a number with the lookup on. */
   listedName?: string;
-  /** Both numbers of the call, for the operator's record only (PANT-3747); absent on a call Cardea placed. */
+  /** Both numbers of the call, for the operator's record only; absent on a call Cardea placed. */
   ends?: PhoneEnds;
   desk: Desk;
   owner: Desk;
@@ -136,12 +136,12 @@ export interface Call {
   speech: Speech;
   /** Spoken over the stream when `speech` greets; otherwise the carrier says it before the stream. */
   greeting: string | undefined;
-  /** Said before the greeting of a recorded call (PANT-3736), by whoever says the greeting. */
+  /** Said before the greeting of a recorded call, by whoever says the greeting. */
   announcement?: string;
   /** Settles once the recording has ended, before the operator is rung. */
   recordingLeft?: Promise<void>;
   phase: 'waiting' | 'talking' | 'forward' | 'dialling' | 'ending';
-  /** `message_only` after a forward nobody took: the next stream can only take a message (PANT-3090). */
+  /** `message_only` after a forward nobody took: the next stream can only take a message. */
   mode: 'screen' | 'message_only';
   ticket: string;
   socket?: PublicSocket;
@@ -153,11 +153,11 @@ export interface Call {
   dialled?: string;
   operatorLeg?: string;
   accepted?: boolean;
-  /** On Plivo, what the carrier said of the dial, in the order it arrived (PANT-3653). */
+  /** On Plivo, what the carrier said of the dial, in the order it arrived. */
   dialEvents?: DialEvent[];
   /** Told of each dial event while the result of the dial waits for one. */
   dialEvent?: () => void;
-  /** The phones being rung for this caller, or the talk that came of it (PANT-4151). */
+  /** The phones being rung for this caller, or the talk that came of it. */
   ringing?: PutThrough;
   /** The stream was closed to bring the caller to somebody who waits. */
   streamLeft?: boolean;
@@ -168,7 +168,7 @@ export interface Call {
   /** The targets rung so far, by id. */
   tried?: string[];
   operator?: string;
-  /** Our listening, speaking or session failed, and the call ends for that (PANT-4160). */
+  /** Our listening, speaking or session failed, and the call ends for that. */
   broke?: boolean;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -224,8 +224,8 @@ export async function callerOf(
   return { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
 }
 /**
- * Keeps a new call on `desk` that was answered busy as a missed call (PANT-3654), by its caller's contact id and
- * with its numbers only to be stored (PANT-3747). Not awaited by the answer; a failure is logged without anything about the call.
+ * Keeps a new call on `desk` that was answered busy as a missed call, by its caller's contact id and
+ * with its numbers only to be stored. Not awaited by the answer; a failure is logged without anything about the call.
  */
 export function busyMissed(desk: Desk, from: string, ends: PhoneEnds, callId: string): void {
   const { wiring } = desk;
@@ -247,7 +247,7 @@ export async function speechOf(desk: Desk, contact?: ContactRef): Promise<Speech
   return desk.speech;
 }
 /**
- * Who hears and speaks one new call on `desk`: its stt adapter listens when it has one (PANT-2932), and
+ * Who hears and speaks one new call on `desk`: its stt adapter listens when it has one, and
  * the channel's own listener when it has none. A listener that is set but cannot hear the call ends it
  * with the speech failure line; its audio never goes to the channel's own listener instead.
  */
@@ -277,7 +277,7 @@ export const failedForward = (call: Call, messageAfter = call.fallback?.messageL
 /**
  * How a call ends that stops from outside (the carrier went quiet, the service closes): once it was being put through,
  * it was taken only when the operator is known to have taken it. A put-through nobody is known to have taken is told
- * to the operator, never lost (PANT-4292).
+ * to the operator, never lost.
  */
 export const stoppedEnd = (call: Call): EndHow => {
   if (call.mode === 'message_only') return failedForward(call);
@@ -310,7 +310,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
   if (!host) throw new Error('No host');
   const { runtime } = wiring;
   // Gemini Live or LiveKit takes the raw stream itself; carrier speech goes through the bridge, with
-  // the call's own voice (PANT-2785).
+  // the call's own voice.
   const raw = takesMedia(runtime) ? heldMedia(socket) : undefined;
   /** The account that rings people while the caller stays on this stream; without one `<Dial>` does it. */
   let rings: RingNumbers | undefined;
@@ -394,7 +394,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
       call.target = target;
       call.phase = 'forward';
-      // While the phones ring the caller is still with the receptionist, so the recording goes on (PANT-4151).
+      // While the phones ring the caller is still with the receptionist, so the recording goes on.
       if (rings && bridge?.kept()) return putThrough(rings, bridge, target);
       call.recordingLeft = wiring.recordingLeaves?.(id);
       call.timer = setTimeout(() => void call.finish(failedForward(call)), 60000);
@@ -404,7 +404,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     await call.finish({ by: end.by === 'caller' ? 'caller_hung_up' : end.by === 'error' ? 'our_failure' : 'engine' });
   }
 
-  /** Rings the target, and the next ones, while the caller waits on the stream (PANT-4151). */
+  /** Rings the target, and the next ones, while the caller waits on the stream. */
   async function putThrough(numbers: RingNumbers, stream: NonNullable<typeof bridge>, first: string): Promise<void> {
     const { owner, hooks } = call;
     const by = call.operator ? ('operator' as const) : ('model' as const);
@@ -420,7 +420,7 @@ export async function connect(call: Call, socket: PublicSocket, streamId: string
     const ringing = createPutThrough({
       first,
       ringSeconds,
-      // A phone the operator named on the live page is the only one rung (PANT-3738).
+      // A phone the operator named on the live page is the only one rung.
       next: async (tried) =>
         by === 'model' && next ? (await wiring.forwardTargets.after?.([...tried]))?.id : undefined,
       ring: (targetId) =>
@@ -501,7 +501,7 @@ function forwardedTo(call: Call): string | undefined {
 /** Readies the call for the message after phones nobody answered; its opening line, or undefined when it has none. */
 async function messageLine(call: Call): Promise<string | undefined> {
   call.settle((failedForward(call) as { result: ForwardResult }).result);
-  // Nobody was rung: it does not say that somebody could not take the call, and the operator hears of it (PANT-4256).
+  // Nobody was rung: it does not say that somebody could not take the call, and the operator hears of it.
   const noLine = call.ringing?.noLine() === true;
   if (noLine) call.owner.wiring.noLine?.();
   const line = await call.desk.wiring
@@ -663,7 +663,7 @@ export function plivoChannel(
     }
     if (route === 'operator') return operatorCall(req, params, base, hook);
     if (route === 'ring') {
-      // Everything about the calls placed for a caller, and the room they meet in (PANT-4151).
+      // Everything about the calls placed for a caller, and the room they meet in.
       if (dialect || !settings.numberE164) return refused;
       const caller = calls.get(params.get('CallUUID') ?? '');
       if (caller) {
@@ -706,7 +706,7 @@ export function plivoChannel(
       return verbs ? xml(verbs.proceed) : { ...hangup, body: proceed() };
     }
     if (route === 'confirm') {
-      // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
+      // The operator's leg answered: the whisper names the caller and their reason.
       // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
       // The caller is found by the A leg's id; failing that, by the operator number this leg rang, when
       // only one dialling call rang it; failing that, the only dialling call. Otherwise "a caller".
@@ -728,7 +728,7 @@ export function plivoChannel(
     const current = calls.get(id);
     if (current && current.owner !== self) return refused;
     if (route === 'dial') {
-      // What happens on the operator's leg (PANT-3653). Plivo expects no instructions back.
+      // What happens on the operator's leg. Plivo expects no instructions back.
       if (!current) return refused;
       if (current.phase !== 'dialling') return xml('');
       const event = dialEventOf(params.get('DialAction'));
@@ -741,7 +741,7 @@ export function plivoChannel(
     /** Rings the operator at `target`; the caller hears it ring meanwhile. */
     const ring = async (call: Call, target: ResolvedTarget): Promise<PublicResponse> => {
       const { ringSeconds } = await putThroughNow(call.desk.wiring);
-      // The sound of the conversation ends before the operator's phone rings (PANT-3736).
+      // The sound of the conversation ends before the operator's phone rings.
       await recordingLeft(call);
       if (calls.get(call.id) !== call) return hangup;
       clearTimeout(call.timer);
@@ -791,7 +791,7 @@ export function plivoChannel(
       return streamXml(call, base, req.routeId, hook, verbs);
     };
     if (route === 'action') {
-      // The stream closed on a failure: say so with the carrier's own voice before hanging up (PANT-2780).
+      // The stream closed on a failure: say so with the carrier's own voice before hanging up.
       if (self.failed.delete(id)) return sayAndEnd(NEVER_SILENT_LINES.speechFailure);
       if (current?.ringing && current.streamLeft && current.mode === 'screen') {
         const room = current.ringing.callerArrives();
@@ -816,7 +816,7 @@ export function plivoChannel(
       const status = params.get(dialect ? 'DialCallStatus' : 'DialStatus');
       let taken = status === 'completed' && current.accepted === true;
       if (!dialect) {
-        // Voicemail may end a dial as completed too: only the key says that somebody took it (PANT-3653).
+        // Voicemail may end a dial as completed too: only the key says that somebody took it.
         current.dialOver = true;
         if (status === 'completed') await dialEventsSettled(current);
         const events = current.dialEvents ?? [];
@@ -848,7 +848,7 @@ export function plivoChannel(
         await current.finish({ by: 'forward_result', result });
         return hangup;
       }
-      // Nobody took it, and the operator wants the next phone tried before a message is taken (PANT-3738). A phone the
+      // Nobody took it, and the operator wants the next phone tried before a message is taken. A phone the
       // operator named on the live page is the only one rung.
       if (!current.operator && (await putThroughNow(current.desk.wiring)).next) {
         const next = await current.desk.wiring.forwardTargets.after?.(current.tried ?? []).catch(() => undefined);
@@ -863,14 +863,14 @@ export function plivoChannel(
         }
       }
       // Nobody took it: the caller is told and asked for a message, on a new stream that can only take
-      // one (S11.16, PANT-3090). Its outcome is `message_taken` why `forward_failed`.
+      // one. Its outcome is `message_taken` why `forward_failed`.
       return askForMessage(current);
     }
     if (current) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
     const ends: PhoneEnds = { from: callerNumberOf(from), to: settings.numberE164 };
-    // A new call answered busy never reaches a conversation: it is kept as a missed call (PANT-3654).
+    // A new call answered busy never reaches a conversation: it is kept as a missed call.
     const missed = (on: Desk = self) => {
       busyMissed(on, from, ends, id);
       return busy;
@@ -880,7 +880,7 @@ export function plivoChannel(
     if ([...calls.values()].some(({ ringing }) => ringing?.rang(sentOn) || (ringing && from === settings.numberE164)))
       return busy;
     if (full(self)) return missed();
-    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    // The operator's forwarding test of an old line, come back through it.
     if (wiring.forwardTestArrived !== undefined) {
       const forwardedFrom = params.get('ForwardedFrom');
       const test = await wiring
@@ -918,18 +918,18 @@ export function plivoChannel(
     let announcement: string | undefined;
     let contact: ContactRef;
     // The real Plivo's STIR/SHAKEN answer, from the form whose signature was just checked. A real line sends it as
-    // `STIRVerification` (PANT-4167); the other spelling is what Cardea read before. A dialect carrier's form has no
+    // `STIRVerification`; the other spelling is what Cardea read before. A dialect carrier's form has no
     // such field Cardea reads yet: its numbers could not be checked.
     const numberCheck = dialect
       ? 'unchecked'
       : plivoNumberCheck(params.get('STIRVerification') ?? params.get('StirVerification'), wiring.log);
-    // Which fields came, never what is in them: a name the carrier changes shows here (PANT-4167).
+    // Which fields came, never what is in them: a name the carrier changes shows here.
     if (!dialect) wiring.log?.info?.({ fields: fieldNames(params.keys()), numberCheck }, 'Plivo asked for a new call');
-    // The listed name, sent only for a number whose name lookup is on (PANT-3641): outside text, operator only.
+    // The listed name, sent only for a number whose name lookup is on: outside text, operator only.
     const listedName = dialect ? undefined : listedNameOf(params.get('cnam_lookup_result'));
     try {
       // Who calls is known before the first word, so a role with several assistants greets and speaks
-      // as the one picked for this caller (PANT-3386).
+      // as the one picked for this caller.
       contact = await callerOf(desk, from, id, numberCheck);
       greeting = await desk.wiring.openingLine('screen', contact);
       const announced = await desk.wiring.recordingAnnouncement?.(id, greeting, contact);
@@ -1008,7 +1008,7 @@ export function plivoChannel(
           );
           try {
             await call.live?.finish(how.by === 'caller_hung_up' ? leftOrBroke(call) : how);
-            // The callback did not say whether the number was checked: the carrier's own record may (PANT-4167).
+            // The callback did not say whether the number was checked: the carrier's own record may.
             if (!dialect && call.numberCheck === 'unchecked' && call.live)
               desk.wiring.lateCheck?.({ callId: call.live.sessionId, carrierCallId: id });
           } catch {
@@ -1028,7 +1028,7 @@ export function plivoChannel(
     return call;
   }
   /**
-   * A call Cardea placed to the operator (PANT-3665). The talk starts as soon as they answer, on a desk of its own,
+   * A call Cardea placed to the operator. The talk starts as soon as they answer, on a desk of its own,
    * with its own host, listener and voice and none of the receptionist's.
    */
   async function operatorCall(
@@ -1095,7 +1095,7 @@ export function plivoChannel(
     const speech = { ...(await hearingOf(desk, leg.contact)), greets: true };
     return { id, from: '', contact: leg.contact, desk, speech, greeting: leg.greeting };
   }
-  // --- meetings it dials into (PANT-4256) ---
+  // --- meetings it dials into ---
   const owners = wiring.owners ?? createCallOwners();
   const meetingOwner: CallOwner = {
     http: (_route, req) => Promise.resolve(http(req)),

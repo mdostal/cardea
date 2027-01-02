@@ -1,4 +1,4 @@
-// An assistant as somebody is making it, not saved yet (PANT-3532): the Customize page's talk and typed test
+// An assistant as somebody is making it, not saved yet: the Customize page's talk and typed test
 // use it, so a voice or a manner is heard before it is kept. It is held to the same limits as a stored one, is
 // only ever used for a practice conversation, and stores nothing. The role's rules, knowledge and permissions
 // are the role's own, as for any assistant.

@@ -1,4 +1,4 @@
-// `receptionist.remove` (M5-11, M5.80-M5.84).
+// `receptionist.remove`.
 // Order:
 //   1. Optional backup (`--backup-to`)
 //   2. Set state `removing` in registry (refuses new conversations)
@@ -296,7 +296,7 @@ export async function removeReceptionist(
     const dirCheck = containedReceptionistDir(home, slug, { mustExist: false });
     if (!dirCheck.ok) return { ok: false, reason: dirCheck.reason };
 
-    // Its phone company account may hold numbers that others answer; they would go silent with its keys (PANT-3521).
+    // Its phone company account may hold numbers that others answer; they would go silent with its keys.
     const moved = (await lines(home)).filter((line) => line.account === slug && line.target !== slug);
     if (moved.length > 0 && row.state !== 'removing') {
       const named = moved.map((line) => `${line.number} (${line.target})`).join(', ');
@@ -344,7 +344,7 @@ export async function removeReceptionist(
     const callsNotKept = await sessionsWithoutRecord(dirCheck.dir, sessions);
     ({ counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir));
 
-    // 4. Erase its contact proposals in the install outbox (PANT-3070), after the calls have ended so
+    // 4. Erase its contact proposals in the install outbox, after the calls have ended so
     //    none is added behind the delete, then delete `<home>/receptionists/<slug>/` (contained, no symlinks).
     const contactProposalsRemoved = await eraseOutboxRows(home, sys, row.id);
     await input.hooks?.onBeforeDeleteDir?.(dirCheck.dir);

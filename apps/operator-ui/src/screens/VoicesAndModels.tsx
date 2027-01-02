@@ -1,6 +1,6 @@
-// Settings, "How it runs" (PANT-3529, PANT-3629, PANT-3646): who runs the call, who answers the phone, then what each choice changes in plain words (sound, speed, cost, privacy)
+// Settings, "How it runs": who runs the call, who answers the phone, then what each choice changes in plain words (sound, speed, cost, privacy)
 // and what runs on this machine, with the receptionist's choice marked. Hearing a voice before switching is
-// CharacterVoices (PANT-2918); a model on this machine can be timed with `where.model.check`. Switching opens the
+// CharacterVoices; a model on this machine can be timed with `where.model.check`. Switching opens the
 // wizard step of that piece. The notes follow ADAPTER_NOTES in apps/receptionist/src/adapters/stack.ts.
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -178,7 +178,7 @@ const PIECES: readonly Piece[] = [
 ];
 
 /**
- * Who runs the call (D138): Cardea does today, and the others keep its memory, rules and notes around a voice agent or
+ * Who runs the call: Cardea does today, and the others keep its memory, rules and notes around a voice agent or
  * a phone system somebody already has. A planned one says so and cannot be chosen.
  */
 const RUNNERS: readonly { title: string; planned: boolean; good: string; less: string; hears: string }[] = [

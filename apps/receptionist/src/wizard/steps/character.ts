@@ -1,4 +1,4 @@
-// The wizard's character step (s9-character-format, D65, D66):
+// The wizard's character step:
 // Asks whether the receptionist has a character: none, the default, a folder, or an adapter.
 // Says in one line that characters are made elsewhere.
 import type { AdapterDescriptor, Answers } from '@cardea/conversation';
@@ -17,7 +17,7 @@ export { NO_PICTURE_NOTE };
 export const CHARACTER_ONE_LINE_HELP =
   'A face is how the assistant looks and sounds in video meetings. You make one in another tool, such as Flayr, and bring it in here.';
 
-/** The character a receptionist that joins meetings gets unless the operator chooses otherwise (PANT-2801). */
+/** The character a receptionist that joins meetings gets unless the operator chooses otherwise. */
 export const CHARACTER_DEFAULT_MODE = 'default';
 export const CHARACTER_NONE_MODE = 'none';
 
@@ -59,7 +59,7 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[], jo
         label: 'Which face?',
         kind: 'choice',
         required: false,
-        // A receptionist that joins meetings shows a picture unless the operator says none (PANT-2801).
+        // A receptionist that joins meetings shows a picture unless the operator says none.
         default: joinsMeetings ? CHARACTER_DEFAULT_MODE : CHARACTER_NONE_MODE,
         choices: [CHARACTER_NONE_MODE, CHARACTER_DEFAULT_MODE, 'folder', ...externalAdapters],
       },

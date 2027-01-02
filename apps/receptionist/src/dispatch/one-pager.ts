@@ -1,4 +1,4 @@
-// Asking a partner for a one-pager (PANT-3326, PANT-3315 part 2). Someone who wants to partner is asked
+// Asking a partner for a one-pager. Someone who wants to partner is asked
 // for a one-pager by email from the receptionist's own mail connection. The ask is a dispatch of one
 // person from the source `partner_intake`: the engine holds it as a draft, and it leaves only when the
 // operator approves that draft (`replies.approve`) or sends it from the mailbox. No model writes it: the
@@ -22,7 +22,7 @@ export const ONE_PAGER_WORDING = [
 export const ONE_PAGER_REASON = 'Asked for a one-pager after a partnership enquiry';
 
 /**
- * A seller is asked for a one-page summary of the offer, heard out (PANT-3540) or declined (PANT-3530): one wording
+ * A seller is asked for a one-page summary of the offer, heard out or declined: one wording
  * and one source for both, apart from a partner's. It promises nothing: no reply, no meeting, no purchase.
  */
 export const SELLER_ONE_PAGER_SOURCE = 'seller_intake';

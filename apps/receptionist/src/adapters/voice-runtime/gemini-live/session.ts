@@ -1,4 +1,4 @@
-// One Gemini Live call (PANT-2921, grill L1 to L14): the phone's raw audio on one side, a Live session
+// One Gemini Live call (grill L1 to L14): the phone's raw audio on one side, a Live session
 // on the other, and the conversation's realtime governor between them. Live hears the caller and
 // speaks; Cardea holds every byte Live says and lets it reach the caller only through the speech gate.
 //
@@ -17,7 +17,7 @@
 // - `goAway`, a settings change and an operator's release open a new session at a turn boundary,
 //   with the history as `clientContent` (L9, L12, L14). An operator's `take` closes Live: no frame
 //   goes to Google until `release`.
-// - Screening progress (PANT-3009): the governor's notice (which questions are answered, which were
+// - Screening progress: the governor's notice (which questions are answered, which were
 //   let go, by id only) goes to Live as a `clientContent` notice at the start of every session, after
 //   its history, and at the turn boundary after every reply: never while Live speaks, because a client
 //   turn cuts what Live is generating. A reply that goes on to ask a question the screening holds back
@@ -414,7 +414,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
     open = undefined;
     early = undefined;
     waitLineAt = undefined;
-    // What they said last, before the line went (PANT-4295): kept, whoever ended it, and never answered here.
+    // What they said last, before the line went: kept, whoever ended it, and never answered here.
     const last = heardPending?.text.trim() ?? '';
     heardPending = undefined;
     if (last !== '') {
@@ -592,7 +592,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
   /**
    * The screening holds back the rest of the reply (a question it may not ask again): cut as a refusal
    * cuts, so the turn ends. What the caller heard of it is kept and reported. `instead` is said when they
-   * heard next to nothing, so nobody is left in silence (PANT-4274).
+   * heard next to nothing, so nobody is left in silence.
    * Live goes on generating the reply; the rest of it is dropped as it comes.
    */
   const cutResponse = (key: string, instead?: string): void => {
@@ -1071,7 +1071,7 @@ export function createLiveCallSession(opts: LiveSessionOptions): LiveCallSession
 
   // The opening line is spoken in the TTS voice, and Live starts knowing it was said.
   const opening = conversation.openingLine?.trim();
-  // Linked again in a meeting that went on without it (PANT-4524): Live begins with all that was said so far.
+  // Linked again in a meeting that went on without it: Live begins with all that was said so far.
   const before = pcm ? governor.state().history : [];
   const goesOn = before.some((line) => line.role === 'party');
   if (goesOn) {

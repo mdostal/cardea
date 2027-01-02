@@ -1,4 +1,4 @@
-// What a caller would hear, to play on the page before it is chosen (PANT-4293): the receptionist's voice made
+// What a caller would hear, to play on the page before it is chosen: the receptionist's voice made
 // into what a phone line carries, the bed put under it by the same mixer and the same G.711 step a call goes
 // through, a moment of the bed alone before and after. Nothing here sends anything anywhere.
 import { LINE_RATE, wavToLine } from '../speech/telephone-audio.js';

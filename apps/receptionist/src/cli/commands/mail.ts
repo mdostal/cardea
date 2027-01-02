@@ -1,4 +1,4 @@
-// `cardea mail …` (PANT-5010): thin wrappers over `mail.search` and `mail.thread`. With --json they print the same
+// `cardea mail …`: thin wrappers over `mail.search` and `mail.thread`. With --json they print the same
 // marked data as the API and MCP, the mail text under `untrusted`.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

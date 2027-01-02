@@ -1,4 +1,4 @@
-// The `tts.openai-compatible` descriptor (PANT-3533): any speech server that speaks the OpenAI audio API
+// The `tts.openai-compatible` descriptor: any speech server that speaks the OpenAI audio API
 // (POST {address}/audio/speech), on this computer or elsewhere: Speaches, Kokoro-FastAPI, a hosted
 // service, or OpenAI itself. An address, a model, a voice and an optional key; the address follows the
 // same rules as `llm.openai-compatible`: https anywhere, plain http only on this computer.

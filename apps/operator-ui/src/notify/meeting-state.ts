@@ -1,4 +1,4 @@
-// The three moments of a meeting that the operator is told about (j3-meetings-ui): one waits for them,
+// The three moments of a meeting that the operator is told about: one waits for them,
 // one was missed, or the receptionist asks them to come. Each has a fixed text with the receptionist's
 // slug; nothing is read from the event but its state, its meeting's id and its time, so no word of an
 // invitation or of the meeting can reach a lock screen.

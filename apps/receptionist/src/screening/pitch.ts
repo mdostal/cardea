@@ -1,4 +1,4 @@
-// Code-enforced seller pitch and chance handling (D62, s6-pitch-or-chance).
+// Code-enforced seller pitch and chance handling.
 // Enforces hard limits outside the model:
 // - at most `sellers.keep_limit` replies kept (default 6), then a polite end with outcome `pitch_kept`;
 // - no number in a pitch reply that is not in `sellers.standing_offer`;
@@ -27,7 +27,7 @@ export const PITCH_DECLINE_LINE =
   'Thank you for telling me. I cannot say yes to an offer here, but I can pass on a short message. What should I say, and how can they reach you?';
 
 /**
- * Hearing out (PANT-3540): asked once when it is unclear whether the caller brings work or something to buy or join
+ * Hearing out: asked once when it is unclear whether the caller brings work or something to buy or join
  * and the model's own reply asks nothing.
  */
 export const HEAR_OUT_WHICH_QUESTION = 'Would this bring us work, or is it something for us to buy or join?';
@@ -43,7 +43,7 @@ export const HEAR_OUT_CLOSING_LINE =
 export const HEAR_OUT_ON_FILE_LINE = 'Thank you, I have what I need, and it goes on file. Goodbye.';
 
 /**
- * Said instead when the operator asks sellers for a one-page summary (`house_rules.ask_one_pager`, PANT-3530, on by
+ * Said instead when the operator asks sellers for a one-page summary (`house_rules.ask_one_pager`, on by
  * default). It promises only that the page is passed on, and asks for what the email asking for the page needs.
  */
 export const PITCH_ONE_PAGER_LINE =
@@ -56,7 +56,7 @@ export const declineLine = (config: Pick<SellersConfig, 'askOnePager'>): string 
 /** Said later in place of a reply that names a figure. */
 export const PITCH_NOTED_LINE = 'Thank you, I will pass that on. It is up to them whether they get back to you.';
 
-/** Said once at the keep limit in place of the closing line, when nobody knows how to reach them (PANT-3537). */
+/** Said once at the keep limit in place of the closing line, when nobody knows how to reach them. */
 export const PITCH_LAST_ASK_LINE =
   'I have what I need to pass this on. What is the best number or email to reach you, in case they want to come back to it?';
 
@@ -162,8 +162,8 @@ export function createPitchController(config: SellersConfig, kept = 0): PitchCon
 
       if (!config.standingOffer) {
         repliesKept += 1;
-        // The model answers in its own words (PANT-3537); a fixed line is said only in place of a reply that names a
-        // figure the caller did not. An acceptance is the guard's to stop (PANT-3530).
+        // The model answers in its own words; a fixed line is said only in place of a reply that names a
+        // figure the caller did not. An acceptance is the guard's to stop.
         const line = repliesKept === 1 ? declineLine(config) : PITCH_NOTED_LINE;
         return {
           kind: 'reply',

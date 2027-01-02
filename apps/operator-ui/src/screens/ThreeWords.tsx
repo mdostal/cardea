@@ -1,4 +1,4 @@
-// One word for each thing (PANT-3613, s27-words): the first time the Assistants page opens, one sentence says what a
+// One word for each thing: the first time the Assistants page opens, one sentence says what a
 // receptionist, an assistant and a role are. "Got it" is remembered in this browser only (a flag, nothing about a call).
 
 import { useState } from 'react';

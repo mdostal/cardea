@@ -1,4 +1,4 @@
-// The `calendar.calcom` adapter descriptor (d4-calendar-calcom, D16-D19, D45, D49): reads Cal.com
+// The `calendar.calcom` adapter descriptor: reads Cal.com
 // bookings with a personal API key, and optionally a self-hosted base address.
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';
 import { calcomGuide } from '../../provider-guides.js';

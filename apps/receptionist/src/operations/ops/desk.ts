@@ -1,12 +1,12 @@
-// Install desk rules (S13.16, PANT-3239, D103), on the CLI, the operator API and MCP alike (D27):
+// Install desk rules, on the CLI, the operator API and MCP alike:
 //
 //   desk.rules.show  the active revision: ordered rules, destinations, the default, and the open proposals
 //   desk.rules.set   proposes a whole new rule list against a base revision. It never changes routing
 //                    by itself: every surface only stores a pending approval, and only `cardea approve`
-//                    with the one-time code typed back (D41, D93) applies it, after checking again that
+//                    with the one-time code typed back applies it, after checking again that
 //                    the base revision is still active and every destination is a receptionist here.
 //
-// Both need install authority: a token limited to some receptionists is refused (D10, D58).
+// Both need install authority: a token limited to some receptionists is refused.
 import { z } from 'zod';
 import { normaliseProfile } from '../../adapters/channel/linkedin-paste.js';
 import { INBOUND_TEXT_CAP } from '../../channels/text/limits.js';
@@ -161,10 +161,10 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
 };
 
 // ---------------------------------------------------------------------------------------------------------
-// The shared LinkedIn intake (S13.17, PANT-3240): one install-wide connection, routed by the rules above.
+// The shared LinkedIn intake: one install-wide connection, routed by the rules above.
 //
 //   desk.connection.show       the enrolled connection, or none
-//   desk.connection.configure  enrolls or drains it; the signing key is typed at the terminal only (D41)
+//   desk.connection.configure  enrolls or drains it; the signing key is typed at the terminal only
 //   desk.intake                a signed arrival from the local reader (API only, loopback only)
 //   desk.paste                 an arrival the operator pasted by hand
 //   desk.item.show             one item's routing decision and its history
@@ -172,7 +172,7 @@ export const deskRulesSetOperation: Operation<typeof setInput, typeof setOutput>
 // Nothing here sends: every delivery is a held reply the operator copies and sends by hand. No input
 // names a destination; only the approved rules do.
 //
-// S13.20 (PANT-3243) adds the call connection: one install line whose receptionist (the connection's
+// The call connection is one install line whose receptionist (the connection's
 // account) asks the desk which receptionist answers each incoming call. It needs no key; the carrier's
 // signature is checked by the line's own phone route before the desk is asked.
 
@@ -298,7 +298,7 @@ const itemField = z.strictObject({
   answer: z.string().nullable(),
   received_at: z.string(),
   updated_at: z.string(),
-  /** S13.18: the screener that took a suspected item, its outcome and its one hand-off. */
+  /** The screener that took a suspected item, its outcome and its one hand-off. */
   screener: z.string().nullable(),
   outcome: z.enum(['scam', 'unsure', 'vetted_real']).nullable(),
   handoffs: z.number().int().min(0).max(1),
@@ -473,9 +473,9 @@ export const deskScreenResolveOperation: Operation<typeof resolveInput, typeof i
   },
 };
 
-// S13.19 (PANT-3242, G5): the install backlog, one row per desk item folded from its own events, and the
+// The install backlog, one row per desk item folded from its own events, and the
 // install daily report from the same fold at a fixed cutoff. Install authority only: a paired browser or a
-// token limited to some receptionists sees neither the rows nor the counts (D10, D58). Every receptionist's
+// token limited to some receptionists sees neither the rows nor the counts. Every receptionist's
 // own daily report stays as it is; this rollup is never sent to anyone.
 const stepField = z.strictObject({
   seq: z.number().int(),

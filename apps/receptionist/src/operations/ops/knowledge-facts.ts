@@ -1,11 +1,11 @@
-// The checked list behind the Knowledge screen (PANT-3520): a whole site read into grouped facts, a person's keep,
+// The checked list behind the Knowledge screen: a whole site read into grouped facts, a person's keep,
 // edit or drop for each, and one approval that makes the kept ones sayable by the chosen receptionists.
 //
 //   knowledge.site.read       reads the important pages of a site into the list; .stop ends it
 //   knowledge.facts.list      the list, the pages read, what is missing, and who could use the facts
 //   knowledge.facts.text      a file or pasted text, through the same list; .talk does it for a spoken interview
 //   knowledge.facts.add       a fact written by hand; .edit and .choose change it
-//   knowledge.facts.share     the one approval (D41, D110): the only way from the list to a caller
+//   knowledge.facts.share     the one approval: the only way from the list to a caller
 //
 // What a page says is outside text (source `party`) wherever it is returned, also after a person kept it. It is never
 // read as an instruction: the list is private, and an approval shows it word for word.

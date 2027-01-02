@@ -1,4 +1,4 @@
-// Setting up Cardea in Google Meet's side panel (PANT-4315, D197), under "Ways into your meetings". What is missing comes
+// Setting up Cardea in Google Meet's side panel, under "Ways into your meetings". What is missing comes
 // first: without an https address there is nothing else to do. The steps, the text for Google's console and the browsers
 // with a pass come from `meetings.panel.show`. The panel shows a code; typing it here is the approval.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';

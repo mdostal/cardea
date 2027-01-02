@@ -1,4 +1,4 @@
-// Hearing a voice with one press (PANT-3532). One sound plays at a time: a new press stops the one before, a press
+// Hearing a voice with one press. One sound plays at a time: a new press stops the one before, a press
 // on what is playing stops it. What was heard once in this visit plays again at once, with no request; the server
 // keeps its own copy as well, so nothing is made twice. Nothing plays before a press.
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -1,6 +1,6 @@
-// The keys of the operator's context-ask lines (PANT-2946, S13.8) and their stored shape. A neutral module: the
+// The keys of the operator's context-ask lines and their stored shape. A neutral module: the
 // triage that a mail channel runs reads these, and the settings model (`settings/context-asks.ts`) validates and
-// stores them, so nothing the visitor-facing side reaches imports the settings model (B5.27).
+// stores them, so nothing the visitor-facing side reaches imports the settings model.
 
 /**
  * Each line and when it is used: `opening` and `closing` around every ask; `compensation`, `scope` and `role`

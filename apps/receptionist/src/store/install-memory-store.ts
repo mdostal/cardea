@@ -1,4 +1,4 @@
-// The install-wide caller memory store (`<home>/install/memory.db`, D58, S8-02).
+// The install-wide caller memory store (`<home>/install/memory.db`, S8-02).
 // Opened beside the receptionist files as a second SQLite connection (ATTACH stays refused).
 // Holds caller cards, `memory_conversations`, `conversation_index`, `conversation_vectors`,
 // `caller_last_receptionist` and the contacts outbox (`contacts_outbox`). Calls and transcripts stay in each receptionist's own file.
@@ -128,7 +128,7 @@ export async function openInstallMemoryStore(
         await tx.run(`delete from caller_last_receptionist where contact_id in ${IN}`, [contacts]);
         const levels = await tx.run(`delete from contact_levels where contact_id in ${IN}`, [contacts]);
         const handovers = await tx.run(`delete from handovers where contact_id in ${IN}`, [contacts]);
-        // A proposal that waits to be offered to the contact book is a record about the person too (PANT-2881).
+        // A proposal that waits to be offered to the contact book is a record about the person too.
         const outbox = await tx.run(`delete from contacts_outbox where contact_id in ${IN}`, [contacts]);
         const kv = await tx.run(
           `delete from adapter_kv where exists (select 1 from json_each(?) c where instr(adapter_kv.key, c.value) > 0)`,

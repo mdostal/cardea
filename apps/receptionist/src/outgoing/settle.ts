@@ -1,4 +1,4 @@
-// Sends whose end nobody knows (s46-gate, D181): they count as sent. At a start this sorts out what a crash left
+// Sends whose end nobody knows: they count as sent. At a start this sorts out what a crash left
 // behind; later the operator says whether one went out.
 import { newOpaqueId } from '../log/audit.js';
 import { forgetReview, setReview } from '../replies/review-store.js';

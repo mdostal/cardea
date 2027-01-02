@@ -1,4 +1,4 @@
-// Turns a page or a text file into numbered lines of plain text (PANT-3284). It reads text and nothing
+// Turns a page or a text file into numbered lines of plain text. It reads text and nothing
 // else: no script runs, no link is followed, no style is applied. One pass over the input.
 import type { PageFormat } from './page.js';
 

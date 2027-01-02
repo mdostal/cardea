@@ -1,4 +1,4 @@
-// Screening configuration (s1-screening-policy, D19, D21, D35). Operator
+// Screening configuration. Operator
 // settings only: validated strictly, control characters stripped from every
 // operator text field, forward-target numbers normalised to E.164. The numbers
 // stay in core (`numbersOf`); the rules text sees target ids and labels only.
@@ -17,7 +17,7 @@ import {
 import { fillAnswersFor, NAMELESS_ASSISTANT, SOMEBODY } from '../store/answers-for.js';
 import { withoutHidden } from '../text/hidden.js';
 
-/** Default tone for a receptionist's persona (D62, s6-pitch-or-chance): a setting default, not code in rules. */
+/** Default tone for a receptionist's persona: a setting default, not code in rules. */
 export const DEFAULT_PERSONA_TONE = "warm, direct and firm about the operator's time";
 
 /** Caps on the operator's screening fields, in characters unless stated. */
@@ -43,7 +43,7 @@ export interface ForwardTarget {
   label: string;
   /** Absent only for the operator's own phone, whose number is read at the moment of the call. */
   e164?: string;
-  /** The operator's own confirmed phone (D141, PANT-3738), kept as a reference and never as a number. */
+  /** The operator's own confirmed phone, kept as a reference and never as a number. */
   own?: true;
 }
 
@@ -80,7 +80,7 @@ const QuestionSchema = z.strictObject({
 /** The questions a new receptionist asks unless the operator changes them. */
 export const DEFAULT_QUESTIONS = Object.freeze([
   Object.freeze({ id: 'name', ask: 'May I have your name?', required: true }),
-  // Optional (PANT-3628): somebody who calls for themselves has no company, and is not asked for one.
+  // Optional: somebody who calls for themselves has no company, and is not asked for one.
   Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: false }),
   Object.freeze({ id: 'reason', ask: 'What is the call about?', required: true }),
 ]);
@@ -150,8 +150,8 @@ const OFFERS_HELP = 'What can I do for you?';
 
 /**
  * The greeting used when the operator wrote none: the assistant's name when it has one, and whom it answers for.
- * It does not open with being automated (D136): the operator turns that on in their own line, and the fixed rules
- * still answer the question truthfully whenever somebody asks (D52).
+ * It does not open with being automated: the operator turns that on in their own line, and the fixed rules
+ * still answer the question truthfully whenever somebody asks.
  */
 export function defaultGreeting(receptionistName: string, assistantName?: string): string {
   if (receptionistName === SOMEBODY)
@@ -163,7 +163,7 @@ export function defaultGreeting(receptionistName: string, assistantName?: string
     : `Hello, this is ${assistantName} with ${receptionistName}. Who am I speaking with?`;
 }
 
-/** The default before D136, which installs stored as if somebody had written it. It counts as not written. */
+/** An earlier default, which installs stored as if somebody had written it. It counts as not written. */
 const oldDefault = (receptionistName: string, ask: string): string =>
   `Hello, this is the automated assistant for ${receptionistName}. ${ask}`;
 
@@ -185,13 +185,13 @@ export const renderGreeting = (greeting: string, receptionistName: string, assis
   );
 
 /**
- * What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own (PANT-3621):
- * "I'm <name>, an AI assistant for <whom it answers for>", said that way and no other (PANT-4924).
+ * What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own:
+ * "I'm <name>, an AI assistant for <whom it answers for>", said that way and no other.
  */
 export const DEFAULT_PERSON_ANSWER =
   "No, I'm not a person. I'm {name}, an AI assistant for {answers_for}. How can I help?";
 const NAMELESS_PERSON_ANSWER = "No, I'm not a person. I'm an AI assistant for {answers_for}. How can I help?";
-/** The same for a person who gave no name (PANT-4260). */
+/** The same for a person who gave no name. */
 const SOMEBODYS_PERSON_ANSWER =
   "No, I'm not a person. I'm {name}, an AI assistant taking calls for somebody. How can I help?";
 
@@ -221,7 +221,7 @@ export function teamGreeting(receptionistName: string, assistantName?: string): 
 export const ScreeningConfigSchema = z
   .strictObject({
     receptionistName: operatorText(SCREENING_CAPS.receptionistName),
-    /** It answers for a person, not for a company (PANT-4260). */
+    /** It answers for a person, not for a company. */
     personal: z.boolean().optional(),
     persona: PersonaSchema.optional(),
     operatorSegments: lineList.default([]),

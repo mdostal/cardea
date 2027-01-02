@@ -1,4 +1,4 @@
-// The two sockets of a page, talking and speaking into a text box, passed on to a company (PANT-4909). Trust rules:
+// The two sockets of a page, talking and speaking into a text box, passed on to a company. Trust rules:
 // - a socket opens only for a page of this address; the page's first message, within five seconds, holds the token of
 //   the shared page, and that message goes on with the company's token in its place. Nothing goes on before it;
 // - after it every frame passes as it came, both ways; how each side closed is told to the other;

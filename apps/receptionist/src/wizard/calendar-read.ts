@@ -1,4 +1,4 @@
-// What setup does with a calendar before it stores anything (j3-calendar-contract-ics, J3.24, J3.25).
+// What setup does with a calendar before it stores anything.
 // The wizard's plan is static and never sees a protected value, so this sits around it, as the number
 // choice of the phone path does:
 //

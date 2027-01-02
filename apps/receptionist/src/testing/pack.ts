@@ -1,4 +1,4 @@
-// The test provider pack (PANT-2778): lets the built `cardea` binary run against loopback fakes, so a
+// The test provider pack: lets the built `cardea` binary run against loopback fakes, so a
 // test can spawn `cardea start` the way an operator runs it and place a scripted call through it.
 //
 // One switch turns it on: CARDEA_TEST_PACK=<path to a pack file>. It is refused, before anything is

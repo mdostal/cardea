@@ -376,7 +376,7 @@ export function meetingEars(
       // Meet sends no sound until somebody else is in the call. Only their caption shows there was any to hear.
       if (!waiting[0]) return;
       if (now - lastFrame >= 2500) return fallback('no_audio');
-      // A caption goes only when its own words were recognized, never because somebody else was (s48-all-heard).
+      // A caption goes only when its own words were recognized, never because somebody else was.
       const due = waiting.filter(({ since }) => unheard(since, now));
       waiting = waiting.filter(({ since }) => !unheard(since, now));
       const missed: typeof waiting = [];

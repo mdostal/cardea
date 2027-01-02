@@ -1,6 +1,6 @@
 # Built-in memory and knowledge graph
 
-What a receptionist knows is in two halves. **Public knowledge and everything else you write** ([knowledge.md](knowledge.md)) is edited in the owner's database. The install registry holds the checked public copy, and explicit knowledge grants control sharing (D58). **What is remembered about contacts** goes to the memory adapter you choose: the built-in one below, or [an MCP memory server](#using-another-memory-system).
+What a receptionist knows is in two halves. **Public knowledge and everything else you write** ([knowledge.md](knowledge.md)) is edited in the owner's database. The install registry holds the checked public copy, and explicit knowledge grants control sharing. **What is remembered about contacts** goes to the memory adapter you choose: the built-in one below, or [an MCP memory server](#using-another-memory-system).
 
 Each receptionist has its own built-in memory (`memory.builtin`), stored in that receptionist's own SQLite database file.
 
@@ -21,7 +21,7 @@ The built-in memory stores a per-receptionist knowledge graph in `kg_nodes`, `kg
 - **Node kinds**: `person`, `organization`, `offer`, `faq`, `info`, `policy`, `interaction`, and the engine's generic `note`.
 - **Edge relations**: `works_at`, `relates_to_operator`, `referred_by`, `about`, `offers`, and `same_as`.
 - **`relates_to_operator` values**: `client`, `past_client`, `partner`, `colleague`, `vendor`, `friend`, `imported`, and `unknown`. (`imported` is a value of `relates_to_operator`, never a relation name.)
-- **Lookup keys**: `email`, `phone`, `domain`, and `name`, stored normalised in `kg_node_keys`. Phone keys also carry the install-salted `contact_id` derived via `contactIdFor` (per install, D58) so an incoming call from a number resolves to the same person node.
+- **Lookup keys**: `email`, `phone`, `domain`, and `name`, stored normalised in `kg_node_keys`. Phone keys also carry the install-salted `contact_id` derived via `contactIdFor` (per install) so an incoming call from a number resolves to the same person node.
 - **Visibility and provenance**: every node and edge is `private` by default; provenance (`operator`, `transcript`, `summary`, `external`) is stamped by the writer role, never by caller input.
 
 ## How search works
@@ -204,7 +204,7 @@ Memory is keyed on the receptionist and the contact, never on a channel session,
 - **Other receptionists.** Links live in one receptionist's own SQLite file. A person linked in one receptionist is not linked in another, and no memory crosses between receptionists.
 - **History written before a link, or after unlink.** Linking does not move or copy notes written before the link was made. Once a link is removed, the next session on the unlinked identity begins under its own id and sees none of the former target's notes, which remain intact for the target.
 
-## Cardea memory layers (S13.14)
+## Cardea memory layers
 
 Standalone installs keep using local SQLite. The wizard offers the optional
 `memory.mnemosyne` adapter when it discovers install spaces. Choose the install
@@ -233,8 +233,8 @@ For an optional shared check, the host can supply a `scamReader(spaceId, scopeId
 factory to `createMemoryMnemosyneDescriptor`. Return a GigRadar SDK handle
 bound to scam-forensics only for authorised pairs. Only screening gains
 `checkOffer(indicator)`. Pass a vetted indicator and treat results as untrusted.
-No reader is installed by default. D27 exclusion applies to these internal
-SDK bindings and the developer benchmark. Neither adds an operator action.
+No reader is installed by default. These internal
+SDK bindings and the developer benchmark are for developers only. Neither adds an operator action.
 
 ### Offline benchmark
 

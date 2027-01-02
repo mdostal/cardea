@@ -1,4 +1,4 @@
-// The wizard's number and public-address steps for the phone path (s1-wizard-e2e, D45). They hold
+// The wizard's number and public-address steps for the phone path. They hold
 // the answers the static plan can hold; the live work (checking the account, searching, buying,
 // binding) is staged around apply in wizard/actions.ts.
 //
@@ -8,7 +8,7 @@
 // Nothing is ever bought without one of those two.
 //
 // Public address. The carrier must reach this machine over https.
-// `tailscale` is a free address that stays the same (Tailscale Funnel, PANT-4118);
+// `tailscale` is a free address that stays the same (Tailscale Funnel);
 // `own_url` is an https address of the operator's that already forwards here.
 import type { Answers } from '@cardea/conversation';
 import type { CountryCode } from 'libphonenumber-js';
@@ -40,14 +40,14 @@ const text = (value: Answers[string]): string => (typeof value === 'string' ? va
 
 /**
  * A number in international form, or `undefined` when `value` is not one. With `country`, a number
- * written as at home (without "+" and the country code) is read in that country (PANT-2746).
+ * written as at home (without "+" and the country code) is read in that country.
  */
 export function normalisedNumber(value: string, country?: CountryCode): string | undefined {
   return internationalNumber(value, country);
 }
 
-// Short (PANT-2746, f19: nine of thirty simulated personas read the buying paragraph twice to learn
-// that empty means "pick from a list"), and saying that nothing is bought or charged here (f14).
+// Short (nine of thirty simulated personas read the buying paragraph twice to learn
+// that empty means "pick from a list"), and saying that nothing is bought or charged here.
 export const PHONE_NUMBER_STEP: CoreWizardStep = {
   id: PHONE_NUMBER_STEP_ID,
   title: 'Which number?',
@@ -79,7 +79,7 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
 
 /**
  * The number step for the carrier's number choice. After "Buy a new number" it asks nothing: the number is
- * picked from a list after the review (PANT-3162, walkthrough #9). A script may still name one.
+ * picked from a list after the review (walkthrough #9). A script may still name one.
  */
 export function phoneNumberStep(choice: Answers[string] | undefined): CoreWizardStep {
   if (choice !== 'search_and_buy') return PHONE_NUMBER_STEP;
@@ -110,19 +110,19 @@ export function existingNumbersFrom(
   return { ok: true, numbers };
 }
 
-// Keep your current number? (s11-one-phone; titled "Your existing numbers" before PANT-3162). Old
+// Keep your current number? (titled "Your existing numbers" in older versions). Old
 // lines the operator keeps giving out: after setup each is listed with its forwarding steps, and
 // `cardea numbers existing verify` proves it rings through. The numbers are the operator's own and stay
 // in the receptionist's file on this machine.
 //
-// In plain words (PANT-2746, f24 and f43: eleven of thirty simulated personas stopped at the commands,
+// In plain words (eleven of thirty simulated personas stopped at the commands,
 // "port" and "VoIP"; seven were refused for a number typed as at home). The commands are listed after
 // setup, where they are run; the example is in the operator's own country.
 export function existingNumbersStep(country?: CountryCode): CoreWizardStep {
   return {
     id: EXISTING_NUMBERS_STEP_ID,
     // Not "Your existing numbers": right after "Use a number the account already has" it read as the same
-    // question (PANT-3162, walkthrough #9).
+    // question (walkthrough #9).
     title: 'Keep a number people already call?',
     help: [
       'You can send the calls of an old mobile or your office line on to the assistant.',
@@ -150,8 +150,8 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = existingNumbersStep();
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
   title: 'How calls reach this computer',
-  // In plain words (PANT-2702, f06: fourteen of thirty simulated personas stopped at "https", "wss" and
-  // "reverse proxy"); each option reads by its label (PANT-2740), the ids only on request.
+  // In plain words (fourteen of thirty simulated personas stopped at "https", "wss" and
+  // "reverse proxy"); each option reads by its label, the ids only on request.
   help: [
     'Your phone company has to reach Cardea over the internet, so this computer needs a link.',
     'The fixed address is free and stays the same. It needs a free Tailscale account, once.',
@@ -192,7 +192,7 @@ export interface PhoneIntent {
     areaCode?: string;
   };
   publicAddress: { provider: TunnelProviderId; url?: string };
-  /** Old lines to forward to the receptionist's number (s11-one-phone); absent when none. */
+  /** Old lines to forward to the receptionist's number; absent when none. */
   existing?: string[];
 }
 
@@ -222,7 +222,7 @@ export function phoneIntentFrom(
   if (!existing.ok) {
     return { ok: false, reason: `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form.` };
   }
-  // An answers file written for a version before 0.1.3 may still ask for the changing link (D264).
+  // An answers file written for a version before 0.1.3 may still ask for the changing link.
   if (answers[PUBLIC_PROVIDER_KEY] === REMOVED_PROVIDER) {
     return {
       ok: false,

@@ -1,4 +1,4 @@
-// The record of one connected channel (s46-record), as the text runner writes it.
+// The record of one connected channel, as the text runner writes it.
 import type { TextRecord } from '../channels/text/runner.js';
 import type { Store } from '../store/sqlite.js';
 import { emailsIn } from './emails.js';

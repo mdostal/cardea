@@ -1,4 +1,4 @@
-// One handle per receptionist, bound to that receptionist's own file (D10, R0.2). A handle is
+// One handle per receptionist, bound to that receptionist's own file. A handle is
 // opened only by slug, through parseSlug and the contained join, and only after the registry
 // confirms the slug; the file must carry RECEPTIONIST_APPLICATION_ID, its own receptionist id and
 // this instance's id, or the open fails. Stores refuse ATTACH, so there is no query path from one
@@ -40,11 +40,11 @@ export interface ReceptionistStore extends Store {
   >;
   readonly receptionistId: string;
   readonly slug: Slug;
-  /** The install-wide contact salt from `instance.db` (D58). */
+  /** The install-wide contact salt from `instance.db`. */
   readonly contactSalt?: string;
-  /** The install-wide caller memory store (`<home>/install/memory.db`, D58). */
+  /** The install-wide caller memory store (`<home>/install/memory.db`). */
   readonly installMemory?: InstallMemoryStore;
-  /** Returns whether `callers.shared_memory` is enabled for this install (default true, D58). */
+  /** Returns whether `callers.shared_memory` is enabled for this install (default true). */
   readonly sharedMemory?: () => Promise<boolean>;
 }
 

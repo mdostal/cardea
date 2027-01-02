@@ -28,7 +28,7 @@ export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv; platf
           'Set CARDEA_HOME or pass --home to a scratch directory.',
       );
     }
-    // Windows has no systemd unit to read; its sign-in task is a later ticket (PANT-3728).
+    // Windows has no systemd unit to read; its sign-in task is a later ticket.
     home = (platform === 'win32' ? undefined : serviceHome(env)) ?? defaultHome({ env, platform });
   }
   assertHomeSafe(home);

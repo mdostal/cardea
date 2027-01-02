@@ -1,4 +1,4 @@
-// From the bot's transcript to what somebody said (J3.96, J3.98). Pure: text and times in, utterances out.
+// From the bot's transcript to what somebody said. Pure: text and times in, utterances out.
 //
 // The bot sends everything said so far as short segments, again and again. Each segment is used once;
 // those of one person that follow each other closely are one utterance; what the receptionist said
@@ -31,7 +31,7 @@ const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]
 /**
  * How many word edits a caption may be from a stretch of a line and still be that line's echo: a
  * pronunciation hint respells a name for the voice, and the captions write down what they heard, never
- * what was written (PANT-2804). One edit in four words, of a caption of six words or more; shorter ones
+ * what was written. One edit in four words, of a caption of six words or more; shorter ones
  * must match word for word.
  */
 export function echoMisses(captionWords: number): number {

@@ -1,4 +1,4 @@
-// An adapter's guide as setup shows it (PANT-3360): what it costs, numbered steps with the exact page
+// An adapter's guide as setup shows it: what it costs, numbered steps with the exact page
 // for each, which value goes in which box, and a live check of the typed keys with the step to redo.
 // The guide is data on the adapter's descriptor; this file only renders and runs it.
 import type { AdapterDescriptor, AdapterGuide, GuideCheckResult, GuideFetch, GuideStep } from '@cardea/conversation';
@@ -14,7 +14,7 @@ export function guideStepId(adapter: AdapterDescriptor<string>): string | undefi
 
 /**
  * One step as a numbered line, with its page after a colon so a terminal and the browser both show it whole. A
- * referral link carries its disclosure right after it (PANT-3528).
+ * referral link carries its disclosure right after it.
  */
 export function guideStepLine(step: GuideStep, number: number): string {
   if (step.url === undefined) return `${number}. ${step.text}`;

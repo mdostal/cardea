@@ -1,8 +1,8 @@
-// The try-it operations (PANT-3007): a short conversation with a receptionist to get the feel of how it sounds,
+// The try-it operations: a short conversation with a receptionist to get the feel of how it sounds,
 // held by the operator service. It runs on the receptionist's stored rules, model and knowledge with no memory, so
 // nothing of a real caller is read or written, and nothing of it is stored. The operator plays the caller: what
 // they type is a party turn with no extra trust, and the replies are model text, returned only as marked untrusted
-// data (D41). A line about how it sounds ("fewer fillers", "shorter answers") changes the persona being tried; it is
+// data. A line about how it sounds ("fewer fillers", "shorter answers") changes the persona being tried; it is
 // never stored here. `try.end` returns what was tried as the `settings.set` calls that would keep it: each is a
 // protected key, so over the API and MCP each becomes a pending approval a person approves at the terminal.
 import { z } from 'zod';

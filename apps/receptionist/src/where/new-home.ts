@@ -1,5 +1,5 @@
-// "Add an organisation" in the company menu (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
-// from this one (D10, D58). It gets a home of its own beside this one, made the way `cardea setup prepare` makes one
+// "Add an organisation" in the company menu: a new Cardea on this computer, walled
+// from this one. It gets a home of its own beside this one, made the way `cardea setup prepare` makes one
 // (the folder, the registry and an operator token, no receptionist), a user service of its own with ports of its
 // own, and its setup page. Nothing of this install goes across: no receptionist, key, token, setting, memory or
 // listener setting. The one thing both learn is the other's name and local address, in the account's list of

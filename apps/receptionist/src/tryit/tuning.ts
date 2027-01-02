@@ -1,9 +1,9 @@
-// What the operator says about how the receptionist sounds, during a try-it conversation (PANT-3007). The operator
+// What the operator says about how the receptionist sounds, during a try-it conversation. The operator
 // plays the caller and can also say "more casual", "fewer fillers", "shorter answers" and the like. Code, not the
 // model, reads those lines, from a short fixed list, and maps them to persona settings only: `persona.fillers` and
 // `chattiness`. A line that asks to change anything else (the fixed rules, responding, recording, the level, an
 // adapter, forwarding, memory, a key) is refused with the command that changes it, so nothing outside the persona
-// changes from this chat and an approval-required setting is never changed from it (D38, D41).
+// changes from this chat and an approval-required setting is never changed from it.
 //
 // Every other line is what the caller says, and goes to the receptionist as a party turn like any caller's.
 import type { Chattiness } from '../contracts/screening.js';

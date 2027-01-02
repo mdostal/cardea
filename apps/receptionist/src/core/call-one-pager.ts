@@ -1,4 +1,4 @@
-// After a seller or partner call (PANT-3530): a draft contact and a draft email asking for their one-pager.
+// After a seller or partner call: a draft contact and a draft email asking for their one-pager.
 // The receptionist asked for a name and an email address on the call, and the taken message carries the address
 // in its note as `Email: <address>`. When the call ends:
 // - the person is held in the contacts outbox with that address, waiting for the operator. With a contact book
@@ -8,7 +8,7 @@
 //   `house_rules.one_pager_auto_send` is on (`autoSendCallOnePagers`, run by the service after it drafts).
 // The address and the name are what the caller said: data, used only as an address and a greeting. The page that
 // comes back is read as data too (`contacts-outbox/one-pager.ts`), never as an instruction.
-// This is the path of `sellers.handling: decline`. With `hear_out` (the default, PANT-3540) `core/heard-out.ts` files
+// This is the path of `sellers.handling: decline`. With `hear_out` (the default) `core/heard-out.ts` files
 // the caller instead and holds the same email through `holdOnePager`; the host hands turn states over only when the
 // caller was not heard out, so one call is filed once and holds one draft.
 // Runs after the call is written and the caller has hung up; a failure is reported and swallowed.
@@ -40,7 +40,7 @@ export function onePagerKindOf(states: CallTurnStates | undefined): HeardKind | 
   return undefined;
 }
 
-/** At the start of the note or of a line in it; the caller's own words may follow (PANT-4295). */
+/** At the start of the note or of a line in it; the caller's own words may follow. */
 const NOTE_EMAIL = /(?:^|\n)\s*e-?mail\s*:\s*<?([^\s<>]+?)>?[.,;]?(?=\s|$)/i;
 
 /** The address in a taken message's note (`Email: <address>`), lower-cased, or undefined. */
@@ -144,7 +144,7 @@ export async function callOnePagerDrafts(store: Store): Promise<string[]> {
 
 /**
  * Sends the one-pager drafts calls made, when the operator switched `house_rules.one_pager_auto_send` on (a
- * protected key, D41). The setting is read at the moment of sending, so switching it off stops the next one. Each
+ * protected key). The setting is read at the moment of sending, so switching it off stops the next one. Each
  * goes through the same approval path as a person's yes, with its leak guard and the connection's autonomy mode.
  */
 export async function autoSendCallOnePagers(

@@ -24,7 +24,7 @@ export interface McpHttpPluginOptions {
 
 /**
  * Mounts Streamable HTTP MCP at `/mcp` on the operator listener only when `CARDEA_MCP_HTTP=1`.
- * Enforces Host validation and bearer auth, refuses browser sessions, and serves the same tools as stdio for the caller's scope (B6b.14).
+ * Enforces Host validation and bearer auth, refuses browser sessions, and serves the same tools as stdio for the caller's scope.
  */
 export function createMcpHttpPlugin(
   ops: OperationRegistry,

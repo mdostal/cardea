@@ -1,4 +1,4 @@
-// When an automatic update may restart Cardea (PANT-3318): never during a conversation, and never
+// When an automatic update may restart Cardea: never during a conversation, and never
 // inside the window before a scheduled meeting (`update.meeting_window_minutes`, default 60) or while
 // one is being joined or held.
 import type { HomePath } from '../home/resolve.js';

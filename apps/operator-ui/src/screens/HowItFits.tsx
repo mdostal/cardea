@@ -1,4 +1,4 @@
-// The way a conversation travels, drawn from what this receptionist is connected to (PANT-3612): who reaches it, what
+// The way a conversation travels, drawn from what this receptionist is connected to: who reaches it, what
 // carries the line, what Cardea keeps, and what each outside service is given. Names come from the settings; a piece
 // nobody chose yet says so and leads to where it is chosen.
 import { Link } from 'wouter';

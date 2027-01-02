@@ -1,4 +1,4 @@
-// The post-call summary (s1-call-outcomes, D35). One tool-free model call
+// The post-call summary. One tool-free model call
 // with its own fixed rules; the transcript reaches the model only as context
 // parts (data), never as rules. The answer is untrusted too: it becomes stored
 // memory that later reaches a model (catalogue case 32), so it is made one
@@ -125,7 +125,7 @@ export async function summarise(deps: SummaryDeps, input: SummaryInput): Promise
 export const FOLLOW_UPS_MAX_CHARS = 300;
 
 /**
- * The summary with the questions the caller did not get an answer to (PANT-2904): what the brain was
+ * The summary with the questions the caller did not get an answer to: what the brain was
  * asked, and what it found when it found something. Both are untrusted text, quoted, and the whole
  * stays within `SUMMARY_MAX_CHARS`.
  */

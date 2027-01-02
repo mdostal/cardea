@@ -1,4 +1,4 @@
-// The companies behind one address (s51-swap, PANT-4910). The list is the address's own; nothing of another company is
+// The companies behind one address. The list is the address's own; nothing of another company is
 // in it but its name and whether it runs. Changing to one is a new page load in the same window, so nothing of the
 // first is left in the second, and the browser's Back returns to the first.
 //

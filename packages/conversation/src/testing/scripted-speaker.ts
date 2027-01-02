@@ -1,4 +1,4 @@
-// A scripted "speaker" (PANT-2920): stands in for a speech-to-speech model in tests. It plays a
+// A scripted "speaker": stands in for a speech-to-speech model in tests. It plays a
 // script into a realtime governor the way a runtime would (the caller's heard turns, the model's
 // transcript in pieces, its function calls and its usage) and keeps what the caller would have
 // heard through a strict speech gate: of each reply, only the text the guard had passed, and every

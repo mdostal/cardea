@@ -24,7 +24,7 @@ export interface SecretDeclaration {
 }
 
 /**
- * What an adapter tells the registry about itself (R0.14). Adapters are
+ * What an adapter tells the registry about itself. Adapters are
  * trusted in-process code that lives in this repository; nothing is loaded
  * dynamically.
  */
@@ -45,7 +45,7 @@ export interface AdapterDescriptor<C extends string> {
   settingsSchema: ZodObject<any>;
   secrets: readonly SecretDeclaration[];
   wizardSteps: readonly WizardStep[];
-  /** How to get the account and keys this adapter needs (PANT-3360); every adapter with an account carries one. */
+  /** How to get the account and keys this adapter needs; every adapter with an account carries one. */
   guide?: AdapterGuide;
   doctor(ctx: DoctorContext): Promise<DoctorFinding[]>;
   /** Called once per receptionist and settings revision; the result is that receptionist's singleton instance. */

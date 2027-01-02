@@ -1,4 +1,4 @@
-// The read half of the `calendar` capability contract (j3-calendar-contract-ics, plan section 4.5, D17, D24).
+// The read half of the `calendar` capability contract.
 //
 // Read only: no write method exists on this contract. Cardea never accepts, declines, creates or
 // edits calendar events. Every text field (`summary`, `description`, `location`, `organiser`,
@@ -19,7 +19,7 @@ export const CalendarAddressSchema = z.strictObject({
 export type CalendarAddress = z.infer<typeof CalendarAddressSchema>;
 
 /**
- * What the person whose calendar it is has said to an event (PANT-4248). `organised` is their own event, unless
+ * What the person whose calendar it is has said to an event. `organised` is their own event, unless
  * they declined it.
  */
 export const CalendarAnswerSchema = z.enum(['organised', 'accepted', 'tentative', 'declined', 'unanswered']);
@@ -42,7 +42,7 @@ export const CalendarEventTextSchema = z.strictObject({
 export type CalendarEventText = z.infer<typeof CalendarEventTextSchema>;
 
 /**
- * What Cardea wrote on its own copy of an event it booked (PANT-3220): the receptionist that booked it
+ * What Cardea wrote on its own copy of an event it booked: the receptionist that booked it
  * and Cardea's id of the booking, with the provider's id of the event. A provider keeps it private to
  * that one calendar (Google: private extended properties), so a guest never sees it. Anyone with access
  * to the calendar could still write it, so it is only a claim: the sync takes it only for an event
@@ -139,7 +139,7 @@ export class CalendarReadError extends Error {
 }
 
 /**
- * The read-only calendar contract (plan section 4.5).
+ * The read-only calendar contract.
  * No write method exists on this interface.
  */
 export interface CalendarReader {
@@ -151,7 +151,7 @@ export interface CalendarReader {
   /** Always returns the whole window, never only what changed. */
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
   /**
-   * Busy times only (S13.6, the read-only half of D57): intervals without titles, people or places.
+   * Busy times only (the read-only half): intervals without titles, people or places.
    * `calendars` names further calendars of the same account to count (Google: ids for freebusy.query);
    * an adapter that reads one calendar ignores it. Absent, busy times are worked out from `list`.
    */
@@ -178,7 +178,7 @@ export interface CalendarOption {
   /** What the adapter needs to read this calendar. It may hold the account's name, so it is kept as a secret. */
   id: string;
   name: string;
-  /** The account owns it, so what it says of an answer is the operator's own (PANT-4248). Absent: not known to be. */
+  /** The account owns it, so what it says of an answer is the operator's own. Absent: not known to be. */
   owned?: true;
 }
 

@@ -1,8 +1,8 @@
-// The reserved `safety` block of a receptionist's settings (B5.24): which version of the shipped
+// The reserved `safety` block of a receptionist's settings: which version of the shipped
 // fixed rules it runs on and the operator's own segments that follow them. The fixed text is
 // engine code; only the operator, at a terminal, changes this block, and every change is audited
 // with the rules hash before and after, never the text. Nothing a conversation runs imports this
-// module (B5.27); E2 reads the block through the composition root.
+// module; E2 reads the block through the composition root.
 import { composeRules, FIXED_RULES, type FixedRules } from '@cardea/conversation';
 import type { SettingsDocument } from './schema.js';
 

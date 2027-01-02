@@ -1,4 +1,4 @@
-// The recordings kept on this computer (PANT-3736): `<receptionist dir>/recordings/<id>.mp3`, readable by the owner
+// The recordings kept on this computer: `<receptionist dir>/recordings/<id>.mp3`, readable by the owner
 // only. Beside a file that is not complete yet, or whose copy at the carrier is not deleted yet, stands
 // `<id>.pending`: it holds the short name of the receptionist whose carrier account made the recording, and its time is
 // when the recording began. Every name starts with the id, so erasing by id takes all of it.

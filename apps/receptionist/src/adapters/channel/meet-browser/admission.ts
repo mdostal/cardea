@@ -22,7 +22,7 @@ export function knockDialog({
   const visible = (el: Button) =>
     !el.closest('[hidden],[aria-hidden="true"],[inert]') && el.checkVisibility({ visibilityProperty: true });
   // Whether this account may open the door is Meet's to say: it shows the Admit buttons only to somebody who may,
-  // and that can be a guest while the organiser is not there, without any host controls (PANT-4774).
+  // and that can be a guest while the organiser is not there, without any host controls.
   // Meet lists waiting guests in a pop-up, or in the People panel under "Waiting to be admitted".
   const buttons = Array.from(
     document.querySelectorAll(

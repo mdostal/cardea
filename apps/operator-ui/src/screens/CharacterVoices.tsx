@@ -1,10 +1,10 @@
-// Hear a voice before choosing it (PANT-2918): the voices a speech provider documents, each with a play
+// Hear a voice before choosing it: the voices a speech provider documents, each with a play
 // button that has the voice say the receptionist's opening line (or a line the operator types). The
 // list comes from `character.voices`, never from the UI. A new sample spends the operator's own speech
 // credits; a repeat plays from the cache. Choosing a voice stays in the character or the tts settings.
-// On the Characters screen (PANT-3379) an assistant's own voice (PANT-3338) is played the same way, and
+// On the Characters screen an assistant's own voice is played the same way, and
 // a typed line longer than the cap is refused here, before any call. Where the provider lists an
-// account's own voices (PANT-3533), their names and descriptions are the provider's text, shown as marked
+// account's own voices, their names and descriptions are the provider's text, shown as marked
 // data only; a voice id that is not in the list can be typed and played.
 import { useEffect, useState } from 'react';
 import {
@@ -30,7 +30,7 @@ interface Played {
   text?: UntrustedValue;
 }
 
-/** An assistant's own voice (PANT-3338), played in place of the character's. */
+/** An assistant's own voice, played in place of the character's. */
 export interface OwnVoice {
   assistant: string;
   voice: string;

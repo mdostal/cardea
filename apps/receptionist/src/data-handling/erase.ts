@@ -1,4 +1,4 @@
-// Erasing one person (plan section 4.9). Order: the selected memory adapter first, because an external
+// Erasing one person. Order: the selected memory adapter first, because an external
 // system is not in Cardea's transaction; then the recordings; then everything in the receptionist's own
 // file in one transaction, with the audit rows about the person replaced by one row of counts. What was
 // found is kept in `meta` until that transaction, so a run that stopped half way is finished by the next
@@ -133,7 +133,7 @@ const idsIn = async (db: Store, contactIds: readonly string[]): Promise<string[]
   union(contactIds, [...(await aliasesOf(db, contactIds))]);
 
 /**
- * The person's messages in every other receptionist's file (s46-gate). Calls and contacts stay with the receptionist
+ * The person's messages in every other receptionist's file. Calls and contacts stay with the receptionist
  * they belong to, as its own knowledge does; who was written to is one thing for the whole install.
  */
 async function forgetElsewhere(

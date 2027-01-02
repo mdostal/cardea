@@ -1,4 +1,4 @@
-// What the setup chat says in fixed words (PANT-3394). It is typed, so nothing here says goodbye: the chat
+// What the setup chat says in fixed words. It is typed, so nothing here says goodbye: the chat
 // waits, and what was said stays in the draft.
 import type { LlmErrorKind, ScriptedLines } from '@cardea/conversation';
 
@@ -11,7 +11,7 @@ export const GUESSED_LINE =
   'I filled in the open parts with my own guesses, marked as guesses. Look them over, change anything you like, and choose Create when it is right.';
 export const NO_ANSWER_LINE = 'I do not know that one, sorry. The guide in the docs may say more.';
 export const NOTED = 'Noted.';
-/** A message that changed nothing in the plan says so, and where its words can go (PANT-3516). */
+/** A message that changed nothing in the plan says so, and where its words can go. */
 export const NOTHING_CHANGED_LINE =
   'Nothing in the plan changed from that. To keep it, write it in "In your words" under a role in Your plan, beside the chat.';
 

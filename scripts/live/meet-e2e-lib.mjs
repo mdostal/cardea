@@ -1,6 +1,6 @@
-// The pure parts of `cardea check live meeting` (PANT-3224): the booking window, matching what the
-// receptionist heard against the question, the browser switches a receptionist seat must not carry
-// (D96), aggregate receive energy, and turning what one run observed into the ledger's result.
+// The pure parts of `cardea check live meeting`: the booking window, matching what the
+// receptionist heard against the question, the browser switches a receptionist seat must not carry,
+// aggregate receive energy, and turning what one run observed into the ledger's result.
 // No I/O and no clock: scripts/live/meet-e2e.mjs supplies both. test/scripts/meet-e2e.test.ts tests it.
 import { MEETING_JOIN_SECONDS, MEETING_L1_TURNS, MEETING_REPLY_MS } from '../live-checks.mjs';
 
@@ -57,7 +57,7 @@ export function heardAs(expected, heard) {
 }
 
 /**
- * Chrome switches a receptionist seat must never carry (D96, PANT-3236): automation, test and debugging
+ * Chrome switches a receptionist seat must never carry: automation, test and debugging
  * switches, headless mode and fake media devices. Returns the ones found in `args`, by name only.
  */
 export function forbiddenSwitches(args) {

@@ -1,4 +1,4 @@
-// The calendars of the install for the check of dates before sending (s46-dates, D180). The running service has the
+// The calendars of the install for the check of dates before sending. The running service has the
 // connections and puts its reader in here, as with the mailboxes; any other process can only say that it has none. One
 // read covers all calendars together and is bounded; one that does not answer is named, never taken for free.
 import type { BusyInterval, CalendarWindow } from '../contracts/calendar.js';

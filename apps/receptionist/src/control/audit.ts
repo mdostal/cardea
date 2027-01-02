@@ -1,4 +1,4 @@
-// Control-surface audit helpers (F6b, B6b.10, B6b.28).
+// Control-surface audit helpers.
 // Records successful mutating operations and rate-limited denied calls in `system_audit`
 // with `via`, `client` (capped at 64 chars) and `token_id`.
 import { existsSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// What the text session runner does to text (c4-channel-message-contract): inbound text is capped
+// What the text session runner does to text: inbound text is capped
 // and stripped before the engine sees it, and a long reply is split at sentence ends.
 
 import { withoutHidden } from '../../text/hidden.js';

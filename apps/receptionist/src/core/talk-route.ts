@@ -1,5 +1,5 @@
 // Where a voice conversation of the Talk page is held, so that the voice chosen for the assistant is the voice
-// heard (PANT-3532): the receptionist's local voice pair when its speech provider has that voice, else the path
+// heard: the receptionist's local voice pair when its speech provider has that voice, else the path
 // on its Google key, which speaks with any speech adapter that gives WAV. A pair on a speech server of your own
 // is never left for a cloud service because of a stored voice, and a voice being tried is never swapped for
 // another one: undefined says it cannot be spoken here.

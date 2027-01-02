@@ -1,9 +1,9 @@
-// Opening the operator UI on the computer Cardea runs on (PANT-3561): no code to type. A person who installs
+// Opening the operator UI on the computer Cardea runs on: no code to type. A person who installs
 // Cardea opens its page and is in; every other device still needs the one-time code. Trust rules: the
 // connection comes from a loopback address, the page was opened at a loopback name, nothing says a proxy or
 // a tunnel passed the request on, and on Linux the program at the other end runs as the same account as Cardea
 // (another person on the computer, or a proxy running as a service, gets the code screen).
-// A session the shared page opened (PANT-4908) is never this computer, whatever the headers say.
+// A session the shared page opened is never this computer, whatever the headers say.
 // `CARDEA_UI_SIGN_IN=code` asks for a code here too. Same origin is checked by the route before this.
 import { readFile } from 'node:fs/promises';
 import type { FastifyRequest } from 'fastify';
@@ -42,7 +42,7 @@ export function ownerIn(table: string, clientPort: number, serverPort: number): 
 /**
  * Whether the browser's end of this connection belongs to the account Cardea runs as. Linux only.
  * Without `process.getuid` (Windows) Cardea cannot tell which account it runs as, so the answer is `other`
- * and the browser gets the code screen: an owner check that cannot run never passes (PANT-3717).
+ * and the browser gets the code screen: an owner check that cannot run never passes.
  */
 export async function peerOwner(request: FastifyRequest): Promise<PeerOwner> {
   if (typeof process.getuid !== 'function') return 'other';
@@ -57,7 +57,7 @@ export async function peerOwner(request: FastifyRequest): Promise<PeerOwner> {
   return 'other';
 }
 
-/** True for a session the shared page for several companies opened (PANT-4908). */
+/** True for a session the shared page for several companies opened. */
 export function cameThroughDoor(request: FastifyRequest): boolean {
   const caller = callerOf(request);
   return caller?.kind === 'ui' && caller.throughDoor === true;
@@ -78,7 +78,7 @@ export async function isThisComputer(
 }
 
 /**
- * Whether this request may see the other Cardeas of this computer and add one (s29-org-menu, D140): the browser is on
+ * Whether this request may see the other Cardeas of this computer and add one: the browser is on
  * this computer (`isThisComputer`) and its session reaches every receptionist of this install. A device signed in with
  * a code, or a session for some receptionists only, never learns that another install exists.
  */

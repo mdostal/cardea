@@ -1,11 +1,11 @@
-// The daily morning brief to the operator (PANT-3340): one message a day per install, at a local time and time
+// The daily morning brief to the operator: one message a day per install, at a local time and time
 // zone the operator sets, to one destination they chose: their own mailbox through a Gmail connection they
 // already set up, or an `operator_only` channel. Off until a destination is set; choosing one, and letting
-// caller or research text into the brief, are protected (D41) and checked by the operations.
+// caller or research text into the brief, are protected and checked by the operations.
 //
 // The brief holds today's meetings with links to their research briefs, what waits for a decision, yesterday's
 // calls, messages and bookings with outcomes, and what failed, in one section per receptionist. Desk numbers
-// come from the PANT-3242 desk report, over the local day.
+// come from the desk report, over the local day.
 //
 // Once a day: the local day is claimed in `daily_brief_days` before anything is sent, so a restart never sends
 // it again. A claim left `sending` by a crash stays so: that day is not sent twice. Each day has exactly one due
@@ -226,7 +226,7 @@ export interface ReceptionistBrief {
   };
   failed: { meetings: number; bookings: number };
   /**
-   * Sellers and would-be partners heard out (PANT-3540) whose draft contact waits for the operator. Their asks for
+   * Sellers and would-be partners heard out whose draft contact waits for the operator. Their asks for
    * a one-page summary are among the held replies.
    */
   heardOut: { sellers: number; partners: number };
@@ -477,7 +477,7 @@ export async function collectDailyBrief(
       receptionists.push(emptySection(s));
     }
   }
-  // Desk numbers from the PANT-3242 report, over yesterday's local day; failed rows across every page.
+  // Desk numbers from the desk report, over yesterday's local day; failed rows across every page.
   const desk = { items: 0, waiting: 0, failed: 0, categories: {} as Record<string, number> };
   let cursor: string | undefined;
   for (let pages = 0; pages < 50; pages += 1) {

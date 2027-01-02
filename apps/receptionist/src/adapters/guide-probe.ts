@@ -1,4 +1,4 @@
-// The live key check of an adapter's guide (PANT-3360): one read-only request to the provider, its
+// The live key check of an adapter's guide: one read-only request to the provider, its
 // answer put in plain words with the guide step to do again. Nothing is bought, changed or stored.
 import type { GuideCheckResult, GuideFetch } from '@cardea/conversation';
 

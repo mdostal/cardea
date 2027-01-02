@@ -1,6 +1,6 @@
 // The talk sessions the operator service holds (ui-talk-page): one local
 // channel per receptionist, each on that receptionist's own host, so a
-// session id only ever reaches the receptionist that started it (D10). The
+// session id only ever reaches the receptionist that started it. The
 // composition root supplies `receptionist`, which builds the host with the
 // event decorators, as it does for every channel.
 import type { CallOutcome, ConversationHost } from '../../contracts/index.js';

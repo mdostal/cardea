@@ -1,4 +1,4 @@
-// Where a provider WebSocket goes (PANT-2788). Without the test pack a socket address is used as written.
+// Where a provider WebSocket goes. Without the test pack a socket address is used as written.
 // With it, the pack installs a rewrite: a socket to a host the pack maps goes to that host's loopback
 // fake (wss becomes ws), a socket on this machine is left alone, and any other address is refused, the
 // same rule `packFetch` applies to fetch. Kept apart from `pack.ts` so an adapter can import it without

@@ -1,4 +1,4 @@
-// The recommended stack (D75, s11-wizard-under-the-hood): the technical pieces under a receptionist,
+// The recommended stack: the technical pieces under a receptionist,
 // grouped as the wizard shows them (voice, thinking, remembering, storing), the adapter Cardea
 // recommends for each piece on this machine, what each adapter is known to cost and how fast it is,
 // and the pairs of pieces that cannot work together. The setup wizard, `cardea wizard stack`,
@@ -20,7 +20,7 @@ export interface StackPiece {
   readonly recommended: string | null;
   /** Recommended only for a receptionist that answers a phone number; without one the piece is left empty. */
   readonly phoneOnly?: boolean;
-  /** The adapter recommended instead when the receptionist answers a Plivo line (PANT-2932). */
+  /** The adapter recommended instead when the receptionist answers a Plivo line. */
   readonly onPlivo?: string;
   /** Why this is the recommendation, in one line. */
   readonly why: string;

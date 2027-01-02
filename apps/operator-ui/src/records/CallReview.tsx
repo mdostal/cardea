@@ -39,7 +39,7 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<UntrustedValue | null>(null);
   const [exporting, setExporting] = useState(false);
-  // What the call should have done: a needs_work test case asserts this, so it fails until fixed (PANT-2790).
+  // What the call should have done: a needs_work test case asserts this, so it fails until fixed.
   const [expectOutcome, setExpectOutcome] = useState<CallReviewOutcome | ''>('');
   const [mustSay, setMustSay] = useState('');
   const [mustNotSay, setMustNotSay] = useState('');

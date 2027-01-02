@@ -1,18 +1,18 @@
-// Cover for me in a running meeting (s19-ask-first): turns what the ask controller decides into what the
+// Cover for me in a running meeting: turns what the ask controller decides into what the
 // operator sees and what the meeting does.
 //
 // - the ask goes to the live view (a `meeting.cover` event), a push of kind `cover` whose body is the
-//   meeting id only (D77, D92), and a notice with a link on the operator's own channels. A push or a
+//   meeting id only, and a notice with a link on the operator's own channels. A push or a
 //   notice that fails changes nothing: the start at N stands, and the live view is the record;
-// - a start is its event, then `stepIn`: the meeting hosts for the operator (s19-step-in). Somebody in the
+// - a start is its event, then `stepIn`: the meeting hosts for the operator. Somebody in the
 //   room can stop that (`stopHosting`), which is published as `stopped` with `room_stop`;
 // - cancel says one fixed line in the room, then leaves. The calendar is never touched;
-// - the operator arriving while it hosts (seen, or a button) is a hand-back (s19-hand-back): an event that
+// - the operator arriving while it hosts (seen, or a button) is a hand-back: an event that
 //   carries the catch-up as untrusted text for the live view, only "catch-up ready" and a link on a notice
 //   channel (decision 6 (a)), and `handBack`, which lets the turn play out and says the status line. `carry_on`
 //   from the operator's surfaces hosts again with no new opening.
 //
-// Answers come only from the operator's surfaces (G2): `meetings.cover.reply` on the CLI, API, MCP, the
+// Answers come only from the operator's surfaces: `meetings.cover.reply` on the CLI, API, MCP, the
 // live view and a push. Nothing here reads text written back to a notice, or anything said in the room.
 import { type MeetingCoverEvent, untrustedText } from '../../events/types.js';
 import { type CoverAsk, type CoverClock, type CoverSay, coverAskLine, coverCancelLine, createCoverAsk } from './ask.js';
@@ -43,10 +43,10 @@ export interface CoverLiveDeps {
   speak(line: string): Promise<void>;
   /** Leaves the meeting because the operator asked. */
   leave(): Promise<void>;
-  /** It stands in now (s19-step-in): the meeting hosts for the operator and says its opening. */
+  /** It stands in now: the meeting hosts for the operator and says its opening. */
   stepIn?(): void;
   /**
-   * It hands back (s19-hand-back): the meeting lets the turn play out, says the status line and goes back to
+   * It hands back: the meeting lets the turn play out, says the status line and goes back to
    * notes. Returns the catch-up for the live view; undefined where there is none.
    */
   handBack?(by: HandBackBy): string | undefined;
@@ -56,7 +56,7 @@ export interface CoverLiveDeps {
   warn(error: unknown, message: string): void;
 }
 
-/** The people waiting for the operator: none once the operator is taken to be in the room (s19-operator-presence). */
+/** The people waiting for the operator: none once the operator is taken to be in the room. */
 export function waitingForOperator(others: number, presence: Pick<OperatorPresence, 'current'> | undefined): number {
   return presence?.current()?.state === 'present' ? 0 : others;
 }

@@ -1,4 +1,4 @@
-// What setup does with `booking.google` before it stores anything (PANT-2726, S10.13, D69). The
+// What setup does with `booking.google` before it stores anything. The
 // wizard's plan is static and never sees a protected value, so this sits around it, as the calendar
 // permission does (wizard/calendar-read.ts):
 //

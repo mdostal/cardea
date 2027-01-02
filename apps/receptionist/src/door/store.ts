@@ -1,4 +1,4 @@
-// What the shared page of several companies keeps (PANT-4909, D251): the companies with the key each gave it, the
+// What the shared page of several companies keeps: the companies with the key each gave it, the
 // devices that signed in, the removals a company has not heard of yet, and the address. No caller, conversation or
 // setting of a company is ever here. The files lie in one private folder of the user account beside no install,
 // `$XDG_CONFIG_HOME/cardea/door` (else `$HOME/.config/cardea/door`), each 0600 and written whole. Trust rules:
@@ -25,7 +25,7 @@ const ADDRESS_FILE = 'address.json';
 export const COMPANY_TAG = /^[a-z0-9]{12}$/;
 const TAG_LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-/** A device that stays signed in: 30 days from its last use, and a year at most (D252). */
+/** A device that stays signed in: 30 days from its last use, and a year at most. */
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 /** The last use is written down at most this often. */
 const TOUCH_MS = 10 * 60 * 1000;

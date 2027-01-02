@@ -1,8 +1,8 @@
-// `cardea setup browser` (PANT-3320): the first setup in the browser on a brand-new install. One
+// `cardea setup browser`: the first setup in the browser on a brand-new install. One
 // command prepares the instance home (the home directory, the registry and the operator token, and no
 // receptionist), starts the service, and prints the address of the browser wizard with a one-time
 // pairing code. The wizard creates the first receptionist; where it needs a key it shows the command
-// to type at a terminal, as it does for any setup (D41).
+// to type at a terminal, as it does for any setup.
 //
 // It owns the process like `start` and prints a pairing code like `ui pair`, so it is not an
 // operation and has no API or MCP form; it is listed in operations/exclusions.ts. Trust rules are
@@ -10,19 +10,19 @@
 // anything otherwise; the code is printed once and only its digest is stored; the session it grants
 // reaches the install's receptionists, none on a new install, and the ones the wizard creates.
 //
-// PANT-3410: on a normal install the service of this home already runs in the background. When it
+// On a normal install the service of this home already runs in the background. When it
 // answers with this home's operator token, the command starts nothing and prints the start page of
 // that service with a code, as `cardea ui pair` does. A port held by anything else is not taken for
 // this home's service, so starting still fails with the reason. When it does start the service, the
 // service's log goes to a file in the home, so no log line lands above the address.
 //
-// PANT-3603: with `--open`, which the installer passes, it opens the page in the person's own browser, where it
-// comes up signed in (D133), and shows no code. Without a desktop to open it on (a server, an SSH session) it prints
+// With `--open`, which the installer passes, it opens the page in the person's own browser, where it
+// comes up signed in, and shows no code. Without a desktop to open it on (a server, an SSH session) it prints
 // the address and the code as before. Nothing else opens a browser. There it also runs Cardea in the background, as
 // the user service of `cardea where service install`, so closing the window does not stop it. It only ever adds that
 // service: when this machine already has one, of whatever home, or it does not come up, Cardea runs in the window.
 //
-// PANT-3695: without a terminal (Install Cardea.app) it only opens the page of this home's running service, with
+// Without a terminal (Install Cardea.app) it only opens the page of this home's running service, with
 // --open on a desktop, where no code is printed; it prepares and starts nothing.
 
 import { join } from 'node:path';
@@ -36,7 +36,7 @@ import { runningService } from '../../home/run-file.js';
 import type { RunningService, ServiceStartOptions } from '../commander.js';
 import type { OperationServices } from '../types.js';
 
-/** The start page of a new install, under the operator UI: set up by chatting or step by step (PANT-3394). */
+/** The start page of a new install, under the operator UI: set up by chatting or step by step. */
 export const SETUP_WIZARD_PATH = '/ui/start';
 
 /** The file in the home that holds the log of a service `setup browser` started. */
@@ -163,7 +163,7 @@ async function printPairing(home: HomePath, operatorUrl: string, io: SetupBrowse
 }
 
 export async function runSetupBrowser(opts: { home?: string; open?: boolean }, io: SetupBrowserIo): Promise<void> {
-  // PANT-3695: Install Cardea.app has no terminal. With --open on a desktop no code is ever printed, so the page of a
+  // Install Cardea.app has no terminal. With --open on a desktop no code is ever printed, so the page of a
   // Cardea that already runs in the background may be opened from there; starting one is still for a terminal.
   const opensOnly = opts.open === true && io.openPage !== undefined && hasDesktop(io.env, io.platform);
   if (!io.isTerminal && !opensOnly) {

@@ -1,7 +1,7 @@
 // The review step: what will be created or changed, one short card per section with only its decisions
-// (`wizard.next` returns those cards, PANT-3165), then apply. Apply runs through ConfirmButton, so a write that
+// (`wizard.next` returns those cards), then apply. Apply runs through ConfirmButton, so a write that
 // answers `confirm_required` shows the exact text and is resent with it. An approval-required change
-// (D41) answers 202: nothing changed yet, and the person approves it right here (D110).
+// answers 202: nothing changed yet, and the person approves it right here.
 import { type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
@@ -38,7 +38,7 @@ export interface ReviewProps {
   taken?: (data: { next?: string }) => string | null;
   /**
    * Shown instead of the review once the answers were applied, with the `next` command the apply answered:
-   * the new receptionist's finished page (PANT-3321).
+   * the new receptionist's finished page.
    */
   finished?: (next: string | null) => ReactNode;
 }

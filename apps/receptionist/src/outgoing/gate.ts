@@ -1,4 +1,4 @@
-// The one check in front of every message to an outside person (s46-gate, D179 to D181). Whatever sends asks here, and
+// The one check in front of every message to an outside person. Whatever sends asks here, and
 // the channel's sending function works only with the permit it gets:
 //
 // 1. the operator's own mailboxes are searched for them (`mailboxes.ts`), then everybody the message goes to is claimed
@@ -66,13 +66,13 @@ export interface GateDeps {
   tell?(text: string): Promise<void> | void;
   warn?(error: unknown, message: string): void;
   /**
-   * The shared contact check a first message asks before it leaves (PANT-4920): undefined when none is chosen.
+   * The shared contact check a first message asks before it leaves: undefined when none is chosen.
    * A throw, like no answer, holds the message: silence is never read as free.
    */
   contactCheck?(): Promise<ContactCheck | undefined>;
 }
 
-/** The one rule for what a setting sends (D181): whether the date is right is then a person's to say, reasons or not. */
+/** The one rule for what a setting sends: whether the date is right is then a person's to say, reasons or not. */
 export const NAMES_TIME = 'Not sent by itself. It names a day or time, so it waits for your yes.';
 const CHANGED_THERE = 'The mail you changed in your mailbox and approved has left.';
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
@@ -298,7 +298,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     await store.run('update held_replies set mail_to = ? where id = ? and mail_to is not ?', [email, replyId, email]);
   }
 
-  /** Asks the shared contact check about everyone a first message is to; anything but free holds it (PANT-4920). */
+  /** Asks the shared contact check about everyone a first message is to; anything but free holds it. */
   async function contactDoor(to: OutgoingTo): Promise<void> {
     if (deps.contactCheck === undefined) return;
     const checker = await deps.contactCheck().catch(() => UNREACHABLE_CONTACT_CHECK);

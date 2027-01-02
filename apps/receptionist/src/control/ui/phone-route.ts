@@ -1,4 +1,4 @@
-// A receptionist's phone line, set up by a person in the signed-in browser (PANT-3453, D110): the phone company
+// A receptionist's phone line, set up by a person in the signed-in browser: the phone company
 // and its keys, then a number the account has or one on offer, then a restart so calls arrive. Trust rules:
 // - only a browser session that may write, from a page of this listener, and only for a receptionist it reaches.
 //   It is not an operation, so an API token, the operator token, MCP and the setup chat have no form of it;
@@ -6,11 +6,11 @@
 //   session was shown that number, with its price, in the last ten minutes, and the company still asks that price;
 // - a number another receptionist of the install answers is neither shown nor given;
 // - a restart waits while a call is live;
-// - a receptionist may have several numbers (PANT-3521): one it has, or the account owns, is used and never bought
+// - a receptionist may have several numbers: one it has, or the account owns, is used and never bought
 //   again, and each number is a purchase of its own;
-// - the registered-name lookup of a number (PANT-3641) bills each call, so the page says so before it is turned on;
+// - the registered-name lookup of a number bills each call, so the page says so before it is turned on;
 // - a number moves only between receptionists this session reaches, and never while its receptionist is on a call;
-// - an inside role answers the team only and gets no phone line (PANT-3339);
+// - an inside role answers the team only and gets no phone line;
 // - a key goes to the secret store and is in no answer, log line or audit row.
 import { Secret } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
@@ -56,7 +56,7 @@ const SHOWN_MS = 10 * 60_000;
 const SHOWN_MOST = 1000;
 const DEFAULT_COUNTRY = 'US';
 
-/** The model whose key also hears and speaks a Plivo line (PANT-3672), so no other account is needed. */
+/** The model whose key also hears and speaks a Plivo line, so no other account is needed. */
 const GOOGLE_MODEL = 'llm.google';
 /** The key of the speech service a Plivo line uses without one, kept by the channel. */
 const SPEECH_KEY = 'DEEPGRAM_API_KEY';
@@ -134,7 +134,7 @@ const body = z.union([
   z.strictObject({ receptionist: slugField, number: e164, let_go: z.literal(true) }),
   // Gives the phone company the address for this number again. Buys nothing.
   z.strictObject({ receptionist: slugField, number: e164, connect: z.literal(true) }),
-  // The phone company's registered-name lookup for this number, on or off (PANT-3641). It bills each call while on.
+  // The phone company's registered-name lookup for this number, on or off. It bills each call while on.
   z.strictObject({ receptionist: slugField, number: e164, name_lookup: z.boolean() }),
   z.strictObject({ receptionist: slugField, restart: z.literal(true) }),
 ]);
@@ -165,7 +165,7 @@ interface Shown {
 }
 
 /**
- * What a minute of call typically costs beside each number (PANT-3715, persona finding f14): the phone company's
+ * What a minute of call typically costs beside each number (persona finding f14): the phone company's
  * dated list price, and the speech when another company bills it. Null for a company Cardea has no price for.
  */
 export interface MinutePrice {
@@ -467,7 +467,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     const before = (await phone.asked(home, slug))?.intent;
     const tunnel = await services.tunnelStatus?.(home);
     // An install still set to the changing link of versions before 0.1.3 has no address a number could be
-    // connected to (D264). It is said here, before anything is bought, and no choice is made for the operator.
+    // connected to. It is said here, before anything is bought, and no choice is made for the operator.
     if (tunnel?.provider === REMOVED_PROVIDER) throw new PhoneRefusal(LINK_REMOVED);
     // What such a version stored for this assistant is not carried on; the install's present choice is.
     const kept = (before?.publicAddress.provider as string | undefined) === REMOVED_PROVIDER ? undefined : before;
@@ -540,7 +540,7 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
       if ((await roleAudienceOf(home, slug)) === 'inside') {
         throw new PhoneRefusal('This assistant works for your team only, so it gets no phone number.');
       }
-      // The person at the signed-in browser confirms this, as an approval there does (D110).
+      // The person at the signed-in browser confirms this, as an approval there does.
       const by: ChangeBy = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' };
       const key = `${caller.id} ${slug}`;
       if ('company' in ask) {

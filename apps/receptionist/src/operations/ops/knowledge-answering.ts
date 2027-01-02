@@ -1,5 +1,5 @@
-// What a receptionist needs before callers hear a shared fact from it, and the changes one approval makes for that
-// (PANT-3520): the knowledge level `public`, a type that can answer, and answering switched on. A receptionist made
+// What a receptionist needs before callers hear a shared fact from it, and the changes one approval makes for that:
+// the knowledge level `public`, a type that can answer, and answering switched on. A receptionist made
 // before setup did this lacks some of it, and an approval that left one out would share facts nobody ever hears.
 // Every change is named in the approval before a person decides.
 
@@ -24,7 +24,7 @@ export interface FactReader {
   canAnswer: boolean;
   answering: boolean;
   /**
-   * The three switches answering needs (PANT-3557): whether answer rules that name a kind are written, the level and
+   * The three switches answering needs: whether answer rules that name a kind are written, the level and
    * `may_respond`. Undefined when they cannot be read.
    */
   switches?: { rules: boolean; level: string; mayRespond: boolean };
@@ -94,7 +94,7 @@ const inWords = (items: readonly string[]): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 /**
- * Each switch that switching on answering changes, one line each (PANT-3557): a receptionist made by an older version
+ * Each switch that switching on answering changes, one line each: a receptionist made by an older version
  * may have public facts with no answer rules, the level basic and `may_respond` off, and the approval names all three.
  */
 function switchChanges({ switches }: FactReader, name: string): string[] {

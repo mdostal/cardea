@@ -1,4 +1,4 @@
-// Insights (s34, PANT-3892): what each receptionist in the scope did in a time, from `insights.show`, with the same
+// Insights: what each receptionist in the scope did in a time, from `insights.show`, with the same
 // chooser, phone line and time as Conversations. Every number opens the conversations it counts, and the list there
 // says the same number. One receptionist alone is not compared with anybody. What nothing records, or what is not
 // counted yet, is said at the end and never drawn as 0. No word of a caller is on this page.

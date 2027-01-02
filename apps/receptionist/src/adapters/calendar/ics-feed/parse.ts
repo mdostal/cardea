@@ -1,6 +1,6 @@
-// iCalendar (.ics) parser for `calendar.ics-feed` (plan section 4.5, J3.20, J3.21, J3.23, J3.27).
+// iCalendar (.ics) parser for `calendar.ics-feed`.
 //
-// This is the ONLY file in the repository that imports `ical.js` (checked by J3.27).
+// This is the ONLY file in the repository that imports `ical.js` (a test checks it).
 // - Parses VCALENDAR with `ical.js`, registers VTIMEZONEs, resolves IANA time zones.
 // - Drops all-day events (DATE-only DTSTART).
 // - Expands recurring events strictly inside the requested window.
@@ -165,7 +165,7 @@ function buildCalendarEvent(
     location: extractString(vevent, 'location'),
   };
   const hidden = extractPrivate(vevent);
-  // A feed lists what each guest answered, but not whose calendar it is, so `answer` stays unset (PANT-4248).
+  // A feed lists what each guest answered, but not whose calendar it is, so `answer` stays unset.
   const candidate: CalendarEvent = {
     uid,
     originalStart: originalStartIso,

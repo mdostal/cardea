@@ -1,12 +1,12 @@
-// Decides one waiting change where the person meets it (D110): what will change, then Approve or Turn it down. Each
-// change takes its own click. One that can no longer succeed says so and can only be removed (PANT-3520). What is decided at a terminal only shows the command instead, and so does a change
-// this page cannot read. A change that takes a key (a new carrier, calendar or channel, PANT-3412) asks for it here,
+// Decides one waiting change where the person meets it: what will change, then Approve or Turn it down. Each
+// change takes its own click. One that can no longer succeed says so and can only be removed. What is decided at a terminal only shows the command instead, and so does a change
+// this page cannot read. A change that takes a key (a new carrier, calendar or channel) asks for it here,
 // in boxes the page never reads into its state; a wrong one is refused in plain words and typed again in place.
-// Connecting Gmail (PANT-3413), or choosing Google as the read or booking calendar (PANT-3414), takes the client
+// Connecting Gmail, or choosing Google as the read or booking calendar, takes the client
 // secret here, then sends the person to Google's consent page in this browser; Cardea applies the change when Google
 // sends them back. Away from http://127.0.0.1 the page says what
 // to register with Google first, and offers the terminal command as the other way.
-// A change whose target was changed since it was asked (PANT-3542) shows both values; Approve then says they were seen.
+// A change whose target was changed since it was asked shows both values; Approve then says they were seen.
 import { type FormEvent, useContext, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { WaitingChange } from '../api/person';
@@ -27,7 +27,7 @@ export interface ApproveHereProps {
   /** Runs once it was applied, with what the operation answered. */
   onApproved?(data: unknown): void;
   onRefused?(): void;
-  /** Words over the key boxes in place of the ones about a stored key, for a one-time code (PANT-3505). */
+  /** Words over the key boxes in place of the ones about a stored key, for a one-time code. */
   keyNote?: string;
   /** Goes to Google's consent page (Gmail or Google Calendar); the whole page leaves Cardea, so it is replaceable only in tests. */
   goTo?(url: string): void;

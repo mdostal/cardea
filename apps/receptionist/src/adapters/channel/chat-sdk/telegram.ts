@@ -1,4 +1,4 @@
-// The Telegram side of the Chat SDK boundary (c4-telegram-adapter, channels plan section 4.7).
+// The Telegram side of the Chat SDK boundary.
 //
 // The SDK's own adapter long-polls the Bot API, so there is no route and no public address. Cardea uses
 // three things of it and nothing else: the polling loop with its growing delay, the Bot API calls, and

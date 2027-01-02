@@ -1,4 +1,4 @@
-// `contacts.list` (PANT-3425): the people a receptionist has talked to, newest first, so the operator finds a
+// `contacts.list`: the people a receptionist has talked to, newest first, so the operator finds a
 // person by name instead of by an id. It reads the calls, messages and booking requests of the receptionist's own
 // file and nothing else; the knowledge graph's contacts stay under `contacts.find`. Names, numbers and addresses
 // are what callers gave, so they come back as marked data.

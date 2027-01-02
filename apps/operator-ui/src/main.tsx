@@ -26,7 +26,7 @@ const session: Session = import.meta.env.DEV
 
 const base = pageBase();
 
-// The offline screen: shown while the install does not answer (S12.02). The app asks once at start
+// The offline screen: shown while the install does not answer. The app asks once at start
 // (an installed app opens from the service worker even away from its network), and again whenever a
 // call gets no answer at all.
 const reachability = createReachability({ session });
@@ -46,11 +46,11 @@ const services: Services = {
 
 captureInstallPrompt();
 applyTheme(savedTheme());
-// `vite dev` serves no worker. Nor has a page for several companies one: it would answer for another company (s51).
+// `vite dev` serves no worker. Nor has a page for several companies one: it would answer for another company.
 if (import.meta.env.PROD && !atDoor()) registerServiceWorker(base);
 
 const root = document.getElementById('root');
-// Where several companies share the address, no page counts as the computer itself: everybody signs in (D254).
+// Where several companies share the address, no page counts as the computer itself: everybody signs in.
 const here = !atDoor() && onThisComputer(window.location.hostname);
 const token = session.token();
 if (import.meta.env.PROD && here && token !== null) await completeHere(token);

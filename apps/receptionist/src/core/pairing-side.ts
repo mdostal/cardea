@@ -1,7 +1,7 @@
-// Linking chat accounts to phones in the running service (channels plan 4.4): one `Pairing` per
+// Linking chat accounts to phones in the running service: one `Pairing` per
 // receptionist, over its own file, shared by its text channels (which issue codes) and its phone
 // channel (which takes them). Files are opened for the moment of one read or one change, so nothing
-// here holds a lock a live call could wait for. With `callers.shared_memory` on (D58), a link made at
+// here holds a lock a live call could wait for. With `callers.shared_memory` on, a link made at
 // another receptionist of the install resolves here too: the other files are opened for reading only.
 import type { Clock } from '@cardea/conversation';
 import type { Pairing } from '../channels/pairing.js';

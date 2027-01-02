@@ -54,7 +54,7 @@ export function isKept(event: Pick<CallEvent, 'type'>, stopped: boolean): boolea
 export interface EventStore {
   /**
    * Writes the call's kept events inside `tx`, the call's end-of-call transaction. Returns how many. `after` is the
-   * last number the call has already, when these go on with it (PANT-4247).
+   * last number the call has already, when these go on with it.
    */
   writeAll(
     tx: Store,

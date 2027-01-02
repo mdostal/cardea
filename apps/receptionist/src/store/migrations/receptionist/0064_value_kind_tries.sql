@@ -1,4 +1,4 @@
--- PANT-3457: a request kind the model could not give (it timed out, failed, or no model was set up yet)
+-- A request kind the model could not give (it timed out, failed, or no model was set up yet)
 -- is asked again on later sweeps, with a growing wait and a small limit on calls. One row per item while
 -- its kind is still owed for this request text; an answer from the model (even one outside the list)
 -- removes the row, and so does a changed request text. Holds ids, counts and times only.

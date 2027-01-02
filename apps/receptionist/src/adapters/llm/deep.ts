@@ -1,4 +1,4 @@
-// The deep thinker behind the quick front model (PANT-3537, D134): which model it is when nobody chose one,
+// The deep thinker behind the quick front model: which model it is when nobody chose one,
 // and what a call costs with it. Its default is the strongest model of the front model's own company, so no
 // second key is needed; a model of another company is `llm.<adapter>/<model>`, as `judge.model` has it.
 import { modelsOf, type StudyProvider } from './model-study/ranking.js';
@@ -7,7 +7,7 @@ import type { LlmProviderId } from './models.js';
 
 /**
  * Each company's strong models, the default deep thinker first. A front model among them gets none by itself.
- * Google's default is helium: in the talks of PANT-3537 it scored as carbon did, came back in 2 seconds instead
+ * Google's default is helium: in the measured talks it scored as carbon did, came back in 2 seconds instead
  * of 5 and cost half, while up to a third of carbon's calls did not come back in time.
  */
 const STRONG: Readonly<Partial<Record<LlmProviderId, readonly string[]>>> = Object.freeze({
@@ -61,7 +61,7 @@ export const DEEP_ADAPTERS: readonly string[] = Object.keys(STRONG).map((provide
 
 /** Jobs of the deep thinker in the study's call of a dozen replies: the most notes one call prepares. */
 export const DEEP_JOBS_PER_CALL = 8;
-/** US dollars for one job, as the comparison of PANT-3537 measured it. */
+/** US dollars for one job, as our comparison measured it. */
 const MEASURED_JOB: Readonly<Record<string, number>> = { 'gemini-4-carbon': 0.0167, 'gemini-4-helium': 0.0067 };
 /** For the others: what a measured job cost against one reply of the study by the same model. */
 const JOB_AGAINST_REPLY = 0.7;

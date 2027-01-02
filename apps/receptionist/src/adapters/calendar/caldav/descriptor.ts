@@ -1,4 +1,4 @@
-// The `calendar.caldav` adapter descriptor (j3-calendar-caldav, D16–D19, D24, D45): a server address,
+// The `calendar.caldav` adapter descriptor: a server address,
 // a user name and an app password. Which calendar is read is chosen from the server's own list, after
 // the questions (wizard/calendar-read.ts).
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';

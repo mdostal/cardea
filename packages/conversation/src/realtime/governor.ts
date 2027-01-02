@@ -1,18 +1,18 @@
-// The realtime governor (PANT-2920, D38 around a speech-to-speech model, proposed D82). A model
+// The realtime governor (the safety layers around a speech-to-speech model). A model
 // such as Gemini Live hears the caller and speaks its own reply, so the turn loop's order (the
 // model writes, the guard reads the whole reply, then it is spoken) is gone. The governor keeps
-// D38's code layers around such a model, and calls no model itself:
+// the code layers around such a model, and calls no model itself:
 // - the output guard reads the model's transcript as it streams (`StreamingMatcher`) and refuses
 //   on the piece that completes a leak; `guardedChars` tells a speech gate how far it may release;
 // - the deterministic monitor sees each heard turn, each finished reply, silence, DTMF and every
 //   call outside the closed function set, with the same ladder as in the turn loop;
 // - the limit counter counts turns, time, repeats, DTMF and cost, the cost through the runtime's
-//   own mapping for audio tokens (L11);
+//   own mapping for audio tokens;
 // - the model acts only through the closed function set (`functions.ts`), checked as the turn loop
 //   checks a decision: the strict schemas, `allowedTargets`, the `ActionGate`, the fact checks;
 // - lines that must be said word for word are scripted lines, handed to the runtime to speak;
 // - the application's own check of the streamed reply (`checkReply`) may hold part of it back or cut
-//   it, and its progress notice (`notice()`) is the runtime's to put in the model's context (PANT-3009).
+//   it, and its progress notice (`notice()`) is the runtime's to put in the model's context.
 // Caller text never comes back out: a function result carries a fixed code, the application's own
 // fixed lines and public knowledge entries; a verdict record and a log entry carry codes and
 // counters. The caller's words reach `look_up`'s search as a party part and nowhere else.
@@ -47,7 +47,7 @@ import type {
   RealtimeVerdict,
 } from './types.js';
 
-/** The most of the caller's latest words `look_up` searches with (L10). */
+/** The most of the caller's latest words `look_up` searches with. */
 export const LOOK_UP_QUERY_MAX_CHARS = 300;
 
 /** The most function calls the model may make in one caller turn before each is refused (`over_budget`). */
@@ -154,7 +154,7 @@ export function createRealtimeGovernor(
   let turns = 0;
   let guardRefusals = 0;
   let latestWords = '';
-  /** The party said goodbye last: nothing is asked of them any more (PANT-4295). */
+  /** The party said goodbye last: nothing is asked of them any more. */
   let leaving = false;
   /** Where in the history the first of their goodbyes stands. */
   let leftAt = 0;
@@ -571,7 +571,7 @@ export function createRealtimeGovernor(
     return result('not_allowed', lines.notForwarded === undefined ? {} : { line: lines.notForwarded });
   };
 
-  /** Right, but too early (PANT-4292): the model is told what is missing and asks for it in its own words. */
+  /** Right, but too early: the model is told what is missing and asks for it in its own words. */
   const tooEarly = (hold: GateHold): RealtimeFunctionResult => result('ask_first', { note: hold.notice });
 
   /** Runs one of the closed set. `args` is already an object, or `undefined` when it could not be read. */
@@ -580,7 +580,7 @@ export function createRealtimeGovernor(
     switch (name) {
       case 'forward': {
         const parsed = REALTIME_ARGUMENTS.forward.safeParse(args);
-        // Anything but a configured id (a number, an unknown id, extra fields) is never dialled (D42).
+        // Anything but a configured id (a number, an unknown id, extra fields) is never dialled.
         if (!parsed.success || !allowed.has(parsed.data.targetId)) {
           counters.forwardsDowngraded += 1;
           return result('not_allowed', lines.notForwarded === undefined ? {} : { line: lines.notForwarded });
@@ -693,7 +693,7 @@ export function createRealtimeGovernor(
   };
 
   /**
-   * Searches with the caller's own latest words (L10): the model chooses when to look, never what.
+   * Searches with the caller's own latest words: the model chooses when to look, never what.
    * Only text parts of origin `memory` come back, whole, up to `CONTEXT_HOOK_MAX_CHARS` together.
    */
   const lookUp = async (): Promise<readonly ContentPart[]> => {
@@ -731,7 +731,7 @@ export function createRealtimeGovernor(
   const call = async (fc: RealtimeFunctionCall): Promise<RealtimeFunctionResult> => {
     const name = fc?.name;
     if (!isRealtimeFunction(name)) {
-      // Not a decision: a tool call, which the monitor and the limit counter count (L3). The name is the
+      // Not a decision: a tool call, which the monitor and the limit counter count. The name is the
       // model's text and is never passed on.
       if (current) return log('undeclared', result('closed'));
       const breach = counter.note({ type: 'tool_call', tool: 'undeclared' });

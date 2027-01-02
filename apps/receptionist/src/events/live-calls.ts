@@ -18,7 +18,7 @@ export interface LiveCallInfo {
   controls: (typeof SESSION_CONTROLS)[number][];
   /** The caller label as the channel gave it: untrusted text. */
   caller: UntrustedText | null;
-  /** True while the session has unlocked internal knowledge levels (PANT-2677). */
+  /** True while the session has unlocked internal knowledge levels. */
   elevated: boolean;
   lastSeq: number;
 }

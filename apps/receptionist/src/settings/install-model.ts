@@ -8,7 +8,7 @@ import { openSystemStore } from '../store/system-store.js';
 
 /**
  * Stores the choice and, when one was typed, the key. Called by the terminal command and by the browser's own
- * route for a signed-in person (D110); no operation reaches it.
+ * route for a signed-in person; no operation reaches it.
  */
 export async function saveInstallModel(
   home: HomePath,

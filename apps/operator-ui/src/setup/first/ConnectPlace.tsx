@@ -1,8 +1,8 @@
-// "Connect" (PANT-3527): after the first talk, what comes next, one thing at a time: a phone number, a calendar,
+// "Connect": after the first talk, what comes next, one thing at a time: a phone number, a calendar,
 // another role copied from this one, and more knowledge. "Not now" shows the next one; nothing is pushed. After the
 // last one setup is over: it says so, and offers the one thing left, switching answering on.
 //
-// PANT-3617: the four offers are listed above the one showing, and each is ticked only when the service says it is
+// The four offers are listed above the one showing, and each is ticked only when the service says it is
 // there (a phone number, a calendar, a second receptionist of the company, something it knows), so another browser
 // ticks the same ones. "Not now" moves on and ticks nothing. Each page an offer opens carries `from=setup` and leads
 // back here.
@@ -28,8 +28,8 @@ import { viewOf } from '../view';
 import { copyOf, ROLE_WORDS } from './draft';
 import { NEXT_ONE, RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
 
-/** The way back to the voice talk, on Connect and its last page (PANT-3715, persona finding f114). */
-/** What pressing Get a phone number does (PANT-3715): it shows numbers and prices, it buys nothing. */
+/** The way back to the voice talk, on Connect and its last page (persona finding f114). */
+/** What pressing Get a phone number does: it shows numbers and prices, it buys nothing. */
 export const NUMBER_FIRST = `Give it a number of its own, so people can call it. Getting one starts with looking, which is free: each number shows its price. ${NOTHING_BOUGHT}`;
 export const TALK_AGAIN = 'Talk to it again by voice';
 

@@ -1,5 +1,5 @@
-// Who an invitation expects in the meeting besides the receptionist (j3-meeting-screening, meetings plan
-// 4.9): how many, and whether the operator is one of them. Addresses go in, a count and a flag come out;
+// Who an invitation expects in the meeting besides the receptionist:
+// how many, and whether the operator is one of them. Addresses go in, a count and a flag come out;
 // no guest's address is stored, logged or shown to a model.
 import { normaliseCalendarAddress } from '../calendar/select.js';
 import type { CalendarEvent } from '../contracts/calendar.js';
@@ -16,7 +16,7 @@ export interface ExpectedPeople {
 const accountOf = (address: string): string => normaliseCalendarAddress(address).replace(/\+[^@]*(?=@)/, '');
 
 /**
- * Whether the receptionist's own account organises the meeting (PANT-3281): the organiser is its invite address, or
+ * Whether the receptionist's own account organises the meeting: the organiser is its invite address, or
  * the account that address is a plus tag of. Never when the organiser is the operator, who may share that account.
  */
 export function organisedByAccount(

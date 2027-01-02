@@ -1,4 +1,4 @@
-// `cardea where …`: thin wrappers over the where operations (s11-where-it-runs); no logic here.
+// `cardea where …`: thin wrappers over the where operations; no logic here.
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

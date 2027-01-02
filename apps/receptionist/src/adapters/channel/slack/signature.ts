@@ -1,4 +1,4 @@
-// Slack webhook signature verification over raw request bytes (c4-slack-adapter, C4.36).
+// Slack webhook signature verification over raw request bytes.
 // Uses HMAC-SHA256 over `v0:<timestamp>:<rawBody>` with a 5-minute replay window and
 // constant-time comparison.
 import { createHmac, timingSafeEqual } from 'node:crypto';

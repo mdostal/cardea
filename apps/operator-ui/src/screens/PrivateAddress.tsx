@@ -1,4 +1,4 @@
-// The private https address your own phone and computers open this page on (PANT-3606, D92): Tailscale, or an https address
+// The private https address your own phone and computers open this page on: Tailscale, or an https address
 // you already run. Asked for here and approved in place; Cardea checks it reaches this page before it is kept.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { PendingApproval } from '../api/client';

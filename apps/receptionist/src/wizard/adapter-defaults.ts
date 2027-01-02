@@ -1,4 +1,4 @@
-// What Enter, or a script that says nothing, answers to an adapter's own question (s1-wizard-e2e).
+// What Enter, or a script that says nothing, answers to an adapter's own question.
 // The engine's wizard field has no default, so the ones this build's adapters need are listed here,
 // by adapter id and by the name the adapter gave the field. A field that decides about money (which
 // number, whether to buy) has none: it must be answered.
@@ -28,7 +28,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'channel.phone-twilio': Object.freeze({
       // The operator presses a key before a caller is connected, so a voicemail never takes the call.
       whisperAccept: true,
-      // Shown in the box, so nobody types the default to be safe (PANT-2746, f42).
+      // Shown in the box, so nobody types the default to be safe (f42).
       maxConcurrentCalls: String(DEFAULT_MAX_CONCURRENT_CALLS),
       // Incoming calls are checked with the token of the account the number is on.
       same_account_as_number: true,
@@ -86,7 +86,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     }),
     // Browser voice: OpenAI speech with its default voice. Copying the model key is an explicit yes.
     // Where a pinned server release exists (Linux, Windows x64) the download is the default, since a "no" there
-    // is refused unless a path is given (PANT-3321); on macOS the path of an installed server is asked.
+    // is refused unless a path is given; on macOS the path of an installed server is asked.
     'voice_runtime.livekit': Object.freeze({
       stt_provider: 'openai',
       tts_voice: 'alloy',
@@ -100,12 +100,12 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     }),
   });
 
-/** The model on your own computer, whose choice suggests speech on your own computer too (PANT-3460). */
+/** The model on your own computer, whose choice suggests speech on your own computer too. */
 const LOCAL_MODEL = 'llm.openai-compatible';
 
 /**
  * A default that depends on another answer: with a model on your own computer, the browser voice suggests a
- * speech server of your own, so that the audio stays there too (PANT-3460). Undefined: the plain default.
+ * speech server of your own, so that the audio stays there too. Undefined: the plain default.
  */
 export function suggestedSpeech(
   adapterId: string,

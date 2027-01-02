@@ -1,4 +1,4 @@
-// `cardea policy …`: thin wrappers over the calendar policy operations (S13.5, PANT-2938). The policy is
+// `cardea policy …`: thin wrappers over the calendar policy operations. The policy is
 // read from the operator's own file; its text, never its path, is what an approval stores.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

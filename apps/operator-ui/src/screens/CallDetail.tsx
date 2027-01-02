@@ -8,7 +8,7 @@
 // "may not read transcripts" line instead, with the outcome and counters still shown. A forward names
 // its target by id through `targetLabel`, so no target's number reaches the page. A call recorded with
 // audio has a player and a play button on each timed line (`records/Playback`); one kept as text only
-// says "Transcript only". It can be marked real, a test or spam and archived (`records/Tidy`, PANT-4926).
+// says "Transcript only". It can be marked real, a test or spam and archived (`records/Tidy`).
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
@@ -173,7 +173,7 @@ function isRecord(call: CallRecord | CallSummary): call is CallRecord {
 export function CallDetail({ id }: { id: string }) {
   const { slug } = useSelection();
   const scope = useScope();
-  // `at`: the line a search opened (PANT-4255).
+  // `at`: the line a search opened.
   const wanted = /^\d{1,9}$/.exec(new URLSearchParams(useSearch()).get('at') ?? '')?.[0];
   const found = wanted === undefined ? null : Number(wanted);
   const { loaded, retry } = useCall(slug, id);
@@ -209,7 +209,7 @@ export function CallDetail({ id }: { id: string }) {
   // The name from the call itself, else from the message it left (an older service).
   const name = untrustedAt(loaded.untrusted, 'call.caller_name') ?? caller.name;
   const summary = untrustedAt(loaded.untrusted, 'call.summary');
-  // The phone company's listing for the number (CNAM, PANT-3641): anyone can register any name, so it proves nothing.
+  // The phone company's listing for the number (CNAM): anyone can register any name, so it proves nothing.
   const listed = untrustedAt(loaded.untrusted, 'call.listed_as');
   const from = untrustedAt(loaded.untrusted, 'call.caller_number');
   const line = phoneLines.find((one) => one.id === call.line_id);
@@ -353,7 +353,7 @@ export function CallDetail({ id }: { id: string }) {
         </p>
       ) : null}
       {slug ? (
-        // Rating and scoring a call come after reading it, one step further (PANT-3425).
+        // Rating and scoring a call come after reading it, one step further.
         <details className="call-check">
           <summary>Rate, score and compare this call</summary>
           <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} />
@@ -371,7 +371,7 @@ export function CallDetail({ id }: { id: string }) {
           </>
         ) : null}
       </dl>
-      {/* Ids, the model and the rules hash: for a developer, closed until someone opens it (PANT-3419). */}
+      {/* Ids, the model and the rules hash: for a developer, closed until someone opens it. */}
       <details className="technical" data-testid="technical-details">
         <summary>Technical details</summary>
         <dl className="call-facts">

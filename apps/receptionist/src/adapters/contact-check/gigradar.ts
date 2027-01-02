@@ -1,4 +1,4 @@
-// `contact_check.gigradar` (PANT-4920): asks GigRadar's one contact check before a first message, and tells
+// `contact_check.gigradar`: asks GigRadar's one contact check before a first message, and tells
 // it when somebody asked Cardea to wait or said no. It runs GigRadar's MCP server from a trusted checkout, the
 // same way `crm.gigradar` does, and passes only the person's email address, profile link or GigRadar id.
 //

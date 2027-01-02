@@ -1,4 +1,4 @@
-// Reading the person's answer (D158 point 3). The rule is strict on purpose: an answer counts only when the
+// Reading the person's answer. The rule is strict on purpose: an answer counts only when the
 // whole message is one of a few plain words. "Yes, but…", "probably", "approve? no" or a long sentence is
 // unclear, and unclear is never a yes. No model reads the answer; these word lists are the whole parser.
 

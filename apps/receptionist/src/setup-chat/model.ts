@@ -1,4 +1,4 @@
-// The model of an install that has no receptionist yet (PANT-3394). The setup chat needs one, and a
+// The model of an install that has no receptionist yet. The setup chat needs one, and a
 // receptionist's settings are where a model normally lives, so this is the install's own: the provider and model
 // chosen with `cardea setup model`, and its key in the `_install` secrets, which every receptionist falls back to.
 // The model itself is built by the adapter, as anywhere else. Its key never leaves the secret store.

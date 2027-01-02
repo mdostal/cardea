@@ -1,4 +1,4 @@
--- The checked list of the Knowledge screen (PANT-3520): what was found on the company's website, in a file or in
+-- The checked list of the Knowledge screen: what was found on the company's website, in a file or in
 -- pasted text, or written by hand, until a person approved it. No conversation reads these tables: what callers may
 -- hear is the knowledge entry an approval writes (`entry_id`).
 --   knowledge_reads  one row per reading of a site; `beat_at` moves while it goes on, so a reading that ended with

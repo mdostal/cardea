@@ -1,4 +1,4 @@
-// `cardea dispatch ...` and `cardea outcomes ...` (PANT-2939, S13.10, D27): thin wrappers over the
+// `cardea dispatch ...` and `cardea outcomes ...`: thin wrappers over the
 // dispatch and outcome operations. `dispatch webhook secret` shows a secret once, so it wraps no
 // operation and is listed in operations/exclusions.ts.
 import type { Command } from 'commander';

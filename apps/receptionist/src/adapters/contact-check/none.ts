@@ -1,4 +1,4 @@
-// `contact_check.none`: the default (PANT-4920). No shared contact check is asked; every person is free and a
+// `contact_check.none`: the default. No shared contact check is asked; every person is free and a
 // wait or a no is kept only in Cardea's own records.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

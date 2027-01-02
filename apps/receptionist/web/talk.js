@@ -1,4 +1,4 @@
-// The talk page (s1-livekit-runtime): joins the room with the credential the talk server embedded,
+// The talk page: joins the room with the credential the talk server embedded,
 // publishes the microphone, plays the receptionist's audio and shows both sides' transcripts. Text from
 // the room is shown with textContent only, never as HTML. Runs in the browser with the livekit-client
 // UMD bundle loaded as `LivekitClient`.

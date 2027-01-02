@@ -2,11 +2,11 @@
 // Copies the non-TypeScript assets that ship in a package (the `.sql` migrations, the default character, the room sound clips and their NOTICE) from
 // `src/` to the same place under `dist/`; `npm run build` runs it after `tsc -b`.
 // A `.sql` file under `dist/` whose source is gone is removed, so a renamed migration does not ship
-// twice and run twice (PANT-3076). Other files in `dist/` are left alone: a bundler may write them.
+// twice and run twice. Other files in `dist/` are left alone: a bundler may write them.
 // The receptionist package also gets the guides for AI agents from the root of the repository: `skills/`, AGENTS.md
-// and llms.txt, which `cardea mcp` serves as prompts and resources (PANT-3396). `dist/skills` is written afresh.
+// and llms.txt, which `cardea mcp` serves as prompts and resources. `dist/skills` is written afresh.
 // It also gets the rule table of the personal-data scan (scripts/scan-rules.mjs and the scrub it reads) in
-// `dist/share/`, so the lesson checker runs the same rules as the repository (s23-lesson-format, PANT-3495).
+// `dist/share/`, so the lesson checker runs the same rules as the repository.
 // Usage: node scripts/copy-assets.mjs [package-dir ...]   (default: every apps/* and packages/* package)
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

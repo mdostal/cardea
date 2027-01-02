@@ -6,7 +6,7 @@ import { asksToLeave } from './behaviour/leave-phrase.js';
 import type { TextSessionTimers } from './text-session.js';
 import { LineRefused, type LineRight } from './voice-gate.js';
 
-/** Asked of a room where everybody invited is already here; nothing else is said with it (PANT-4924). */
+/** Asked of a room where everybody invited is already here; nothing else is said with it. */
 export const EXPECTING_QUESTION = 'Are we expecting anyone else to join?';
 /** Said when the room stayed quiet after `EXPECTING_QUESTION`, before the purpose is asked. */
 export const EXPECTING_SILENCE_LINE =
@@ -19,7 +19,7 @@ export const EXPECTING_SETTLE_MS = 1_500;
 export const COMING_WAIT_MS = 120_000;
 /**
  * The first guest into an empty room is given this long before anything is said: their meeting audio is still
- * connecting, and whoever comes in right behind them arrives to the whole greeting (PANT-4924).
+ * connecting, and whoever comes in right behind them arrives to the whole greeting.
  */
 export const ARRIVAL_SETTLE_MS = 2_500;
 
@@ -28,7 +28,7 @@ export interface Welcome {
   expected: number;
   name: string;
   lines(): { notice: string; purpose: string };
-  /** It may ask who else is coming; only listening, it says what it is and nothing more (PANT-4301). */
+  /** It may ask who else is coming; only listening, it says what it is and nothing more. */
   asks?(): boolean;
   greeted(): void;
   started(): void;
@@ -251,7 +251,7 @@ export async function welcomeRoom(
         .catch(() => ended.abort());
       return;
     }
-    // Said after the room was told: kept, though it is no turn (PANT-4927).
+    // Said after the room was told: kept, though it is no turn.
     conversation.lastWords?.(text);
     if (asksToStart(text, welcome.name) || isShortNegativeToExpecting(text, welcome.name)) {
       start = true;

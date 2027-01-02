@@ -24,8 +24,8 @@ export function redact(value: unknown): unknown {
 
 /**
  * A copy of `value` with every Secret and credential header replaced by "[redacted]", for an input that
- * is kept to be applied later: a pending approval (D41) stores the exact text the person approved, so a
- * field named `body` (a knowledge entry's text, PANT-3524) is kept as it is.
+ * is kept to be applied later: a pending approval stores the exact text the person approved, so a
+ * field named `body` (a knowledge entry's text) is kept as it is.
  */
 export function redactSecrets(value: unknown): unknown {
   return walk(value, new WeakSet(), isCredentialKey);

@@ -1,4 +1,4 @@
-// How the answers of an adapter's own wizard steps become its stored settings (s1-wizard-e2e).
+// How the answers of an adapter's own wizard steps become its stored settings.
 // Most adapters ask exactly their settings, and their answers are stored as they are. A few ask
 // in the operator's words and store something else: the model step offers a list and "other", the
 // phone step asks whether to reuse the carrier token, the number step holds what the staged
@@ -100,7 +100,7 @@ const livekit: AdapterAnswers = (own) => {
   const provider = typeof own.stt_provider === 'string' ? own.stt_provider : 'openai';
   const path = typeof own.serverBinary === 'string' && own.serverBinary !== '' ? own.serverBinary : null;
   if (provider === LOCAL_SPEECH) {
-    // A speech server of your own (PANT-3460): its address and names; no OpenAI key is copied or asked.
+    // A speech server of your own: its address and names; no OpenAI key is copied or asked.
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
     return {
       ok: true,
@@ -136,7 +136,7 @@ const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...sett
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
 });
 
-/** The bring-your-own voices (PANT-3533) ask their settings; a blank optional answer leaves the default. */
+/** The bring-your-own voices ask their settings; a blank optional answer leaves the default. */
 const filledOnly: AdapterAnswers = (own) => ({
   ok: true,
   settings: Object.fromEntries(Object.entries(own).filter(([, value]) => filled(value))),
@@ -184,7 +184,7 @@ const bookingGoogle: AdapterAnswers = (own) => {
   const slotProblem = slotMinutesProblem(own[BOOKING_GOOGLE_SLOT_FIELD]);
   if (slotProblem !== undefined) return { ok: false, reason: `${BOOKING_GOOGLE_SLOT_FIELD} ${slotProblem}` };
   const slot = String(own[BOOKING_GOOGLE_SLOT_FIELD] ?? '').trim();
-  // Stored in lower case, as every address Cardea compares (D69's plus address is made from it).
+  // Stored in lower case, as every address Cardea compares (the plus address is made from it).
   const account = String(own[BOOKING_GOOGLE_ACCOUNT_FIELD] ?? '')
     .trim()
     .toLowerCase();
@@ -246,7 +246,7 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
       settings: parsed.data,
       copies: [
         { name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' },
-        // The Deepgram key asked by stt.deepgram also gives the line its default voice (PANT-2932).
+        // The Deepgram key asked by stt.deepgram also gives the line its default voice.
         { name: 'DEEPGRAM_API_KEY', from: 'stt.deepgram.DEEPGRAM_API_KEY', optional: true },
       ],
     };

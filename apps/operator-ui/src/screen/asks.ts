@@ -1,4 +1,4 @@
-// The operator's questions to Cardea and its answers on the call screen (s24-ask-cardea), from the `screen.show`
+// The operator's questions to Cardea and its answers on the call screen, from the `screen.show`
 // answer and the stream's `screen.ask` and `screen.answer` events. Pure: no React. The question and the answer are
 // text kept apart from the data and only ever shown through `UntrustedText`; ids, states, line numbers and entry
 // names come from the events' data.

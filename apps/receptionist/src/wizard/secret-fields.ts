@@ -32,7 +32,7 @@ export function secretFieldOf(fields: ReadonlyMap<string, SecretField>, key: str
 }
 
 /**
- * One key box as the browser draws it (PANT-3412): the field's own label, one plain sentence from the adapter's
+ * One key box as the browser draws it: the field's own label, one plain sentence from the adapter's
  * secret declaration and, from its guide, the page that shows the key and what the key looks like.
  */
 export interface KeyField {
@@ -46,7 +46,7 @@ export interface KeyField {
 
 /**
  * The guide's page for one key: the step that names its box, else the last step with a page. A sign-up step is
- * never the key's page: its link may be a referral, and the box has no room for the disclosure (PANT-3528).
+ * never the key's page: its link may be a referral, and the box has no room for the disclosure.
  */
 function keyPage(guide: AdapterGuide | undefined, label: string): string | undefined {
   if (guide === undefined) return undefined;

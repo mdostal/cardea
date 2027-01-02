@@ -1,4 +1,4 @@
-// Where local capture is kept (PANT-2762): the one module that reads and writes `meeting_captures` and
+// Where local capture is kept: the one module that reads and writes `meeting_captures` and
 // `meeting_capture_segments`. A capture row is written with its notice before any track is opened, so
 // the notice always comes before the first sample. Names and text are outside text: stored as text,
 // never interpreted here, never logged.
@@ -69,7 +69,7 @@ export interface MeetingCaptureStore {
   /** Records a stop once; a second stop of the same capture changes nothing. */
   end(id: string, reason: CaptureStopReason, at?: string): Promise<boolean>;
   /**
-   * The captures a service that was killed left without a stop (PANT-4247), oldest first, each with the last moment
+   * The captures a service that was killed left without a stop, oldest first, each with the last moment
    * it heard anything.
    */
   cutOff(): Promise<{ id: string; lastAt: string }[]>;
@@ -86,7 +86,7 @@ export interface MeetingCaptureStore {
   /** Whether an objection or a removal was recorded on this meeting: room audio stays off on it. */
   objected(meetingId: string): Promise<CaptureStopReason | undefined>;
   segments(meetingId: string, page: { limit: number }): Promise<StoredSegment[]>;
-  /** Every segment of one capture, in the order heard (PANT-3660). */
+  /** Every segment of one capture, in the order heard. */
   captureSegments(captureId: string): Promise<StoredSegment[]>;
   segmentCount(meetingId: string): Promise<number>;
 }

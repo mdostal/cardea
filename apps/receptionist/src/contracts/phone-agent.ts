@@ -1,4 +1,4 @@
-// The `phone_agent` capability contract (s28-phone-agent, proposed D139): a voice agent another company runs on a
+// The `phone_agent` capability contract: a voice agent another company runs on a
 // number the operator already has there. Cardea writes the agent's instructions from the receptionist's public facts,
 // answers the agent's three questions during a call, and keeps the call, its notes, any message and the follow-up
 // once it ends. The capability is optional and nothing is chosen by default; a receptionist answers a number either
@@ -6,7 +6,7 @@
 //
 // Everything a provider is (its API, its ids, its signature, its body shapes) stays in the adapter. The core in
 // src/phone-agent/ only ever sees the typed things below. Every field a provider sends, and every word the caller
-// said, is untrusted text: data, never instructions (D38). None of it reaches the instructions an agent is given.
+// said, is untrusted text: data, never instructions. None of it reaches the instructions an agent is given.
 //
 // Nothing here imports the operations layer, settings or control.
 import type { PublicHttpHandler } from './public-routes.js';
@@ -154,7 +154,7 @@ export interface PhoneAgentPrice {
 }
 
 /**
- * What a phone agent adapter says about itself before it is chosen or has a key (PANT-3646): the page that offers
+ * What a phone agent adapter says about itself before it is chosen or has a key: the page that offers
  * it beside Cardea's own answering reads these, so prices and who hears the calls come from the adapter.
  */
 export interface PhoneAgentFacts {

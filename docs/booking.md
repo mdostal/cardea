@@ -1,10 +1,10 @@
 # Booking an appointment on a call
 
-A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default (D95). Confirming an email address leaves a draft under Calendar. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. Calls and text channels follow your booking mode. Meeting participants can request a time by default. Confirming an email address leaves a draft under Calendar. Only operator approval creates an event and sends invitations. Refusing the draft does neither.
 
 It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
-**On the page (PANT-3608).** Open **Calendar** and press **Connect your calendar**; Home and the finished setup lead there too. Pick Cal.com or Calendly, open the link to make a key, paste it and press **Connect**. Cardea shows the event types and hours of that account. Pick what callers can book, look at the next free times it would really offer, and press **Use this for bookings**. You can use it for your other receptionists in the same step, and a receptionist added later can take the same account without the key. Hours, breaks and days off stay in Cal.com or Calendly. A Cal.com booking page on your own web address needs nothing extra: it is still a Cal.com account. Only a Cal.com that runs on a server of your own needs its address, under "I run my own Cal.com server". Every request a caller makes waits for your yes.
+**On the page.** Open **Calendar** and press **Connect your calendar**; Home and the finished setup lead there too. Pick Cal.com or Calendly, open the link to make a key, paste it and press **Connect**. Cardea shows the event types and hours of that account. Pick what callers can book, look at the next free times it would really offer, and press **Use this for bookings**. You can use it for your other receptionists in the same step, and a receptionist added later can take the same account without the key. Hours, breaks and days off stay in Cal.com or Calendly. A Cal.com booking page on your own web address needs nothing extra: it is still a Cal.com account. Only a Cal.com that runs on a server of your own needs its address, under "I run my own Cal.com server". Every request a caller makes waits for your yes.
 
 In a terminal, choose Cal.com or Calendly in setup, or run `cardea settings wizard <slug> booking` for an existing receptionist. Enter the account key, choose the time zone and pick an event from the account. The wizard sets the mode to `hold`, so you approve each request. Calendly events with payment or required custom questions are refused.
 
@@ -27,7 +27,7 @@ For Calendly use `booking.calendly`, `booking.calendly.PERSONAL_ACCESS_TOKEN_FIL
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | this machine's | The zone times are said in, named to the caller. Setup saves the one given, or this machine's, and shows it in the review |
-| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held (D113). Change this at the terminal. |
+| `booking.hold_in_meetings` | `true` | Set to `false` to disable meeting requests. Requires booking to be on. A meeting never sends a link. In `book` mode it books straight away only for a person who confirmed their own address in the meeting or is a verified inside person; every other time is held. Change this at the terminal. |
 | `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
 | `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
@@ -60,7 +60,7 @@ Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link
 
 ## Your side
 
-A held request is hard to miss in the app: Home in the menu shows how many wait, and Home and Approvals list them first with **Approve** and **Turn it down** (PANT-3419), and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
+A held request is hard to miss in the app: Home in the menu shows how many wait, and Home and Approvals list them first with **Approve** and **Turn it down**, and devices with `push.request` on get a push. A request nobody answered before its time is marked `expired` and can no longer be approved; offer the person a new time.
 
 Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request in the app. Replies such as "approve" do nothing. Use Home, the commands below, the API or MCP to decide.
 
@@ -80,7 +80,7 @@ After reviewing the first few bookings, check that the times, event type and dai
 cardea settings set <slug> booking.mode book
 ```
 
-In the browser, Settings offers the same choice in plain words, per receptionist: **Ask me first** (`hold`, the default) or **Book it straight away** (`book`). Choosing it creates a pending approval that a signed-in person approves on the page (D110).
+In the browser, Settings offers the same choice in plain words, per receptionist: **Ask me first** (`hold`, the default) or **Book it straight away** (`book`). Choosing it creates a pending approval that a signed-in person approves on the page.
 
 If you already requested the change over the API or MCP, run `cardea approve <id>` at the terminal with the pending approval id. To return to reviewing every request, set `booking.mode` to `hold`.
 
@@ -174,11 +174,11 @@ Use `cardea levels list <slug>` to find an install contact ID. Pass `--contact-i
 
 Each receptionist transfers its existing levels and handovers when its database first opens after upgrade. If several records resolve to the same ID, the most recently updated level wins.
 
-Cardea's own offers stay one-use links and discrete times (D6). A tier's static page (D7) goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
+Cardea's own offers stay one-use links and discrete times. A tier's static page goes only to a verified recipient of that tier or above; the outsiders page is the public default. On a typed channel the model is told the one page the recipient may be given, and nothing else of the policy. On a call no page is put in front of it: a link is never read aloud.
 
 ### Times offered under a policy
 
-With a policy, the provider's free times are offered only when they sit inside `working_hours`, outside every hard block and approval-only window, after the notice, and clear of every busy interval of the receptionist's calendar and the policy's `busy_calendars` (S13.6). Busy times are read as intervals only, never titles ([calendar.md](calendar.md#busy-times)). When a listed calendar cannot be read, no time is offered and the conversation goes on without them.
+With a policy, the provider's free times are offered only when they sit inside `working_hours`, outside every hard block and approval-only window, after the notice, and clear of every busy interval of the receptionist's calendar and the policy's `busy_calendars`. Busy times are read as intervals only, never titles ([calendar.md](calendar.md#busy-times)). When a listed calendar cannot be read, no time is offered and the conversation goes on without them.
 
 `proposeSlots` (`apps/receptionist/src/policy/slots.ts`) gives the times for a draft: two or three discrete segments of `segment_minutes`, never a range, spread over days, each labelled in your zone and, when the other side's zone is known, theirs (`Tue Dec 15, 2:00–3:00 PM CT (3:00–4:00 PM ET)`). The other side's `counterparty_hours` (default 08:00-20:00 in their zone) are kept. A time someone asks for inside a hard block is refused, whoever asks. When fewer than two times fit, the `fallbacks` follow in your order: your `evening_window` as their morning, an async video, a screener call no sooner than `screener_call_min_lead_days`.
 
@@ -190,11 +190,11 @@ With a policy, the provider's free times are offered only when they sit inside `
 
 ### Booking in a typed conversation
 
-A conversation on a text channel books as a call does (S13.6): the same free times, the same read-back of the address and the same hold or book. A call that only takes a message still books nothing.
+A conversation on a text channel books as a call does: the same free times, the same read-back of the address and the same hold or book. A call that only takes a message still books nothing.
 
 ### The leak guard
 
-Every outbound text passes the leak guard with the recipient's tier: each reply and draft (the session's output guard, outermost), and each booking link the booking flow sends. A page of a higher tier than the recipient's is replaced with the recipient's own tier page, or with `(link removed)` when their tier has none, and a `policy.refused` event is recorded on the conversation with severity 1, the surface, both tiers and a count; never the link or the text. Pages are found with or without `https://`, with `www.`, in any case, under a trailing slash, query or deeper path, and with zero-width characters taken out; `other_links` (for example the provider's own address of the same page) are found the same way. A page spelled out in words is not. The dispatch outcomes of S13.10 and any new outbound surface call the same `guardOutbound` (`apps/receptionist/src/policy/leak-guard.ts`).
+Every outbound text passes the leak guard with the recipient's tier: each reply and draft (the session's output guard, outermost), and each booking link the booking flow sends. A page of a higher tier than the recipient's is replaced with the recipient's own tier page, or with `(link removed)` when their tier has none, and a `policy.refused` event is recorded on the conversation with severity 1, the surface, both tiers and a count; never the link or the text. Pages are found with or without `https://`, with `www.`, in any case, under a trailing slash, query or deeper path, and with zero-width characters taken out; `other_links` (for example the provider's own address of the same page) are found the same way. A page spelled out in words is not. The dispatch outcomes and any new outbound surface call the same `guardOutbound` (`apps/receptionist/src/policy/leak-guard.ts`).
 
 ## What the rules say
 
@@ -204,8 +204,8 @@ With booking on, five instructions are added to the fixed rules (`BOOKING` in `a
 | --- | --- |
 | Offer the listed times after the required questions, and do not take a message for it. The one exception to the rules about availability, schedule, dates and commitments | The other rules forbid giving availability, so without this the model says that it cannot make appointments |
 | Name only listed times, with the day | A time nobody offered cannot be kept. Code replaces a reply that names another one |
-| Offer no times for a message, a lost or forgotten item or a question it can answer | A caller with a message did not ask for a meeting (PANT-3423) |
-| For a named day or part of a day, say up to two listed times that fit and let the caller choose | A day is not a time: the caller must hear the exact time before it is taken (PANT-3423) |
+| Offer no times for a message, a lost or forgotten item or a question it can answer | A caller with a message did not ask for a meeting |
+| For a named day or part of a day, say up to two listed times that fit and let the caller choose | A day is not a time: the caller must hear the exact time before it is taken |
 | Use `booking_reschedule` only for the caller’s own appointment and an offered slot | A new booking would leave the old invitation in place |
 | Pick with the action `select` only once the caller agreed to an exact time they heard, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
 | Without the list, say that no times can be seen and take a message | The provider may be slow or down |

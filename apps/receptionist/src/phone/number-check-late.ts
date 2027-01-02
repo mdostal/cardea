@@ -1,4 +1,4 @@
-// The second source of a call's number check (PANT-4167). When the signed callback of a call did not say whether the
+// The second source of a call's number check. When the signed callback of a call did not say whether the
 // phone network checked the caller's number, the carrier's record of the finished call is read, a few times, since it
 // is written a moment after the call ends. What it says goes into the operator's record only: the conversation is
 // over, and the caller's assurance, and so memory, stay as they were.

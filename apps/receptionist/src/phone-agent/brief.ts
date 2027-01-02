@@ -1,6 +1,6 @@
-// The instructions a hosted voice agent is given (s28-phone-agent, proposed D139). Another company runs the agent;
+// The instructions a hosted voice agent is given. Another company runs the agent;
 // everything written here leaves the install. So the brief is built from public things only: the receptionist's
-// name and tone, its opening line, its answer to "are you a person" (D137), what it offers, its pitch rules and the
+// name and tone, its opening line, its answer to "are you a person", what it offers, its pitch rules and the
 // public knowledge entries. It never carries memory, contacts, calendar titles, scores, notes, private knowledge
 // levels, forward numbers, research or the playbook. Nothing a caller said and no provider field ever reaches it.
 //

@@ -1,8 +1,7 @@
-// What one turn produces (s1-contracts): the reply to speak and at most one
+// What one turn produces: the reply to speak and at most one
 // proposed action. The model's answer is parsed with these strict schemas, so
 // an unknown field, an unknown action or an over-long value is rejected at the
-// boundary. Forward carries an operator target id, never a number (B4.31,
-// D42).
+// boundary. Forward carries an operator target id, never a number.
 //
 // Named `DecisionAction` because the foundation's `Action` (safety-types.ts)
 // is the gated form whose forward holds a resolved `OperatorTargetId`; this is
@@ -42,7 +41,7 @@ export type DecisionAction =
     }
   | { type: 'end'; reason: 'completed' | 'caller_request' | 'no_fit' };
 
-/** Caps on the `thought` field of a decision (PANT-2904). */
+/** Caps on the `thought` field of a decision. */
 export const THOUGHT_CAPS = Object.freeze({
   /** One question for the background brain, in characters. */
   question: 300,
@@ -53,20 +52,20 @@ export const THOUGHT_CAPS = Object.freeze({
 });
 
 /**
- * What this reply does with what the other party said (PANT-3537): answer it now; hold (say so, and ask
+ * What this reply does with what the other party said: answer it now; hold (say so, and ask
  * something useful on the same topic); park it for later; or return to something parked or prepared.
  */
 export const FRONT_MOVES = ['answer', 'hold', 'park', 'return'] as const;
 export type FrontMove = (typeof FRONT_MOVES)[number];
 
 /**
- * What the front model does with its background thoughts this turn (PANT-2904), only when the
+ * What the front model does with its background thoughts this turn, only when the
  * conversation has a brain: `ask` starts a new one (a short question in the model's words over the
  * other party's, so untrusted), `add` appends what the other party just said to open ones, `drop`
  * lets go of ones the other party made moot, and `told` names the ready ones this reply brings in.
  * Ids are the engine's own (`t1`, `t2`, ...); an id the engine did not offer is ignored.
  * `about` names the company or subject only when it turned out to be another one than the notes are for:
- * the old notes are then set aside and new ones are made (PANT-3537).
+ * the old notes are then set aside and new ones are made.
  */
 export interface ThoughtDecision {
   move?: FrontMove;
@@ -92,7 +91,7 @@ export interface TurnDecision {
 
 const capped = (max: number) => z.string().max(max);
 
-/** What `urgent` on a put-through means, for every model that is asked for it (PANT-4292). */
+/** What `urgent` on a put-through means, for every model that is asked for it. */
 export const URGENT_MEANS =
   'true when something is broken, somebody is hurt or in danger, money or data is being lost now, or it must be settled within hours; otherwise false.';
 
@@ -203,7 +202,7 @@ const anyFacts: z.ZodType<ModelDecision> = z.strictObject({ facts: FactsSchema, 
  *
  * `factKeys` become one property each. That is what makes facts work on every provider: Claude's
  * structured output has no open objects, so a record reaches it as an object that can hold nothing,
- * and no answer is ever recorded (PANT-2543). The JSON schema asks for every key, `null` when there
+ * and no answer is ever recorded. The JSON schema asks for every key, `null` when there
  * is no answer; an answer that leaves one out is still accepted, and a key nobody asked for is dropped.
  */
 export function modelDecisionSchema(
@@ -211,14 +210,14 @@ export function modelDecisionSchema(
   opts: {
     thought?: boolean;
     /**
-     * What to say comes before the facts (PANT-4120), so that its first sentence is there while the rest is still being
+     * What to say comes before the facts, so that its first sentence is there while the rest is still being
      * written. The answer is the same object; only a caller that uses the head start asks for this order.
      */
     sayFirst?: boolean;
   } = {},
 ): z.ZodType<ModelDecision> {
   // With a brain, `thought` comes after the facts and before the action: the model notes, then
-  // decides what to think about, then acts and speaks (PANT-2904).
+  // decides what to think about, then acts and speaks.
   const withFacts = (facts: z.ZodType<ModelDecision['facts']>): z.ZodType<ModelDecision> => {
     const thought = opts.thought === true ? { thought: ModelThoughtSchema } : {};
     return (

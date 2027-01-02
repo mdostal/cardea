@@ -1,5 +1,5 @@
-// Reads every calendar the receptionists of an install are connected to, for the check of dates before sending
-// (s46-dates). Read only; of a meeting only its times and the addresses on it are taken, never its title.
+// Reads every calendar the receptionists of an install are connected to, for the check of dates before sending.
+// Read only; of a meeting only its times and the addresses on it are taken, never its title.
 import { busyFromEvents, readBusy } from '../calendar/busy.js';
 import { bookedEventsOf } from '../calendar/with-booked.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';

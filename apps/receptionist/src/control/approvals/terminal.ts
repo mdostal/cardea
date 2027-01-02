@@ -1,4 +1,4 @@
-// The sole `ApprovalsPort` implementation in standalone mode (F6b, D41).
+// The sole `ApprovalsPort` implementation in standalone mode.
 // Stores pending approvals in the registry SQLite database and applies an approved record once
 // through the operations registry with `via: 'cli'` and `confirmedVia: 'prompt'`.
 import type { HomePath } from '../../home/resolve.js';
@@ -106,7 +106,7 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
     async approve(id, approver, opts): Promise<ApprovalResult> {
       const open = await stillPending(id, approver);
       if (!open.ok) {
-        // A decided approval of a code-checked operation tried again is a replay (D93): recorded as such.
+        // A decided approval of a code-checked operation tried again is a replay: recorded as such.
         if (open.reason === 'already_applied' || open.reason === 'refused') {
           const record = await run((store) => store.get(id));
           if (record !== undefined && deps.ops.get(record.operation)?.terminalCode === true) {

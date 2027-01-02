@@ -1,4 +1,4 @@
-// The speech adapter a voice sample is spoken with (PANT-2918). It is built the way the resolver builds
+// The speech adapter a voice sample is spoken with. It is built the way the resolver builds
 // one, through the adapter's own descriptor and the receptionist's own secrets handle, with the
 // settings the sample asks for. The key is the receptionist's (or the install default) for that speech
 // adapter; where none is set, the key of the receptionist's model of the same provider stands in
@@ -35,7 +35,7 @@ export function voiceSettings(voice: CharacterVoice): Record<string, unknown> {
 }
 
 /**
- * The speech adapter that says `voice` for a conversation in the browser (PANT-3532), or undefined when it cannot
+ * The speech adapter that says `voice` for a conversation in the browser, or undefined when it cannot
  * be spoken there: this build has no such adapter, its key is missing, it refuses the voice, or it gives no WAV.
  */
 export async function openTalkVoice(
@@ -92,7 +92,7 @@ export async function openSampleSpeaker(
 }
 
 /**
- * A speech server's sample goes to the address the receptionist stored for it (PANT-3533); a sample never
+ * A speech server's sample goes to the address the receptionist stored for it; a sample never
  * names an address of its own. Other adapters' settings are the sample's alone.
  */
 async function withStoredAddress(
@@ -113,7 +113,7 @@ async function withStoredAddress(
 }
 
 /**
- * The voices one speech adapter lists for the receptionist's account (PANT-3533): its own voices, cloned
+ * The voices one speech adapter lists for the receptionist's account: its own voices, cloned
  * ones included, read with the receptionist's own key and, for a speech server, its stored address.
  * Undefined when the adapter asks no provider. The list is outside text; the caller marks it as data.
  */

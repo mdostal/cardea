@@ -1,13 +1,13 @@
-// Suggested models per provider (s1-llm-ai-sdk, D16). The wizard offers these with the default first; the operator can
+// Suggested models per provider. The wizard offers these with the default first; the operator can
 // type any other model name.
 //
-// The lists come from the model study (PANT-2911): `npm run model-study` tests models on Cardea's own memory test and
+// The lists come from the model study: `npm run model-study` tests models on Cardea's own memory test and
 // writes docs/research/model-study/latest/, and the copy that ships with the build is `model-study/snapshot.ts`.
 // The wizard ranks each provider's models for a profile (a fast receptionist by default), puts the ones that clear the
 // profile's bar first and marks the pick. The static lists below are the fallback for a provider the study has no
 // model for, or no study at all. Their names were checked on 2026-12-12 against the model ids listed by the pinned
 // provider packages (@ai-sdk/openai 4.0.134, @ai-sdk/anthropic 4.0.120, @ai-sdk/google 4.0.139). The OpenAI-compatible
-// names are examples of local models that answer without thinking first (PANT-2428).
+// names are examples of local models that answer without thinking first.
 import { DEFAULT_PROFILE, type ProfileId } from './model-study/profiles.js';
 import { type StudyResults, type Suggestions, suggestionsFrom } from './model-study/ranking.js';
 import { STUDY_SNAPSHOT } from './model-study/snapshot.js';

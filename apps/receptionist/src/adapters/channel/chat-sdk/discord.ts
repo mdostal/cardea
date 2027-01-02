@@ -1,4 +1,4 @@
-// The Discord side of the Chat SDK boundary (c4-discord-adapter, channels plan section 4.7): what an
+// The Discord side of the Chat SDK boundary: what an
 // event means to the conversation, and the loop that keeps one outbound gateway connection open. There
 // is no route and no public address.
 

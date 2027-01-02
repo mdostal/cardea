@@ -1,4 +1,4 @@
-// What code reads in a meeting's turns and replies before anything is said (PANT-2716): fixed matchers, no
+// What code reads in a meeting's turns and replies before anything is said: fixed matchers, no
 // model. A meeting is not a phone call: people speak in fragments, the captions mishear, and the
 // receptionist must not run a phone script at the room. These decide what is not answered (a fragment),
 // what code answers itself (a question about recording), and what is not said again (a question it
@@ -55,7 +55,7 @@ const SHORT_WORDS = 3;
 const PIECE_WORDS = 4;
 
 /**
- * The closed list of words that say a requested step is done (S21, plan 9.2). After a request they are an answer,
+ * The closed list of words that say a requested step is done (S21). After a request they are an answer,
  * never a fragment: "Restarted." after "Restart Cardea and tell me when it is back".
  */
 export const DONE_WORDS: ReadonlySet<string> = new Set([
@@ -104,7 +104,7 @@ export function isFragment(text: string, { receptionistName, asked }: FragmentCo
   if (content.length === 0) return true;
   const last = words.at(-1) ?? '';
   if (FILLERS.has(last)) return true;
-  // A finished sentence may end on such a word: "Could we talk to them then?", "I think so." (PANT-3314).
+  // A finished sentence may end on such a word: "Could we talk to them then?", "I think so.".
   const finished = content.length >= SHORT_WORDS && /[.?!？！。]\s*$/.test(text.trim()) && !/(?:\.\.|…)\s*$/.test(text);
   if (TRAILING.has(last) && !finished) return true;
   if (namesReceptionist(text, receptionistName)) return false;
@@ -206,7 +206,7 @@ const ECHO =
 const ECHO_THEN = /^.*?,? (?:but|and|so) ((?:i|we|our)\b.*)$/i;
 
 /**
- * What a sentence says besides giving back what was heard (PANT-3281): the sentence itself, the part after the
+ * What a sentence says besides giving back what was heard: the sentence itself, the part after the
  * echo, or nothing. A question is never an echo: "So you need it by Friday?" checks something.
  */
 export function withoutEcho(sentence: string): string {
@@ -287,7 +287,7 @@ const OPENER =
   /^(?:(?:so|and|now) )?(?:how (?:can|may|could) i (?:help|assist)(?: you)?(?: today)?|what can i (?:do for|help) you(?: with)?(?: today)?|how can i be of (?:help|assistance)(?: today)?)$/;
 
 /**
- * True when a sentence of a reply introduces the receptionist again (PANT-3314): a greeting ("Hello!"), saying
+ * True when a sentence of a reply introduces the receptionist again: a greeting ("Hello!"), saying
  * who it is ("This is Ava, an AI assistant ...") or a first question ("How can I help you today?"). Its opening
  * line did all of that already, so in the middle of a conversation it is a restart.
  */
@@ -320,7 +320,7 @@ const STATES_WANT =
   /\b(?:(?:i|we|they|he|she)(?: were| was| are| am| had| really| just)? (?:hope|hoped|hoping|want|wanted|wanting|need|needed|would like|d like|wish|wished|came to|are looking for|were looking for|was looking for|am looking for|looking for)|(?:the )?reason (?:is|was|for)|(?:im|i am|we are|were) (?:here|calling) (?:about|to|for|regarding)|(?:its|it is|this is) about)\b/;
 
 /**
- * True when somebody said what they are there for (PANT-3314): "we hoped he would send us some work". A question
+ * True when somebody said what they are there for: "we hoped he would send us some work". A question
  * that offers them a reason after that is not asked: the purpose in the settings is not a checklist.
  */
 export const statesWant = (text: string): boolean => STATES_WANT.test(plain(text));
@@ -328,13 +328,13 @@ export const statesWant = (text: string): boolean => STATES_WANT.test(plain(text
 const NOTED =
   /\b(?:(?:i|we)(?: have| ve|ve)? (?:noted|made a note|taken (?:a )?note|got (?:that|those|it|your \w+) (?:noted|down))|noted (?:your|that|those|it|the)|(?:i|ive|i have) (?:written|put) (?:that|it|those) down)\b/;
 
-/** True when a sentence of a reply says that something was noted: worth saying once per new fact (PANT-3314). */
+/** True when a sentence of a reply says that something was noted: worth saying once per new fact. */
 export const saysNoted = (sentence: string): boolean => NOTED.test(plain(sentence));
 
 const LEAVING_NOW =
   /\b(?:i am|im|i will be|ill be|i will|ill) (?:be )?(?:leaving|leave|going to leave|dropping off|hanging up)\b/;
 
-/** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold (PANT-3314). */
+/** True when a sentence of a reply says it is leaving; where it is not, that is untrue and cold. */
 export const saysLeaving = (sentence: string): boolean => LEAVING_NOW.test(plain(sentence));
 
 /** The parts of a goodbye: thanks, a farewell and the small words around them. */
@@ -343,7 +343,7 @@ const GOODBYE_PART =
 const FAREWELL_WORD = /\b(?:bye|goodbye|farewell|see you|see ya|talk (?:to you )?(?:soon|later)|take care|have a)\b/;
 
 /**
- * True when what somebody said is only a goodbye (PANT-3314): "Thanks, bye", "OK, great, talk soon". Every part
+ * True when what somebody said is only a goodbye: "Thanks, bye", "OK, great, talk soon". Every part
  * is thanks or a farewell, at least one is a farewell, and nothing is asked. It is answered with a short thanks
  * and goodbye, never a cold "I am leaving now".
  */
@@ -368,7 +368,7 @@ const offersMessage = (sentence: string): boolean => isQuestion(sentence) && MES
 export const askedForContact = (line: string): boolean =>
   sentencesOf(line).some((one) => offersMessage(one) || (isQuestion(one) && CONTACT_WANTED.test(plain(one))));
 
-/** What the model is told once it asked: in a meeting nobody is asked for their number after every answer (PANT-4802). */
+/** What the model is told once it asked: in a meeting nobody is asked for their number after every answer. */
 export const CONTACT_ASKED_NOTICE =
   'You already asked how to reach them, or offered to take a message. Do not do either again, whatever they answered, unless they say that they need to be called today and gave no number. After you say no to something, stop there or go on to what is still open.';
 
@@ -386,7 +386,7 @@ function besideOffer(sentence: string): string[] {
 }
 
 /**
- * A meeting's reply without the offer to take a message, once that was offered (PANT-4802): the model adds it to every
+ * A meeting's reply without the offer to take a message, once that was offered: the model adds it to every
  * refusal. A reply that is nothing else stays as it is.
  */
 export function withoutRepeatedOffer(text: string, said: readonly string[]): string {

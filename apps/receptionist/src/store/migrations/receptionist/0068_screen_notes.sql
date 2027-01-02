@@ -1,4 +1,4 @@
--- The operator's own notes on the call screen (s24-own-notes, proposed D125). The operator types them during a
+-- The operator's own notes on the call screen. The operator types them during a
 -- meeting; they stay with the meeting, so the call record shows them next to the notes by topic. `text` is the
 -- operator's own words: read with `read_sensitive`, never handed to a model. Transcript retention removes them
 -- by `created_at` and with the meeting's call, erasing a person removes the notes of their meetings and calls,

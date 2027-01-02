@@ -1,7 +1,7 @@
 // The optional `@cardea/conversation/public` entry: the public knowledge
 // shape, its reader, the built-in memory adapter that serves it, and the
 // knowledge-graph storage port and kind registry. The root entry exports none
-// of the public-entry symbols, at run time or by name (B5.20). Consumers read
+// of the public-entry symbols, at run time or by name. Consumers read
 // public entries through `guardedPublicReader`.
 
 export { type BuiltinMemoryOptions, createBuiltinMemory, MEMORY_BUILTIN_ID, memoryBuiltin } from './memory/builtin.js';

@@ -1,4 +1,4 @@
-// Per-adapter scope directories (R0.6, B4.13): `<home>/receptionists/<slug>/adapters/<adapter-id>`.
+// Per-adapter scope directories: `<home>/receptionists/<slug>/adapters/<adapter-id>`.
 // Each adapter gets its own directory under its receptionist, created 0700; the directory is never the
 // receptionist root or a sibling adapter's directory, and any symlink on the way is refused.
 import { lstatSync, mkdirSync, realpathSync, type Stats } from 'node:fs';

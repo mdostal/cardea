@@ -1,4 +1,4 @@
-// The first sentence of a reply, as soon as the model has written it (PANT-4120). A voice needs most of a second before
+// The first sentence of a reply, as soon as the model has written it. A voice needs most of a second before
 // its first sound, and it can use the time in which the rest of the answer is written, checked and changed. What is
 // handed on here is unchecked and never said: the channel plays it only when the finished reply begins with these words.
 import type { LlmRequest } from '../llm.js';

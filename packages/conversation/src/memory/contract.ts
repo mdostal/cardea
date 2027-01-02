@@ -1,4 +1,4 @@
-// The memory capability contract (R0.6, R0.8, D32, D42, M6-01). Frozen: a change of
+// The memory capability contract (M6-01). Frozen: a change of
 // a type or a method here, or of a case of the conformance suite in
 // `@cardea/conversation/testing`, is a decision every adapter has to follow.
 // `test/memory/contract-snapshot.test.ts` holds the committed copy.
@@ -16,14 +16,14 @@
 //   An instance reads and writes only the scope it was created with (and its install scope when wired).
 // - A record about a person is keyed on the contact. No method takes or
 //   stores a channel session id: the same contact reached in two sessions, on
-//   two channels, has one memory (B5.23).
+//   two channels, has one memory.
 // - Visibility defaults to `private`. A stored visibility that is missing or
-//   is not exactly `public` is read as `private` (B5.10).
+//   is not exactly `public` is read as `private`.
 // - A private record about a contact needs `contact.assurance` of
-//   `carrier_attested` or better, on `put` and on every read (B5.25). Only a
+//   `carrier_attested` or better, on `put` and on every read. Only a
 //   channel adapter sets assurance; nothing in a stored value changes it.
-// - Provenance defaults to `external` and is returned as it was stored
-//   (B5.26). Whatever the provenance, a value read for a model is data: it
+// - Provenance defaults to `external` and is returned as it was stored.
+// Whatever the provenance, a value read for a model is data: it
 //   reaches the model as an `origin: "memory"` part, never as trusted rules.
 // - Only post-call and operator code hold a handle with `put`. The turn loop
 //   gets a read-only view (`ConversationMemory`).
@@ -32,7 +32,7 @@ import type { PublicKnowledgeReader } from './public-entry.js';
 
 export type MemoryVisibility = 'public' | 'private';
 
-/** Whether a record belongs to one receptionist or is shared across the install (D58). */
+/** Whether a record belongs to one receptionist or is shared across the install. */
 export type MemoryScopeKind = 'receptionist' | 'install';
 
 /** Where a stored value came from. `operator` is what the operator typed; everything else is text from outside. */
@@ -185,7 +185,7 @@ export interface MemoryPutOptions {
   contact?: ContactRef;
   /** Default `external`. */
   provenance?: MemoryProvenance;
-  /** Default `receptionist`. `install` stores in the install-wide scope (D58). */
+  /** Default `receptionist`. `install` stores in the install-wide scope. */
   scope?: MemoryScopeKind;
   /** Receptionist that wrote this record, for per-receptionist filtering when shared memory is off. */
   sourceReceptionistId?: string;
@@ -193,7 +193,7 @@ export interface MemoryPutOptions {
 
 export interface MemoryGetOptions {
   contact?: ContactRef;
-  /** Default `receptionist`. `install` reads from the install-wide scope (D58). */
+  /** Default `receptionist`. `install` reads from the install-wide scope. */
   scope?: MemoryScopeKind;
   /** When set, returns the record only if it was written by this receptionist. */
   sourceReceptionistId?: string;

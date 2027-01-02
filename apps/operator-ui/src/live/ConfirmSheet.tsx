@@ -1,7 +1,7 @@
 // The confirmation of a live control: a sheet from the bottom on a phone, a centred card on a wide
 // screen. It shows the exact text the operation asked to have confirmed, which the client sends back
 // word for word, and two buttons. It is a native modal dialog: focus stays in it, Escape cancels, and
-// focus goes back to the control afterwards. An answer sends the sheet back the way it came before it goes (PANT-3618),
+// focus goes back to the control afterwards. An answer sends the sheet back the way it came before it goes,
 // unless less motion was asked for; the answer is given once, however many presses or Escapes come during the way back.
 import { useId, useLayoutEffect, useRef } from 'react';
 import { useLeave } from '../app/motion';

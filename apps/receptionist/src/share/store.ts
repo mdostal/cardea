@@ -1,5 +1,5 @@
-// The store of "improve for others" (s23-setting-and-approval, docs/plan.md sections 4.1 to 4.3 of
-// cardea-s23-improve-for-others), in instance.db (migrations 0027 and 0028): the install-wide setting, the shares a person
+// The store of "improve for others",
+// in instance.db (migrations 0027 and 0028): the install-wide setting, the shares a person
 // reviews and the audit of every change. A share holds the exact bytes of its lesson file and their sha256; a person
 // approves those bytes, and an approval applies only while the stored bytes still have the hash that was shown. The
 // audit holds ids, kinds, hashes and surfaces only, never a lesson's text.
@@ -102,7 +102,7 @@ export async function readShareOn(store: Store): Promise<boolean> {
   return row?.improve_for_others === 1;
 }
 
-/** The public repository a link is made for, as owner/name; null when no person has set one (s23-export). */
+/** The public repository a link is made for, as owner/name; null when no person has set one. */
 export async function readShareRepository(store: Store): Promise<string | null> {
   const row = await store.get<{ repository: string | null }>('select repository from share_config where id = 1');
   return row?.repository ?? null;

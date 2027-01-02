@@ -1,9 +1,9 @@
--- Local capture (PANT-2762, D97): the operator hears a meeting from their own machine, with no bot in the
+-- Local capture: the operator hears a meeting from their own machine, with no bot in the
 -- room. `meeting_captures` holds one row per start: the notice the operator gave before any audio was
 -- opened, and how and why it stopped. An objection or a removal on a meeting is kept here, and stops
 -- every later start of room audio on it. `meeting_capture_segments` holds what was transcribed: `speaker`
 -- is `operator` for the microphone and `unknown` for a remote speaker nobody is sure of; `name` and
--- `text` are outside text (D42), stored as text, never logged. Deleting the meeting deletes both.
+-- `text` are outside text, stored as text, never logged. Deleting the meeting deletes both.
 create table meeting_captures (
   id text primary key,
   meeting_id text not null references meetings (id) on delete cascade,

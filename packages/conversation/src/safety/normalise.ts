@@ -1,5 +1,5 @@
-// Text normalisation for the output guard and the deterministic monitor
-// (s1-safety-minimum). Matching is on normalised text so that case, spacing
+// Text normalisation for the output guard and the deterministic monitor.
+// Matching is on normalised text so that case, spacing
 // and punctuation do not hide a leak or a repeat:
 // - words: Unicode compatibility form (NFKC), lower case, split on anything
 //   that is not a letter or a digit;

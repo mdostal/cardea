@@ -1,4 +1,4 @@
-// Wizard step for `channel.telegram` (c4-telegram-adapter, D45, C4.85): how to create the bot, the
+// Wizard step for `channel.telegram`: how to create the bot, the
 // token with masked input, and where notices go. Both are checked offline before anything is stored.
 import type { WizardStep } from '@cardea/conversation';
 import { isValidTelegramChatId, isValidTelegramToken, TELEGRAM_SECRETS } from './settings.js';

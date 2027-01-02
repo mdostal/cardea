@@ -1,4 +1,4 @@
-// The functions behind `meetings.fallback.report`, `.dismiss` and `.status` (PANT-2763, D97): when the
+// The functions behind `meetings.fallback.report`, `.dismiss` and `.status`: when the
 // notetaker is out of a meeting, the operator is offered local capture of it, once.
 //
 // - A signal comes from Cardea's own joiner as its run ends (`observe`), from the notetaker adapter

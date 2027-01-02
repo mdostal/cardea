@@ -36,7 +36,7 @@ const liveOutput = z.strictObject({
       controls: z.array(z.string()),
       /** Where `calls.live.forward` puts this call when it names no target: an id and its label, never a number. */
       forward_target: z.strictObject({ id: z.string(), label: z.string() }).nullable(),
-      /** Every phone it may name, in the order they are tried (PANT-3738). */
+      /** Every phone it may name, in the order they are tried. */
       forward_targets: z.array(z.strictObject({ id: z.string(), label: z.string() })),
       last_seq: z.number().int().nonnegative(),
       /** True when the caller's scopes do not include `read_sensitive`; the caller label is then null. */
@@ -84,7 +84,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
 };
 
 /**
- * The live calls of the running service, for a process that holds none (the CLI, stdio MCP; PANT-2787),
+ * The live calls of the running service, for a process that holds none (the CLI, stdio MCP),
  * so it can name the session a control acts on. The caller label is withheld: the service sends it
  * apart as marked data, and this list has no place for it. With no service running there are none.
  */

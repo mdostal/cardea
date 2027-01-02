@@ -1,6 +1,6 @@
 // The `GraphStorage` port and its in-memory implementation for tests and the
 // engine's own suite. Keeping storage behind this port keeps `@cardea/conversation`
-// free of SQLite (D22, M5.8).
+// free of SQLite.
 import type {
   ConversationRecordInput,
   ConversationTurnInput,
@@ -13,7 +13,7 @@ import type {
 } from './contract.js';
 import type { PublicKnowledgeReader } from './public-entry.js';
 
-/** Normalises a lookup key value by kind so different spellings match identically (M5.6). */
+/** Normalises a lookup key value by kind so different spellings match identically. */
 export function normaliseKey(kind: KnowledgeKeyKind, value: string): string {
   switch (kind) {
     case 'email':

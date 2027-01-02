@@ -9,7 +9,7 @@ type Gallery = OperationOutput<'character.gallery'>;
 type FaceChoice = 'picture' | '2d' | '3d';
 
 /**
- * How the assistant's face is drawn (PANT-3429): its own choice, or, from a listener that predates the choice,
+ * How the assistant's face is drawn: its own choice, or, from a listener that predates the choice,
  * the old rule: a 3D model when there is one, else the layered art, else the picture.
  */
 function chosenFace(gallery: Gallery): FaceChoice {
@@ -18,8 +18,8 @@ function chosenFace(gallery: Gallery): FaceChoice {
 }
 
 /**
- * The words for each state, as the meeting camera draws them (`apps/receptionist/src/character/cues.ts`,
- * PANT-2801). A character with one picture shows the same frame in every state, so the state is also
+ * The words for each state, as the meeting camera draws them (`apps/receptionist/src/character/cues.ts`).
+ * A character with one picture shows the same frame in every state, so the state is also
  * said in words: the operator sees what the people in the meeting see.
  */
 const STATE_LABELS: Readonly<Record<string, string>> = {
@@ -50,7 +50,7 @@ function SourceLabel({ live }: { live: boolean }) {
 }
 
 /**
- * The latest copy of the meeting camera while `camera` says there is one (s20-camera-mirror); undefined
+ * The latest copy of the meeting camera while `camera` says there is one; undefined
  * otherwise. Held in state only: it is replaced by the next copy and never stored.
  */
 function useLiveCamera(sessionId: string | undefined, camera: boolean, every: number): string | undefined {
@@ -114,7 +114,7 @@ export function CharacterPanel({
   // A 3D face is drawn moving; the still stands in until it is drawn, or when it cannot be (WebGL lost, or
   // below the frame limit), and the call never waits for it.
   const [face, setFace] = useState<'opening' | 'drawn' | 'failed'>('opening');
-  // A conversation is with whoever answers for the receptionist; the character page previews its own (PANT-3708).
+  // A conversation is with whoever answers for the receptionist; the character page previews its own.
   const answering = only === undefined;
   const live = useLiveCamera(sessionId, camera === true, pollMs);
   const [calm, setCalm] = useState(false);
@@ -215,7 +215,7 @@ export function CharacterPanel({
 }
 
 /**
- * The character's own pictures for `state`: its 2D face moving from the layers when given (PANT-3430), or the
+ * The character's own pictures for `state`: its 2D face moving from the layers when given, or the
  * one picture.
  */
 function Still({

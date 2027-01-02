@@ -1,4 +1,4 @@
-// Booking coordinator for one conversation session (d4-booking-contract, D4.14–D4.17).
+// Booking coordinator for one conversation session.
 //
 // - Holds the offered slots in code (`optionId -> BookingSlot`). The model only sees option IDs
 //   and formatted free times; it never sees calendar events, busy times, or other callers' bookings.
@@ -7,7 +7,7 @@
 // - Handles `{ type: 'select', optionId }`: books (in `book` mode) or holds (in `hold` mode),
 //   and on `slot_taken` refreshes free slots and offers two other times.
 // - Reads an email address back, and uses it only after the caller's own yes (`heard`).
-// - Handles `{ type: 'send_link' }` (PANT-2727): in `book` mode with a `LinkSender`, mints one one-use
+// - Handles `{ type: 'send_link' }`: in `book` mode with a `LinkSender`, mints one one-use
 //   link and sends it to the confirmed address, at most once per call, and records it on a booking row.
 import {
   type ContactRef,
@@ -67,7 +67,7 @@ export interface BookingSessionSettings {
 }
 
 /**
- * Where the lookup of free times stands (PANT-3418): `idle` before it starts, `pending` while the calendar is
+ * Where the lookup of free times stands: `idle` before it starts, `pending` while the calendar is
  * asked, `ready` once it answered and `failed` when it could not be read.
  */
 export type TimesLookup = 'idle' | 'pending' | 'ready' | 'failed';
@@ -82,7 +82,7 @@ export interface BookingSessionOptions {
   /**
    * In a meeting nothing is moved, and a held or booked time does not end the conversation. A time is
    * booked straight away only in `book` mode, and only for a person who confirmed their own address in
-   * this conversation or is a verified inside person; everything else is held (D113, PANT-3416).
+   * this conversation or is a verified inside person; everything else is held.
    */
   inMeeting?: boolean;
   onSignal?(signal: 'booked' | 'ask_again'): void;
@@ -103,12 +103,12 @@ export interface BookingSessionOptions {
   /** Delivers a one-use booking link. Without it, and outside `book` mode, no link is offered. */
   linkSender?: LinkSender;
   /**
-   * The calendar policy's leak guard for a link about to be sent (S13.5): returns the link, or the recipient's
+   * The calendar policy's leak guard for a link about to be sent: returns the link, or the recipient's
    * own tier page in place of a higher tier's. Absent: no policy applies.
    */
   guardLink?(url: string): string;
   /**
-   * The calendar policy's say over the provider's free times (S13.6): hard blocks, approval-only windows,
+   * The calendar policy's say over the provider's free times: hard blocks, approval-only windows,
    * working hours and busy times across the listed calendars. Absent: every free time the provider lists may be
    * offered, inside ordinary working hours when the provider knows none (`everyHour`).
    */
@@ -148,7 +148,7 @@ type Pending = { kind: 'select'; optionId: string } | { kind: 'link' };
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
-/** When the caller names a day or part of a day, at most this many exact times that fit are said (PANT-3423). */
+/** When the caller names a day or part of a day, at most this many exact times that fit are said. */
 const MAX_ASKED_OFFERS = 2;
 /** The most times held or booked in one meeting: enough for a few people, no way to fill a calendar. */
 const MAX_BOOKINGS = 3;
@@ -213,12 +213,12 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   /** What the caller said while the times were still being looked up: a day or part of a day they want. */
   const wishes: string[] = [];
   /**
-   * The offered times (by start) the caller has heard said, and those the reply now going out says (PANT-3423).
+   * The offered times (by start) the caller has heard said, and those the reply now going out says.
    * A reply is heard once the caller speaks again: `heard` moves `saying` into `said`.
    */
   const said = new Set<string>();
   let saying = new Set<string>();
-  /** The times the caller heard last, in order, so "the first one" has one meaning (PANT-3880). */
+  /** The times the caller heard last, in order, so "the first one" has one meaning. */
   let lastHeard: readonly string[] = [];
   /** The offered times the caller named exactly in what they just said. */
   let named = new Set<string>();
@@ -291,7 +291,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   }
 
   /**
-   * Leaves out every time another request already holds while it waits for the operator's yes (PANT-3423). It
+   * Leaves out every time another request already holds while it waits for the operator's yes. It
    * comes back once that request is refused or expires, or its time has passed.
    */
   async function notHeld(slots: readonly BookingSlot[]): Promise<BookingSlot[]> {
@@ -310,7 +310,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
   /**
    * The chosen time is dealt with: nothing is offered or open any more. A call gets one time; the people in a
-   * meeting may ask for a further one, for themselves or for somebody else (PANT-3305).
+   * meeting may ask for a further one, for themselves or for somebody else.
    */
   function settled(slot: BookingSlot): void {
     taken.add(Date.parse(slot.start));
@@ -513,10 +513,10 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
         if (reply.type !== 'reply') return baseResult;
         const written = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
-        // An option id is for the action, never for the caller's ears (PANT-3880).
+        // An option id is for the action, never for the caller's ears.
         const text = written.replace(SAID_ID, '');
         if (currentOffers.length === 0) {
-          // The lookup has not answered yet: the calendar is not out of reach, only slow (PANT-3418).
+          // The lookup has not answered yet: the calendar is not out of reach, only slow.
           if (!SAYS_NO_CALENDAR.test(text)) return baseResult;
           return {
             type: 'reply',
@@ -640,7 +640,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         };
       }
 
-      // A time is taken only once the caller has heard it, or named it themselves (PANT-3423). When several
+      // A time is taken only once the caller has heard it, or named it themselves. When several
       // times fit what they asked, they hear two and choose; a single one is said with the next question.
       let sayFirst = '';
       if (listening && !said.has(chosen.slot.start) && !named.has(chosen.slot.start)) {
@@ -684,7 +684,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
       // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
       // In a meeting several people may speak: only someone who confirmed their own address here, or a
-      // verified inside person, gets a booking straight away (D113); anyone else's time is held.
+      // verified inside person, gets a booking straight away; anyone else's time is held.
       const today = new Date(opts.now()).toISOString().slice(0, 10);
       const effectiveDailyLimit =
         adapter.dailyLimit !== undefined ? Math.min(settings.daily_limit, adapter.dailyLimit) : settings.daily_limit;
@@ -722,7 +722,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           { contactIds: [contact.contactId], emails: [email.address] },
           (permit) => adapter.book(request, AbortSignal.timeout(10_000), permit),
         );
-        // The video link is kept with the booking so the app shows it (PANT-3416).
+        // The video link is kept with the booking so the app shows it.
         await store.finishBooking(id, booked.bookingId, undefined, booked.meetingUrl);
         opts.onSignal?.('booked');
         settled(chosen.slot);
@@ -782,7 +782,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         );
         // The provider's answer is data: only a well-formed one-use link goes out.
         link = BookingLinkSchema.parse(minted);
-        // A provider that hands back a static page of a higher tier gets it replaced (S13.5).
+        // A provider that hands back a static page of a higher tier gets it replaced.
         const guarded = opts.guardLink?.(link.url) ?? link.url;
         if (guarded !== link.url) link = { ...link, url: BookingLinkSchema.shape.url.parse(guarded) };
       } catch {

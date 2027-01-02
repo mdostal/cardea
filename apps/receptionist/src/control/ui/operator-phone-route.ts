@@ -1,4 +1,4 @@
-// The operator's own phone, set by a person in the signed-in browser (PANT-3665, D141). Trust rules:
+// The operator's own phone, set by a person in the signed-in browser. Trust rules:
 // - only a browser session that may write, from a page of this listener, and that reaches the whole install. It is
 //   not an operation: an API token, the operator token, MCP and the setup chat have no form of it;
 // - typing a number rings nobody but that number, once. It counts as the operator's when they answer and speak;

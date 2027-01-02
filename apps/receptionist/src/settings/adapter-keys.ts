@@ -1,4 +1,4 @@
-// Stores the keys a signed-in person typed in the browser for one adapter of one receptionist (PANT-3412, D110):
+// Stores the keys a signed-in person typed in the browser for one adapter of one receptionist:
 // the phone carrier, the calendar, a meeting joiner or a channel. They go where the setup wizard puts them, under
 // the receptionist's own scope, so the service and `cardea doctor` read them as if typed at the terminal.
 // A settings write, so it lives here; the browser route gets it handed in by `core/main.ts`.

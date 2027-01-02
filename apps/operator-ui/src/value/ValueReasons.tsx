@@ -1,9 +1,9 @@
-// The value rating of a booking or a mail thread, with every reason and its source (s21-value-rating,
-// PANT-3402). Operator only: it reads `value.ratings.list`, a read_sensitive operation. Fact notes, bands
+// The value rating of a booking or a mail thread, with every reason and its source.
+// Operator only: it reads `value.ratings.list`, a read_sensitive operation. Fact notes, bands
 // and red flags are fixed words from code; where a fact was found, a guest's claims and a thread's id came
 // from outside and are shown only through `UntrustedText`, never as HTML.
 //
-// "Worth it?" (s21-value-feedback, PANT-3407): after the call the operator marks the item yes or no with
+// "Worth it?": after the call the operator marks the item yes or no with
 // `value.feedback.mark`. When three marks of one kind point the same way, the operation proposes a value
 // policy change as a pending approval with its replay count; the card says so, and nothing changes until a
 // person approves it on the Approvals screen or at the terminal.

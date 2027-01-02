@@ -1,4 +1,4 @@
--- Setup interviews (PANT-3289, D105): what somebody said they want from their receptionists, kept as a
+-- Setup interviews: what somebody said they want from their receptionists, kept as a
 -- checklist so that a dropped call goes on where it stopped. Nothing here is a setting: it is a draft a
 -- person reads. `checklist` holds the interviewee's own words with passwords and codes taken out;
 -- `contact_ids` names who was interviewed, so that erasing a person erases their interviews.

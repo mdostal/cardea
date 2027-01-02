@@ -1,4 +1,4 @@
-// The wizard's own steps (R0.16): identity, type, review, apply and verify, and the receptionist
+// The wizard's own steps: identity, type, review, apply and verify, and the receptionist
 // types as setup sees them. Identity and type ask; review, apply and verify have nothing to answer and are
 // carried out by the runner in that order once every other step is answered.
 import type { Answers } from '@cardea/conversation';
@@ -36,7 +36,7 @@ export const VERIFY_STEP_ID = 'verify';
 export const SLUG_KEY = 'slug';
 
 /**
- * What an answers document holds for a carrier key the person chose to give after setup (PANT-2743).
+ * What an answers document holds for a carrier key the person chose to give after setup.
  * It is not a value: nothing is stored for the key, and the receptionist answers no phone calls until
  * the key is typed with `cardea settings wizard <slug> <capability>`. Only a field with `later` takes it.
  */
@@ -49,14 +49,14 @@ export const SECRET_LATER = '[later]';
 export const SECRET_PROVIDED = '[provided]';
 
 /**
- * What the review of a Settings change shows for a key the person approving it types in the page (PANT-3412).
+ * What the review of a Settings change shows for a key the person approving it types in the page.
  * Only `wizard.next` puts it in the answers it reviews; no run ever stores or applies it.
  */
 export const SECRET_AT_APPROVAL = '[at-approval]';
 
 /**
  * True when the answers leave a carrier key for later: the phone path then waits for it. Another key
- * left for later (PANT-3163) does not hold up the phone.
+ * left for later does not hold up the phone.
  */
 export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
   return Object.entries(answers).some(
@@ -88,13 +88,13 @@ export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
  */
 export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CAPABILITY]);
 
-/** D75. One boolean per section also works as a dotted answers-file key. */
+/** One boolean per section also works as a dotted answers-file key. */
 export const SETUP_CHOICES = [
   {
     id: 'model',
     title: 'The AI model',
     capability: LLM_CAPABILITY,
-    // What a model is and what skipping costs (PANT-2746, f25, f32).
+    // What a model is and what skipping costs.
     help: [
       'The model is the AI your assistants think and talk with. Without one they cannot talk.',
       'Cardea itself runs on this computer either way; this is only about which AI it uses to think.',
@@ -126,7 +126,7 @@ export const SETUP_CHOICES = [
     id: CHARACTER_CAPABILITY,
     title: 'Face',
     capability: CHARACTER_CAPABILITY,
-    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
+    // What a character is and that it is optional (thirteen of thirty simulated personas
     // did not know why a phone receptionist would have one).
     help: 'A face gives it a picture for video meetings and a voice of its own. You make one in another tool and bring it in here. Most people skip this.',
   },
@@ -134,16 +134,16 @@ export const SETUP_CHOICES = [
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
 
 /**
- * The sections a person skips by pressing Enter (PANT-3162, walkthrough #3). Setting one up preselects what it
+ * The sections a person skips by pressing Enter (walkthrough #3). Setting one up preselects what it
  * recommends: a phone number, a model that needs a key. Suggested skipped, Enter through setup still gives a
- * receptionist reached at the terminal that needs no key (B6.6). A script that leaves the header out still
+ * receptionist reached at the terminal that needs no key. A script that leaves the header out still
  * takes the default, "set up now", so the answers it gives for the section stand.
  */
 export const SKIPPED_BY_DEFAULT: readonly SetupChoice[] = ['phone', 'where'];
 
 /**
  * The header of a section. `phoneSetUp`: the answers set up a phone number, so "Where it runs" is suggested
- * set up, not skipped: a phone line needs Cardea to start by itself (PANT-3162).
+ * set up, not skipped: a phone line needs Cardea to start by itself.
  */
 export function choiceHeader(
   choice: (typeof SETUP_CHOICES)[number],
@@ -151,7 +151,7 @@ export function choiceHeader(
 ): CoreWizardStep {
   const skipSuggested =
     SKIPPED_BY_DEFAULT.includes(choice.id) && !(choice.id === 'where' && context.phoneSetUp === true);
-  // Until PANT-3395 the model was part of "Where it runs": an answers file that skips that one skips both.
+  // In older versions the model was part of "Where it runs": an answers file that skips that one skips both.
   const skipDefault = choice.id === 'model' && context.answers?.['where.skip'] === true;
   return {
     id: `choice.${choice.id}`,
@@ -191,13 +191,13 @@ export function setupGroup(capability: string): SetupChoice {
 }
 
 /**
- * The integrations the checklist lists first (PANT-3161): a calendar, booking and email. Every other one
+ * The integrations the checklist lists first: a calendar, booking and email. Every other one
  * (translation, meeting notes, sales outreach, contact book) is under "More tools", closed by default.
  */
 export const MAIN_INTEGRATIONS: readonly string[] = Object.freeze([CALENDAR_CAPABILITY, 'booking', 'email']);
 
 /**
- * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
+ * The stack pieces a main choice asks while it is set up: the voice runtime with the phone, the
  * model in its own section and memory with where it runs. Every other piece is asked by "How it is built".
  */
 export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
@@ -208,7 +208,7 @@ export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.free
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
-  // `meeting_transcript` is a way into meetings, added with `meetings.joiners.add` (PANT-4312).
+  // `meeting_transcript` is a way into meetings, added with `meetings.joiners.add`.
   return !['secrets', 'host', 'storage', 'room_sound', 'meeting_transcript'].includes(capability);
 }
 
@@ -229,9 +229,9 @@ function asks(memoryDefault: string | null): readonly CapabilityAsk[] {
 }
 
 /**
- * The receptionist types (D17), read from the settings model's presets: the id, the title, the
+ * The receptionist types, read from the settings model's presets: the id, the title, the
  * level and the memory adapter a new receptionist of the type starts on. A preset with no memory
- * adapter (B6.7) asks for one and has no default. Every type takes calls, so every type is asked
+ * adapter asks for one and has no default. Every type takes calls, so every type is asked
  * the recording question.
  */
 export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze(
@@ -243,7 +243,7 @@ export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze(
 
 /**
  * The type Enter gives, and what setup makes when nobody is asked: one that can answer questions once that is switched
- * on (PANT-3520). An `incoming-calls` one never can. It still answers nobody until a person says so.
+ * on. An `incoming-calls` one never can. It still answers nobody until a person says so.
  */
 export const DEFAULT_TYPE: string = 'full' satisfies (typeof TYPE_IDS)[number];
 
@@ -261,7 +261,7 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
 }
 
 /**
- * Where the short name is used, said beside it in plain words (PANT-2741). A first wording that quoted
+ * Where the short name is used, said beside it in plain words. A first wording that quoted
  * a terminal command slowed 13 of 19 simulated personas, most of them in the browser.
  */
 export const SHORT_NAME_HELP =
@@ -271,8 +271,8 @@ export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Who do they answer for?',
   // The name callers hear comes first; the short name for commands (the slug) follows it, filled in
-  // from that name (persona simulation, PANT-2702 f03: "slug" stopped two personas in three, then
-  // turning the name into lowercase with dashes did; PANT-2741).
+  // from that name (in our persona simulation "slug" stopped two personas in three, then
+  // turning the name into lowercase with dashes did).
   help: 'Your business name. For yourself and not a company, type Personal, or "Personal: " and your name. People hear the name when they get in touch, never the word Personal.',
   fields: [
     { name: BRAND_KEY, label: 'Business or personal name', kind: 'text', required: true },
@@ -284,7 +284,7 @@ export const IDENTITY_STEP: CoreWizardStep = {
       help: SHORT_NAME_HELP,
       suggestedFrom: BRAND_KEY,
     },
-    // A note to tell receptionists apart. The roles say that now (PANT-3395), so only a script gives it.
+    // A note to tell receptionists apart. The roles say that now, so only a script gives it.
     { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false, silent: true, default: '' },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
@@ -317,7 +317,7 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
 }
 
 // Each type reads by its label and what it does, from adapters/labels.ts. Nineteen of thirty simulated
-// personas hesitated between the types when they were listed by level (PANT-2702, f02).
+// personas hesitated between the types when they were listed by level.
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'How much may it do on calls?',
@@ -372,7 +372,7 @@ export function stackRowLine(row: StackRow): string {
 
 /**
  * What a key the review lists as not set is for, and what the receptionist does without it, by the
- * capability of the adapter that asks for it (PANT-2742, f29: seven of thirty simulated personas would not
+ * capability of the adapter that asks for it (seven of thirty simulated personas would not
  * create a receptionist that listed keys as "not set" with nothing on what to do).
  */
 const KEY_PURPOSE: Readonly<Record<string, { for: string; without: string }>> = Object.freeze({
@@ -419,7 +419,7 @@ function stackReview(steps: readonly PlanStep[], answers: Answers, surface: Revi
   const rows = steps.find((step) => step.stack !== undefined)?.stack;
   if (rows === undefined) return [];
   const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
-  // Making it now and talking first asked nothing about the parts, so the review does not list them (PANT-3395).
+  // Making it now and talking first asked nothing about the parts, so the review does not list them.
   if (answers['talk.first'] === true && answers['stack.recommended'] !== false) return [`How it is built: ${how}`];
   if (surface === 'browser')
     return [
@@ -435,12 +435,12 @@ function stackReview(steps: readonly PlanStep[], answers: Answers, surface: Revi
   ];
 }
 
-/** A model's key that may stay empty: a model on your own computer usually has none (PANT-3395). */
+/** A model's key that may stay empty: a model on your own computer usually has none. */
 export const isOptionalKey = (field: Pick<PlanField, 'name' | 'kind' | 'required'>): boolean =>
   field.kind === 'secret' && !field.required && capabilityOf(field.name) === LLM_CAPABILITY;
 
 /**
- * The browser's "Connect these next" card (PANT-3458, f58): one line per part left for later, what it gives and
+ * The browser's "Connect these next" card: one line per part left for later, what it gives and
  * where its button is in Settings → Connections (the rows of `CONNECTION_LABELS`).
  */
 const browserConnect: Record<SetupChoice, string> = {
@@ -455,16 +455,16 @@ const browserConnect: Record<SetupChoice, string> = {
 export type ReviewSurface = 'terminal' | 'browser';
 
 /**
- * What the browser's review says about the keys still needed, once (PANT-3458, f114): the finished page has a box for
+ * What the browser's review says about the keys still needed, once (f114): the finished page has a box for
  * each one, and by then the assistant is made.
  */
 export const BROWSER_MODEL_KEY_LINE =
   'The next page has a box for each key and a link to where to get it. The assistant already exists by then.';
 
-/** The browser review's card of the parts left for later (PANT-3458, f58). */
+/** The browser review's card of the parts left for later. */
 export const CONNECT_SECTION_TITLE = 'Connect these next';
 
-/** The browser review's first card for a new receptionist: what pressing Create does (PANT-3458, f77). */
+/** The browser review's first card for a new receptionist: what pressing Create does. */
 export const CREATE_SECTION_TITLE = 'When you press Create';
 const CREATE_LINE = 'Cardea makes the assistant. Then you can talk to it here in the browser, by voice or by typing.';
 
@@ -475,7 +475,7 @@ export function createSectionLines(answers: Answers): string[] {
   return buys || wantsRental(answers) ? [CREATE_LINE] : [CREATE_LINE, 'Creating it charges nothing.'];
 }
 
-/** Where a model runs, by its adapter: on your own computer, or online at the company that makes it (PANT-3458, f14). */
+/** Where a model runs, by its adapter: on your own computer, or online at the company that makes it. */
 const MODEL_COMPANY: Readonly<Record<string, string>> = Object.freeze({
   'llm.google': 'Google',
   'llm.openai': 'OpenAI',
@@ -484,7 +484,7 @@ const MODEL_COMPANY: Readonly<Record<string, string>> = Object.freeze({
 
 /**
  * The provider whose account a key belongs to, by the adapter id's second part, so the browser names the account in
- * plain words before the provider's own term (PANT-3458, f116).
+ * plain words before the provider's own term (f116).
  */
 const KEY_PROVIDER: Readonly<Record<string, string>> = Object.freeze({
   twilio: 'Twilio',
@@ -518,7 +518,7 @@ export function plainKeyName(fieldName: string): string | undefined {
 }
 
 /**
- * Keys of one account that two adapters each ask for (PANT-3458, f117): Calendly as calendar and as booking takes one
+ * Keys of one account that two adapters each ask for (f117): Calendly as calendar and as booking takes one
  * personal access token with both sets of scopes. They stay two stored secrets; the browser's review lists them once.
  */
 const SHARED_KEYS: readonly { fields: readonly [string, string]; line: string }[] = Object.freeze([
@@ -598,7 +598,7 @@ function keyLines(
 }
 
 /**
- * The review's lines for where the model runs (PANT-3458, f14): read from the model chosen, not the earlier answer,
+ * The review's lines for where the model runs: read from the model chosen, not the earlier answer,
  * and when a model online follows "on your own computer", that each conversation is sent to its company.
  * `undefined` while no model is chosen: the answer reads as it is.
  */
@@ -615,7 +615,7 @@ function modelPlaceLines(answers: Answers, named: (value: string) => string): st
   ];
 }
 
-/** One card of the review: a section's title and its decisions, one line each (PANT-3165). */
+/** One card of the review: a section's title and its decisions, one line each. */
 export interface ReviewSection {
   title: string;
   lines: string[];
@@ -625,9 +625,9 @@ export interface ReviewSection {
 export const KEYS_SECTION_TITLE = 'Keys still needed';
 /** The review card of the stack; its first line names it ("How it is built: the recommended set"). */
 export const STACK_SECTION_TITLE = 'How it is built';
-/** The review's last card, in a full setup: what it costs a month (PANT-3164). Its line says what it is. */
+/** The review's last card, in a full setup: what it costs a month. Its line says what it is. */
 export const COST_SECTION_TITLE = 'What it costs';
-/** The browser review's last card: what the terminal prints under its review (PANT-3395). */
+/** The browser review's last card: what the terminal prints under its review. */
 export const NOTES_SECTION_TITLE = 'Good to know';
 /** Cards whose first line already names them: the terminal does not print their titles as well. */
 const SELF_NAMED: ReadonlySet<string> = new Set([KEYS_SECTION_TITLE, STACK_SECTION_TITLE, COST_SECTION_TITLE]);
@@ -637,7 +637,7 @@ const CHARACTER_CHOICE_KEY = `adapters.${CHARACTER_CAPABILITY}`;
 const CHARACTER_MODE_KEY = `${CHARACTER_CAPABILITY}.mode`;
 
 /**
- * Whether an answer is a decision the review shows (PANT-3165, walkthrough #7): an answer left empty is
+ * Whether an answer is a decision the review shows (walkthrough #7): an answer left empty is
  * not, nor is an adapter left at none, nor a field the plan fills in without asking while it holds its default.
  */
 function decided(field: PlanField, value: AnswerValue | undefined): boolean {
@@ -652,7 +652,7 @@ function decided(field: PlanField, value: AnswerValue | undefined): boolean {
 }
 
 /**
- * The review page, in plain words (PANT-2742), one card per section with only its decisions (PANT-3165):
+ * The review page, in plain words, one card per section with only its decisions:
  * the keys still to be typed first, then every answered field of the plan under the choice that asked it,
  * by its label, with an adapter or type shown by its name. A protected value is shown as set or listed
  * with the keys; its value is not in the answers and cannot be printed from here. One that is never asked
@@ -688,7 +688,7 @@ export function reviewSections(
   const keys = keyLines(steps, answers, named, surface);
   const sections: ReviewSection[] = keys.length === 0 ? [] : [{ title: KEYS_SECTION_TITLE, lines: keys }];
   const browser = surface === 'browser';
-  // The browser lists every part left for later on one card (f58); talking first left them, the person did not.
+  // The browser lists every part left for later on one card; talking first left them, the person did not.
   let connect: string[] | undefined;
   const toConnect = (): string[] => {
     if (connect !== undefined) return connect;
@@ -737,7 +737,7 @@ export function reviewSections(
       return value !== undefined && value !== '' && value !== SECRET_LATER;
     });
     if (fields.length === 0) continue;
-    // The assistants and roles steps share one card, under their section's title (PANT-3336).
+    // The assistants and roles steps share one card, under their section's title.
     const lines = under(
       step.choiceIndex === stackIndex ? STACK_SECTION_TITLE : (choice?.title ?? step.section?.title ?? step.title),
     );
@@ -750,14 +750,14 @@ export function reviewSections(
       }
       const secret = value === SECRET_AT_APPROVAL ? 'you type it in the page when you approve this change' : 'set';
       lines.push(`${plainLabel(field.label)}: ${field.kind === 'secret' ? secret : shown(field, value)}`);
-      // Without the old question (PANT-3459), where the model runs follows the model chosen.
+      // Without the old question, where the model runs follows the model chosen.
       if (field.name === 'adapters.llm' && answers[WHERE_MODELS_KEY] === undefined)
         lines.push(...(modelPlaceLines(answers, named) ?? []));
     }
   }
   const audio = audioLines(answers);
   if (audio.length > 0) sections.push({ title: AUDIO_SECTION_TITLE, lines: audio });
-  // What it costs a month, after what it is (PANT-3164).
+  // What it costs a month, after what it is.
   const cost = monthlyCostLine(steps, answers);
   if (cost !== undefined) sections.push({ title: COST_SECTION_TITLE, lines: [cost] });
   return sections.filter((section) => section.lines.length > 0);
@@ -768,7 +768,7 @@ export const NOTHING_LEAVES = 'Neither the audio nor the text leaves your own ma
 const SPEECH_PROVIDER_KEY = 'voice_runtime.livekit.stt_provider';
 
 /**
- * Parts that keep everything on the operator's own computer or server (PANT-3460). Any other chosen adapter
+ * Parts that keep everything on the operator's own computer or server. Any other chosen adapter
  * (a phone company, an online calendar, a hosted model or memory) sends something to someone else.
  */
 const STAYS_HOME: ReadonlySet<string> = new Set([
@@ -789,7 +789,7 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * What receives the audio, for the review (PANT-3460): OpenAI or the operator's own speech server. With a
+ * What receives the audio, for the review: OpenAI or the operator's own speech server. With a
  * local model and local speech it also says that nothing leaves the operator's machines, but only when every
  * chosen part keeps it there: a phone company, an online calendar or any other online part does not, and nor
  * does a server at a public address, which may be a company's; the line then names the address instead.
@@ -806,7 +806,7 @@ export function audioLines(answers: Answers): string[] {
   return everyPartStaysHome(answers) ? [AUDIO_STAYS, NOTHING_LEAVES] : [AUDIO_STAYS];
 }
 
-/** The company each speech adapter sends the receptionist's words to (PANT-3533). */
+/** The company each speech adapter sends the receptionist's words to. */
 const VOICE_RECEIVERS: Readonly<Record<string, string>> = Object.freeze({
   'tts.openai': 'OpenAI',
   'tts.google': 'Google',
@@ -822,7 +822,7 @@ function voiceServerAtHome(answers: Answers): boolean {
 }
 
 /**
- * Who receives what the receptionist says, by the chosen speech adapter (PANT-3533). Nothing when no voice is
+ * Who receives what the receptionist says, by the chosen speech adapter. Nothing when no voice is
  * chosen, or when the speech server of the operator's own is on their own computer or network.
  */
 function voiceLine(answers: Answers): string | undefined {

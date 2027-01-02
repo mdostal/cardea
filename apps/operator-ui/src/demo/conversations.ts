@@ -1,4 +1,4 @@
-// The demo's answers for Conversations (s34, PANT-3817): the example calls, filtered and counted as the service does,
+// The demo's answers for Conversations: the example calls, filtered and counted as the service does,
 // for whichever receptionists the visitor has made. The example business is the one that has calls.
 import {
   type CallerSummary,

@@ -1,4 +1,4 @@
-// `booking.calcom`: Cal.com API v2 booking adapter (d4-booking-contract, D49).
+// `booking.calcom`: Cal.com API v2 booking adapter.
 //
 // Endpoints:
 // - GET /v2/me and GET /v2/schedules/default (the account's time zone and hours, shown in setup)
@@ -339,7 +339,7 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
       const { status, json } = await requestJson('POST', url, CALCOM_BOOKINGS_CREATE_VERSION, signal, body);
       if (status >= 400 && status < 500) {
         if (status === 401 || status === 403) throw new BookingError('unauthorised');
-        // The provider's own reason goes to the operator only, marked untrusted (S21-03).
+        // The provider's own reason goes to the operator only, marked untrusted.
         const providerReason = providerReasonOf(json);
         const refused = new BookingBusyError({ blockers: [], ...(providerReason ? { providerReason } : {}) });
         if (status === 409) throw refused;

@@ -1,6 +1,6 @@
-// Whether the sound of meetings is kept (PANT-4250): asked on the Meetings page until somebody answers, and one line
-// with a way to change it afterwards. `meetings.record_audio` is protected (D41): from the browser it answers with a
-// pending approval that a signed-in person decides right here (D110). Until then nothing but words is kept.
+// Whether the sound of meetings is kept: asked on the Meetings page until somebody answers, and one line
+// with a way to change it afterwards. `meetings.record_audio` is protected: from the browser it answers with a
+// pending approval that a signed-in person decides right here. Until then nothing but words is kept.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';

@@ -1,5 +1,4 @@
-// Who a session's replies go to, and how inbound triage routed the message that opened it (S13.5
-// PANT-2938, S13.7b PANT-2985). A channel hands these to `ConversationHost.begin`: the identity as the
+// Who a session's replies go to, and how inbound triage routed the message that opened it. A channel hands these to `ConversationHost.begin`: the identity as the
 // channel verified it (a mail From with the receiving server's DMARC result), the route as the code
 // router picked it. Neither carries anything the other party wrote beyond their address.
 import type { TriageRoute } from '../triage/types.js';
@@ -27,7 +26,7 @@ export type RecipientIdentity =
   | { kind: 'unknown' };
 
 /**
- * The route inbound triage picked for the message a session opened on (PANT-2985). Only
+ * The route inbound triage picked for the message a session opened on. Only
  * `escalate_or_book` may be offered a booking; `seller` is set under `rolodex_or_deflect` for a pitch.
  */
 export interface InboundRoute {

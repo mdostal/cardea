@@ -1,6 +1,6 @@
-// The meeting store port (j3-meeting-join-contract, plan section 4.2): what the runner writes at each
-// change of a meeting run. This story ships the in-memory implementation for tests;
-// `j3-meetings-store-policy-ops` ships the real one. A row holds ids, enums and a time only.
+// The meeting store port: what the runner writes at each
+// change of a meeting run. Here is the in-memory implementation for tests;
+// the real one is in the store. A row holds ids, enums and a time only.
 import type { JoinFailure, JoinRefusal, LeaveReason } from '../contracts/meeting.js';
 
 /** The stored states the runner writes. `waiting` and `operator_asked` are events only, never stored. */

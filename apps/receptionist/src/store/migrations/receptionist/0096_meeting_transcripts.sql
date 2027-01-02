@@ -1,4 +1,4 @@
--- PANT-4312 (s45-after): the meeting service's own transcript, looked for after the meeting. One row for each meeting
+-- The meeting service's own transcript, looked for after the meeting. One row for each meeting
 -- that has this way: `planned` before it is joined, with a copy of the link, for the meeting's own is deleted when it is
 -- over; `waiting` once it is over; then `found`, `not_there` with why, `own_words` when Cardea heard all of it itself, or
 -- `objected`. The link goes when it is found, objected to or too late, and is in no backup. `next_at`, `tries` and

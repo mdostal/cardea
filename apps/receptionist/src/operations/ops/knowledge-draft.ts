@@ -1,6 +1,6 @@
-// Public entries drafted from a company's own page or file (PANT-3284). `knowledge.draft` reads it and
+// Public entries drafted from a company's own page or file. `knowledge.draft` reads it and
 // keeps a private list; `knowledge.drafts` shows the list with the line each entry came from;
-// `knowledge.approve` makes the list public, after a person read it word for word at the terminal (D41).
+// `knowledge.approve` makes the list public, after a person read it word for word at the terminal.
 // The text comes from outside, so it is marked data (source `party`) until a person approved it.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';

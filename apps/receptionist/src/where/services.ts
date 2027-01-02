@@ -1,4 +1,4 @@
-// The `where` functions of `ctx.services` (s11-where-it-runs): the user service of this machine, the
+// The `where` functions of `ctx.services`: the user service of this machine, the
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
@@ -85,7 +85,7 @@ export interface ModelCheckResult {
 type WholeInstall = ReturnType<typeof createWholeInstall>;
 
 /**
- * A failed check's message names the model by its plain label (PANT-4166): the adapter's error starts with its id,
+ * A failed check's message names the model by its plain label: the adapter's error starts with its id,
  * such as `llm.openai-compatible: the provider could not be reached`, and the operator reads this line.
  */
 function plainCheck(check: ModelCheck, adapterId: string): ModelCheck {
@@ -111,7 +111,7 @@ export interface WhereServices {
   serviceState(home: HomePath): Promise<ServiceView | null>;
   /**
    * Writes and starts the user service that runs this home at boot. `fresh` leaves out this process's own listener
-   * settings, for a home that is not this one (s29-org-menu): it gets ports of its own and nothing of this one's.
+   * settings, for a home that is not this one: it gets ports of its own and nothing of this one's.
    */
   installService(
     home: HomePath,
@@ -279,7 +279,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
   const release = env.CARDEA_SERVER_RELEASE || undefined;
   const programRoot = deps.root ?? checkoutRoot();
-  /** The server installer: a release file of its own, used only when it is the one this release names (D263). */
+  /** The server installer: a release file of its own, used only when it is the one this release names. */
   const serverInstaller = async (home: HomePath): Promise<Uint8Array> => {
     if (deps.installer) return deps.installer();
     const feed = await deps.releaseFolder?.(home);

@@ -1,13 +1,13 @@
-// What the operator's call screen reads besides the meeting record (s24-screen-shell): the latest roster of each
+// What the operator's call screen reads besides the meeting record: the latest roster of each
 // meeting the assistant is in and the private notes of the inside step, kept in memory from the operator-only bus
 // channels (`meeting.people`, `companion.note`). Nothing here is written to disk: a restart forgets it, and the
-// next roster change brings it back. One receptionist never reads another's (D10): the bus scope is the slug.
+// next roster change brings it back. One receptionist never reads another's: the bus scope is the slug.
 //
-// The points step's output (s24-points) is kept the same way from the screen's own channel: the quick points with
+// The points step's output is kept the same way from the screen's own channel: the quick points with
 // whether the operator hid or pinned each, the agreed and open list, the candidates and the spend so far. The room
 // also holds each meeting's call wall and its one spend per call, which every screen step of the meeting shares.
 //
-// The operator's questions and Cardea's answers (s24-ask-cardea) are kept the same way, and the room holds each
+// The operator's questions and Cardea's answers are kept the same way, and the room holds each
 // meeting's ask step, so a `screen.ask` from the CLI or the API reaches the step of the call it names.
 
 import type { Lookup } from '../contracts/lookup.js';
@@ -111,7 +111,7 @@ export interface ScreenMeeting {
 
 /** What the operator changes on one of Cardea's points: hide or pin it, or undo either. Never its text. */
 export type ScreenPointChange = { hidden: boolean } | { pinned: boolean };
-/** One change to an operator's own note, as every open screen is told of it (s24-own-notes). */
+/** One change to an operator's own note, as every open screen is told of it. */
 export interface OwnNoteChange {
   noteId: string;
   change: ScreenNoteChange;
@@ -123,31 +123,31 @@ export interface OwnNoteChange {
 /** One receptionist's view: undefined for a meeting this process has seen nothing of. */
 export interface ScreenAccess {
   meeting(meetingId: string): ScreenMeeting | undefined;
-  /** Whether the screen's steps may run in the meeting, and why not (s24-listening-gate). */
+  /** Whether the screen's steps may run in the meeting, and why not. */
   listening(meetingId: string): ScreenListening;
   /**
-   * Hides or pins one of Cardea's points (s24-points): publishes the point again with the same id and no text.
+   * Hides or pins one of Cardea's points: publishes the point again with the same id and no text.
    * Undefined when the room holds no such point.
    */
   point(meetingId: string, pointId: string, change: ScreenPointChange): ScreenPoint | undefined;
   /**
    * Tells every open screen of `meetingId` about an own note. A meeting's outside step hears of it on the same
-   * channel and registers the text with the wall it checks against (`notes-wall.ts`, S24.21).
+   * channel and registers the text with the wall it checks against (`notes-wall.ts`).
    */
   ownNote(meetingId: string, change: OwnNoteChange): void;
   /**
-   * Looks up one host heard in the meeting, or the candidate `candidateId` names (s24-research), through `lookup`,
+   * Looks up one host heard in the meeting, or the candidate `candidateId` names, through `lookup`,
    * under the listening gate and the meeting's one spend. Resolves with the lookup's last state; `pending` is
    * published at once.
    */
   lookup(meetingId: string, request: ScreenLookupRequest, lookup: Lookup, limitCents: number): Promise<ScreenLookup>;
   /**
-   * Hands the operator's question to the meeting's ask step (s24-ask-cardea). `no_step` when no step of this process
+   * Hands the operator's question to the meeting's ask step. `no_step` when no step of this process
    * sits in the meeting (no model, no call screen, or Cardea is not there).
    */
   ask(meetingId: string, question: string): AskResult | { state: 'no_step' };
   /**
-   * The same for a page others may see, such as the panel in Google Meet (PANT-4315): the answer comes from what was
+   * The same for a page others may see, such as the panel in Google Meet: the answer comes from what was
    * said, the points and the agenda alone. This list is the whole of it; a source the ask step gets later is not in it.
    */
   askShared(meetingId: string, question: string): AskResult | { state: 'no_step' };
@@ -163,7 +163,7 @@ export interface ScreenRoom {
   /** Keeps `slug`'s rosters and notes from now on; called when its receptionist starts in this process. */
   watch(slug: string): void;
   access(slug: string): ScreenAccess;
-  /** The gate every screen step asks before it runs (s24-listening-gate). */
+  /** The gate every screen step asks before it runs. */
   readonly gate: ScreenGate;
   /**
    * The meeting's one call wall: every string a screen step writes and every own note is registered with it before it

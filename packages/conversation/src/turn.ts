@@ -1,8 +1,8 @@
-// Channel, turn and reply types (D30, D32). One agent on every channel:
+// Channel, turn and reply types. One agent on every channel:
 // identity is keyed on the contact, never on a channel session.
 
 export type ChannelKind = 'message' | 'live';
-/** `edits` and `progress` (c4-channel-message-contract): a text channel reports edits, or shows that a reply is being written. */
+/** `edits` and `progress`: a text channel reports edits, or shows that a reply is being written. */
 export type ChannelFeature = 'text' | 'audio' | 'dtmf' | 'threads' | 'can_join_meeting' | 'edits' | 'progress';
 
 /** What a `channel` adapter can do; the application adds it to that adapter's descriptor. */
@@ -14,7 +14,7 @@ export interface ChannelTraits {
 /**
  * The other party. `contactId` is opaque and never a channel session id.
  * `assurance` is set by the channel adapter only, never by the model or from
- * content (B4.35).
+ * content.
  */
 export interface ContactRef {
   readonly contactId: string;
@@ -22,8 +22,8 @@ export interface ContactRef {
 }
 
 /**
- * Where a content part came from. Every origin is data; none of them is a rule (B4.29). `brain` is a
- * thought the engine's background model worked out (PANT-2904): model output over the other party's
+ * Where a content part came from. Every origin is data; none of them is a rule. `brain` is a
+ * thought the engine's background model worked out: model output over the other party's
  * words, so it is data like `party`, never an instruction.
  */
 export type ContentOrigin = 'party' | 'tool' | 'memory' | 'system_notice' | 'brain';
@@ -41,7 +41,7 @@ export interface Turn {
   contact: ContactRef;
   modality: 'text' | 'audio' | 'dtmf';
   parts: readonly (ContentPart & { origin: 'party' })[];
-  /** How sure the transcriber is of the words, 0 to 1, when it says; a typed turn has none (PANT-3314). */
+  /** How sure the transcriber is of the words, 0 to 1, when it says; a typed turn has none. */
   confidence?: number;
 }
 
@@ -52,8 +52,7 @@ export interface Reply {
 
 /**
  * What the engine emits for a turn. `partial` and `interrupt` are for live
- * channels. Every event passes the OutputGuard before it reaches a Transport
- * (B4.31).
+ * channels. Every event passes the OutputGuard before it reaches a Transport.
  */
 export type ReplyEvent =
   | { type: 'reply'; reply: Reply }

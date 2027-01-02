@@ -1,4 +1,4 @@
-// What in the captions is new (PANT-4524): a voice whose words came without a name gets one only from a caption that was
+// What in the captions is new: a voice whose words came without a name gets one only from a caption that was
 // written at that time. An old line of somebody else stays on the page for minutes and says nothing about who spoke now.
 import { plain } from './text.js';
 

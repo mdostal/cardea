@@ -1,4 +1,4 @@
-// What callers will ask that nothing in the checked list answers (PANT-3520). Each gap has a letter: a spoken
+// What callers will ask that nothing in the checked list answers. Each gap has a letter: a spoken
 // interview named `gaps-<letters>-<number>` asks about exactly these and nothing else (intake/gap-talk.ts).
 import type { Fact } from './facts-store.js';
 

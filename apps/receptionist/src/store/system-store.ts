@@ -29,7 +29,7 @@ const LINK_ADDRESS_KEY = 'public_base_url';
 
 /**
  * Before 0.1.3 an install could use a free web address that changed at every start, and `public_base_url`
- * held the address of its last start. That link is not part of Cardea any more (D264), so this address leads
+ * held the address of its last start. That link is not part of Cardea any more, so this address leads
  * nowhere. It is never handed out: every reader sees an install with no public address. The stored choice
  * stays, which is how the install is told to choose a fixed address.
  */
@@ -62,7 +62,7 @@ export type ReceptionistState = 'ready' | 'blocked' | 'removing';
 export const SETUP_INCOMPLETE = 'setup_incomplete';
 
 /**
- * The `last_error` of every receptionist of an install that moved somewhere else (PANT-2886). It stays
+ * The `last_error` of every receptionist of an install that moved somewhere else. It stays
  * `blocked`, whatever opens or checks it, until a person says this install answers again.
  */
 export const MOVED_AWAY = 'moved_away';
@@ -107,7 +107,7 @@ export interface SystemStore {
   readonly home: HomePath;
   /** Generated on the first open and stored in the registry `meta`; every receptionist file carries it too. */
   readonly instanceId: string;
-  /** Generated on the first open and stored in the registry `meta`; every receptionist of this install shares it (D58). */
+  /** Generated on the first open and stored in the registry `meta`; every receptionist of this install shares it. */
   readonly contactSalt: string;
   /** Registry migrations this open applied (empty when the registry was already current). */
   readonly applied: readonly string[];
@@ -143,7 +143,7 @@ export interface SystemStore {
     receptionist: Store,
     input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
   ): Promise<void>;
-  /** Changes the company or person a receptionist answers for (PANT-4260); its own file is changed first. */
+  /** Changes the company or person a receptionist answers for; its own file is changed first. */
   setBrand(id: string, brand: string): Promise<void>;
   /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
   recordUnfinishedRemoved(): Promise<void>;
@@ -160,7 +160,7 @@ export interface SystemStore {
    */
   setInstallSetting(key: string, value: string, by: { surface?: AuditSurface; osUser?: string }): Promise<boolean>;
   /**
-   * The phone number that rings exactly this route id, with who holds and who answers it (PANT-3521). One whose
+   * The phone number that rings exactly this route id, with who holds and who answers it. One whose
    * receptionist is being removed is still found, so its channel can answer busy while the last calls end.
    */
   phoneRoute(
@@ -189,11 +189,11 @@ export interface SystemStore {
   deleteRouteBinding(receptionistId: string, adapterId: string): Promise<number>;
   /** Lists all route bindings belonging to `receptionistId`. */
   listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
-  /** Which receptionist takes notes in which of the operator's own meetings (PANT-4248). */
+  /** Which receptionist takes notes in which of the operator's own meetings. */
   readonly noteClaims: NoteClaims;
-  /** Who is being written to right now, by any receptionist (s46-gate). */
+  /** Who is being written to right now, by any receptionist. */
   readonly outgoing: OutgoingSends;
-  /** Which receptionist is in which meeting now, and by which way (s45-order). */
+  /** Which receptionist is in which meeting now, and by which way. */
   readonly waysLive: WaysLive;
   /** Takes one person out of the install's own file; returns how many waiting changes went with them. */
   forgetPerson(person: PersonInRegistry): Promise<number>;
@@ -446,7 +446,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
             ...(by.surface ? { surface: by.surface } : {}),
             ...(by.osUser ? { osUser: by.osUser } : {}),
           });
-        // An install that leaves the removed changing link (D264) does not keep that link's last address, and
+        // An install that leaves the removed changing link does not keep that link's last address, and
         // one that is given an address of its own while still set to it is set to that address.
         const link = await tx.get<{ value: string }>('select value from install_settings where key = ?', [
           LINK_PROVIDER_KEY,

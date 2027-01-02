@@ -1,4 +1,4 @@
-// The signed webhook outcomes go to (PANT-2939, D87). Optional: a receptionist with none is read with
+// The signed webhook outcomes go to. Optional: a receptionist with none is read with
 // `outcomes.list`. Each outcome is one POST with an HMAC-SHA256 signature over `<timestamp>.<body>`,
 // made with the secret Cardea made when the operator set the webhook (shown once, at the terminal).
 // The receiver checks it with `verifyWebhook`, which also refuses an old timestamp. Text a person or

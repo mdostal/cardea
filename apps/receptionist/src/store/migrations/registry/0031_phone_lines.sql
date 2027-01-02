@@ -1,4 +1,4 @@
--- Every phone number of the install (PANT-3521). The account is the receptionist whose phone company account holds the
+-- Every phone number of the install. The account is the receptionist whose phone company account holds the
 -- number and its signing keys; the target answers it, and only that changes on a move. No target: it was let go.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 create table phone_lines (

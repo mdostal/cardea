@@ -1,4 +1,4 @@
-// Sending one outbox row to the contact book (PANT-2881, D81). A send never throws for a sink that
+// Sending one outbox row to the contact book. A send never throws for a sink that
 // fails: the row is marked `failed` with a short code and stays retryable, and the caller (a finished
 // call, the operator's `send`) goes on. A retry is idempotent because the sink's own key is the row's
 // `idempotency_key` (`cardea:<install>:<kind>:<ref>:<contact>`): the same conversation reaches the sink

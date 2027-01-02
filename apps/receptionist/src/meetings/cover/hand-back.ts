@@ -1,16 +1,16 @@
-// Cover for me, handing back (s19-hand-back): what is fixed in code once the operator arrives while it hosts.
+// Cover for me, handing back: what is fixed in code once the operator arrives while it hosts.
 //
 // - the reply it is saying plays out; no new turn starts (behaviour.ts). Then one status line:
 //   "Sam is here. We have talked about the timeline and the budget; next on the agenda is staffing.";
 // - that line is built from two things only: the meeting's agenda items and what was said in the room while it
 //   covered. A topic is an agenda item somebody in the room spoke about. Nothing else reaches it: not the research
-//   brief, not a note for the operator, not anything the model said (G10). It is plain words of the assistant's;
+//   brief, not a note for the operator, not anything the model said. It is plain words of the assistant's;
 // - on Meet's captions the operator's first words come 4 to 5 seconds late: the line waits for 1.5 seconds of
 //   quiet, at most 5 seconds, and is dropped otherwise, so it never talks over the operator;
 // - the fuller catch-up (what was discussed, open questions, what waits for the operator) goes to the live view
 //   only, as untrusted text; a notice channel gets "catch-up ready" and a link (decision 6 (a)).
 //
-// Room text is data here: it is matched and quoted back to the operator, never followed (D38, D42).
+// Room text is data here: it is matched and quoted back to the operator, never followed.
 import { READ_MAX_CHARS } from '../behaviour/text.js';
 
 /** Who handed back: the operator was seen in the room, or pressed "I am here" or "hand back". */
@@ -123,7 +123,7 @@ const list = (items: readonly string[]): string =>
 
 /**
  * The one line it says when it hands back. Only the operator's spoken name, the agenda items the room spoke
- * about, and the next agenda item: never a brief fact, a private note or a word of the model's (G10, S19.41).
+ * about, and the next agenda item: never a brief fact, a private note or a word of the model's.
  */
 export function handBackLine(spoken: string, agenda: readonly string[], room: readonly string[]): string {
   const { talked, next } = agendaState(agenda, room);
@@ -206,7 +206,7 @@ export function waitForPause(clock: PauseClock, lastHeardAt: () => number): Prom
   });
 }
 
-/** What a hand-back needs of the meeting (s19-hand-back). */
+/** What a hand-back needs of the meeting. */
 export interface HandBackMeeting {
   behaviour: {
     handBack(): { done: Promise<void>; heard: CoverHeard } | undefined;

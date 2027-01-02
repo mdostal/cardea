@@ -1,6 +1,6 @@
-// Choosing a company and a receptionist (s34, PANT-3817; it replaces the menu of PANT-3519): companies on the left,
+// Choosing a company and a receptionist (it replaces the menu): companies on the left,
 // the receptionists of the chosen one on the right, a search over all of them on top. Renaming, adding another and the
-// separate Cardeas of this computer (PANT-3663, D140) are here too. With several receptionists it opens from the
+// separate Cardeas of this computer are here too. With several receptionists it opens from the
 // company at the head of the menu and from the bar under the header on a phone; with one it opens from the top bar,
 // where that one stands, and Everyone and the groups are not drawn.
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -41,7 +41,7 @@ export function useFirstChoice() {
   const sentToSetup = useRef(false);
   const askedFor = useRef<string | null>(null);
 
-  // A new install has no receptionist yet: Home sends the operator to the start page once (PANT-3394).
+  // A new install has no receptionist yet: Home sends the operator to the start page once.
   useEffect(() => {
     if (!none || location !== HOME || readAt !== HOME || sentToSetup.current) return;
     sentToSetup.current = true;

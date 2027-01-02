@@ -1,4 +1,4 @@
--- How a role picks the assistant of a call (PANT-3359, D108): `default` answers every call with the role's
+-- How a role picks the assistant of a call: `default` answers every call with the role's
 -- default assistant; `mix` shares the calls between the assistants weighted in mix_json, every one of them on
 -- the role's list. mix_json: {"weights": {"<assistant>": 1..100}, "keep_per_contact": true|false}; null with
 -- `default`.

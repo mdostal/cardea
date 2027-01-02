@@ -1,4 +1,4 @@
-// Live checks (PANT-3224). `cardea check live meeting <slug>` books a real Google Meet meeting and is
+// Live checks. `cardea check live meeting <slug>` books a real Google Meet meeting and is
 // terminal only; its logic lives in operations/interactive/live-meeting.ts.
 import type { Command } from 'commander';
 import { cliRuntimeOf } from '../../operations/commander.js';

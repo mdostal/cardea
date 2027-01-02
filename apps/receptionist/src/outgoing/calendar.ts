@@ -1,4 +1,4 @@
-// Booking, moving and cancelling at a calendar service (s46-gate, D179): the service writes to the people itself. It is
+// Booking, moving and cancelling at a calendar service: the service writes to the people itself. It is
 // never stopped, since it is what the person asked for a moment ago; it needs a permit like everything else, and it is
 // on the record as a calendar change, which is not a message without an answer.
 import { mayBeBooked } from '../booking/uncertain.js';

@@ -1,5 +1,5 @@
 // The conversation a held reply belongs to, as the recording policy kept it: shown with the reply and filed
-// with Human Review when an approval is asked for (PANT-3807).
+// with Human Review when an approval is asked for.
 import { DM } from '../adapters/channel/dm-bridge.js';
 import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import { threadKey } from '../outgoing/record.js';
@@ -17,8 +17,8 @@ export interface ConversationLine {
 const LINES_MAX = 40;
 
 /**
- * The conversation as the recording policy kept it: each message as it was heard, and each of ours as it was sent
- * (s46-record), also while the conversation still runs. A conversation from before that record is read from its
+ * The conversation as the recording policy kept it: each message as it was heard, and each of ours as it was sent,
+ * also while the conversation still runs. A conversation from before that record is read from its
  * transcript; for manual pastes, the per-turn call records are grouped by their durable profile thread.
  */
 export async function readConversationLines(store: Store, reply: StoredHeldReply): Promise<ConversationLine[]> {

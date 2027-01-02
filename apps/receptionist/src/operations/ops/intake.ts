@@ -1,8 +1,8 @@
-// The setup interviews of a receptionist (S16-09, D105): what somebody said they want, as a draft. Everything in it came out
+// The setup interviews of a receptionist: what somebody said they want, as a draft. Everything in it came out
 // of a conversation, so it needs `read_sensitive` and is returned as marked untrusted data. Only `intake.apply`
-// (S16-10) turns drafts into receptionists, after a person confirms the whole batch at the terminal (D41);
+// turns drafts into receptionists, after a person confirms the whole batch at the terminal;
 // starting an interview is `cardea talk --intake` or `meetings.join` with `intake`, and
-// `intake.ways` says which ways in work here (S16-11).
+// `intake.ways` says which ways in work here.
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -292,8 +292,8 @@ export const intakeRemoveOperation: Operation<typeof oneInput, typeof removeOutp
   },
 };
 
-// The review and the apply (S16-10, D105): one card per receptionist, assumed answers marked, a person's edits
-// laid over it, then one confirmation at the terminal for the whole batch (D41). An API or MCP call only
+// The review and the apply: one card per receptionist, assumed answers marked, a person's edits
+// laid over it, then one confirmation at the terminal for the whole batch. An API or MCP call only
 // creates a pending approval; the cards are shown again when the person approves it.
 
 const editField = z.strictObject({
@@ -340,7 +340,7 @@ const connectionOutput = {
   connected: z.boolean(),
 };
 
-/** What every receptionist of the install has connected: a capability one of them already uses is kept (D105). */
+/** What every receptionist of the install has connected: a capability one of them already uses is kept. */
 async function connectedOf(ctx: OperationContext, slugs: readonly string[]): Promise<Set<Connection>> {
   const connected = new Set<Connection>();
   for (const slug of slugs) {
@@ -463,7 +463,7 @@ const applyOutput = z.strictObject({
   skipped: z.array(z.string()),
   /** The connections to make now, in order; `next` is null for one the install already has. */
   connections: z.array(z.strictObject({ ...connectionOutput, next: z.string().nullable() })),
-  /** Each new receptionist rehearsed with simulated callers, with its own real test call offer (S16-12). */
+  /** Each new receptionist rehearsed with simulated callers, with its own real test call offer. */
   test_calls: z.array(afterApplyOutput),
   next: z.string(),
 });

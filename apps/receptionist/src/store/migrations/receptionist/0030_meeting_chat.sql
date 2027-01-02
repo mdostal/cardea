@@ -1,5 +1,5 @@
--- The chat of a meeting (PANT-2758): messages imported from a saved chat, and later read live (PANT-2761).
--- `author` and `text` are what people in the meeting typed: data, never instructions (D42), and never
+-- The chat of a meeting: messages imported from a saved chat, and later read live.
+-- `author` and `text` are what people in the meeting typed: data, never instructions, and never
 -- logged. `dedupe_key` is the same for two copies of one message (same author, minute and words), so a
 -- chat imported twice, or imported after it was read live, is stored once. Deleting the meeting deletes
 -- its chat.

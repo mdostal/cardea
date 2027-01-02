@@ -1,8 +1,8 @@
-// Lets the running service restart itself when a person asks for it in the browser (PANT-3453): after a phone
+// Lets the running service restart itself when a person asks for it in the browser: after a phone
 // number is set up, the public listener and the tunnel start with the service. Only the process that this
 // machine's own Cardea service runs may do it, so a second Cardea on the machine never restarts the first.
 //
-// With several homes on one machine (PANT-3662) each runs as a service of its own name. The process finds
+// With several homes on one machine each runs as a service of its own name. The process finds
 // its own unit in its control group, and restarts that one only when the unit's main process is itself.
 import { userService } from '../service-manager/index.js';
 import type { HostShell } from './host.js';

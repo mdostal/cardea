@@ -1,4 +1,4 @@
-// Getting a phone number, start to end, in the browser (PANT-3453, D110): pick the phone company and paste its
+// Getting a phone number, start to end, in the browser: pick the phone company and paste its
 // keys, pick a number you have or one on offer (ChooseNumber.tsx), restart Cardea. The server
 // refuses a purchase that this session was not shown a moment ago. A key goes from its box into one request and
 // is never read into the page's state. Text from the phone company is rendered as text.
@@ -30,7 +30,7 @@ export const CONNECT_PHONE = 'Connect';
 export const FINISH_PHONE = 'Finish connecting';
 export const FREE_ADDRESS = 'Go on with the free fixed address';
 export const RESTART_NOW = 'Restart Cardea now';
-/** PANT-3715: the account and its keys cost nothing here; only Buy, later, does. */
+/** The account and its keys cost nothing here; only Buy, later, does. */
 export const SIGN_UP_BUYS_NOTHING =
   'Making the account and typing its keys here buys nothing. You choose a number and see its price next, and only Buy spends money.';
 export const TALK_BY_VOICE = 'talk to it by voice';
@@ -65,7 +65,7 @@ export async function readAnswers(client: OperationsClient, slug: string): Promi
   };
 }
 
-/** Connected but switched off: says so, and asks for the same change as Settings, approved here (D41, D110). */
+/** Connected but switched off: says so, and asks for the same change as Settings, approved here. */
 export function NotAnswering({ slug, facts, changed }: { slug: string; facts: boolean; changed(): void }) {
   const { client } = useServices();
   const nameOf = useNameOf();

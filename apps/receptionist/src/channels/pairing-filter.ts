@@ -1,4 +1,4 @@
-// The keypad side of linking a chat account to a phone (channels plan 4.4): a wrapper around one live
+// The keypad side of linking a chat account to a phone: a wrapper around one live
 // call's turn handler, put on in the conversation host next to the recording wrapper. Each key press
 // is a turn of its own. After a star it holds the next six digits that arrive within twenty seconds,
 // and none of them reaches the model or is published in clear.

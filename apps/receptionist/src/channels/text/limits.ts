@@ -1,5 +1,5 @@
-// The limits of a text channel (c4-channel-message-contract, plan section 4.1): idle time and the
-// flood limits, with their defaults and hard upper bounds. The settings of `c4-channels-settings-ops`
+// The limits of a text channel: idle time and the
+// flood limits, with their defaults and hard upper bounds. The `channels` settings
 // feed them; here they are plain options. A limit set to `null` is off (the console, which is the
 // operator's own terminal).
 import { type ConversationLimits, firstNumberLimits } from '@cardea/conversation';
@@ -9,7 +9,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /**
  * The engine's limits for one text conversation. A person answers a text minutes or hours later, so
  * the call's limits on silence and duration would end it long before `idleMinutes` does. The runner
- * keeps the idle time; these two stay finite (D42) and above its upper bound. Turns, repeats, reply
+ * keeps the idle time; these two stay finite and above its upper bound. Turns, repeats, reply
  * length and cost are a call's.
  */
 export const TEXT_CONVERSATION_LIMITS: Readonly<ConversationLimits> = Object.freeze({

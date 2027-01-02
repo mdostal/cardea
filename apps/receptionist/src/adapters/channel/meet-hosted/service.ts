@@ -1,4 +1,4 @@
-// Requests to the hosted meeting-bot service (j3-hosted-bot-join). It answers with a status and data,
+// Requests to the hosted meeting-bot service. It answers with a status and data,
 // or with why there is none; it never throws and never hands on what the service wrote about an error.
 //
 // Read on 2026-12-14 (docs.recall.ai): `Authorization: <key>`, one key per region; 201 with the bot on

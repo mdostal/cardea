@@ -1,6 +1,6 @@
 # Room sound
 
-A receptionist can have a quiet room sound under its voice on calls and in meetings (D79), so the line does not sound dead between its sentences. It is off (`none`) unless you choose one.
+A receptionist can have a quiet room sound under its voice on calls and in meetings, so the line does not sound dead between its sentences. It is off (`none`) unless you choose one.
 
 ## Choices
 
@@ -64,7 +64,7 @@ The sounds were six seconds long and played at -30 dBFS. After the update, witho
 - On a phone call the room sound is added to the voice samples. The voice is never scaled; the room sound gives way where the sum would clip. Between sentences the room sound plays alone.
 - While Cardea rings your phones on a Plivo line, the caller keeps hearing the room sound, or quiet music when there is none.
 - The room sound stops, with a short fade, when the call's audio stream ends, which is also what happens when the caller is put through to a person. In a meeting it stops while an operator has taken the conversation over, comes back if they hand it back, and stops when the receptionist leaves.
-- Room sound changes nothing about what the receptionist says. When someone sincerely asks whether it is a person, the fixed rules still make it say it is not a person (D52).
+- Room sound changes nothing about what the receptionist says. When someone sincerely asks whether it is a person, the fixed rules still make it say it is not a person.
 
 ## Where it plays and where it cannot
 
@@ -74,7 +74,7 @@ Room sound needs Cardea to make or handle the outgoing audio itself.
 | --- | --- |
 | Plivo phone calls with carrier speech or LiveKit | Yes. Cardea sends the call audio. |
 | Google Meet through the browser bot (`channel.meet-browser`) | Yes. The page adds it to the meeting audio track. For each utterance the page limits the loop gain using the decoded voice and loop peaks. Full-scale speech silences the loop until the utterance ends. |
-| Google Meet with `speech: voice_runtime` (LiveKit) | Yes. The Meet tab plays the agent's LiveKit track over the loop. It meters the voice 50 ms before playing it and holds the peak for 150 ms, so the loop drops before louder speech arrives and the voice is never turned down. Takeover pauses the loop in that meeting only; release brings it back. The live check is pending (PANT-3075). |
+| Google Meet with `speech: voice_runtime` (LiveKit) | Yes. The Meet tab plays the agent's LiveKit track over the loop. It meters the voice 50 ms before playing it and holds the peak for 150 ms, so the loop drops before louder speech arrives and the voice is never turned down. Takeover pauses the loop in that meeting only; release brings it back. The live check is pending. |
 | Twilio phone calls with carrier speech | No. The carrier makes the voice from text and Cardea sends no audio. |
 | The hosted meeting bot and joinly | No. The service makes the audio. |
 | The local talk page | No. |
@@ -83,7 +83,7 @@ Room sound needs Cardea to make or handle the outgoing audio itself.
 
 ## Checking a live meeting
 
-With consent, record the second participant’s received audio during the scripted Meet run (PANT-2803). Compare `none` with `home` at -46 dBFS. Include quiet gaps, speech, takeover and release. Check whether the loop alone lights the speaking indicator, whether noise suppression removes it, whether speech stays clear and whether only the intended meeting goes quiet on takeover. Note the browser, suppression setting and redacted recording reference on the PR. The page tests cannot establish what Meet delivers to a listener.
+With consent, record the second participant’s received audio during the scripted Meet run. Compare `none` with `home` at -46 dBFS. Include quiet gaps, speech, takeover and release. Check whether the loop alone lights the speaking indicator, whether noise suppression removes it, whether speech stays clear and whether only the intended meeting goes quiet on takeover. Note the browser, suppression setting and redacted recording reference on the PR. The page tests cannot establish what Meet delivers to a listener.
 
 ## The clips
 

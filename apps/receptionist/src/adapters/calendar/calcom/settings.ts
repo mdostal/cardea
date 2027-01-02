@@ -1,4 +1,4 @@
-// What is stored for `calendar.calcom`, and which server address can be used (d4-calendar-calcom, D49).
+// What is stored for `calendar.calcom`, and which server address can be used.
 import { z } from 'zod';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
 import { parseFeedUrl } from '../ics-feed/index.js';

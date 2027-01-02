@@ -1,4 +1,4 @@
-// Mouth shapes from the voice itself (PANT-3422): the PCM being played is read for its loudness, whether it is
+// Mouth shapes from the voice itself: the PCM being played is read for its loudness, whether it is
 // voiced (a pitch, not breath or noise), its pitch, and its first two formants, which pick among the five VRM
 // mouth shapes (aa, ih, ou, ee, oh) or closed. It works from the sound alone, so it fits every voice adapter
 // and language; an adapter that has timed phonemes may turn them into the same frame with `phonemeVisemes`.

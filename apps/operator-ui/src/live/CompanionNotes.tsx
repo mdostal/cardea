@@ -1,4 +1,4 @@
-// The internal assistant's private notes on the live panel (s18-private-notes): each note of the latest
+// The internal assistant's private notes on the live panel: each note of the latest
 // meeting with notes, its kind, the sources it names, and where it went. The live view always has the note;
 // the Slack DM gets it only when one is verified (`meetings.companion.slack.*`), and when Slack fails or there
 // is none the note waits here, marked so. Numbers and enums from `companion.note` and `companion.state`

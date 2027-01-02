@@ -1,4 +1,4 @@
-// The carrier-run speech message codec (s1-carrier-speech-runtime): the JSON
+// The carrier-run speech message codec: the JSON
 // messages of the carrier's text-turn WebSocket (Twilio ConversationRelay).
 // Checked against https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 // on 2026-12-12. Inbound objects are not strict: the carrier adds fields over
@@ -26,7 +26,7 @@ const PromptSchema = z.object({
   last: z.boolean(),
   /**
    * With `last: false`: the caller went quiet and these are the words so far, while the end of the turn is
-   * still being decided (PANT-3435). Sent by Cardea's own listeners; a carrier that never sends it changes nothing.
+   * still being decided. Sent by Cardea's own listeners; a carrier that never sends it changes nothing.
    */
   quiet: z.boolean().optional(),
 });
@@ -53,7 +53,7 @@ const InfoSchema = z.object({
   name: z.string().max(64),
 });
 
-/** Cardea's own bridges say that something can be heard on the line, words or not (PANT-4143). */
+/** Cardea's own bridges say that something can be heard on the line, words or not. */
 const SoundSchema = z.object({ type: z.literal('sound') });
 
 export const InboundSchema = z.discriminatedUnion('type', [
@@ -112,7 +112,7 @@ export function textMessage(token: string, opts: { last: boolean; interruptible?
 /**
  * What the session hands back to the carrier on `end`. The carrier posts it
  * to the channel's action URL, where core resolves `targetId` to a number
- * from the operator's settings: it is an id, never a number (D42).
+ * from the operator's settings: it is an id, never a number.
  */
 export const HandoffDataSchema = z.strictObject({
   v: z.literal(1),

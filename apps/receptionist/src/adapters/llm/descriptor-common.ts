@@ -1,4 +1,4 @@
-// What the four llm descriptors share (s1-llm-ai-sdk): the model choice
+// What the four llm descriptors share: the model choice
 // steps, the key step, the offline doctor and `create`. Each provider file
 // fills in its own names and help text.
 import type {
@@ -41,7 +41,7 @@ export interface LlmDescriptorSpec<S extends z.ZodObject> {
   /** Where the operator gets a key; printed as the key step's help. */
   keyPage?: string;
   keyRequired: boolean;
-  /** Where to get the key, step by step, and the live check of it (PANT-3360). */
+  /** Where to get the key, step by step, and the live check of it. */
   guide?: AdapterGuide;
   /** Steps asked before the model choice (the compatible adapter's address). */
   leadingSteps?: readonly WizardStep[];
@@ -50,7 +50,7 @@ export interface LlmDescriptorSpec<S extends z.ZodObject> {
 }
 
 /**
- * The ranked list the model step prints (PANT-2911): each model with its score, the cost of a call and the wait, the
+ * The ranked list the model step prints: each model with its score, the cost of a call and the wait, the
  * pick marked, then the best of the other profile. Empty when the study has no model of this provider.
  */
 export function rankedHelp(study: StudyResults | null, providerId: LlmProviderId, profile: ProfileId): string[] {
@@ -135,7 +135,7 @@ export function modelFromAnswers(answers: Answers): string | undefined {
   return nonEmpty(model) ? model.trim() : undefined;
 }
 
-/** Builds one llm descriptor. `doctor` reads only whether the key is set: no network (B4.8). */
+/** Builds one llm descriptor. `doctor` reads only whether the key is set: no network. */
 export function llmDescriptor<S extends z.ZodObject>(spec: LlmDescriptorSpec<S>): AdapterDescriptor<'llm'> {
   const id = `llm.${spec.providerId}` as const;
   return Object.freeze({

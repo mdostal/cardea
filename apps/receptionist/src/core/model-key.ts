@@ -1,5 +1,5 @@
-// The speech and listening adapters that may use the key of the receptionist's model of the same provider
-// (PANT-3560). One key opens the whole of Google or OpenAI, so a person who gave it for the model is not asked for
+// The speech and listening adapters that may use the key of the receptionist's model of the same provider.
+// One key opens the whole of Google or OpenAI, so a person who gave it for the model is not asked for
 // it again, on any path: a phone call, a meeting, the browser, a voice sample. The adapter's own key always wins,
 // the key of another provider is never used, and nothing is copied: change the model's key and the voice follows.
 import { createScopedSecrets, type ScopedSecrets, type ScopedSecretsOptions } from '@cardea/conversation';

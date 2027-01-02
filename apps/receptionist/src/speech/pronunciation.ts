@@ -1,4 +1,4 @@
-// Operator-configured pronunciation hints (s10-name-pronunciation, D38): respellings or phonetic
+// Operator-configured pronunciation hints: respellings or phonetic
 // hints applied strictly at the TTS input boundary so the LLM never sees them as instructions and
 // stored transcripts keep the normal spelling. Callers cannot change them.
 import type { SpeechAudio, SpeechRequest, TtsAdapter } from '@cardea/conversation';

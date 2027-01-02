@@ -1,4 +1,4 @@
-// How the shared page asks its companies (PANT-4909, D251). For each device it holds one browser session per company,
+// How the shared page asks its companies. For each device it holds one browser session per company,
 // opened with the key that company gave and kept in memory only. Trust rules:
 // - the address comes from the company's own folder at each call. Should another program answer there, it knows neither
 //   the key nor the session, so nothing of it is taken for this company's answer;

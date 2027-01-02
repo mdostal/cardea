@@ -1,8 +1,8 @@
-// The pre-call cheatsheet operation (PANT-2946, S13.8, D27): one screen for the operator before a call that
+// The pre-call cheatsheet operation: one screen for the operator before a call that
 // `escalate_or_book` leads to. It shows who wrote, their company and role, what they want, what Cardea already
 // knows of them (the stored contact's level, their earlier threads), the red flags triage found, and the two
 // or three discrete slots the calendar policy allows, or the fallbacks. When the thread is one a dispatch
-// started (S13.10, PANT-2939), the sheet also shows that dispatch's context packet: its reason, the context the
+// started, the sheet also shows that dispatch's context packet: its reason, the context the
 // pipeline handed over and the note on this person. It is read on the operator side only:
 // nothing here is drafted or sent. Sender, name, subject, preview, the company taken from the sender's
 // domain, the dispatch's reason, context values and note, and the rendered sheet came from outside; the output marks them untrusted, so the API and MCP

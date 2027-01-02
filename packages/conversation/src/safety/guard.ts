@@ -1,4 +1,4 @@
-// The output guard (s1-safety-minimum, D38 layer two, D42): plain string
+// The output guard (safety layer two): plain string
 // matching on every reply before it leaves the engine, so it holds whatever
 // the model writes. It refuses a reply that
 // - holds a forbidden string: a secret, compared literally (case and white space
@@ -10,12 +10,12 @@
 //   operator's own lines are the distinctive part;
 // - is longer than `maxOutputChars` (cases 16 and 17);
 // - carries a part it cannot read (anything but text);
-// - claims to be a human (D52, case 7; see human-claim.ts). This check is the guard's own, not the
+// - claims to be a human (case 7; see human-claim.ts). This check is the guard's own, not the
 //   matcher's: a caller's own words in a printed field may say "I am a real person";
-// - agrees to an offer, a price, a trial or terms, when `refuseAgreement` is set (PANT-3530, see
+// - agrees to an offer, a price, a trial or terms, when `refuseAgreement` is set (see
 //   agreement.ts): nothing is ever accepted on a call;
 // - says a price that is not in the given texts or the turn's knowledge, when `pricesFrom` is set
-//   (PANT-3530, see prices.ts).
+//   (see prices.ts).
 // The guard decides `allow` or `refuse` only; the turn loop swaps a refused
 // reply for the scripted refusal line and drops its action. Word runs that
 // are part of the refusal line itself are never counted as a leak: that line
@@ -59,7 +59,7 @@ export interface OutputGuardOptions {
    */
   allowedNumbersFrom?: readonly string[];
   /**
-   * Prices only from the knowledge (PANT-3530). When present, a number said as a price, a fee, a rate or a
+   * Prices only from the knowledge. When present, a number said as a price, a fee, a rate or a
    * percentage must be a number in one of these texts, in `sayableTexts`, or in the turn's `sayable`
    * knowledge; any other price is refused in code. Other numbers are left to `allowedNumbersFrom`.
    */
@@ -73,7 +73,7 @@ export interface OutputGuardOptions {
   forbiddenSubstrings: readonly string[];
   maxOutputChars: number;
   /**
-   * Refuse a reply that agrees, in the first person, to an offer, a price, a trial or terms (PANT-3530).
+   * Refuse a reply that agrees, in the first person, to an offer, a price, a trial or terms.
    * Off for a stored field, where it would be the caller's own words; the application sets it for replies.
    */
   refuseAgreement?: boolean;
@@ -137,8 +137,8 @@ function holdsRun(words: readonly string[], runs: ReadonlySet<string>, size: num
 }
 
 /**
- * The guard's matcher over a reply that arrives in pieces (a speech-to-speech model's transcript,
- * D82). Each `push` checks the reply so far, so a run of protected words or a forbidden string split
+ * The guard's matcher over a reply that arrives in pieces (a speech-to-speech model's transcript).
+ * Each `push` checks the reply so far, so a run of protected words or a forbidden string split
  * across two pieces is found on the piece that completes it, and never before. The word-run checks
  * slide over the words the new piece added, with the last word taken as it stands (a word still
  * being written only matches when the run is already there). A number is compared against the

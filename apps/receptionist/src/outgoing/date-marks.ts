@@ -1,4 +1,4 @@
-// Whether a text names a day or a time at all (s46-dates, PANT-4343). Such a message never leaves by itself: this is the
+// Whether a text names a day or a time at all. Such a message never leaves by itself: this is the
 // guarantee, and it does not depend on reading the date right. So it is one plain question, asked before anything is
 // compared, and in doubt the answer is yes. The only way out is the short list below of what is surely something else.
 // It is stricter than the one in `date-other.ts`, whose gaps only cost a person a reason they did not need.

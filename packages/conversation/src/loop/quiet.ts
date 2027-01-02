@@ -1,4 +1,4 @@
-// A quiet party is spoken to before anything ends (PANT-4143). After a while of quiet the application's line is
+// A quiet party is spoken to before anything ends. After a while of quiet the application's line is
 // said once ("Are you still there?"). Only when quiet goes on after it does the silence limit end the conversation,
 // with the application's goodbye. The line itself is not the party speaking. A party who asked for a moment gets one.
 import type { ConversationState } from './types.js';

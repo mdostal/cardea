@@ -1,4 +1,4 @@
-// The character's 2D face, moving (PANT-3430): its separate layers (body, eyes, brows, mouth shapes) picked from
+// The character's 2D face, moving: its separate layers (body, eyes, brows, mouth shapes) picked from
 // the shared face driver's pose, the same driver and control names the 3D face uses. The expression follows the
 // conversation's state, the mouth follows the voice the page is playing (or speaks by itself while `speaking`
 // when the page cannot hear it), and it blinks, looks about and moves its head a little. Under reduced motion

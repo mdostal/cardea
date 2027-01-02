@@ -1,4 +1,4 @@
-// The short name for commands (the slug), suggested from the name callers hear (PANT-2741). Nineteen
+// The short name for commands (the slug), suggested from the name callers hear. Nineteen
 // simulated personas, twenty-four in the rerun, stopped at the identity step to type their business
 // name again in lowercase with dashes (persona simulation, f03). Setup now fills it in from the name;
 // the person may change it, and a script still has to give it (the suggestion is never an answer).

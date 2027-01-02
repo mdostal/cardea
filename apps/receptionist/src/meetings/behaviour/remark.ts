@@ -1,4 +1,4 @@
-// When may an assistant that holds back add something by itself (PANT-4528)? Where the operator is in the meeting it
+// When may an assistant that holds back add something by itself? Where the operator is in the meeting it
 // answers to its name, and now and then it may say one short useful thing in a real pause. This is the judge of the
 // moment, and of what is left of the words: code, fixed numbers and a clock. What it says there comes from the model.
 //

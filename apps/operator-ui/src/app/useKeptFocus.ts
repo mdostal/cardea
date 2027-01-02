@@ -1,4 +1,4 @@
-// The focus is never lost (PANT-3620). When the control somebody just used goes away, because a change was decided,
+// The focus is never lost. When the control somebody just used goes away, because a change was decided,
 // a question took its place or a step was finished, the browser drops the focus to the top of the document: a screen
 // reader goes silent and the next Tab starts over. The focus then goes to the heading of the nearest part of the page
 // that is still there, so the place is read out and Tab goes on from it.

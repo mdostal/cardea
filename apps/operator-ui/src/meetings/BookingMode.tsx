@@ -1,7 +1,7 @@
-// How a receptionist books (PANT-3416, D113), in plain words: "Ask me first" (`booking.mode` `hold`, the
+// How a receptionist books, in plain words: "Ask me first" (`booking.mode` `hold`, the
 // default) or "Book it straight away" (`book`). `booking.mode` is a protected setting: the change is sent with
 // `settings.set`, which from the browser answers with a pending approval that a signed-in person approves
-// right here (D110); the mode shown stays the one in force until then.
+// right here; the mode shown stays the one in force until then.
 import { useId, useState } from 'react';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import { ApproveHere } from '../app/ApproveHere';

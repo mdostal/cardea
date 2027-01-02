@@ -1,4 +1,4 @@
-// The `channel.meet-browser` descriptor (j3-browser-join): the step that says what to start. It holds no Google credential (D257). It is added with `meetings.joiners.add` and
+// The `channel.meet-browser` descriptor: the step that says what to start. It holds no Google credential. It is added with `meetings.joiners.add` and
 // never chosen as the receptionist's phone channel.
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { CharacterState } from '../../../character/format.js';
@@ -61,7 +61,7 @@ const realClock: JoinerClock = {
 export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
-  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  /** Hears why the still picture is shown in place of the live face, and when the face is back. */
   onFace?: (scope: Scope, news: MeetFaceNews) => void;
   onChat?: (scope: Scope, meetingId: string, lines: LiveChatLine[]) => Promise<void>;
   clock?: JoinerClock;
@@ -74,17 +74,17 @@ export interface MeetBrowserOptions {
   /** Optional hook that subscribes to `character.state` events for this receptionist. */
   subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
   /**
-   * Optional hook that takes the operator's copy of the meeting camera, in memory (s20-camera-mirror), and
-   * the room picture too when the receptionist's `meetings.room_picture` is `ask` (s20-room-picture).
+   * Optional hook that takes the operator's copy of the meeting camera, in memory, and
+   * the room picture too when the receptionist's `meetings.room_picture` is `ask`.
    */
   cameraCopy?: (scope: Scope) => Promise<GoogleMeetCameraCopy | undefined> | GoogleMeetCameraCopy | undefined;
-  /** Optional hook that takes the operator's copy of the character's voice, in memory (s20-voice-listen). */
+  /** Optional hook that takes the operator's copy of the character's voice, in memory. */
   voiceCopy?: (scope: Scope) => GoogleMeetVoiceCopy | undefined;
-  /** Optional hook that gives the receptionist's room sound for a Google Meet (D79). */
+  /** Optional hook that gives the receptionist's room sound for a Google Meet. */
   roomSound?: (scope: Scope) => GoogleMeetRoomSound | undefined;
   /**
-   * Optional hook that gives the receptionist's LiveKit meeting rooms (`speech: voice_runtime`,
-   * s1-livekit-meetings); undefined when LiveKit is not the receptionist's voice runtime.
+   * Optional hook that gives the receptionist's LiveKit meeting rooms (`speech: voice_runtime`);
+   * undefined when LiveKit is not the receptionist's voice runtime.
    */
   liveKit?: (scope: Scope) => GoogleMeetLiveKit | undefined;
   /** The service environment the display reads PATH and DISPLAY from. Test seam; default process.env. */
@@ -123,14 +123,14 @@ export const SPEECH_STEP = {
   ],
 } as const satisfies AdapterDescriptor<'channel'>['wizardSteps'][number];
 
-/** The wizard step of the `display` capability: one choice, with every adapter and the planned ones (D90). */
+/** The wizard step of the `display` capability: one choice, with every adapter and the planned ones. */
 export const DISPLAY_STEP = {
   id: 'display',
   title: 'Where Chrome draws for Google Meet',
   help: [
     "Chrome needs a display. Cardea starts a separate one of its own, once for the whole service, shared by every receptionist's Chrome profile; nothing of it shows on your screen.",
     ...DISPLAY_ADAPTERS.map((adapter) => `- ${adapter.id}: ${adapter.title}. ${adapter.summary}`),
-    ...PLANNED_DISPLAY_ADAPTERS.map((adapter) => `- ${adapter.id}: ${adapter.title} (planned, ${adapter.ticket}).`),
+    ...PLANNED_DISPLAY_ADAPTERS.map((adapter) => `- ${adapter.id}: ${adapter.title} (planned).`),
     'auto (the default) tries gamescope-headless where there is a Vulkan device, then xvfb, then existing when display_existing_ok is true. It never chooses desktop. Changing the display needs your approval at the terminal, and desktop can only be chosen there.',
   ].join('\n'),
   fields: [
@@ -237,7 +237,7 @@ export function meetChromeText(mode: GoogleMeetChromeMode): string[] {
       ];
 }
 
-/** How a person signs the receptionist's Google profile in. Cardea never types a password (D257). */
+/** How a person signs the receptionist's Google profile in. Cardea never types a password. */
 export function signInHelp(dir: string): string {
   return [
     `On this machine, with Cardea's meetings closed, run: ${signInCommand(dir)}`,
@@ -259,7 +259,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
     firstParty: false,
     settingsVersion: 1,
     settingsSchema: MeetBrowserSettingsSchema,
-    // No Google password is kept or typed (D257): a person signs the profile in once.
+    // No Google password is kept or typed: a person signs the profile in once.
     secrets: [],
     wizardSteps: [
       {
@@ -361,7 +361,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
             'For Zoom and Teams only, use joinly.',
             setupText(botUrl, voice),
           ].join('\n'),
-        // Google Meet opens in Cardea's own Chrome; Zoom and Teams only while the separate bot runs (PANT-3879).
+        // Google Meet opens in Cardea's own Chrome; Zoom and Teams only while the separate bot runs.
         async reaches(platform) {
           if (platform === 'google_meet') return true;
           if (platform !== 'zoom' && platform !== 'teams') return false;

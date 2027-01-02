@@ -1,4 +1,4 @@
-// The `stt.google` descriptor (PANT-3672): a phone call heard with the Google transcription that meetings and the
+// The `stt.google` descriptor: a phone call heard with the Google transcription that meetings and the
 // Talk page use, on the key of the receptionist's Google model or one of its own. No audio, text, key or provider
 // message reaches an error or a log.
 import {

@@ -1,11 +1,11 @@
-// `character.starters` (PANT-3535, D65-D67): a starter gallery of ready characters for an operator who has none,
+// `character.starters`: a starter gallery of ready characters for an operator who has none,
 // read from more than one adapter: the install's linked Flayr account, a folder of their own, and the starter
 // catalogue that ships with Cardea (`character.catalogue`). It reads and changes nothing; taking one is
 // `character.import`. Each catalogue entry carries its licence and credit, shown here before it is taken; a paid
-// item names who sells it, and Cardea takes no payment. A referral address carries the PANT-3528 sentence and
+// item names who sells it, and Cardea takes no payment. A referral address carries the sentence that says so and
 // `sign_up.referrals off` removes it; whether an entry has one never changes the order.
 //
-// Not `character.gallery`: that name already belongs to one library character's own pictures (s20).
+// Not `character.gallery`: that name already belongs to one library character's own pictures.
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -30,7 +30,7 @@ import { fromFlayr, linkedFlayr } from './character-flayr.js';
 /** The most subfolders of an operator's folder read for one gallery. */
 export const STARTER_FOLDER_MAX = 50;
 
-/** The sentence beside a paid item: who sells it, and that Cardea takes no payment (D8). */
+/** The sentence beside a paid item: who sells it, and that Cardea takes no payment. */
 export function soldBy(seller: { name: string; price: string }): string {
   return `Sold by ${seller.name} (${seller.price}); Cardea takes no payment.`;
 }
@@ -55,7 +55,7 @@ const output = z.strictObject({
     z.strictObject({
       adapter: z.string(),
       id: z.string(),
-      // Flayr and folder names are outside text (D47).
+      // Flayr and folder names are outside text.
       name: untrusted(z.string(), { source: 'operator' }),
       kind: z.enum(['2d', '3d']).nullable(),
       /** A picture on the maker's site (catalogue only; a Flayr still comes from `character.flayr.still`). */

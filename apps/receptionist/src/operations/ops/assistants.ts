@@ -1,32 +1,32 @@
-// Assistants (who) and roles (what) (PANT-3333, D108), on the CLI, the operator API and MCP alike (D27):
+// Assistants (who) and roles (what), on the CLI, the operator API and MCP alike:
 //
 //   assistants.list    every assistant (stored, and each receptionist's own derived one) and the roles it holds
 //   assistants.set     stores an assistant: the name callers hear, its manner, the character it wears (its look),
-//                      its own voice and the name a meeting shows (PANT-3338), the same on every role it holds
+//                      its own voice and the name a meeting shows, the same on every role it holds
 //   assistants.remove  removes a stored assistant no role uses
 //   assistants.face    how its face is drawn on the Talk page and the meeting camera: the still picture, 2D or
-//                      3D (PANT-3429); a face its character has no files for is refused with the reason
+//                      3D; a face its character has no files for is refused with the reason
 //   roles.templates    the four ready-made roles
 //   roles.show         each role's audience, default assistant, the others it allows and how it picks
 //   roles.assign       sets one role's audience, default assistant, allowed list and pick: `one` (the default
 //                      answers) or `mix` (picked by weight before the first word, the same person meeting the
-//                      same assistant again unless the role varies it, PANT-3359). A change that puts one
+//                      same assistant again unless the role varies it). A change that puts one
 //                      assistant on both sides of the wall (an outside role and an inside role) shows a warning
 //                      and needs a person: at the terminal it is confirmed by typing yes (--yes does not apply);
-//                      over the API and MCP it only creates a pending approval (D41). A role is not made
-//                      inside while it has a phone number or serves guests on a text channel (PANT-3339).
+//                      over the API and MCP it only creates a pending approval. A role is not made
+//                      inside while it has a phone number or serves guests on a text channel.
 //   assistants.compare per role and assistant: calls, score, outcomes, length and hang-ups, and whether there
-//                      are enough calls to tell (PANT-3359)
-//   numbers.assistant  the assistant the receptionist's line names for its calls (PANT-3337)
-//   meetings.assistant the assistant one meeting's invitation names (PANT-3337)
+//                      are enough calls to tell
+//   numbers.assistant  the assistant the receptionist's line names for its calls
+//   meetings.assistant the assistant one meeting's invitation names
 //
 // The line and meeting operations name one of the assistants the role allows; anything else is refused when
 // stored, and the call checks it again. Nothing a caller or an invitation's text says sets either.
 //
 // Storing or removing an assistant and the templates need install authority: a token limited to some
-// receptionists is refused (D10, D58). Such a token, like a browser session, reads only its own roles in
-// assistants.list (and the assistants those roles hold, PANT-3379), roles.show and assistants.compare, and may only ask for roles.assign on its own roles: that
-// waits as a pending approval and runs with install authority once a person approves it (PANT-3388). The role's
+// receptionists is refused. Such a token, like a browser session, reads only its own roles in
+// assistants.list (and the assistants those roles hold), roles.show and assistants.compare, and may only ask for roles.assign on its own roles: that
+// waits as a pending approval and runs with install authority once a person approves it. The role's
 // walls do not move with any of this: knowledge, audience of each channel, permissions and memory stay the role's.
 import { z } from 'zod';
 import { publicReachRefusal } from '../../assistants/audience.js';
@@ -100,9 +100,9 @@ const assistantOut = z.strictObject({
   name: operatorText,
   tone: operatorText.nullable(),
   bio: operatorText.nullable(),
-  /** The id of the library character it wears (PANT-3378); null wears none. */
+  /** The id of the library character it wears; null wears none. */
   character: z.string().nullable(),
-  /** Its own voice (PANT-3338); null speaks with the worn character's voice, or the role's speech settings. */
+  /** Its own voice; null speaks with the worn character's voice, or the role's speech settings. */
   voice: z
     .strictObject({
       provider: operatorText.nullable(),
@@ -115,7 +115,7 @@ const assistantOut = z.strictObject({
   meeting_name: operatorText.nullable(),
   /** True for a receptionist's own name and character, before anything is stored for it. */
   derived: z.boolean(),
-  /** How its face is drawn on the Talk page and the meeting camera (PANT-3429). */
+  /** How its face is drawn on the Talk page and the meeting camera. */
   face: faceField,
   /** What is drawn now: the face, or its fallback when the character has no files for it. */
   face_drawn: faceField,
@@ -138,7 +138,7 @@ export const assistantsListOperation: Operation<typeof listInput, typeof listOut
   mutates: false,
   async handler(ctx) {
     const read = await readAssistants(ctx.home);
-    // A limited token reads no further than its own receptionists' roles (D10).
+    // A limited token reads no further than its own receptionists' roles.
     const pairings = read.pairings.filter((p) => mayReach(ctx, p.role));
     const held = (slug: string) => pairings.some((p) => p.defaultAssistant === slug || p.allowed.includes(slug));
     const assistants = ctx.receptionists === undefined ? read.assistants : read.assistants.filter((a) => held(a.slug));
@@ -183,7 +183,7 @@ const setInput = z.strictObject({
   bio: personalitySchema.shape.bio,
   /** The id of a character in the install's library that it wears; absent wears none. */
   character: characterIdField.optional(),
-  /** Its own voice, used on every role it holds (PANT-3338); absent fields keep the worn character's. */
+  /** Its own voice, used on every role it holds; absent fields keep the worn character's. */
   voice_provider: CharacterVoiceSchema.shape.provider,
   voice_model: CharacterVoiceSchema.shape.model,
   voice: CharacterVoiceSchema.shape.voice,
@@ -239,7 +239,7 @@ export const assistantsSetOperation: Operation<typeof setInput, typeof changedOu
   output: changedOutput,
   surfaces: { cli: true, api: true, mcp: true },
   installWide: true,
-  // A name, a manner and a voice are heard by callers, like a receptionist's own persona (D41): a person confirms them
+  // A name, a manner and a voice are heard by callers, like a receptionist's own persona: a person confirms them
   // at the terminal, and over the API and MCP they wait as an approval.
   class: 'approval_required',
   scopes: ['admin'],
@@ -326,7 +326,7 @@ export const assistantsFaceOperation: Operation<typeof faceInput, typeof faceOut
   mutates: true,
   async handler(ctx, { assistant, face }) {
     if (ctx.receptionists !== undefined) {
-      // The look is the same on every role it holds, so only a token that reaches all of them changes it (D10).
+      // The look is the same on every role it holds, so only a token that reaches all of them changes it.
       const { pairings } = await readAssistants(ctx.home);
       const holders = pairings.filter((p) => allowedAssistants(p).includes(assistant)).map((p) => p.role);
       if (holders.length === 0 || !holders.every((role) => mayReach(ctx, role))) {
@@ -375,14 +375,14 @@ const pairingOut = z.strictObject({
   allowed: z.array(z.string()),
   /** True while nothing is stored: the receptionist's own assistant, locked to it, audience outside. */
   derived: z.boolean(),
-  /** `one`: the default answers. `mix`: picked by weight for each call (PANT-3359). */
+  /** `one`: the default answers. `mix`: picked by weight for each call. */
   pick: z.enum(['one', 'mix']),
   /** The mix: each assistant's weight, and whether a person meets the same one again. Null with `one`. */
   mix: z
     .strictObject({
       weights: z.record(z.string(), z.number().int()),
       keep_per_contact: z.boolean(),
-      /** `call`: picked by chance for each call. `week`: each has its week, in turn (PANT-3532). */
+      /** `call`: picked by chance for each call. `week`: each has its week, in turn. */
       turn: z.enum(['call', 'week']),
     })
     .nullable(),
@@ -474,12 +474,12 @@ async function crossingsOf(home: HomePath, input: PairInput): Promise<string[]> 
   return wallCrossings({ ...next, derived: false }, all);
 }
 
-/** Why the role cannot be made inside now: it can still be reached from outside (PANT-3339). Null otherwise. */
+/** Why the role cannot be made inside now: it can still be reached from outside. Null otherwise. */
 async function insideRefusal(ctx: OperationContext, input: PairInput): Promise<string | null> {
   if (input.audience !== 'inside') return null;
   const registered = await lines(ctx.home);
   const stored = await ctx.services.existingNumbers?.line(ctx.home, input.role);
-  // The number in its settings may answer for another receptionist by now, or for nobody (PANT-3521).
+  // The number in its settings may answer for another receptionist by now, or for nobody.
   const own = stored?.e164 === undefined ? undefined : await byNumber(ctx.home, stored.e164);
   const line = {
     e164: registered.find((l) => l.target === input.role)?.number ?? (own === undefined ? stored?.e164 : undefined),

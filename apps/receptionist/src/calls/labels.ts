@@ -1,4 +1,4 @@
-// What the operator said a conversation was, and whether it is put away (PANT-4926). One row beside the call, which is
+// What the operator said a conversation was, and whether it is put away. One row beside the call, which is
 // written once at its end; a row with neither a label nor an archive time is deleted, so none stands for nothing.
 import type { Store } from '../store/sqlite.js';
 import type { CallLabel } from './conversations.js';

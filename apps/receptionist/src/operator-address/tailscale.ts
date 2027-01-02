@@ -1,8 +1,8 @@
-// The tailscale adapter of the operator address (D92). `tailscale serve` publishes the operator
+// The tailscale adapter of the operator address. `tailscale serve` publishes the operator
 // listener, and nothing else, to the operator's own tailnet at the machine's ts.net name, with a
 // certificate every browser already trusts. The tailnet must have HTTPS certificates on. Funnel, which
 // would put the address on the internet, is refused at the port of this address and for the operator listener
-// at any port. It may publish other things of this computer, such as the address calls come in at (PANT-4118):
+// at any port. It may publish other things of this computer, such as the address calls come in at:
 // that one then has port 443, and this address takes another.
 //
 // The client is the operator's own: the Tailscale app or package, which keeps its daemon running with

@@ -1,4 +1,4 @@
-// The common English words of layer 3 (s23-private-index): a word on this list never blocks a lesson on its own, even
+// The common English words of layer 3: a word on this list never blocks a lesson on its own, even
 // when the install stored it ("please" does not block, "Halvorsen" does). It exempts single words only; runs of words
 // and numbers never use it. Fixed and shipped with the checker, English only (grill G7). The placeholder words are on
 // it, so a placeholder's name is never a private word.

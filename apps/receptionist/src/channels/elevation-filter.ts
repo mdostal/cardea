@@ -1,11 +1,11 @@
-// In-call passphrase unlock and re-lock filter (PANT-2677), limited to one contact's own records (D94).
+// In-call passphrase unlock and re-lock filter, limited to one contact's own records.
 // Sits between recording/channel and the conversation engine, outside the model:
 // - The passphrase is read from the secret store as the session starts; only its digest is kept. Every
 //   comparison runs in constant time. The model never sees the phrase, and `mask(turn)` hides any turn
 //   that carries an attempt from transcripts and events, synchronously, before anything keeps the turn.
 // - On a match, `recordsContact()` returns the same contact with `assurance: 'verified'` for this session
 //   only. The host passes it to the reads of that contact's own records and to nothing else: every other
-//   access and every action keeps the channel's assurance (D94).
+//   access and every action keeps the channel's assurance.
 // - An internal call (every party is a verified install contact) starts unlocked when enabled.
 // - When anyone else is present or joins, `noteOutsideParty()` re-locks and announces it; no unlock is
 //   offered for the rest of the session.
@@ -24,7 +24,7 @@ export interface ElevationConfig {
 /** Secret key for the per-receptionist elevation passphrase in the secret store. */
 export const ELEVATION_PASSPHRASE_SECRET = 'elevation.passphrase';
 
-/** Maximum wrong passphrase attempts before the call ends/hands off (D94). */
+/** Maximum wrong passphrase attempts before the call ends/hands off. */
 export const ELEVATION_MAX_ATTEMPTS = 3;
 
 /** What is published or kept of a turn that carried a passphrase attempt. */
@@ -54,7 +54,7 @@ export interface ElevationFilter {
   handler(inner: TurnHandler): TurnHandler;
   /**
    * The contact for reads of this contact's own records: `verified` while unlocked, else the original
-   * contact. The contact id never changes. Never use it for any other access or for an action (D94).
+   * contact. The contact id never changes. Never use it for any other access or for an action.
    */
   recordsContact(): ContactRef;
   /** True while the session is currently unlocked. */
@@ -69,7 +69,7 @@ export interface ElevationFilter {
   /** True when the last line spoken was this filter's. */
   spokeLast(): boolean;
   /**
-   * Whether the words heard so far may go to the model before the turn is final (PANT-3435): never when the
+   * Whether the words heard so far may go to the model before the turn is final: never when the
    * turn is an attempt, or when its end could be the start of the passphrase still being said.
    */
   mayAnticipate(turn: Turn): boolean;

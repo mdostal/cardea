@@ -1,6 +1,6 @@
-// The spoken lines of the start page (PANT-3527): what Cardea says while it reads, and how the receptionist would
+// The spoken lines of the start page: what Cardea says while it reads, and how the receptionist would
 // answer. They are said by a voice of the speech provider that is set up; the browser's own speech, which sounds
-// like a machine and is silent in many browsers, only stands in where that voice cannot be had (PANT-3555). Only ever
+// like a machine and is silent in many browsers, only stands in where that voice cannot be had. Only ever
 // used from a press: nothing plays before one, and every line is on the page as text as well.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelection, useServices } from '../../app/services';

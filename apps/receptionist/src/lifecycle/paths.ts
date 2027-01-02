@@ -1,4 +1,4 @@
-// Path safety helpers for backup, restore and remove (M5-11).
+// Path safety helpers for backup, restore and remove.
 // Enforces: no backups inside a git work tree, API/MCP targets strictly under <home>/backups/,
 // no symlinks followed when copying adapter/recording directories, and private 0700/0600 modes.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';

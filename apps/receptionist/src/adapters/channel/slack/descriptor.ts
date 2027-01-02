@@ -1,4 +1,4 @@
-// The `channel.slack` descriptor (c4-slack-adapter, plan section 4.7):
+// The `channel.slack` descriptor:
 // - Socket mode by default (outbound, no public address, no route bound).
 // - Webhook mode binds one POST route under `/hooks/<routeId>/events` with rawBody: true.
 // - All Chat SDK imports stay inside `adapters/channel/chat-sdk/`.

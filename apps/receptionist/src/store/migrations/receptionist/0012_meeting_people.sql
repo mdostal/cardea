@@ -1,5 +1,5 @@
 -- Who else is expected in a meeting, and who the meeting service said was speaking
--- (j3-meeting-screening, meetings plan 4.4, 4.9).
+-- (4.9).
 --
 -- `other_attendees` is a count and `operator_attends` a flag: no guest's address is stored. Both are
 -- null and 0 for a meeting joined by hand, where nobody knows.

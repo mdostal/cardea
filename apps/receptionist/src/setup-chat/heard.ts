@@ -1,4 +1,4 @@
-// What code hears in a setup chat message beside the model's notes (PANT-3516). A long message that says what the
+// What code hears in a setup chat message beside the model's notes. A long message that says what the
 // assistants should do fills the empty job of each role it fits, even when the model left every job empty; what
 // this install does not do yet goes on the "for later" list in the person's own words. Pure: the words are data.
 import { plain } from '../meetings/behaviour/text.js';
@@ -15,7 +15,7 @@ const KIND_CUES: Readonly<Record<RoleKind, RegExp>> = Object.freeze({
     /\b(?:team|staff|colleagues?|employees?|coworkers?|internal|inside|notes?|note-?taking|reminders?|tasks?|to-?dos?|summar\w*|follow[- ]?ups?|calendars?|schedul\w*|e-?mails?|inbox)\b/,
 });
 
-/** What is asked for but is another product's (D56): outreach, lookup and funnels plug in from elsewhere. */
+/** What is asked for but is another product's: outreach, lookup and funnels plug in from elsewhere. */
 const LATER_CUES: readonly { what: string; cue: RegExp }[] = [
   {
     what: 'outreach',

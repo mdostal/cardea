@@ -1,5 +1,5 @@
-// The figures of Insights as tables, one line per receptionist and one for all together, or as a list for one alone
-// (PANT-3892). Every number is a link to the conversations it counts. A plain 0 has nothing to open.
+// The figures of Insights as tables, one line per receptionist and one for all together, or as a list for one alone.
+// Every number is a link to the conversations it counts. A plain 0 has nothing to open.
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import type { InsightFigures } from '../api/operations';

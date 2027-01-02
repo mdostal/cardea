@@ -1,4 +1,4 @@
-// Busy times across a receptionist's calendars (S13.6, PANT-2941, grill G11, the read-only half of D57).
+// Busy times across a receptionist's calendars (grill G11, the read-only half).
 //
 // A calendar reader may answer `busy(window)` itself (Google asks freebusy.query for every listed
 // calendar); for the others busy times are worked out from `list`: every event that is not cancelled

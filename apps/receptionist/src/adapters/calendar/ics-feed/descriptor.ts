@@ -1,4 +1,4 @@
-// The `calendar.ics-feed` adapter descriptor (plan section 4.5, D16–D19, D24, D45).
+// The `calendar.ics-feed` adapter descriptor.
 //
 // Read-only calendar adapter for a private iCalendar (.ics) feed address.
 // The feed address is treated as a secret (`FEED_URL`): it is entered in the terminal wizard,
@@ -73,7 +73,7 @@ export function calendarIcsFeedDescriptor(opts: CalendarIcsFeedOptions = {}): Ad
     ],
     wizardSteps: [FEED_STEP],
     async doctor(ctx): Promise<DoctorFinding[]> {
-      // Offline check only: never makes a network call (J3.26).
+      // Offline check only: never makes a network call.
       const hasUrl = await ctx.hasSecret(ICS_FEED_SECRET_NAME);
       if (!hasUrl) {
         return [

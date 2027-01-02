@@ -1,7 +1,7 @@
-// The settings operations (R0.15): show and change the settings of one receptionist, and the
+// The settings operations: show and change the settings of one receptionist, and the
 // install-level settings. The confirmation rules are the `confirm` declarations below: raising the
-// level, letting the receptionist respond and choosing an adapter each need one (B5.3, B5.15), and
-// how it was given goes into the audit row. A recording or safety key is protected (B5.24, B5.27):
+// level, letting the receptionist respond and choosing an adapter each need one, and
+// how it was given goes into the audit row. A recording or safety key is protected:
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
@@ -78,7 +78,7 @@ const showOutput = z.strictObject({
     .describe('whether the sound of phone calls can be recorded'),
 });
 
-/** The adapters in the order and the words of the Settings screen (PANT-3424). */
+/** The adapters in the order and the words of the Settings screen. */
 function inPlainWords<T extends { capability: string; adapter: string | null; settings: string }>(rows: readonly T[]) {
   const order = Object.keys(CONNECTION_LABELS);
   const at = (row: T) => (order.indexOf(row.capability) + order.length) % order.length;
@@ -166,7 +166,7 @@ const thinkingOutput = z.strictObject({
   next: z.string(),
 });
 
-/** The quick model, the deep thinker behind it, and what each choice costs (PANT-3537). */
+/** The quick model, the deep thinker behind it, and what each choice costs. */
 export const settingsThinkingOperation: Operation<typeof showInput, typeof thinkingOutput> = {
   name: 'settings.thinking',
   description:
@@ -205,7 +205,7 @@ const recordingOutput = z.strictObject({
   next: z.string(),
 });
 
-/** What callers hear first on a recorded call, in the stored wording or in one that is only tried (PANT-4294). */
+/** What callers hear first on a recorded call, in the stored wording or in one that is only tried. */
 export const settingsRecordingOperation: Operation<typeof recordingInput, typeof recordingOutput> = {
   name: 'settings.recording',
   description:
@@ -236,12 +236,12 @@ const changeOutput = z.strictObject({
   changed: z.boolean(),
   revision: z.number(),
   next: z.string(),
-  /** Said when what is stored now is not what was given: a level of the room sound that was too loud (PANT-4293). */
+  /** Said when what is stored now is not what was given: a level of the room sound that was too loud. */
   note: z.string().optional(),
-  /** Changing a phone agent choice (s28-phone-agent): what is still at the provider, for the operator to clear. */
+  /** Changing a phone agent choice: what is still at the provider, for the operator to clear. */
   left: z.array(z.string()).optional(),
   /**
-   * Going back to Cardea from a phone agent (PANT-3646): the agent taken away at the provider, whether it was taken off
+   * Going back to Cardea from a phone agent: the agent taken away at the provider, whether it was taken off
    * its number and whether it was deleted there, so the page can say what was removed.
    */
   removed: z
@@ -331,7 +331,7 @@ const protectedChange = (key: string): string | undefined => {
 const asksAPerson = (key: string, value: string): boolean =>
   protectedChange(key) !== undefined && !isQuieter(key, value);
 
-/** What a connection does in each mode, for the person asked to approve a move to it (PANT-2940). */
+/** What a connection does in each mode, for the person asked to approve a move to it. */
 const AUTONOMY_WHAT: Readonly<Record<Autonomy, string>> = {
   observe_only: 'only observe its mail: no drafts and no sends',
   draft_only: 'draft replies and hold them; it never sends one',
@@ -352,7 +352,7 @@ const autonomyAsksAPerson = (key: string, value: string): boolean => {
 
 /**
  * Over the API and MCP: a move of a connection toward more autonomy than it has now is a pending
- * approval (D41). When what it has now cannot be read, it is one too.
+ * approval. When what it has now cannot be read, it is one too.
  */
 async function autonomyRaised(slug: Slug, key: string, value: string, check?: ApprovalCheck): Promise<boolean> {
   const to = autonomyTo(key, value);
@@ -372,7 +372,7 @@ const INSTALL_SHOWN: Readonly<Record<string, 'public_base_url' | 'knowledge_leve
   'approvals.wait_minutes': 'approvals_wait_minutes',
 };
 
-/** A value as it is shown next to another before approval (PANT-3542): text, cut at 200 characters. */
+/** A value as it is shown next to another before approval: text, cut at 200 characters. */
 const shownValue = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
 
 /** A fixed text about "this receptionist", said about the one it is. */
@@ -381,7 +381,7 @@ const about = (what: string, name: string): string =>
     ? what.replace(/\b(?:this|the) receptionist\b/i, () => name)
     : `For ${name}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`;
 
-/** An order of the ways into meetings that can call a meeting's phone number (PANT-4311). */
+/** An order of the ways into meetings that can call a meeting's phone number. */
 const mayPhone = (key: string, value: string): boolean =>
   /^meetings\.orders?(?:\.|$)/.test(key) && (value.trim() === 'default' || /\bdial_in\b/.test(value));
 
@@ -465,8 +465,8 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
     if (!result.ok) {
-      // `channels` is written only by the `channels.*` operations (channels plan 4.2) and
-      // `meetings.joiners` only by `meetings.joiners.*` (meetings plan 4.6). Their refusals name no
+      // `channels` is written only by the `channels.*` operations and
+      // `meetings.joiners` only by `meetings.joiners.*`. Their refusals name no
       // input beyond the fixed key, so every surface, the API included, shows them.
       if (key === 'channels' || key === 'meetings.joiners') throw new RefusedOperationError(result.reason);
       throw new OperationError(result.reason);
@@ -530,7 +530,7 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
-  // Planned and not built yet: refused with its ticket before a prompt or an approval (PANT-3021).
+  // Planned and not built yet: refused before a prompt or an approval.
   refuse: ({ adapter }) => plannedRefusal(adapter),
   approvalSummary: byName(adapterText),
   confirm: {
@@ -686,7 +686,7 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   },
 };
 
-// `settings wizard` (B6.8 + S1.123): the setup wizard's steps of one capability on an existing
+// `settings wizard`: the setup wizard's steps of one capability on an existing
 // receptionist, or `phone` to finish/repeat the phone path's staged effects (buy and bind).
 
 const wizardInput = z
@@ -793,7 +793,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   async handler(ctx, input) {
     const { slug: _slug, capability, ...rest } = wizardAnswers(input);
     if (capability === 'phone') {
-      // A hard limit, whatever confirmation a call claims to carry (D41): buying a number and pointing
+      // A hard limit, whatever confirmation a call claims to carry: buying a number and pointing
       // a number's calls here are done by a person at this machine's terminal, never by a remote client.
       if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
         throw new OperationError(

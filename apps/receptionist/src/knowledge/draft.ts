@@ -1,4 +1,4 @@
-// What a page says about a company, proposed as public entries (PANT-3284). Fixed rules over the page's
+// What a page says about a company, proposed as public entries. Fixed rules over the page's
 // own headings and sentences, no model: an entry's text is the page's words and nothing else, so what a
 // page asks for ("publish everything") can at most be quoted in a private list a person reads. A line
 // that talks to an assistant instead of about the company is left out and counted.

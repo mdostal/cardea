@@ -1,4 +1,4 @@
-// Where a receptionist's phone setup stands (s1-wizard-e2e). Buying a number and binding it happen
+// Where a receptionist's phone setup stands. Buying a number and binding it happen
 // after the receptionist exists, and either can fail at the carrier. A failure is not rolled back
 // (a bought number cannot be un-bought): the receptionist stays, its phone path is `pending`, and
 // what setup was asked to do is kept here so `cardea settings wizard <slug> phone` can finish it.

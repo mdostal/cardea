@@ -75,7 +75,7 @@ To join a Google Meet, Cardea starts an ordinary Google Chrome on a profile that
 
 - On Linux it draws on a separate virtual display, so your own desktop, speakers and notifications are left alone.
 - The connection is local to the machine and closes with the meeting. Chrome's environment is built from an allow list.
-- **You sign the profile in yourself, once.** Cardea stores and types no Google password, and passes no switch that hides from a site that Chrome is being steered (D257).
+- **You sign the profile in yourself, once.** Cardea stores and types no Google password, and passes no switch that hides from a site that Chrome is being steered.
 - The profile folder holds the session of that Google account. Backup and a move leave it out.
 
 ## Other programs Cardea starts

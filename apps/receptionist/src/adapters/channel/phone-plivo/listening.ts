@@ -1,7 +1,7 @@
-// A Plivo call heard by the receptionist's own speech-to-text adapter (PANT-2932, D16-D19): the caller's
+// A Plivo call heard by the receptionist's own speech-to-text adapter: the caller's
 // 8 kHz mu-law goes to the `stt` capability as it arrives (as 16-bit PCM when the adapter takes no mu-law),
 // and its phrases reach the conversation as the channel's own listener gave them. A listener that fails
-// is opened again (PANT-4160); one that keeps failing ends the call with the speech failure line. Caller audio never goes to a provider the operator did not
+// is opened again; one that keeps failing ends the call with the speech failure line. Caller audio never goes to a provider the operator did not
 // choose. Failures are logged by kind only.
 import { type SttAdapter, SttError, type SttErrorKind } from '@cardea/conversation';
 import { muLawDecode } from '../../../room-sound/pcm.js';
@@ -50,7 +50,7 @@ const WORKED_MS = 20_000;
 const BEFORE_VOICE_BYTES = (LINE_RATE / 1000) * 400;
 
 /**
- * What the caller said and no final phrase holds yet, so that a new listener hears it whole (PANT-4160). Quiet before
+ * What the caller said and no final phrase holds yet, so that a new listener hears it whole. Quiet before
  * the first voice is not kept, and past `max` bytes the oldest goes.
  */
 function unwritten(max: number) {
@@ -78,8 +78,7 @@ function unwritten(max: number) {
 
 /**
  * Speech for one call: listens with `stt`, and speaks as `voice` does. A listener that fails is opened again, and
- * hears again what was said since the last finished phrase; only when that does not help either does the call end
- * (PANT-4160).
+ * hears again what was said since the last finished phrase; only when that does not help either does the call end.
  */
 export function adapterListening(stt: SttAdapter, voice: Omit<Speech, 'listen'>, log?: VoiceLog): Speech {
   const encoding = stt.encodings.includes('mulaw') ? 'mulaw' : 'pcm16';

@@ -1,10 +1,10 @@
-// Operator booking service: list requests, approve, refuse, and cancel a Cardea booking (D4.16).
+// Operator booking service: list requests, approve, refuse, and cancel a Cardea booking.
 // Approving claims the row atomically (`requested` -> `booking`) before calling the provider so
 // two concurrent approvals never book twice. `slot_taken` returns a plain refusal reason.
-// `create` is the operator's own meeting (PANT-2718): held for approval unless the receptionist's
+// `create` is the operator's own meeting: held for approval unless the receptionist's
 // `booking.create_mode` is `book` and the call did not come over MCP. `reschedule` moves a booking at
 // the provider; one that cannot move bookings (Calendly) is cancelled and a new one-use link is minted.
-// A busy time (S21-03): the operator's create and approve say what blocks it (`busy`), and with `overBusy`
+// A busy time: the operator's create and approve say what blocks it (`busy`), and with `overBusy`
 // book over it where the calendar allows; a caller's booking never asks either and stays `slot_taken`.
 import {
   type BookingAdapter,
@@ -22,30 +22,30 @@ import { mayBeBooked } from './uncertain.js';
 /** `hold` keeps an operator-made meeting for approval; `book` books it at once (`booking.create_mode`). */
 export type CreateMode = 'hold' | 'book';
 /**
- * `busy` is set when the time is busy (S21-03): on a refusal, with the request still held as `booking`;
+ * `busy` is set when the time is busy: on a refusal, with the request still held as `booking`;
  * on a held meeting that asked to book over, so the pending approval shows what it would book over.
  */
 export type BookingActionResult =
   | { ok: true; booking: StoredBooking; busy?: BookingBusy }
   | { ok: false; reason: string; busy?: BookingBusy; booking?: StoredBooking };
 
-/** Said to the operator when the receptionist's own calendar is busy at the time (S21-03). */
+/** Said to the operator when the receptionist's own calendar is busy at the time. */
 export const BUSY_ON_CALENDAR =
   "That time is busy on the receptionist's own calendar (see busy). The request is held: book over it with --over-busy (over_busy), or choose another time.";
 
-/** Said to the operator when Cal.com or Calendly refuse the time (S21-03). */
+/** Said to the operator when Cal.com or Calendly refuse the time. */
 export const PROVIDER_REFUSED =
   'The booking provider refused the time (its reason is under busy). It cannot be booked over there; choose another time.';
 
-/** Said when booking over is asked of a calendar that decides what is free itself (S21-03). */
+/** Said when booking over is asked of a calendar that decides what is free itself. */
 export const CANNOT_BOOK_OVER =
   'This calendar cannot book over a busy time: the booking provider decides what is free. Choose another time.';
 
-/** Said when booking over is asked for a caller's request (S21-03, G9). */
+/** Said when booking over is asked for a caller's request. */
 export const ONLY_OPERATOR_OVER =
   "Only a meeting you created can be booked over a busy time; a caller's request cannot.";
 
-/** How the operator asked to treat a busy time (S21-03). */
+/** How the operator asked to treat a busy time. */
 export interface BusyOptions {
   /** Book over a busy time where the calendar allows it; only the operator on the CLI or operator API. */
   overBusy?: boolean;
@@ -54,7 +54,7 @@ export interface BusyOptions {
 const LOOK_FIRST =
   'It is not known whether the booking provider made this booking. Look in the calendar there; a minute after the attempt you can refuse the request here to clear it.';
 
-/** What approving or turning down a request answers once its time has passed (PANT-3416). */
+/** What approving or turning down a request answers once its time has passed. */
 export const EXPIRED = 'This request expired: its time passed without an answer. Offer the person a new time.';
 
 /** A meeting the operator asks for (`booking.create`). The first attendee is the main one. */
@@ -67,7 +67,7 @@ export interface NewMeeting {
   note?: string;
   meetingLink?: boolean;
   /**
-   * Booked on a setup link (S16-11): the main attendee's first such booking is the intake call, and its
+   * Booked on a setup link: the main attendee's first such booking is the intake call, and its
    * title and invitation say so and what to have ready. A later one by the same address is ordinary.
    */
   setupLink?: boolean;
@@ -118,7 +118,7 @@ export function createBookingService(
   adapter: BookingAdapter | undefined,
   settings: BookingServiceSettings = DEFAULT_SETTINGS,
 ): BookingService {
-  /** An unanswered request whose time has come is marked expired before anyone reads or approves it (PANT-3416). */
+  /** An unanswered request whose time has come is marked expired before anyone reads or approves it. */
   const expire = () => store.expirePast(new Date(settings.now?.() ?? Date.now()).toISOString());
 
   const cancelAt = (at: BookingAdapter, booking: StoredBooking, id: string, signal: AbortSignal) =>

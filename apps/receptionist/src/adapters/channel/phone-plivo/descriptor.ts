@@ -21,7 +21,7 @@ export function routing(own: Answers) {
   });
 }
 /**
- * The channel's own speech on a line with no Deepgram key (PANT-2932): calls are heard by the stt adapter
+ * The channel's own speech on a line with no Deepgram key: calls are heard by the stt adapter
  * and spoken by the tts adapter, and anything left to it fails, which the caller hears as the failure line.
  */
 const keyless: Speech = {
@@ -69,7 +69,7 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
     secrets: [
       { name: 'AUTH_TOKEN', purpose: 'Verify Plivo call signatures.', required: true, receptionistOnly: true },
       {
-        // Asked by the stt.deepgram step and copied here (PANT-2932); an install from before keeps its own.
+        // Asked by the stt.deepgram step and copied here; an install from before keeps its own.
         name: 'DEEPGRAM_API_KEY',
         purpose:
           'Transcribe live calls when no speech-to-text adapter is set, and speak them when no text-to-speech adapter is set.',
@@ -81,10 +81,10 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       {
         id: 'calls',
         title: 'Plivo calls',
-        // In plain words (PANT-2746, f37, f45).
+        // In plain words (f37, f45).
         help: [
           'Plivo carries the call; this receptionist’s speech-to-text adapter turns what callers say into text. That is Deepgram, a speech service, unless you choose another; its key is asked in its own step. Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
-          // What Deepgram costs when it listens and speaks, as it does unless other adapters are set (PANT-3164).
+          // What Deepgram costs when it listens and speaks, as it does unless other adapters are set.
           deepgramPriceLine(),
         ].join('\n'),
         fields: [

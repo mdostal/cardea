@@ -1,5 +1,5 @@
-// The lessons one receptionist could share (s23-restate, docs/plan.md sections 2 and 3.3 of
-// cardea-s23-improve-for-others). For one receptionist (D10) it reads the candidates, the screening questions and
+// The lessons one receptionist could share.
+// For one receptionist it reads the candidates, the screening questions and
 // `improve.budget_cents` from its own database, builds the install's private index and the scan rules, and runs
 // `restateCandidates` with the restater it is given. It only reads: lessons are worked out on demand and stored
 // nowhere.

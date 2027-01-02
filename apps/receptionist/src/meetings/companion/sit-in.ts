@@ -1,4 +1,4 @@
-// Sitting in as the operator's internal assistant (s18-sit-in, D108, D118 proposed). With a meeting's companion
+// Sitting in as the operator's internal assistant. With a meeting's companion
 // switch on, the seat stays when the operator joins or says "I am in it": the meeting's conversation is handed
 // over and ended without a word, and the internal role's assistant stays on, announced, listening, and silent.
 //
@@ -18,24 +18,24 @@ export const LATE_ARRIVAL_GAP_MS = 30_000;
 
 /** The assistant that sits in, and the operator's text for its three lines. */
 export interface CompanionSit {
-  /** The internal assistant's name (D108). */
+  /** The internal assistant's name. */
   name: string;
   /** `meetings.companion.announcement`; the default names the assistant. */
   announcement?: string;
   /** `meetings.companion.not_person_line`. */
   notPersonLine?: string;
   /**
-   * The inside step (s18-notice), when one runs: it hears each spoken line while listening, and stops for good once
+   * The inside step, when one runs: it hears each spoken line while listening, and stops for good once
    * listening stops. Its notes go to the operator only; nothing of it is said or posted.
    */
   inside?: { hear(line: { text: string }): void; stop(): void };
   /**
    * A meeting chat line that reads as a reply to the assistant ("stay quiet", "ask about …"): replies count only
-   * from the operator's verified destinations (s18-operator-replies), so it changes nothing and is only recorded.
+   * from the operator's verified destinations, so it changes nothing and is only recorded.
    */
   chatReply?(): void;
   /**
-   * Speaking up (s18-speak-up), when the role and the meeting allow a room line: it hears each spoken line and each
+   * Speaking up, when the role and the meeting allow a room line: it hears each spoken line and each
    * look at who is speaking, to find a pause, with who spoke when the room shows it. Once listening stops it stops
    * for good.
    */

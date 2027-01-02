@@ -1,4 +1,4 @@
-// The request handlers of `channel.phone-twilio` (s1-phone-twilio, D35, D42): plain functions over
+// The request handlers of `channel.phone-twilio`: plain functions over
 // `PublicRequest` and `PublicSocket`, so they are tested with a fake carrier and no network.
 //
 //   voice        the carrier's "a call comes in" webhook: answers with the relay TwiML, or busy
@@ -7,8 +7,8 @@
 //   whisper      run on the operator's leg before the bridge: "press 1 to accept"
 //   dial-result  posted when the operator's leg ends or never starts: done, or back to the relay
 //                in message-only mode
-//   companion    the transcription events of a forwarded call the inside assistant listens to
-//                (s18-phone-sit-in): final lines go to its private notes while the operator is on the call
+//   companion    the transcription events of a forwarded call the inside assistant listens to:
+// final lines go to its private notes while the operator is on the call
 //
 // Trust rules.
 // - Every request is authenticated first: the carrier's signature over the URL Cardea gave the
@@ -160,7 +160,7 @@ export class PhoneChannelError extends Error {
  * two anonymous callers are never one contact. `carrier_attested` needs a request whose signature
  * was checked, a readable number and the carrier's passed full attestation; everything else, the
  * attestation being absent included, is `claimed`. A carrier with its own words for the check passes
- * `numberCheck` instead, and only `verified` attests (PANT-3622).
+ * `numberCheck` instead, and only `verified` attests.
  */
 export function phoneContact(input: {
   salt: string;
@@ -203,16 +203,16 @@ export interface PhoneCallDeps {
   /** The contact a caller's derived id belongs to (knowledge/contact-links.ts); absent, itself. */
   resolveContact?(contactId: string): Promise<string>;
   forwardTargets: ForwardTargetResolver;
-  /** How long one phone rings and whether the next is tried when nobody answers (PANT-3738); absent, 25 and no. */
+  /** How long one phone rings and whether the next is tried when nobody answers; absent, 25 and no. */
   putThrough?(): Promise<PutThrough>;
   /**
    * The line the carrier speaks as the relay opens; `undefined` for a silent start. `contact` is the caller, so
-   * a role with several assistants greets with the one this call is picked for (PANT-3386).
+   * a role with several assistants greets with the one this call is picked for.
    */
   openingLine(mode: RelayMode, contact?: ContactRef, why?: 'no_line'): Promise<string | undefined>;
   /**
-   * The first words of a new call while audio is recorded (s1-recording-minimum): the announcement, in the
-   * wording chosen, with the greeting (PANT-4294); `undefined` when the greeting is said as it is. A rejection means the
+   * The first words of a new call while audio is recorded: the announcement, in the
+   * wording chosen, with the greeting; `undefined` when the greeting is said as it is. A rejection means the
    * receptionist's recording question is unanswered: the call is refused with a busy signal and
    * never answered. Absent, nothing is announced.
    */
@@ -229,23 +229,23 @@ export interface PhoneCallDeps {
   /** The call is about to ring the operator: its recording ends first. */
   recordingLeaves?(channelSessionRef: string): Promise<void>;
   /**
-   * Whether this call is the operator's forwarding test of an old line coming back through it
-   * (s11-one-phone): `from` is the caller, `forwardedFrom` the number that forwarded it when the
+   * Whether this call is the operator's forwarding test of an old line coming back through it:
+   * `from` is the caller, `forwardedFrom` the number that forwarded it when the
    * carrier says. Records it and resolves true only then; any other call is screened as usual.
    */
   forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   /**
-   * A new call was answered busy and never reached a conversation (PANT-3654): it is stored as a missed call and
-   * the operator is told. The number goes with it only to be stored (PANT-3747). Never awaited by the answer; absent, nothing is kept.
+   * A new call was answered busy and never reached a conversation: it is stored as a missed call and
+   * the operator is told. The number goes with it only to be stored. Never awaited by the answer; absent, nothing is kept.
    */
   missed?(call: { callId: string; contactId: string; ends?: PhoneEnds }): Promise<void>;
   /**
-   * A finished call whose callback did not say whether the number was checked (PANT-4167): the carrier's record of
+   * A finished call whose callback did not say whether the number was checked: the carrier's record of
    * the call is read instead. It only fills in what the operator sees; the conversation is over. Never awaited.
    */
   lateCheck?(call: { callId: string; carrierCallId: string }): void;
   /**
-   * The install desk's answer for a new call on the install line (S13.20, D103): the route id of the
+   * The install desk's answer for a new call on the install line: the route id of the
    * receptionist that answers it, or `undefined` when this receptionist answers it itself. It sees ids
    * and the carrier's assurance only, never the number, and must resolve within its own budget.
    * Absent, every call is this receptionist's (single-owner mode).
@@ -271,7 +271,7 @@ export interface PhoneCallDeps {
   /** The calls of this receptionist's other channel instances, shared by all of them. */
   owners?: CallOwners;
   /**
-   * The inside assistant on forwarded calls (s18-phone-sit-in): it decides per call whether the caller hears the
+   * The inside assistant on forwarded calls: it decides per call whether the caller hears the
    * notice and the call is transcribed. Absent, no forwarded call has one.
    */
   companion?: PhoneCompanion;
@@ -288,11 +288,11 @@ interface PendingForward {
 interface Call {
   readonly callSid: string;
   readonly contact: ContactRef;
-  /** What the phone network said of the caller's number (PANT-3622). */
+  /** What the phone network said of the caller's number. */
   readonly numberCheck: NumberCheck;
-  /** The name the number is listed under, set only when the number's name lookup is on (PANT-3641). */
+  /** The name the number is listed under, set only when the number's name lookup is on. */
   readonly listedName?: string;
-  /** Both numbers of the call, for the operator's record only (PANT-3747). */
+  /** Both numbers of the call, for the operator's record only. */
   readonly ends: PhoneEnds;
   phase: Phase;
   /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
@@ -550,7 +550,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   // --- voice -----------------------------------------------------------------
 
-  /** A new call answered busy: refused, and kept as a missed call (PANT-3654). */
+  /** A new call answered busy: refused, and kept as a missed call. */
   const busyMissed = (callId: string, contactId: string, ends: PhoneEnds): PublicResponse => {
     void deps.missed?.({ callId, contactId, ends }).catch((error) => warn(error, 'a busy call was not kept as missed'));
     return xml(busyAndHangup());
@@ -568,7 +568,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
     if (known !== undefined) return xml(busyAndHangup());
 
-    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    // The operator's forwarding test of an old line, come back through it.
     if (deps.forwardTestArrived !== undefined) {
       const test = await deps
         .forwardTestArrived({
@@ -581,7 +581,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
     const stirVerstat = formValue(auth.params, 'StirVerstat');
     const numberCheck = twilioNumberCheck(stirVerstat, log);
-    // Sent only for a number with `VoiceCallerIdLookup` on (PANT-3641): outside text, for the operator only.
+    // Sent only for a number with `VoiceCallerIdLookup` on: outside text, for the operator only.
     const listedName = listedNameOf(formValue(auth.params, 'CallerName'));
     const caller = phoneContact({
       salt: await deps.contactSalt(),
@@ -940,7 +940,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
             transcription: { url: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.companion)}?call=${call.callSid}` },
           }),
       number: target.e164,
-      // No callerId: the operator's phone shows the caller's own number (s11-one-phone, D74).
+      // No callerId: the operator's phone shows the caller's own number.
       ...(settings.whisperAccept
         ? { whisperUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}` }
         : {}),

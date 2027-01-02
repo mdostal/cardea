@@ -1,4 +1,4 @@
-// Which receptionist of the install takes notes in one of the operator's own meetings (PANT-4248). Several can have
+// Which receptionist of the install takes notes in one of the operator's own meetings. Several can have
 // "Take notes in my meetings" on for the same calendar; the first that plans a meeting has it, and the others stay out.
 //
 // - A meeting goes by digests: of its event, and of its link with its start, so that a copy of it under another name

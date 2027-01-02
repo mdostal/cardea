@@ -1,4 +1,4 @@
-// What a CLI command shows of the running service (PANT-2522). The text channels run inside `cardea
+// What a CLI command shows of the running service. The text channels run inside `cardea
 // start`; the command is another process, whose own view of them is empty. So `channels list`, `status`
 // and `doctor` ask the service of this home for the state of each channel and put it over what they read
 // from the settings. With no service running they say `not_started`, as they know it.
@@ -10,7 +10,7 @@ import { bookingNoticeFindings } from './channels-services.js';
 
 /** How long a command waits for the service before it shows what it knows by itself. */
 const ANSWER_MS = 5_000;
-/** How long a live-call control waits: an end speaks the closing line first (PANT-2787). */
+/** How long a live-call control waits: an end speaks the closing line first. */
 const CONTROL_MS = 30_000;
 const NO_ANSWER = 'the running service did not answer';
 
@@ -71,7 +71,7 @@ export function withRunningService(services: OperationServices): OperationServic
 
   return {
     ...services,
-    // A process with no calls of its own sends live-call controls to the service (PANT-2787).
+    // A process with no calls of its own sends live-call controls to the service.
     ...(services.takeover === undefined || services.recording === undefined
       ? {
           inService: (home: HomePath, operation: string, body: Record<string, unknown>, limitMs?: number) =>

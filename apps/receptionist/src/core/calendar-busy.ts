@@ -1,5 +1,5 @@
-// The busy times of one receptionist's calendar for the pre-call cheatsheet (PANT-2946, S13.8): the same read
-// the booking path makes (S13.6), across the calendars the policy names. Opened per call and closed again.
+// The busy times of one receptionist's calendar for the pre-call cheatsheet: the same read
+// the booking path makes, across the calendars the policy names. Opened per call and closed again.
 import { busyAcross } from '../calendar/busy.js';
 import type { BusyResult, CalendarReader } from '../contracts/calendar.js';
 import type { HomePath } from '../home/resolve.js';

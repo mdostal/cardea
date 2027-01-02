@@ -1,13 +1,13 @@
-// How Cardea is in a meeting (PANT-4301): listen only, take part, run the meeting, or decide for you.
+// How Cardea is in a meeting: listen only, take part, run the meeting, or decide for you.
 //
 // - `meetings.stance` chooses it for one coming or running meeting, or for the meetings of one of the operator's own
 //   calendars. The receptionist's own choice is the setting `meetings.stance`, with `meetings.answer_to_name` beside
 //   it. A meeting's own choice wins, then its calendar's, then the receptionist's.
 // - Where the operator is in the meeting themselves, or expected in it, the setting `meetings.with_operator` holds
-//   instead of the receptionist's own choice (PANT-4525).
+//   instead of the receptionist's own choice.
 // - A running meeting follows a new choice within seconds.
 // - Only what makes it quieter goes straight through: listening only, and no answer to its name. Anything that lets
-//   it speak more waits for a person's approval, as the setting does (D41).
+//   it speak more waits for a person's approval, as the setting does.
 // - The announcement that it takes notes and records is no part of the choice: it is said in every one of them.
 import { z } from 'zod';
 import { OPERATOR_THERE } from '../../meetings/operator-there.js';
@@ -33,7 +33,7 @@ const input = z
     stance: z.enum([...STANCE_SETTINGS, 'unset']).optional(),
     /** Only listening: whether it answers when it is spoken to by name. */
     answer_to_name: z.enum(['on', 'off', 'unset']).optional(),
-    /** In a running meeting (PANT-4524): quiet for the rest of it, for three minutes, or no longer. */
+    /** In a running meeting: quiet for the rest of it, for three minutes, or no longer. */
     quiet: z.enum(['rest', 'now', 'off']).optional(),
   })
   .refine(({ id, calendar }) => (id === undefined) !== (calendar === undefined), {

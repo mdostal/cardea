@@ -183,7 +183,7 @@ code {
   color: var(--color-info);
 }
 
-/* outside text: a quiet marked block and its plain label (PANT-3419). The left rule and the label stay on every
+/* outside text: a quiet marked block and its plain label. The left rule and the label stay on every
    block; the shield shows once per card (UntrustedCard) or once per loose block. */
 .untrusted {
   display: block;
@@ -288,7 +288,7 @@ label.lbl {
   font-size: var(--scale-sm);
 }
 
-/* A choice that is planned and not built yet (PANT-3021): greyed, dashed, never selectable. The text keeps
+/* A choice that is planned and not built yet: greyed, dashed, never selectable. The text keeps
    the muted colour, which meets the contrast the tokens test holds it to. */
 .opt[data-planned="true"] {
   border-style: dashed;
@@ -305,7 +305,7 @@ label.lbl {
   font-weight: var(--weight-medium);
 }
 
-/* The raw ids of a choice or of the stack, closed until asked for (PANT-2740). */
+/* The raw ids of a choice or of the stack, closed until asked for. */
 .technical-names {
   margin: 0 0 var(--space-2);
 }
@@ -559,7 +559,7 @@ textarea.field {
   margin: var(--space-1) 0 0;
 }
 
-/* The opening line waits for the guest: prepared, not said (PANT-4933). */
+/* The opening line waits for the guest: prepared, not said. */
 .transcript li[data-prepared] .said {
   font-style: italic;
   opacity: 0.75;
@@ -903,7 +903,7 @@ textarea.field {
 
 .nav {
   display: flex;
-  /* On a phone the bar holds four screens and More (PANT-2739), which fit 360 px with both counts; this is a
+  /* On a phone the bar holds four screens and More, which fit 360 px with both counts; this is a
      last resort for narrower windows. */
   overflow-x: auto;
   margin: 0;
@@ -948,7 +948,7 @@ textarea.field {
   background: var(--color-primary);
 }
 
-/* on a phone (PANT-2739): every item is a full touch target, and More looks like the links beside it */
+/* on a phone: every item is a full touch target, and More looks like the links beside it */
 .shell:not(.wide) .nav li {
   min-width: var(--touch);
 }
@@ -1067,7 +1067,7 @@ textarea.field {
   fill: var(--color-accent);
 }
 
-/* approvals queue (D41: shown here, approved only at a terminal) */
+/* approvals queue (shown here, approved only at a terminal) */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -1102,7 +1102,7 @@ textarea.field {
   flex: 1 1 auto;
 }
 
-/* A kept terminal command, closed under one line (PANT-3649). */
+/* A kept terminal command, closed under one line. */
 .at-a-terminal {
   margin: var(--space-1) 0 var(--space-2);
 }
@@ -1170,7 +1170,7 @@ textarea.field {
 }
 
 /* A secondary button on the amber banner (Dismiss) takes the banner's own text colour: the primary teal on the
-   accent measured 3.5:1 in light and 1.2:1 in dark (PANT-2703, WCAG 2 AA needs 4.5:1). */
+   accent measured 3.5:1 in light and 1.2:1 in dark (WCAG 2 AA needs 4.5:1). */
 .call-alert .btn-secondary {
   color: var(--color-on-accent);
   border-color: var(--color-on-accent);
@@ -1291,7 +1291,7 @@ textarea.field {
   align-self: flex-start;
 }
 
-/* meetings screen and the meeting bar of the live panel (j3-meetings-ui) */
+/* meetings screen and the meeting bar of the live panel */
 .meetings {
   list-style: none;
   margin: 0;
@@ -1325,7 +1325,7 @@ textarea.field {
   margin-top: var(--space-2);
 }
 
-/* Which person in the meeting is the operator (PANT-4524): a name and its button share a line, long names wrap. */
+/* Which person in the meeting is the operator: a name and its button share a line, long names wrap. */
 .which-is-you ul {
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -1345,7 +1345,7 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
-/* A past meeting's page (PANT-3659): one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
+/* A past meeting's page: one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
 .meeting-page {
   display: grid;
   gap: var(--space-3);
@@ -1381,7 +1381,7 @@ textarea.field {
   padding-left: var(--space-6);
 }
 
-/* A meeting's chat (PANT-2758): each message is marked outside text, kept as its own lines. */
+/* A meeting's chat: each message is marked outside text, kept as its own lines. */
 .meeting-chat-list {
   list-style: none;
   margin: var(--space-2) 0 0;
@@ -1395,7 +1395,7 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
-/* A meeting's follow-up packet (PANT-2767): one person per item, best fit first, quotes as marked text. */
+/* A meeting's follow-up packet: one person per item, best fit first, quotes as marked text. */
 .meeting-followup-list {
   margin: var(--space-2) 0 0;
   display: grid;
@@ -1412,14 +1412,14 @@ textarea.field {
   gap: var(--space-2);
 }
 
-/* On your calendars (PANT-3758): long titles and calendar names wrap, nothing scrolls sideways. */
+/* On your calendars: long titles and calendar names wrap, nothing scrolls sideways. */
 .your-calendars {
   margin: var(--space-4) 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* "Take notes in my meetings" (PANT-4248): a part of its own above the list, one calendar to a line. */
+/* "Take notes in my meetings": a part of its own above the list, one calendar to a line. */
 .notes-switch {
   margin: var(--space-3) 0 var(--space-4);
   padding-bottom: var(--space-4);
@@ -1471,7 +1471,7 @@ textarea.field {
   clear: both;
 }
 
-/* Start a meeting (PANT-3740): one choice to a line, the line to say as a quote, and what is heard as it comes. */
+/* Start a meeting: one choice to a line, the line to say as a quote, and what is heard as it comes. */
 .start-choice {
   display: flex;
   gap: var(--space-2);
@@ -1566,7 +1566,7 @@ textarea.field {
   border-color: var(--color-primary);
 }
 
-/* How far through the whole setup: the plan's progress, not the four sections alone (PANT-3161). */
+/* How far through the whole setup: the plan's progress, not the four sections alone. */
 .wizard-bar {
   display: block;
   width: 100%;
@@ -1612,7 +1612,7 @@ textarea.field {
   border-bottom: 1px solid var(--color-border);
 }
 
-/* A plain label, in the body font (PANT-3162, walkthrough #12); the technical id is under "Technical names". */
+/* A plain label, in the body font (walkthrough #12); the technical id is under "Technical names". */
 .stack-adapter {
   font-weight: var(--weight-semibold);
 }
@@ -1781,7 +1781,7 @@ textarea.field {
   flex: 1;
   min-width: 0;
 }
-/* The media column (s20-live-layout): beside the transcript when wide, above it and collapsed when narrow. */
+/* The media column: beside the transcript when wide, above it and collapsed when narrow. */
 .conversation-body.stacked {
   flex-direction: column;
 }
@@ -1850,13 +1850,13 @@ textarea.field {
 .character-panel .backdrop {
   object-fit: cover;
 }
-/* The character's 2D face from its layers, moved as one by its head (PANT-3430). */
+/* The character's 2D face from its layers, moved as one by its head. */
 .character-panel .layered-face {
   position: absolute;
   inset: 0;
   transform-origin: 50% 60%;
 }
-/* The character's own 3D model, drawn over its backdrop; hidden until its first frame (PANT-3421). */
+/* The character's own 3D model, drawn over its backdrop; hidden until its first frame. */
 .character-panel .live-face {
   position: absolute;
   inset: 0;
@@ -1890,7 +1890,7 @@ textarea.field {
   padding: 0;
   border: 0;
 }
-/* The state, as the meeting camera draws it: a ring and a labelled badge (PANT-2801). */
+/* The state, as the meeting camera draws it: a ring and a labelled badge. */
 .character-panel[data-state="listening"] {
   box-shadow: inset 0 0 0 3px var(--color-primary);
 }
@@ -1941,7 +1941,7 @@ textarea.field {
   }
 }
 
-/* the offline screen (S12.02): covers the app while the install does not answer */
+/* the offline screen: covers the app while the install does not answer */
 .offline {
   width: 100%;
   max-width: 100%;
@@ -1973,7 +1973,7 @@ textarea.field {
   font-size: var(--scale-base);
 }
 
-/* the install card on the dashboard (S12.01) */
+/* the install card on the dashboard */
 .install-card {
   display: flex;
   flex-wrap: wrap;
@@ -1991,7 +1991,7 @@ textarea.field {
   margin: 0;
 }
 
-/* inbox (PANT-2943): one card per inbound thread, one column on a phone, two when wide */
+/* inbox: one card per inbound thread, one column on a phone, two when wide */
 .inbox-cards {
   list-style: none;
   margin: 0;
@@ -2063,7 +2063,7 @@ textarea.field {
   }
 }
 
-/* Try it now (PANT-3007): the short conversation after the browser wizard set up a receptionist. */
+/* Try it now: the short conversation after the browser wizard set up a receptionist. */
 .try-it {
   margin-top: var(--space-4);
 }
@@ -2083,7 +2083,7 @@ textarea.field {
   width: auto;
 }
 
-/* Talk: Start and Talk by voice side by side; the live voice line with its End (PANT-3415). */
+/* Talk: Start and Talk by voice side by side; the live voice line with its End. */
 .talk-start,
 .talk-voice-live {
   display: flex;
@@ -2112,7 +2112,7 @@ textarea.field {
   }
 }
 
-/* Who does what in the setup wizard (PANT-3395): a table, and one card per role on a narrow screen. */
+/* Who does what in the setup wizard: a table, and one card per role on a narrow screen. */
 .pick-grid {
   width: 100%;
   border-collapse: collapse;
@@ -2184,7 +2184,7 @@ textarea.field {
   }
 }
 
-/* The finished page after the browser wizard created a receptionist (PANT-3321). */
+/* The finished page after the browser wizard created a receptionist. */
 .finished-commands {
   list-style: none;
   padding: 0;
@@ -2210,7 +2210,7 @@ textarea.field {
   width: 100%;
 }
 
-/* The start page and the setup chat (PANT-3394). Speaking is the one main way (PANT-3518): one large button, the
+/* The start page and the setup chat. Speaking is the one main way: one large button, the
    other ways as small links under it. */
 .start-main {
   display: grid;
@@ -2262,7 +2262,7 @@ textarea.field {
   margin-left: var(--space-8);
 }
 
-/* The owner's own words in the setup talk (PANT-3617): a plain bubble, not the marked block for outside text. */
+/* The owner's own words in the setup talk: a plain bubble, not the marked block for outside text. */
 .setup-own {
   margin: 0;
   background: var(--color-raised);
@@ -2446,7 +2446,7 @@ textarea.field {
   justify-content: flex-start;
 }
 
-/* The numbers on offer and the places nearby (PANT-3544). */
+/* The numbers on offer and the places nearby. */
 .number-written {
   font-variant-numeric: tabular-nums;
 }
@@ -2471,7 +2471,7 @@ textarea.field {
   border-radius: var(--radius-medium);
 }
 
-/* The phone numbers (PANT-3521). */
+/* The phone numbers. */
 .number-get {
   margin-bottom: var(--space-4);
 }
@@ -2537,7 +2537,7 @@ textarea.field {
   margin: var(--space-2) 0 0;
 }
 
-/* The screens of one menu entry, as tabs above the screen (PANT-3419). On a phone they scroll sideways. */
+/* The screens of one menu entry, as tabs above the screen. On a phone they scroll sideways. */
 .section-tabs ul {
   display: flex;
   gap: var(--space-1);
@@ -2572,7 +2572,7 @@ textarea.field {
   background: var(--color-primary);
 }
 
-/* Home and Calendar lists (PANT-3419) */
+/* Home and Calendar lists */
 .today-meetings,
 .home-calls,
 .home-links {
@@ -2601,7 +2601,7 @@ textarea.field {
   white-space: nowrap;
 }
 
-/* layout helpers (PANT-3424): a row that wraps, a column with even gaps, a row pushed to both ends */
+/* layout helpers: a row that wraps, a column with even gaps, a row pushed to both ends */
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -2905,7 +2905,7 @@ textarea.field {
   font-weight: var(--weight-medium);
 }
 
-/* the button that says whose page this is, and opens the chooser (s34): in the top bar for one receptionist, at the
+/* the button that says whose page this is, and opens the chooser: in the top bar for one receptionist, at the
    head of the menu for several, one bar under the header on a phone */
 .who-open {
   display: flex;
@@ -3430,7 +3430,7 @@ textarea.field {
   padding: var(--space-3);
 }
 
-/* Conversations (s34): the types as buttons, then the count and Conversations or People, then one line each */
+/* Conversations: the types as buttons, then the count and Conversations or People, then one line each */
 .calls-screen > h1 {
   display: flex;
   flex-wrap: wrap;
@@ -3796,7 +3796,7 @@ textarea.field {
   }
 }
 
-/* narrowed further from Insights (PANT-3892): what to, and a press takes it off */
+/* narrowed further from Insights: what to, and a press takes it off */
 .filters .only {
   align-self: end;
   min-height: var(--touch);
@@ -3809,7 +3809,7 @@ textarea.field {
   cursor: pointer;
 }
 
-/* Insights (PANT-3892): four large numbers, a bar and a line for each receptionist, then the calls over time */
+/* Insights: four large numbers, a bar and a line for each receptionist, then the calls over time */
 .insights > h1 {
   display: flex;
   flex-wrap: wrap;
@@ -4300,7 +4300,7 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
-/* A separate Cardea that does not answer (PANT-3702): its name as text, not a link, with Remove beside it. */
+/* A separate Cardea that does not answer: its name as text, not a link, with Remove beside it. */
 .who-off {
   flex-wrap: wrap;
 }
@@ -4331,7 +4331,7 @@ textarea.field {
   justify-content: start;
 }
 
-/* the companies of one address (s51), in the chooser and on the page of one that is away */
+/* the companies of one address, in the chooser and on the page of one that is away */
 .company-rows {
   margin: 0;
   padding: 0;
@@ -4417,7 +4417,7 @@ textarea.field {
   gap: var(--space-2);
 }
 
-/* what callers may hear (PANT-3520): one question, then a list of facts with their own buttons */
+/* what callers may hear: one question, then a list of facts with their own buttons */
 .knowledge label:not(.knowledge-tick) {
   display: grid;
   gap: var(--space-1);
@@ -4506,7 +4506,7 @@ textarea.field {
   margin-top: 0;
 }
 
-/* who takes a booking (PANT-3506): number boxes stay short, days wrap on a phone */
+/* who takes a booking: number boxes stay short, days wrap on a phone */
 .booking-policy .field.number {
   width: 6em;
 }
@@ -4542,7 +4542,7 @@ textarea.field {
   min-height: var(--touch);
 }
 
-/* how it thinks (PANT-3537): the two models, one under the other on a phone */
+/* how it thinks: the two models, one under the other on a phone */
 .thinking-models {
   display: grid;
   gap: var(--space-3);
@@ -4778,7 +4778,7 @@ h1 + .btn,
   }
 }
 
-/* Lists of calls and people (PANT-3425): who and when on the first line, what about on the second, the rest small. */
+/* Lists of calls and people: who and when on the first line, what about on the second, the rest small. */
 .call-row > a {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -5023,7 +5023,7 @@ h1 + .btn,
   width: 60%;
 }
 
-/* in the shape of a list's rows (PANT-3618): a round mark, a name, and a shorter line under it */
+/* in the shape of a list's rows: a round mark, a name, and a shorter line under it */
 .skeleton-rows {
   gap: 0;
   padding: 0;
@@ -5156,7 +5156,7 @@ h1 + .btn,
   min-height: var(--touch);
 }
 
-/* Messages: who it is from and what they want read as rows, not as a stack of boxes (PANT-3425) */
+/* Messages: who it is from and what they want read as rows, not as a stack of boxes */
 .message-fields .untrusted,
 .message > .untrusted {
   display: grid;
@@ -5168,7 +5168,7 @@ h1 + .btn,
   background: none;
 }
 
-/* Calendar bookings: the guest's fields read as the same rows (PANT-3434) */
+/* Calendar bookings: the guest's fields read as the same rows */
 .booking-fields {
   display: flex;
   flex-direction: column;
@@ -5222,7 +5222,7 @@ h1 + .btn,
   margin-bottom: var(--space-4);
 }
 
-/* the call screen (s24-screen-shell): a window of its own on a second monitor or a phone */
+/* the call screen: a window of its own on a second monitor or a phone */
 .call-screen {
   display: flex;
   flex-direction: column;
@@ -5323,7 +5323,7 @@ h1 + .btn,
   padding-left: var(--space-4);
 }
 
-/* The operator's own notes (s24-own-notes): the list, then the box that adds one. */
+/* The operator's own notes: the list, then the box that adds one. */
 .own-notes-list {
   margin: 0 0 var(--space-2);
   padding-left: var(--space-4);
@@ -5345,7 +5345,7 @@ h1 + .btn,
   margin-top: auto;
 }
 
-/* Improve for others (PANT-3499): each share byte for byte, as it will be written. */
+/* Improve for others: each share byte for byte, as it will be written. */
 .share-file {
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -5355,7 +5355,7 @@ h1 + .btn,
   margin: var(--space-2) 0;
 }
 
-/* Who is speaking in a voice conversation (PANT-3518); typing as a small link beside the large voice button. */
+/* Who is speaking in a voice conversation; typing as a small link beside the large voice button. */
 .talk-speaker {
   font: var(--weight-semibold) var(--role-h3) / var(--lh-snug) var(--font-heading);
   margin: 0;
@@ -5365,7 +5365,7 @@ h1 + .btn,
   text-decoration: underline;
 }
 
-/* An assistant as somebody you call (PANT-3518): one card each, the large call button under the look. */
+/* An assistant as somebody you call: one card each, the large call button under the look. */
 .call-cards {
   display: grid;
   gap: var(--space-4);
@@ -5416,7 +5416,7 @@ h1 + .btn,
   }
 }
 
-/* The first five minutes (PANT-3527): four places in one column that wraps, so nothing scrolls sideways at phone
+/* The first five minutes: four places in one column that wraps, so nothing scrolls sideways at phone
    width, 768 px or 1280 by 720; the talk and what sits beside it go side by side only on a wide screen. */
 .first {
   max-width: 60rem;
@@ -5464,7 +5464,7 @@ h1 + .btn,
   color: var(--color-on-primary);
 }
 
-/* holds one place so it can slide in from the side it came from (PANT-3618) */
+/* holds one place so it can slide in from the side it came from */
 .first-slide {
   min-width: 0;
 }
@@ -5589,7 +5589,7 @@ h1 + .btn,
   margin: 0;
 }
 
-/* The four offers of the Connect place (PANT-3617): ticked from the service, each one press away. */
+/* The four offers of the Connect place: ticked from the service, each one press away. */
 .first-offers {
   list-style: none;
   margin: 0;
@@ -5635,14 +5635,14 @@ h1 + .btn,
   }
 }
 
-/* Speak into a text box (PANT-3517): the note beside the microphone button takes its own line. */
+/* Speak into a text box: the note beside the microphone button takes its own line. */
 .dictation-note {
   display: block;
   flex-basis: 100%;
   margin-top: var(--space-1);
 }
 
-/* Customize (PANT-3532): the three choices in one column, and beside them, always in sight on a wide screen, the
+/* Customize: the three choices in one column, and beside them, always in sight on a wide screen, the
    assistant as it is now: hear it, talk to it, save it. On a phone the save row stays at the bottom while something
    is not saved. */
 .customize {
@@ -6288,7 +6288,7 @@ h1 + .btn,
   }
 }
 
-/* a newer version is ready and this page is in use (PANT-3554) */
+/* a newer version is ready and this page is in use */
 .new-version {
   display: flex;
   flex-wrap: wrap;
@@ -6297,7 +6297,7 @@ h1 + .btn,
   gap: var(--space-3);
 }
 
-/* an approval with many lines (PANT-3553) */
+/* an approval with many lines */
 .long-changes {
   max-height: 16rem;
   overflow-y: auto;
@@ -6315,14 +6315,14 @@ h1 + .btn,
   min-width: 0;
 }
 
-/* The notice while a newer version waits for a live call to end (PANT-3605). */
+/* The notice while a newer version waits for a live call to end. */
 .restart-notice {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
-/* Connect your calendar (PANT-3608): one column to read down, the free times as a row of small tags. */
+/* Connect your calendar: one column to read down, the free times as a row of small tags. */
 .connect-calendar {
   max-width: 44rem;
 }
@@ -6343,7 +6343,7 @@ h1 + .btn,
 .connect-steps li {
   margin-bottom: var(--space-2);
 }
-/* The exact return address to copy for Google (PANT-3661): long, so it breaks anywhere. */
+/* The exact return address to copy for Google: long, so it breaks anywhere. */
 .copy-line code {
   overflow-wrap: anywhere;
 }
@@ -6376,7 +6376,7 @@ h1 + .btn,
   margin-right: var(--space-4);
 }
 
-/* First words (PANT-3609): each line with its own button to hear it. */
+/* First words: each line with its own button to hear it. */
 .first-words {
   display: grid;
   gap: var(--space-3);
@@ -6404,7 +6404,7 @@ h1 + .btn,
   min-width: 0;
 }
 
-/* Greetings (PANT-3657): the lines an assistant varies between, by kind, and ideas to add to them. */
+/* Greetings: the lines an assistant varies between, by kind, and ideas to add to them. */
 .greeting-kind {
   display: grid;
   gap: var(--space-3);
@@ -6487,7 +6487,7 @@ h1 + .btn,
   min-width: 0;
 }
 
-/* PANT-3612: the pass over the whole app. */
+/* The pass over the whole app. */
 
 /* A list drawn as cards has no bullets and starts where the page does. */
 .stack:is(ul, ol),
@@ -6903,7 +6903,7 @@ dialog.go-to {
   font-weight: var(--weight-semibold);
 }
 
-/* on a phone the top bar is one line (PANT-3645): the receptionist's name alone, cut short with its full name in the
+/* on a phone the top bar is one line: the receptionist's name alone, cut short with its full name in the
    menu it opens; the business stays for a screen reader */
 .shell:not(.wide) .who-org:not(.who-place) {
   position: absolute;
@@ -6943,7 +6943,7 @@ dialog.go-to {
   }
 }
 
-/* Home's "Waiting for you" with nothing in it: one line, no picture (PANT-3648) */
+/* Home's "Waiting for you" with nothing in it: one line, no picture */
 .home-nothing {
   padding-block: var(--space-3);
 }
@@ -7025,7 +7025,7 @@ details.card[open] > summary::before {
   background: var(--color-surface);
 }
 
-/* PANT-3612, from the design review: the way to the page by keyboard, notices that stay in view, and small signs */
+/* The way to the page by keyboard, notices that stay in view, and small signs */
 .skip-link {
   position: absolute;
   z-index: 10;
@@ -7173,7 +7173,7 @@ details.card[open] > summary::before {
   }
 }
 
-/* a live call in the list breathes as on the live page (PANT-3612) */
+/* a live call in the list breathes as on the live page */
 @media (prefers-reduced-motion: no-preference) {
   .live-row .dot {
     animation: motion-live 1.6s ease-in-out infinite;
@@ -7194,7 +7194,7 @@ details.card[open] > summary::before {
   border: 0;
 }
 
-/* Customize, parts that fold below 1100 px (PANT-3612): the talk first, then one line per part with its choice */
+/* Customize, parts that fold below 1100 px: the talk first, then one line per part with its choice */
 .custom-fold > summary[hidden] {
   display: none;
 }
@@ -7541,7 +7541,7 @@ details.card[open] > summary::before {
   padding-inline: var(--space-2);
 }
 
-/* From 700 to 1023 px the menu is a narrow rail (PANT-3645): each entry its icon with its name under it, the way the
+/* From 700 to 1023 px the menu is a narrow rail: each entry its icon with its name under it, the way the
    bar at the bottom of a phone shows them, so the screen keeps the width the full side menu would take. */
 .shell.wide.rail {
   grid-template-columns: 96px minmax(0, 1fr);
@@ -7577,7 +7577,7 @@ details.card[open] > summary::before {
   padding: var(--space-6);
 }
 
-/* PANT-3644: the row "j" and "k" stepped to has a visible focus, and the buttons of that row show their key. */
+/* The row "j" and "k" stepped to has a visible focus, and the buttons of that row show their key. */
 /* A row that is one link shows the link's own ring; any other row draws the ring round itself. */
 [data-row]:focus-visible,
 [data-row]:has(:focus-visible):not(:has(> a:focus-visible)) {
@@ -7615,7 +7615,7 @@ details.card[open] > summary::before {
   margin: 0;
 }
 
-/* background sound (PANT-4293): each sound with its play button at the end of its line */
+/* background sound: each sound with its play button at the end of its line */
 .sound-row,
 .own-sounds li {
   display: flex;

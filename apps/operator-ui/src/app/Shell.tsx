@@ -1,10 +1,10 @@
-// The frame around every screen. The menu entries (PANT-3419, PANT-3521, PANT-3659) are in `routes.tsx`: Home, Talk,
+// The frame around every screen. The menu entries are in `routes.tsx`: Home, Talk,
 // Conversations, Meetings, Calendar, Contacts, Insights, Knowledge, Assistants, Phone numbers and Settings; an entry with several screens shows them as tabs above the screen.
 // Narrow (360 to 420 px, the design width): one column, the bottom navigation with the first four entries, and
-// More for the rest (PANT-2739). From 700 px the menu sits beside the screen: from 700 to 1023 px as a narrow rail of
-// icons with their names under them, from 1024 px as the full side menu (PANT-3645).
+// More for the rest. From 700 px the menu sits beside the screen: from 700 to 1023 px as a narrow rail of
+// icons with their names under them, from 1024 px as the full side menu.
 // The top bar holds the mark and the menu with the install and devices links, "Pop out" and "Sign out". With one
-// receptionist its name stands there too (on a phone one line, PANT-3645). With several (s34) the company is at the
+// receptionist its name stands there too (on a phone one line). With several the company is at the
 // head of the menu and the row of faces to its right, above the screen; on a phone both are one bar under the header.
 // The call alert banner sits above every screen.
 
@@ -65,7 +65,7 @@ function NavItem({ section, active }: { section: Section; active: boolean }) {
   const { path, label, icon, badge: Badge } = section;
   const { count } = useUnread();
   const badge = section.screens.some((screen) => screen.path === BADGED) && count ? count : null;
-  // The count pops once each time it goes up (PANT-3618); the new key replays the pop.
+  // The count pops once each time it goes up; the new key replays the pop.
   const rises = useRise(badge ?? 0, count !== null);
   return (
     <li>
@@ -276,7 +276,7 @@ export function Shell() {
   useDocumentTitle([label, whose, company].filter(Boolean).join(' · ') || undefined);
   useArrival();
   useKeptFocus();
-  // Setting up is one thing at a time: the menu waits until it is done or left (PANT-3612).
+  // Setting up is one thing at a time: the menu waits until it is done or left.
   const [location] = useLocation();
   const settingUp = location === START_PATH || location.startsWith(`${START_PATH}/`);
   const someone = (useReceptionists().list?.length ?? 0) > 0;

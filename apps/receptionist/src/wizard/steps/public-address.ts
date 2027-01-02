@@ -1,7 +1,7 @@
-// The wizard's public-address step (D45, core step): choose the provider, show the address, check that
-// it answers from the outside, and store it as `public_base_url`. It is written against the step seam
-// of f6-wizard-plan-runner: an answer validated by its own schema (the answers file accepts it as is)
-// and the dependencies passed in; the runner registers it when it is on dev.
+// The wizard's public-address step (core step): choose the provider, show the address, check that
+// it answers from the outside, and store it as `public_base_url`. It is written against the runner's step seam:
+// an answer validated by its own schema (the answers file accepts it as is)
+// and the dependencies passed in.
 
 import { z } from 'zod';
 import { checkReachable, type Reachability } from '../../tunnel/check.js';

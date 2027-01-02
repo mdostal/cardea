@@ -1,12 +1,12 @@
-// The dispatch engine of one receptionist (PANT-2939, S13.10). It stores the lists a pipeline handed
+// The dispatch engine of one receptionist. It stores the lists a pipeline handed
 // over, works them one person at a time through a driver for the channel, follows up per the dispatch,
 // owns the threads it starts (thread owner `cardea`, set by `dispatch`), and records what happened as
 // outcomes a pipeline reads back or receives on its webhook.
 //
 // What it never does:
 // - send text or dial without approval. A text driver only prepares: a held draft the operator approves, or sends from
-//   Gmail or LinkedIn by hand. Sending an approved draft is `replies.approve` (PANT-2940). Under
-//   `auto_screen`, sending a kind of reply with no approval is earned per route and kind (S13.9); the
+//   Gmail or LinkedIn by hand. Sending an approved draft is `replies.approve`. Under
+//   `auto_screen`, sending a kind of reply with no approval is earned per route and kind; the
 //   routes `dispatch` and the kinds `first_message` and `follow_up` are what that story promotes.
 //   Nothing is promoted in this version.
 // - prepare anything past what the connection's autonomy mode allows: observe-only prepares nothing,
@@ -92,7 +92,7 @@ export type DriverResult =
   | { ok: false; reason: 'refused'; detail: string };
 
 /**
- * What a channel offers a dispatch: prepare one message for one person, never send it (PANT-2939).
+ * What a channel offers a dispatch: prepare one message for one person, never send it.
  * Calls use Dial instead because the approved action has an immediate external effect.
  */
 export interface DispatchDriver {
@@ -111,7 +111,7 @@ export const CALL_TEXT = 'call';
 export interface DispatchDeps {
   dial?: Dial | undefined;
   store: Store;
-  /** The check before a call is placed (s46-gate); by default the one over `store`. */
+  /** The check before a call is placed; by default the one over `store`. */
   gate?: Pick<OutgoingGate, 'send'>;
   slug: Slug;
   drivers: DispatchDrivers;
@@ -121,7 +121,7 @@ export interface DispatchDeps {
   fetch?: typeof fetch;
   now?: () => Date;
   /**
-   * The shared contact check asked before a first message (PANT-4920); absent when none is chosen.
+   * The shared contact check asked before a first message; absent when none is chosen.
    * Opened once per engine; a checker that cannot be opened holds every first message.
    */
   contactCheck?: () => Promise<ContactCheck>;
@@ -214,7 +214,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
   }
 
   /**
-   * Asks the shared contact check whether a first message may go to this person (PANT-4920).
+   * Asks the shared contact check whether a first message may go to this person.
    * `taken`: skipped for good. `hold`, or no answer at all: waits until the date given, or a later look.
    * Silence is never read as free.
    */
@@ -280,7 +280,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
     return undefined;
   }
 
-  /** What the connection's autonomy mode lets a dispatch do now (D88). */
+  /** What the connection's autonomy mode lets a dispatch do now. */
   async function autonomyOf(
     dispatch: DispatchRow,
   ): Promise<{ ok: true; mode: Autonomy; send: 'on_approval' | 'by_hand' } | { ok: false; reason: SkipReason }> {
@@ -722,7 +722,7 @@ export function createDispatchEngine(deps: DispatchDeps) {
         // They asked to wait: no follow-up goes before the day they named.
         await updateItem(store, item.id, { followUpDueAt: new Date(waitAt).toISOString() }, now());
       }
-      // A no or a wait given to Cardea is kept where every other tool asks too, so none of them writes (PANT-4920).
+      // A no or a wait given to Cardea is kept where every other tool asks too, so none of them writes.
       const hold =
         kind === 'opted_out'
           ? ({ what: 'no' } as const)

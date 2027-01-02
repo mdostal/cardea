@@ -1,4 +1,4 @@
-// The OpenAI llm adapter (s1-llm-ai-sdk): OpenAI models through the Vercel AI SDK.
+// The OpenAI llm adapter: OpenAI models through the Vercel AI SDK.
 import { z } from 'zod';
 import { openaiKeyGuide } from '../provider-guides.js';
 import { llmDescriptor } from './descriptor-common.js';

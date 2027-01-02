@@ -1,5 +1,5 @@
-// Renders one model call into instructions and messages (s1-llm-ai-sdk, D38,
-// D42). The rules are the system message and nothing else is. Everything from
+// Renders one model call into instructions and messages.
+// The rules are the system message and nothing else is. Everything from
 // the other party, memory, a tool or a notice goes into user-role messages as
 // labelled data blocks; each block's text is JSON-encoded, so it cannot close
 // its own block or forge a label (a JSON string holds no raw line break).
@@ -28,7 +28,7 @@ const LABELS: Record<ContentPart['origin'], string> = {
   memory: 'memory',
   tool: 'tool result',
   system_notice: 'notice',
-  // A thought of the background brain (PANT-2904): model output over the other party's words, data like the rest.
+  // A thought of the background brain: model output over the other party's words, data like the rest.
   brain: 'thought',
 };
 

@@ -1,8 +1,8 @@
-// The only way outside text reaches the screen (D41, D46-D48): the caller's words, a reply, an operator line,
+// The only way outside text reaches the screen: the caller's words, a reply, an operator line,
 // a summary or a translation. The text is a React text node, never markup, inside a marked block with a quiet
 // label naming where it came from. Screens never render `untrusted` values any other way.
 //
-// PANT-3419: the mark stays, but it is quiet. Each block shows a plain label ("Caller", "Note") and tells a screen
+// The mark stays, but it is quiet. Each block shows a plain label ("Caller", "Note") and tells a screen
 // reader who said it ("Said by the caller"). Inside an `UntrustedCard` the card carries the one shield mark, so a
 // card with five caller fields shows one mark, not five.
 import { createContext, type ReactNode, useContext } from 'react';

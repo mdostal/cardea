@@ -1,4 +1,4 @@
-// An inside role's audience, enforced against the lines and channels it answers on (PANT-3339, D108).
+// An inside role's audience, enforced against the lines and channels it answers on.
 //
 // A role whose audience is `inside` answers the team only. It is never given a public line: buying or binding a
 // phone number for it, adding an existing number to it and widening one of its text channels to guests are all

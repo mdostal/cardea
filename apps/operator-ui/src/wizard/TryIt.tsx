@@ -1,12 +1,12 @@
-// "Try it now" (PANT-3007): once the browser wizard has set up a receptionist, a short typed conversation with it
+// "Try it now": once the browser wizard has set up a receptionist, a short typed conversation with it
 // to get the feel of how it sounds. Nothing happens unless the operator starts it. It runs `try.start`, `try.say`
 // and `try.end` in the operator service: the receptionist's stored rules, model and knowledge with no memory, so
 // nothing of a real caller is read or written and nothing of the conversation is stored.
 //
 // The receptionist's lines are model text: they come only from the envelope's `untrusted` part and are drawn as
 // text through UntrustedText. A line about how it sounds ("fewer fillers") changes it for the rest of the try; the
-// words saying so are Cardea's own. Keeping a change is `settings.set` on a protected key (D41): here it only
-// creates a pending approval, which the person decides below (D110).
+// words saying so are Cardea's own. Keeping a change is `settings.set` on a protected key: here it only
+// creates a pending approval, which the person decides below.
 import { type FormEvent, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { TryChange, Untrusted } from '../api/operations';
@@ -51,7 +51,7 @@ function greeting(untrusted: Untrusted, path: string): Line[] {
 export interface TryItProps {
   slug: string;
   startLabel?: string;
-  /** The assistant's name: when given, each reply is labelled with it instead of the generic tag (PANT-3411). */
+  /** The assistant's name: when given, each reply is labelled with it instead of the generic tag. */
   name?: string | undefined;
   /** Why the talk cannot start yet (e.g. the model key is missing): the start button is disabled and says so. */
   disabledReason?: string | undefined;

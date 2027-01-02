@@ -39,7 +39,7 @@ export const LAST_CALL_NEEDED =
 export const NO_CALL_TO_TAKE =
   'There is no call to allow: this receptionist does not call this meeting over a Plivo line. The meeting needs a number, and calling meetings must be allowed (meetings.dial_in.allowed).';
 
-/** Why a meeting that can only be called waits, on an account that holds one call at a time (PANT-4256). */
+/** Why a meeting that can only be called waits, on an account that holds one call at a time. */
 export const LAST_CALL_TEXT =
   'its number is the only way in, and that call would be the last one your phone account holds: whoever calls you meanwhile gets no ring. Allow that for this meeting (--last-call, or the box under Join a meeting), or raise phone_calls_at_once to what your account holds.';
 
@@ -96,7 +96,7 @@ export async function auditMeeting(
 }
 
 /**
- * Quiet in this meeting (PANT-4524), or no longer (undefined), whoever said so and wherever: stored for a return
+ * Quiet in this meeting, or no longer (undefined), whoever said so and wherever: stored for a return
  * and a restart, with one audit row. Whether that was a change.
  */
 export async function storeQuiet(

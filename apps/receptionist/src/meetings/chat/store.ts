@@ -1,6 +1,6 @@
-// Where a meeting's chat is kept (PANT-2758): the one module that reads and writes `meeting_chat`. An
-// import (PANT-2758) and the live reader (PANT-2761) both add through `add`, which stores each message
-// once by its dedupe key, and contact extraction (PANT-2759) reads through `list`.
+// Where a meeting's chat is kept: the one module that reads and writes `meeting_chat`. An
+// import and the live reader both add through `add`, which stores each message
+// once by its dedupe key, and contact extraction reads through `list`.
 //
 // Author and text are outside text: stored as text, never interpreted here, never logged.
 import { newOpaqueId } from '../../log/audit.js';

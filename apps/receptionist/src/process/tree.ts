@@ -1,4 +1,4 @@
-// Stopping a child and everything it started (PANT-3724, docs/research/windows-install.md 1.3). On Linux and
+// Stopping a child and everything it started (docs/research/windows-install.md 1.3). On Linux and
 // macOS a child started with `detached: true` leads its own process group, and a negative pid signals the whole
 // group. Windows has no process groups Node can signal: `process.kill(-pid)` stops nothing there, so the tree is
 // ended with `taskkill /T`, which walks the parent-child links instead.

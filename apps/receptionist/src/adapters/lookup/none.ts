@@ -1,4 +1,4 @@
-// `lookup.none` (s24-research): no lookups. The call screen still lists the names and sites heard, and a press on
+// `lookup.none`: no lookups. The call screen still lists the names and sites heard, and a press on
 // Look up says lookups are off; nothing leaves the install.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

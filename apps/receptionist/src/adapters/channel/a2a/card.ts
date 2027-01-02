@@ -1,4 +1,4 @@
-// The agent card of one receptionist (channels plan 4.6): who it is, where its endpoint is, and that a
+// The agent card of one receptionist: who it is, where its endpoint is, and that a
 // peer needs a bearer token. It is made from the settings of `channel.a2a` and the endpoint's address
 // and from nothing else, so nothing of the receptionist's memory, knowledge or other settings can be
 // in it. The protocol changed the shape of the card between 0.3 and 1.0; both are made from the same

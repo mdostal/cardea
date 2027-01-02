@@ -1,4 +1,4 @@
-// The operator's own notes and the call's wall (s24-own-notes S24.21; the wall of s18-room-writer, proposed D120).
+// The operator's own notes and the call's wall.
 // An own note is inside text. The outside step has no field for one; this is the net behind that: as the assistant
 // sits in with a line that may reach the room, the meeting's notes go to the wall its outside step checks against,
 // and so does every note added or edited from then on. A note kept by another process (the CLI) during the call is

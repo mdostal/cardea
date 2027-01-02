@@ -1,4 +1,4 @@
-// The points step of the call screen (s24-points, proposed D125): an inside step of the internal role that reads
+// The points step of the call screen: an inside step of the internal role that reads
 // the meeting as it goes and writes, for the operator only, quick points (at most 3 a run, 120 characters each),
 // changes to the agreed and open list, and the names and hosts heard as lookup candidates. It is modelled on the
 // s18 inside step (notice.ts): one model call with no tools, under fixed rules it cannot change, the call text as
@@ -544,7 +544,7 @@ export function roomPointsStep(
     timers: PointsTimers;
     limitCents: number;
     agenda?: () => readonly string[];
-    /** Told of every candidate after it is published: `screen.lookup.auto` looks its host up (s24-research). */
+    /** Told of every candidate after it is published: `screen.lookup.auto` looks its host up. */
     candidate?: (candidate: KeptCandidate) => void;
   },
 ): PointsStep {

@@ -1,8 +1,8 @@
-// The development phone launcher behind the hidden `cardea dev-phone` (s1-phone-twilio, plan risk 1).
+// The development phone launcher behind the hidden `cardea dev-phone`.
 // It serves the phone channel's own `routeHandlers` through the real public mount on a small local
 // listener, so a first live call does not wait for the settings model and the wizard. It is a
-// development aid, listed in operations/exclusions.ts, and goes away (or stays hidden) when
-// s1-wizard-e2e merges.
+// development aid, listed in operations/exclusions.ts,
+// and stays hidden.
 //
 // What it reads, and from where:
 //   --config <file>                 the screening config (the file `cardea talk --config` takes), or
@@ -10,7 +10,7 @@
 //   --public-url <https-url>        the address the carrier reaches this listener at (a tunnel's)
 //   CARDEA_DEV_PHONE_AUTH_TOKEN     the carrier account's auth token, to check signatures. Never a flag.
 //   CARDEA_DEV_PHONE_ACCOUNT_SID    the carrier account's id; needed only with `"recordAudio": true`, to
-//                                   start and stop the carrier's call recording (s1-recording-minimum)
+//                                   start and stop the carrier's call recording
 //   CARDEA_TALK_PROVIDER / _MODEL / _API_KEY / _BASE_URL   the model, as `cardea talk` reads it
 //   CARDEA_PUBLIC_PORT / CARDEA_PUBLIC_HOST                where to listen; default 127.0.0.1:8753
 //

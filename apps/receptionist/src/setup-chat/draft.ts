@@ -1,4 +1,4 @@
-// The draft a setup chat writes (PANT-3394): the assistants first, then what each does (the roles), then who
+// The draft a setup chat writes: the assistants first, then what each does (the roles), then who
 // may do which role. Everything in it is what somebody said, typed by hand, or a guess that is marked as one.
 // Pure: it creates nothing and holds no secret. The words in it are data.
 import { ASSISTANT_CAPS, ROLE_TEMPLATES } from '../assistants/model.js';
@@ -42,7 +42,7 @@ export interface SetupDraft {
   asked: string[];
   /** The last number given to an id, so that a removed one is never given again. */
   counter: number;
-  /** What was asked for that this install does not do yet, in the person's words (PANT-3516). */
+  /** What was asked for that this install does not do yet, in the person's words. */
   later?: string[];
 }
 
@@ -151,7 +151,7 @@ export function change(draft: SetupDraft, wanted: DraftChange, source: DraftSour
   }
   if (wanted.kind !== undefined) role.kind = put(role.kind, wanted.kind, source);
   const job = wanted.job === undefined ? undefined : cleanValue(wanted.job, DRAFT_CAPS.job);
-  // A job typed by hand is never replaced from the chat (PANT-3516); only a hand edit changes it.
+  // A job typed by hand is never replaced from the chat; only a hand edit changes it.
   if (job !== undefined && !(source !== 'edited' && role.job?.source === 'edited'))
     role.job = put(role.job, job, source);
   else if (wanted.job !== undefined && source === 'edited') delete role.job;

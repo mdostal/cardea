@@ -22,7 +22,7 @@ export const TTS_GOOGLE_ID = 'tts.google';
 /** The answer that copies the key of the receptionist's Google model instead of asking for one. */
 export const GOOGLE_TTS_REUSE_FIELD = 'reuse_model_account';
 
-/** Documented Google Gemini TTS models, current models first. Kept open as a setting (D56). */
+/** Documented Google Gemini TTS models, current models first. Kept open as a setting. */
 export const GOOGLE_SPEECH_MODELS = [
   'gemini-3.8-flash-tts',
   'gemini-3.8-flash-lite-tts',
@@ -174,7 +174,7 @@ export const googleSpeech: AdapterDescriptor<'tts'> & TtsVoiceList & TtsCost = O
   ]),
   guide: googleKeyGuide('API_KEY'),
   wizardSteps: STEPS,
-  /** Google's 30 documented prebuilt voices with its notes on each (PANT-2918). */
+  /** Google's 30 documented prebuilt voices with its notes on each. */
   voices: () => GOOGLE_VOICE_LIST,
   async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
     if (await ctx.hasSecret(LLM_KEY_SECRET)) return [{ level: 'ok', message: `${TTS_GOOGLE_ID}: API key is set` }];

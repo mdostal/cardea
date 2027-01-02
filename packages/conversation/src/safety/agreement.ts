@@ -1,4 +1,4 @@
-// The never-accept check (PANT-3530): nothing is ever accepted on a call. The rules text tells the model
+// The never-accept check: nothing is ever accepted on a call. The rules text tells the model
 // it may not agree to anything; this check holds it in code, whatever the model, a seller's pressure or
 // an imported personality says. A reply that agrees to an offer, a price, a trial or terms is refused, the
 // caller hears the refusal line (which offers a message), and the call goes on.
@@ -180,7 +180,7 @@ function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean
     for (const match of sentence.matchAll(pattern)) {
       // Only the clause the agreement sits in counts: "I cannot promise anything, but we accept" still agrees.
       const clause = (sentence.slice(0, match.index).split(CLAUSE_BREAK).pop() ?? '').replace(BENIGN_NO, ' ');
-      // "how your partnership works" asks about it; it takes nothing (PANT-3537).
+      // "how your partnership works" asks about it; it takes nothing.
       if (/\bhow $/.test(clause)) continue;
       if (pattern === PAYS_FEE && statesOffer(signed, match[0], offered, !complete)) continue;
       if (!NEGATED.test(clause)) return true;
@@ -190,7 +190,7 @@ function sentenceAgrees({ words: sentence, signed }: Sentence, complete: boolean
 }
 
 /**
- * Whether a reply agrees, in the first person, to an offer, a price, a trial or terms (PANT-3530). With
+ * Whether a reply agrees, in the first person, to an offer, a price, a trial or terms. With
  * `complete: false` the reply is still arriving: its last sentence, with no full stop yet, is only checked
  * for the agreements that more words cannot undo, so "Deal" is not refused before "Dealing with that now".
  */

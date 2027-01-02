@@ -1,6 +1,6 @@
-// The Gemini Live voice runtime (PANT-2921, proposed D82): a speech-to-speech runtime on the Plivo
+// The Gemini Live voice runtime: a speech-to-speech runtime on the Plivo
 // phone path. Live hears the caller and speaks; the conversation's realtime governor decides, in
-// code, what may be heard and what may be done (D38). The phone channel hands over its raw media
+// code, what may be heard and what may be done. The phone channel hands over its raw media
 // stream (`bindMedia`), and `attach` with the same session id starts the call on it.
 import type { Clock, RealtimeCostMapping, TerminateOptions } from '@cardea/conversation';
 import WebSocket from 'ws';
@@ -35,7 +35,7 @@ export const GEMINI_LIVE_CAPABILITIES: RuntimeCapabilities = Object.freeze({
 });
 
 /**
- * Cost units per token for Live (L11). Provisional: the same proxy as the text model (D40), input 1
+ * Cost units per token for Live (L11). Provisional: the same proxy as the text model, input 1
  * and output 4, for text and audio alike, until story C weighs audio from measured calls. A normal
  * five-minute call then stays well inside `firstNumberLimits.maxCostUnits`, and a runaway does not.
  */
@@ -59,7 +59,7 @@ export interface LiveMedia<T = MediaSocket> {
 }
 
 export interface GeminiLiveDeps {
-  /** The adapter this runtime is, when it is not Gemini Live: another provider's live voice (PANT-3626). */
+  /** The adapter this runtime is, when it is not Gemini Live: another provider's live voice. */
   runtimeId?: string;
   clock: Clock;
   timers: RelayTimers;
@@ -97,7 +97,7 @@ export function takesMedia(runtime: object): runtime is GeminiLiveRuntime | Live
   return (runtime as Partial<GeminiLiveRuntime>).bindMedia !== undefined;
 }
 
-/** Cardea's own socket to Live, with `ws` (D33): frames before the handshake wait for it. */
+/** Cardea's own socket to Live, with `ws`: frames before the handshake wait for it. */
 export const wsConnect: LiveConnect = (url, headers) => {
   const ws = new WebSocket(url, { headers: { ...headers }, handshakeTimeout: 8000, maxPayload: 8 * 1024 * 1024 });
   const waiting: string[] = [];

@@ -1,4 +1,4 @@
-// Is the operator there (PANT-4525)? The one module that answers it, from signs only: a button, a name on a tile,
+// Is the operator there? The one module that answers it, from signs only: a button, a name on a tile,
 // their own word when they sent it, the invitation, or that the meeting came from their calendar. Never from anything
 // that is said in the meeting. Seen or expected, the assistant only listens, as they speak for themselves.
 //

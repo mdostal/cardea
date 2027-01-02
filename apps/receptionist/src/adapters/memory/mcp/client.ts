@@ -1,4 +1,4 @@
-// The ONE file of the memory adapter allowed to import `@modelcontextprotocol/client` (D33, M5.55).
+// The ONE file of the memory adapter allowed to import `@modelcontextprotocol/client`.
 // Wraps the MCP client over a strict stdio child process (no shell, narrow env) or an injected Transport.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { Client, type JSONRPCMessage, type Transport } from '@modelcontextprotocol/client';
@@ -14,7 +14,7 @@ export const MCP_DEFAULT_TIMEOUT_MS = 5_000;
 /**
  * How long a stdio memory server may take to start and answer the handshake when no timeout is
  * configured. Starting a process is not a call: on a busy machine Node alone can take longer than a
- * call's limit to load (PANT-2998).
+ * call's limit to load.
  */
 export const MCP_DEFAULT_START_TIMEOUT_MS = 30_000;
 

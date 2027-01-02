@@ -1,4 +1,4 @@
-// Listening in on a realtime governor (PANT-2921): what the transcript and the live view keep of a
+// Listening in on a realtime governor: what the transcript and the live view keep of a
 // speech-to-speech conversation. A turn-loop conversation is followed through its handler; a
 // realtime one never calls its handler, so the same lines are taken from what the runtime reports to
 // the governor and what the governor answers. The wrapper changes no answer and holds no rule; it can have one fixed line said (`due`).

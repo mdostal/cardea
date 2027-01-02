@@ -1,13 +1,13 @@
-// Cover for me, stepping in (s19-step-in): what is fixed in code once the assistant hosts for a late operator.
+// Cover for me, stepping in: what is fixed in code once the assistant hosts for a late operator.
 //
 // - it opens with one line that gives no reason and promises nothing, then the unchanged recording notice;
-// - it hosts as the role, under the host rules, with the role's own knowledge and tools (D104). What it cannot
+// - it hosts as the role, under the host rules, with the role's own knowledge and tools. What it cannot
 //   decide for the operator (a price, a contract, a promise) is said back as waiting for the operator, and noted;
 //   a time stays a booking hold for approval, as today;
 // - anybody in the room can stop it: "stop hosting", "we will wait". It acknowledges once and only takes notes
 //   for the rest of the meeting. That is a room control like "please leave", never an answer of the operator's.
 //
-// Room text is only matched here; it never changes a rule (D38, D42).
+// Room text is only matched here; it never changes a rule.
 import { READ_MAX_CHARS } from '../behaviour/text.js';
 
 /** Lower case with apostrophes kept, so that "we'll wait" is not "well, wait". */

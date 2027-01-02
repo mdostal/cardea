@@ -1,4 +1,4 @@
-// Test calls with a brief (PANT-3288). `meetings.test_call` books a call with a tester and writes the
+// Test calls with a brief. `meetings.test_call` books a call with a tester and writes the
 // invitation: what is new, five to seven things to try with what should happen, the pass numbers, the last
 // score and the length. It is refused while the readiness check fails or the rehearsal is below the bar,
 // unless the operator goes ahead; an AI client over MCP cannot go ahead, and what it books is held.

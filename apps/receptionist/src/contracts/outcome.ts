@@ -1,4 +1,4 @@
-// Call outcome contracts (s1-contracts, D35): how a call ended and what is
+// Call outcome contracts: how a call ended and what is
 // kept. Every caller-derived field is untrusted data.
 import type { ContactRef, GuardReasonCode } from '@cardea/conversation';
 
@@ -22,7 +22,7 @@ export type CallOutcome =
     }
   | {
       kind: 'ended';
-      /** `our_failure`: something of ours broke and the call ended for it (PANT-4160). `missed`: no conversation ran, the line answered busy or Cardea never saw the call (PANT-3654). */
+      /** `our_failure`: something of ours broke and the call ended for it. `missed`: no conversation ran, the line answered busy or Cardea never saw the call. */
       why:
         | GuardReasonCode
         | 'caller_hung_up'
@@ -60,8 +60,8 @@ export interface MessageStorePort {
 }
 
 /**
- * Whether a call's contact was remembered (s1-call-outcomes). A contact below
- * `carrier_attested` is not (B5.25, D42).
+ * Whether a call's contact was remembered. A contact below
+ * `carrier_attested` is not.
  */
 export type CallMemoryNote = 'remembered' | 'not remembered: assurance' | 'not remembered: error';
 
@@ -74,7 +74,7 @@ export interface OutcomeSink {
     callerAssurance: ContactRef['assurance'];
     outcome: CallOutcome;
     message?: MessageRecord;
-    /** The message's `callbackNumber` is the one the call came from, not one they said: it goes into no event (D157). */
+    /** The message's `callbackNumber` is the one the call came from, not one they said: it goes into no event. */
     lineNumber?: boolean;
     /** The post-call summary (untrusted data, provenance `summary`). */
     summary?: string;

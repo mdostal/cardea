@@ -1,6 +1,6 @@
-// Whether the call screen's steps may run, from the gate (s24-listening-gate): the latest `screen.state` of the
+// Whether the call screen's steps may run, from the gate: the latest `screen.state` of the
 // meeting on the stream, else what `screen.show` answered. Words from trusted codes only; who stopped it reads as
-// the meeting state's words (s18-sit-in, `meetings/text.ts`).
+// the meeting state's words (`meetings/text.ts`).
 import type { StreamEvent } from '../api/events';
 import type { ScreenListening, ScreenShow } from '../api/operations';
 import { REASONS, STATES } from '../meetings/text';
@@ -23,11 +23,11 @@ export function screenListening(
     const event = events[index];
     if (event?.type !== 'screen.state' || event.meetingId !== id) continue;
     if (event.data.state === 'running') {
-      // A step's own running figure or drop (s24-points) says nothing about the gate; only the gate names `via`.
+      // A step's own running figure or drop says nothing about the gate; only the gate names `via`.
       if (event.data.via === undefined) continue;
       return { state: 'listening', via: oneOf(VIA, event.data.via), reason: null, cause: null };
     }
-    // A step stopped at the spend limit (s24-points) is not the gate stopping: it reads as no word on listening.
+    // A step stopped at the spend limit is not the gate stopping: it reads as no word on listening.
     const reason = oneOf(STOPS, event.data.reason);
     if (reason === null) continue;
     return { state: 'stopped', via: null, reason, cause: oneOf(CAUSES, event.data.cause) };

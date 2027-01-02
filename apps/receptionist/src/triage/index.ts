@@ -1,4 +1,4 @@
-// Inbound triage (PANT-2942, S13.7): vetting signals, the four-way router and the quarantine.
+// Inbound triage: vetting signals, the four-way router and the quarantine.
 export { type Classification, ClassificationSchema, classify, SENDER_KINDS } from './classify.js';
 export {
   getInboxThread,

@@ -1,10 +1,10 @@
-// The permission to read a calendar, obtained on the operator's machine (J3.60, J3.64, D45).
+// The permission to read a calendar, obtained on the operator's machine.
 //
 // The person opens one address, says yes, and their browser brings the answer back to a listener on this
 // machine: loopback only, a port of the system's choice, one request and it is gone. What comes back is
 // a code that is worth nothing without the verifier kept here (PKCE), and a reply without this
 // request's `state` is refused. The terminal wizard starts this; the signed-in browser uses the same pieces
-// with the operator listener as the place the answer comes back to (control/ui/google-consent.ts, PANT-3413).
+// with the operator listener as the place the answer comes back to (control/ui/google-consent.ts).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';

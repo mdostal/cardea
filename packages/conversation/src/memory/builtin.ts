@@ -1,4 +1,4 @@
-// `memory.builtin`: the memory adapter that ships with the engine (R0.6). It
+// `memory.builtin`: the memory adapter that ships with the engine. It
 // keeps JSON records in the `ScopeStorage` the host gives it, and when given a
 // `GraphStorage` it also provides the knowledge graph, search, erase and export
 // features. The adapter id stays `memory.builtin`.
@@ -106,7 +106,7 @@ export interface BuiltinMemoryOptions {
   graph?: GraphStorage;
   /** Optional conversation storage port; when provided, the `conversations` feature is enabled. */
   conversations?: ConversationStorage;
-  /** Optional install-wide storage port; when provided, `scope: 'install'` reads and writes here (D58). */
+  /** Optional install-wide storage port; when provided, `scope: 'install'` reads and writes here. */
   installStorage?: ScopeStorage;
 }
 

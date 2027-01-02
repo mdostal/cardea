@@ -1,4 +1,4 @@
-// Test-only adapters that exercise every descriptor field (R0.14, risk 1):
+// Test-only adapters that exercise every descriptor field (risk 1):
 // a toy capability, a secret-bearing adapter, a failing adapter and a
 // draining adapter, plus an in-memory scoped secrets spy. Nothing here is
 // registered by the application; it imports no test framework.

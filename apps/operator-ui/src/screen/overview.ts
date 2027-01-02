@@ -1,4 +1,4 @@
-// What the call screen's overview shows (s24-screen-shell), from the `screen.show` answer and the live panel's
+// What the call screen's overview shows, from the `screen.show` answer and the live panel's
 // stream: who is on (the latest `meeting.people` roster of this meeting, else the one `screen.show` saw), and the
 // time left. Pure: no clock, no React. Names stay outside text; they are only ever shown through `UntrustedText`.
 import type { StreamEvent } from '../api/events';

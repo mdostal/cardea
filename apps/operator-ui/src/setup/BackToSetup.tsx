@@ -1,4 +1,4 @@
-// The way back from a page that setup opened (PANT-3617): the address carries `from=setup`, so the link survives a
+// The way back from a page that setup opened: the address carries `from=setup`, so the link survives a
 // reload and a sign-in in another tab. Elsewhere the page keeps its own way back.
 import { Link, useSearch } from 'wouter';
 import { BACK_TO_SETUP, openedFromSetup, SETUP_RETURN_PATH } from './paths';

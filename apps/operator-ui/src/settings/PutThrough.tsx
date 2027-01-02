@@ -1,6 +1,6 @@
-// Where callers are put through to, in plain words (PANT-3738, D152): who gets through, which phones ring, for how long,
+// Where callers are put through to, in plain words: who gets through, which phones ring, for how long,
 // and what the caller hears when nobody takes the call. All of it decides where a stranger's call goes, so every change
-// from the browser becomes a pending approval that a signed-in person decides right here (D41, D110). Numbers arrive
+// from the browser becomes a pending approval that a signed-in person decides right here. Numbers arrive
 // masked; a typed one goes out once and is shown whole only in the approval.
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';

@@ -1,5 +1,5 @@
-// Opens one receptionist's stored data for erasing, exporting and the retention sweep
-// (m5-forget-export-retention), over the same adapters its conversations use, and runs the sweep while
+// Opens one receptionist's stored data for erasing, exporting and the retention sweep,
+// over the same adapters its conversations use, and runs the sweep while
 // the service runs: once at start and then every day.
 import type { AdapterDescriptor, MemoryCapability, Registry } from '@cardea/conversation';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';

@@ -1,6 +1,6 @@
-// The audit writer (B2.5). Rows carry typed columns only: kind, actor, timestamp, receptionist id
+// The audit writer. Rows carry typed columns only: kind, actor, timestamp, receptionist id
 // and an opaque row id; an `adapter_selected` row also carries a session id and an adapter id, and a
-// settings row (B5.4) carries the key that changed, who changed it and, only for the closed keys
+// settings row carries the key that changed, who changed it and, only for the closed keys
 // listed below, the value before and after. Every column is checked against an id grammar or a
 // closed list, so a secret, a body or text from outside has nowhere to go; a row with any other
 // field is refused.
@@ -11,7 +11,7 @@ import { AGENT_PEER_ID, AGENT_REQUEST_METHODS, AGENT_REQUEST_RESULTS } from '../
 import type { Store } from '../store/sqlite.js';
 import { withoutHidden } from '../text/hidden.js';
 
-/** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory (B2.11, B2.16). */
+/** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory. */
 export const LIFECYCLE_AUDIT_KINDS = [
   'receptionist_created',
   'receptionist_recovered',
@@ -20,7 +20,7 @@ export const LIFECYCLE_AUDIT_KINDS = [
   'receptionist_removing',
 ] as const;
 
-/** A receptionist was removed (M5-11): tombstone in system_audit with slug, time and counts. */
+/** A receptionist was removed: tombstone in system_audit with slug, time and counts. */
 export const RECEPTIONIST_REMOVED = 'receptionist_removed';
 
 /**
@@ -29,13 +29,13 @@ export const RECEPTIONIST_REMOVED = 'receptionist_removed';
  */
 export const UNFINISHED_RECEPTIONIST_REMOVED = 'unfinished_receptionist_removed';
 
-/** The service started with the public listener on (B3.5). An install-level row: it names no receptionist. */
+/** The service started with the public listener on. An install-level row: it names no receptionist. */
 export const PUBLIC_LISTENER_ENABLED = 'public_listener_enabled';
 
 /** An install-level setting changed; the only settings kind `system_audit` holds. */
 export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 
-/** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
+/** The operator token was rotated. An install-level row; it never holds the token or its id. */
 export const TOKEN_ROTATED = 'token_rotated';
 
 /**
@@ -57,7 +57,7 @@ export const INSTALL_AUDIT_KINDS = [
 ] as const;
 export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
 
-/** Approval lifecycle (F6b, D41): typed fields only (operation, approval_id, requesting_surface, approver). */
+/** Approval lifecycle: typed fields only (operation, approval_id, requesting_surface, approver). */
 export const APPROVAL_REQUESTED = 'approval_requested';
 export const APPROVAL_APPLIED = 'approval_applied';
 export const APPROVAL_REFUSED = 'approval_refused';
@@ -65,7 +65,7 @@ export const APPROVAL_AUDIT_KINDS = [APPROVAL_REQUESTED, APPROVAL_APPLIED, APPRO
 export type ApprovalAuditKind = (typeof APPROVAL_AUDIT_KINDS)[number];
 
 /**
- * A terminal approval that did not apply, and why (S13.16, D103): the code typed back was wrong, the
+ * A terminal approval that did not apply, and why: the code typed back was wrong, the
  * approval was already decided (a replay), or what it proposed no longer fits what is stored (a stale
  * base revision, a destination that is gone). A fixed reason code only, never a value.
  */
@@ -73,10 +73,10 @@ export const APPROVAL_REJECTED = 'approval_rejected';
 export const APPROVAL_REJECTED_REASONS = ['wrong_code', 'replayed', 'stale', 'invalid'] as const;
 export type ApprovalRejectedReason = (typeof APPROVAL_REJECTED_REASONS)[number];
 
-/** A control-surface call was denied (B6b.28): 401, 403, confirm_required, or unsupported_surface. */
+/** A control-surface call was denied: 401, 403, confirm_required, or unsupported_surface. */
 export const DENIED_AUDIT = 'denied';
 
-/** A mutating operation succeeded over a control surface (B6b.10): typed fields only, never a value or secret. */
+/** A mutating operation succeeded over a control surface: typed fields only, never a value or secret. */
 export const OPERATION_EXECUTED = 'operation_executed';
 
 export const DENIED_CODES = [
@@ -102,7 +102,7 @@ export const SYSTEM_AUDIT_KINDS = [
 ] as const;
 export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
 
-/** The resolver selected an adapter for a session (B4.34). */
+/** The resolver selected an adapter for a session. */
 export const ADAPTER_SELECTED = 'adapter_selected';
 
 /** A setting of one receptionist changed, or was seeded when the receptionist was created. */
@@ -111,10 +111,10 @@ export const SETTINGS_CHANGED = 'settings_changed';
 /** The adapter of one capability of one receptionist changed, or was seeded. */
 export const ADAPTER_CHANGED = 'adapter_changed';
 
-/** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
+/** A call was recorded at call end, and a message was first marked read. */
 export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
 
-/** A live call's recording was stopped (s1-recording-minimum, D26): who asked, never what was said. */
+/** A live call's recording was stopped: who asked, never what was said. */
 export const RECORDING_STATE_CHANGED = 'recording_state_changed';
 
 /** Why a recording state changed: the caller asked to stop, or the operator stopped or started it. */
@@ -134,14 +134,14 @@ export const TAKEOVER_ACTION = 'takeover_action';
 export const TAKEOVER_ACTIONS = ['say', 'take', 'release', 'forward_now', 'end'] as const;
 
 /**
- * A row of the public projection was not handed out (D38): it was no valid entry, or its node does not
+ * A row of the public projection was not handed out: it was no valid entry, or its node does not
  * give it. The row names the entry's id and the closed reason, never its text.
  */
 export const PUBLIC_ENTRY_DROPPED = 'public_entry_dropped';
 export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const;
 
 /**
- * The operator decided about a meeting or acted in one (j3-meetings-store-policy-ops): which action, on
+ * The operator decided about a meeting or acted in one: which action, on
  * which meeting, through which surface and token; never a title, an organiser or a way in. The action is
  * kept in the `reason` column, like a takeover's.
  */
@@ -155,11 +155,11 @@ export const MEETING_ACTIONS = [
   'warned',
   'removed',
   'approve',
-  // It may take the last call of the phone account (PANT-4256).
+  // It may take the last call of the phone account.
   'last_call',
   'decline',
   'join',
-  // From the operator's own calendars (PANT-3758): an assistant sent to a meeting, or taken back out.
+  // From the operator's own calendars: an assistant sent to a meeting, or taken back out.
   'send',
   'unsend',
   'admit',
@@ -172,26 +172,26 @@ export const MEETING_ACTIONS = [
   'contacts_approve',
   'contacts_reject',
   'contacts_edit',
-  // Networking mode (PANT-2766): the mode set, and the operator's answer to an intro waiting in a meeting.
+  // Networking mode: the mode set, and the operator's answer to an intro waiting in a meeting.
   'mode_networking',
   'mode_standard',
   'intro_approve',
   'intro_decline',
-  // The follow-up packet (PANT-2767) was built.
+  // The follow-up packet was built.
   'followup_build',
-  // Local capture (PANT-2762): the operator started or stopped hearing a meeting from their own machine.
+  // Local capture: the operator started or stopped hearing a meeting from their own machine.
   'capture_start',
   'start_here',
   'capture_stop',
-  // Notetaker fallback (PANT-2763): the operator said the notetaker is out of a meeting, or dismissed the offer.
+  // Notetaker fallback: the operator said the notetaker is out of a meeting, or dismissed the offer.
   'fallback_report',
   'fallback_dismiss',
-  /** The meeting service's own transcript was asked for by hand (PANT-4312). */
+  /** The meeting service's own transcript was asked for by hand. */
   'transcript_fetch',
-  /** The service was asked to write one of this meeting by itself, or no more (PANT-4313). */
+  /** The service was asked to write one of this meeting by itself, or no more. */
   'transcript_auto_on',
   'transcript_auto_off',
-  // Cover for me (s19): one meeting's own cover set to notes or cover, or back to the role's; or only its N.
+  // Cover for me: one meeting's own cover set to notes or cover, or back to the role's; or only its N.
   'cover_notes',
   'cover_cover',
   'cover_unset',
@@ -205,14 +205,14 @@ export const MEETING_ACTIONS = [
   'answers_name_on',
   'answers_name_off',
   'answers_name_unset',
-  // Told to be quiet, in the room or on the page (PANT-4524): for the rest, for now, or no longer.
+  // Told to be quiet, in the room or on the page: for the rest, for now, or no longer.
   'quiet_rest',
   'quiet_now',
   'quiet_lifted',
   'cover_here',
-  // "This is me", tapped on a person in the live view (PANT-4524); never the name.
+  // "This is me", tapped on a person in the live view; never the name.
   'operator_confirmed',
-  // Cover for me, ask first (s19): the operator answered the ask, or said ahead of time how it goes.
+  // Cover for me, ask first: the operator answered the ask, or said ahead of time how it goes.
   'cover_reply_start_now',
   'cover_reply_wait_5',
   'cover_reply_notes_only',
@@ -221,20 +221,20 @@ export const MEETING_ACTIONS = [
   'cover_reply_carry_on',
   'cover_say_late',
   'cover_say_wait',
-  // The internal assistant sitting in (s18-sit-in): one meeting's switch, or the rule for its series.
+  // The internal assistant sitting in: one meeting's switch, or the rule for its series.
   'companion_on',
   'companion_off',
-  // On, with where a room line may go in the meeting (s18-speak-up).
+  // On, with where a room line may go in the meeting.
   'companion_private',
   'companion_voice',
   'companion_chat',
   'companion_series_on',
   'companion_series_off',
-  /** It stayed in the meeting as the internal assistant when the operator came in (s18-sit-in). */
+  /** It stayed in the meeting as the internal assistant when the operator came in. */
   'companion_sit_in',
-  /** The outside step was handed inside text and refused before the model (s18-room-writer, proposed D120). */
+  /** The outside step was handed inside text and refused before the model. */
   'companion_wall_refused',
-  // The operator's private replies to the internal assistant (s18-operator-replies): the reply, never its text.
+  // The operator's private replies to the internal assistant: the reply, never its text.
   'companion_reply_stay_quiet',
   'companion_reply_more',
   'companion_reply_less',
@@ -248,7 +248,7 @@ export const MEETING_ACTIONS = [
   'companion_reply_refused',
   /** A reply-like message from anybody but the verified operator, from a channel, or from the meeting chat. */
   'companion_reply_ignored',
-  // The room voice (s18-speak-up, proposed D127): one line of the outside step, never its text.
+  // The room voice: one line of the outside step, never its text.
   /** The operator said yes to a line in time. */
   'companion_room_line_approved',
   /** A line was said aloud, or posted to the meeting chat. */
@@ -261,7 +261,7 @@ export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**
  * A channel identity was linked to a contact, or a link was undone, or a pairing code was asked for or
- * refused (channels plan 4.4). The row names contact ids and a closed action; never a phone number, an
+ * refused. The row names contact ids and a closed action; never a phone number, an
  * account id or a code. Actor `operator` is an approved or confirmed command, `system` a pairing.
  */
 export const CONTACT_LINK_ACTION = 'contact_link_action';
@@ -270,7 +270,7 @@ export type ContactLinkAction = (typeof CONTACT_LINK_ACTIONS)[number];
 
 /**
  * An agent that may talk to the receptionist was added, given a token, had its token taken away, or was
- * removed (channels plan 4.6). The row names the peer's id; never its label and never a token.
+ * removed. The row names the peer's id; never its label and never a token.
  */
 export const A2A_PEER_ACTION = 'a2a_peer_action';
 export const A2A_PEER_ACTIONS = ['added', 'token_made', 'rotated', 'removed'] as const;
@@ -284,7 +284,7 @@ export type A2aPeerAction = (typeof A2A_PEER_ACTIONS)[number];
 export const A2A_REQUEST = 'a2a_request';
 
 /**
- * One person was erased, or the retention sweep ran (m5-forget-export-retention). The row holds the time
+ * One person was erased, or the retention sweep ran. The row holds the time
  * and how many rows of each kind were deleted; never who, and no id of what was erased.
  */
 export const CONTACT_ERASED = 'contact_erased';
@@ -337,7 +337,7 @@ export const CONFIRMED_VIA = ['prompt', 'yes-flag'] as const;
 export type ConfirmedVia = (typeof CONFIRMED_VIA)[number];
 
 /**
- * A conversation session started (B5.24). Reserved: the conversation story (E2) writes it, with
+ * A conversation session started. Reserved: the conversation story (E2) writes it, with
  * the hash of the composed rules the session ran under and never their text. It is not one of
  * AUDIT_KINDS yet, so nothing can write it before its column exists.
  */
@@ -391,9 +391,9 @@ const approvalId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 const BOOLEAN_VALUES = ['true', 'false'] as const;
 
 /**
- * The only settings whose value may enter the audit (B5.4), each with the closed set its `from` and
+ * The only settings whose value may enter the audit, each with the closed set its `from` and
  * `to` are checked against: the type, the level, whether the receptionist may respond, the flags of
- * the reserved recording block, and for the safety block the rules hash before and after (B5.24),
+ * the reserved recording block, and for the safety block the rules hash before and after,
  * never the rule text. A change of any other key is recorded by key alone.
  */
 const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] = [
@@ -407,8 +407,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   // A period in days, or not chosen: keep.
   [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
-  // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
-  // Another account of the same adapter is `<adapter>:<account>` (PANT-2937): a label, never an address.
+  // A connected text channel: its adapter id added or removed, never its settings.
+  // Another account of the same adapter is `<adapter>:<account>`: a label, never an address.
   [
     /^channels$/,
     z.union([
@@ -421,15 +421,15 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
     ]),
   ],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
-  // What a connection may do on its own (PANT-2940): one of the modes, never the connection's address.
+  // What a connection may do on its own: one of the modes, never the connection's address.
   [/^channels\.autonomy$/, z.enum(['observe_only', 'draft_only', 'approve_before_send', 'auto_screen'])],
   [/^notices\.include_(summary|brief)$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
-  // The companion's choices (s18-sit-in); its two lines are operator wording and never recorded.
-  // `ask_first` and `within_limits` are rows from before the room voice existed (s18-speak-up).
+  // The companion's choices; its two lines are operator wording and never recorded.
+  // `ask_first` and `within_limits` are rows from before the room voice existed.
   [/^meetings\.companion\.room_voice$/, z.enum(['off', 'ask', 'auto', 'ask_first', 'within_limits'])],
   [/^meetings\.companion\.ask_about$/, z.enum(['own_line', 'word_for_word'])],
   [/^meetings\.companion\.sit_in$/, z.enum(['switched_on', 'every_attended'])],
@@ -437,15 +437,15 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   // Persona text (offers, examples, department, purpose) is operator wording and never recorded; fillers is a flag.
   [/^persona\.fillers$/, z.enum(BOOLEAN_VALUES)],
-  // Who a role serves (PANT-3336): one of the two audiences, or none set before.
+  // Who a role serves: one of the two audiences, or none set before.
   [/^persona\.audience$/, z.enum(['outside', 'inside', 'not_chosen'])],
-  // Research in calls it hosts (PANT-3342): when, how deep, and whether it may steer; never a finding.
+  // Research in calls it hosts: when, how deep, and whether it may steer; never a finding.
   [/^research\.in_calls$/, z.enum(['off', 'when_hosting', 'always'])],
   [/^research\.depth$/, z.enum(['basic', 'deep'])],
   [/^research\.drive$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
-  // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
+  // Meetings. An address (invite_address, operator_address, trusted_organisers) is never recorded.
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.hearing$/, z.enum(['captions', 'stt.google', 'voice_runtime'])],
@@ -459,18 +459,18 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.when_not_ready$/, z.enum(['join', 'hold'])],
   [/^meetings\.few_entries_ok$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.room_picture$/, z.enum(['off', 'ask'])],
-  // Networking mode (PANT-2766): how the intro is posted; its text and links are operator wording, never recorded.
+  // Networking mode: how the intro is posted; its text and links are operator wording, never recorded.
   [/^meetings\.networking\.intro_post$/, z.enum(['ask', 'auto'])],
   [/^meetings\.networking\.chat_invites$/, z.enum(BOOLEAN_VALUES)],
-  // Cover for me (s19): the mode and N; the operator's names are operator wording, never recorded.
+  // Cover for me: the mode and N; the operator's names are operator wording, never recorded.
   [/^meetings\.cover\.mode$/, z.enum(['notes', 'cover'])],
   [/^meetings\.cover\.after_minutes$/, z.string().regex(/^[1-9][0-9]?$/)],
-  // How many of the operator's own calendars are shown (PANT-3758), never which.
+  // How many of the operator's own calendars are shown, never which.
   [/^meetings\.(?:your|notes)_calendars$/, z.string().regex(/^(0|[1-9][0-9]?)$/)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
-  // The order for one service, and the services notes are taken in (PANT-4311); `not_chosen` where nobody chose.
+  // The order for one service, and the services notes are taken in; `not_chosen` where nobody chose.
   [
     /^meetings\.orders\.(google_meet|zoom|teams|webex)$/,
     z
@@ -485,9 +485,9 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   ],
   // Whether it may call a meeting's phone number: not chosen until the operator says.
   [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
-  // How long a past meeting stays: days, or no period chosen (PANT-4255).
+  // How long a past meeting stays: days, or no period chosen.
   [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
-  // How long a host waits for the guest: minutes, or until the booked end when none is set (PANT-4933).
+  // How long a host waits for the guest: minutes, or until the booked end when none is set.
   [/^meetings\.guest_wait_minutes$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,2})$/)],
   [/^meetings\.dial_in\.notes$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
@@ -503,10 +503,10 @@ const auditedValues = (key: string): z.ZodType<string> | undefined =>
 /** True when a change of `key` records its value before and after; false when it records the key alone. */
 export const recordsValue = (key: string): boolean => auditedValues(key) !== undefined;
 
-/** Maximum length of a stored MCP `clientInfo.name` in audit rows (B6b.28). */
+/** Maximum length of a stored MCP `clientInfo.name` in audit rows. */
 export const MAX_AUDIT_CLIENT_LENGTH = 64;
 
-/** Strips control characters and caps an outside-supplied client name at 64 characters (B6b.28). */
+/** Strips control characters and caps an outside-supplied client name at 64 characters. */
 export function sanitizeClientName(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
   const cleaned = withoutHidden(raw, 'control').trim();
@@ -581,7 +581,7 @@ const auditRow = z
       kind: z.literal(RECORDING_STATE_CHANGED),
       ...base,
       sessionId,
-      /** To `recording` only by the operator's start (D26); a caller can only stop (D42). */
+      /** To `recording` only by the operator's start; a caller can only stop. */
       from: z.enum(['recording', 'transcript_only', 'stopped']),
       to: z.enum(['recording', 'stopped']),
       reason: z.enum([...RECORDING_CHANGE_REASONS, ...CARRIER_STOP_REASONS]),
@@ -879,7 +879,7 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     return;
   }
   if (r.kind === APPROVAL_REQUESTED || r.kind === APPROVAL_APPLIED || r.kind === APPROVAL_REFUSED) {
-    // Approval audit kinds copy `requesting_surface` into `via` (B6b.10).
+    // Approval audit kinds copy `requesting_surface` into `via`.
     const via: AuditSurface = r.via ?? r.requestingSurface;
     await store.run(
       'insert into system_audit (id, kind, at, operation, approval_id, requesting_surface, approver, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -951,7 +951,7 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
   );
 }
 
-/** Default max denied-call audit rows per minute per token or address (B6b.28). */
+/** Default max denied-call audit rows per minute per token or address. */
 export const DEFAULT_DENIED_AUDIT_LIMIT = 60;
 
 export interface DeniedAuditEvent {
@@ -977,7 +977,7 @@ export interface DeniedAuditLimiter {
 
 /**
  * Rate-limits `denied` audit rows to `maxPerMinute` per token or address (default 60/min)
- * so a flood cannot fill the audit log (B6b.28). Excess rows are dropped and counted in
+ * so a flood cannot fill the audit log. Excess rows are dropped and counted in
  * one summary row per minute.
  */
 export function createDeniedAuditLimiter(opts?: { maxPerMinute?: number; now?: () => number }): DeniedAuditLimiter {

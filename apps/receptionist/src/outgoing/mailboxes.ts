@@ -1,4 +1,4 @@
-// Reading the operator's mailboxes by address before something is sent (s46-gmail, s46-imap, D180): what they wrote to a person by
+// Reading the operator's mailboxes by address before something is sent: what they wrote to a person by
 // hand, in any thread, counts as much as what Cardea sent. The running service has the connections and puts each one's
 // search in here; every other process sees what the last search left in the files (`mail_seen`) and that it is no fresh
 // look. A search is bounded: ten seconds for all of them together, a few addresses, a few mails each. A live answer and

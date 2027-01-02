@@ -1,7 +1,7 @@
-// The `numbers.twilio` descriptor (s1-numbers-twilio, D16 to D19, D45): strict settings, the two
+// The `numbers.twilio` descriptor: strict settings, the two
 // receptionist-only secrets, the wizard's `account` and `number` steps and an offline doctor. The steps
 // are static data: the live search, the choice of an offer and the typed purchase run in the wizard's
-// pre-apply and apply stages (s1-wizard-e2e) through the adapter's own methods.
+// pre-apply and apply stages through the adapter's own methods.
 
 import type { AdapterDescriptor, DoctorFinding, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
@@ -84,7 +84,7 @@ export const NUMBER_STEP: WizardStep = {
 };
 
 /**
- * The number step of one carrier, with that carrier's typical price before anything is bought (PANT-3164):
+ * The number step of one carrier, with that carrier's typical price before anything is bought:
  * buying a number is the one spend in setup that cannot be taken back.
  */
 export function numberStep(carrier: string): WizardStep {

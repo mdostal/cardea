@@ -1,4 +1,4 @@
-// Motion that needs a script (PANT-3618): a sheet that goes back before it is removed, a count that pops when it goes
+// Motion that needs a script: a sheet that goes back before it is removed, a count that pops when it goes
 // up, a loading line held back so a quick answer draws none. The look itself is in `styles/motion.css`; this part only
 // says when. Everything here asks first whether the person wants motion: with less motion asked, or a browser that
 // cannot say, nothing waits for an animation and nothing is marked to move.

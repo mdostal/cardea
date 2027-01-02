@@ -1,4 +1,4 @@
-// From the calendar to the store (j3-invite-auto-join, meetings plan 4.5, 4.7). One read takes the whole
+// From the calendar to the store (4.7). One read takes the whole
 // window, keeps the invitations, parses each and lets the join policy decide, and writes the result by
 // uid and original start. What is not an invitation to this receptionist is dropped before anything is
 // stored, logged or published.
@@ -8,7 +8,7 @@
 // - Title, description, location and addresses are text from outside: the parser turns them into a way
 //   in, the title and the organiser are stored as they are, and nothing of them goes anywhere else, except
 //   that the opening of that one meeting may say its title, when plain, and a company from the organiser's
-//   own domain (meetings/behaviour/about.ts, PANT-3003). Cover can also use checked Agenda items as data.
+//   own domain (meetings/behaviour/about.ts). Cover can also use checked Agenda items as data.
 import { createHash } from 'node:crypto';
 import { bookedHere, selectInvitations } from '../calendar/select.js';
 import {
@@ -96,18 +96,18 @@ export interface CalendarSyncDeps {
   /** Keeps how the reads go, for `doctor` and `status`. */
   report(state: CalendarSyncState | undefined): Promise<void>;
   now(): number;
-  /** This receptionist's slug: an event it booked is marked with it (PANT-3220). */
+  /** This receptionist's slug: an event it booked is marked with it. */
   receptionist?: string;
   /** The provider's ids of the events this receptionist's own booking store holds as booked. */
   booked?(): Promise<ReadonlySet<string>>;
   /**
-   * Called once for each meeting the sync stores for the first time (PANT-3387), with the provider's id of the
+   * Called once for each meeting the sync stores for the first time, with the provider's id of the
    * event when this receptionist booked it. A failure here is said and changes nothing that was stored.
    */
   added?(meeting: StoredMeeting, bookedEvent: string | undefined): Promise<void>;
-  /** The meetings the operator sent an assistant to from their own calendars (PANT-3758). */
+  /** The meetings the operator sent an assistant to from their own calendars. */
   sent?: SentMeetings;
-  /** The operator's own meetings it takes notes in (PANT-4248). */
+  /** The operator's own meetings it takes notes in. */
   notes?: NotesSync;
   /** Says what went wrong in `added`. */
   warn?(error: unknown, message: string): void;
@@ -300,7 +300,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const readAt = new Date(startedAt).toISOString();
     const rules = await deps.rules();
     const { select, invite_address, trusted_organisers } = rules.settings;
-    // Booked means joined (PANT-3220): an event this receptionist booked is kept whatever `select` says,
+    // Booked means joined: an event this receptionist booked is kept whatever `select` says,
     // and then goes through the same policy, limits and dismissals as any other invitation.
     const booked = deps.receptionist === undefined ? undefined : await deps.booked?.();
     const invitations = selectInvitations(answer.events, {
@@ -314,7 +314,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
     const until = startedAt + SYNC_WINDOW_MS;
     const sent = await followSent(readAt, { from: readAt, to: new Date(until).toISOString() });
     if (stopping.signal.aborted) return { ok: false, reason: 'stopped' };
-    // Which of the operator's own meetings it takes notes in (PANT-4248); they are planned after the invitations.
+    // Which of the operator's own meetings it takes notes in; they are planned after the invitations.
     const byName = new Set(
       selectInvitations(invitations, {
         select: 'attendee',

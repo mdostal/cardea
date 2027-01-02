@@ -1,4 +1,4 @@
-// Where releases come from (PANT-3318): one setting, `update.source`.
+// Where releases come from: one setting, `update.source`.
 //
 //   github:<owner>/<repo>   the repository's releases (one per tag vX.Y.Z), the default. The archive
 //                           and its signature are release assets named cardea-<version>.tar.gz and

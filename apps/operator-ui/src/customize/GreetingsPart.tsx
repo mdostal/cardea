@@ -1,7 +1,7 @@
-// Greetings (PANT-3657): the lines an assistant varies between when it answers. Each line and each kind has a switch;
+// Greetings: the lines an assistant varies between when it answers. Each line and each kind has a switch;
 // ideas in its own manner come from the model and are kept only when somebody adds them and saves. The whole list is one
 // approval of its own, so saving anything else on the page never touches it. Each line says where it is said: on the
-// phone, in meetings or both (PANT-3754); one written for the phone is never said in a meeting.
+// phone, in meetings or both; one written for the phone is never said in a meeting.
 //
 // The lines and the ideas are other people's text: drawn as text only.
 import { type ReactNode, useCallback, useEffect, useState } from 'react';

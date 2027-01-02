@@ -1,5 +1,5 @@
 // Re-keys a receptionist's database from its pre-D58 per-receptionist contact salt to the
-// install-wide contact salt (s8-install-contact-identity).
+// install-wide contact salt.
 // - Creates a 0600 backup before making any change (when `dbPath` is given).
 // - Re-derives every contact id that can be derived from a stored raw value (`kg_node_keys`,
 //   `kg_nodes`, organisation node ids, `calls`, `messages`, `contact_links`, `booking_requests`,

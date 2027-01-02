@@ -1,4 +1,4 @@
-// Which room a meeting is in (PANT-4311): the service and the meeting's own number there, whatever else its link says.
+// Which room a meeting is in: the service and the meeting's own number there, whatever else its link says.
 // `?authuser=1`, a passcode, a trailing slash or `us02web.zoom.us` for `zoom.us` make no other room. A link of no known
 // shape is its own room, cleaned. Only a keyed hash of a room is stored or compared: it says nothing about the link.
 import { createHmac } from 'node:crypto';

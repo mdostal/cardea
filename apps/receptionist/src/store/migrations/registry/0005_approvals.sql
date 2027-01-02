@@ -1,4 +1,4 @@
--- Pending approvals for safety-critical operations (F6b, D41) and typed approval audit columns.
+-- Pending approvals for safety-critical operations and typed approval audit columns.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
 create table approvals (

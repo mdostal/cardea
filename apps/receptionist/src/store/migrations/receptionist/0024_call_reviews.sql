@@ -1,4 +1,4 @@
--- Operator reviews of finished calls and meetings (s7-call-review, D63).
+-- Operator reviews of finished calls and meetings.
 -- One review per call; updating a review replaces its rating, note and tags.
 create table call_reviews (
   call_id text primary key references calls(id) on delete cascade,

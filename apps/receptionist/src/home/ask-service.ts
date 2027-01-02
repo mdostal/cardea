@@ -1,5 +1,5 @@
 // How a CLI command asks the running service to do what only that process can: end a live call before
-// a removal (PANT-2407), or join and leave a meeting. One call of one operation on the operator API,
+// a removal, or join and leave a meeting. One call of one operation on the operator API,
 // with the operator token of this home.
 import type { HomePath } from './resolve.js';
 import { runningService } from './run-file.js';
@@ -10,7 +10,7 @@ export type ServiceAnswer =
   | {
       ok: true;
       data: Readonly<Record<string, unknown>>;
-      /** The marked outside text the API keeps apart from `data`, by path (PANT-5010). */
+      /** The marked outside text the API keeps apart from `data`, by path. */
       untrusted?: Readonly<Record<string, unknown>>;
     }
   | { ok: false; reason: string };

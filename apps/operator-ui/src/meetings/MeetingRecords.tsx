@@ -1,5 +1,5 @@
-// How Cardea got into one meeting, or did not (PANT-4311), and where the meeting service's own transcript of it stands
-// (PANT-4312): fixed words, never anything from the meeting. The lines themselves are in the transcript, each with the
+// How Cardea got into one meeting, or did not, and where the meeting service's own transcript of it stands:
+// fixed words, never anything from the meeting. The lines themselves are in the transcript, each with the
 // service it is from.
 import { useCallback, useEffect, useState } from 'react';
 import type { MeetingRecord, ServiceTranscriptStatus } from '../api/operations';

@@ -1,4 +1,4 @@
-// Words for meeting chats (PANT-2758), from trusted codes and numbers only. Who wrote a message and
+// Words for meeting chats, from trusted codes and numbers only. Who wrote a message and
 // what it says never pass through here: they go through `UntrustedText`.
 import type { ChatImported } from '../api/operations';
 

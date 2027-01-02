@@ -114,7 +114,7 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
     ) {
       const allowed = () => maySend(store, id, channelId);
       if (!(await allowed())) return false;
-      // An approval in Human Review is never skipped by sending on its own (PANT-3807).
+      // An approval in Human Review is never skipped by sending on its own.
       const held = await getHeldReply(store, id);
       if (held !== undefined && (await reviewNeeded(store, held))) return false;
       const claim = await claimHeldReplyForSend(store, id);

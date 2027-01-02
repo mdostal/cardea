@@ -1,4 +1,4 @@
-// What was said with the words typed in the search box (PANT-4255), from `conversations.search`: each line with who said
+// What was said with the words typed in the search box, from `conversations.search`: each line with who said
 // it and when, and a link that opens the conversation at that line. It stands over the list of conversations, which looks
 // in names, numbers and what a conversation was about. The lines are outside text.
 import { Link } from 'wouter';

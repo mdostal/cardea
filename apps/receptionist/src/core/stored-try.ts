@@ -1,7 +1,7 @@
-// Try-it conversations with a stored receptionist (PANT-3007): the receptionist opened in its runtime's trial mode
+// Try-it conversations with a stored receptionist: the receptionist opened in its runtime's trial mode
 // (its stored rules, model, public knowledge, guard and monitor, with no memory, recording, booking or stored
 // outcome), and the sessions a running service holds for the `try.*` operations. A session is addressed by its id;
-// the slug only picks the receptionist at start (D10). The terminal opens one on its own (operations/interactive).
+// the slug only picks the receptionist at start. The terminal opens one on its own (operations/interactive).
 import { randomUUID } from 'node:crypto';
 import type { LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { LOCAL_TALK_LIMITS } from '../channels/local/adapter.js';

@@ -1,8 +1,8 @@
-// Assistants (who) and roles (what), kept apart (PANT-3333, D108).
+// Assistants (who) and roles (what), kept apart.
 //
 // A role is a receptionist: its audience, job, knowledge levels, permissions, rules and memory, behind the
-// walls of D10, D58 and D103. An assistant is only a name and a manner: the name callers hear, a personality
-// and, optionally, a character from the install's library that it wears (PANT-3378). One assistant may hold
+// walls. An assistant is only a name and a manner: the name callers hear, a personality
+// and, optionally, a character from the install's library that it wears. One assistant may hold
 // several roles; each role has one default assistant and may allow others. Which pair answers is fixed per
 // call by what brought the call (a line, an invitation, a desk rule) and never by what the caller says.
 import { z } from 'zod';
@@ -23,7 +23,7 @@ export const ASSISTANT_CAPS = Object.freeze({
   /** The name a meeting shows, as `meetings.display_name` allows. */
   meetingName: 120,
   allowed: 16,
-  /** The largest weight one assistant may have in a role's mix (PANT-3359). */
+  /** The largest weight one assistant may have in a role's mix. */
   weight: 100,
 });
 
@@ -45,7 +45,7 @@ export const assistantSlugField = z.string().transform((value, ctx): Slug => {
   return parsed.slug;
 });
 
-/** A character id in the install's library: `default`, or `chr_` and 16 hex digits (PANT-3378). */
+/** A character id in the install's library: `default`, or `chr_` and 16 hex digits. */
 export const characterIdField = z
   .string()
   .regex(CHARACTER_ID_PATTERN, 'not a character id; cardea character list shows them');
@@ -58,7 +58,7 @@ export const assistantNameField = z
   .max(ASSISTANT_CAPS.name, `name is at most ${ASSISTANT_CAPS.name} characters`)
   .regex(SINGLE_LINE, 'name must be on one line');
 
-/** The name a meeting shows for the assistant, as written: one line, at most 120 characters (PANT-3338). */
+/** The name a meeting shows for the assistant, as written: one line, at most 120 characters. */
 export const meetingNameField = z
   .string()
   .trim()
@@ -81,11 +81,11 @@ export interface Assistant {
   /** The id of the library character (look, voice, manner) it wears; null wears none. */
   character: string | null;
   /**
-   * Its own voice (PANT-3338): the speech provider, model, voice and speaking style, in the character voice
+   * Its own voice: the speech provider, model, voice and speaking style, in the character voice
    * format. Absent: the voice of the character it wears, or the role's speech settings when it wears none.
    */
   voice?: CharacterVoice;
-  /** The name a meeting shows, as written (PANT-3338). Absent: its name followed by "(AI assistant)". */
+  /** The name a meeting shows, as written. Absent: its name followed by "(AI assistant)". */
   meetingName?: string;
   /**
    * True for a receptionist's own name and character before any pairing is stored: the assistant every
@@ -105,33 +105,33 @@ export interface RolePairing {
   /** True while nothing is stored: the receptionist's own assistant, locked to it, audience outside. */
   derived: boolean;
   /**
-   * How the assistant of a call is picked when what brought it names none (PANT-3359). Absent: the default
+   * How the assistant of a call is picked when what brought it names none. Absent: the default
    * answers every call. Set: the assistants weighted here share the calls by weight.
    */
   mix?: RoleMix;
 }
 
-/** A role's mix (PANT-3359): which allowed assistants share its calls, and how often. */
+/** A role's mix: which allowed assistants share its calls, and how often. */
 export interface RoleMix {
   /** Assistant slug to weight (1 to 100). Every assistant named is on the role's list. */
   weights: Record<string, number>;
   /** True (the default): a person who calls again meets the assistant they met before. False varies it. */
   keepPerContact: boolean;
   /**
-   * How often the mix picks (PANT-3532): for each call, by chance and weight (absent), or once a week, each in turn
+   * How often the mix picks: for each call, by chance and weight (absent), or once a week, each in turn
    * for as many weeks as its weight.
    */
   turn?: 'week';
 }
 
-/** How a call's assistant was picked, as the call record keeps it (PANT-3359). */
+/** How a call's assistant was picked, as the call record keeps it. */
 export const ASSISTANT_FROM = ['default', 'requested', 'mix', 'returning'] as const;
 export type AssistantFrom = (typeof ASSISTANT_FROM)[number];
 
 /** True when the pick came from the role's mix: a fresh pick by weight, or a returning person's earlier one. */
 export const fromMix = (from: AssistantFrom): boolean => from === 'mix' || from === 'returning';
 
-/** The three ready-made roles (PANT-3333). Each is a receptionist set up with this audience and level. */
+/** The three ready-made roles. Each is a receptionist set up with this audience and level. */
 export const ROLE_TEMPLATES = Object.freeze([
   {
     id: 'external-receptionist',
@@ -192,7 +192,7 @@ export function resolvePairing(pairing: RolePairing, requested?: string): Pairin
   return { assistant: pairing.defaultAssistant, refused: true, requested };
 }
 
-/** Why a mix cannot be stored for this pairing, or null when it can (PANT-3359). */
+/** Why a mix cannot be stored for this pairing, or null when it can. */
 export function mixProblem(pairing: Pick<RolePairing, 'defaultAssistant' | 'allowed' | 'mix'>): string | null {
   if (pairing.mix === undefined) return null;
   const allowed = new Set(allowedAssistants(pairing));
@@ -243,7 +243,7 @@ export function weekNumber(now: number): number {
   return Math.floor((Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86_400_000 + 3) / 7);
 }
 
-/** The assistant whose week it is: in slug order, each for as many weeks as its weight (PANT-3532). */
+/** The assistant whose week it is: in slug order, each for as many weeks as its weight. */
 export function pickByWeek(weights: Record<string, number>, now: number): string | undefined {
   const total = Object.values(weights).reduce((sum, weight) => sum + Math.max(0, weight), 0);
   if (total <= 0) return undefined;
@@ -259,7 +259,7 @@ export interface CallPick {
 }
 
 /**
- * The assistant of one call of a role, before the first word (PANT-3359). An allowed assistant named by what
+ * The assistant of one call of a role, before the first word. An allowed assistant named by what
  * brought the call wins; one the role does not allow is refused and the default answers. Otherwise a role without a mix answers with its default; a role with one gives a person
  * the assistant they met before (`kept`, while it is still in the mix and the role keeps it per contact), and
  * anyone else one picked by weight. `random` is in [0, 1).
@@ -269,7 +269,7 @@ export function pickAssistant(
   opts: { requested?: string; kept?: string; random: () => number; now?: number },
 ): CallPick {
   const resolved = resolvePairing(pairing, opts.requested);
-  // A pairing outside the role's list is refused and the default answers, mix or not (D108).
+  // A pairing outside the role's list is refused and the default answers, mix or not.
   if (resolved.refused) return { assistant: resolved.assistant, from: 'default', refused: resolved.requested };
   if (opts.requested !== undefined) return { assistant: resolved.assistant, from: 'requested' };
   const mix = pairing.mix;
@@ -286,7 +286,7 @@ export function pickAssistant(
 /**
  * The assistants that would hold both an outside and an inside role once `next` replaces the stored pairing
  * of its role, limited to the assistants `next` names. Non-empty means the change needs the warning and a
- * person at the terminal (D41): the same name and manner would then answer on both sides of the wall.
+ * person at the terminal: the same name and manner would then answer on both sides of the wall.
  */
 export function wallCrossings(next: RolePairing, all: readonly RolePairing[]): string[] {
   const pairings = [...all.filter((p) => p.role !== next.role), next];

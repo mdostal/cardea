@@ -1,11 +1,11 @@
-// The engine-backed `ConversationHost` (s1-call-outcomes). It starts one
+// The engine-backed `ConversationHost`. It starts one
 // engine conversation per channel session, gives the engine a read-only view
 // of the receptionist's memory with the caller's card as its memory key, or
 // `last_call` for a caller who has no card yet, and
 // finishes each call through `finishCall`, once. Writes happen only in
-// `finish`, after the call; the turn path writes nothing (B5.26).
+// `finish`, after the call; the turn path writes nothing.
 //
-// s1-console-channel builds on this host (its composition root wraps it with
+// The console channel builds on this host (the composition root wraps it with
 // `composeEvents`); it adds channels, not post-call behaviour.
 import {
   type ContactRef,
@@ -33,22 +33,22 @@ import { LAST_CALL_KEY } from './memory-writer.js';
 export interface CallHostDeps {
   /** The engine configuration, without memory: the host supplies a read-only view. */
   engine: Omit<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'>;
-  /** The conversations tell of the first sentence while the rest is written (`LiveConversation.onWordsAhead`, PANT-4120). */
+  /** The conversations tell of the first sentence while the rest is written (`LiveConversation.onWordsAhead`). */
   wordsAhead?: boolean;
   /** The receptionist's memory. Only `finish` writes to it. */
   memory?: MemoryCapability;
   /** The receptionist id, used to filter install memory when `callers.shared_memory` is off. */
   receptionistId?: string;
-  /** Returns whether `callers.shared_memory` is enabled (default true per D58). */
+  /** Returns whether `callers.shared_memory` is enabled (default true). */
   sharedMemory?: () => Promise<boolean>;
   finish: Omit<FinishDeps, 'memory'>;
   newSessionId: () => string;
   /**
-   * Set for a speech-to-speech runtime (PANT-2921): the session runs on a realtime governor built from
+   * Set for a speech-to-speech runtime: the session runs on a realtime governor built from
    * the same engine configuration, and no turn-loop model is called. `instructions` are what the
    * runtime's model is set up with; `wrap` lets the host listen in on the governor. `checkReply` and
-   * `noteSaid` are the screening's own hold on the streamed reply and its count of what was asked
-   * (PANT-3009); the engine's `progressNotice` reaches the runtime through the governor's `notice()`.
+   * `noteSaid` are the screening's own hold on the streamed reply and its count of what was asked;
+   * the engine's `progressNotice` reaches the runtime through the governor's `notice()`.
    */
   realtime?: {
     costMapping: RealtimeCostMapping;
@@ -73,7 +73,7 @@ const asGuardVerdict = (verdict: RealtimeVerdict): GuardVerdict | undefined =>
     ? { verdict: verdict.verdict, reason: verdict.reason }
     : undefined;
 
-/** The engine's counts that make up a conversation's usage (PANT-2889). */
+/** The engine's counts that make up a conversation's usage. */
 const usageOf = (view: Pick<RealtimeGovernor, 'state'>, operatorChars: number) => {
   const { inputTokens, outputTokens } = view.state().counters;
   return { inputTokens, outputTokens, operatorChars };
@@ -104,7 +104,7 @@ export async function readVisibleCard(
 }
 
 /**
- * What finishing waits for (PANT-2904): the brain's thoughts, only when the call had some. None can
+ * What finishing waits for: the brain's thoughts, only when the call had some. None can
  * start once the conversation is over, so a call without a brain, or whose brain was never asked,
  * finishes exactly as it did before there was one: no wait, no timer, no extra step.
  */
@@ -168,7 +168,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         state: () => view.state(),
         // A live channel that took a message after its forward failed hands it over here.
         messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
-        // The brain's thoughts the caller did not get an answer to (PANT-2904), once each has settled.
+        // The brain's thoughts the caller did not get an answer to, once each has settled.
         ...thoughtsToSettle(view),
       },
       how,

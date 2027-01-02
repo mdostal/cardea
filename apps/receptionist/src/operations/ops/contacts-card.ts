@@ -1,6 +1,6 @@
-// `contacts.card.show`, `contacts.card.set`, `contacts.card.remove` (M6-07, D53):
+// `contacts.card.show`, `contacts.card.set`, `contacts.card.remove` (M6-07):
 // The operator sees a caller's card and the conversations each line comes from, corrects a line,
-// adds one or removes one. Correcting is not approval-required (D41): it changes what is known,
+// adds one or removes one. Correcting is not approval-required: it changes what is known,
 // not what the receptionist may do. Text on a card is marked `untrusted`.
 import { z } from 'zod';
 import { CARD_KINDS, CARD_PROVENANCES, type CardLine } from '../../calls/card.js';

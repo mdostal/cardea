@@ -1,4 +1,4 @@
-// `token.rotate` (f3-token-cmds, R0.3; f6b-scopes-tokens, B6b.27): replaces the operator, read-only,
+// `token.rotate`: replaces the operator, read-only,
 // or mcp token. The caller types a sentence that names the change; the output carries the new
 // token's id and never the token. `token show` is not an operation: it prints the token, so it is
 // never exposed over a control surface.

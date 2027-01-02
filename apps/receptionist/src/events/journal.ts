@@ -97,7 +97,7 @@ export function createLiveJournal(bus: ConversationEventBus, opts: LiveJournalOp
       };
       entries.set(event.sessionId, entry);
     }
-    // A session id is unique per receptionist; never mix another receptionist's events in (D10).
+    // A session id is unique per receptionist; never mix another receptionist's events in.
     if (entry.ref.scopeId !== event.scopeId) return;
     entry.events.push(event);
     if (event.type === 'recording.state') {

@@ -1,4 +1,4 @@
-// One turn of the setup chat (PANT-3394), on the interview's engine (intake/host.ts): one model call, no tools,
+// One turn of the setup chat, on the interview's engine (intake/host.ts): one model call, no tools,
 // the same guard and monitor. The model writes down what was said and words a reply; code here decides what goes
 // in the draft, which question may be asked, and which of its sentences are true enough to be said.
 import {
@@ -147,7 +147,7 @@ const NOTED_CLAIMS = [
   /^(?:noted|got it|captured|done|added)\b/i,
 ];
 /**
- * "I wrote that down" (PANT-3516): code says what changed, in its own line, so the model's own word for it is never
+ * "I wrote that down": code says what changed, in its own line, so the model's own word for it is never
  * kept, true or not.
  */
 export const claimsNoted = (sentence: string): boolean => NOTED_CLAIMS.some((claim) => claim.test(sentence));
@@ -214,7 +214,7 @@ function applyChanges(draft: SetupDraft, given: SetupDecision, frozen: ReadonlyS
           );
         if (one.kind === 'unknown' && job === undefined && holders.length === 0) continue;
         // The same kind of role with no other job is the one already there, not a second one; a job for a kind of
-        // role fills the one of that kind whose job is still empty (PANT-3516).
+        // role fills the one of that kind whose job is still empty.
         const twin =
           id ??
           (one.kind === 'unknown'
@@ -272,7 +272,7 @@ export function decide(
 ): string {
   const before = snapshot(draft);
   applyChanges(draft, given, turn.frozen);
-  // What the model left out, code still hears: the jobs of the roles it fits, and what is for later (PANT-3516).
+  // What the model left out, code still hears: the jobs of the roles it fits, and what is for later.
   const heard = hear(turn.text);
   const filled = fillJobs(draft, heard, turn.frozen);
   const later = noteLater(draft, heard);

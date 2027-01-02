@@ -1,7 +1,7 @@
 // The talk operations (ui-talk-page): a local text conversation with a receptionist, held by the
 // operator service on the same host as every channel. The operator plays the caller, so what they
 // type is a party turn with no extra trust, and the replies are model text: they are published as
-// events and returned only as marked untrusted data (D41). A forward is simulated, as on the console.
+// events and returned only as marked untrusted data. A forward is simulated, as on the console.
 // `talk.voice` says only whether local voice runs and, when not, what it needs; the voice page's
 // link carries a one-time token, so no operation ever returns it.
 import { z } from 'zod';
@@ -86,9 +86,9 @@ function sessionsHolding(ctx: OperationContext, sessionId: string): TalkSessions
 const startInput = z.strictObject({
   slug: slugField,
   caller_label: callerLabelField,
-  /** Holds the setup interview of this name in place of a call (PANT-3461). */
+  /** Holds the setup interview of this name in place of a call. */
   interview: intakeNameField.optional(),
-  /** Answers as this assistant without saving it (PANT-3532): the fields `assistants.set` stores, tried first. */
+  /** Answers as this assistant without saving it: the fields `assistants.set` stores, tried first. */
   trying: triedAssistantInput.optional(),
 });
 const startOutput = z.strictObject({
@@ -163,7 +163,7 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
 
 const voiceInput = z.strictObject({
   slug: slugField,
-  /** Asks about a voice that is being tried (PANT-3532); absent, about the voice the receptionist answers with. */
+  /** Asks about a voice that is being tried; absent, about the voice the receptionist answers with. */
   voice_provider: CharacterVoiceSchema.shape.provider,
   voice_model: CharacterVoiceSchema.shape.model,
   voice: CharacterVoiceSchema.shape.voice,

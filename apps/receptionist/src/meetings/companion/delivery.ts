@@ -1,4 +1,4 @@
-// Where a private note of the internal assistant goes (s18-private-notes): the live view always, the verified
+// Where a private note of the internal assistant goes: the live view always, the verified
 // Slack direct message when there is one, and nowhere else.
 //
 // - One Slack message per note, to the verified DM only, and only while Slack still says it is a direct message
@@ -6,7 +6,7 @@
 //   default) or "New note" with a link to the live view (`link_only`).
 // - Slack failing, or no verified DM, leaves the note in the live view, marked not delivered or waiting. It is
 //   never sent to another channel instead.
-// - A push to the operator's devices says "new note" only: its body is the kind and the meeting id (s12-push).
+// - A push to the operator's devices says "new note" only: its body is the kind and the meeting id.
 // - Failures are logged by reason, never with the note.
 import type { SecretBackend } from '@cardea/conversation';
 import type { SlackTransport } from '../../adapters/channel/chat-sdk/types.js';
@@ -39,7 +39,7 @@ export interface NoteDelivery {
   deliver(slug: string, meetingId: string, note: KeptNote, mode: PrivateNoteMode): Promise<CompanionDeliveryState>;
   /**
    * One short message to the verified DM and nowhere else: a fixed confirmation of a reply, or a room line waiting
-   * for the operator's yes (s18-speak-up). False when there is no verified DM or Slack failed; never sent elsewhere.
+   * for the operator's yes. False when there is no verified DM or Slack failed; never sent elsewhere.
    */
   tell(slug: string, text: string): Promise<boolean>;
 }

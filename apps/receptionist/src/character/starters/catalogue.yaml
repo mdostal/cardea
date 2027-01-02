@@ -1,5 +1,5 @@
-# Cardea's starter catalogue (PANT-3535): ready characters other people made, for an operator who has none.
-# Cardea makes no art (D67). This file holds text and addresses only; nothing it names is copied into the
+# Cardea's starter catalogue: ready characters other people made, for an operator who has none.
+# Cardea makes no art. This file holds text and addresses only; nothing it names is copied into the
 # repository. Each licence was read on the source's own page on `read_on`; docs/research/starter-gallery.md has
 # the notes, and a source whose licence was unclear is left out. An entry with `download` is fetched from the
 # maker on the operator's request (`cardea character import --catalogue <id>`); the others are offered on the

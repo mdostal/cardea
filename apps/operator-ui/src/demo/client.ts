@@ -1,4 +1,4 @@
-// The demo's operations client (PANT-3399): the real screens, with no install behind them. The setup
+// The demo's operations client: the real screens, with no install behind them. The setup
 // wizard replays `wizard.next` as the current build answered it along a scripted path
 // (`wizard-script.json`, checked against the build by `apps/receptionist/test/demo`), so the steps,
 // help and review are the real ones. The visitor’s assistant, business and short names replace the
@@ -197,7 +197,7 @@ export interface DemoClient extends OperationsClient {
   /** Whether the visitor chose something the scripted path does not take (the banner says so). */
   offScript(): boolean;
   subscribe(listener: () => void): () => void;
-  /** The scripted talk's events (PANT-3518): what was said so far, then each new line, as the live stream sends them. */
+  /** The scripted talk's events: what was said so far, then each new line, as the live stream sends them. */
   stream(options: { session?: string; onEvent(event: StreamEvent): void }): { close(): void };
 }
 
@@ -205,10 +205,10 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
   const script = options.script ?? SCRIPT;
   const now = options.now ?? Date.now;
   const delayMs = options.delayMs ?? 0;
-  // The demo opens on an example business already set up (PANT-3734); the setup adds the visitor's own.
+  // The demo opens on an example business already set up; the setup adds the visitor's own.
   const receptionists: ReceptionistSummary[] = [{ slug: EXAMPLE_SLUG, level: 'screening' }];
   const brands = new Map<string, string>([[EXAMPLE_SLUG, EXAMPLE_BRAND]]);
-  /** What the visitor called one here (PANT-3519). */
+  /** What the visitor called one here. */
   const names = new Map<string, string>();
   const readMessages = new Set<string>();
   const listeners = new Set<() => void>();
@@ -344,7 +344,7 @@ export function createDemoClient(options: DemoClientOptions = {}): DemoClient {
       }
       case 'try.end':
         return { data: { session_id: input.session_id, to_keep: [] } };
-      // The call card (PANT-3518): voice needs Cardea installed, so the demo talks by typing only.
+      // The call card: voice needs Cardea installed, so the demo talks by typing only.
       case 'settings.show':
         return {
           data: {

@@ -1,4 +1,4 @@
-// `room_sound.clips` (D79): the room sound adapter of this build. It plays a looping clip, one of
+// `room_sound.clips`: the room sound adapter of this build. It plays a looping clip, one of
 // those shipped with Cardea or one the operator added to the install, under the receptionist's
 // voice. No secret and no service: the clips are files on this machine.
 //

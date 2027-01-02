@@ -1,4 +1,4 @@
-// The `booking` capability contract (d4-booking-contract, D17, D21, D49).
+// The `booking` capability contract.
 //
 // A capability of its own, separate from `calendar` (which is read-only and never writes).
 // Every text field from outside (`title`, `description`, `attendee.name`, `note`, provider error
@@ -49,7 +49,7 @@ export const BookingAttendeeSchema = z.strictObject({
 });
 export type BookingAttendee = z.infer<typeof BookingAttendeeSchema>;
 
-/** One more person invited to a booking (PANT-2718). `name` is untrusted data. */
+/** One more person invited to a booking. `name` is untrusted data. */
 export const BookingGuestSchema = z.strictObject({
   name: z.string().min(1).max(200),
   email: z.string().email().max(254),
@@ -76,7 +76,7 @@ export const BookingRequestSchema = z.strictObject({
    */
   reference: z.string().min(1).max(200).optional(),
   /**
-   * What a busy time does (S21-03): `refuse` (the default, a caller's booking) refuses with `slot_taken` and
+   * What a busy time does: `refuse` (the default, a caller's booking) refuses with `slot_taken` and
    * reads nothing more; `explain` refuses with a `BookingBusyError` naming what blocks it; `book` books over
    * it, only on an adapter with `bookOverBusy`. Only the operator's own `booking.create` and `booking.approve`
    * on the CLI and the operator API ask for `book`.
@@ -152,7 +152,7 @@ const ERROR_MESSAGES: Record<BookingErrorReason, string> = {
 };
 
 /**
- * One event that makes a time busy on the booking calendar (S21-03). `title` is the event's own text on the
+ * One event that makes a time busy on the booking calendar. `title` is the event's own text on the
  * receptionist's calendar: shown to the operator only, marked untrusted, never told to a caller. An all-day
  * event gives its dates (`YYYY-MM-DD`, the end not included), a timed one UTC instants.
  */
@@ -208,7 +208,7 @@ export class BookingError extends Error {
 }
 
 /**
- * `slot_taken` with what blocks the time (S21-03). The message stays the fixed one; `busy` is for the
+ * `slot_taken` with what blocks the time. The message stays the fixed one; `busy` is for the
  * operator only, so code that answers a caller reads `reason` and never `busy`.
  */
 export class BookingBusyError extends BookingError {
@@ -248,7 +248,7 @@ export interface BookingAdapter {
    */
   readonly everyHour?: true;
   /**
-   * The one meeting type this provider offers, used when none is chosen in `booking.event_type` (PANT-3418):
+   * The one meeting type this provider offers, used when none is chosen in `booking.event_type`:
    * Google Calendar has a single slot length, so there is nothing to choose. Absent where the account holds a
    * choice of events (Cal.com, Calendly): those need one chosen.
    */
@@ -276,7 +276,7 @@ export interface BookingAdapter {
    */
   reschedule?(request: BookingRescheduleRequest, signal: AbortSignal, permit: SendPermit): Promise<BookedAppointment>;
   /**
-   * Reads the calendar this adapter books on, the whole window, as a calendar reader does (PANT-3220): the
+   * Reads the calendar this adapter books on, the whole window, as a calendar reader does: the
    * meetings sync reads what was booked through it and never reaches into the adapter's own access. Each
    * event Cardea booked carries `booked`. Absent when the bookings land on no calendar Cardea can read.
    */

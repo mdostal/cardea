@@ -1,4 +1,4 @@
-// `cardea dispatch webhook secret <slug>` (PANT-2939, S13.10). Shows the signing secret of the webhook
+// `cardea dispatch webhook secret <slug>`. Shows the signing secret of the webhook
 // outcomes go to, once, so it is not an operation and has no API or MCP form; it is listed in
 // operations/exclusions.ts. Trust rules, as for `cardea a2a peers token`: it runs only when stdout and
 // stdin are a terminal, so the secret never lands in a file or a log, and it is shown once.

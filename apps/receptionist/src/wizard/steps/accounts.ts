@@ -1,4 +1,4 @@
-// The wizard's `accounts` step for `internal-call-centre` receptionists (M5-T, plan 4.8).
+// The wizard's `accounts` step for `internal-call-centre` receptionists.
 // Collects the allowed account keys and minimum caller assurance floor, with plain-language
 // explanations of `carrier_attested` and `verified`.
 import type { Answers } from '@cardea/conversation';

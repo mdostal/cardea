@@ -1,4 +1,4 @@
-// The phone line and the time that Conversations and Insights are narrowed to alike (PANT-3817, PANT-3892).
+// The phone line and the time that Conversations and Insights are narrowed to alike.
 import { PERIODS, type Period } from './period';
 import type { Line } from './useLines';
 

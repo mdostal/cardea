@@ -1,4 +1,4 @@
-// What is stored for `booking.google` (PANT-2726, S10.13, D69): the operator's own Google client, and
+// What is stored for `booking.google`: the operator's own Google client, and
 // the receptionist's own secondary calendar inside the shared concierge account. Bookings land only
 // there, so one receptionist's meetings never block another's time.
 import { z } from 'zod';
@@ -13,7 +13,7 @@ export const BOOKING_GOOGLE_CLIENT_SECRET = 'CLIENT_SECRET';
 /** The permission to manage calendars, given in the browser during setup. */
 export const BOOKING_GOOGLE_GRANT_FIELD = 'REFRESH_TOKEN';
 /**
- * The calendar Cardea made in the concierge account after Google's consent in the browser (PANT-3414), under its
+ * The calendar Cardea made in the concierge account after Google's consent in the browser, under its
  * key in the answers. An approval's answers are fixed when it is asked, so it comes beside the protected values.
  */
 export const BOOKING_GOOGLE_MADE_CALENDAR = `${BOOKING_GOOGLE_ID}.${BOOKING_GOOGLE_CALENDAR_FIELD}`;
@@ -31,7 +31,7 @@ export function slotMinutesProblem(raw: unknown): string | undefined {
   return Number.isInteger(n) && n >= 5 && n <= 240 ? undefined : 'must be a whole number of minutes from 5 to 240.';
 }
 
-// The concierge account itself: one address, lower case, without a plus tag (D69).
+// The concierge account itself: one address, lower case, without a plus tag.
 const ACCOUNT = /^[a-z0-9.!#$%&'*/=?^_`{|}~-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
 
 /** The concierge account's own address, lower case and without a + tag. */
@@ -45,8 +45,8 @@ export const BookingGoogleSettingsSchema = z.strictObject({
   /** Length of a meeting the receptionist offers, in minutes. */
   slotMinutes: z.number().int().min(5).max(240).optional(),
   /**
-   * The concierge account's own address (PANT-3220). This receptionist's plus address in it
-   * (`account+<slug>@domain`, D69) is invited to each booking, so the meeting is on its own calendar.
+   * The concierge account's own address. This receptionist's plus address in it
+   * (`account+<slug>@domain`) is invited to each booking, so the meeting is on its own calendar.
    */
   account: z
     .string()

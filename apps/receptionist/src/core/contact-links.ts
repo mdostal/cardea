@@ -1,4 +1,4 @@
-// The functions behind the `contacts.identities` operations (channels plan 4.4): link an account on a
+// The functions behind the `contacts.identities` operations: link an account on a
 // text channel to a phone number or an email address, undo a link, and list the links. The ids are
 // derived exactly as the channels derive them; the address and the account id are used for that and
 // then forgotten, so neither is in the file, in an audit row or in what comes back.
@@ -65,7 +65,7 @@ export function createContactLinksServices(deps: { registry: Registry }): Contac
       opened(home, slug, async (store) => ({ ok: true, links: (await listContactLinks(store)).map(toRow) })),
 
     async link(home, { slug, phone, email, channel, externalId, approvalId }, by) {
-      // A person at the terminal, or the approval one gave there; nothing else may make a link (D41).
+      // A person at the terminal, or the approval one gave there; nothing else may make a link.
       if (!(by.via === 'cli' && by.confirmedVia === 'prompt')) {
         return {
           ok: false,

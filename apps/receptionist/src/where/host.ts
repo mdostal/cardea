@@ -1,4 +1,4 @@
-// Where Cardea runs (s11-where-it-runs, D75): the one seam through which this machine or the
+// Where Cardea runs: the one seam through which this machine or the
 // operator's own server is changed. A `HostShell` runs one command, given as an argument list, on
 // one host: `localShell` here, `sshShell` on a host the operator already reaches over SSH. Nothing
 // is passed through a shell on this machine, and over SSH every argument is quoted for the remote

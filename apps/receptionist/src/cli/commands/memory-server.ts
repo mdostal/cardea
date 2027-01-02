@@ -1,4 +1,4 @@
-// `cardea memory-server [--file <path>]`: runs the bundled file-backed MCP memory server over stdio (D45, M5-07).
+// `cardea memory-server [--file <path>]`: runs the bundled file-backed MCP memory server over stdio.
 // Wraps no operation because it owns the stdio transport process (operations/exclusions.ts).
 import type { Command } from 'commander';
 import { registerProcessCommand } from '../../operations/commander.js';

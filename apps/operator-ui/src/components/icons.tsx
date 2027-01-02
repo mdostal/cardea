@@ -96,7 +96,7 @@ export function EndedIcon() {
   );
 }
 
-/** The menu's icons (PANT-3612): one drawing per entry, on a 20 by 20 grid. The word beside it carries the meaning. */
+/** The menu's icons: one drawing per entry, on a 20 by 20 grid. The word beside it carries the meaning. */
 const MENU_ICONS = {
   insights: <path d="M4 17v-6M10 17V4M16 17V8" />,
   home: <path d="M3 9l7-6 7 6v7.5a.5.5 0 01-.5.5H12v-5H8v5H3.5a.5.5 0 01-.5-.5z" />,

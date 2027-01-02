@@ -1,4 +1,4 @@
-// Where a receptionist's calendar policy is kept (S13.5, PANT-2938, D10): one private file in the
+// Where a receptionist's calendar policy is kept: one private file in the
 // receptionist's own directory, `<home>/receptionists/<slug>/calendar-policy.json`, written whole
 // through a temp file renamed over it. Nothing else of the install reads it, and no other
 // receptionist's policy is ever loaded for a session.

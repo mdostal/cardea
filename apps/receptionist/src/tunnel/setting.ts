@@ -1,6 +1,6 @@
 // The install-level tunnel setting, `tunnel: { provider }` beside `public_base_url` in the install
-// document. f5-settings-model owns that document, its store and its audit rows (install_setting_changed,
-// no values); until it is on dev the tunnel code reaches it only through InstallSettingsPort below.
+// document. `settings/install.ts` owns that document, its store and its audit rows (install_setting_changed,
+// no values); the tunnel code reaches it only through InstallSettingsPort below.
 
 import { z } from 'zod';
 import { TUNNEL_PROVIDER_IDS } from './port.js';
@@ -24,7 +24,7 @@ export function parseTunnelSetting(value: unknown): TunnelSetting {
 export type InstallTunnelKey = 'public_base_url' | 'tunnel.provider';
 
 /**
- * The slice of the install settings service (f5-settings-model, `settings/install.ts`) the tunnel uses.
+ * The slice of the install settings service (`settings/install.ts`) the tunnel uses.
  * `set` validates the value and writes one install_setting_changed audit row that names the key, never
  * the value.
  */

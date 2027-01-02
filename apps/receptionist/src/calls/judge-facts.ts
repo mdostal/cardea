@@ -1,4 +1,4 @@
-// What code can tell of a finished call without a model (PANT-3286): its lines with their times, the
+// What code can tell of a finished call without a model: its lines with their times, the
 // numbers of the scorecard, and each area's score before the judge takes anything off. The phrase lists
 // read English, as the human-claim check does; in another language those numbers find nothing and the
 // score leans on the judge's marks.

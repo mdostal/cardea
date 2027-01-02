@@ -1,4 +1,4 @@
--- Notetaker fallback (PANT-2763, D97): the offer of local capture once a notetaker is out of a meeting.
+-- Notetaker fallback: the offer of local capture once a notetaker is out of a meeting.
 -- One row per meeting, written by the first signal, so the operator is told once. `signal` is that first
 -- signal; `objection` turns on, and stays on, once any signal was a removal or a refusal at the door, and
 -- then no room audio of the meeting is captured. `answer` is what the operator did with the offer: a

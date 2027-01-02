@@ -1,6 +1,6 @@
-// Playing a call's recording (s7-recording-playback). A Twilio recording is streamed from the carrier with the key from
-// the secret store and never copied to disk; a Plivo one is a file on this computer (PANT-3736). The retention sweep
-// deletes either. The sound of a meeting is a file here too (PANT-4250); browser voice keeps none. The first recording of the call is played; the ids of later ones stay in the call record.
+// Playing a call's recording. A Twilio recording is streamed from the carrier with the key from
+// the secret store and never copied to disk; a Plivo one is a file on this computer. The retention sweep
+// deletes either. The sound of a meeting is a file here too; browser voice keeps none. The first recording of the call is played; the ids of later ones stay in the call record.
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';

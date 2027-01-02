@@ -1,4 +1,4 @@
--- Add 'removing' to receptionists.state and typed tombstone columns to system_audit (M5-11).
+-- Add 'removing' to receptionists.state and typed tombstone columns to system_audit.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 -- route_bindings references receptionists(id), so we preserve and re-attach it across the rebuild.
 

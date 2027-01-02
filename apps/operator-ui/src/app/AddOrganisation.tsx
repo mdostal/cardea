@@ -1,4 +1,4 @@
-// "Add a company" among the companies (s29-org-menu, PANT-3663, D140): a new Cardea on this computer, walled
+// "Add a company" among the companies: a new Cardea on this computer, walled
 // from this one. It starts empty, and its own setup opens on its own address. Shown only where the server says this
 // browser may add one.
 import { type FormEvent, useEffect, useRef, useState } from 'react';

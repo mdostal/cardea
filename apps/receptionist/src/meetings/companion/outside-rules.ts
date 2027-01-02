@@ -1,4 +1,4 @@
-// The fixed rules of the outside step (s18-room-writer). In a module of its own with no imports: the safety ledger
+// The fixed rules of the outside step. In a module of its own with no imports: the safety ledger
 // (safety/model-runs.ts) hashes them, and adapters and the operator UI read the ledger, so nothing here may lead to
 // the stores.
 export const OUTSIDE_RULES_TEXT = [

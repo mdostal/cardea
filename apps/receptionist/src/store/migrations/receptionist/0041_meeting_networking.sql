@@ -1,4 +1,4 @@
--- Networking mode (PANT-2766). A meeting the operator chose to attend as a networking event has a row in
+-- Networking mode. A meeting the operator chose to attend as a networking event has a row in
 -- `meeting_networking`; any other meeting is in the standard mode. `meeting_intro` holds one row per room
 -- of such a meeting in which the room was invited to introduce itself: the row is written before the intro
 -- is asked for or posted, so it is posted at most once per room, also across a rejoin. It holds the room's

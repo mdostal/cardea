@@ -1,4 +1,4 @@
-// The install's VAPID key pair (s12-push). `ui.push.key` makes it the first time a browser asks for it (a
+// The install's VAPID key pair. `ui.push.key` makes it the first time a browser asks for it (a
 // browser cannot subscribe without it) and keeps it in the secrets backend under the install scope; the
 // running service reads it from there. The wizard does not make it: it writes only the operator's secrets. Only the public
 // key ever leaves the backend.
@@ -30,7 +30,7 @@ export async function ensureVapidKeys(backend: SecretBackend): Promise<{ keys: V
   return { keys, created: true };
 }
 
-/** A non-personal contact for push services when the install has no `https:` address (D60). */
+/** A non-personal contact for push services when the install has no `https:` address. */
 export const VAPID_FALLBACK_SUBJECT = 'mailto:push@cardea.invalid';
 
 /** The VAPID `sub` claim: the install's public address when it is `https:`, else the fallback. */

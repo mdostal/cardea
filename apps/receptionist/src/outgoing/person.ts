@@ -1,4 +1,4 @@
-// Which address ids may be one person (s46-record, D179). Two kinds of knowledge, and they do not weigh the same:
+// Which address ids may be one person. Two kinds of knowledge, and they do not weigh the same:
 //
 // - the same address under its two ids, and a link (`contact_links`) of any receptionist of the install, are the
 //   person. When links disagree, all of them count here.

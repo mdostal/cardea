@@ -6,7 +6,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   ref?: Ref<HTMLButtonElement>;
-  /** Inside a list row (PANT-3644): the single key that presses this button while the row has the focus. */
+  /** Inside a list row: the single key that presses this button while the row has the focus. */
   rowKey?: string;
 }
 

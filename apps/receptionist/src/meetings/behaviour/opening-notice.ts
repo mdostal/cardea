@@ -1,4 +1,4 @@
-// Does an opening line already say that notes are taken, and how to stop that (PANT-4526)? The operator writes that
+// Does an opening line already say that notes are taken, and how to stop that? The operator writes that
 // line, or picks it, and nobody wants to hear the same thing twice. Code judges it by fixed forms: "I take notes for
 // the studio; say 'stop recording' and I stop." A line that only sounds like it ("I love taking notes") is none, and
 // in doubt the notice is said.

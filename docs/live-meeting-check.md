@@ -6,7 +6,7 @@ evidence a release may use to claim meetings work (`meeting-live-check` in `docs
 fixtures never count.
 
 It books a real meeting and drives signed-in browser profiles, so it runs at a terminal only. It is listed in
-`apps/receptionist/src/operations/exclusions.ts` (D27) and has no API or MCP form.
+`apps/receptionist/src/operations/exclusions.ts` and has no API or MCP form.
 
 ## Before you run it
 
@@ -16,8 +16,8 @@ It books a real meeting and drives signed-in browser profiles, so it runs at a t
   `booking.google` as its booking adapter (it adds the Meet link), and a Gemini Live voice runtime. `cardea doctor <slug> --meetings` must pass.
 - A tester profile: a scope directory whose `chrome` profile is signed in to Google. By default it is the
   receptionist's own account in a second profile, so the tester joins by link with no knock. Another account
-  works when its owner agreed to take part. Anonymous guests are not used; guest admission is checked in
-  PANT-3225.
+  works when its owner agreed to take part. Anonymous guests are not used; guest admission has its own
+  live check.
 - Linux with a separate display (gamescope or Xvfb). Nothing opens on your screen.
 
 ## Running it
@@ -44,7 +44,7 @@ What it does, in order:
 5. Books it with `booking.create`, approving the held request with `booking.approve` when the receptionist
    holds requests.
 6. Joins the tester by link from its own separate display, so the opening line has someone to reach.
-7. Lets the receptionist join the booked meeting by itself (PANT-3220); `meetings.sync` only reads the
+7. Lets the receptionist join the booked meeting by itself; `meetings.sync` only reads the
    calendar now instead of in a few minutes.
 8. Plays three recorded questions (`scripts/live/questions/`, synthetic speech) through the tester's
    microphone, one turn at a time, and waits for each reply to end.
@@ -87,7 +87,7 @@ claims nothing about meetings is not held back.
 
 ## The seats
 
-The receptionist's seat must carry no automation, test or debugging switch (D96, PANT-3236). On Linux the check
+The receptionist's seat must carry no automation, test or debugging switch. On Linux the check
 reads the command line of the Chrome on the receptionist's profile and stops when it finds one. The receptionist
 side of the call is not instrumented, so its `turn.heard` events are what show it heard.
 

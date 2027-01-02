@@ -1,4 +1,4 @@
-// The stored public https address (PANT-2886). Settings own the write; only the public address service calls it.
+// The stored public https address. Settings own the write; only the public address service calls it.
 import type { PublicAddressStore } from '../public-address/service.js';
 import { openSystemStore } from '../store/system-store.js';
 

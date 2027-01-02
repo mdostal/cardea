@@ -1,4 +1,4 @@
-// One question about the AI model (PANT-3459). The simulated people of 25 December read a separate "Where the model
+// One question about the AI model. The simulated people of 25 December read a separate "Where the model
 // runs" as where Cardea runs: 16 of 18 chose "On your own computer", and 10 of them then picked OpenAI or Google.
 // So the model choice alone asks it: it says first that Cardea runs on this computer either way, lists the
 // recommended model online first, the other models online after it, each with what it typically costs, and a model

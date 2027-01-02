@@ -1,4 +1,4 @@
-// The functions behind the `meetings` operations (meetings plan 4.10). Reading a receptionist's meetings
+// The functions behind the `meetings` operations. Reading a receptionist's meetings
 // and deciding about one work on its own file, in whatever process asked. Joining and leaving happen in
 // the running service, and so does reading the calendar: there `live` does them, and from any other
 // process they are sent to it over the operator API. With no service running the command says so, and
@@ -84,8 +84,8 @@ import {
 } from './meetings-access.js';
 import type { LiveMeetings } from './meetings-live.js';
 
-// Until 0.1.1 a Google password could be stored for the browser joiner (D102). Cardea no longer stores or reads
-// one (D257): a person signs the profile in. A value left from then is deleted when the joiner is removed.
+// Until 0.1.1 a Google password could be stored for the browser joiner. Cardea no longer stores or reads
+// one: a person signs the profile in. A value left from then is deleted when the joiner is removed.
 const RETIRED_SECRETS: Readonly<Record<string, readonly string[]>> = { [MEET_BROWSER_ID]: ['GOOGLE_PASSWORD'] };
 
 export interface MeetingsServicesDeps {
@@ -94,7 +94,7 @@ export interface MeetingsServicesDeps {
   kinds: JoinerKinds;
   /** Opens a home for its secrets; the caller's mechanism. */
   open(home: HomePath): HomeRuntime;
-  /** Whether a receptionist is ready for a meeting (PANT-3284). */
+  /** Whether a receptionist is ready for a meeting. */
   readiness?: ReadReadiness;
   /** The meetings of this process, when it is the running service. */
   live?: LiveMeetings;
@@ -141,7 +141,7 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
   return findings;
 }
 
-/** A meeting that is ahead: its service can be asked to write a transcript of it by itself (PANT-4313). */
+/** A meeting that is ahead: its service can be asked to write a transcript of it by itself. */
 const SWITCH_STATES: readonly MeetingStoreState[] = ['held', 'scheduled'];
 const SWITCH_MS = 30_000;
 
@@ -165,11 +165,11 @@ export async function withJoinerCheck<T>(
   }
 }
 
-/** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor` (PANT-2801). */
+/** Whether a receptionist that joins meetings shows a picture there, for `cardea doctor`. */
 export async function pictureFinding(home: HomePath, slug: string): Promise<DoctorFinding> {
   let character: ReturnType<typeof readInstalledCharacter> = null;
   try {
-    // The assistant that answers for it brings its own look (PANT-3338).
+    // The assistant that answers for it brings its own look.
     const paired = await pairedPresence(home, slug);
     character = paired === undefined ? readInstalledCharacter(home, slug) : paired.character;
   } catch {
@@ -241,7 +241,7 @@ export async function joinerDoctorFindings(
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
-/** How it is for whom the choice was asked, and where each part comes from (PANT-4301). */
+/** How it is for whom the choice was asked, and where each part comes from. */
 async function stanceView(
   db: Store,
   role: StanceRole,
@@ -628,7 +628,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
               `Only a coming or running meeting can have the internal assistant; this one is ${meeting.state}.`,
             );
           }
-          // Where a room line may go is one meeting's choice (s18-speak-up); a series is switched on or off only.
+          // Where a room line may go is one meeting's choice; a series is switched on or off only.
           if (series && isCompanionRoom(companion)) {
             throw new MeetingRefusal('Where a room line may go is set for one meeting, not for a series.');
           }
@@ -746,7 +746,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
             if (answersToName === 'unset') delete next.answersToName;
             else if (answersToName !== undefined) next.answersToName = answersToName === 'on';
             const chose = next.stance !== was.stance || next.answersToName !== was.answersToName;
-            // Told to be quiet, it speaks again only by the operator's word (PANT-4524): that it may, or that it
+            // Told to be quiet, it speaks again only by the operator's word: that it may, or that it
             // takes part or runs this meeting.
             const at = now();
             const lifts = quiet === 'off' || (quiet === undefined && (stance === 'meeting' || stance === 'host'));
@@ -982,7 +982,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const result = await deps.settings.setJoiner(home, { slug, adapter, change: { kind: 'remove' } }, by);
       const descriptor = registry.get(adapter);
       if (result.ok && descriptor !== undefined) {
-        // A value an earlier version stored and this one no longer reads goes with the joiner (D257).
+        // A value an earlier version stored and this one no longer reads goes with the joiner.
         const names = [
           ...(descriptor.secrets ?? []).map(({ name }) => name),
           ...(RETIRED_SECRETS[descriptor.id] ?? []),

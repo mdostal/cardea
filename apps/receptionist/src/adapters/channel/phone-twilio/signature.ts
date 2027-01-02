@@ -1,4 +1,4 @@
-// Carrier request authentication for `channel.phone-twilio` (s1-phone-twilio). Every webhook and the
+// Carrier request authentication for `channel.phone-twilio`. Every webhook and the
 // relay WebSocket handshake carry `X-Twilio-Signature`: an HMAC, keyed with the account's auth token,
 // over the exact URL the carrier requested followed by the form parameters sorted by name. The check
 // is the SDK's (`validateRequest`, `validateRequestWithBody`), which compares in constant time.

@@ -47,7 +47,7 @@ export function preservesLevels(previous: readonly KnowledgeLevel[], next: reado
 }
 
 /**
- * The wall between an outside and an inside persona (PANT-3315, D58). An outside persona reads only levels a guest
+ * The wall between an outside and an inside persona. An outside persona reads only levels a guest
  * may hear: `sayable` and not tied to one contact. Every other level is internal knowledge (meeting figures,
  * finances, a contact's records, the operator's notes) and never reaches it, whatever its grant list says, so a
  * grant written straight into the document, or one that predates the audience, still cannot open the wall.

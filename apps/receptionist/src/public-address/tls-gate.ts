@@ -1,4 +1,4 @@
-// The question the web server in front of the public listener asks before it gets a certificate (PANT-2886): is
+// The question the web server in front of the public listener asks before it gets a certificate: is
 // this name ours? Without it anyone could point any name at the server and use up the certificate limits. Caddy
 // asks `GET /_cardea/certificate?domain=<name>` on the operator listener, over loopback; the answer is 200 for the
 // address a person approved or the one in use, and 404 for everything else. It says nothing more.

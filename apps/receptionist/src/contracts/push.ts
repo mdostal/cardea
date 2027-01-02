@@ -1,5 +1,5 @@
-// The push port (s12-push, D92): one notification to one browser that subscribed. The body is exactly
-// `{kind, id}` and never anything a caller said (D77): the screen the click opens reads the rest over the
+// The push port: one notification to one browser that subscribed. The body is exactly
+// `{kind, id}` and never anything a caller said: the screen the click opens reads the rest over the
 // operator API, behind the session's own token.
 
 /** What a push is about; each kind can be switched off in the receptionist's settings (`push.<kind>`). */
@@ -41,7 +41,7 @@ export interface PushPort {
 }
 
 /**
- * Where a caller the receptionist puts through is taken (`handover.ring`, PANT-3653): the operator's phone, a
+ * Where a caller the receptionist puts through is taken (`handover.ring`): the operator's phone, a
  * signed-in browser that takes notifications, or that browser first and then the phone.
  */
 export const HANDOVER_RINGS = ['phone', 'app', 'app_then_phone'] as const;

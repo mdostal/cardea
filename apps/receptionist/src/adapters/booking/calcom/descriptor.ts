@@ -1,4 +1,4 @@
-// The `booking.calcom` adapter descriptor (d4-booking-contract, D16-D19, D45, D49).
+// The `booking.calcom` adapter descriptor.
 import type { AdapterDescriptor, Answers, WizardStep } from '@cardea/conversation';
 import { calcomGuide } from '../../provider-guides.js';
 import { type CalcomBookingLimits, createCalcomBookingAdapter } from './adapter.js';

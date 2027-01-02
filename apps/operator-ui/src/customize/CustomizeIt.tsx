@@ -1,4 +1,4 @@
-// "Customize it" (PANT-3532): the optional entry after "Talk to it", on Home and on the start page's Connect. It
+// "Customize it": the optional entry after "Talk to it", on Home and on the start page's Connect. It
 // opens on the spot to its three parts and is never counted as something missing.
 import { useState } from 'react';
 import { Link } from 'wouter';

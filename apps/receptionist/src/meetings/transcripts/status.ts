@@ -1,4 +1,4 @@
-// What the operator reads of a meeting's transcript at its service, and asking for it by hand (PANT-4312, s45-after).
+// What the operator reads of a meeting's transcript at its service, and asking for it by hand.
 // Fixed words, times and counts only: what the transcript says is in the call it is stored in.
 
 import type { MeetingPlatform } from '../../contracts/meeting.js';
@@ -10,7 +10,7 @@ import { objectionTo } from '../way-claims.js';
 import { OBJECTION_TEXT } from '../ways-list.js';
 import { ASK_AGAIN_MS, type NoTranscript, type TranscriptRow, type TranscriptState, transcriptOf } from './store.js';
 
-/** What came of asking the service to write a transcript by itself (PANT-4313), and what works without. */
+/** What came of asking the service to write a transcript by itself, and what works without. */
 export const SWITCH_SAYS: Record<Exclude<SwitchAnswer, 'done'>, string> = {
   not_included:
     'Your Google plan does not include transcripts, so Google writes none. Everything else goes on: your receptionist hears the meeting itself where it can go in.',

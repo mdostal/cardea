@@ -1,4 +1,4 @@
-// Browser sessions the shared page opens for its devices (PANT-4908, D251). They are records of ui-sessions.json like
+// Browser sessions the shared page opens for its devices. They are records of ui-sessions.json like
 // any other browser's, never admin, for the whole install, with a mark that says where they came from. Trust rules:
 // - a session has the number of its device for life; asked for again, it gets a new token and the old one stops;
 // - it counts only while the key it was opened with is the one the install keeps (token.ts, `liveNow`);

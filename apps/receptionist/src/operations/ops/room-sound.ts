@@ -1,8 +1,8 @@
-// Room sound operations (D79, D27, PANT-4293): show, set, preview, add, upload and remove.
+// Room sound operations: show, set, preview, add, upload and remove.
 // The names use an underscore because an operation name holds no capital letter. `set` changes the
 // same keys `settings.set` does (room_sound.choice, room_sound.kinds, room_sound.level_dbfs), so
 // the audit rows and the stored document are the same whichever is used. `add` copies an operator's
-// own WAV file into the install; it reads a path on this machine, so it is approval_required (D41).
+// own WAV file into the install; it reads a path on this machine, so it is approval_required.
 // `upload` does the same with a sound sent by the page, where a signed-in person chose it, and reads no path, so
 // it is not. The sounds are the whole install's: a receptionist set to one by name keeps that one, and one set to
 // any of them, or to random with `own` ticked, can play a new one from its next call. `preview` changes no setting; like `character.sample` it may

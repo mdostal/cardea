@@ -1,4 +1,4 @@
-// The Plivo Agents adapter for the `phone_agent` capability (PANT-3647). Everything that is Plivo's own lives here
+// The Plivo Agents adapter for the `phone_agent` capability. Everything that is Plivo's own lives here
 // and in flow.ts: its paths, field names, run shape and how its requests are known. The core in src/phone-agent/
 // never sees them.
 //

@@ -1,4 +1,4 @@
-// Post-call code (s1-call-outcomes, D35): outcomes, messages, the summary,
+// Post-call code: outcomes, messages, the summary,
 // contact memory and the ports they are written to.
 
 export { type FinishDeps, type FinishingConversation, finishCall, mapCallOutcome } from './finish.js';

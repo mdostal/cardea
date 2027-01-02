@@ -1,4 +1,4 @@
-// The mail with one person for the check before sending (s46-imap, D180), on a connection of its own: the first one
+// The mail with one person for the check before sending, on a connection of its own: the first one
 // waits for new mail for minutes, and one connection can only do one thing. The whole mailbox is searched, as at Gmail:
 // the sent folder and the one Cardea works from, then the folder that holds all mail where there is one, otherwise every
 // other folder of this mailbox's own but junk, trash and drafts. Only the first two have to be read: one of the others

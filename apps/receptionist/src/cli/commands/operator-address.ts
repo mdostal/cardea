@@ -1,4 +1,4 @@
-// `cardea operator-address …`: thin wrappers over the operator address operations (s12-operator-address); no logic here.
+// `cardea operator-address …`: thin wrappers over the operator address operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { operatorAddressGetOperation, operatorAddressSetOperation } from '../../operations/ops/operator-address.js';

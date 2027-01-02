@@ -1,4 +1,4 @@
-// `cardea value ...` (s21-value-rating, PANT-3402, D27): thin wrappers over the value rating operations.
+// `cardea value ...`: thin wrappers over the value rating operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
@@ -89,7 +89,7 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(policy, valuePolicyProposeOperation, { name: 'propose', options: [...change] });
   registerOperationCommand(policy, valuePolicyApplyOperation, { name: 'apply', options: [...change] });
 
-  // The operator's answer to each outcome (s21-suggest-confirm, PANT-3404).
+  // The operator's answer to each outcome.
   registerOperationCommand(value, valueSuggestionsListOperation, {
     name: 'suggestions',
     arguments: [slug],
@@ -114,7 +114,7 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(value, valueSuggestionDropOperation, { name: 'drop', arguments: [slug, id] });
 
-  // The autonomy ladder (s21-autonomy-ladder, PANT-3405): a raise asks a person at this terminal.
+  // The autonomy ladder: a raise asks a person at this terminal.
   registerOperationCommand(value, valueAutonomyShowOperation, { name: 'autonomy', arguments: [slug] });
   registerOperationCommand(value, valueAutonomySetOperation, {
     name: 'autonomy-set',

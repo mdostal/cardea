@@ -1,7 +1,7 @@
-// The "Your rules" operations (PANT-3530). `rules.try` plays one kind of caller (a pushy seller, a real client, an
+// The "Your rules" operations. `rules.try` plays one kind of caller (a pushy seller, a real client, an
 // urgent client, a recruiter, a wrong number) to a receptionist under its stored rules and returns what it said and
 // how the call ended. It is a try-it conversation (try.ts): no memory is read or written and nothing is stored. The
-// caller's lines are fixed text in code; the replies are model text, returned only as marked untrusted data (D41).
+// caller's lines are fixed text in code; the replies are model text, returned only as marked untrusted data.
 //
 // `rules.learn` reads what the operator brings (a file or pasted notes) and, when asked, the Circleback notes and the
 // operator's own lines of recent calls, on this install, for sentences that state a rule (rules-learn/suggest.ts).

@@ -1,8 +1,8 @@
-// A `secret` field is never an input in the browser (B6b.22, D41): the step says so, keeps the exact
-// terminal command `wizard.next` named for it closed under "At a terminal" (PANT-3649), and turns to a tick once `wizard.next` reports the
+// A `secret` field is never an input in the browser: the step says so, keeps the exact
+// terminal command `wizard.next` named for it closed under "At a terminal", and turns to a tick once `wizard.next` reports the
 // value held. While the value is missing and the page is visible, it asks again every five seconds.
 // It only ever learns whether a value is held, never the value. For a new receptionist the page after setup
-// takes the key (PANT-3412), so the step only says that (PANT-3452).
+// takes the key, so the step only says that.
 import { useEffect } from 'react';
 import type { WizardFieldView, WizardNext } from '../api/operations';
 import { AtATerminal } from '../components/AtATerminal';

@@ -1,4 +1,4 @@
-// The passes of the Google Meet side panel (PANT-4315, D197), and the project number its page hands to Google.
+// The passes of the Google Meet side panel, and the project number its page hands to Google.
 //
 // A browser sends no sign-in into another site's frame, so the panel has a pass of its own: a signed-in person approves
 // the short code it shows, once per browser. Trust rules:

@@ -1,4 +1,4 @@
--- PANT-4341: what a search of the operator's own mailbox found of the mail with one person, by address. The check
+-- What a search of the operator's own mailbox found of the mail with one person, by address. The check
 -- before sending reads it beside `message_record`, so mail the operator wrote by hand counts as well. It is a look and
 -- no archive: each search replaces what it found before, and everything goes a day after it was read, when the
 -- connection stops, and with the person (`contacts forget`).

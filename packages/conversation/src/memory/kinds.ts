@@ -1,4 +1,4 @@
-// Kind registry and node validation for the knowledge graph (M5.7, D10).
+// Kind registry and node validation for the knowledge graph.
 // The engine holds only the generic `note` kind; applications register their
 // own kinds at startup without changing the storage schema.
 import { z } from 'zod';

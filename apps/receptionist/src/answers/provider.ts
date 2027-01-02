@@ -1,12 +1,12 @@
-// Answers from public knowledge (memory and rules plan 4.6, D19, D38): on each turn, code looks up
+// Answers from public knowledge: on each turn, code looks up
 // the caller's words in authorised knowledge and adds what it finds to the model's context as data.
 // The model gets no search tool. Only the public
 // reader and scoped level search can supply entries here.
 //
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
 // block. With one of them off no knowledge is added, whatever the rules text says. The one exception is
-// a practice conversation on the operator's own Talk page (PANT-3461): nobody outside can reach it, so it
-// answers as it will once a person switched answering on, which turns on all three (PANT-3553).
+// a practice conversation on the operator's own Talk page: nobody outside can reach it, so it
+// answers as it will once a person switched answering on, which turns on all three.
 
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import type { PublicEntry, PublicKnowledgeReader } from '@cardea/conversation/public';
@@ -54,11 +54,11 @@ export interface AnswersProvider {
   context(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
   /**
    * Everything the receptionist may read about the operator, best match for the turn first, for the deep
-   * thinker behind the front model (PANT-3537). The same switches, levels and protection as `context`; it is
+   * thinker behind the front model. The same switches, levels and protection as `context`; it is
    * only more of it, and it never goes to the front model.
    */
   everything?(turn: Turn, protect?: (text: string) => void, mode?: AnswersMode): Promise<readonly ContentPart[]>;
-  /** Every public entry, for code to look a name up in (PANT-4274). Never given to a model from here. */
+  /** Every public entry, for code to look a name up in. Never given to a model from here. */
   publicTexts?(): Promise<readonly string[]>;
 }
 
@@ -164,7 +164,7 @@ const OVERVIEW_ORDER: readonly string[] = ['info', 'offer', 'faq'];
 
 /**
  * True for a question about the operator that names no subject, such as "what do you do?". It holds
- * only common words, so a search finds nothing, and yet it is what most people ask first (PANT-3284).
+ * only common words, so a search finds nothing, and yet it is what most people ask first.
  */
 export function asksForOverview(turn: Turn): boolean {
   const said = turn.parts
@@ -258,8 +258,8 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       const words = searchWords(turn);
       if (words === '' && !overview) return [];
       // Best match first across every source, so generic entries cannot take the few places before the
-      // entries that answer the question (PANT-2678). The whole list is matched, not a word search over it:
-      // callers use their own words for what an entry says (PANT-3762).
+      // entries that answer the question. The whole list is matched, not a word search over it:
+      // callers use their own words for what an entry says.
       const open: readonly PublicEntry[] = await deps.publicKnowledge.list();
       const found: readonly AnswerEntry[] = overview
         ? overviewOrder(open)

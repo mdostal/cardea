@@ -1,4 +1,4 @@
-// The public listener (R0.7): its own Fastify instance, with no route of its own. This file must
+// The public listener: its own Fastify instance, with no route of its own. This file must
 // import no store, registry, capability or adapter module (test/boundary/public-imports.test.ts);
 // whatever a later epic serves here arrives through the injected `mount` hook.
 import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 'fastify';
@@ -13,7 +13,7 @@ export const PUBLIC_PING_BODY = '{"ok":true}';
 export const PUBLIC_RATE_LIMITED_BODY = '{"error":"rate_limited"}';
 
 /**
- * The outermost hard limits on what a stranger can send (D38, layer two). A body over the limit is
+ * The outermost hard limits on what a stranger can send (layer two). A body over the limit is
  * refused before any handler runs; a connection that is slow to send its headers or its request, or
  * that sits idle, is closed.
  */

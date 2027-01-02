@@ -1,9 +1,9 @@
-// Which way the receptionist is in one meeting (`meetings.stance`, PANT-2716 and PANT-3281). With `auto` code
+// Which way the receptionist is in one meeting (`meetings.stance`). With `auto` code
 // decides it: it hosts a meeting its own account organises and one with a single other person in it, and takes
 // part as a guest in any other. The facts are the invitation and how many people the way in counts, never
 // anything that is said. It is decided again whenever the count changes.
 //
-// `notes` (s29-just-take-notes, PANT-3660) is Just take notes: it says who it is and that it takes notes, and
+// `notes` is Just take notes: it says who it is and that it takes notes, and
 // nothing else unless it is spoken to by name. Code never decides it; the operator chooses it for a meeting or as
 // the receptionist's default.
 
@@ -45,7 +45,7 @@ export interface StanceKeeper {
 }
 
 export function createStanceKeeper(deps: {
-  /** Asked each time: the operator may choose another one while the meeting runs (PANT-4301). */
+  /** Asked each time: the operator may choose another one while the meeting runs. */
   setting: () => StanceSetting;
   organises: boolean;
   /** How many people besides the receptionist the invitation names. */

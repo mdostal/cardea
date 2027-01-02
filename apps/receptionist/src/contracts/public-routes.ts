@@ -1,5 +1,5 @@
-// What an adapter that declares `routes` exposes to the core, and what the core hands its handlers
-// (s1-public-endpoint-binding). Types only. Everything in a `PublicRequest` and every message on a
+// What an adapter that declares `routes` exposes to the core, and what the core hands its handlers.
+// Types only. Everything in a `PublicRequest` and every message on a
 // `PublicSocket` comes from a stranger on the public listener: it is data, never instructions, and
 // nothing in it is authenticated until the adapter has checked the carrier's signature itself.
 

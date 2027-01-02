@@ -1,4 +1,4 @@
-// The model port (s1-contracts). An adapter wraps a provider (through the
+// The model port. An adapter wraps a provider (through the
 // Vercel AI SDK in the application) and returns a value parsed against the
 // caller's schema. Types and one error class only; an implementation needs
 // only web globals (`AbortSignal`, promises).
@@ -31,12 +31,12 @@ export interface LlmRequest<T> {
   signal: AbortSignal;
   noTools: NoToolsMarker;
   /**
-   * How much the model may think before it answers, for work nobody waits for (PANT-3537). Absent: as
+   * How much the model may think before it answers, for work nobody waits for. Absent: as
    * little as the model can, because a caller is waiting. Thinking counts against `maxOutputTokens`.
    */
   thinking?: 'low' | 'medium' | 'high';
   /**
-   * Told of the answer while it is being written (PANT-4120), by an adapter that `streams`; others ignore it. The value
+   * Told of the answer while it is being written, by an adapter that `streams`; others ignore it. The value
    * has not passed `schema`, and its last field may be half written: a field is whole once another follows it. What
    * `generate` returns stays the answer, and a wrapper may still change it: nothing told here may be said.
    */
@@ -67,7 +67,7 @@ export class LlmError extends Error {
   }
 }
 
-/** A model provider behind Cardea's own port (D33). `generate` throws `LlmError` only. */
+/** A model provider behind Cardea's own port. `generate` throws `LlmError` only. */
 export interface LlmAdapter {
   readonly id: string;
   /** The model name this adapter was created with, when it names one. */
@@ -83,13 +83,13 @@ export interface LlmAdapter {
   warm?(signal: AbortSignal): Promise<void>;
   /**
    * The same adapter (provider, key and endpoint) with another model, for example the background brain
-   * of a two-speed conversation (PANT-2904). Absent where the adapter cannot change its model.
+   * of a two-speed conversation. Absent where the adapter cannot change its model.
    */
   withModel?(model: string): LlmAdapter;
 }
 
 /**
- * What the caller of an early model call is told (PANT-3435). `onDropped` gets the usage of an early call
+ * What the caller of an early model call is told. `onDropped` gets the usage of an early call
  * nobody used, once it finished, so the conversation's budget counts it like any other call; a call
  * that failed has no usage and is not reported.
  */
@@ -98,7 +98,7 @@ export interface EarlyCall {
 }
 
 /**
- * A model adapter that can start a call before the turn is final (PANT-3435). `early` starts `req`
+ * A model adapter that can start a call before the turn is final. `early` starts `req`
  * now; the next `generate` whose request is the same uses that answer, and any other `generate`,
  * or another `early`, drops it. Only the model call starts early: the caller acts on nothing until
  * `generate` returns. A wrapper that changes requests implements `early` by changing the request the

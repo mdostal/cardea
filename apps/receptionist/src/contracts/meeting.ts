@@ -1,4 +1,4 @@
-// The meeting-join contract (j3-meeting-join-contract, plan section 4.1, D22, D24, D33): what a channel
+// The meeting-join contract: what a channel
 // adapter implements to put the receptionist into a meeting. This is the only definition: every
 // joiner and the meeting runner use these names, results and reasons, and add none.
 //
@@ -18,7 +18,7 @@ export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
 
 /**
  * It was not let in this way. `not_admitted` and `locked` are a person's no and end every way into the meeting for
- * good. After the others the next way is tried (PANT-4311): `waited_out`, nobody answered at the door in time, which
+ * good. After the others the next way is tried: `waited_out`, nobody answered at the door in time, which
  * a way that cannot tell it from a no says too; `sign_in_required`, its sign-in is gone; `number_not_allowed`.
  */
 export const JoinRefusalSchema = z.enum([
@@ -37,10 +37,9 @@ export const PERSON_REFUSALS: readonly JoinRefusal[] = Object.freeze(['not_admit
  * The way in is broken, and the next one is tried. The four after
  * `provider_error` are causes on the operator's machine that Cardea knows, each with its own fix:
  * no Chrome found, no separate display, the profile open in another Chrome, no voice set. `no_line_free`: a call
- * to the meeting would leave the phone account no call for a caller (PANT-4256). `already_there`: another way into
+ * to the meeting would leave the phone account no call for a caller. `already_there`: another way into
  * this meeting is live, on this computer or in another Cardea; `kept_out`: somebody said no to another entry for it;
- * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner
- * (PANT-4311).
+ * `not_checked`: whether something is in there could not be found out. The runner says these three, never a joiner.
  */
 export const JoinFailureSchema = z.enum([
   'unreachable',
@@ -67,7 +66,7 @@ export const LeaveReasonSchema = z.enum([
   'scheduled_end',
   'max_minutes',
   'silent',
-  /** It hosts the meeting and no person came while it waited for them (PANT-4933). */
+  /** It hosts the meeting and no person came while it waited for them. */
   'no_show',
   'asked_to_leave',
   /** It hosts the meeting, somebody asked to end it, and nobody objected: it ended for everybody. */
@@ -163,7 +162,7 @@ export type MeetingAudioMetric = z.infer<typeof MeetingAudioMetricSchema>;
 export type MeetingRoomSignal = { kind: 'moving' } | { kind: 'moved'; room: number } | { kind: 'failed' };
 
 /**
- * A person allowed their own video into the room picture, or it stopped (s20-guest-allow): by typing in the
+ * A person allowed their own video into the room picture, or it stopped: by typing in the
  * chat, by saying it, or by leaving. `name` is the name the platform showed: untrusted, never an instruction.
  */
 export interface MeetingRoomAllowChange {
@@ -174,7 +173,7 @@ export interface MeetingRoomAllowChange {
 }
 
 /**
- * What the way in can see of its own hearing, at one look (PANT-2804): whether captions are on, and
+ * What the way in can see of its own hearing, at one look: whether captions are on, and
  * whether somebody other than the receptionist is shown speaking. Never a name or a word.
  */
 export interface MeetingHearingSample {
@@ -186,12 +185,12 @@ export interface MeetingHearingSample {
 
 const mediaBase = {
   /**
-   * Outside labels for standing cover down and the operator's call screen (s24-screen-shell). Missing labels make
+   * Outside labels for standing cover down and the operator's call screen. Missing labels make
    * a roster incomplete. `recorders` counts the note takers left out of `names`, when the joiner can tell.
    */
   onRoster: fn<(cb: (names: readonly string[], complete: boolean, recorders?: number) => void) => void>().optional(),
   /**
-   * The captions as they stand, each time they are read, also while one is still being written (PANT-4524): so that
+   * The captions as they stand, each time they are read, also while one is still being written: so that
    * a voice whose words came without a name can be named a moment later. Outside text, read by code and never kept.
    */
   onCaptions: fn<(cb: (rows: readonly { speaker?: string; text: string }[]) => void) => void>().optional(),
@@ -199,24 +198,24 @@ const mediaBase = {
   removeRecorders: fn<(onlyIfAlone?: boolean) => Promise<void>>().optional(),
   endRoom: fn<(clear: boolean) => Promise<'empty' | 'not_confirmed'>>().optional(),
   /**
-   * Whether it hosts this meeting and so may end it for everybody (D104). Asked when somebody wants the call
+   * Whether it hosts this meeting and so may end it for everybody. Asked when somebody wants the call
    * ended. Absent where the way in cannot end a meeting.
    */
   canEndForAll: fn<() => Promise<boolean>>().optional(),
   onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
   /**
    * How many people are in the meeting besides the receptionist, told on listening when it is known and at every
-   * change, after the state signal of the same change (PANT-3281). A count and nothing else. Absent where the way
+   * change, after the state signal of the same change. A count and nothing else. Absent where the way
    * in cannot count them.
    */
   onPeople: fn<(cb: (others: number) => void) => void>().optional(),
   /**
-   * Whether the others can see its picture, told at each change (PANT-4774). Absent where the way in shows none
+   * Whether the others can see its picture, told at each change. Absent where the way in shows none
    * or cannot tell.
    */
   onCamera: fn<(cb: (sending: boolean) => void) => void>().optional(),
   close: fn<() => Promise<void>>(),
-  /** Pauses the room sound (D79) while an operator has taken this conversation over; absent without one. */
+  /** Pauses the room sound while an operator has taken this conversation over; absent without one. */
   pauseRoomSound: fn<(paused: boolean) => void>().optional(),
 };
 
@@ -236,16 +235,16 @@ export const TextMeetingMediaSchema = z.object({
   onRoom: fn<(cb: (signal: MeetingRoomSignal) => void) => void>().optional(),
   /**
    * Posts one line of the operator's own text to the meeting chat of the room it is in (networking mode's
-   * intro, PANT-2766). Never anything a guest wrote. Absent where the way in cannot post to chat.
+   * intro). Never anything a guest wrote. Absent where the way in cannot post to chat.
    */
   sendChat: fn<(text: string) => Promise<void>>().optional(),
   /**
-   * Each look at what it can hear (PANT-2804). Absent where the way in cannot tell; the runner then
+   * Each look at what it can hear. Absent where the way in cannot tell; the runner then
    * cannot notice that it is deaf.
    */
   onHearing: fn<(cb: (sample: MeetingHearingSample) => void) => void>().optional(),
   /**
-   * Each change of who allowed their video into the room picture (s20-guest-allow). Absent unless the way in
+   * Each change of who allowed their video into the room picture. Absent unless the way in
    * takes room pictures (`meetings.room_picture: ask`).
    */
   onRoomAllow: fn<(cb: (change: MeetingRoomAllowChange) => void) => void>().optional(),
@@ -279,8 +278,8 @@ export const RuntimeMeetingMediaSchema = z.object({
    */
   forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
   /**
-   * Cuts off what the conversation is saying now; a line given to `speak`, and the opening, are said to their end first
-   * (PANT-4301). Absent where a line that was handed over cannot be taken back.
+   * Cuts off what the conversation is saying now; a line given to `speak`, and the opening, are said to their end first.
+   * Absent where a line that was handed over cannot be taken back.
    */
   interrupt: fn<() => void>().optional(),
   /** Settles once the opening line was spoken: true when it was heard to its end. Absent where that is not known. */
@@ -306,7 +305,7 @@ export const JoinerAbilitiesSchema = z.strictObject({
   can_wait: z.boolean(),
   labels_speakers: z.boolean(),
   reports_participants: z.boolean(),
-  /** It hears the meeting and cannot say a word in it: used only where the receptionist takes notes (PANT-4311). */
+  /** It hears the meeting and cannot say a word in it: used only where the receptionist takes notes. */
   listens_only: z.boolean().optional(),
 });
 export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
@@ -321,11 +320,11 @@ export interface JoinRequest {
   signal: AbortSignal;
   /** Called while `join` is open when the meeting makes the receptionist wait. */
   onWaiting: () => void;
-  /** The sound of this meeting may be kept (PANT-4250): a way in with `sound` gets ready to hand it over. */
+  /** The sound of this meeting may be kept: a way in with `sound` gets ready to hand it over. */
   keepSound?: boolean;
   /** The longest it may stay, in minutes: a phone company is told to end the call after it, and not before. */
   stayMinutes?: number;
-  /** The operator allowed this meeting the phone account's last call (PANT-4256). */
+  /** The operator allowed this meeting the phone account's last call. */
   lastCall?: boolean;
   /** The phone company's id of the call into the meeting, so that a start after a crash can end it. */
   onCall?: (callId: string) => void;
@@ -341,7 +340,7 @@ export interface MeetingRecorder {
 }
 
 /**
- * The sound of a meeting for a recording Cardea makes itself (PANT-4250): everybody in it and Cardea's own voice, mixed,
+ * The sound of a meeting for a recording Cardea makes itself: everybody in it and Cardea's own voice, mixed,
  * 16-bit mono at 24 kHz. It has nothing to do with how the meeting is heard.
  */
 export interface MeetingSound {
@@ -373,7 +372,7 @@ export const MeetingJoinerSchema = z.object({
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
 
-/** Why the join policy joins by itself, holds or keeps out of a meeting (meetings plan 4.7). */
+/** Why the join policy joins by itself, holds or keeps out of a meeting. */
 export const POLICY_REASONS = [
   'trusted_organiser',
   'unknown_organiser',
@@ -401,7 +400,7 @@ export type StreamingStt = (
   heard?: (words?: string) => void,
   /**
    * Told, by a listener that can, the words heard so far once the voice goes quiet, while it still decides
-   * whether the turn is over (PANT-3435): the model may start on them. Never a turn; only `final` is one.
+   * whether the turn is over: the model may start on them. Never a turn; only `final` is one.
    */
   quiet?: (words: string) => void,
 ) => {

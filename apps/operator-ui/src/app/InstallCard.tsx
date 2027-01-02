@@ -1,4 +1,4 @@
-// Install guidance on the dashboard (S12.01): a card above the live panel until Cardea runs as an
+// Install guidance on the dashboard: a card above the live panel until Cardea runs as an
 // installed app or the operator puts it away. It gives the steps for the device it is on, turns the
 // browser's install offer into a button where there is one, and links to the install page for the
 // rest. "Not now" is remembered in this browser only (a flag, nothing about any call).

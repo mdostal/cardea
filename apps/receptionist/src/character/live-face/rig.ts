@@ -1,4 +1,4 @@
-// The parts of a body the live face moves (PANT-4483), and the names their bones go by. The Meet camera's reader
+// The parts of a body the live face moves, and the names their bones go by. The Meet camera's reader
 // (`model.ts`) and the page's three.js scene both find them here, so a model moves the same in both.
 
 export const RIG_PARTS = [

@@ -1,6 +1,6 @@
-// The inbound threads the Inbox page shows (PANT-2943, S13.12): the latest triage of each thread, kept
-// per receptionist, joined with what else Cardea knows of the thread: its owner (PANT-2937), its newest
-// held reply (D61) and its quarantine (PANT-2942). `recordTriage` records a thread each time one of its
+// The inbound threads the Inbox page shows: the latest triage of each thread, kept
+// per receptionist, joined with what else Cardea knows of the thread: its owner, its newest
+// held reply and its quarantine. `recordTriage` records a thread each time one of its
 // messages is triaged, in every autonomy mode, so observe-only threads show too.
 //
 // Sender, subject and the short preview came from outside: they are stored clipped and shown only as
@@ -377,7 +377,7 @@ async function requarantine(
   return { ok: true, id, created: false };
 }
 
-/** One earlier thread from the same sender, for the pre-call cheatsheet (PANT-2946). */
+/** One earlier thread from the same sender, for the pre-call cheatsheet. */
 export interface EarlierThread {
   receivedAt: string;
   route: TriageRoute;

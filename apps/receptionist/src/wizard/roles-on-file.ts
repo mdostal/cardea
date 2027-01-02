@@ -1,4 +1,4 @@
-// What this install holds that the wizard's first section reads (PANT-3336, PANT-3395): the stored assistants
+// What this install holds that the wizard's first section reads: the stored assistants
 // and pairings, and the receptionists with a character installed, whose look and voice an assistant may take.
 
 import { readAssistantsIfAny } from '../assistants/store.js';

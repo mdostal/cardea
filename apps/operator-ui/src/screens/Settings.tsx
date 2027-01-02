@@ -1,21 +1,21 @@
 // Settings of the selected receptionist: the groups `settings.show` returns, the adapter of every
 // capability and the install settings. An ordinary setting is edited in place and saved through
-// ConfirmButton with `settings.set`. A setting in the approval-required class (D41) carries a lock
+// ConfirmButton with `settings.set`. A setting in the approval-required class carries a lock
 // and the note that it takes effect only after approval at a terminal: changing it answers 202, the
 // screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
 // the wizard for one capability; adapters change there, never by name here. How it books comes first, in
-// plain words ("Ask me first" or "Book it straight away", PANT-3416), then who takes a booking and how far
-// Cardea assigns on its own (PANT-3506): saving the policy or raising a level is approved in the page.
+// plain words ("Ask me first" or "Book it straight away"), then who takes a booking and how far
+// Cardea assigns on its own: saving the policy or raising a level is approved in the page.
 //
 // A protected meeting setting is stricter: it is shown with the command that changes it and has no
-// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do. Where the internal
-// assistant's private notes go is set and verified here (PANT-3505), each step approved in the page.
+// control at all, since it decides what an outsider's invitation can do. Where the internal
+// assistant's private notes go is set and verified here, each step approved in the page.
 //
 // The first page holds what is changed most (the name and the answering switch) and the way to every other area, each
-// at an address of its own (PANT-3612): one page with all of it ran to five thousand pixels.
+// at an address of its own: one page with all of it ran to five thousand pixels.
 //
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist,
-// `/settings/setup/<receptionist>` another one for the same business (PANT-3519), and
+// `/settings/setup/<receptionist>` another one for the same business, and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
 
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -64,19 +64,19 @@ import { RULES_PATH, YourRules } from './YourRules';
 
 export const SETTINGS_PATH = '/settings';
 export { SETUP_PATH };
-/** Getting a phone number: company, keys, number, restart (PANT-3453). */
+/** Getting a phone number: company, keys, number, restart. */
 export const PHONE_PATH = `${SETTINGS_PATH}/phone`;
-/** From this computer to a server, the steps of docs/deploy.md (PANT-3529). */
+/** From this computer to a server, the steps of docs/deploy.md. */
 export const WHERE_PATH = `${SETTINGS_PATH}/where`;
-/** What each voice and model changes, with samples (PANT-3529). */
+/** What each voice and model changes, with samples. */
 export const VOICES_PATH = `${SETTINGS_PATH}/voices`;
 /** How it books and who takes a booking. */
 export const BOOKINGS_PATH = `${SETTINGS_PATH}/bookings`;
-/** Who gets through, which phones ring and what happens when nobody answers (PANT-3738). */
+/** Who gets through, which phones ring and what happens when nobody answers. */
 export const PUT_THROUGH_PATH = `${SETTINGS_PATH}/put-through`;
-/** Whether calls are recorded, what callers hear and how long the sound is kept (PANT-3736). */
+/** Whether calls are recorded, what callers hear and how long the sound is kept. */
 export const RECORDING_PATH = `${SETTINGS_PATH}/recording`;
-/** For each meeting service, the ways into its meetings in the order they are tried (PANT-4311). */
+/** For each meeting service, the ways into its meetings in the order they are tried. */
 export const MEETING_WAYS_PATH = `${SETTINGS_PATH}/meeting-ways`;
 export const THINKING_PATH = `${SETTINGS_PATH}/thinking`;
 /** What it is connected to: the phone, the calendar, the model and the rest. */

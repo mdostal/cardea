@@ -1,7 +1,7 @@
-// The rule table of the repository's personal-data scan (scripts/scan-rules.mjs), for the lesson checker
-// (s23-lesson-format, layer 2 of docs/plan.md section 3.3). Both sides run the same table: scan-rules.mjs beside this
+// The rule table of the repository's personal-data scan (scripts/scan-rules.mjs), for the lesson checker.
+// Both sides run the same table: scan-rules.mjs beside this
 // module points at `scripts/` in a checkout, and the build puts the table itself there in `dist/share/`. The import is
-// static, like every other in Cardea (B4.14). A table without rules throws, so nothing passes unchecked (fail-closed).
+// static, like every other in Cardea. A table without rules throws, so nothing passes unchecked (fail-closed).
 import type { ScanRule } from './lesson-check.js';
 import { RULES } from './scan-rules.mjs';
 

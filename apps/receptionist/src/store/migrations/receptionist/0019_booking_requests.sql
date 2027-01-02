@@ -1,4 +1,4 @@
--- Booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
+-- Booking requests and Cardea-made bookings.
 CREATE TABLE IF NOT EXISTS booking_requests (
   id TEXT PRIMARY KEY,
   contact_id TEXT,

@@ -1,4 +1,4 @@
-// The words of an approval (PANT-3612): receptionists and assistants by the names the operator gave them, adapters by
+// The words of an approval: receptionists and assistants by the names the operator gave them, adapters by
 // the name of the company or service. Only operator-chosen names and Cardea's own labels come from here; a name from
 // outside (a caller, a guest, a web page, an imported character) never does.
 import { ADAPTER_LABELS, CONNECTION_LABELS } from '../../adapters/labels.js';
@@ -103,7 +103,7 @@ export function voiceCompany(provider: string): string {
 export const settingWords = (key: string): string => key.replace(/[._]+/g, ' ');
 
 /**
- * What to call a face of the library in a sentence (PANT-3613): Cardea's plain face, or the face the assistants who
+ * What to call a face of the library in a sentence: Cardea's plain face, or the face the assistants who
  * wear it wear, by their names. A face's own name came from its maker, so it is outside text and stays out of
  * approval sentences, as does its library id; an unread install or a face nobody wears is "a face in the library".
  */

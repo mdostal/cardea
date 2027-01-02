@@ -1,4 +1,4 @@
-// Where the notetaker fallback is kept (PANT-2763): the one module that reads and writes
+// Where the notetaker fallback is kept: the one module that reads and writes
 // `meeting_fallbacks`. One row per meeting; the first signal writes it, and only that write sends the
 // offer, so the operator is told once. A later objection still turns the objection on.
 import type { Store } from '../../store/sqlite.js';

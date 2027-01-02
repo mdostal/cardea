@@ -1,4 +1,4 @@
-// What a receptionist's hosted meeting bot needs (j3-hosted-bot-join), from what is stored already: its
+// What a receptionist's hosted meeting bot needs, from what is stored already: its
 // own voice, the public address, its route on the public listener and how long it may stay. Nothing is
 // asked of the operator for it. The composition root builds this when a joiner is created.
 import type { TtsAdapter } from '@cardea/conversation';

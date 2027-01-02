@@ -1,8 +1,8 @@
-// The `update` functions of `ctx.services` (PANT-3318). The composition root gives the real shells;
+// The `update` functions of `ctx.services`. The composition root gives the real shells;
 // tests give fakes, so no test starts a service or reaches a host.
 //
 // Settings live with the other install settings in instance.db, under keys only these operations write
-// (`cardea settings install set` refuses them, so `update.mode auto` always passes the D41 approval):
+// (`cardea settings install set` refuses them, so `update.mode auto` always passes the approval):
 //   update.mode                     off (default) | notify | auto
 //   update.source                   github:<owner>/<repo> (default: the project's own, src/project.ts) | folder:<path>
 //   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
@@ -125,7 +125,7 @@ export type QuietReport = Quiet & { facts: QuietFacts; windowMinutes: number };
 
 type By = ChangeBy;
 
-/** True when a person confirmed at the terminal: the only way auto or a token takes effect (D41). */
+/** True when a person confirmed at the terminal: the only way auto or a token takes effect. */
 const byAPerson = (by: By) => by.via === 'cli' && by.confirmedVia === 'prompt';
 
 export interface UpdateServices {
@@ -202,7 +202,7 @@ async function askLiveCalls(home: HomePath): Promise<number> {
 
 /**
  * What a release is made ready with, as the installer does it. A release that brings its compiled program
- * (scripts/prebuilt.mjs, PANT-4303) gets only what it runs with, and nothing is compiled on this device; any other is
+ * (scripts/prebuilt.mjs) gets only what it runs with, and nothing is compiled on this device; any other is
  * built whole, operator UI included. With a lower priority: a caller on the line goes first.
  */
 export function nodeBuildScript(nodeDir: string): string {
@@ -239,7 +239,7 @@ export const healthWaitScript = (once: string, seconds = HEALTH_WAIT_SECONDS) =>
 
 /**
  * How an update stops, starts and asks the service of one home. Each home on this machine has its own
- * service names (PANT-3662), so an update of one never touches another's; a server reached over ssh holds one home.
+ * service names, so an update of one never touches another's; a server reached over ssh holds one home.
  */
 export function serviceCommands(names: ServiceNames): {
   stop: string;
@@ -272,7 +272,7 @@ export interface OtherHome {
 }
 
 /**
- * The homes other than `home` that a Cardea service file of this machine runs (PANT-3854), and whether each runs
+ * The homes other than `home` that a Cardea service file of this machine runs, and whether each runs
  * the program folder `base`: a unit's `cardea start` from `<base>/app`, or a container of the image a local build
  * of `<base>` tags, `localhost/cardea:<version>`.
  */
@@ -443,7 +443,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       );
     }
     const first = localTarget(home, names, kind, base, true);
-    // Every other home on this program folder goes along (PANT-3854): left behind, it would run old code from
+    // Every other home on this program folder goes along: left behind, it would run old code from
     // memory over the new folder, on databases not migrated.
     const files = (await cardeaUnitFiles(local)) ?? [];
     const others: GroupHome[] = [];
@@ -469,7 +469,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   }
 
   /**
-   * The shared page (`one-cardea.service`) when it runs this program folder `base` (PANT-4911):
+   * The shared page (`one-cardea.service`) when it runs this program folder `base`:
    * stopped first, before any company, and started last with the new page (and put back last on rollback).
    */
   async function localDoorTarget(base: string): Promise<GroupHome | undefined> {
@@ -761,7 +761,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return [`Removed ${TIMER} from ${local.where}.`];
   }
 
-  /** An install still set to the changing link of versions before 0.1.3 reads so after every update of this machine (D264). */
+  /** An install still set to the changing link of versions before 0.1.3 reads so after every update of this machine. */
   async function withLinkNotice(home: HomePath, host: string | undefined, result: ApplyResult): Promise<ApplyResult> {
     if (host === undefined && (await stored(home))['tunnel.provider'] === REMOVED_PROVIDER) {
       result.lines.push(LINK_REMOVED);

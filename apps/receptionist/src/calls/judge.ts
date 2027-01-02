@@ -1,4 +1,4 @@
-// The scorecard of a finished call (PANT-3286): `calls.judge`. Code measures what it can and gives each
+// The scorecard of a finished call: `calls.judge`. Code measures what it can and gives each
 // area its starting score (judge-facts.ts). A model, never the one that spoke, reads the call and may only
 // take marks off: each mark needs a quote that is really in the call, or it is dropped. There is no field
 // for a score in its answer, so nothing said on the call can talk the score up; sentences addressed to the

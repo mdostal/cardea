@@ -1,5 +1,5 @@
-// What a receptionist is connected to and whether it answers people, from `settings.show` (PANT-3424): Home's next
-// steps, what it does for you (PANT-3534) and the Calendar read it. A session that cannot read the settings gets
+// What a receptionist is connected to and whether it answers people, from `settings.show`: Home's next
+// steps, what it does for you and the Calendar read it. A session that cannot read the settings gets
 // null, and nothing is claimed.
 import { useEffect, useState } from 'react';
 import { useServices } from './services';

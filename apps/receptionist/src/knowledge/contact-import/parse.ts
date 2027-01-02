@@ -1,4 +1,4 @@
-// Strict built-in CSV (RFC 4180) and vCard (3.0 / 4.0) reader for `contacts.import` (M5-K).
+// Strict built-in CSV (RFC 4180) and vCard (3.0 / 4.0) reader for `contacts.import`.
 // Checks file size (10 MB), row count (20,000) and row size (16 KB) before any write.
 // Strips control characters and bidirectional overrides, caps text fields at 200 characters,
 // and normalises/validates email and phone values.

@@ -1,4 +1,4 @@
-// What sets Cardea apart, in one glance (PANT-3534): it remembers callers, answers from what you checked, sits in your
+// What sets Cardea apart, in one glance: it remembers callers, answers from what you checked, sits in your
 // meetings, follows your rules, is run by you, and your own AI can work with it. The first screen after setup lists
 // the six (`ApartList`); Home shows each with how it stands and one next step (`WhatItDoes`). Only counts and states
 // are shown here, never a caller's words.

@@ -1,7 +1,7 @@
-// Keeps a published phone agent in step with its receptionist (s28-phone-agent): the running service asks each
+// Keeps a published phone agent in step with its receptionist: the running service asks each
 // ready receptionist, when it starts and then once a minute, whether the instructions it would publish now
 // differ from the ones published, and republishes only then. It never publishes a first time; that is an
-// approval-required operation (D41).
+// approval-required operation.
 export const PHONE_AGENT_REFRESH_MS = 60_000;
 
 export interface PhoneAgentRefreshDeps {

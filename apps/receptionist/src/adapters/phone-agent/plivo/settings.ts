@@ -1,4 +1,4 @@
-// What `phone_agent.plivo` is and says about itself (PANT-3647, s28-phone-agent): the service, its settings, and
+// What `phone_agent.plivo` is and says about itself: the service, its settings, and
 // what the operator reads before a key is asked for.
 //
 // The service is Plivo's Agents API (plivo-agent-docs.mintlify.app, api/agents, api/node-types and api/runs, read on

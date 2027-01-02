@@ -1,4 +1,4 @@
-// The short codes the side panel shows while nobody approved it (PANT-4315, D197). In memory only: a restart forgets
+// The short codes the side panel shows while nobody approved it. In memory only: a restart forgets
 // them and the panel shows a new one. Rules:
 // - the page that asked keeps a secret of 256 bits; the code on the screen is only for the person to type. Knowing the
 //   code collects nothing;

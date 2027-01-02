@@ -1,4 +1,4 @@
-// A name the receptionist misheard is not a company (PANT-4170, PANT-4274). On a real call "we are not affiliated with
+// A name the receptionist misheard is not a company. On a real call "we are not affiliated with
 // ..." named a company nobody had spoken of, which can sound like a claim about a real business. The rule: a sentence
 // that says in plain words that we are, or are not, tied to a name is not said, when neither the caller nor the
 // operator's public texts named it. The whole sentence goes, never a part of one. English wordings only.
@@ -177,7 +177,7 @@ const ON_THE_WAY = new Set(
 
 /**
  * How many characters of a live reply's text so far may be let out, or `cut` when it holds a tie to a company nobody
- * named (PANT-4274). While the last sentence can still become one, its audio waits from the "we" on.
+ * named. While the last sentence can still become one, its audio waits from the "we" on.
  * `done`: nothing comes after it, so a name at the very end is whole.
  */
 export function tieHold(text: string, said: readonly string[], known: KnownTies = {}, done = false): number | 'cut' {

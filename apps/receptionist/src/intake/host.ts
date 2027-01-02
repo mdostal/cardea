@@ -1,4 +1,4 @@
-// How the conversation host runs a setup interview in place of a call (S16-09). The same engine, guard,
+// How the conversation host runs a setup interview in place of a call. The same engine, guard,
 // monitor, recording and events as any conversation; none of the receptionist's own business: no
 // forwarding, booking, knowledge, caller memory or background brain, and nothing of its settings in the
 // rules. Speech-to-speech is refused, because there no code stands between the voice and the model.
@@ -23,7 +23,7 @@ import { INTAKE_LIMITS, type IntakeSession } from './session.js';
 export interface IntakeRun {
   session: Pick<IntakeSession, 'mask' | 'opening' | 'model' | 'handler'> &
     Partial<Pick<IntakeSession, 'waitingUntil' | 'names'>>;
-  /** The rules, fixed lines and limits of another kind of interview (the setup chat, PANT-3394); the interview's own when left out. */
+  /** The rules, fixed lines and limits of another kind of interview (the setup chat); the interview's own when left out. */
   rules?: TrustedRules;
   /** The part of those rules that is never said; all of them when left out. A manner and a name may be said. */
   protects?: string;

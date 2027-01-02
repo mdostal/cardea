@@ -1,4 +1,4 @@
-// One carrier-run speech session (s1-carrier-speech-runtime): the carrier
+// One carrier-run speech session: the carrier
 // turns the caller's speech into `prompt` messages and speaks our `text`
 // messages. This binds that protocol to one engine conversation over an
 // abstract socket; the phone channel owns the real WebSocket.
@@ -38,12 +38,12 @@ import { speechMs } from './speech-time.js';
 /** The socket the channel hands the runtime: one carrier connection, text frames only. */
 export interface RelaySocket {
   onMessage(cb: (text: string) => void): void;
-  /** `broke`: we closed it because listening or speaking failed, not the other party (PANT-4160). */
+  /** `broke`: we closed it because listening or speaking failed, not the other party. */
   onClose(cb: (broke?: boolean) => void): void;
   send(text: string): void;
   close(code: number): void;
   isOpen(): boolean;
-  /** Starts making the sound of words that are probably said next, and plays nothing (PANT-4120). */
+  /** Starts making the sound of words that are probably said next, and plays nothing. */
   prepare?(words: string): void;
 }
 
@@ -68,7 +68,7 @@ export interface RelaySessionOptions {
   maxDtmfPerMinute?: number;
   /** Sent on every `text` message when set; otherwise the carrier's own setting applies. */
   interruptible?: boolean;
-  /** A turn still running after this long gets the wait line (PANT-2780); default `WAIT_LINE_AFTER_MS`. */
+  /** A turn still running after this long gets the wait line; default `WAIT_LINE_AFTER_MS`. */
   waitLineAfterMs?: number;
   log?: RelayLog;
 }
@@ -155,7 +155,7 @@ export function createRelaySession(
   let listening = false;
   /** They were asked whether they are still there, and said nothing since. */
   let askedStillThere = false;
-  /** When they last said something, once a word of parting was heard: the line may be about to close (PANT-4295). */
+  /** When they last said something, once a word of parting was heard: the line may be about to close. */
   let partedAt: number | undefined;
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
@@ -223,7 +223,7 @@ export function createRelaySession(
   });
 
   const waits = waitLines();
-  /** What was heard and is in no turn yet: whole turns waiting for the one before, and words still being said (PANT-4295). */
+  /** What was heard and is in no turn yet: whole turns waiting for the one before, and words still being said. */
   const waitingTurns = new Map<Turn, string>();
   let unfinished = '';
   const runTurn = async (turn: Turn): Promise<void> => {
@@ -234,7 +234,7 @@ export function createRelaySession(
     const lines: string[] = [];
     let engineEnded = false;
     let blank = false;
-    // A slow model is not silence (PANT-2780): past the wait, the caller hears one wait line, once.
+    // A slow model is not silence: past the wait, the caller hears one wait line, once.
     const waiting = opts.timers.setInterval(
       () => {
         opts.timers.clearInterval(waiting);
@@ -254,7 +254,7 @@ export function createRelaySession(
       }
     } catch (error) {
       log.warn({ err: (error as Error).message }, 'turn failed');
-      // The call does not just drop (PANT-2780): the caller is told before the line closes.
+      // The call does not just drop: the caller is told before the line closes.
       finish({ by: 'error', reasonCode: 'turn_failed', handoff: { v: 1, kind: 'end' } }, [NEVER_SILENT_LINES.failure]);
       return;
     } finally {
@@ -271,7 +271,7 @@ export function createRelaySession(
       );
       return;
     }
-    // A reply with no words in it still answers (PANT-2780). A turn with no reply at all stays quiet: the
+    // A reply with no words in it still answers. A turn with no reply at all stays quiet: the
     // operator holds the call, or a filter took the turn.
     if (lines.length === 0 && blank) lines.push(NEVER_SILENT_LINES.empty);
     lines.forEach((line, i) => {
@@ -298,7 +298,7 @@ export function createRelaySession(
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
         unfinished = message.last ? '' : message.voicePrompt;
         if (!message.last) {
-          // Quiet: the model may start on the words so far; the turn is still only the final prompt (PANT-3435).
+          // Quiet: the model may start on the words so far; the turn is still only the final prompt.
           if (message.quiet === true) {
             conversation.anticipate?.(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
             return;

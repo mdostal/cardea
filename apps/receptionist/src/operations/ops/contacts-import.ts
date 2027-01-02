@@ -1,4 +1,4 @@
-// `contacts.import` operation (M5-K): imports people and organizations from a CSV or vCard file
+// `contacts.import` operation: imports people and organizations from a CSV or vCard file
 // into the selected memory adapter's knowledge graph through `graph('import')` (always private,
 // provenance `external`, relation `imported`). Never changes an existing relation, never creates
 // `same_as`, checks all limits before writing, and runs in one transaction.

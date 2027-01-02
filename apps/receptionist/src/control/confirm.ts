@@ -1,4 +1,4 @@
-// Surface-layer confirmation helper (F6b, B6b.7).
+// Surface-layer confirmation helper.
 // Operations outside the `approval_required` class that declare `confirm` accept an optional
 // `confirm: string` field in their API and MCP input, generated here rather than hand-written
 // per operation. The value must equal `describe(input)` exactly; otherwise `confirm_required`.
@@ -7,7 +7,7 @@ import type { AnyOperation } from '../operations/types.js';
 
 /**
  * Extends `op.input` with `confirm?: string` for operations outside the `approval_required` class
- * that declare `confirm` (B6b.7). Returns `op.input` unchanged otherwise.
+ * that declare `confirm`. Returns `op.input` unchanged otherwise.
  */
 export function extendInputWithConfirm(op: AnyOperation): z.ZodTypeAny {
   if (op.confirm === undefined || op.class === 'approval_required') return op.input;

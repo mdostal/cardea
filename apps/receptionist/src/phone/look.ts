@@ -1,4 +1,4 @@
-// Looking for a phone number to choose (PANT-3544), the same for the page, the command line, the API and MCP. It
+// Looking for a phone number to choose, the same for the page, the command line, the API and MCP. It
 // starts near the company when nothing is asked, puts what was typed in one spelling, sorts the nearest first, and
 // when a place has nothing it asks the phone company about the places around it. Only a search: it buys nothing.
 import { parsePhoneNumberFromString } from 'libphonenumber-js';

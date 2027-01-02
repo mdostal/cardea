@@ -1,7 +1,7 @@
 // Turns an operation into a thin `commander` command. The command maps flags and arguments to the
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
-// this; they hold no logic of their own (B2.18).
+// this; they hold no logic of their own.
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Answers, ConversationLimits, LlmAdapter, Secret } from '@cardea/conversation';
@@ -27,7 +27,7 @@ import type {
 } from './types.js';
 
 /** What `start` prints of the service it started. */
-/** How `setup browser` starts the service: its log goes to `logFile` instead of standard output (PANT-3410). */
+/** How `setup browser` starts the service: its log goes to `logFile` instead of standard output. */
 export interface ServiceStartOptions {
   logFile?: string;
 }
@@ -58,7 +58,7 @@ export interface CliRuntime {
    */
   startMcp?(home: HomePath, scope: 'read' | 'write' | 'full'): Promise<number>;
   /**
-   * Starts Cardea's bundled file-backed MCP memory server over stdio (M5-07).
+   * Starts Cardea's bundled file-backed MCP memory server over stdio.
    */
   startMemoryServer?(filePath?: string): Promise<void>;
   /**
@@ -70,7 +70,7 @@ export interface CliRuntime {
    * out and returns them with the protected values typed at the masked prompt. Without it, or with
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone. `scope` is set
    * for `settings wizard`: the answers then name a receptionist of `home` and one capability of it.
-   * `home` is the home the command works on, where setup keeps its progress between runs (PANT-3360).
+   * `home` is the home the command works on, where setup keeps its progress between runs.
    */
   collect?(answers: Answers, scope?: CollectScope, home?: HomePath): Promise<CollectedSetup>;
   /**
@@ -83,17 +83,17 @@ export interface CliRuntime {
     input: { slug: Slug; llm?: LlmAdapter; limits: ConversationLimits; write(line: string): void },
   ): Promise<{ host: ConversationHost; salt: string; close(): Promise<void> }>;
   /**
-   * Opens a stored receptionist for a try-it conversation (`cardea try <slug>`, PANT-3007): no memory, nothing
+   * Opens a stored receptionist for a try-it conversation (`cardea try <slug>`): no memory, nothing
    * stored, and `persona` read as each conversation starts. cli/main.ts supplies it from the composition root.
    */
   openTry?: NonNullable<import('./interactive/try-it.js').TryItIo['openTrial']>;
-  /** Opens a stored receptionist for a spoken try-it conversation on the local voice page (PANT-3007). */
+  /** Opens a stored receptionist for a spoken try-it conversation on the local voice page. */
   openTryVoice?: NonNullable<import('./interactive/talk-voice.js').TalkVoiceIo['openStored']>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
   /**
-   * Asks the service running on `home` to stop and resolves with what to print once it has (`cardea stop`,
-   * PANT-3724); cli/main.ts supplies it. It refuses on a computer where the service stops on a signal.
+   * Asks the service running on `home` to stop and resolves with what to print once it has (`cardea stop`);
+   * cli/main.ts supplies it. It refuses on a computer where the service stops on a signal.
    */
   stopService?(home: HomePath): Promise<string>;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
@@ -190,7 +190,7 @@ export interface CommandSpec {
   print?(output: unknown): string;
   /**
    * Runs at the terminal after a successful call, with what was asked and answered: the setup wizard offers to try
-   * the new receptionist (PANT-3007). `reviewed` is true when a person answered the wizard and confirmed its review.
+   * the new receptionist. `reviewed` is true when a person answered the wizard and confirmed its review.
    */
   after?(run: {
     runtime: CliRuntime;
@@ -325,7 +325,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         flag: opts.home ?? self.optsWithGlobals<{ home?: string }>().home,
         env: runtime.env,
       });
-      // The guides a setup step shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+      // The guides a setup step shows link to the install's own sign-up pages, if it chose any.
       await loadSignUpChoice(home);
       let secrets: ReadonlyMap<string, Secret> | undefined;
       let reviewed = false;
@@ -590,7 +590,7 @@ async function confirmation(
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';
   if (yes || runtime.confirm === undefined) {
-    // A change a script may confirm is still asked of the person who is there (PANT-3749).
+    // A change a script may confirm is still asked of the person who is there.
     if (!yes && runtime.isTerminal === true && runtime.ask) {
       const answer = await runtime.ask(`${description} Type yes to confirm.`);
       if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');

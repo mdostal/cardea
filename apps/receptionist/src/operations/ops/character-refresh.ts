@@ -1,8 +1,8 @@
-// `character.refresh` and `character.flayr.changes` (S9.14, s20-flayr-pick-import): a fresh copy of a Flayr
+// `character.refresh` and `character.flayr.changes`: a fresh copy of a Flayr
 // character, shown before it applies. The changes are Flayr's own text, so they are quoted and `untrusted` to API
-// and MCP clients (D47). At the terminal the preview is confirmed at the prompt; over the API, MCP and the browser
-// a refresh only asks (D41), carrying the fingerprint of the changes the asker saw, and applies only if Flayr still
-// gives the same. D110 lets a signed-in person approve a previewed library refresh in the browser.
+// and MCP clients. At the terminal the preview is confirmed at the prompt; over the API, MCP and the browser
+// a refresh only asks, carrying the fingerprint of the changes the asker saw, and applies only if Flayr still
+// gives the same. A signed-in person may approve a previewed library refresh in the browser.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,4 +1,4 @@
-// Lightweight entry for `cardea door serve` (PANT-4909, PANT-4911): kept separate from the full CLI wiring so
+// Lightweight entry for `cardea door serve`: kept separate from the full CLI wiring so
 // the door service stays well under its memory budget without loading Playwright, LiveKit, model SDKs or SQLite.
 import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createLogger, type Logger } from '../log/logger.js';

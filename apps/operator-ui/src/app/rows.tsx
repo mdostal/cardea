@@ -1,4 +1,4 @@
-// A row of a list that "j" and "k" step through (PANT-3644): Conversations, Messages and Home's "Waiting for you".
+// A row of a list that "j" and "k" step through: Conversations, Messages and Home's "Waiting for you".
 // The row takes a visible focus, Enter opens it, and a button inside it may carry a single key that works only while
 // the focus is in that row (WCAG 2.1.4: active only on focus). The keys are handled in `Shortcuts`; a row says which
 // page it opens with `data-row-href`, or holds a link as its only child, which then takes the focus itself.

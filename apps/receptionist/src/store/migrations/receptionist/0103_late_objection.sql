@@ -1,4 +1,4 @@
--- PANT-4313 (s45-meet-after): somebody's no may be written down after the service's transcript was fetched (a note-taker
+-- Somebody's no may be written down after the service's transcript was fetched (a note-taker
 -- that is reported as removed days later). What was fetched for that meeting goes then, as when the meeting is deleted
 -- (0097), and nothing more is looked for. Cardea's own words stay as they are, and notes that were made of both are
 -- written again from those alone; the old ones hold what has to go, so they go at once.

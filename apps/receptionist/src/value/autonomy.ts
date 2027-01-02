@@ -1,12 +1,12 @@
-// The autonomy ladder of value assignments (s21-autonomy-ladder, PANT-3405, D117, D88): per receptionist and
+// The autonomy ladder of value assignments: per receptionist and
 // request kind, how far Cardea assigns on its own once the operator lets it.
 //
 //   suggest          everything waits for the operator to confirm, change or drop it
-//   assistant_calls  the default (D117): an assistant call assigns itself, an operator call waits
+//   assistant_calls  the default: an assistant call assigns itself, an operator call waits
 //   assign_and_tell  "assign mine too and tell me": an operator or together call is assigned at once as well,
 //                    with a notice, and the operator can change or drop it until the call starts
 //
-// Raising a level is a protected setting (D41, D93, D110): only a person approves it, at the terminal with the
+// Raising a level is a protected setting: only a person approves it, at the terminal with the
 // code typed back or signed in in the browser; an API token or MCP only creates a pending approval. Lowering
 // works on every surface. A thin rating, a call over a limit or in a block wait at every level, and a scam hold
 // (`decline_hold`) only holds: it makes no assignment and sends nothing.
@@ -22,7 +22,7 @@ import { REQUEST_KINDS, type RequestKind } from './types.js';
 export const AUTONOMY_LEVELS = ['suggest', 'assistant_calls', 'assign_and_tell'] as const;
 export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
 
-/** The default level when nothing is set for a receptionist (D117). */
+/** The default level when nothing is set for a receptionist. */
 export const DEFAULT_AUTONOMY: AutonomyLevel = 'assistant_calls';
 
 /** A level for every kind of one receptionist. */

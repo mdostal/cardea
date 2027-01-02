@@ -1,10 +1,10 @@
-// The secret key grammar and its injective environment encoding (R0.14, B4.11).
+// The secret key grammar and its injective environment encoding.
 //
 // A key is `<scope>/<adapter-id>/<NAME>`. The scope is a receptionist slug
 // (`[a-z0-9-]{1,32}`, no leading hyphen) or the reserved `_install`; slugs hold
 // no underscore, so `_install` cannot collide with one. The adapter id matches
 // `[a-z]+(_[a-z]+)*\.[a-z0-9_-]+` (a capability id such as `voice_runtime` holds
-// `_`, B4.26) and NAME matches `[A-Z][A-Z0-9]*(_[A-Z0-9]+)*`.
+// `_`) and NAME matches `[A-Z][A-Z0-9]*(_[A-Z0-9]+)*`.
 //
 // The environment variable and `secrets.env` line name is
 // `CARDEA_SECRET__<scope>__<adapter>__<NAME>`. Inside the scope and adapter

@@ -1,4 +1,4 @@
-// The `webpush` adapter of the push port (s12-push): standard Web Push, with no relay of Cardea's own.
+// The `webpush` adapter of the push port: standard Web Push, with no relay of Cardea's own.
 // The body is encrypted for the browser as RFC 8291 says (aes128gcm, RFC 8188) and the request is
 // signed with the install's VAPID key (RFC 8292), all with `node:crypto`; the push service sees only
 // ciphertext. The VAPID keys come from the wizard and live in the secrets backend (push/vapid.ts).

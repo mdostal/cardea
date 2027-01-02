@@ -1,11 +1,11 @@
 // The meeting opening line as the receptionist says it (`apps/receptionist/src/meetings/behaviour/lines.ts`),
-// for the preview on the Characters screen (PANT-3380). A contract test keeps these in step with the server.
+// for the preview on the Characters screen. A contract test keeps these in step with the server.
 import { fillAnswersFor, spokenName } from '../app/whom';
 
 /** The default opening line template (`meetings.opening_line` is `default`). */
 export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name} with {answers_for}.';
 
-/** The default line when the name is only the company's: the company is said once (PANT-3285). */
+/** The default line when the name is only the company's: the company is said once. */
 const NAMELESS_OPENING_LINE = 'Hello, this is the assistant for {answers_for}.';
 
 const tidy = (name: string): string => name.replace(/\s+/g, ' ').trim().toLowerCase();

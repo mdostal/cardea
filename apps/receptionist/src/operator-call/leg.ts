@@ -1,4 +1,4 @@
-// What the phone channel and the calls to the operator (service.ts) say to each other (PANT-3665, D141). Types only:
+// What the phone channel and the calls to the operator (service.ts) say to each other. Types only:
 // an adapter never reaches the store the calls are written down in.
 import type { ContactRef, SttAdapter, TtsAdapter } from '@cardea/conversation';
 import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';

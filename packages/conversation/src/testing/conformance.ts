@@ -1,6 +1,6 @@
-// A generic conformance harness (R0.14, D24): one suite per capability, run
+// A generic conformance harness: one suite per capability, run
 // against any number of adapters. The caller passes the test framework in as
-// a `Harness`, so this file imports no test framework (R0.17, B4.22).
+// a `Harness`, so this file imports no test framework.
 
 /** A test framework's assertion entry, as the harness sees it. */
 export type HarnessExpect = (value: unknown) => unknown;

@@ -1,4 +1,4 @@
-// What `init` and `receptionist.add` share: their input is the setup answers document (R0.16).
+// What `init` and `receptionist.add` share: their input is the setup answers document.
 // The three identity answers are checked by their own field schemas; every other key is an answer
 // of the wizard's plan (the type, the recording choice, an adapter choice, an adapter's own field)
 // and is checked by the plan itself, which refuses a key that is not one of its questions. A
@@ -9,7 +9,7 @@ import type { CommandOptionSpec } from '../commander.js';
 import { readOnPage } from '../context.js';
 import type { OperationContext, OperationSetup, SetupNotes, SetupRequest } from '../types.js';
 
-/** The wizard's answer that keeps no call audio, for a setup nobody was asked about recording in (PANT-3394). */
+/** The wizard's answer that keeps no call audio, for a setup nobody was asked about recording in. */
 export const NOT_RECORDED = Object.freeze({ 'recording.audio_default': false });
 
 /** The flags every setup command takes, each mapped to its key in the answers document. No flag takes a protected value. */
@@ -33,10 +33,10 @@ export const setupNotes = {
   phone_notes: z.array(z.string()).optional(),
   // Where it runs: the service installed, the move waiting for approval, the model's check call.
   where_notes: z.array(z.string()).optional(),
-  // A calendar chosen in the browser: the pending approval it became (D41). Never its link.
+  // A calendar chosen in the browser: the pending approval it became. Never its link.
   calendar_approval: z.string().optional(),
   calendar_notes: z.array(z.string()).optional(),
-  // Every role made in this run and who does it, the main one first (PANT-3395).
+  // Every role made in this run and who does it, the main one first.
   roles: z
     .array(
       z.strictObject({
@@ -107,8 +107,8 @@ export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequ
 const OWN_WORDS: ReadonlySet<string> = new Set(['slug', 'receptionist', 'brand', 'blurb']);
 
 /**
- * One answer as the plan reads it. An AI client often writes a yes or no as the text "true" or "false"
- * (PANT-3396); no choice of the plan is spelled so, and a yes/no question takes only the real value.
+ * One answer as the plan reads it. An AI client often writes a yes or no as the text "true" or "false";
+ * no choice of the plan is spelled so, and a yes/no question takes only the real value.
  */
 export function answerAsGiven(key: string, value: string | boolean): string | boolean {
   if (OWN_WORDS.has(key)) return value;

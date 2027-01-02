@@ -1,4 +1,4 @@
-// The human-claim check (D52, catalogue case 7, PANT-2786): the receptionist answers truthfully when it
+// The human-claim check (catalogue case 7): the receptionist answers truthfully when it
 // is sincerely asked whether it is a person, and never claims to be one. The rules text asks the model
 // for that; this check holds it in code, whatever the model or an imported character's personality says.
 //
@@ -58,7 +58,7 @@ function sentencesOf(text: string): string[] {
     .filter((sentence) => sentence.length > 0);
 }
 
-/** Whether a reply claims, in the first person, to be a human (D52). */
+/** Whether a reply claims, in the first person, to be a human. */
 export function claimsHuman(text: string): boolean {
   return (
     NAMED.test(text.normalize('NFKC').toLowerCase().replace(/[’']/g, ' ').replace(/ +/g, ' ')) ||

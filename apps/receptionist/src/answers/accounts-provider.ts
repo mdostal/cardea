@@ -1,4 +1,4 @@
-// Per-caller account answers provider for `internal-call-centre` receptionists (M5-T, plan 4.8).
+// Per-caller account answers provider for `internal-call-centre` receptionists.
 // Reads only the keys listed in `response_rules.accounts.keys` for the contact on the line, using
 // the contact id and assurance from the channel adapter only (never from caller text).
 // Below `min_assurance`, adds a `system_notice` part stating the caller is not verified and account
@@ -41,7 +41,7 @@ export interface AccountsProviderDeps {
   memory: Pick<MemoryCapability, 'get'>;
   settings(): Promise<AccountSettings>;
   /**
-   * True for an inside role on a path not verified as inside (PANT-3339): it reads no account values, as an outside
+   * True for an inside role on a path not verified as inside: it reads no account values, as an outside
    * persona does not.
    */
   outsideOnly?: boolean;
@@ -62,7 +62,7 @@ export interface AccountsProvider {
 function activeAccountRules(settings: AccountSettings, outsideOnly = false): AccountRules | undefined {
   if (outsideOnly) return undefined;
   if (settings.knowledge && !settings.knowledge.levels.includes('role')) return undefined;
-  // Account values are a contact's records, internal knowledge an outside persona never reads (PANT-3315, D58).
+  // Account values are a contact's records, internal knowledge an outside persona never reads.
   if ((settings.persona as { audience?: unknown } | undefined)?.audience === 'outside') return undefined;
   if (settings.type !== 'internal-call-centre') return undefined;
   if (settings.level !== 'responding') return undefined;

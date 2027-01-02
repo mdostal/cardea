@@ -1,5 +1,5 @@
 // The emitting decorators (ui-event-model): one per seam, so no engine file
-// and no adapter changes (D30, D32). Each publishes synchronously through
+// and no adapter changes. Each publishes synchronously through
 // `emitSafely` and never awaits the bus, so a subscriber cannot slow a turn,
 // and a bad event is dropped rather than failing a call.
 //
@@ -43,7 +43,7 @@ export interface HostEventMeta {
   /** How the session is recorded as it starts. */
   recording?: 'audio' | 'transcript_only';
   /**
-   * The adapters that listen and speak for a session (PANT-2889), for its usage record; asked once as
+   * The adapters that listen and speak for a session, for its usage record; asked once as
    * the session begins. Without it, no speech is counted.
    */
   speech?(assistant?: string): SpeechAdapters | Promise<SpeechAdapters>;
@@ -100,7 +100,7 @@ function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: nu
   }
 }
 
-/** What the conversation's usage record is built from, besides what the engine counted (PANT-2889). */
+/** What the conversation's usage record is built from, besides what the engine counted. */
 interface UsageContext {
   modelId?: string;
   speech: SpeechAdapters;
@@ -120,7 +120,7 @@ function instrumentConversation(
   let actionPublished = false;
   let lastVerdict: string | undefined;
   let ended = false;
-  // Characters handed to the speech adapter (PANT-2889): every line the caller hears in a voice, not
+  // Characters handed to the speech adapter: every line the caller hears in a voice, not
   // only the model's replies. A speech-to-speech model's own replies are in its tokens instead. An
   // operator's lines go to the host past this decorator (takeover wraps the host inside it), so the
   // host counts those.
@@ -190,7 +190,7 @@ function instrumentConversation(
     emitSafely(bus, { ...ref, type: 'usage.recorded', data: { items } });
   };
 
-  // A speech-to-speech session never calls its handler: the same events come from its governor (PANT-2921).
+  // A speech-to-speech session never calls its handler: the same events come from its governor.
   const realtime =
     inner.realtime === undefined
       ? undefined
@@ -228,7 +228,7 @@ function instrumentConversation(
       return inner.signal;
     },
     handler,
-    // A party line nobody answers (an observed message, PANT-2937) is heard all the same. One that went
+    // A party line nobody answers (an observed message) is heard all the same. One that went
     // through `handler` first (`counted`) was published there.
     ...(inner.noteExchange === undefined
       ? {}
@@ -258,7 +258,7 @@ function instrumentConversation(
         });
       }
       lastVerdict = key;
-      // Ended between turns: its closing line was in no reply, so it is published here (PANT-4143).
+      // Ended between turns: its closing line was in no reply, so it is published here.
       const closing = verdict === undefined ? undefined : inner.outcome()?.finalLine;
       if (closing !== undefined && !closed) {
         closed = true;
@@ -286,7 +286,7 @@ function instrumentConversation(
         result = await inner.finish(how);
         return result;
       } finally {
-        // A finished conversation's usage goes with its record, ahead of `session.ended` (PANT-2889, D8).
+        // A finished conversation's usage goes with its record, ahead of `session.ended`.
         if (result !== undefined && !ended) publishUsage();
         publishEnded(endedData(result, inner.endedAs?.() ?? how, elapsed(), turns));
       }
@@ -315,9 +315,9 @@ async function speechOf(meta: HostEventMeta, assistant?: string): Promise<Speech
 export function withEvents(host: ConversationHost, bus: ConversationEventBus, meta: HostEventMeta): EventingHost {
   return {
     async begin(init) {
-      // The listed name (PANT-3641) is for the operator's view only: the conversation never gets it.
-      // Nor the two numbers of a call (PANT-3747): they are for the stored record and are in no event either. Code on
-      // the host's side keeps the caller's own number for a message they want returned to it (PANT-4152).
+      // The listed name is for the operator's view only: the conversation never gets it.
+      // Nor the two numbers of a call: they are for the stored record and are in no event either. Code on
+      // the host's side keeps the caller's own number for a message they want returned to it.
       const { callerLabel, listedName, ends, ...rest } = init;
       const conversation = await host.begin(ends === undefined ? rest : { ...rest, callingFrom: ends.from });
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
@@ -336,9 +336,9 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           rulesHash: known.rulesHash,
           ...(known.recording === undefined ? {} : { recording: known.recording }),
           controls: [...(known.controls ?? [])],
-          // Told apart from a carrier-vouched call (PANT-3005): the operator vouched at the terminal.
+          // Told apart from a carrier-vouched call: the operator vouched at the terminal.
           ...(init.vouchedBy === 'terminal' ? { vouchedBy: 'terminal' as const } : {}),
-          // What the phone network said about the calling number (PANT-3622), for the live view.
+          // What the phone network said about the calling number, for the live view.
           ...(init.numberCheck === undefined ? {} : { numberCheck: init.numberCheck }),
         },
         untrusted:
@@ -502,7 +502,7 @@ export function outcomeEvents<S extends OutcomeSink>(sink: S, bus: ConversationE
     const { outcome, message } = entry;
     const ref = bus.session(entry.sessionId);
     if (!ref || !message) return;
-    // A call that broke, or that the operator ended, may have a message beside its end (PANT-4295).
+    // A call that broke, or that the operator ended, may have a message beside its end.
     const why = outcome.kind === 'message_taken' ? outcome.why : ('operator_unavailable' as const);
     const fields = {
       callerName: message.callerName,

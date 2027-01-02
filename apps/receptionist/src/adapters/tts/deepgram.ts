@@ -1,4 +1,4 @@
-// The `tts.deepgram` descriptor (PANT-3533): speech with a Deepgram Aura-2 voice and the same key as
+// The `tts.deepgram` descriptor: speech with a Deepgram Aura-2 voice and the same key as
 // Deepgram listening. The API was read on 2026-12-25: POST /v1/speak with the voice as `model`, the
 // format in the query (always set, since the pages disagree on the defaults), 2,000 characters a request.
 // Deepgram has no voice list endpoint and no cloned voices, so the documented voices are listed here.

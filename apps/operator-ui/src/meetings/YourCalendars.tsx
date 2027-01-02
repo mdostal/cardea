@@ -1,4 +1,4 @@
-// "On your calendars" on the Meetings page (PANT-3758): the coming video meetings of the operator's own calendars,
+// "On your calendars" on the Meetings page: the coming video meetings of the operator's own calendars,
 // each with one button that sends the assistant to it. Nobody goes to one unless that is pressed, or "Take notes in my
 // meetings" is on for it (./NotesSwitch.tsx). They are read live
 // from the calendars and not kept; titles, organisers and calendar names are outside text and are only drawn as text.

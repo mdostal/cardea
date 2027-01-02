@@ -1,5 +1,5 @@
-// The install settings of `cardea update` (PANT-3318), written here so the settings keep one home
-// (B5.24): update/services.ts reaches them only through this module, and only the update operations
+// The install settings of `cardea update`, written here so the settings keep one home:
+// update/services.ts reaches them only through this module, and only the update operations
 // call it. The keys are listed in update/services.ts.
 import type { HomePath } from '../home/resolve.js';
 import type { AuditSurface } from '../log/audit.js';

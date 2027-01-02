@@ -1,7 +1,7 @@
 // What the composition root (core/main.ts) wires around the registry and the resolver: the adapter
 // choice of this version, the per-home access to scopes, secrets and the audit, and the functions
 // behind `adapters list`, `adapters show`, `adapters check` and the adapter part of `doctor`.
-// This module is handed the registry and the resolver; only core/main.ts builds them (B4.12).
+// This module is handed the registry and the resolver; only core/main.ts builds them.
 import { randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,7 +61,7 @@ import { scopeFor as scopeDir } from './scopes.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The capability whose adapter no command, setting or caller can change (B4.16). */
+/** The capability whose adapter no command, setting or caller can change. */
 export const SECRETS_CAPABILITY = 'secrets';
 
 /** The name `adapters check` sets, reads back and deletes; an adapter opts in by declaring it. */
@@ -269,11 +269,11 @@ export interface HomeRuntime {
   /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
   readonly choose: ChooseAdapter;
   /**
-   * The speech voice of one call (PANT-3386): with `assistant`, the voice of the assistant a mixed role picked
+   * The speech voice of one call: with `assistant`, the voice of the assistant a mixed role picked
    * for this call when it is not the role's default; otherwise the receptionist's own `tts`.
    */
   speech(slug: string, assistant?: string): Promise<ResolveResult>;
-  /** Disposes one receptionist's adapters and closes its file; no other receptionist is touched (D10). */
+  /** Disposes one receptionist's adapters and closes its file; no other receptionist is touched. */
   release(slug: Slug): Promise<void>;
   close(): Promise<void>;
 }
@@ -348,7 +348,7 @@ export async function homeAdapterFindings(
             }
           }
           if (adapter.id === LIVEKIT_RUNTIME_ID) {
-            // What hears the audio, and whether a speech server of your own answers (PANT-3460).
+            // What hears the audio, and whether a speech server of your own answers.
             const secrets = runtime.access.secretsFor(row.slug, adapter);
             for (const finding of await speechFindings({
               scopeId: row.slug,
@@ -381,7 +381,7 @@ export async function homeAdapterFindings(
                 } catch {
                   provider = undefined;
                 }
-                // A provider with a single meeting type offers it when none is chosen (PANT-3418).
+                // A provider with a single meeting type offers it when none is chosen.
                 const cfg = withDefaultEventType(saved, provider);
                 if (!cfg.event_type)
                   fail(
@@ -409,7 +409,7 @@ export async function homeAdapterFindings(
             }
           }
           if (capability === 'calendar') {
-            // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.
+            // Offline calendar checks: address well-formed and invite_address set when select is attendee.
             if (adapter.id === CALENDAR_ICS_FEED_ID) {
               const scopedSecrets = adapterSecrets({
                 scopeId: row.slug,
@@ -465,7 +465,7 @@ export async function homeAdapterFindings(
               const stored = await receptionistSettings(home, row.slug);
               if (stored.ok) {
                 const meetings = meetingsOf(stored.settings.document);
-                // A receptionist that joins no meetings needs no invite address (PANT-3161).
+                // A receptionist that joins no meetings needs no invite address.
                 if (meetings.auto_join !== 'off' && meetings.select === 'attendee' && !meetings.invite_address) {
                   findings.push({
                     receptionist: row.slug,
@@ -499,7 +499,7 @@ export async function homeAdapterFindings(
 
 /**
  * The speech checks of a browser voice kept in `response_rules.local_voice` while the voice runtime choice is
- * another adapter (PANT-3460): what hears the audio, and whether a speech server of your own answers.
+ * another adapter: what hears the audio, and whether a speech server of your own answers.
  */
 async function browserVoiceSpeech(
   core: AdapterCoreOptions,
@@ -614,7 +614,7 @@ function plannedRows(capability: string): AdapterListEntry[] {
     title: entry.label,
     state: 'planned',
     choose: null,
-    planned: { ticket: entry.ticket, about: entry.about },
+    planned: { about: entry.about },
   }));
 }
 
@@ -648,7 +648,7 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
             choose,
           });
         }
-        // The planned adapters follow the built ones of their capability, greyed and never chosen (PANT-3021).
+        // The planned adapters follow the built ones of their capability, greyed and never chosen.
         adapters.push(...plannedRows(capability));
       }
       // A capability only planned so far (the server providers) comes after the application's own.
@@ -734,7 +734,7 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
           ...(fix === undefined ? {} : { fix }),
         }));
         if (adapter.id === LIVEKIT_RUNTIME_ID) {
-          // The speech checks need the stored settings, which the descriptor's doctor never gets (PANT-3460).
+          // The speech checks need the stored settings, which the descriptor's doctor never gets.
           const secrets = runtime.access.secretsFor(receptionist, adapter);
           for (const { level, message, fix } of await speechFindings({
             scopeId: receptionist,

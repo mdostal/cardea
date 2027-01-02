@@ -1,4 +1,4 @@
-// `crm.none`: the default (s21-crm-gigradar, PANT-3406). No CRM is asked; a rating uses Cardea's own signals.
+// `crm.none`: the default. No CRM is asked; a rating uses Cardea's own signals.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
 import { CRM_CAPABILITY, CRM_NONE_ID, type Crm } from '../../contracts/crm.js';

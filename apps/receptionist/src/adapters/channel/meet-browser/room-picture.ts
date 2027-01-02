@@ -1,6 +1,6 @@
-// The room picture (s20-room-picture): what the operator's live view may see of a meeting.
+// The room picture: what the operator's live view may see of a meeting.
 //
-// THE ALLOW RULE (proposed D112): nothing of another person leaves the browser unless their Meet participant
+// THE ALLOW RULE: nothing of another person leaves the browser unless their Meet participant
 // id is on the allowed list. The page enforces it here, before any pixel reaches the page bridge.
 //
 // The picture is drawn from Meet's participant `video` elements and their name labels only, never from a
@@ -12,7 +12,7 @@
 // as pixels on the card, never read as markup or instructions.
 //
 // The tile, label and share selectors fit the fake meetings in the tests and what Meet showed when the
-// caption and roster readers were written. Meet's real DOM is checked by s20-rehearsal (PANT-3384); a
+// caption and roster readers were written. Meet's real DOM is checked in a live run; a
 // selector that no longer matches fails closed, as a grey card or no tile at all.
 
 /** The decoded room picture is at most this big; the page bridge refuses a longer data URL. */
@@ -263,7 +263,7 @@ export function installRoomPicture() {
   }, EVERY_MS);
 
   window.cardeaRoom = {
-    /** Replaces the allowed list: Meet participant ids, filled by s20-guest-allow. */
+    /** Replaces the allowed list: Meet participant ids. */
     allow(ids: unknown) {
       allowed.clear();
       if (!Array.isArray(ids)) return;

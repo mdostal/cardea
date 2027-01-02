@@ -1,5 +1,5 @@
 import { ADDRESS_STEP, ADDRESS_URL_STEP } from './steps/operator-address.js';
-// The wizard's plan builder (R0.16, B6.1). It is pure: given the adapter registry, a type preset and
+// The wizard's plan builder. It is pure: given the adapter registry, a type preset and
 // the answers so far, it says which steps apply, in order, and which one still needs an answer. The
 // result is plain data, so the runner, the operations and a later graphical front end work from the
 // same plan; nothing here reads a terminal, a file or the store.
@@ -116,7 +116,7 @@ export type AnswerValue = Answers[string];
  */
 export interface PlanField extends Omit<WizardField, 'kind'> {
   /**
-   * `multi` is a set of tick boxes (PANT-3395): any number of `choices`, answered as their ids in one
+   * `multi` is a set of tick boxes: any number of `choices`, answered as their ids in one
    * comma-separated text, '' for none. Only the application's own steps use it.
    */
   kind: WizardField['kind'] | 'multi';
@@ -145,18 +145,18 @@ export interface PlanField extends Omit<WizardField, 'kind'> {
   silent?: boolean;
   /** How the two answers of a `boolean` field read at the prompt. */
   labels?: { yes: string; no: string };
-  /** A `boolean` field a front end may draw as one checkbox, as in a checklist (PANT-3161). */
+  /** A `boolean` field a front end may draw as one checkbox, as in a checklist. */
   display?: 'checkbox';
   /**
-   * How each of a `choice` field's choices reads, in their order (PANT-2740): a plain label, what it
+   * How each of a `choice` field's choices reads, in their order: a plain label, what it
    * is for and its cost and speed. The choice itself stays the raw id, shown only on request.
    */
   options?: ChoiceOption[];
   /**
    * Set on a required key that may be given after setup: the capability whose
-   * `cardea settings wizard <slug> <capability>` run takes it. A carrier key may wait in every run
-   * (PANT-2743), and until it is given the receptionist answers no phone calls; any other key may wait
-   * during setup (PANT-3163), and until it is given that capability goes unused.
+   * `cardea settings wizard <slug> <capability>` run takes it. A carrier key may wait in every run,
+   * and until it is given the receptionist answers no phone calls; any other key may wait
+   * during setup, and until it is given that capability goes unused.
    */
   later?: string;
 }
@@ -168,7 +168,7 @@ export interface CoreWizardStep extends Omit<WizardStep, 'fields'> {
 }
 
 /**
- * A step whose fields read best as one table (PANT-3395): one row per role, one tick per assistant and
+ * A step whose fields read best as one table: one row per role, one tick per assistant and
  * which of them is the usual one. `pick` and `usual` name fields of the step; a front end without tables
  * asks the fields one by one.
  */
@@ -177,7 +177,7 @@ export interface StepGrid {
 }
 
 /**
- * One piece of the stack as "How it is built" lists it (D75): what it is set to or will be, the
+ * One piece of the stack as "How it is built" lists it: what it is set to or will be, the
  * recommended adapter, and whether the piece took the recommendation, was chosen (in `from`, when a
  * section other than the stack asked it) or was skipped with that section.
  */
@@ -209,7 +209,7 @@ export interface PlanStep {
   /** Set on a step a front end may draw as one table. */
   grid?: StepGrid;
   /**
-   * Where the step stands in its section (PANT-3161): "Phone · step 3 of 9". Counts the steps
+   * Where the step stands in its section: "Phone · step 3 of 9". Counts the steps
    * the section shows with these answers; a step answered without a question is not counted.
    */
   section?: SectionProgress;
@@ -252,7 +252,7 @@ export interface CapabilityAsk {
 }
 
 /**
- * What the plan needs to know of a receptionist type. The settings model (f5-settings-model) owns
+ * What the plan needs to know of a receptionist type. The settings model owns
  * the full preset; this is the part setup reads.
  */
 export interface TypePreset {
@@ -261,7 +261,7 @@ export interface TypePreset {
   level: 'basic' | 'responding';
   /** The capabilities asked about, in the order they are asked. */
   asks: readonly CapabilityAsk[];
-  /** A type that takes calls records them or not by an explicit choice (B6.19). */
+  /** A type that takes calls records them or not by an explicit choice. */
   records: boolean;
   /** What the answering step lists and keeps, for a receptionist that exists. */
   answers?: AnswersAsk;
@@ -292,13 +292,13 @@ export interface WizardPlan {
 /** The adapter choice that means "no adapter for this capability". */
 export const NO_ADAPTER = 'none';
 
-/** Offered only where a Mnemosyne server with install spaces answers (PANT-2794). */
+/** Offered only where a Mnemosyne server with install spaces answers. */
 const MEMORY_MNEMOSYNE = 'memory.mnemosyne';
 
 export type { ChoiceOption };
 export { laterCommand, SECRET_AT_APPROVAL, SECRET_LATER, SECRET_PROVIDED };
 
-/** Every registered adapter's name by its id, as the review shows an adapter (PANT-2742). */
+/** Every registered adapter's name by its id, as the review shows an adapter. */
 export function adapterTitles(registry: Registry): Map<string, string> {
   return new Map(
     registry.capabilities.flatMap((capability) =>
@@ -340,7 +340,7 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
 }
 
 /**
- * An adapter's answers with the suggestion of a field not answered yet (PANT-3460): the steps that follow the
+ * An adapter's answers with the suggestion of a field not answered yet: the steps that follow the
  * speech provider are chosen as Enter would answer it.
  */
 function withSuggestions(adapterId: string, own: Answers, answers: Answers): Answers {
@@ -355,7 +355,7 @@ function adapterStep(
   setup = false,
   answers: Answers = {},
 ): ResolvedStep {
-  // During setup every required key may wait (PANT-3163); a settings run on one piece is where it is given.
+  // During setup every required key may wait; a settings run on one piece is where it is given.
   const mayWait = setup || keyMayWait(adapter);
   // An optional key its step insists on (a key, or a yes to copy one) may wait in the browser setup too.
   const insisted = setup && step.check !== undefined;
@@ -378,7 +378,7 @@ function adapterStep(
       return copy;
     }),
   };
-  // The step that asks for the account's keys carries the adapter's guide (PANT-3360).
+  // The step that asks for the account's keys carries the adapter's guide.
   const help = step.id === guideStepId(adapter) ? withGuide(step.help, adapter) : step.help;
   if (help !== undefined) view.help = help;
   // A stack piece that copies another piece's key is refused while that piece, chosen in this run,
@@ -386,10 +386,10 @@ function adapterStep(
   // key that is not there.
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
-  // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
+  // A model whose latest safety run with the chosen voice runtime went over budget is refused.
   const namesModel =
     adapter.capability === LLM_CAPABILITY && names.some((name) => name === 'model' || name === 'model_other');
-  // A voice runtime that is offered only after a pass of the safety run names its own model (PANT-2922, D82).
+  // A voice runtime that is offered only after a pass of the safety run names its own model.
   const namesRuntimeModel = adapter.capability === VOICE_RUNTIME_CAPABILITY && names.some((name) => name === 'model');
   if (step.check === undefined && !copies && !namesModel && !namesRuntimeModel) return { view };
   return {
@@ -422,7 +422,7 @@ const offeredIds = (adapters: readonly AdapterDescriptor<string>[]) => adapters.
 
 /**
  * The booking choice names the calendar just chosen, and the booking service of the same name when
- * there is one (PANT-2746, f39: five simulated personas looked for their calendar on this screen).
+ * there is one (f39: five simulated personas looked for their calendar on this screen).
  */
 export function calendarForBooking(answers: Answers, bookingIds: readonly string[]): string | undefined {
   const calendar = answers[`adapters.${CALENDAR_CAPABILITY}`];
@@ -497,8 +497,8 @@ function choiceStep(
   const piece = isStackPiece(ask.capability);
   const key = adapterChoiceKey(ask.capability);
   // What the piece is for, the recommended one with why, and that an optional piece may stay unset
-  // (PANT-2702, f08, f09, f11, f17). Each option then reads by its label, what it is for, and its cost
-  // and speed; the ids are shown only on request (PANT-2740).
+  // (f08, f09, f11, f17). Each option then reads by its label, what it is for, and its cost
+  // and speed; the ids are shown only on request.
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;
   if (
@@ -508,11 +508,11 @@ function choiceStep(
     setsUpHostedModel(context.answers)
   )
     field.suggested = marked;
-  // The planned adapters of the capability follow the built ones, greyed and never a choice (PANT-3021).
+  // The planned adapters of the capability follow the built ones, greyed and never a choice.
   field.options = [...choiceOptions(field, marked), ...plannedOptions(ask.capability)];
   const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
   const none = optionLabel(field.name, NO_ADAPTER);
-  // A runtime whose safety run has not passed is listed as unsafe, with why, and refused when chosen (PANT-2922).
+  // A runtime whose safety run has not passed is listed as unsafe, with why, and refused when chosen.
   const unsafe =
     ask.capability === VOICE_RUNTIME_CAPABILITY
       ? ids.flatMap((id) => {
@@ -529,7 +529,7 @@ function choiceStep(
     ...(marked !== null
       ? [`Not sure? ${optionLabel(field.name, marked)} is recommended${why === undefined ? '.' : `: ${why}`}`]
       : []),
-    // Not for the model: without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
+    // Not for the model: without one the receptionist cannot hold a conversation (walkthrough #2).
     ...(ask.required || !words.known || ask.capability === LLM_CAPABILITY
       ? []
       : [`Optional: leave it on ${none} if you do not need it.`]),
@@ -616,7 +616,7 @@ export interface WizardPlanOptions {
   /**
    * True when a Mnemosyne server with install spaces answers on this machine: `memory.mnemosyne` is
    * then suggested first (M6-08). Otherwise it is not offered at all, because the adapter needs
-   * spaces for every call (PANT-2794); a receptionist that already uses it still sees it.
+   * spaces for every call; a receptionist that already uses it still sees it.
    */
   readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
@@ -624,12 +624,12 @@ export interface WizardPlanOptions {
   /**
    * A scripted run (an answers file, flags with --yes). It never opts into a phone line by accepting
    * defaults, and may leave out what only a person at the terminal may change on a receptionist that
-   * exists, such as the address invitations are sent to (D41, PANT-3220): that is kept as stored, so
+   * exists, such as the address invitations are sent to: that is kept as stored, so
    * the run is never stopped for an answer it could not use.
    */
   readonly scripted?: boolean;
   /**
-   * The assistants and pairings stored in this install (PANT-3336): what "one for all roles" suggests and what
+   * The assistants and pairings stored in this install: what "one for all roles" suggests and what
    * a wall-crossing pairing is found against. Left out, nothing is stored yet.
    */
   readonly roles?: RolesOnFile;
@@ -660,7 +660,7 @@ function resolve(
   const unavailable: string[] = [];
   const notes: string[] = [];
   const byPhone = !skipped('phone') && reachesByPhone(answers);
-  // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
+  // Existing answer files predate reach.carrier and name only Twilio's fields.
   const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
   const carrierDefault = hasPlivo && !legacyTwilio(answers) ? 'plivo' : 'twilio';
   const carriers = ['plivo', 'twilio'];
@@ -688,7 +688,7 @@ function resolve(
   let stagesNumber = false;
   let numberChoice: Answers[string] | undefined;
   let needsPublicAddress = false;
-  /** Whether it joins online meetings from the calendar: asked once a calendar is chosen (PANT-3161). */
+  /** Whether it joins online meetings from the calendar: asked once a calendar is chosen. */
   let joins = false;
   /** The integrations this build can connect, in the type's order: the checklist's boxes. */
   const integrations: string[] = [];
@@ -703,7 +703,7 @@ function resolve(
     // A stack piece is asked by its own section, by "How it is built", or not at all (skipped with its section).
     const home = only === undefined && isStackPiece(ask.capability) ? pieceHome(ask.capability, answers) : undefined;
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
-    // An integration's picker opens only when its box on the checklist is ticked (PANT-3161).
+    // An integration's picker opens only when its box on the checklist is ticked.
     if (only === undefined && home === undefined && groupId === 'integrations') {
       integrations.push(ask.capability);
       if (!ticked(answers, ask.capability)) continue;
@@ -766,7 +766,7 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
-            // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar (PANT-3165).
+            // Cal.com booking on the Cal.com calendar of this run: the account is asked once, on the calendar.
             .filter(() => only !== undefined || sharedCalendar(chosen.id, answers) === undefined)
             .map((step) => adapterStep(chosen, step, preset.current, only === undefined, answers));
     for (const { view } of steps) {
@@ -800,7 +800,7 @@ function resolve(
       group.adapterSteps.push(coreStep(bookingStep));
     if (chosen.id === 'booking.google') group.adapterSteps.push(coreStep(googleBookingStep));
     // Whatever the calendar, it is asked once whether the receptionist joins meetings from it, no by
-    // default on the phone path (PANT-3161); which events are invitations follows a yes only.
+    // default on the phone path; which events are invitations follows a yes only.
     if (ask.capability === CALENDAR_CAPABILITY) {
       const kept = preset.invitations?.auto_join;
       group.adapterSteps.push(
@@ -899,7 +899,7 @@ function resolve(
                 'Phone companies charge for the number each month and for each minute of calls.',
                 'Choose Plivo to share a number or compare lower rates. It needs a separate speech service.',
                 'Choose Twilio if you prefer one account for both calls and speech.',
-                // Figures before the first spend (PANT-3164); the table and its sources are in adapters/prices.ts.
+                // Figures before the first spend; the table and its sources are in adapters/prices.ts.
                 `Typical prices as of ${PRICES_AS_OF}, billed by the phone company and the speech service, not Cardea:`,
                 ...carriers.flatMap((carrier) => carrierPriceLine(carrier) ?? []),
               ].join('\n'),
@@ -911,7 +911,7 @@ function resolve(
                   required: true,
                   choices: carriers,
                   default: carrierDefault,
-                  // The carriers the study recommends and nobody has built yet follow, greyed (PANT-3021).
+                  // The carriers the study recommends and nobody has built yet follow, greyed.
                   options: [
                     ...choiceOptions({ name: 'reach.carrier', choices: carriers }),
                     ...plannedOptions(NUMBERS_CAPABILITY),
@@ -962,7 +962,7 @@ function resolve(
     sections.model.map((step) => step.view),
     answers,
   );
-  /** A new receptionist for the team has no phone line: callers from outside must not reach it (PANT-3339). */
+  /** A new receptionist for the team has no phone line: callers from outside must not reach it. */
   const teamOnly = rolesOf(answers)[0]?.audience === 'inside' && answers['reach.phone'] === undefined;
   const talkFirst = talksFirst(answers);
   const sectionOf = (choice: (typeof SETUP_CHOICES)[number]) => {
@@ -975,12 +975,12 @@ function resolve(
     numberSection(section, choice.title);
     return section;
   };
-  // How it thinks comes with the model it is about (PANT-3537).
+  // How it thinks comes with the model it is about.
   const thinking = thinkingStep(answers);
   if (thinking !== undefined) sections.model.push(coreStep(thinking));
   const model = SETUP_CHOICES.filter((choice) => choice.id === 'model').flatMap(sectionOf);
   const choices = SETUP_CHOICES.filter((choice) => choice.id !== 'model').flatMap(sectionOf);
-  // The fifth choice, after the four (D75): the recommended set unless each piece is chosen by hand.
+  // The fifth choice, after the four: the recommended set unless each piece is chosen by hand.
   const rows = stackRows(answers, (capability) =>
     capability === STORAGE_PIECE
       ? STORAGE_ADAPTER_CHOICES
@@ -998,7 +998,7 @@ function resolve(
   ];
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
   numberSection(stackSection, stackHead.view.title);
-  // Who answers and for what, before anything technical (PANT-3395): the assistants, their roles, the
+  // Who answers and for what, before anything technical: the assistants, their roles, the
   // business they answer for, what each role may know, and which assistant does which role.
   const roles = [
     ...assistantSteps(answers, opts?.roles),
@@ -1031,9 +1031,9 @@ function resolve(
           answers['adapters.channel'] === 'channel.phone-telnyx' ? TELNYX_TRANSFER : undefined,
         ),
       ),
-      // How it sounds (PANT-3007): defaulted, so Enter or a script that leaves it out keeps the defaults.
+      // How it sounds: defaulted, so Enter or a script that leaves it out keeps the defaults.
       rest(soundStep(answers)),
-      // Asking for context first (PANT-2946): one question, Enter for later; the lines only when written now.
+      // Asking for context first: one question, Enter for later; the lines only when written now.
       rest(CONTEXT_ASKS_NOW_STEP),
       ...(writesContextAsksNow(answers) ? [coreStep(CONTEXT_ASKS_STEP)] : []),
       ...answering,
@@ -1057,7 +1057,7 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
   if (value === undefined) return `${field.name} has no answer (${field.label}).`;
   const empty = typeof value === 'string' && value.trim() === '';
   if (empty && field.kind !== 'boolean') {
-    // Led by the words the person read (PANT-3163); the key follows for an answers document.
+    // Led by the words the person read; the key follows for an answers document.
     return field.required ? `${fieldWords(field.label)} is required (${field.name}).` : undefined;
   }
   switch (field.kind) {
@@ -1069,7 +1069,7 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
       return typeof value === 'boolean' ? undefined : `${field.name} must be true or false.`;
     case 'choice': {
       const choices = field.choices ?? [];
-      // A planned option is named by its ticket, not by "must be one of" (PANT-3021).
+      // A planned option is refused as planned, not by "must be one of".
       const planned = field.options?.find(
         (option) =>
           option.planned !== undefined && (option.value === value || option.value.endsWith(`.${String(value)}`)),
@@ -1111,8 +1111,8 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
 
 /**
  * The assistants and their roles, the model, whether to talk to it first, then the phone, where it runs
- * and the rest, each skippable, short follow-ups, and review, apply and verify (PANT-3395).
- * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
+ * and the rest, each skippable, short follow-ups, and review, apply and verify.
+ * With `only`, the plan reconfigures that one capability of an existing receptionist: its
  * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
 export function buildWizardPlan(

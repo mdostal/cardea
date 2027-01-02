@@ -1,13 +1,13 @@
-// Call notes like a meeting note taker (PANT-3308, s7-call-notes): the points of a finished call grouped
+// Call notes like a meeting note taker: the points of a finished call grouped
 // under short topics, and the action items with who owns each. One tool-free model call with its own
 // fixed rules; the transcript reaches the model only as data parts, never as rules. The answer is
 // model-written text from caller words: untrusted, capped here, and stored only for the operator.
 //
-// Every request or complaint is its own action item with the speaker's own words (PANT-3400): the
+// Every request or complaint is its own action item with the speaker's own words: the
 // model copies them, and the code keeps a quote only when it is really in one line of the call, with the
 // speaker of that line. A quote the model made up is dropped, the action stays.
 //
-// A summary and the decisions made (PANT-3658, s29-meeting-notes): a decision is kept only with words
+// A summary and the decisions made: a decision is kept only with words
 // that are in the call, as the model is apt to invent one. An action item has the day it is due only
 // when the words that named the day are in the call; otherwise it has none, never one made up. Each
 // item becomes a row of its own (action-items.ts), where its done mark is kept.
@@ -39,7 +39,7 @@ export interface CallAction {
   text: string;
   owner: ActionOwner;
   ownerName: string | null;
-  /** Missing on notes written before PANT-3400; read as `agreed`. */
+  /** Missing on notes written by an older version; read as `agreed`. */
   kind?: ActionKind;
   /** The speaker's own words, found verbatim in one line of the call; null when none were found. */
   words?: string | null;
@@ -47,13 +47,13 @@ export interface CallAction {
   saidBy?: string | null;
   /** `circleback` when the action came only from the Circleback notes of the same call. */
   from?: 'circleback';
-  /** The day it is due, `YYYY-MM-DD`, only when one was named on the call (PANT-3658); missing on older notes. */
+  /** The day it is due, `YYYY-MM-DD`, only when one was named on the call; missing on older notes. */
   due?: string | null;
   /** The words that named the day, found in one line of the call; null with no day. */
   dueWords?: string | null;
 }
 
-/** One decision made on the call (PANT-3658), kept only with the words it came from. */
+/** One decision made on the call, kept only with the words it came from. */
 export interface CallDecision {
   text: string;
   words: string;
@@ -61,13 +61,13 @@ export interface CallDecision {
 }
 
 export interface CallNotes {
-  /** A few sentences on the whole call (PANT-3658); missing on notes written before. */
+  /** A few sentences on the whole call; missing on notes written before. */
   summary?: string | null;
-  /** Missing on notes written before PANT-3658. */
+  /** Missing on notes written by an older version. */
   decisions?: CallDecision[];
   topics: { title: string; points: string[] }[];
   actions: CallAction[];
-  /** What the model gave that is not in these notes (PANT-4251); missing when nothing was left out. */
+  /** What the model gave that is not in these notes; missing when nothing was left out. */
   leftOut?: NotesLeftOut;
 }
 
@@ -95,7 +95,7 @@ export const leftOutOf = (left: NotesLeftOut): Pick<CallNotes, 'leftOut'> =>
 
 export const NOTES_MAX_TOPICS = 12;
 export const NOTES_MAX_POINTS = 8;
-/** A long call with many asks keeps every one of them (PANT-3400: the setup call lost most of its asks at 10). */
+/** A long call with many asks keeps every one of them (the setup call lost most of its asks at 10). */
 export const NOTES_MAX_ACTIONS = 60;
 export const NOTES_MAX_DECISIONS = 20;
 export const SUMMARY_MAX_CHARS = 1200;
@@ -202,7 +202,7 @@ export function realDay(day: string | null | undefined): string | undefined {
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 /**
- * `day`, moved to the weekday `words` names when they name exactly one and the day is another (PANT-3740): a model
+ * `day`, moved to the weekday `words` names when they name exactly one and the day is another: a model
  * counts a day or two wrong ("by Thursday" as a Friday), and the nearest such weekday is the one it meant.
  */
 export function onNamedWeekday(day: string, words: string): string {
@@ -317,7 +317,7 @@ export function limitNotes(notes: CallNotes, caps: NotesCaps, left: NotesLeftOut
 }
 
 /**
- * The notice that tells the operator a call's notes are ready (PANT-3400): counts and a link only, never
+ * The notice that tells the operator a call's notes are ready: counts and a link only, never
  * a line of the notes, which are caller words and stay behind the operator's own sign-in.
  */
 export function notesNotice(notes: CallNotes, link: string | undefined): string {

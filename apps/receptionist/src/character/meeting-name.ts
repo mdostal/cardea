@@ -1,9 +1,9 @@
-// Which name the other people in a meeting see and hear (PANT-2801, grill finding V1).
+// Which name the other people in a meeting see and hear (grill finding V1).
 //
 // - Spoken name (the opening line's `{name}`, the leaving and takeover lines, the name people say to
 //   address the receptionist, and the name the model introduces itself by): the installed character's
 //   `name` when the receptionist has a character, otherwise the receptionist's own name. A receptionist
-//   named like its company goes by `meetings.display_name` instead, when there is one (PANT-3285).
+//   named like its company goes by `meetings.display_name` instead, when there is one.
 // - Shown name (the meeting's participant name and the camera's label): `meetings.display_name` when the
 //   operator set one, shown as written; otherwise the spoken name followed by "(AI assistant)".
 //
@@ -12,7 +12,7 @@
 import { NAMELESS_ASSISTANT, SOMEBODY } from '../store/answers-for.js';
 import type { InstalledCharacter } from './store.js';
 
-/** Said by the wizard's review and by doctor of a receptionist that joins meetings with no character (PANT-4774). */
+/** Said by the wizard's review and by doctor of a receptionist that joins meetings with no character. */
 export const NO_PICTURE_NOTE =
   'No face is chosen, so meetings show Cardea’s plain default picture with the name of the assistant.';
 
@@ -24,7 +24,7 @@ export const sameName = (a: string, b: string): boolean => tidy(a).toLowerCase()
 /**
  * The name the receptionist speaks by in a meeting: its character's, or its own without one. When its own name is
  * only the company's (`answersFor`), the name it is shown under is its name (`meetings.display_name`, without
- * "(AI assistant)"), so the company is not said as its name (PANT-3285).
+ * "(AI assistant)"), so the company is not said as its name.
  */
 export function meetingSpeakingName(
   receptionistName: string,

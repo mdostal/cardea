@@ -1,4 +1,4 @@
-// LiveKit's SIP service beside the local voice pair (PANT-3025). livekit-sip takes the company's SIP and RTP
+// LiveKit's SIP service beside the local voice pair. livekit-sip takes the company's SIP and RTP
 // on the bridge's ports and joins each call to the server as a participant; the two talk over the Redis the
 // operator runs. Cardea starts the bridge only when the settings name its binary; otherwise the operator runs
 // it with the same configuration (docs/adapters.md). Its configuration goes in `SIP_CONFIG_BODY`, as the

@@ -1,4 +1,4 @@
-// The takeover service (ui-takeover-ops, D47): one receptionist's live conversations as an operator
+// The takeover service (ui-takeover-ops): one receptionist's live conversations as an operator
 // steers them. Each is in mode `model` (the model answers) or `operator` (a person does, and the
 // model is not called). `withTakeover` (host-wrapper.ts) registers every conversation the host
 // begins; the operations call the five actions.
@@ -10,12 +10,12 @@
 // - A forward names a configured target by its id. The service never sees a number.
 // - The limits and the monitor are the engine's. While an operator holds a call the engine is told
 //   (`hold`), and the limits meant for the model (silence, turns) do not end it; the call length does.
-//   An operator who leaves a caller waiting is the idle release below, not the silence limit (PANT-3303).
+//   An operator who leaves a caller waiting is the idle release below, not the silence limit.
 // - The actions of one call run one at a time, so a line, a take and a release land in the order they
 //   were asked for. `end` is the exception: it waits for nothing.
 // - A takeover with no operator line for `TAKEOVER_IDLE_MS` goes back to the model by itself.
 // - The operator holding a call is warned `HELD_LENGTH_WARNING_MS` before the call-length limit ends it
-//   (`takeover.time_left`), once per take; at once when less than that is left at the take (PANT-3304).
+//   (`takeover.time_left`), once per take; at once when less than that is left at the take.
 import type { Clock } from '@cardea/conversation';
 import {
   type ForwardResult,
@@ -39,7 +39,7 @@ import {
 /** How long a takeover may go without an operator line before the model answers again. */
 export const TAKEOVER_IDLE_MS = 120_000;
 
-/** How long before the call-length limit the operator holding the call is warned (PANT-3304). */
+/** How long before the call-length limit the operator holding the call is warned. */
 export const HELD_LENGTH_WARNING_MS = 60_000;
 
 /** How many calls ended by the operator are remembered, so ending one again is not an error. */
@@ -56,11 +56,11 @@ export interface OperatorOutput {
   /**
    * Set where the conversation is held in a meeting: it is not put through, the people in it are told
    * by these lines when an operator starts and stops speaking through the receptionist, and the last
-   * one closes it in place of the operator's own closing line (j3-meeting-screening).
+   * one closes it in place of the operator's own closing line.
    */
   readonly meeting?: { readonly taken: string; readonly released: string; readonly leaving: string };
   /**
-   * Told when an operator takes the call and when it goes back (PANT-2921): a speech-to-speech runtime
+   * Told when an operator takes the call and when it goes back: a speech-to-speech runtime
    * closes its model's session on `take`, so nothing reaches the model, and opens a new one on `release`.
    */
   take?(sessionId: string): Promise<void>;
@@ -326,7 +326,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     }, wait);
   };
 
-  // --- the call-length limit while an operator holds the call (PANT-3304) ----------
+  // --- the call-length limit while an operator holds the call ----------
 
   const disarmLength = (state: SessionState): void => {
     if (state.lengthWarning !== undefined) timers.clearTimeout(state.lengthWarning);

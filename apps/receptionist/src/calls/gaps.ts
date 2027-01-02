@@ -1,5 +1,5 @@
-// The stretches Cardea was out of a meeting that is one call (PANT-4247): its connection dropped, or the service
-// stopped in the middle. Or it was there and heard nobody (PANT-4301). Offsets from the call's start and a closed word only; nothing that was said.
+// The stretches Cardea was out of a meeting that is one call: its connection dropped, or the service
+// stopped in the middle. Or it was there and heard nobody. Offsets from the call's start and a closed word only; nothing that was said.
 import { machineTimeZone } from '../meetings/chat/time.js';
 import type { Store } from '../store/sqlite.js';
 

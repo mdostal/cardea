@@ -1,4 +1,4 @@
-// The transcript a meeting service made itself (PANT-4312, s45-after): where the looking for it stands, and asking for
+// The transcript a meeting service made itself: where the looking for it stands, and asking for
 // it by hand. What it says is read with the call it is in (`calls.show`), where it is under `untrusted`.
 import { z } from 'zod';
 import type { TranscriptStatus } from '../../meetings/transcripts/status.js';

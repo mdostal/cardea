@@ -1,4 +1,4 @@
-// How a mailbox search shares one account's allowance with the live channel (PANT-5010). Gmail refused a burst of about
+// How a mailbox search shares one account's allowance with the live channel. Gmail refused a burst of about
 // eight requests at a time, and the live channel reads and drafts on the same allowance. So a search asks one or two
 // things at a time with a short gap, and only while no live request is out: the live channel never waits behind it.
 // When the server says "slow down", the search backs off and tries the same request again a few times.

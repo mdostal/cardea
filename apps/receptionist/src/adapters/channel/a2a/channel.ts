@@ -1,4 +1,4 @@
-// `channel.a2a` as the text runner drives it (channels plan 4.6): a message kind channel whose other
+// `channel.a2a` as the text runner drives it: a message kind channel whose other
 // party is another agent. A peer's message is one turn, its context one session, its task the answer.
 // The platform answers requests and posts nothing by itself, so a line nobody asked for (the operator's
 // own, or a closing line between two messages) waits until the peer asks again.

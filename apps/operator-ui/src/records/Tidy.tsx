@@ -1,4 +1,4 @@
-// Tidying a conversation (PANT-4926): mark it real, a test or spam, and archive it out of Conversations. A test or spam
+// Tidying a conversation: mark it real, a test or spam, and archive it out of Conversations. A test or spam
 // one leaves the default list and is under its own button; an archived one is only under Archived. Nothing is deleted:
 // the recording, notes and memory stay, and every mark can be taken back. The page shows what the service kept.
 import { useState } from 'react';

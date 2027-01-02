@@ -1,7 +1,7 @@
-// SQLite implementation of `GraphStorage` for `memory.builtin` (M5-G, D10, D18, D29).
-// Uses `Store` from `store/sqlite.ts` so `node:sqlite` stays in one file (M5.16).
+// SQLite implementation of `GraphStorage` for `memory.builtin`.
+// Uses `Store` from `store/sqlite.ts` so `node:sqlite` stays in one file.
 // All SQL is parameterised; FTS5 queries are built from tokens quoted by `quoteFtsQuery` so
-// caller or operator text can never be FTS syntax (M5.12). What is public is not decided here: every
+// caller or operator text can never be FTS syntax. What is public is not decided here: every
 // node write and removal hands the node to `knowledge/projection.ts` in the same transaction.
 import type { MemoryProvenance, MemoryVisibility } from '@cardea/conversation';
 import type {
@@ -418,7 +418,7 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
       await db.transaction(async (tx) => {
         const res = await tx.run(`delete from ${table} where node_id = ?`, [id]);
         if (res.changes > 0) {
-          // Optimize merges FTS5 segments and purges deleted tokens from shadow tables (M5.14).
+          // Optimize merges FTS5 segments and purges deleted tokens from shadow tables.
           await tx.run(`insert into ${table}(${table}) values('optimize')`);
         }
       });

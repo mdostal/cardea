@@ -1,7 +1,7 @@
-// Whether an assistant knows anything about the company before its first call (PANT-3518). With nothing stored the
-// page says so plainly, above the call button, and asks what the company does (PANT-3524): the person says it or
-// types it, and Save stores it as one public entry through knowledge.add, which waits for their approval here (D41,
-// D110) and switches on answering from it. Only the count of entries is read; what they say is never drawn here.
+// Whether an assistant knows anything about the company before its first call. With nothing stored the
+// page says so plainly, above the call button, and asks what the company does: the person says it or
+// types it, and Save stores it as one public entry through knowledge.add, which waits for their approval here
+// and switches on answering from it. Only the count of entries is read; what they say is never drawn here.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError, type PendingApproval } from '../api/client';
@@ -36,7 +36,7 @@ export function whatWeDoInput(slug: string, body: string) {
   return { slug, kind: 'info' as const, title: WHAT_WE_DO_TITLE, body, public: true, answering: true };
 }
 
-/** What the page offers when another assistant of this install knows the company already (PANT-3612). */
+/** What the page offers when another assistant of this install knows the company already. */
 export const theirsLabel = (name: string): string => `Use what ${name} knows`;
 
 export interface Knower {
@@ -158,7 +158,7 @@ export function TheirFacts({ slug, knower, onStored }: { slug: string; knower: K
 export function KnowsNothing(props: { slug: string; name: string; company?: string | undefined }) {
   const { list } = useReceptionists();
   const company = props.company || list?.find((one) => one.slug === props.slug)?.organisation;
-  // A person is not asked what their company does (PANT-4260).
+  // A person is not asked what their company does.
   return isPersonal(company ?? '') ? null : <AsksWhatWeDo {...props} />;
 }
 

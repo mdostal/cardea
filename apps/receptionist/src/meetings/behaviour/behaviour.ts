@@ -1,6 +1,6 @@
-// How the receptionist behaves in one meeting (j3-meeting-screening, meetings plan 4.9): when it speaks,
+// How the receptionist behaves in one meeting: when it speaks,
 // when it only listens, and when everybody is told again what it is. Rules in code, not manners left to
-// the model (D26, D38).
+// the model.
 //
 // `wrap` puts the rules around the conversation engine, inside the recording and the event stream. So
 // everything that is said is heard, kept in the notes and read for "stop recording", and only what is
@@ -136,35 +136,35 @@ import {
 /** The reason of the `end` event a request to leave gives; the runner leaves with it. */
 export const ASKED_TO_LEAVE = 'asked_to_leave';
 export const ASKED_TO_END = 'asked_to_end';
-/** After a warning about abuse, this many turns without it and the warning is forgotten (PANT-4925). */
+/** After a warning about abuse, this many turns without it and the warning is forgotten. */
 export const ABUSE_CLEAR_TURNS = 2;
-/** Goodbyes in a row it answers before it hangs up (PANT-4925): two receptionists cannot trade them for ever. */
+/** Goodbyes in a row it answers before it hangs up: two receptionists cannot trade them for ever. */
 export const GOODBYES_MAX = 3;
 /** More people than this besides the receptionist, and it speaks only when it is spoken to. */
 export const CONVERSATION_PEOPLE = 2;
 /** Where nobody reports who joins: how often the announcement is repeated. */
 export const REPEAT_EVERY_MS = 15 * 60_000;
 /**
- * By phone nobody can be seen coming in (PANT-4256): taking notes only, it says once more what it keeps, this long
+ * By phone nobody can be seen coming in: taking notes only, it says once more what it keeps, this long
  * after it came in, when nobody was heard for the pause.
  */
 export const LATE_NOTICE_MS = 5 * 60_000;
 export const LATE_NOTICE_PAUSE_MS = 2_500;
 /** Whoever came in so soon after the announcement began has heard most of it, or hears the next one. */
 export const REPEAT_GAP_MS = 10_000;
-/** How long after a turn a runtime that speaks by itself hands over what it answered (PANT-4301). */
+/** How long after a turn a runtime that speaks by itself hands over what it answered. */
 const ANSWER_HANDED_MS = 500;
-/** How many of its own last turns a question is not asked again after (PANT-2716). */
+/** How many of its own last turns a question is not asked again after. */
 export const REPEAT_QUESTION_TURNS = 2;
-/** After it asked somebody to do something and come back, how long a done word answers it (S21, plan 9.2). */
+/** After it asked somebody to do something and come back, how long a done word answers it (S21). */
 export const REQUEST_WAIT_MS = 5 * 60_000;
 /** The most of the fragments heard before a turn that is carried into it, in characters. */
 const HELD_MAX_CHARS = 300;
 /** How long it waits for "something else" after it said that it ends the call now. */
 export const CLOSING_QUIET_MS = 5_000;
-/** Asked to leave, the longest it stays after its leaving line while people go on talking (PANT-3307). */
+/** Asked to leave, the longest it stays after its leaving line while people go on talking. */
 export const LEAVING_HOLD_MS = 15_000;
-/** How many of the last lines go with it when it leaves and comes back (PANT-4301). */
+/** How many of the last lines go with it when it leaves and comes back. */
 const CARRIED_LINES = 20;
 /** The most of what was said since then that goes to the model with the next question, in characters. */
 const MISSED_MAX_CHARS = 12_000;
@@ -201,14 +201,14 @@ const REVIEW_LINE = 'The operator can review that request.';
 /** Fixed lines that say how it is there: with the operator in the meeting, once is enough. */
 const sayOnce = new Set<string>([MEETING_UNCLEAR_LINE, REVIEW_LINE]);
 
-/** What the operator chose for this meeting (`meetings.stance`, PANT-4301); it may change while the meeting runs. */
+/** What the operator chose for this meeting (`meetings.stance`); it may change while the meeting runs. */
 export interface BehaviourSettings {
   stance: StanceSetting;
   /** Only taking notes: whether it answers when it is spoken to by name. Without it, not a word after the announcement. */
   answersToName?: boolean;
-  /** The operator chose, while the meeting runs, that it speaks there: from then on it needs no name (PANT-4525). */
+  /** The operator chose, while the meeting runs, that it speaks there: from then on it needs no name. */
   withoutName?: boolean;
-  /** The operator is there and speaks for themselves (PANT-4528): it answers its name, and seldom adds something. */
+  /** The operator is there and speaks for themselves: it answers its name, and seldom adds something. */
   polite?: boolean;
 }
 
@@ -260,15 +260,15 @@ export interface MeetingBehaviourDeps {
   otherAttendees?: number;
   /** The invitation names the operator. */
   operatorAttends?: boolean;
-  /** `meetings.with_operator` is `polite` and the operator is there, or expected (PANT-4528). */
+  /** `meetings.with_operator` is `polite` and the operator is there, or expected. */
   polite?: boolean;
-  /** The operator is there, or expected to be (PANT-4525): a voice that answers by itself gets words first. */
+  /** The operator is there, or expected to be: a voice that answers by itself gets words first. */
   operatorExpected?: () => boolean;
   /** It said that it leaves (true), or somebody's "wait" kept it after all (false). */
   goodbye?(leaves: boolean): void;
   /** What is being kept of the meeting now. */
   kept?(): Kept | undefined;
-  /** It had been told to be quiet before a restart (PANT-4524). */
+  /** It had been told to be quiet before a restart. */
   quiet?: Quiet;
   /** Who the operator is among the people there (commands.ts); without it every voice is `unsure`. */
   operator?: Pick<OperatorVoice, 'roster' | 'who'> & Partial<Pick<OperatorVoice, 'present' | 'stay'>>;
@@ -279,17 +279,17 @@ export interface MeetingBehaviourDeps {
   /** Somebody who may not tell it to be quiet was told whom to ask, before a restart too: once in a meeting. */
   sentOn?: boolean;
   onSentOn?(): void;
-  /** Whether the people there were told that the sound is recorded, by whichever way in (PANT-4311). */
+  /** Whether the people there were told that the sound is recorded, by whichever way in. */
   toldOfSound?(): boolean;
   /**
-   * A setup interview (S16-09): it speaks with everybody there, what it says is said whole, and a short
+   * A setup interview: it speaks with everybody there, what it says is said whole, and a short
    * answer counts however long it took. Leaving when asked and the recording answers stay as they are.
    */
   interview?: boolean;
   /** The languages it speaks, as codes (`meetingLanguages`); `any` takes the caller's. English by default. */
   languages?: readonly string[] | 'any';
   /**
-   * Cover for me (s19-step-in): the meeting may host for a late operator. `spokenName` is the operator as it says
+   * Cover for me: the meeting may host for a late operator. `spokenName` is the operator as it says
    * them; `stopped` hears that somebody in the room stopped the hosting.
    */
   cover?: {
@@ -304,12 +304,12 @@ export interface MeetingBehaviour {
   readonly names: MeetingNames;
   /** A setup interview is held here. */
   readonly interview?: boolean;
-  /** How it is in the meeting now; with `auto` it changes as people come and go (PANT-3281). */
+  /** How it is in the meeting now; with `auto` it changes as people come and go. */
   stance(): Stance;
   /** The operator chose otherwise, before or during the meeting: it holds from the next word on. */
   choose(settings: BehaviourSettings): void;
   /**
-   * Told of somebody's words as they are heard, before they are a turn (PANT-4524): true when they are a command to
+   * Told of somebody's words as they are heard, before they are a turn: true when they are a command to
    * it, or try to be one. It holds from that moment; the turn itself only gets its short answer.
    */
   hearCommand(text: string, speaker?: string): boolean;
@@ -341,7 +341,7 @@ export interface MeetingBehaviour {
   catchUp(): void;
   /** Only listening, and told not to answer its name: after the announcement not one word. */
   silent(): boolean;
-  /** It only listens: nothing is said that nobody asked it for, whether or not it answers to its name (PANT-4301). */
+  /** It only listens: nothing is said that nobody asked it for, whether or not it answers to its name. */
   listens(): boolean;
   /** Told at the moment it may say less than before: it begins to only listen, or not to answer its name. */
   onListens(cb: () => void): () => void;
@@ -361,12 +361,12 @@ export interface MeetingBehaviour {
   unkept(text: string): boolean;
   /** Its goodbye is over: what is heard now is not recorded either, until somebody's "wait" keeps it. */
   soundOver(): boolean;
-  /** It runs the meeting and may say that it hears nobody (PANT-4301). */
+  /** It runs the meeting and may say that it hears nobody. */
   runs(): boolean;
   /** How long it hears nobody, at the least, before it says so, in ms. */
   readonly sayDeafAfterMs: number;
   /**
-   * It leaves because it hears nobody and comes back into the same meeting (PANT-4301): its next opening is one
+   * It leaves because it hears nobody and comes back into the same meeting: its next opening is one
    * short line where it runs the meeting, and nothing otherwise. The last lines go with it, and somebody who came
    * meanwhile still hears that it takes notes.
    */
@@ -383,18 +383,18 @@ export interface MeetingBehaviour {
   welcomeLines(): { notice: string; purpose: string };
   /**
    * The model ends the call while it hosts. True: the end is held back, and it asks first whether there is anything
-   * else (PANT-3307). False where it cannot ask, outside a turn it hears in words, or where it cannot end the call
-   * for everybody (PANT-3323): then the end passes as it is, and it only leaves.
+   * else. False where it cannot ask, outside a turn it hears in words, or where it cannot end the call
+   * for everybody: then the end passes as it is, and it only leaves.
    */
   proposeEnd(): boolean;
   /** Raw audio has no words yet. In a group, wait for the address matcher. */
   mayInterrupt(text?: string, speaker?: string): boolean;
   /**
    * A runtime that answers by itself gets words and not sound: whether it may speak is decided on them before it says
-   * anything (PANT-4527).
+   * anything.
    */
   wordsFirst(): boolean;
-  /** It holds back for the operator, who is there: it answers its name, and neither leads nor asks (PANT-4528). */
+  /** It holds back for the operator, who is there: it answers its name, and neither leads nor asks. */
   holdsBack(): boolean;
   /**
    * One look at who is speaking; `speaking`: somebody else is. True when that is over a remark of its own, which is then
@@ -428,7 +428,7 @@ export interface MeetingBehaviour {
   /** The announcement that has to be said again now, if any. Saying it is up to the caller. */
   dueAnnouncement(): string | undefined;
   /**
-   * Cover for me (s19-step-in): it hosts for the late operator from now on. The stance is held at `host` and
+   * Cover for me: it hosts for the late operator from now on. The stance is held at `host` and
    * addressed-only is lifted until somebody in the room stops it. The lines to say, in order: the opening, then the
    * unchanged recording notice. None once it was stopped, or where the meeting does not cover.
    */
@@ -436,7 +436,7 @@ export interface MeetingBehaviour {
   /** It hosts for the late operator now. */
   covering(): boolean;
   /**
-   * The operator is here (s19-hand-back): the turn being answered is the last one. It stops hosting, answers only
+   * The operator is here: the turn being answered is the last one. It stops hosting, answers only
    * what is said to it, and starts no turn until `handedBackSaid` (the status line was said or dropped). `done`
    * settles when the turn that was running has played out. What was said in the room while it hosted comes with
    * it, for the status line and the catch-up. Undefined where it was not hosting.
@@ -445,7 +445,7 @@ export interface MeetingBehaviour {
   /** The status line after a hand-back was said, or dropped: turns are heard again, addressed only. */
   handedBackSaid(): void;
   /**
-   * After a hand-back, the operator told it to carry on (s19-hand-back, decision 4 (a)): it hosts again with no new
+   * After a hand-back, the operator told it to carry on: it hosts again with no new
    * opening. False where it did not hand back, or was stopped from the room.
    */
   carryOn(): boolean;
@@ -471,7 +471,7 @@ const nameKey = (name: string): string => name.normalize('NFC').trim().toLowerCa
 const textOf = (parts: readonly ContentPart[]): string =>
   parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
 
-/** "Wait" or "hold on": said while it says goodbye, it stays (PANT-3307). */
+/** "Wait" or "hold on": said while it says goodbye, it stays. */
 const holdsBack = (text: string): boolean => /\b(?:wait|hold on)\b/.test(plain(text));
 
 /**
@@ -496,10 +496,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     organises: deps.organises === true,
     invited: deps.otherAttendees,
   });
-  /** It hosts for the late operator (s19-step-in); once somebody in the room stopped it, it only takes notes. */
+  /** It hosts for the late operator; once somebody in the room stopped it, it only takes notes. */
   let covering = false;
   let coverStopped = false;
-  /** It handed back to the operator (s19-hand-back), and whether the status line is still to come. */
+  /** It handed back to the operator, and whether the status line is still to come. */
   let handedBack = false;
   let handingBack = false;
   /** What the room said while it hosted, and what it said waits for the operator: data, never instructions. */
@@ -518,7 +518,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     idle = [];
     for (const resolve of waiting) resolve();
   };
-  /** Told to be quiet (PANT-4524): beside the stance, which holds again afterwards. */
+  /** Told to be quiet: beside the stance, which holds again afterwards. */
   let hush: Quiet | undefined = deps.interview === true ? undefined : deps.quiet;
   /** Quiet inherited from before a restart: only a confirmed operator may lift it. */
   let quietFromRestart = deps.interview !== true && deps.quiet !== undefined;
@@ -618,7 +618,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const silent = (): boolean => listens() && chosen.answersToName === false;
   /** Who is there, by the names that are known. */
   const peopleThere = (): string[] => [...(there ?? []), ...voices];
-  /** What was heard, with its own name put right where the recognizer wrote it another way (PANT-4527). */
+  /** What was heard, with its own name put right where the recognizer wrote it another way. */
   const nameRight = (text: string): string => nameSetRight(text, names.receptionistName, peopleThere());
   const isNamed = (text: string): boolean => namesReceptionist(nameRight(text), names.receptionistName);
   const quieter = new Set<() => void>();
@@ -632,7 +632,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     (asksWhatItIs(text, names.receptionistName, false) ||
       (/\bare (?:you|u)\b/.test(plain(text)) && asksIfPerson(text, names.receptionistName))) &&
     !callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label));
-  /** What it is, and whether it records: said truthfully to whoever asks it that, in every state (D51). */
+  /** What it is, and whether it records: said truthfully to whoever asks it that, in every state. */
   const truth = (heard: string, label?: string): string | undefined => {
     const text = nameRight(heard);
     if (asksIt(text, label) || (onlyOneThere() && asksWhatItIs(text, names.receptionistName, true)))
@@ -728,8 +728,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** By what is known, one other person is there at most. */
   const onlyOneThere = (): boolean => (present ?? voices.size) <= 1;
   /**
-   * Two or more others: by the count of the way in where it has one, also when nobody has a name or said a word yet
-   * (PANT-4527). A track of sound is nobody.
+   * Two or more others: by the count of the way in where it has one, also when nobody has a name or said a word yet.
+   * A track of sound is nobody.
    */
   const isGroup = (): boolean => (present ?? voices.size) > 1;
   const onlyAddressed = (): boolean =>
@@ -753,11 +753,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let leavingFrom = 0;
   /** About how long its closing or leaving words take to say, for a way in that does not report the end of speech. */
   let closingWordsMs = 0;
-  /** "Wait" held back a request to leave once already: the next one is not held back (PANT-3323). */
+  /** "Wait" held back a request to leave once already: the next one is not held back. */
   let leaveHeldBack = false;
   /**
    * Hosting, it asked whether to end the call for everybody, because others are there besides whoever said goodbye:
-   * only a yes from one of them ends it, or nobody being left (PANT-3323). Quiet is not a yes.
+   * only a yes from one of them ends it, or nobody being left. Quiet is not a yes.
    */
   let askingAll = false;
   /** Who said the goodbye it asked after; a yes from them is not one from the others. */
@@ -767,7 +767,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   /** The quiet after its goodbye is over: nothing keeps it any more. */
   let gone = false;
   const goesAway = (): boolean => gone || (closing !== undefined && closingFor === ASKED_TO_LEAVE);
-  /** Drops the end of the call it was about to bring; never a leave that it announced (PANT-4301). */
+  /** Drops the end of the call it was about to bring; never a leave that it announced. */
   const staysOn = (): void => {
     if (!goesAway()) closing = undefined;
   };
@@ -894,7 +894,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     } else if (does === 'only_notes') {
       quieterOrders += 1;
       if (isOperator(role) && quietSince === undefined && !quietFromRestart) quietSince = deps.operator?.stay?.();
-      // Stopped from the room (s19-step-in): notes only for the rest of the meeting. Leaving still works.
+      // Stopped from the room: notes only for the rest of the meeting. Leaving still works.
       if (said.stopsHosting) {
         covering = false;
         coverStopped = true;
@@ -1074,7 +1074,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     somebodyCame = false;
     const whole = openedToNobody && !heard && !interview;
     openedToNobody = false;
-    // Whoever comes later hears what it is and that it takes notes, not the whole opening again (PANT-3285).
+    // Whoever comes later hears what it is and that it takes notes, not the whole opening again.
     return speaks(
       whole
         ? meetingOpening(names, keptToSay(), !onlyAddressed(), politely() ? 'notes' : stance())
@@ -1112,9 +1112,9 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     !withThem() && (name === 'correcting' || (name === 'none' && (stance() === 'screen' || nameAsks === 0)));
 
   /**
-   * What of a reply is said (PANT-2716, PANT-3314): not a question it asked in its last two turns, not a request
+   * What of a reply is said: not a question it asked in its last two turns, not a request
    * for a name it may no longer ask for, and no goodbye or "I am leaving" unless the conversation ends with it.
-   * Hosting, not a sentence that only gives back what was heard, and one question at most (PANT-3281). Its
+   * Hosting, not a sentence that only gives back what was heard, and one question at most. Its
    * opening line introduced it, so no greeting (except back to one), introduction or "How can I help you
    * today?" again; no question that offers a reason once somebody said theirs; and "I have noted ..." once
    * per new fact.
@@ -1130,13 +1130,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     for (const whole of sentencesOf(text)) {
       const sentence = hosting && !recall ? withoutEcho(whole) : whole;
       if (sentence === '') continue;
-      // Only listening, nobody may answer it without its name: it asks nothing (PANT-4525).
+      // Only listening, nobody may answer it without its name: it asks nothing.
       if (listens() && isQuestion(sentence)) {
         askedOnly = true;
         continue;
       }
       if (hosting && isQuestion(sentence) && kept.some(isQuestion)) continue;
-      // Which languages it speaks is said by code, once, and when somebody asks (s48-language-once).
+      // Which languages it speaks is said by code, once, and when somebody asks.
       if (saysLanguage(sentence)) continue;
       if (!ending && (isFarewell(sentence) || saysLeaving(sentence))) continue;
       if (reintroduces(sentence, names.receptionistName)) {
@@ -1155,13 +1155,13 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         if (asksForName(sentence) && (!mayAskName() || askedName)) continue;
         askedName ||= asksForName(sentence);
       }
-      // Nobody in a meeting called (PANT-3754).
+      // Nobody in a meeting called.
       kept.push(withoutCalling(sentence));
     }
     return kept.length === 0 && askedOnly ? MEETING_ONLY_NOTES_LINE : kept.join(' ');
   };
 
-  /** The turn without the words in letters it cannot read, where enough others are left (s48-language-once). */
+  /** The turn without the words in letters it cannot read, where enough others are left. */
   const readable = (turn: Turn): Turn => {
     const text = textOf(turn.parts);
     const kept = interview ? text : readableOf(text, languages);
@@ -1170,14 +1170,14 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     return { ...turn, parts: [{ type: 'text', text: kept, origin: 'party' }, ...others] };
   };
 
-  /** What a turn could be, by its languages and the transcriber's confidence (PANT-3314). */
+  /** What a turn could be, by its languages and the transcriber's confidence. */
   const hearing = (text: string, confidence?: number): Hearing => {
     const heard = hearingOf(text, languages, confidence);
     return heard.kind === 'other' && people.has(heard.script) ? { kind: 'words' } : heard;
   };
 
   /**
-   * Hosting, a reply that leads nowhere gets one question that moves the call on (PANT-3281): nothing was left
+   * Hosting, a reply that leads nowhere gets one question that moves the call on: nothing was left
    * of it but an echo, or it only says that it cannot or does not know. `reply` is what the model said, `out`
    * what is left of it. A dropped goodbye or a repeated question is not a dead end: then it stays quiet.
    */
@@ -1194,7 +1194,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   };
 
   /**
-   * True while its last turn asked somebody to do something and come back (S21, plan 9.2): "Restart Cardea and tell
+   * True while its last turn asked somebody to do something and come back (S21): "Restart Cardea and tell
    * me when it is back". Doing it takes longer than answering a question, so the request stays open longer.
    */
   const requestOpen = (): boolean =>
@@ -1218,7 +1218,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   };
 
   /**
-   * Is this meant for it (PANT-4527)? Decided on the words, before anything is said. A turn that calls somebody else by
+   * Is this meant for it? Decided on the words, before anything is said. A turn that calls somebody else by
    * name never is. In a group only its name is, and the next turn after a question of its own.
    */
   const meant = (text: string, label?: string): boolean => {
@@ -1270,11 +1270,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     let linksAgain = false;
     /** Fragments heard since the last turn it answered; they go to the model with the next one. */
     let held = '';
-    /** Asked whether it heard abuse right (PANT-4925), and the turns without abuse since. */
+    /** Asked whether it heard abuse right, and the turns without abuse since. */
     let warned = false;
     let askedIfAbuse = false;
     let cleanTurns = 0;
-    /** Goodbyes in a row that it answered (PANT-4925). */
+    /** Goodbyes in a row that it answered. */
     let goodbyes = 0;
     /** Whether what the turn being answered brings may still be said. */
     let right: () => boolean = () => true;
@@ -1329,7 +1329,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
     };
 
     /**
-     * Something to add in this pause (PANT-4528). The model gets the talk since its last answer, ending with what was
+     * Something to add in this pause. The model gets the talk since its last answer, ending with what was
      * said last, and is told that nobody asked it. Whatever goes wrong there means that it says nothing.
      */
     const think = async (signal: AbortSignal): Promise<Remark | undefined> => {
@@ -1474,7 +1474,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       watch.heard(raw, callsSomebodyElse(text, names.receptionistName, peopleThere(), from) || namesSomebody(text));
       if (deps.cover?.summary && keptNow().notes) deps.cover.summary.heard(raw);
       if (covering && text.trim() !== '') keepHeard(coverRoom, raw);
-      // Handing back (s19-hand-back): no new turn starts before the status line was said or dropped.
+      // Handing back: no new turn starts before the status line was said or dropped.
       if (handingBack) {
         inner.noteActivity?.();
         return;
@@ -1504,7 +1504,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* answer(MEETING_STILL_HERE_LINE);
         return;
       }
-      // It says that it leaves, and goes after a short quiet: "wait" or "hold on" in it keeps it (PANT-3307).
+      // It says that it leaves, and goes after a short quiet: "wait" or "hold on" in it keeps it.
       if (asksToLeave(text, { receptionistName: names.receptionistName, group: onlyAddressed() })) {
         // Set before the line, so that "wait" over it stops it; the quiet counts once it was said.
         const goodbye = meetingLeavingLine(names.receptionistName);
@@ -1526,7 +1526,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         }
         return;
       }
-      // A command is no turn of the conversation (PANT-4524): a short fixed answer, or none.
+      // A command is no turn of the conversation: a short fixed answer, or none.
       if (commands.has(asCommand)) {
         const reply = await commands.get(asCommand)?.reply;
         commands.delete(asCommand);
@@ -1544,7 +1544,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* fixedReply(turn, MEETING_STILL_HERE_LINE);
         return;
       }
-      // Stopped from the room (s19-step-in): notes only for the rest of the meeting. Leaving still works.
+      // Stopped from the room: notes only for the rest of the meeting. Leaving still works.
       if (coverStopped) {
         inner.noteActivity?.();
         return;
@@ -1559,7 +1559,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* answer(REVIEW_LINE);
         return;
       }
-      // Ending it for everybody (D104): only as the host. It sums the call up, says that it ends it now unless there
+      // Ending it for everybody: only as the host. It sums the call up, says that it ends it now unless there
       // is something else, and then ends it: at once after "okay" or "bye", or after a short quiet. Anything else
       // that is said goes on with the call.
       const wasClosing = closing;
@@ -1583,7 +1583,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       // Filter any unsupported room-wide promise before passing on its reply.
       // Decided already (the operator was asked to come): nothing is answered, and nothing is counted.
       if (inner.outcome() !== undefined) return;
-      // Not words in a language it speaks (PANT-3314). A turn in another script is noise the captions wrote as
+      // Not words in a language it speaks. A turn in another script is noise the captions wrote as
       // letters, or a person who speaks another language: the transcriber being sure of it, or a second turn in
       // the same script, says it is a person, who is told once which languages it speaks and offered a message.
       // Noise is never answered as words: the second unclear turn in a row gets one question, then nothing.
@@ -1607,7 +1607,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       unclear = 0;
       otherScript = undefined;
-      // What it is, and whether it records: answered truthfully in every state (D51).
+      // What it is, and whether it records: answered truthfully in every state.
       const what = truth(raw, from);
       if (what !== undefined) {
         yield* fixedReply(turn, what);
@@ -1623,7 +1623,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* fixedReply(turn, undefined);
         return;
       }
-      // Abuse (PANT-4925): the captions mishear accents, so the first abusive turn is only asked about. Another one,
+      // Abuse: the captions mishear accents, so the first abusive turn is only asked about. Another one,
       // or a yes to the question, and it says that it ends the call and leaves. Turns without it clear the warning.
       const abusive = isAbusive(text);
       if (warned && (abusive || (askedIfAbuse && confirmsAbuse(text)))) {
@@ -1645,7 +1645,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       askedIfAbuse = false;
       if (warned && ++cleanTurns >= ABUSE_CLEAR_TURNS) warned = false;
-      // Asked to record, or whether it records: the setting answers, truthfully (D51), not the model.
+      // Asked to record, or whether it records: the setting answers, truthfully, not the model.
       if (asksAboutRecording(text)) {
         const reply = meetingRecordingAnswer(keptNow(), names.answersFor);
         noteTurn(turn);
@@ -1661,7 +1661,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* answer(reply);
         return;
       }
-      // Hosting for the operator, it agrees nothing only they decide: it says so and notes it (s19-step-in).
+      // Hosting for the operator, it agrees nothing only they decide: it says so and notes it.
       if (covering && topics.length) {
         for (const topic of agendaState(topics, [text]).talked) discussed.add(topic);
       }
@@ -1675,7 +1675,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         return;
       }
       // A fragment gets no reply of its own: it is kept for the next turn that is answered. A bare "Bye!" is a
-      // goodbye, not a fragment: held, it would slip past the goodbyes counted below (PANT-4925).
+      // goodbye, not a fragment: held, it would slip past the goodbyes counted below.
       const bye = held === '' && saysGoodbye(text);
       if (!bye && fragment(text)) {
         held = `${held} ${raw}`.trim().slice(-HELD_MAX_CHARS);
@@ -1689,8 +1689,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         held === '' ? turn : { ...turn, parts: [{ type: 'text', text: held, origin: 'party' }, ...turn.parts] };
       wantStated ||= statesWant(`${held} ${text}`);
       const greetedBy = greets(`${held} ${text}`.trim());
-      // Only a goodbye (PANT-3314): a short thanks and goodbye, not the model and not a cold "I am leaving".
-      // Goodbyes in a row (PANT-4925): the second is called out warmly, and at the third it says so and hangs up.
+      // Only a goodbye: a short thanks and goodbye, not the model and not a cold "I am leaving".
+      // Goodbyes in a row: the second is called out warmly, and at the third it says so and hangs up.
       if (bye) {
         goodbyes += 1;
         noteTurn(turn);
@@ -1733,7 +1733,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         }
       }
       proposed = false;
-      // Only a host that can end the call for everybody says that it does (PANT-3323).
+      // Only a host that can end the call for everybody says that it does.
       mayEndForAll = stance() === 'host' && (await canEndForAll().catch(() => false));
       inTurn = enabled.includes('end_for_all');
       hearsNow.seen = true;
@@ -1777,8 +1777,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
 
       // Hosting, the model ended the call: it says so, unless there is something else, and ends it after a short
-      // quiet, for everybody (PANT-3307). Anything said in the quiet goes on with the call, as after a wrap-up.
-      // Others there besides whoever said goodbye: it asks them instead, and only their yes ends it (PANT-3323).
+      // quiet, for everybody. Anything said in the quiet goes on with the call, as after a wrap-up.
+      // Others there besides whoever said goodbye: it asks them instead, and only their yes ends it.
       if (proposed) {
         proposed = false;
         const others = (present ?? voices.size) > 1;
@@ -2162,7 +2162,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       }
       if (speaking === undefined) {
         // Where the end of its words is not reported (a phone dial-in), from about when they are over. Asked to
-        // leave, the short quiet is all the time "wait" has, and talk does not keep the line open (PANT-3323).
+        // leave, the short quiet is all the time "wait" has, and talk does not keep the line open.
         if (clock.now() < (leaves ? leavingFrom : closing) + closingWordsMs + CLOSING_QUIET_MS) return undefined;
       } else {
         // Talk that is not "wait" does not keep it long: anybody can send it away.

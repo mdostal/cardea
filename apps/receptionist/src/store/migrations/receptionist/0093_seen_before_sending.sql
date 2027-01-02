@@ -1,4 +1,4 @@
--- PANT-4339: what had been heard when a reply was written, so one that waited does not go out on top of a newer
+-- What had been heard when a reply was written, so one that waited does not go out on top of a newer
 -- message, and whether its words may be kept.
 -- `record_seq` is the last row of `message_record` at that moment; `keep_words` is what the recording policy said then.
 -- Both are null for a reply from before this version: it is then judged by the time it was written.

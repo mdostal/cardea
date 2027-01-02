@@ -1,4 +1,4 @@
-// The brief of a test call (PANT-3288, D107). Before a person tries a receptionist out, they are told what
+// The brief of a test call. Before a person tries a receptionist out, they are told what
 // is new since the last call, five to seven things to try in plain words, what should happen for each, the
 // pass numbers, the score of the last call and how long it takes. After the call each item is marked from
 // the transcript: passed, failed, or not tried when the tester never got to it. The operator can correct a

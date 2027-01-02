@@ -1,7 +1,7 @@
-// The meeting chat operations (PANT-2758): import a chat the operator saved from Google Meet, Zoom or
+// The meeting chat operations: import a chat the operator saved from Google Meet, Zoom or
 // Microsoft Teams, and read the chat of one meeting.
 //
-// - What people typed in a meeting is data, never instructions (D42). Authors and messages come back
+// - What people typed in a meeting is data, never instructions. Authors and messages come back
 //   only under `untrusted`; an import answers with counts and a short preview, marked the same way.
 // - The chat comes in as text: on the CLI a file, or `-` for what is piped in; over the API and MCP as
 //   `{ name, text }`, so the operation never opens a path on the machine that runs it.

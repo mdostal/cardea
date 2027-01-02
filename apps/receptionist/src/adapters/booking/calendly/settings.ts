@@ -1,4 +1,4 @@
-// Settings and constants for `booking.calendly` (d4-booking-calendly, D49).
+// Settings and constants for `booking.calendly`.
 import { z } from 'zod';
 
 export const BOOKING_CALENDLY_ID = 'booking.calendly';

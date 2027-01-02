@@ -1,4 +1,4 @@
-// `receptionist.backup` and `receptionist.restore` (M5-11, M5.78, M5.79).
+// `receptionist.backup` and `receptionist.restore`.
 // Uses SQLite `VACUUM INTO` for a consistent snapshot while the service is running.
 // Never copies `secrets.env` or any secret value.
 import {
@@ -230,7 +230,7 @@ export async function backupReceptionist(
 
       // Copy adapter directories and local recordings (skip DB files, WAL/SHM, secrets.env, symlinks).
       copyTreeNoSymlinks(dirCheck.dir, backupDir, { skipNames: DB_FILES_SKIP });
-      // PANT-3378: the character its own assistant wears lives in the install's library; the backup carries a
+      // The character its own assistant wears lives in the install's library; the backup carries a
       // copy in the old place, and restore adopts it back into the library of the install it lands in.
       backupWornCharacter(home, slug, backupDir);
       await backupRoomSounds(home, store, backupDir);
@@ -458,7 +458,7 @@ export async function restoreReceptionist(
         });
         registered = true;
         await sys.setReceptionistState(newReceptionistId, 'blocked', RESTORED_PENDING_DOCTOR);
-        // Where the copy came from may still answer its number (PANT-2886); one removed here before cannot.
+        // Where the copy came from may still answer its number; one removed here before cannot.
         if (!knownHere && (await hasNumber(store))) {
           held = true;
           await holdNumbers(sys, newReceptionistId, input.via);

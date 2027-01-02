@@ -1,4 +1,4 @@
-// `cardea demo` (PANT-3399): the browser demo on this machine, for people who have not set Cardea up.
+// `cardea demo`: the browser demo on this machine, for people who have not set Cardea up.
 // It serves the demo build (`apps/operator-ui/dist-demo`: the real screens on a client that answers
 // in the page, with example data and the recorded setup) on 127.0.0.1 and nothing else: no home, no
 // token, no operations, no key. Every response carries the operator UI's CSP. The same files can be

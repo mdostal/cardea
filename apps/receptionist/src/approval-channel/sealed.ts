@@ -1,4 +1,4 @@
-// A code or pass the person gave for the verifier (D158). It goes from the channel straight to the verifier
+// A code or pass the person gave for the verifier. It goes from the channel straight to the verifier
 // and nowhere else: not into a transcript, a recording, a log, an event, a summary or a model's context.
 //
 // The value sits in a private field. Turning a sealed code into text, JSON or an inspected object gives the

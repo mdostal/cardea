@@ -3,7 +3,7 @@
 // `POST /api/v1/ui/session`, never in the address; the token that comes back is kept in
 // `sessionStorage`, or in `localStorage` when "stay signed in on this device" is ticked.
 //
-// On the computer Cardea runs on there is no code (PANT-3561): the page asks to be let in and is. The code
+// On the computer Cardea runs on there is no code: the page asks to be let in and is. The code
 // screen shows only when the server says no.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { exchangePairingCode, signInHere } from '../api/session';
@@ -19,7 +19,7 @@ export interface SignInProps {
   fetch?: typeof fetch;
   /** On the computer itself: let in at once (`now`), or on a press after signing out (`ask`). */
   here?: 'now' | 'ask';
-  /** This address serves several companies, and one code opens them all (s51). */
+  /** This address serves several companies, and one code opens them all. */
   door?: boolean;
 }
 

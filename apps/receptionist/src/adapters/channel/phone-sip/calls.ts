@@ -1,4 +1,4 @@
-// The calls of one SIP trunk line (PANT-3025). livekit-sip takes the company's INVITE, the dispatch rule puts
+// The calls of one SIP trunk line. livekit-sip takes the company's INVITE, the dispatch rule puts
 // the call in its own `sip-<slug>-` room, and the LiveKit worker joins it as for any room. Its link comes
 // here: the caller is who the bridge says joined, the conversation runs through the receptionist's host on
 // the LiveKit runtime, and a forward the engine chose leaves the call one of two ways. `refer` hands it back
@@ -32,7 +32,7 @@ export const BRIDGE_POLL_MS = 2_000;
 
 /** What the running service gives the line once it can answer. */
 export interface SipCallWiring {
-  /** Who answers a call to this number of the trunk (PANT-3521); it throws when nobody does. */
+  /** Who answers a call to this number of the trunk; it throws when nobody does. */
   destination?(number: string): Promise<Pick<SipCallWiring, 'salt' | 'host' | 'targets'>>;
   host: ConversationHost;
   /** The receptionist's contact-id salt. */

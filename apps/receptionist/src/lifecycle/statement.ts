@@ -1,4 +1,4 @@
-// Plain statement of what is erased and what is not (plan section 4.10, M5-11).
+// Plain statement of what is erased and what is not.
 // Printed by both `receptionist.backup` and `receptionist.remove` and checked against
 // `docs/receptionist-lifecycle.md` by `scripts/docs-check.mjs`.
 

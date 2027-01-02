@@ -1,4 +1,4 @@
-// Operator knowledge and contacts (M5-K, plan sections 4.5, 4.11-4.13). Knowledge entries (offers,
+// Operator knowledge and contacts. Knowledge entries (offers,
 // FAQs, info and policies, with the `experience` and `network` statement tags) always live in the
 // receptionist's own built-in store, whatever memory adapter is selected; a public entry is also
 // mirrored as a `PublicEntry` record, which is the only knowledge a caller can hear. Contacts live
@@ -276,7 +276,7 @@ export interface KnowledgeServiceDeps {
   /** Removes a public mirror record from the built-in store (the contract has no delete). */
   readonly dropPublicRecord: (key: string) => Promise<void>;
   /**
-   * Where the one draft list of the receptionist waits for its person (PANT-3284). It is no entry and no
+   * Where the one draft list of the receptionist waits for its person. It is no entry and no
    * node of the graph, so nothing a conversation reads from can find it. Absent, nothing can be drafted.
    */
   readonly draft?: { read(): Promise<string | undefined>; write(text: string): Promise<void>; clear(): Promise<void> };
@@ -307,7 +307,7 @@ export interface KnowledgeService {
   /** Makes the entries of exactly this list public, but for the numbers left out, and clears the list. */
   approveDraft(id: string, except: readonly number[]): Promise<{ added: KnowledgeEntry[]; skipped: number[] }>;
   /**
-   * Makes facts a person approved public (PANT-3520), in order, and answers their entry ids: the entry of `entryId` is
+   * Makes facts a person approved public, in order, and answers their entry ids: the entry of `entryId` is
    * changed, words that are public already keep their entry, and everything else gets an entry of its own.
    */
   publishFacts(

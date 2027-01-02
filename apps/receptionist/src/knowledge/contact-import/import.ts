@@ -1,4 +1,4 @@
-// Contact import execution (M5-K): writes imported people and organizations through `graph('import')`
+// Contact import execution: writes imported people and organizations through `graph('import')`
 // (always private, provenance `external`, `relates_to_operator` = `imported`). Never changes an
 // existing relation, never creates `same_as`, runs in one transaction when supported, and returns a
 // report of counts + first 20 row numbers with zero contact text.
@@ -37,7 +37,7 @@ export interface ContactImportOptions {
   readonly map?: ColumnMap | undefined;
   readonly dryRun?: boolean | undefined;
   readonly now?: () => string;
-  /** Test seam: invoked before writing each row inside the transaction (M5.38). */
+  /** Test seam: invoked before writing each row inside the transaction. */
   readonly onBeforeRowWrite?: ((rowNumber: number) => void) | undefined;
 }
 

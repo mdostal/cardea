@@ -1,10 +1,10 @@
-// The channels operations (channels plan 4.2, 4.9): list, connect, audience and disconnect one
+// The channels operations: list, connect, audience and disconnect one
 // receptionist's text channels, on the CLI, the operator API and MCP.
 //
 // - `channels.list` reads. A platform label (a workspace or bot name) is outside text and comes back
 //   only under `untrusted`.
 // - `channels.connect` is approval-required. Over the API and MCP it only creates a pending approval;
-//   the channel's secrets are typed by the person who approves it, at the terminal (D41). No input
+//   the channel's secrets are typed by the person who approves it, at the terminal. No input
 //   field carries a secret: a settings key that names one, or looks like one, is refused before any
 //   approval is recorded.
 // - `channels.audience` is approval-required when it widens to `guests` and confirmed when it narrows.
@@ -42,7 +42,7 @@ export const channelAdapterField = z
   .regex(/^channel\.[a-z0-9][a-z0-9_-]*$/, 'a channel adapter id looks like channel.example; run cardea adapters list');
 
 /**
- * A second account on the same adapter (PANT-2937), such as a second Gmail inbox: its label. Left out,
+ * A second account on the same adapter, such as a second Gmail inbox: its label. Left out,
  * the operation is about the adapter's first (default) account.
  */
 export const channelAccountField = accountLabel.describe(
@@ -211,7 +211,7 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
     scriptable: ({ audience }) => audience !== 'guests',
   },
   async handler(ctx, { slug, adapter, audience, account }) {
-    // An inside role answers the team only (PANT-3339): none of its channels is opened to guests.
+    // An inside role answers the team only: none of its channels is opened to guests.
     if (audience === 'guests' && (await roleAudienceOf(ctx.home, slug)) === 'inside') {
       throw new OperationError(insideRoleRefusal(slug, `opening ${named(adapter, account)} to guests`));
     }

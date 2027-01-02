@@ -1,4 +1,4 @@
-// The internal assistant sitting in (s18-sit-in), on a meeting still to come or under way: whether it stays in
+// The internal assistant sitting in, on a meeting still to come or under way: whether it stays in
 // the meeting with you once you are in it, announced and listening only. Switching it on asks for the server's
 // confirmation; the series box sets the rule for every meeting of the series instead of this one alone.
 import { useCallback, useEffect, useId, useState } from 'react';

@@ -1,5 +1,5 @@
 // The secrets contract seen by one adapter in one receptionist, and its
-// enforcement (R0.14, B4.2, B4.3, B4.16): an adapter reaches only the names it
+// enforcement: an adapter reaches only the names it
 // declared, never the operator token, and the install default only where its
 // declaration allows it.
 import { Secret } from '../secret.js';

@@ -1,4 +1,4 @@
-// What the setup interview asks about (S16-09, D105): the checklist, its order, the question for each
+// What the setup interview asks about: the checklist, its order, the question for each
 // item and the default offered when somebody is unsure. All fixed text in code. The model words its own
 // questions; these are said when it has none, or when it asks for something already answered.
 

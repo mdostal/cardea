@@ -1,10 +1,10 @@
-// The greetings of an assistant (PANT-3657), on the CLI, the operator API and MCP alike (D27):
+// The greetings of an assistant, on the CLI, the operator API and MCP alike:
 //
 //   assistants.greetings.show     the list as it is stored: each line with its kind and switch, the kinds that are off
 //   assistants.greetings.set      stores the whole list in one approval; no other operation writes it
 //   assistants.greetings.suggest  drafts lines in the assistant's manner; stores nothing
 //
-// Callers hear these lines, so storing them is a protected change (D41). The role decides which question is asked.
+// Callers hear these lines, so storing them is a protected change. The role decides which question is asked.
 import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
 import {
@@ -42,7 +42,7 @@ export const GREETING_KIND_WORDS: Readonly<Record<GreetingKind, string>> = {
   offers_help: 'Offers help',
 };
 
-/** Where a line is said, in the words the approval shows (PANT-3754). */
+/** Where a line is said, in the words the approval shows. */
 export const GREETING_USE_WORDS: Readonly<Record<GreetingUse, string>> = {
   phone: 'on the phone',
   meeting: 'in meetings',
@@ -57,7 +57,7 @@ async function reached(ctx: OperationContext, slug: string): Promise<{ assistant
   const { assistants, pairings } = await readAssistantsIfAny(ctx.home);
   const assistant = assistants.find((one) => one.slug === slug);
   const holders = pairings.filter((p) => mayReach(ctx, p.role) && allowedAssistants(p).includes(slug));
-  // A limited token is told no more of an assistant outside its own roles than of one that is not there (D10).
+  // A limited token is told no more of an assistant outside its own roles than of one that is not there.
   if (assistant === undefined || (ctx.receptionists !== undefined && holders.length === 0))
     throw new RefusedOperationError(noAssistant(slug));
   const first = (p: (typeof holders)[number]) => (p.defaultAssistant === slug ? 0 : 1);

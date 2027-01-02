@@ -1,5 +1,4 @@
-// Incremental Google Calendar polling with `syncToken` and 410 Gone full-resync fallback
-// (s10-calendar-plus-tags, S10.14).
+// Incremental Google Calendar polling with `syncToken` and 410 Gone full-resync fallback.
 //
 // Normal polls pass `syncToken` (every 30-60 s) so only changed events are transferred; an in-memory
 // cache holds the current window so `CalendarSync` still sees the complete set of events. When Google

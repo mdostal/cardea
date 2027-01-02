@@ -1,4 +1,4 @@
-// Turns a read model into what the Meet page receives (PANT-3170): plain JSON with base64 arrays, only the
+// Turns a read model into what the Meet page receives: plain JSON with base64 arrays, only the
 // morphs the controls use, and where to point the camera so the head fills the tile.
 import { bindControls, type FaceControl, MOUTH_SHAPES, PLAIN_MOUTH } from './controls.js';
 import type { FaceModel, RigJoint } from './model.js';
@@ -21,7 +21,7 @@ export interface LiveFacePrimitive {
 export interface LiveFacePayload {
   /** Shown on the camera when set, such as which stand-in test model is drawn. */
   notice?: string;
-  /** The parts of the body that move (PANT-4483); without any, the whole model turns as a head. */
+  /** The parts of the body that move; without any, the whole model turns as a head. */
   rig?: RigJoint[];
   primitives: LiveFacePrimitive[];
   /** Base colour textures as data URLs. */
@@ -149,7 +149,7 @@ function headBox(model: FaceModel): { min: number[]; max: number[]; middle: numb
 }
 
 /**
- * Head and shoulders (PANT-4485): where a model has a head bone and something below it, the head with its horns
+ * Head and shoulders: where a model has a head bone and something below it, the head with its horns
  * or hair fills most of the tile, nothing of it is cut when it turns, and what is under it runs out of the
  * bottom. Without a head bone, a full-size figure is framed at its top, and a head alone is framed whole.
  */

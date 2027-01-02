@@ -1,4 +1,4 @@
-# Scripted call latency (PANT-2789, S7 U1)
+# Scripted call latency (S7 U1)
 
 Measure two turns on a fake Plivo line through the carrier speech session and phone audio bridge.
 Start at the scripted final speech frame and stop at the first nonempty playAudio frame.
@@ -15,7 +15,7 @@ provider identifiers. Both runs exclude network transit to a phone and handset p
 Run `npm run test:latency`. It runs the budget test alone with one worker and
 `CARDEA_LATENCY_BUDGETS=1`, as the test-latency step of `scripts/verify` does. Look for `Call latency (ms)`.
 The test step of `scripts/verify` runs the same file in the parallel suite, where it checks the
-call trace but not the budgets: other workers can stall it past them on a loaded host (PANT-3262).
+call trace but not the budgets: other workers can stall it past them on a loaded host.
 The step also holds two camera checks to their limits: the live face (67 ms a frame) and the 2D face (mouth shut within 150 ms).
 The defaults are 1500 ms for CARDEA_FIRST_AUDIO_MS and 250 ms for CARDEA_BARGE_STOP_MS.
 Both limits accept whole milliseconds. Set either to 1 to exercise a failing gate.
@@ -39,7 +39,7 @@ directory. Only the model and synthesis use live services. Recognition, interrup
 and playback stay scripted. The fixed wait line is delayed to isolate model reply
 latency. Live results are for comparison and have no pass threshold.
 
-## Where the time of a turn goes (PANT-4120)
+## Where the time of a turn goes
 
 `apps/receptionist/test/speed/turn-speed.live.test.ts` plays four invented calls through the phone bridge, the relay
 session, the host and the engine with the real Gemini model and voice, and times each step from the caller's final

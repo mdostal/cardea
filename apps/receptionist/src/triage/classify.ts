@@ -1,4 +1,4 @@
-// The one classification call of triage (PANT-2942, S13.7, D38). A model reads the subject and the body
+// The one classification call of triage. A model reads the subject and the body
 // as data and answers three closed enums. The answer is data too: it can only add a caution signal
 // (role mismatch, agency, seller), never remove one, never raise a scam signal and never pick a route.
 import {

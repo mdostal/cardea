@@ -1,4 +1,4 @@
-// The speech port: finished audio for one text, in a format the caller names (D17, D24). A channel
+// The speech port: finished audio for one text, in a format the caller names. A channel
 // whose service only plays a file uses it; a voice runtime keeps its own streaming speech. Types, one
 // error class and the format check only; an implementation needs web globals alone.
 

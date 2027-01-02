@@ -1,4 +1,4 @@
-// Channel contracts (s1-contracts, D30, D32): one adapter capability, two
+// Channel contracts: one adapter capability, two
 // kinds. A channel turns its sessions into engine turns through the
 // `ConversationHost`; identity is the contact, never the channel session.
 
@@ -20,7 +20,7 @@ import type { SendPermit } from './outgoing.js';
 import type { InboundRoute, RecipientIdentity } from './recipient.js';
 
 /**
- * An assistant being made on the Customize page and not saved yet (PANT-3532): who answers a practice
+ * An assistant being made on the Customize page and not saved yet: who answers a practice
  * conversation in place of the stored assistant. Operator text within the caps of a stored one.
  */
 export interface TriedAssistant {
@@ -33,7 +33,7 @@ export interface TriedAssistant {
 }
 
 /**
- * What the phone network said about the calling number (STIR/SHAKEN, PANT-3622): `verified` (full
+ * What the phone network said about the calling number (STIR/SHAKEN): `verified` (full
  * attestation, the only one that makes the caller `carrier_attested`), `not_verified` (a lower or failed
  * attestation: the number could be spoofed) or `unchecked` (the carrier sent no result, or one Cardea does
  * not know). Not verified alone never refuses a caller: many honest calls are not verified.
@@ -48,60 +48,60 @@ export interface ConversationHost {
     contact: ContactRef;
     mode?: 'screen' | 'message_only';
     /**
-     * What this caller stated earlier on the same call, before a put-through nobody took (PANT-3738): untrusted, and
+     * What this caller stated earlier on the same call, before a put-through nobody took: untrusted, and
      * kept only under the receptionist's own question ids, so they are not asked again.
      */
     stated?: Readonly<Record<string, string>>;
-    /** The first line as the channel says it itself, in place of the conversation's own opening (PANT-4151). */
+    /** The first line as the channel says it itself, in place of the conversation's own opening. */
     opened?: string | undefined;
     /**
-     * The channel keeps each line of its opening itself, as it says it (PANT-4927): a meeting's welcome waits for the
+     * The channel keeps each line of its opening itself, as it says it: a meeting's welcome waits for the
      * room and says other words. Nothing is kept of the opening when the conversation begins.
      */
     saysOpening?: boolean;
     /**
-     * The number the call came from, null when it is withheld (PANT-4152): kept with a message when the caller says
+     * The number the call came from, null when it is withheld: kept with a message when the caller says
      * that this is the number to call, and then said back to them. Code does both; the model is never told it.
      */
     callingFrom?: string | null | undefined;
     /** Who the replies go to, as the channel verified them (a mail From with its DMARC result); absent: unknown. */
     identity?: RecipientIdentity;
-    /** How inbound triage routed the message the session opened on (PANT-2985); absent on a call. */
+    /** How inbound triage routed the message the session opened on; absent on a call. */
     inbound?: InboundRoute;
     /**
      * Who vouched for the contact when the channel did not: `terminal` when the operator vouched for a typed
-     * caller with `cardea talk --vouched` (PANT-3005). Absent when the assurance is the channel's own.
+     * caller with `cardea talk --vouched`. Absent when the assurance is the channel's own.
      */
     vouchedBy?: 'terminal';
     /**
-     * How the phone network checked the calling number (PANT-3622), read by a phone channel from a request
+     * How the phone network checked the calling number, read by a phone channel from a request
      * whose signature it checked; absent on every other channel. Shown to the operator only.
      */
     numberCheck?: NumberCheck;
     /**
-     * The name the calling number is listed under (CNAM, PANT-3641), from a signature-checked carrier request on
+     * The name the calling number is listed under (CNAM), from a signature-checked carrier request on
      * a number with the lookup on. Outside text for the operator's view only: never proof of who is calling,
      * never given to the conversation and never said to the caller.
      */
     listedName?: string;
     /**
-     * The number that called and the one it dialled (PANT-3747, D157), from a phone channel. For the operator's
+     * The number that called and the one it dialled, from a phone channel. For the operator's
      * record only: never given to the conversation, never in an event or a log and never said.
      */
     ends?: PhoneEnds;
     /**
-     * Holds the setup interview of this name in place of a call (S16-09, D105): set by the operator who starts
+     * Holds the setup interview of this name in place of a call: set by the operator who starts
      * the conversation, never from what anybody says.
      */
     intake?: string;
-    /** Answers as this unsaved assistant (PANT-3532); only the operator's own practice talk sets it. */
+    /** Answers as this unsaved assistant; only the operator's own practice talk sets it. */
     trying?: TriedAssistant;
   }): Promise<LiveConversation>;
 }
 
 /**
- * What a caller left after a forward failed, as the channel's message-only conversation took it
- * (s1-phone-twilio). Every field is what the caller stated: untrusted data, stored and never dialled.
+ * What a caller left after a forward failed, as the channel's message-only conversation took it.
+ * Every field is what the caller stated: untrusted data, stored and never dialled.
  */
 export interface MessageAfterForward {
   callerName?: string;
@@ -120,7 +120,7 @@ export type EndHow =
   | { by: 'engine'; nobodySpoke?: true }
   | { by: 'caller_hung_up' }
   | { by: 'forward_result'; result: ForwardResult; messageAfter?: MessageAfterForward }
-  /** Something of ours broke (listening, speaking, the model), and the call ended for it, not for the caller (PANT-4160). */
+  /** Something of ours broke (listening, speaking, the model), and the call ended for it, not for the caller. */
   | { by: 'our_failure' }
   /** The operator ended the call (ui-takeover-ops). */
   | { by: 'operator_ended' };
@@ -140,35 +140,35 @@ export interface LiveConversation {
   readonly signal: AbortSignal;
   tick(): GuardVerdict | undefined;
   /**
-   * The line to say now to a caller who went quiet (PANT-4143), once until they speak again. A voice runtime asks
+   * The line to say now to a caller who went quiet, once until they speak again. A voice runtime asks
    * after each `tick` that ended nothing, and says it. Optional; absent means a quiet caller only meets the limit.
    */
   quietLine?(): string | undefined;
   /**
    * Whether a line of its own may be heard now: an answer, a wait line, a goodbye. A meeting where it only listens
-   * says no (PANT-4301). A way in whose runtime speaks by itself asks before each. Absent: always.
+   * says no. A way in whose runtime speaks by itself asks before each. Absent: always.
    */
   mayBeHeard?(): boolean;
   outcome(): ConversationOutcome | undefined;
   /**
-   * The facts recorded so far, by key (PANT-2716): what the other party stated, untrusted. A meeting reads
+   * The facts recorded so far, by key: what the other party stated, untrusted. A meeting reads
    * the name from here to read it back once. Optional for hosts without an engine behind them.
    */
   facts?(): Readonly<Record<string, string>>;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
    * How it really ended, once finished, when something inside knows better than the channel: a handover to a device
-   * that nobody took is a put-through nobody took (PANT-4292). Undefined: as the channel said.
+   * that nobody took is a put-through nobody took. Undefined: as the channel said.
    */
   endedAs?(): EndHow | undefined;
   /**
-   * What a caller left in a message-only conversation, for `EndHow.messageAfter` (PANT-4102): the message
+   * What a caller left in a message-only conversation, for `EndHow.messageAfter`: the message
    * the engine took, or, when they said it and hung up before it was taken, what they stated and their own
    * words. Undefined when a time was held, or when they left nothing to pass on. Untrusted caller text.
    */
   messageLeft?(): MessageAfterForward | undefined;
   /**
-   * What the caller was saying, or had said without it becoming a turn, when the call ended (PANT-4295). A voice
+   * What the caller was saying, or had said without it becoming a turn, when the call ended. A voice
    * runtime tells it before it reports the end: it is kept in the record of the call and never answered.
    */
   lastWords?(text: string): void;
@@ -179,19 +179,19 @@ export interface LiveConversation {
    */
   discard?(how?: EndHow): void;
   /**
-   * The caller spoke over the last reply and heard only `heardText` of it
-   * (s1-carrier-speech-runtime). The next model call's history keeps the heard
+   * The caller spoke over the last reply and heard only `heardText` of it.
+   * The next model call's history keeps the heard
    * part, not the whole reply. Optional until the engine turn loop provides it.
    */
   noteInterrupted?(heardText: string): void;
   /**
-   * A fixed notice for the model with the next turn only, for example that the call is closing (PANT-3283).
+   * A fixed notice for the model with the next turn only, for example that the call is closing.
    * Code's own words. Optional outside data travels separately as memory.
    */
   noteForModel?(notice: string, data?: string): void;
   /**
    * Somebody else is present or joined (a meeting participant): a passphrase unlock re-locks, and is
-   * not offered again in this session (D94). Returns the re-lock announcement when it was unlocked.
+   * not offered again in this session. Returns the re-lock announcement when it was unlocked.
    */
   noteOutsideParty?(): string | undefined;
   /**
@@ -202,17 +202,17 @@ export interface LiveConversation {
   noteActivity?(): void;
   /**
    * The caller went quiet and these are the words heard so far, while the end of the turn is still being
-   * decided (PANT-3435). Only the model is asked; its answer is used when the final turn has the same
+   * decided. Only the model is asked; its answer is used when the final turn has the same
    * words and dropped otherwise. Nothing is done or said before the turn is final. Absent or off: no-op.
    */
   anticipate?(turn: Turn): void;
   /**
-   * `cb` is told of the first sentence of a reply while the model still writes the rest (PANT-4120), so that a voice can
+   * `cb` is told of the first sentence of a reply while the model still writes the rest, so that a voice can
    * start making it. Nothing has checked it: it is never played before a reply that begins with the same words arrives.
    */
   onWordsAhead?(cb: (words: string) => void): void;
   /**
-   * Until when the other party asked it to wait (PANT-3398, a setup interview's "I will be right back"):
+   * Until when the other party asked it to wait (a setup interview's "I will be right back"):
    * the channel does not count silence before then, nor leave a meeting for it. Undefined when it is not
    * waiting. Optional; absent means it never waits.
    */
@@ -220,12 +220,12 @@ export interface LiveConversation {
   /** How long a turn may run before a runtime says its wait line; the runtime's own time when absent. */
   readonly waitLineAfterMs?: number;
   /**
-   * The caller's name and reason as the conversation kept them so far (s11-one-phone): untrusted
+   * The caller's name and reason as the conversation kept them so far: untrusted
    * data, spoken in the operator's whisper and nowhere else. Optional; absent means none known.
    */
   callerStated?(): { name?: string; company?: string; reason?: string };
   /**
-   * Who the meeting service says is speaking in the next turn (j3-meeting-screening): the platform's own
+   * Who the meeting service says is speaking in the next turn: the platform's own
    * text, kept with the transcript for the operator. It is not part of the turn, so no model sees it.
    */
   noteSpeaker?(label: string, saidAt?: number): void;
@@ -235,10 +235,10 @@ export interface LiveConversation {
    * monitor do too; a verdict that ended the conversation is returned. Optional for hosts without an engine behind them.
    */
   noteExchange?(line: ExchangedLine): GuardVerdict | undefined;
-  /** Something the model would say though nobody asked it (PANT-4528), or undefined; see the engine's `aside`. */
+  /** Something the model would say though nobody asked it, or undefined; see the engine's `aside`. */
   aside?(turn: Turn, notice: string, signal: AbortSignal): Promise<string | undefined>;
   /**
-   * What may be kept of a line now, before anything answers it (s46-record): the words as the transcript keeps
+   * What may be kept of a line now, before anything answers it: the words as the transcript keeps
    * them, or undefined while nothing is kept. Optional; absent means no words are kept.
    */
   keptWords?(line: ExchangedLine): string | undefined;
@@ -250,12 +250,12 @@ export interface LiveConversation {
   hold?(held: boolean): void;
   /**
    * When the call-length limit (`maxDurationMs`) ends the conversation, in milliseconds on the
-   * engine's clock (PANT-3304). The operator holding the call is warned ahead of it. Optional for
+   * engine's clock. The operator holding the call is warned ahead of it. Optional for
    * hosts without an engine behind them.
    */
   endsAt?(): number;
   /**
-   * What the engine counted so far (PANT-2889): the model's tokens in and out, and the characters of
+   * What the engine counted so far: the model's tokens in and out, and the characters of
    * the operator's lines (they reach the engine, not the event decorator, during a takeover). Facts
    * only, for the conversation's usage record. Optional for hosts without an engine behind them.
    */
@@ -263,16 +263,16 @@ export interface LiveConversation {
   /**
    * The receptionist's first line for this session (the greeting, or the
    * message-only line), which the channel shows or speaks before the first
-   * turn (s1-console-channel). Optional for hosts that do not set one.
+   * turn. Optional for hosts that do not set one.
    */
   readonly openingLine?: string;
   /**
-   * The goodbye a runtime says in place of `NEVER_SILENT_LINES.farewell` (PANT-3754): a meeting's, which thanks
+   * The goodbye a runtime says in place of `NEVER_SILENT_LINES.farewell`: a meeting's, which thanks
    * nobody for calling. Absent: that one.
    */
   readonly farewell?: string;
   /**
-   * The engine's realtime governor for this session (PANT-2920), for a runtime with
+   * The engine's realtime governor for this session, for a runtime with
    * `speechToSpeech`: the second way into the engine, beside `handler`, for a model that hears and
    * speaks itself. Absent, a speech-to-speech runtime refuses the session. A runtime drives one or
    * the other, never both.
@@ -299,8 +299,8 @@ export interface MessageKindChannel extends ChannelAdapterBase {
 }
 
 /**
- * The version of the message contract: everything from `ThreadRef` to `MessageChannelAdapter`. It is frozen
- * (D24): Slack, Telegram, Discord and the agent channel were built against it and pass one suite. A change is
+ * The version of the message contract: everything from `ThreadRef` to `MessageChannelAdapter`. It is frozen:
+ * Slack, Telegram, Discord and the agent channel were built against it and pass one suite. A change is
  * a decision. It changes `test/contracts/frozen/message-channel.txt`, and this number when an adapter written
  * against the old one would no longer fit.
  */
@@ -325,7 +325,7 @@ export type MailAuthResult =
   'pass' | 'fail' | 'softfail' | 'neutral' | 'none' | 'temperror' | 'permerror' | 'policy' | 'unknown';
 
 /**
- * What a mail channel adds to an inbound message (PANT-2937, plan G31): optional and additive, so no
+ * What a mail channel adds to an inbound message (plan G31): optional and additive, so no
  * other adapter changes. Every string is the sender's or their servers', untrusted data, never an
  * instruction. `headers` holds a fixed selection, lower-case names. `auth` is read only from the
  * receiving server's own Authentication-Results header; absent when there was none.
@@ -370,7 +370,7 @@ export type InboundEvent =
 export type InboundSink = (event: InboundEvent) => Promise<void>;
 
 /**
- * What platform code writes for a text channel (c4-channel-message-contract, plan section 4.1).
+ * What platform code writes for a text channel.
  * An adapter only translates: it drops its own and automated messages, reports the rest, and
  * delivers what it is given. It never sees the conversation host; `runTextChannel`
  * (`src/channels/text/runner.ts`) adds the one `run` and keeps every session rule.
@@ -406,7 +406,7 @@ export interface MessageChannelParts {
   send?(sessionId: string, text: string): Promise<void>;
   /** Shows or clears "is writing" on a thread; never any text. Present only with the `progress` feature. */
   progress?(to: ThreadRef, on: boolean): Promise<void>;
-  /** A notice to the operator's chosen destination (plan section 4.3). */
+  /** A notice to the operator's chosen destination. */
   notify?(notice: { text: string }): Promise<void>;
   /** Stops listening and lets go of the platform. Idempotent. */
   dispose(): Promise<void>;
@@ -431,12 +431,12 @@ export interface ResolvedTarget {
 
 /**
  * Turns a configured target id into the target to dial, or `undefined` when no such id is
- * configured (D42). Core builds it over the operator's settings; a live channel asks it at the
+ * configured. Core builds it over the operator's settings; a live channel asks it at the
  * moment of the dial, by the id the engine's own outcome holds. It takes no number as input.
  */
 export interface ForwardTargetResolver {
   resolve(targetId: string): Promise<ResolvedTarget | undefined>;
-  /** The first target whose id is not in `tried`: who is rung next when nobody took the call (PANT-3738). */
+  /** The first target whose id is not in `tried`: who is rung next when nobody took the call. */
   after?(tried: readonly string[]): Promise<ResolvedTarget | undefined>;
 }
 

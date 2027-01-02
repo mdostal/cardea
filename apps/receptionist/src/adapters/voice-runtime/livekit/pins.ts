@@ -2,7 +2,7 @@
 // pinned-checksum mechanism (`src/tunnel/binary.ts`). Verified at build time (2026-12-12) against
 // https://github.com/livekit/livekit/releases/tag/v1.14.0: each asset was downloaded and hashed locally, the
 // hash matched the digest GitHub publishes for it, and the `livekit-server` binary inside was hashed too.
-// The release is Apache-2.0. The Windows x64 zip was added on 2026-12-28 (PANT-3725) the same way: the
+// The release is Apache-2.0. The Windows x64 zip was added on 2026-12-28 the same way: the
 // zip and the `livekit-server.exe` inside it were hashed, and the zip's hash matched GitHub's digest.
 // The Windows arm64 zip is not pinned, because the LiveKit agent bindings have no Windows arm64 build.
 //

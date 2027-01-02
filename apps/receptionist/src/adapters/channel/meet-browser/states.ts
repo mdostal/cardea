@@ -1,4 +1,4 @@
-// What the bot says about a join, as the contract's words (J3.95). Its text is matched against fixed
+// What the bot says about a join, as the contract's words. Its text is matched against fixed
 // patterns and dropped: a result carries an enum and nothing else. First match wins.
 //
 // joinly 0.5.4 tells a link or passcode it cannot use apart from everything else, and says "Failed to

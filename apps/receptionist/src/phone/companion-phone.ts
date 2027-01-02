@@ -1,4 +1,4 @@
-// The inside assistant on a phone call Cardea put through to the operator (s18-phone-sit-in, decision 5 (a)). It
+// The inside assistant on a phone call Cardea put through to the operator. It
 // listens to the forwarded call and writes private notes for the operator only; it never speaks on the call. The
 // caller hears that an assistant is listening before the operator is connected, the same way as the recording
 // notice. Nothing is offered on a carrier until a proof shows Cardea keeps a listening stream on a call it put

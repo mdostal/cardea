@@ -1,4 +1,4 @@
-// What an assistant carries to every role it holds (PANT-3338, D108): the voice callers hear, the name a
+// What an assistant carries to every role it holds: the voice callers hear, the name a
 // meeting hears and shows, and its look (the installed character it wears). The role still decides knowledge,
 // permissions and rules; nothing here reads or changes them.
 //
@@ -27,7 +27,7 @@ export interface AssistantPresence {
   character: InstalledCharacter | null;
   /**
    * Its own voice, else the worn character's; undefined leaves the role's speech settings as they are. A voice of
-   * its own that says nothing on how to speak keeps the character's way of speaking (PANT-3707).
+   * its own that says nothing on how to speak keeps the character's way of speaking.
    */
   voice: CharacterVoice | undefined;
 }
@@ -77,7 +77,7 @@ export async function pairedPresence(
 }
 
 /**
- * The presence of one named assistant when it answers for `role` (PANT-3386): the assistant a mixed role
+ * The presence of one named assistant when it answers for `role`: the assistant a mixed role
  * picked for a call. Undefined when the role does not allow it, or it is the role's own derived assistant.
  */
 export async function assistantPresence(

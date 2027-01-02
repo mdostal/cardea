@@ -1,5 +1,5 @@
-// The requests `calendar.caldav` makes (J3.53, J3.54, J3.56). The only file that imports `tsdav`
-// (J3.58), which writes the DAV requests and reads the answers. The order of the requests, the limits
+// The requests `calendar.caldav` makes. The only file that imports `tsdav`,
+// which writes the DAV requests and reads the answers. The order of the requests, the limits
 // and the credentials are ours: `tsdav` is handed a fetch that
 //
 //   - asks nothing of any host but the server's own, and follows no redirect away from it;

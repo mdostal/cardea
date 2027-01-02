@@ -1,14 +1,14 @@
-// The other Cardeas of this computer in the company menu (s29-org-menu, PANT-3663, D140), and "Add an organisation".
+// The other Cardeas of this computer in the company menu, and "Add an organisation".
 // Not an operation: the operator API with a token and MCP have no form of it (operations/exclusions.ts says why).
 // Trust rules:
-// - installs are walled (D10, D58), so the list of them is kept in no install (home/installs-list.ts) and holds a name
+// - installs are walled, so the list of them is kept in no install (home/installs-list.ts) and holds a name
 //   and a local address per install, nothing else;
 // - only a signed-in browser session, from a page of this listener, on the computer and account Cardea runs as
 //   (`isThisComputer`), whose session reaches every receptionist of this install, is shown the list or may add an
 //   organisation. Any other caller gets `{ shown: false }`, the same answer as an empty list would give a stranger: a
 //   device elsewhere, or a person given some receptionists only, never learns another install exists;
 // - a new organisation starts empty: nothing of this install is copied (where/new-home.ts). One is made at a time.
-// - `{ check: true }` asks, after the list is shown, which separate Cardeas answer (PANT-3702); the probe goes only to
+// - `{ check: true }` asks, after the list is shown, which separate Cardeas answer; the probe goes only to
 //   the listed loopback addresses, follows no redirect and carries no token or cookie (home/install-probe.ts);
 // - `{ forget: <address> }` takes one listed Cardea that does not answer off the list, and nothing else: no home, file
 //   or service of it is touched, and it adds itself again when it starts. One that answers, or this one, is refused.

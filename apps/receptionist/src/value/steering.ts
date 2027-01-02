@@ -1,4 +1,4 @@
-// Fixed phrases, in code, that find text trying to steer its own rating (s21-value-rating, D38) and a
+// Fixed phrases, in code, that find text trying to steer its own rating and a
 // guest's own budget or size claims (plan decision 1). Neither moves the number: a steering sentence
 // becomes one red-flag line and is dropped before the request is classified, and a claim is shown as a
 // claim with 0 points. No model decides either.

@@ -7,7 +7,7 @@ import type { GoogleLimits } from '../../calendar/google/tokens.js';
 export const GMAIL = 'channel.gmail';
 export const GMAIL_GRANT = 'GMAIL_GRANT';
 /**
- * The Google client id typed in the browser while approving a connect (PANT-3413). It is not secret; it travels
+ * The Google client id typed in the browser while approving a connect. It is not secret; it travels
  * with the approval's typed values and becomes the connection's `client_id` setting, never a stored secret.
  */
 export const GMAIL_CLIENT_ID = 'GMAIL_CLIENT_ID';
@@ -35,7 +35,7 @@ export const GmailSettings = z.strictObject({
     .default('INBOX'),
   /** Only the first run of a connection reads back this many days; after that, only what is new. */
   rescan_days: z.number().int().min(1).max(365).default(7),
-  /** How often the mailbox is read, in seconds, with up to a tenth either way of jitter (PANT-2937). */
+  /** How often the mailbox is read, in seconds, with up to a tenth either way of jitter. */
   poll_seconds: z.number().int().min(POLL_SECONDS.min).max(POLL_SECONDS.max).default(POLL_SECONDS.default),
   /** The receiving server whose Authentication-Results header is believed; any other is ignored. */
   auth_server: z

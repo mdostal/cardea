@@ -1,4 +1,4 @@
-// Turns arbitrary text into a full-text query that can only be words (M5.12). Both text indexes, the
+// Turns arbitrary text into a full-text query that can only be words. Both text indexes, the
 // operator's over every node and the public one, build their queries here.
 
 /**

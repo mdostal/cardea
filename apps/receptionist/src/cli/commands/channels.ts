@@ -1,5 +1,5 @@
 // `cardea channels list|connect|audience|disconnect`: thin wrappers over the channels operations
-// (channels plan 4.9); no logic here. `connect` asks for the channel's secrets at the terminal.
+//; no logic here. `connect` asks for the channel's secrets at the terminal.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {

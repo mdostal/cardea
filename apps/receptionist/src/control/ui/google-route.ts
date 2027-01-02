@@ -1,4 +1,4 @@
-// The install's one Google sign-in, by a person in the signed-in browser (s29-google-one-sign-in, PANT-3661). The
+// The install's one Google sign-in, by a person in the signed-in browser. The
 // Google client is given once for the whole install; one consent then reads and books for every receptionist the
 // person chose, and a removed connection is given up at Google and removed for all. Trust rules:
 // - only a browser session that may write, from a page of this listener. Giving the client and removing the
@@ -87,7 +87,7 @@ const body = z.union([
     registered: z.literal(true).optional(),
   }),
   z.strictObject({ remove: z.literal(true) }),
-  /** The receptionists that read Google Meet's own transcripts, with a right of its own (PANT-4313). */
+  /** The receptionists that read Google Meet's own transcripts, with a right of its own. */
   z.strictObject({
     transcripts: z.array(slugField).min(1).max(CONNECT_MOST),
     registered: z.literal(true).optional(),
@@ -155,7 +155,7 @@ export function googleClientSteps(back: { redirectUri: string; ready: boolean } 
   ];
 }
 
-/** What reading Google Meet's own transcripts needs, and what it is good for (PANT-4313). */
+/** What reading Google Meet's own transcripts needs, and what it is good for. */
 const MEET_STEPS = [
   {
     text: 'In Google Cloud, in the project of the same client, enable "Google Meet REST API".',
@@ -196,7 +196,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
   const approvalOf = (callerId: string) => `google-install-${callerId}`;
   const meetApprovalOf = (callerId: string) => `google-meet-${callerId}`;
   const backend = () => openSecretBackend({ home, env: {} });
-  // The person at the signed-in browser confirms this, as an approval there does (D110).
+  // The person at the signed-in browser confirms this, as an approval there does.
   const by: ChangeBy = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' };
 
   async function usingOf(slug: Slug, clientId: string | null): Promise<Using> {

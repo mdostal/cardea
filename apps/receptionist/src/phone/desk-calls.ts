@@ -1,4 +1,4 @@
-// Incoming calls through the install desk (S13.20, PANT-3243, D103): the phone channel's `deskAnswer`
+// Incoming calls through the install desk: the phone channel's `deskAnswer`
 // port for one receptionist.
 //
 // Only the receptionist named as the install's call connection asks the desk; every other receptionist,

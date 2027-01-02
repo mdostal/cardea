@@ -1,4 +1,4 @@
-// `meetings.sync`: reads a receptionist's calendar now (j3-invite-auto-join, meetings plan 4.10). The
+// `meetings.sync`: reads a receptionist's calendar now. The
 // running service reads it by itself every few minutes; this is for not waiting. The answer holds counts
 // and no word of an invitation, so a client learns nothing that anyone outside has written.
 import { z } from 'zod';

@@ -5,7 +5,7 @@
 // `meeting.state`); `event: reset` means the consumer fell
 // behind, so the stream reconnects at once with `Last-Event-ID` set to the highest `seq` it holds.
 //
-// Without a `slug` it is `?receptionists=all` (PANT-3886): one connection for every receptionist this sign-in may
+// Without a `slug` it is `?receptionists=all`: one connection for every receptionist this sign-in may
 // reach, decided by the service. Each frame is then `id: <run>:<slug>:<seq>` with a `receptionist`, the reconnect sends
 // one position for each, and `event: live` says after each connection who is carried and which sessions go on.
 //

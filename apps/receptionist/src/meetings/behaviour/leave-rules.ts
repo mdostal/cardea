@@ -1,5 +1,5 @@
-// When the receptionist leaves a meeting nobody sent it away from (j3-meeting-screening, meetings plan
-// 4.9, D42): code and a clock, whatever is being said. Every limit is finite.
+// When the receptionist leaves a meeting nobody sent it away from:
+// code and a clock, whatever is being said. Every limit is finite.
 import type { LeaveReason } from '../../contracts/meeting.js';
 
 const MINUTE = 60_000;
@@ -32,19 +32,19 @@ export interface StayFacts {
   /** Somebody was there before: it is not waiting for the first person. */
   hadCompany?: boolean;
   /**
-   * It only takes notes and is known to have had company here (PANT-4249): a quiet meeting, or one that runs
+   * It only takes notes and is known to have had company here: a quiet meeting, or one that runs
    * over, is still their meeting. Only its longest stay, and everybody having gone, end it.
    */
   notesToTheEnd?: boolean;
   /**
-   * The way in cannot count people (a phone call, PANT-4256): silence says nothing about who is there. Before the
+   * The way in cannot count people (a phone call): silence says nothing about who is there. Before the
    * planned end it is no reason to leave; after it, it stays while somebody was heard in the last minutes.
    */
   uncounted?: boolean;
   /** By phone: when it came back after its line dropped, while nobody was heard since. */
   unheardSince?: number;
   /**
-   * It hosts the meeting and no person has come yet (PANT-4933): a recorder or note-taker is nobody. It waits for
+   * It hosts the meeting and no person has come yet: a recorder or note-taker is nobody. It waits for
    * the guest until `guestWaitUntil`, else until the booked end, else its longest stay, and then leaves because
    * the guest did not come. Silence and being alone count only from the first person.
    */

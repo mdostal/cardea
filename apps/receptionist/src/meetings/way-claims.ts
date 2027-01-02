@@ -1,4 +1,4 @@
-// One way into a meeting at a time (PANT-4311, s45-order). Whoever is about to start a way (the runner for each one it
+// One way into a meeting at a time. Whoever is about to start a way (the runner for each one it
 // tries, a capture on this computer) asks here first, and the answer is written before the way starts:
 //
 // - `no` after a person's objection to this meeting (migration 0095). It is kept with the meeting, so it holds after a

@@ -1,5 +1,5 @@
 // In a real meeting one reply in about a hundred waited 10.7 s for the first sound of a voice service that
-// answers in under a second (PANT-3265). So a request that is silent for a moment gets a second one beside
+// answers in under a second. So a request that is silent for a moment gets a second one beside
 // it, and whichever speaks first is heard. The other is dropped before any of it is played.
 
 /** How long the first request may be silent. Four times the usual wait, so a second one is rare. */

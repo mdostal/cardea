@@ -1,4 +1,4 @@
-// What becomes of a stored meeting when its time comes (j3-invite-auto-join, meetings plan 4.7). The
+// What becomes of a stored meeting when its time comes. The
 // store is the one source of what is joined: each look takes the rows that are due and settles each in
 // one transaction, so two looks, or two processes, never join one meeting twice.
 //
@@ -21,7 +21,7 @@ export interface MeetingSchedulerDeps {
   publish: PublishMeeting;
   /**
    * Looks at whether the receptionist is ready for this meeting, and tells the operator what is missing
-   * before it resolves (PANT-3284). `hold` keeps it out until the operator decides. It never throws.
+   * before it resolves. `hold` keeps it out until the operator decides. It never throws.
    */
   ready?(meeting: StoredMeeting, joinsAt: number): Promise<'join' | 'hold'>;
   /** Walks into a meeting this scheduler moved to `joining`. It is not waited for, and it never throws. */
@@ -41,7 +41,7 @@ export interface MeetingScheduler {
 const joinsAt = (meeting: StoredMeeting, { settings }: JoinRules): number =>
   Date.parse(meeting.startsAt) - settings.join_before_seconds * 1000;
 
-/** How many meetings it may be in for this one to begin: the operator's own never share the one browser (PANT-4248). */
+/** How many meetings it may be in for this one to begin: the operator's own never share the one browser. */
 const placesFor = ({ reason }: StoredMeeting, { settings, linkSeats }: JoinRules): number =>
   reason === 'your_meeting'
     ? Math.min(settings.max_concurrent_meetings, linkSeats ?? Number.POSITIVE_INFINITY)

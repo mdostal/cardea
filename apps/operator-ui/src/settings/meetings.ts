@@ -1,4 +1,4 @@
-// How each protected meeting setting is changed (j3-meetings-ui, D41): by a person at the terminal, never
+// How each protected meeting setting is changed: by a person at the terminal, never
 // from the browser, not even as a request. `test/contract/meetings.test.ts` compares the keys with the
 // server's own list (`apps/receptionist/src/settings/protected.ts`).
 

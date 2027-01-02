@@ -1,6 +1,6 @@
-// Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
+// Storage for booking requests and Cardea-made bookings.
 // Schema is created by migration 0019_booking_requests.sql (links: 0028_booking_links.sql); kept in the receptionist's own SQLite
-// database so receptionists never share records (D10).
+// database so receptionists never share records.
 
 import { randomUUID } from 'node:crypto';
 import type { SendPermit } from '../contracts/outgoing.js';
@@ -16,12 +16,12 @@ export const BOOKING_STATES = [
   'cancelled',
   'link_sent',
   'link_failed',
-  // A request nobody answered before its time came: it can no longer be approved (PANT-3416).
+  // A request nobody answered before its time came: it can no longer be approved.
   'expired',
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
-/** Who asked for the meeting: a caller on a call, or the operator (`booking.create`, PANT-2718). */
+/** Who asked for the meeting: a caller on a call, or the operator (`booking.create`). */
 export const BOOKING_ORIGINS = ['caller', 'operator'] as const;
 export type BookingOrigin = (typeof BOOKING_ORIGINS)[number];
 
@@ -53,7 +53,7 @@ export interface StoredBooking {
   move?: { id: string; from: string };
   linkUrl: string | null;
   linkExpiresAt: string | null;
-  /** The person's first booking on a setup link: the setup interview (S16-11). */
+  /** The person's first booking on a setup link: the setup interview. */
   intakeCall: boolean;
   createdAt: string;
   updatedAt: string;
@@ -155,7 +155,7 @@ function toRecord(row: BookingRow): StoredBooking {
 export const STUCK_AFTER_MS = 60_000;
 
 export interface BookingStore {
-  /** Every write to the calendar service goes through here (s46-gate): never stopped, always on the record. */
+  /** Every write to the calendar service goes through here: never stopped, always on the record. */
   outgoing<T>(
     act: 'book' | 'move' | 'cancel' | 'link',
     of: unknown,
@@ -188,17 +188,17 @@ export interface BookingStore {
   /** Refuses a request, or a claim nobody has finished for `STUCK_AFTER_MS`. */
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
-  /** Marks every unanswered request whose time has come `expired`; returns how many changed (PANT-3416). */
+  /** Marks every unanswered request whose time has come `expired`; returns how many changed. */
   expirePast(now?: string): Promise<number>;
   /**
    * The times held by requests still waiting for the operator's yes, and by bookings under way, that end after
-   * `now` (PANT-3423): never offered to another caller while they are held.
+   * `now`: never offered to another caller while they are held.
    */
   heldTimes(now: string): Promise<Array<{ start: string; end: string | null }>>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
-  /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here (PANT-3220). */
+  /** The provider's ids of the events booked and not cancelled: what the meetings sync takes as booked here. */
   bookedEventIds(): Promise<Set<string>>;
-  /** The contact a booked event was booked for, by the provider's id of the event (PANT-3387); none for an operator's. */
+  /** The contact a booked event was booked for, by the provider's id of the event; none for an operator's. */
   contactOfBookedEvent(providerBookingId: string): Promise<string | undefined>;
   /** Whether this address already has an intake call that was not refused or cancelled. */
   hasIntakeCall(email: string): Promise<boolean>;

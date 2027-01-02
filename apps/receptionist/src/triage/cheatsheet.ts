@@ -1,4 +1,4 @@
-// The pre-call cheatsheet (PANT-2946, S13.8): one screen the operator reads before a call `escalate_or_book`
+// The pre-call cheatsheet: one screen the operator reads before a call `escalate_or_book`
 // leads to. Who wrote, their company, the role they mean, what they want, what Cardea already knows of them (the
 // contacts store and earlier threads), the dispatch context packet when one came with the thread, the red flags
 // triage found, and the two or three discrete slots (or the fallbacks) the calendar policy allows.
@@ -20,7 +20,7 @@ export interface CheatsheetEarlier {
 
 /** What Cardea already knows of the sender. Every field is optional: a first message has none of it. */
 export interface CheatsheetHistory {
-  /** The knowledge level of the stored contact identity (G12), when the address is a stored contact. */
+  /** The knowledge level of the stored contact identity, when the address is a stored contact. */
   level?: string;
   /** Earlier threads from the same address, newest first. */
   earlier?: readonly CheatsheetEarlier[];
@@ -29,7 +29,7 @@ export interface CheatsheetHistory {
 }
 
 /**
- * The dispatch context packet of a thread (S13.10): what the operator's own dispatch said this thread is about.
+ * The dispatch context packet of a thread: what the operator's own dispatch said this thread is about.
  * Pluggable: the cheatsheet shows it when the thread came with one and leaves the section out otherwise.
  */
 export interface DispatchContext {

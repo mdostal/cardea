@@ -1,10 +1,10 @@
--- Meetings and how each one ended up (j3-meetings-store-policy-ops, meetings plan 4.7, 4.10). One
--- receptionist's own file holds only its own meetings (D10).
+-- Meetings and how each one ended up (4.10). One
+-- receptionist's own file holds only its own meetings.
 --
 -- One row is one occurrence: an event uid and the start it was first given, so every date of a series
 -- has its own state and its own approval. `title`, `organiser` and `event_uid` were written by whoever
 -- sent the invitation: they are data, and the operations return the first two only as marked untrusted
--- fields and the third not at all (D41).
+-- fields and the third not at all.
 --
 -- The way in (a link, or a number and digits) is in `meeting_targets` and nowhere else. Nothing here is
 -- encrypted at rest, so a target is deleted as soon as its meeting ends or will not be joined, and the

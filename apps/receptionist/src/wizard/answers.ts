@@ -1,4 +1,4 @@
-// The answers file (R0.5, R0.16, B6.4, B6.13 to B6.15): the answers of a scripted run, behind
+// The answers file: the answers of a scripted run, behind
 // `--answers <file>`. The file is untrusted text and is read strictly: the `yaml` package parses it
 // as a document, a walk over the parser's tokens refuses tags, anchors and aliases, and a duplicate
 // or unknown key is refused; every refusal names the line and column, or the field.
@@ -103,7 +103,7 @@ const MAY_RESPOND = /(^|\.)may_respond$/;
 /** Every key an answers file may hold: the wizard's own fields and those of every registered adapter. */
 function knownFields(registry: Registry): Map<string, PlanField> {
   const fields = new Map<string, PlanField>();
-  // The integrations checklist's boxes (PANT-3161): one per integration this build can connect.
+  // The integrations checklist's boxes: one per integration this build can connect.
   const integrations = registry.capabilities.filter(
     (capability) =>
       isSetupCapability(capability) &&
@@ -136,13 +136,13 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     PUBLIC_ADDRESS_STEP,
     ADDRESS_STEP,
     ADDRESS_URL_STEP,
-    // Asked no more since PANT-3459; an answers file that still gives it keeps working.
+    // Asked no more; an answers file that still gives it keeps working.
     MODELS_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
   fields.set(THINKING_FIELD.name, THINKING_FIELD);
-  // The assistants and roles, and the keys older files name them by (PANT-3395).
+  // The assistants and roles, and the keys older files name them by.
   for (const field of roleAnswerFields()) fields.set(field.name, field);
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.
   for (const capability of registry.capabilities.filter(isSetupCapability)) {
@@ -205,7 +205,7 @@ export function parseAnswers(
     baseDir: string;
     registry: Registry;
     mnemosyneSpaces?: boolean;
-    /** Who may open a `*_FILE` target, on Windows; tests inject it (PANT-3727). */
+    /** Who may open a `*_FILE` target, on Windows; tests inject it. */
     access?: AccessHost;
   },
 ): LoadedAnswers {
@@ -402,7 +402,7 @@ function readSecretFile(
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.ino !== link.ino || stat.dev !== link.dev) throw refuse('changed while it was read.');
     if (access.platform === 'win32') {
-      // Windows reports every file as 0666; who may open it is its access list (PANT-3727).
+      // Windows reports every file as 0666; who may open it is its access list.
       let verdict: ReturnType<typeof checkAccess>[number] | undefined;
       try {
         [verdict] = checkAccess([path], access);

@@ -1,4 +1,4 @@
-// What `meeting_transcript.google-meet` is given (PANT-4313, s45-meet-after): rights of their own on the install's one
+// What `meeting_transcript.google-meet` is given: rights of their own on the install's one
 // Google client, beside the calendar's grant and never instead of it. Each is asked for by itself, so saying no to one
 // leaves the calendar as it is. They are the install's; a receptionist uses them once the adapter was added to it.
 import { INSTALL_SCOPE, type Secret, type SecretBackend, secretKey } from '@cardea/conversation';

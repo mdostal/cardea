@@ -1,4 +1,4 @@
--- The scorecard of a finished call (PANT-3286): one per call; judging again replaces it.
+-- The scorecard of a finished call: one per call; judging again replaces it.
 -- `result` holds quotes of the call, so it goes as soon as any of the call's text does (retention, erasure).
 create table call_scores (
   call_id text primary key references calls(id) on delete cascade,

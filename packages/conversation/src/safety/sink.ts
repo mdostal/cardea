@@ -1,7 +1,6 @@
-// Where guard and monitor verdicts are recorded (s1-safety-minimum). A record
+// Where guard and monitor verdicts are recorded. A record
 // holds a reason code, counters and the session id: numbers and closed codes
-// only, never what was said. The SQLite audit row arrives with
-// s1-call-records-ops; until then the application supplies the sink.
+// only, never what was said. The application supplies the sink.
 import type { GuardReasonCode, GuardVerdict } from '../safety-types.js';
 
 /** Which check produced a verdict. A closed list, so a record cannot carry free text. */

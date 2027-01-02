@@ -1,4 +1,4 @@
-// The score of a finished call (PANT-3286), beside the operator's own review and what another note-taker
+// The score of a finished call, beside the operator's own review and what another note-taker
 // kept. Scoring sends the call to the judge model and costs money, so it runs only when asked.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';

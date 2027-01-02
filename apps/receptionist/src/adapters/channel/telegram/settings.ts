@@ -1,4 +1,4 @@
-// Strict settings and secret definitions for `channel.telegram` (c4-telegram-adapter, plan section 4.7).
+// Strict settings and secret definitions for `channel.telegram`.
 // There is nothing to set: the channel only polls. The notice destination is an account id, so it is
 // kept with the token in the receptionist's secret namespace and never in the settings document.
 import { z } from 'zod';

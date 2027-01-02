@@ -1,10 +1,10 @@
-// A test call for each receptionist the interview made (S16-12, PANT-3292), on the control surfaces.
+// A test call for each receptionist the interview made, on the control surfaces.
 // `intake.rehearse` plays the five simulated callers to a receptionist, scores each call with the judge model and
-// runs the improvement loop (D106) on the weakest one until every area reaches the bar or five rounds pass; it keeps
+// runs the improvement loop on the weakest one until every area reaches the bar or five rounds pass; it keeps
 // the result and offers a real test call with its own try list. `intake.test_calls` is the setup page: one line per
 // receptionist with rehearsed, score, real call done and live, and the advice to go live or not yet.
 //
-// Nothing here turns responding on. `response_rules.may_respond` is protected (D41): the loop holds any change to it
+// Nothing here turns responding on. `response_rules.may_respond` is protected: the loop holds any change to it
 // in an approval, and going live stays the person's own `cardea settings set`. Output holds slugs, scores, area
 // names, fixed text and approval ids only: no word of a simulated call reaches it.
 import { LlmError } from '@cardea/conversation';
@@ -262,7 +262,7 @@ export const afterApplyOutput = z.strictObject({
 });
 
 /**
- * What apply ends with for each receptionist it made (S16.120): a rehearsal and its own real test call offer. A
+ * What apply ends with for each receptionist it made: a rehearsal and its own real test call offer. A
  * rehearsal that cannot run (no judge model chosen yet, a model failed) is reported, never a failed apply.
  */
 export async function testCallsAfterApply(

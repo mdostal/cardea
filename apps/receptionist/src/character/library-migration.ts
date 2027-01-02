@@ -1,4 +1,4 @@
-// Moves the old per-receptionist characters into the install's library (PANT-3378, s20-character-library).
+// Moves the old per-receptionist characters into the install's library.
 //
 // Each `<home>/receptionists/<slug>/character/` is copied into `<home>/characters/<id>/`; identical ones
 // (the same files and placements) become one library character. Then each receptionist's pointer is written

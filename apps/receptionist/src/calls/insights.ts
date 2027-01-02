@@ -1,4 +1,4 @@
-// What one receptionist did, in figures (PANT-3892). A figure is a filter of `conversations.list` and nothing else: the
+// What one receptionist did, in figures. A figure is a filter of `conversations.list` and nothing else: the
 // same SQL that lists the conversations counts them, so a number and the list behind it cannot differ. Tests are never
 // in a figure. Counts only: no text, name or number.
 import type { Store } from '../store/sqlite.js';

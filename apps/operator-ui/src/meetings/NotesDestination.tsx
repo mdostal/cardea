@@ -1,4 +1,4 @@
-// "Where your private notes go" on the Settings screen (PANT-3505, s18-private-notes, D110): the live view always,
+// "Where your private notes go" on the Settings screen: the live view always,
 // and one Slack direct message once it is verified. A signed-in person names the Slack user or DM; that only asks
 // (`meetings.companion.slack.set`), and they approve it here, which sends the code to the DM. Then they ask to
 // verify and type the code with Approve: it goes out in that one request and the page keeps none of it. A wrong code

@@ -1,4 +1,4 @@
-// "Who takes a booking" on the Settings screen (PANT-3506, D117, D110), in plain words. The install's value policy:
+// "Who takes a booking" on the Settings screen, in plain words. The install's value policy:
 // from which number you take a booking yourself (70 shipped; everything below goes to the assistant), an optional
 // band where you take it together with the assistant (off by default, 45 offered; sitting in is not built yet), the
 // points per fact and per kind, the role and assistant per outcome and the calendar limits. Saving shows what would
@@ -28,7 +28,7 @@ import { WAITING } from '../wizard/Review';
 type PolicyView = Operations['value.policy.get']['output'];
 type AutonomyView = Operations['value.autonomy.show']['output'];
 
-/** The number offered when the together band is switched on (D117). */
+/** The number offered when the together band is switched on. */
 export const TOGETHER_OFFERED = 45;
 const POINTS_LIMIT = 50;
 const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

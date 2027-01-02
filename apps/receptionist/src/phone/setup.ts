@@ -1,4 +1,4 @@
-// Finishes a receptionist's phone setup (s1-wizard-e2e): the staged effects of wizard/actions.ts
+// Finishes a receptionist's phone setup: the staged effects of wizard/actions.ts
 // over one opened home, with the result kept in the receptionist's own file. Setup calls it right
 // after apply; `cardea settings wizard <slug> phone` calls it again, from what was kept, when the
 // first run could not finish. Either way a number is bought at most once.
@@ -81,18 +81,18 @@ export interface PhoneSetup {
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
   /**
-   * Has the phone company of `e164` look up each caller's registered name (CNAM), or stop (PANT-3641), then notes it.
+   * Has the phone company of `e164` look up each caller's registered name (CNAM), or stop, then notes it.
    * Throws a NumbersError when the phone company offers no way to, or refused.
    */
   nameLookup(home: HomePath, e164: string, on: boolean): Promise<void>;
   /**
    * Gives the phone company of `e164` an https address of the operator's own for when Cardea cannot be reached, with
-   * the answer address, or takes it away (null), then notes it (PANT-3654). Throws a NumbersError when it offers none.
+   * the answer address, or takes it away (null), then notes it. Throws a NumbersError when it offers none.
    */
   fallback(home: HomePath, e164: string, url: string | null): Promise<void>;
 }
 
-/** What a person picks a number from (PANT-3453). */
+/** What a person picks a number from. */
 export interface PhoneLook {
   account: string;
   trial: boolean;
@@ -118,7 +118,7 @@ export interface NumberBound {
 }
 
 /** Why a number's phone company cannot look up callers' names for Cardea. */
-/** Said where the phone company takes no address for when Cardea cannot be reached (PANT-3654). */
+/** Said where the phone company takes no address for when Cardea cannot be reached. */
 export const FALLBACK_UNSUPPORTED =
   'Cardea gives an address for when it cannot be reached to Plivo only so far. Nothing was changed.';
 
@@ -198,7 +198,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       const account = await system.getReceptionist(line.account);
       return { install: stored, refusal: account === undefined ? undefined : numbersRefusal(stored, account.id) };
     })().finally(() => system.close());
-    // The changing link of versions before 0.1.3 is gone (D264): what is stored for it leads nowhere, and the line says so.
+    // The changing link of versions before 0.1.3 is gone: what is stored for it leads nowhere, and the line says so.
     if (install[TUNNEL_PROVIDER_KEY] === REMOVED_PROVIDER)
       return { address: undefined, refusal: refusal ?? LINK_REMOVED };
     return { address: install[PUBLIC_BASE_URL_KEY], refusal };
@@ -305,7 +305,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         }
         const refusal = numbersRefusal(await system.installSettings(), receptionistId);
         if (refusal !== undefined) throw new NumbersError('invalid', refusal);
-        // What a version before 0.1.3 stored for the changing link leads nowhere: no number is pointed at it (D264).
+        // What a version before 0.1.3 stored for the changing link leads nowhere: no number is pointed at it.
         if ((await system.installSettings())[TUNNEL_PROVIDER_KEY] === REMOVED_PROVIDER) {
           throw new NumbersError('invalid', LINK_REMOVED);
         }

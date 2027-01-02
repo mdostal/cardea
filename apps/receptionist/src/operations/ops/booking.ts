@@ -1,8 +1,8 @@
-// Booking operations (d4-booking-contract, D27, D4.16): list requests, approve, refuse, and cancel
-// a booking made by Cardea; create a meeting and move one (PANT-2718). Exposed on CLI, API, MCP and
+// Booking operations: list requests, approve, refuse, and cancel
+// a booking made by Cardea; create a meeting and move one. Exposed on CLI, API, MCP and
 // UI. Caller-supplied text (`attendee_name`, `attendee_email`, `note`, `title`, `guests`) comes back
 // only under `untrusted`. Over MCP `booking.create` only ever holds a request for approval.
-// A busy time (S21-03): create and approve name what blocks it under `busy` (event titles and the
+// A busy time: create and approve name what blocks it under `busy` (event titles and the
 // provider's words under `untrusted`, to the operator only); `over_busy` books over it on the CLI and
 // the operator API. Over MCP `over_busy` only holds the request, showing the blocker, and approve refuses it.
 import { z } from 'zod';
@@ -53,7 +53,7 @@ const bookingFields = {
   origin: z.enum(BOOKING_ORIGINS),
   /** True when booking this sends calendar invitations to the attendee and every guest. */
   invites_go_out: z.boolean(),
-  /** The attendee's first booking on a setup link: the setup interview (S16-11). */
+  /** The attendee's first booking on a setup link: the setup interview. */
   intake_call: z.boolean(),
 };
 
@@ -87,7 +87,7 @@ const listOutput = z.strictObject({
   cannot_book: z
     .string()
     .nullable()
-    .describe('why the receptionist cannot book although a booking calendar is connected, or null (PANT-3418)'),
+    .describe('why the receptionist cannot book although a booking calendar is connected, or null'),
 });
 
 export const bookingListOperation: Operation<typeof listInput, typeof listOutput> = {
@@ -115,7 +115,7 @@ export const bookingListOperation: Operation<typeof listInput, typeof listOutput
 const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
 const oneOutput = z.strictObject({ booking: z.strictObject(bookingFields) });
 
-/** What blocks a busy time (S21-03). Titles and the provider's words are outside text: under `untrusted`. */
+/** What blocks a busy time. Titles and the provider's words are outside text: under `untrusted`. */
 const busyField = z
   .strictObject({
     notice: z.string().describe('what happened and what the operator can do'),
@@ -175,7 +175,7 @@ function busyResult(res: BookingActionResult, heldNotice: string): z.infer<typeo
   throw new RefusedOperationError(res.reason);
 }
 
-/** Said with a meeting held over MCP that asked to book over a busy time (S21-03). */
+/** Said with a meeting held over MCP that asked to book over a busy time. */
 const HELD_OVER_BUSY =
   'The time is busy (see busy). Over MCP the meeting is only held: the operator approves it with booking approve --over-busy at the terminal or the operator API.';
 

@@ -1,6 +1,6 @@
 # Live check: joining a meeting by phone on a Plivo line
 
-The run sheet of the live check `meeting-dial-in-plivo` in [live-checks.yaml](../live-checks.yaml) (PANT-4256). It uses a conference bridge of your own, so nobody else's meeting is needed. **Nobody has recorded a run yet**: until then joining by phone on Plivo is not proven live.
+The run sheet of the live check `meeting-dial-in-plivo` in [live-checks.yaml](../live-checks.yaml). It uses a conference bridge of your own, so nobody else's meeting is needed. **Nobody has recorded a run yet**: until then joining by phone on Plivo is not proven live.
 
 The first run alone takes about ten minutes and shows the essentials. All that fits an account of two calls takes about an hour. It costs a few phone calls, the model, the listener and the voice.
 

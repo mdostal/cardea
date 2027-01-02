@@ -1,4 +1,4 @@
-// `cardea public-address …`: thin wrappers over the public address operations (PANT-2886); no logic here.
+// `cardea public-address …`: thin wrappers over the public address operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {

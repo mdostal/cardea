@@ -10,7 +10,7 @@ export const OWN_APP_NOTIFIES = "Notifications still come from each company's ow
 
 /**
  * - `unsupported`: no Notification API (an older browser, or a phone browser outside an installed app).
- * - `company`: one company of several at this address (s51): only its own app notifies, so that no click opens another.
+ * - `company`: one company of several at this address: only its own app notifies, so that no click opens another.
  * - `insecure`: plain http on another machine's address; browsers refuse notifications there.
  * - `default`, `granted`, `denied`: the browser's own answer.
  */

@@ -1,4 +1,4 @@
-// One console session (s1-console-channel): reads caller lines, makes each a
+// One console session: reads caller lines, makes each a
 // party turn, prints the engine's replies and polls `tick` once a second. It
 // ends on end of input (Ctrl-D), an `end` event, a limit or the run's signal.
 // A forward is simulated: the console has no telephony, so it reports a

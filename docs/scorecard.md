@@ -1,6 +1,6 @@
 # The scorecard of a call
 
-`cardea calls judge <id>` scores a finished call from 0 to 100 (PANT-3286). The score is on the call's page in the operator UI too, under **Score**, beside your own review and what another note-taker kept. Nothing is scored on its own: scoring sends the transcript and the notes to a model and costs what that model costs.
+`cardea calls judge <id>` scores a finished call from 0 to 100. The score is on the call's page in the operator UI too, under **Score**, beside your own review and what another note-taker kept. Nothing is scored on its own: scoring sends the transcript and the notes to a model and costs what that model costs.
 
 ## Set it up
 
@@ -14,7 +14,7 @@ cardea calls judge <id> --slug <slug>                           # score a call, 
 cardea calls score <id> --slug <slug>                           # read it back
 ```
 
-`judge.model` is a protected key: a person confirms it in the terminal, and over the API and MCP it only creates a pending approval (D41). A model of another provider uses the key already stored for that provider's adapter. An adapter that needs an address (`llm.openai-compatible`) can only be the judge when it is also the receptionist's own.
+`judge.model` is a protected key: a person confirms it in the terminal, and over the API and MCP it only creates a pending approval. A model of another provider uses the key already stored for that provider's adapter. An adapter that needs an address (`llm.openai-compatible`) can only be the judge when it is also the receptionist's own.
 
 ## How the score is made
 

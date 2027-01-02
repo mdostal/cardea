@@ -1,4 +1,4 @@
-// A release brings its compiled program (PANT-4303), so a small device that takes calls never compiles anything:
+// A release brings its compiled program, so a small device that takes calls never compiles anything:
 // compiling needs up to two gigabytes of memory and minutes of a processor that callers need.
 //
 // `prebuilt.json` at the root of a release says which sources its `dist` folders were made from. It is written by

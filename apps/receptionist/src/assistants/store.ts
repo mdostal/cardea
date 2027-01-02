@@ -1,4 +1,4 @@
-// The install's assistants and each role's pairing, in the registry database (`instance.db`) (PANT-3333, D108).
+// The install's assistants and each role's pairing, in the registry database (`instance.db`).
 //
 // A receptionist with no stored pairing keeps working as it did: its own name (the registry brand) and its own
 // installed character are a derived assistant with its slug, locked to it, serving people outside. Nothing is
@@ -211,7 +211,7 @@ export function readAssistantsIfAny(home: HomePath): Promise<AssistantsState> {
   return existsSync(join(home, INSTANCE_DB)) ? readAssistants(home) : Promise.resolve({ assistants: [], pairings: [] });
 }
 
-/** The name shown to the operator for each of `slugs` (PANT-3519); empty when the install has no registry yet. */
+/** The name shown to the operator for each of `slugs`; empty when the install has no registry yet. */
 export function readShownNames(home: HomePath, slugs: readonly string[]): Promise<Map<string, ShownName>> {
   if (!existsSync(join(home, INSTANCE_DB))) return Promise.resolve(new Map());
   return withRegistry(home, async (store) => {
@@ -237,7 +237,7 @@ function wearsCharacter(home: HomePath, assistant: Assistant): boolean {
   return isCharacterId(character) && existsSync(join(libraryDirOf(home, character), 'character.yaml'));
 }
 
-/** What a list that draws receptionists as faces and groups needs of one of them (PANT-3747). */
+/** What a list that draws receptionists as faces and groups needs of one of them. */
 export interface ReceptionistCard extends ShownName {
   /** The role template it works as; null for the setup helper, which has no job. */
   job: JobId | null;
@@ -302,7 +302,7 @@ export function writeJob(home: HomePath, slug: string, job: string): Promise<voi
   });
 }
 
-/** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback (PANT-3336). */
+/** Forgets one role's stored pairing: it keeps its own assistant again. Used by setup's rollback. */
 export function removePairing(home: HomePath, role: string): Promise<void> {
   return withRegistry(home, async (store) => {
     await store.run(
@@ -383,7 +383,7 @@ export function removeAssistant(home: HomePath, slug: string): Promise<void> {
 export const FACES_SEED_MARKER = 'assistant_faces_seed';
 
 /**
- * Once, on an install that predates the face choice (PANT-3429): every assistant whose character has a 3D model
+ * Once, on an install that predates the face choice: every assistant whose character has a 3D model
  * was drawn in 3D, so it keeps 3d, and one with layered 2D art and no model keeps 2d. Runs after the library
  * migration, which settles what each one wears.
  */
@@ -462,7 +462,7 @@ export function writeFace(home: HomePath, slug: string, face: Face, now = Date.n
   });
 }
 
-/** The stored greetings of one assistant (PANT-3657) with its name; `greetings` is undefined when none are stored. */
+/** The stored greetings of one assistant with its name; `greetings` is undefined when none are stored. */
 export function readGreetings(
   home: HomePath,
   slug: string,
@@ -583,11 +583,11 @@ export interface CallAssistant {
   pairing: RolePairing;
   /** Set when what brought the call asked for an assistant this role does not allow; the default answers. */
   refused?: string;
-  /** How it was picked (PANT-3359): the default, named by what brought the call, by weight, or met before. */
+  /** How it was picked: the default, named by what brought the call, by weight, or met before. */
   from: AssistantFrom;
 }
 
-/** What a mixed role needs to pick for one call (PANT-3359). */
+/** What a mixed role needs to pick for one call. */
 export interface MixPick {
   /** The caller's salted contact id; absent when nobody is known, and then the pick is by weight every time. */
   contactId?: string;
@@ -596,7 +596,7 @@ export interface MixPick {
   random?: () => number;
   now?: number;
   /**
-   * False keeps the pick only as the one this person met (PANT-3387): a meeting picked at booking is not the
+   * False keeps the pick only as the one this person met: a meeting picked at booking is not the
    * contact's next call, so that call picks again and meets the same assistant as `returning`. Default true.
    */
   open?: boolean;
@@ -699,7 +699,7 @@ export async function assistantForCall(
 }
 
 /**
- * Refuses an assistant `role` does not allow (PANT-3337): what brought a call (the line, an invitation, a desk
+ * Refuses an assistant `role` does not allow: what brought a call (the line, an invitation, a desk
  * rule) may name only one of the role's allowed assistants. Checked when the line, invitation or rule is stored;
  * the call checks it again (`assistantForCall`).
  */

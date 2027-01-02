@@ -1,4 +1,4 @@
-// Notetaker fallback (PANT-2763, D97): when the notetaker is out of a meeting, the operator is offered
+// Notetaker fallback: when the notetaker is out of a meeting, the operator is offered
 // local capture of it, once, on their own channels.
 //
 // - `meetings.fallback.report` is the operator's one tap: the notetaker was removed (an objection, so no

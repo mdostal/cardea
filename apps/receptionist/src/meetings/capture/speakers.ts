@@ -1,4 +1,4 @@
-// Who said a captured segment (PANT-2762). The microphone is the operator; the room is everyone else.
+// Who said a captured segment. The microphone is the operator; the room is everyone else.
 // A remote speaker is named only when the diarizer is sure and the name is one the meeting is known to
 // have (its participant list or its chat); every other remote segment is `unknown`, never a guess.
 //

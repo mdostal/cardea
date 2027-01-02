@@ -1,4 +1,4 @@
-// Looks for the transcripts of meetings that are over, in the running service (PANT-4312, s45-after): one round over
+// Looks for the transcripts of meetings that are over, in the running service: one round over
 // every receptionist, again and again. What is due, and when, is in the receptionist's own file, so a round after a
 // restart goes on where the last one stopped.
 import type { MeetingPlatform } from '../contracts/meeting.js';

@@ -1,4 +1,4 @@
-// The single Chat SDK boundary (c4-slack-adapter, D33, plan section 4.7).
+// The single Chat SDK boundary.
 // This directory is the ONLY place in Cardea that imports `chat` or `@chat-adapter/*`.
 // It exposes `createChatSdkChannel` which builds `MessageChannelParts` (and optional webhook
 // `routeHandlers`) from a platform name, settings and secrets, and maps SDK/platform events to

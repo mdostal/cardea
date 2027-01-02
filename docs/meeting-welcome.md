@@ -1,12 +1,12 @@
-# PANT-3306 · Hosting the opening
+# Hosting the opening
 
 With meetings.wait_for_people enabled (the default), browser meetings wait silently for a positive guest count. The first greeting discloses notes and asks about further arrivals. When the invitation expects more people, wait up to two minutes after greeting. Start sooner on an explicit request or a full count. Test with a fake clock, including a departure, cancellation, and words during disclosure.
 
 Use the invitation's existing distinct count. Never read guest names aloud. An unknown count cannot establish presence. A way in without headcounts (including dial-in) keeps its existing announcement. The meeting's normal end limits still apply. Keep late arrival notices separate from the opening, and never replay speech heard while the opening is said as a turn.
 
-Hosting (PANT-4933), a room with only a note-taker in it is empty: it waits for the guest until the planned end or `meetings.guest_wait_minutes`, instead of leaving after five quiet minutes, tells the owner once after `meetings.guest_alert_minutes`, and ends as `no_show`. The live view shows the opening line as prepared, not said, until somebody came.
+Hosting, a room with only a note-taker in it is empty: it waits for the guest until the planned end or `meetings.guest_wait_minutes`, instead of leaving after five quiet minutes, tells the owner once after `meetings.guest_alert_minutes`, and ends as `no_show`. The live view shows the opening line as prepared, not said, until somebody came.
 
-The opening's pacing (PANT-4924):
+The opening's pacing:
 
 - The first guest into an empty room gets 2.5 seconds (`ARRIVAL_SETTLE_MS`) before anything is said, so their meeting audio can connect and somebody right behind them hears the whole greeting. If they speak during that time, nothing has been said yet, so their words are their opening: they are kept and taken as turns once the greeting ends.
 - When everybody expected is there, the greeting gives the notice and asks only "Are we expecting anyone else to join?". The purpose waits for the answer.

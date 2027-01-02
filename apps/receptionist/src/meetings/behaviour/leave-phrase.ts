@@ -1,4 +1,4 @@
-// "Please leave the meeting" (j3-meeting-screening, D26): anybody in a meeting can send the receptionist
+// "Please leave the meeting": anybody in a meeting can send the receptionist
 // away, and code decides that they did, not the model. A request is one whole part of what was said (the
 // words between two punctuation marks) that asks to leave and says nothing else, so the same words inside
 // another sentence ("I have to leave the meeting at noon", "please leave a message") are not one.
@@ -50,7 +50,7 @@ export function asksToLeave(text: string, { receptionistName, group }: LeaveCont
   );
 }
 
-// Ending the meeting for everybody (s16-closing, D104). Words that ask for it start the closing: the receptionist
+// Ending the meeting for everybody. Words that ask for it start the closing: the receptionist
 // says that it is ending the call and waits, so a sentence that is caught by mistake can still be taken back.
 const END_IT = `(?:(?:end|cancel|close|close out|finish|stop|wrap up|cut|cut off|kill|terminate|hang up|hang up on|get off) ${MEETING}|(?:kick|throw|boot|drop|get) (?:us|everyone|everybody|all of us)(?: all)? (?:out|off)(?: of ${MEETING}| ${MEETING})?|(?:end|wrap up|cut|call) it(?: here| there| a day| off)?|hang up(?: now)?|wrap(?: this| things)? up)`;
 const LEAD =

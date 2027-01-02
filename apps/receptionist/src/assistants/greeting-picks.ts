@@ -1,4 +1,4 @@
-// The greeting one call opens with (PANT-3657): picked once, as the call is answered, and kept for that caller in the
+// The greeting one call opens with: picked once, as the call is answered, and kept for that caller in the
 // receptionist's own database until the call is recorded. Only the desk that answers a new call picks
 // (`greetingForCall`); every other read of the call takes what it kept (`keptGreeting`), so the line that is spoken,
 // the transcript and the model's copy are the same.
@@ -87,7 +87,7 @@ export async function keptGreeting(picks: Store, contactId: string, now = Date.n
 
 /**
  * The greeting of whoever answers a meeting for `role`; `assistant` is the one the meeting names, if any. Only its
- * meeting lines are said there (PANT-3754); without a meeting hello, the meeting's own first words are.
+ * meeting lines are said there; without a meeting hello, the meeting's own first words are.
  */
 export async function greetingForMeeting(
   home: HomePath,

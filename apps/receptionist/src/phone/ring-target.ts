@@ -1,4 +1,4 @@
-// Rings the phone of one configured target on an outgoing call of its own (PANT-4151). Besides the approved dispatch
+// Rings the phone of one configured target on an outgoing call of its own. Besides the approved dispatch
 // and the call to the operator this is the only caller of the phone company's dial. It takes the id of a target and
 // reads the number itself; nothing here takes a number to ring. A boundary test (test/boundary/operator-dial.test.ts)
 // holds that.

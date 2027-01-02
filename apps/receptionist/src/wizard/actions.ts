@@ -1,4 +1,4 @@
-// The staged actions of the phone path (s1-wizard-e2e, D41, D45). The wizard's plan is pure and
+// The staged actions of the phone path. The wizard's plan is pure and
 // static, so the live work sits around apply:
 //
 //   before apply, at the terminal only   `chooseNumberAtTerminal`: checks the carrier account with
@@ -43,7 +43,7 @@ export interface PhoneEffectDeps {
   rememberOffer?(e164: string): Promise<void>;
   /** Stores the number in the receptionist's settings. */
   saveNumber(number: OwnedNumber): Promise<void>;
-  /** Records an old line that forwards to `own` (s11-one-phone); answers the lines to show for it. */
+  /** Records an old line that forwards to `own`; answers the lines to show for it. */
   addExisting?(e164: string, own: string): Promise<string[]>;
 }
 
@@ -107,7 +107,7 @@ async function findOrBuy(
 export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent): Promise<PhoneEffectResult> {
   const lines: string[] = [];
   try {
-    // A phone setup stored by a version before 0.1.3 may still name the changing link (D264). The install's
+    // A phone setup stored by a version before 0.1.3 may still name the changing link. The install's
     // present choice is used in its place; while that too is the changing link, nothing is written.
     let provider: string | undefined = intent.publicAddress.provider;
     if (provider === REMOVED_PROVIDER) {

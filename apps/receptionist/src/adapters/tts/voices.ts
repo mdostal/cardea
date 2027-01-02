@@ -1,4 +1,4 @@
-// The voices of a speech adapter (PANT-2918, PANT-3533). A `tts` adapter with a documented list of voices
+// The voices of a speech adapter. A `tts` adapter with a documented list of voices
 // offers `voices()` on its descriptor; one whose provider can list the account's own voices (cloned ones
 // included) also offers `accountVoices()`. The voice sampler, its operations and the operator UI read the
 // lists from there and never keep one of their own. An adapter whose voices are open has neither, and a
@@ -153,7 +153,7 @@ export interface TtsCost {
   usdPerMinute: number;
 }
 
-/** About what a minute of speech costs with a `tts` adapter, or `undefined` when it does not say (PANT-3532). */
+/** About what a minute of speech costs with a `tts` adapter, or `undefined` when it does not say. */
 export function speechCostOf(descriptor: AdapterDescriptor<string> | undefined): number | undefined {
   if (descriptor?.capability !== 'tts') return undefined;
   const cost = (descriptor as Partial<TtsCost>).usdPerMinute;

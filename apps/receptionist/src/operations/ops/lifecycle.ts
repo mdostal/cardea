@@ -1,6 +1,6 @@
-// Lifecycle operations: `receptionist.backup`, `receptionist.restore`, `receptionist.remove` (M5-11),
-// and `receptionist.release`, the running service's part of a removal (PANT-2407).
-// Registered in their own file per plan section 10 so wave stories do not collide.
+// Lifecycle operations: `receptionist.backup`, `receptionist.restore`, `receptionist.remove`,
+// and `receptionist.release`, the running service's part of a removal.
+// Registered in their own file so that changes do not collide.
 import { z } from 'zod';
 import { backupManifestSchema, backupReceptionist, restoreReceptionist } from '../../lifecycle/backup-restore.js';
 import { removeReceptionist } from '../../lifecycle/remove.js';
@@ -228,7 +228,7 @@ const releaseOutput = z.strictObject({
 });
 
 /**
- * The running service's part of `receptionist.remove` (PANT-2407). The removal runs in the CLI
+ * The running service's part of `receptionist.remove`. The removal runs in the CLI
  * process and the calls are in the service, so the removal calls this on the operator API before it
  * deletes anything. It does nothing for a receptionist that is not already being removed.
  */

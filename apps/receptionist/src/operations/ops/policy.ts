@@ -1,4 +1,4 @@
-// Calendar policy operations (S13.5, PANT-2938, D10, D27, D41):
+// Calendar policy operations:
 // - `policy.import` replaces one receptionist's calendar policy with the one in a YAML file. It is
 //   approval-required: at the terminal a person confirms it; over the API and MCP it only creates a
 //   pending approval, which stores the text as it was sent, so what is approved is what is imported.

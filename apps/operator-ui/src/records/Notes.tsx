@@ -1,9 +1,9 @@
-// A call's notes like a meeting note taker (PANT-3308, s7-call-notes), in the order they are read (PANT-3659):
+// A call's notes like a meeting note taker, in the order they are read:
 // a summary, the decisions with the words they came from, the action items with who owns each, the day each is
-// due when one was named and a done mark the operator ticks (PANT-3658), then what was discussed under short
+// due when one was named and a done mark the operator ticks, then what was discussed under short
 // topics. Every line is model-written from caller words, so it arrives under `untrusted` and is shown as text
 // only; Copy puts the same lines on the clipboard as plain text. The operator's own notes from the call screen
-// (s24-own-notes) sit next to them, marked "You", even when there are no notes by topic.
+// sit next to them, marked "You", even when there are no notes by topic.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import { type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
@@ -31,7 +31,7 @@ export function NotesPanel({
   slug: string;
   id: string;
   title?: string;
-  /** Offers Copy: the notes as plain text, ticks as they are now, without a link to this install (PANT-3659). */
+  /** Offers Copy: the notes as plain text, ticks as they are now, without a link to this install. */
   copy?: NotesCopy;
   /** These are a meeting's notes: the others in it are not callers. */
   meeting?: boolean;

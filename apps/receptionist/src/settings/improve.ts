@@ -1,13 +1,13 @@
-// The improvement loop's settings (PANT-3316, D106): the `improve` block of a receptionist's settings document.
+// The improvement loop's settings: the `improve` block of a receptionist's settings document.
 //
 // - `improve.auto.<kind>`: `ask` (the default) or `auto` for each of the five kinds of change that may apply by
-//   themselves. Protected (D41): switching a kind to `auto` is the person's standing agreement, given at the
+//   themselves. Protected: switching a kind to `auto` is the person's standing agreement, given at the
 //   terminal, that the loop may change that setting on its own while the area it raises is below the bar.
 // - `improve.bar`: the score every area and the overall score should reach; `improve.budget_cents`: the most one
-//   run may spend on simulations. Both protected too (PR #460 review): moving them widens what a person agreed to.
+//   run may spend on simulations. Both protected too: moving them widens what a person agreed to.
 // - `improve.question_order`, `improve.knowledge_drafts` and `improve.style_notes`: what the loop itself writes
 //   (or a person agrees to), read as each turn is built. Operator-side text below the fixed rules; a knowledge
-//   draft is read only on a path that reads the private level (D58).
+//   draft is read only on a path that reads the private level.
 import { z } from 'zod';
 
 /** The kinds of change that may be set to apply by themselves, and the setting each one is. */
@@ -149,14 +149,14 @@ export const isImproveSettingKey = (key: string): key is ImproveSettingKey =>
   (IMPROVE_SETTING_KEYS as readonly string[]).includes(key);
 
 /**
- * Keys whose value is text a caller may hear, besides `persona.*` (PR #460 review, finding 6): style notes shape every
+ * Keys whose value is text a caller may hear, besides `persona.*`: style notes shape every
  * reply, and a knowledge draft is said to callers of a receptionist that reads the private level.
  */
 const HEARD_IMPROVE_KEYS: ReadonlySet<string> = new Set(['improve.style_notes', 'improve.knowledge_drafts']);
 
 /**
- * True when agreeing to a change of `key` needs a person at the terminal (D41): any text callers hear, the
- * `persona.*` text (PANT-3003), the style notes and the knowledge drafts. Only the question order, which reorders the
+ * True when agreeing to a change of `key` needs a person at the terminal: any text callers hear, the
+ * `persona.*` text, the style notes and the knowledge drafts. Only the question order, which reorders the
  * operator's own questions and adds no words, applies when anyone agrees; an API or MCP accept of the rest only
  * creates a pending approval.
  */

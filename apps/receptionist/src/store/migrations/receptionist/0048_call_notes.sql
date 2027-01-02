@@ -1,4 +1,4 @@
--- Call notes like a meeting note taker (PANT-3308, s7-call-notes): points grouped by topic and action
+-- Call notes like a meeting note taker: points grouped by topic and action
 -- items with their owner, written by the receptionist's model after the call. Queue and result share a
 -- row, as for comparisons. `result` is model-written text from caller words: untrusted, read only with
 -- `read_sensitive`, and removed with the transcript. Deleting the call deletes the row.

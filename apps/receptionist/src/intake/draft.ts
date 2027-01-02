@@ -1,8 +1,8 @@
-// From a checklist to a draft (S16-09): one setup file per receptionist and the questions still open. The
+// From a checklist to a draft: one setup file per receptionist and the questions still open. The
 // `setup` part holds only fields the scripted setup takes (slug, answers, booking), so S16-10 can turn it
 // into a receptionist; everything else is written down for the person who reads it. Nothing is applied
 // here, and nothing that widens what callers hear is ever filled in: those are listed, to be approved at
-// the terminal (D41).
+// the terminal.
 import { stringify } from 'yaml';
 import { freeShortName, shortNameFrom } from '../wizard/short-name.js';
 import { SOUND_KEY } from '../wizard/steps/sound.js';

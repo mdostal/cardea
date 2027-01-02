@@ -1,4 +1,4 @@
-// Whether the caller really gave an answer the model recorded (PANT-2384). A forward needs every
+// Whether the caller really gave an answer the model recorded. A forward needs every
 // required question answered, and the model writes the answers, so a model that is talked round or
 // simply guesses could fill them in itself. Code therefore keeps an answer only when at least half
 // of its words are words the caller said. It proves where an answer came from, not that it is true.

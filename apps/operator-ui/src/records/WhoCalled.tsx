@@ -1,4 +1,4 @@
-// Who called, side by side (PANT-4169): what the caller said, what the phone company lists for the number, the number
+// Who called, side by side: what the caller said, what the phone company lists for the number, the number
 // itself and whether the phone network checked it, and in plain words where these do not fit together. A listed name
 // proves nothing and neither does a said one, so a difference is a note to the operator, never a verdict.
 import type { CallSummary, Untrusted } from '../api/operations';

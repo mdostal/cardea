@@ -1,4 +1,4 @@
-// The application's adapter contracts (s1-contracts). Application-internal. The calendar, meeting-join and
+// The application's adapter contracts. Application-internal. The calendar, meeting-join and
 // message-channel contracts are frozen; of the others, a runtime that needs more adds optional members in
 // its own story.
 export * from './booking.js';

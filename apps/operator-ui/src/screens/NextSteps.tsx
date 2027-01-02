@@ -1,4 +1,4 @@
-// What is left before the receptionist can go live (PANT-3424), in the order it is done everywhere (PANT-3534): talk
+// What is left before the receptionist can go live, in the order it is done everywhere: talk
 // to it, customize it (optional, not counted), teach it, connect a calendar, give it a phone line, switch answering
 // on. Each step goes to the screen that does it. The list goes when every step is done or the operator puts it away;
 // it never repeats on a receptionist already set up.

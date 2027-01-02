@@ -1,4 +1,4 @@
-// The TwiML `channel.phone-twilio` answers with (s1-phone-twilio), built with the SDK's TwiML
+// The TwiML `channel.phone-twilio` answers with, built with the SDK's TwiML
 // classes so every attribute value is escaped. Checked on 2026-12-12 against
 //   https://www.twilio.com/docs/voice/twiml/connect/conversationrelay  (attributes, <Parameter>, the
 //     <Connect action> callback with HandoffData)
@@ -82,7 +82,7 @@ export interface DialOperatorInput {
   /** Fixed words for whoever is on the line already, before the operator's phone rings. */
   before?: string;
   /**
-   * The inside assistant listening (s18-phone-sit-in): a real-time transcription of both tracks started on the
+   * The inside assistant listening: a real-time transcription of both tracks started on the
    * caller's call after `before` and before the dial, its events posted to `url`. Only on a carrier whose listening
    * proof passed. https://www.twilio.com/docs/voice/twiml/transcription (checked 2026-12-26).
    */
@@ -130,7 +130,7 @@ export function whisperPrompt(input: WhisperPromptInput): string {
 }
 
 /**
- * `<Redirect>` to another receptionist's voice route on the same install (S13.20): the carrier posts
+ * `<Redirect>` to another receptionist's voice route on the same install: the carrier posts
  * the same call there, signed again, and that route screens it as its own new call.
  * https://www.twilio.com/docs/voice/twiml/redirect (checked 2026-12-23).
  */

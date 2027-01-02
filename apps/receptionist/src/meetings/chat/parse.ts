@@ -1,7 +1,7 @@
-// Reading a saved meeting chat (PANT-2758): the text Google Meet, Zoom and Microsoft Teams give when a
+// Reading a saved meeting chat: the text Google Meet, Zoom and Microsoft Teams give when a
 // person copies the chat panel or saves the chat. It finds who wrote each message and when, joins the
 // lines of one message, and leaves out what the platform itself wrote ("Alex joined"). Nothing here
-// acts on what a message says: every message is data (D42), and none of it is logged.
+// acts on what a message says: every message is data, and none of it is logged.
 //
 // The layouts understood, by the line that starts a message:
 //

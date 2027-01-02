@@ -1,4 +1,4 @@
-// What the lists over several receptionists have in common (s34, PANT-3817): who could not be read, and the older pages.
+// What the lists over several receptionists have in common: who could not be read, and the older pages.
 import { useReceptionists } from '../app/receptionists';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';

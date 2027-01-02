@@ -1,4 +1,4 @@
-// The receptionist's calendar together with the one its booking adapter books on (PANT-3220, booked
+// The receptionist's calendar together with the one its booking adapter books on (booked
 // means joined). The meetings sync reads both when they are two calendars, and one event found on both
 // (the booked copy, and the invitation the receptionist's own address received) is taken once.
 //

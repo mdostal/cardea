@@ -1,4 +1,4 @@
--- PANT-3658 (s29-meeting-notes): each action item of a call's notes is a row of its own, so a tick
+-- Each action item of a call's notes is a row of its own, so a tick
 -- stays when anything else writes the notes (the comparison with Circleback adds its own items here
 -- instead of writing the whole notes value back). `idx` is the item's place in the notes, 0 first, as
 -- `calls.actions.send` numbers them. Text, owner name, words, speaker and the words that named the day

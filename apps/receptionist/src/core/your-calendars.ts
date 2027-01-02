@@ -1,10 +1,10 @@
-// The operator's own calendars on the Meetings page (PANT-3758): which ones are shown, the coming meetings on
+// The operator's own calendars on the Meetings page: which ones are shown, the coming meetings on
 // them, and sending an assistant to one. The meetings are read live each time and nothing of them is stored until
 // the operator sends for one; then that one is planned as an invitation is, and the calendar sync follows it.
 //
 // - Names, titles and organisers are the operator's private data: they leave only through operations that need
 //   `read_sensitive`, marked as outside text. No prompt, caller or log is given any of it.
-// - "Take notes in my meetings" (PANT-4248) is switched here too; ../meetings/notes-sync.ts plans what it is for.
+// - "Take notes in my meetings" is switched here too; ../meetings/notes-sync.ts plans what it is for.
 // - A calendar is only ever read here. What a caller learns of one that counts as busy is that a time is not free.
 import { createHash } from 'node:crypto';
 import type { Registry } from '@cardea/conversation';
@@ -94,7 +94,7 @@ export interface YourCalendar {
   name: string | null;
   shown: boolean;
   busy: boolean;
-  /** Notes are taken in the meetings of this one that the operator organised or accepted (PANT-4248). */
+  /** Notes are taken in the meetings of this one that the operator organised or accepted. */
   notes: boolean;
   /** Whether that can be switched on: the calendar says what the operator answered, and it is their own. */
   canNote: boolean;
@@ -288,7 +288,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
   };
 
   /**
-   * Why the assistant cannot go into these meetings, by platform (PANT-3879). A joiner by link says itself
+   * Why the assistant cannot go into these meetings, by platform. A joiner by link says itself
    * whether it reaches a platform now; Google Meet is left to the join policy and the joiner's own check.
    */
   const blockedPlatforms = async (
@@ -306,7 +306,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     const blocked = new Map<MeetingPlatform, string>();
     if (asked.size === 0) return blocked;
     const reached = new Set<MeetingPlatform>();
-    // Nobody has to go in where the service's own transcript is fetched (PANT-4312).
+    // Nobody has to go in where the service's own transcript is fetched.
     for (const platform of asked)
       if (usableWays(document, deps.kinds, platform).afterwards === true) reached.add(platform);
     for (const { id, kind, settings } of joinerChoices(document, deps.kinds)) {
@@ -337,7 +337,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
     if (copy.dialIn && ways.dialIn) return null;
     const why = blocked.get(copy.platform);
     if (why === undefined) return null;
-    // Its number is a way in that is only waiting for the operator's yes (PANT-4256).
+    // Its number is a way in that is only waiting for the operator's yes.
     return copy.dialIn && ways.dialInOff === true ? `The assistant cannot be sent: ${LIMIT_TEXT.dial_in_off}` : why;
   };
 
@@ -590,7 +590,7 @@ export function createYourCalendars(deps: YourCalendarsDeps): YourCalendars {
               const way = { platform: occurrence.platform, ...occurrence.target };
               const times = { startsAt: Date.parse(occurrence.startsAt), endsAt: Date.parse(occurrence.endsAt) };
               assertJoinable({ ...times, way }, document, ways, day, now());
-              // It waits until the operator lets it take the last call of the phone account (PANT-4256).
+              // It waits until the operator lets it take the last call of the phone account.
               if (rules.takesLastCall(way)) return { act: 'hold', reason: 'no_line_free' };
               return { act: 'join', reason: 'operator' };
             });

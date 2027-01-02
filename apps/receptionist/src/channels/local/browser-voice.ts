@@ -1,4 +1,4 @@
-// The browser as a phone line without the phone (PANT-3420): what the operator says goes to a listener, whole
+// The browser as a phone line without the phone: what the operator says goes to a listener, whole
 // turns go to the carrier-speech session as a carrier's would, and its lines are spoken sentence by sentence
 // and played at the pace they are heard. Speaking over a line stops it.
 //
@@ -156,7 +156,7 @@ export function browserVoice(opts: BrowserVoiceOptions): BrowserVoice {
         interrupt();
         deliver(JSON.stringify({ type: 'prompt', voicePrompt: '...', last: false }));
       },
-      // The caller went quiet: the words so far, so the model can start before the turn is final (PANT-3435).
+      // The caller went quiet: the words so far, so the model can start before the turn is final.
       (words) => {
         if (closing || over.signal.aborted || words.trim() === '') return;
         deliver(JSON.stringify({ type: 'prompt', voicePrompt: words, last: false, quiet: true }));

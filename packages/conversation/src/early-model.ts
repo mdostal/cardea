@@ -1,4 +1,4 @@
-// The early model call (PANT-3435). A voice channel knows the other party went quiet a little before
+// The early model call. A voice channel knows the other party went quiet a little before
 // it knows the turn is over; the model may start on the words heard so far in that gap. This wrapper
 // holds that one call. The answer is used only when the real request is the same request, so nothing
 // the model saw differs from what a late call would have seen; otherwise the call is dropped, left to
@@ -6,7 +6,7 @@
 // acts on the answer only once `generate` returns it for the final turn.
 import type { EarlyCall, EarlyLlmAdapter, LlmAdapter, LlmRequest, LlmResponse } from './llm.js';
 
-/** What a call wrote so far, and who is told of more: nobody before the real request takes it (PANT-4120). */
+/** What a call wrote so far, and who is told of more: nobody before the real request takes it. */
 interface Written {
   soFar?: Readonly<Record<string, unknown>>;
   tell?: LlmRequest<unknown>['onPartial'];

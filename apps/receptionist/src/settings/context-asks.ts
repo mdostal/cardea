@@ -1,8 +1,8 @@
-// The lines a context-first ask is built from (PANT-2946, S13.8, G29): the `context_asks` block of a
+// The lines a context-first ask is built from: the `context_asks` block of a
 // receptionist's settings document. When triage routes a message to `request_context_first`, Cardea drafts a
 // reply made only of these lines, picked by why it needs context, plus the fallbacks the calendar policy
 // offers. Every word of it is the operator's: no model writes it and no figure the operator did not write can
-// get in (D62). The lines are protected like `sellers.standing_offer` (D41), since a person reads each one.
+// get in. The lines are protected like `sellers.standing_offer`, since a person reads each one.
 // The operator's own words live in their install, never in the repo.
 import { z } from 'zod';
 import { CONTEXT_ASK_KEYS, type ContextAskKey, type ContextAsks } from '../triage/context-ask-keys.js';

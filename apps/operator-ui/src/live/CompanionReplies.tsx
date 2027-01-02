@@ -1,4 +1,4 @@
-// The operator answers the internal assistant sitting in, privately (s18-operator-replies): stay quiet, more,
+// The operator answers the internal assistant sitting in, privately: stay quiet, more,
 // less, useful, not useful, ask about a topic, or one line to say in the room. Each is the same operation as the
 // CLI, the API and the verified Slack DM (`meetings.companion.reply`, `.ask`, `.say`). What became of the latest
 // reply comes from `companion.state` events with step `reply`: enums and numbers only, never the reply's text.

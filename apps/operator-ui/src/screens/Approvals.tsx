@@ -1,9 +1,9 @@
-// The approvals queue (D41, D110): what waits, when it expires, and Approve or Turn it down for each. What is decided
+// The approvals queue: what waits, when it expires, and Approve or Turn it down for each. What is decided
 // at a terminal only shows its command (`ApproveHere`).
 //
-// `/approvals/:id` marks that approval and scrolls to it: an approval push lands here (s12-push).
+// `/approvals/:id` marks that approval and scrolls to it: an approval push lands here.
 //
-// PANT-3542: several changes the same helper asked for can be ticked and approved with one button (each is still
+// Several changes the same helper asked for can be ticked and approved with one button (each is still
 // applied and recorded on its own), and a request that ran out stays under "Ran out" for 30 days with one button,
 // Ask again, which makes a new request that still needs approving.
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
@@ -113,7 +113,7 @@ export function ApprovalRow({
   now: number;
   selected: boolean;
   compact?: boolean;
-  /** Decided, and closing up now (PANT-3618): drawn as leaving, and nothing in it takes a press. */
+  /** Decided, and closing up now: drawn as leaving, and nothing in it takes a press. */
   leaving?: boolean;
 }) {
   const left = countdown(item.expiresAt, now);
@@ -324,7 +324,7 @@ export function Approvals({ title = 'Approvals' }: { title?: string }) {
   const { id } = useParams<{ id?: string }>();
   const { slug } = useSelection();
   const held = useHeldRequests(slug);
-  // A held booking waits for a yes too (PANT-3419): it shows here as well as on Home and in Mail threads.
+  // A held booking waits for a yes too: it shows here as well as on Home and in Mail threads.
   const nothing = loaded && rows.length === 0 && held.loaded && held.held.length === 0;
   return (
     <section aria-labelledby="screen-title">

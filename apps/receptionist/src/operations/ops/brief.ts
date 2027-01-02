@@ -1,13 +1,13 @@
-// The daily morning brief (PANT-3340), on the CLI, the operator API and MCP alike (D27):
+// The daily morning brief, on the CLI, the operator API and MCP alike:
 //
 //   brief.daily.show  the settings, today's due time and state, and a preview of the brief as it would go now
 //   brief.daily.send  sends the brief now, outside the schedule (the running service sends; a CLI queues it)
 //   brief.daily.set   the destination, time, zone and what a missed time or an empty day does
 //
-// Choosing or changing the destination, and letting caller or research text into the brief, are protected (D41):
+// Choosing or changing the destination, and letting caller or research text into the brief, are protected:
 // over the API and MCP they wait for a person's approval, and at the terminal a person confirms them. Turning the
 // brief off, keeping outside text out and the schedule keys go straight through. All three need install
-// authority: the brief covers every receptionist here (D10).
+// authority: the brief covers every receptionist here.
 import { z } from 'zod';
 import { localDay, wallInstant } from '../../brief/clock.js';
 import {

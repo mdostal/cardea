@@ -1,7 +1,7 @@
--- "Improve for others" (s23-setting-and-approval, PANT-3499, docs/plan.md sections 4.1 to 4.3 of
--- cardea-s23-improve-for-others). Install-wide, in instance.db.
+-- "Improve for others".
+-- Install-wide, in instance.db.
 --   share_config  the setting share.improve_for_others, off by default. Switching it on is applied only from a
---                 person's confirmation at the terminal or an approval a person gave (D41, D110).
+--                 person's confirmation at the terminal or an approval a person gave.
 --   shares        one row per share: its id (the file's random share_id), the receptionist it came from, its
 --                 state, the exact bytes of the lesson file and their sha256, the kinds and the candidates it
 --                 came from. A dropped share keeps only its candidates, so they are not prepared again.

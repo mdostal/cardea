@@ -1,4 +1,4 @@
-// Exporting an approved share (s23-export, docs/plan.md section 5.1 of cardea-s23-improve-for-others): the lesson
+// Exporting an approved share: the lesson
 // file a person approved, written byte for byte as `lesson-<share id>.yaml`, and a prefilled link to the public
 // repository's `lesson` issue form. A person opens the link in their own browser, signed in to their own GitHub
 // account, and submits it themselves. This module makes no network call and holds no credential; the import-graph
@@ -17,7 +17,7 @@ export const SHARE_EXPORTS_DIR = 'exports';
  */
 export const ISSUE_LINK_MAX = 8000;
 
-/** The issue form of the public repository and its body field (s23-repo-intake writes the form). */
+/** The issue form of the public repository and its body field. */
 export const ISSUE_TEMPLATE = 'lesson.yml';
 export const ISSUE_LABEL = 'lesson';
 export const ISSUE_FIELD = 'lesson';

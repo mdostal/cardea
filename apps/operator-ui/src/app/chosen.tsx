@@ -1,4 +1,4 @@
-// Which receptionist a screen shows, and what it says before there is one (PANT-3703). On a slow or busy computer the
+// Which receptionist a screen shows, and what it says before there is one. On a slow or busy computer the
 // list of receptionists takes a while to arrive; until it answers the screen shows a loading line, never "No
 // receptionist selected", since the top bar has no chooser yet either. When the list could not be read the screen
 // says so and offers to try again. Only once the list answered and none is chosen is the empty state shown.

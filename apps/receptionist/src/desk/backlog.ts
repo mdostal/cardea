@@ -1,4 +1,4 @@
-// The operator's desk backlog (S13.19, PANT-3242, D103, G5): one row per desk item, folded from its own
+// The operator's desk backlog: one row per desk item, folded from its own
 // append-only event log, so the Inbox list and the install daily report show the same item ids, the same
 // states and the same timelines.
 //
@@ -299,7 +299,7 @@ export function deskBacklogReport(
 
 /**
  * The same report over any window [start, cutoff) that `day` names: the operator's daily brief reports
- * a local day, 23 to 25 hours long (PANT-3340), from this one report rather than a second one.
+ * a local day, 23 to 25 hours long, from this one report rather than a second one.
  */
 export function deskBacklogWindow(
   home: HomePath,

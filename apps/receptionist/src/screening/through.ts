@@ -1,4 +1,4 @@
-// Who always gets through and who never does, and whether an urgent caller is put through now (PANT-3530, "Your
+// Who always gets through and who never does, and whether an urgent caller is put through now ("Your
 // rules"). The operator names callers by phone number or email address (`house_rules.always_through`,
 // `house_rules.never_through`); a call only carries an opaque contact id, so each entry is turned into the id the
 // channel derives for it with the install's salt and compared with that. Nothing a caller says decides a match:

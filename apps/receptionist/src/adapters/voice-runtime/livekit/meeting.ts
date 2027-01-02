@@ -1,4 +1,4 @@
-// A Google Meet heard and spoken through LiveKit (s1-livekit-meetings). The bot page joins one room
+// A Google Meet heard and spoken through LiveKit. The bot page joins one room
 // of this desk as `caller`: it publishes what the other people in the meeting say and plays the
 // agent's track into the bot's microphone. The worker's job for that room comes in on the desk's
 // link server and is bound here to the conversation the meeting runner hands over.

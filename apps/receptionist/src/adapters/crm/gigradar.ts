@@ -1,8 +1,8 @@
-// `crm.gigradar` (s21-crm-gigradar, PANT-3406, D87): asks GigRadar for a suggested outcome and rating for one
+// `crm.gigradar`: asks GigRadar for a suggested outcome and rating for one
 // person or domain. It runs GigRadar's MCP server from a trusted checkout, the same way `contacts_sink.gigradar`
 // does, and passes only the email address, its domain and the booking's event type.
 //
-// The read tool lives in GigRadar's own repository (plan decision 5, PROPOSED D119). This build is tested
+// The read tool lives in GigRadar's own repository. This build is tested
 // against a fake that follows the agreed shape (`crmAnswerSchema`); `docs/live-checks.yaml` lists the real
 // call as not proven live. A tool error, a timeout or a malformed reply is "CRM did not answer", never thrown,
 // and no child error, tool text or validation detail reaches a log or a caller.

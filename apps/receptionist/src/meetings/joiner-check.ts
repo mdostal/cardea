@@ -1,6 +1,6 @@
 // What a joiner that needs something outside Cardea adds to the meeting-join contract: what the operator
-// reads and starts before it can be used, and a check that it is there (j3-browser-join,
-// j3-hosted-bot-join). Outside the contract on purpose: the runner never calls it. Setting a joiner up
+// reads and starts before it can be used, and a check that it is there.
+// Outside the contract on purpose: the runner never calls it. Setting a joiner up
 // and `cardea doctor` do.
 import type { Secret } from '@cardea/conversation';
 import type { MeetingPlatform } from '../contracts/meeting.js';

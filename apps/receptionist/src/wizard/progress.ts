@@ -1,4 +1,4 @@
-// Where a terminal setup keeps its answers between runs (PANT-3360): one private file in the home,
+// Where a terminal setup keeps its answers between runs: one private file in the home,
 // written after every step and removed once setup ends. Protected values never reach it; the runner
 // drops their markers, so a key step is asked again. The browser keeps its draft in memory only.
 import { rmSync } from 'node:fs';

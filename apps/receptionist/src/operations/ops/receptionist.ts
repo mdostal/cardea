@@ -49,7 +49,7 @@ function quoted(value: string): string {
  * What the person at the terminal approves: who is created, and every answer that made it wait for them.
  * Names and choices are quoted. The operator's own lines (what it may offer, the greeting, each context
  * line) are only named, never echoed: this summary goes back in the API and MCP answer, and those lines stay
- * out of it (PANT-2946). The person sees the words themselves on the review at the terminal.
+ * out of it. The person sees the words themselves on the review at the terminal.
  */
 function addDetails(answers: Answers): string[] {
   const said = (key: string) => {
@@ -77,7 +77,7 @@ function addDetails(answers: Answers): string[] {
   return parts;
 }
 
-/** `Create Robin for Sample Bikes`, with the warning about the wall as things are stored now (D41). */
+/** `Create Robin for Sample Bikes`, with the warning about the wall as things are stored now. */
 async function addSummary(answers: z.infer<typeof addInput>, home?: HomePath): Promise<string> {
   const given = plainSetup.answers(answers);
   const roles = normalizeRoleAnswers(given);
@@ -108,22 +108,22 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   mutates: true,
-  // How it sounds is a persona change (PANT-3007, D41): over the API and MCP, an answer other than the default
+  // How it sounds is a persona change: over the API and MCP, an answer other than the default
   // waits for a person's approval at the terminal; the defaults store nothing and go straight through.
-  // So are the context-first ask lines (PANT-2946): any context_asks line given waits for that approval too.
-  // A role for the team only, or one that reads internal levels, waits too (PANT-3336, D41), as does a pairing that
+  // So are the context-first ask lines: any context_asks line given waits for that approval too.
+  // A role for the team only, or one that reads internal levels, waits too, as does a pairing that
   // puts an assistant on both sides of the wall; that one reads the stored pairings, and a failed read counts.
-  // And so does an assistant's manner in someone's own words (PANT-3395); the ready-made ones are our own text.
+  // And so does an assistant's manner in someone's own words; the ready-made ones are our own text.
   approvalRequiredWhen: async (answers, check) => {
     const given = plainSetup.answers(answers);
-    // So does an own sentence for recorded calls (PANT-4294); the ready-made wordings are our own text.
+    // So does an own sentence for recorded calls; the ready-made wordings are our own text.
     if (!soundIsDefault(given) || !contextAsksAreEmpty(given) || recordingWordsAreOwn(given)) return true;
     const roles = normalizeRoleAnswers(given);
     // Answers the plan refuses anyway: the setup says why, and nothing is created.
     if (!roles.ok) return false;
     return rolesNeedPerson(roles.answers, check === undefined ? undefined : await readAssistantsIfAny(check.home));
   },
-  // The roles and assistants in words: what a person approves is on the approval itself (PANT-3395).
+  // The roles and assistants in words: what a person approves is on the approval itself.
   approvalSummary: (answers, check) => addSummary(answers, check?.home),
   approvalRequiredWhenLabel:
     'persona.sound other than casual, persona.offers given, any context_asks line given, an own sentence for recorded calls, a role for the team only or reading internal levels, a pairing across the wall, or an assistant described in own words',
@@ -180,7 +180,7 @@ const listOutput = z.strictObject({
     z.strictObject({
       slug: z.string(),
       brand: untrusted(z.string(), { source: 'operator' }),
-      /** What the operator calls it (PANT-3519): their own name for it, or who answers and what it does. */
+      /** What the operator calls it: their own name for it, or who answers and what it does. */
       name: untrusted(z.string(), { source: 'operator' }),
       /** True when the operator gave the name; false for the usual one. */
       named: z.boolean(),
@@ -189,7 +189,7 @@ const listOutput = z.strictObject({
       job: z.string().nullable(),
       /** `outside` talks with guests; `inside` works for the team only. Null when it could not be read. */
       audience: z.enum(ROLE_AUDIENCES).nullable(),
-      /** Who answers by default (PANT-3747); `picture` when its face has a still picture to draw. */
+      /** Who answers by default; `picture` when its face has a still picture to draw. */
       assistant: z
         .strictObject({ id: z.string(), name: untrusted(z.string(), { source: 'operator' }), picture: z.boolean() })
         .nullable(),
@@ -248,7 +248,7 @@ const renameOutput = z.strictObject({
   named: z.boolean(),
 });
 
-/** Changes what the operator calls a receptionist (PANT-3519). Nothing a caller hears or a model reads changes. */
+/** Changes what the operator calls a receptionist. Nothing a caller hears or a model reads changes. */
 export const receptionistRenameOperation: Operation<typeof renameInput, typeof renameOutput> = {
   name: 'receptionist.rename',
   description:

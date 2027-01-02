@@ -1,4 +1,4 @@
-// Who answers (PANT-3532, PANT-3614): Customize only says who does this role, in one line, and leads to the
+// Who answers: Customize only says who does this role, in one line, and leads to the
 // Assistants page, where who does a role and the weekly turns are set. Nothing about who answers is set here. The
 // copy with another voice stays: it makes a new assistant and puts it on no role.
 //

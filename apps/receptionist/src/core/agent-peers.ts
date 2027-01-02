@@ -1,5 +1,5 @@
 // The agents that may talk to a receptionist over A2A, as the running service and the operator's
-// commands use them (c4-a2a-exposure, channels plan 4.6).
+// commands use them.
 //
 // - `createAgentPeers` is what the channel is given: whose token is this, and one audit row per request.
 //   The file is opened for the moment of one read or one write, so a token that was rotated or a peer
@@ -118,7 +118,7 @@ export function createAgentPeerServices(): AgentPeerServices {
       }),
     );
 
-  /** A person at the terminal, or the approval one gave there (D41). */
+  /** A person at the terminal, or the approval one gave there. */
   const refused = (by: ChangeBy) =>
     by.via === 'cli' && by.confirmedVia === 'prompt'
       ? undefined

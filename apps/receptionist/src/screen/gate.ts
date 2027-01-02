@@ -1,10 +1,10 @@
-// The one gate every step of the call screen asks before it runs (s24-listening-gate, proposed D125 (1)). The
+// The one gate every step of the call screen asks before it runs. The
 // screen adds no listener: its steps are fed only where Cardea is already announced and listening, which is
 //
-// - the meeting's assistant sitting in (`sitting_in`, announced once, s18-sit-in, proposed D118),
+// - the meeting's assistant sitting in (`sitting_in`, announced once),
 // - Cardea hosting the meeting's conversation itself (`in_meeting`, `in_room`, `operator_asked`; announced by
 //   `docs/recording.md`), or
-// - local capture running with its notice (D97), told here by the capture service.
+// - local capture running with its notice, told here by the capture service.
 //
 // Anywhere else every step is `stopped` with `not_in_call`. "Stop recording" or "leave" from anybody, and a capture
 // stopped for an objection or a removal, close the gate for the rest of the meeting at once (`listening_stopped`,
@@ -73,7 +73,7 @@ export interface ScreenGate {
   mayAnswer(slug: string, meetingId: string): boolean;
   /** The lines the ask step may read: every line while listening, and only those numbered before a stop. */
   heard<T extends { seq: number }>(slug: string, meetingId: string, lines: readonly T[]): T[];
-  /** Local capture with its notice started (`true`) or ended, and why (s18-notice, D97). */
+  /** Local capture with its notice started (`true`) or ended, and why. */
   capture(slug: string, meetingId: string, running: boolean, reason?: string): void;
   listening(slug: string, meetingId: string): ScreenListening;
   close(): void;

@@ -14,7 +14,7 @@ const WRITTEN_BY_ANYONE =
   'an invitation is written by whoever sends it, and the MCP server hands out the confirmation text; a misled AI client could';
 
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
-  // s46-gate (D181): the operator's word on a message whose end is unknown.
+  // The operator's word on a message whose end is unknown.
   {
     name: 'outgoing.settle',
     cli: true,
@@ -25,7 +25,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp:
       'Only a person can look whether the message went out. A misled client saying it did not would clear the way for a second one.',
   },
-  // PANT-4293: the page sends a recording as bytes; the other surfaces name a file.
+  // The page sends a recording as bytes; the other surfaces name a file.
   {
     name: 'room_sound.upload',
     cli: false,
@@ -111,7 +111,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'Secret values are entered at a masked terminal prompt or *_FILE reference, never as the input of an operation. The model key may also be given by a signed-in person in the browser (its own route, D110).',
+      'Secret values are entered at a masked terminal prompt or *_FILE reference, never as the input of an operation. The model key may also be given by a signed-in person in the browser (its own route).',
     why_not_mcp: 'Secret values must never pass through a model or MCP tool arguments; MCP elicitation is deferred.',
   },
   {
@@ -120,33 +120,32 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route, D110); a client with an API token never does (D41).',
+      'A person decides an approval, at an interactive TTY or in a signed-in browser session (its own route); a client with an API token never does.',
     why_not_mcp:
-      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person (D41, D110).',
+      'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a person.',
   },
-  // PANT-3665 (D141): the operator's own number and the code keyed on a call to it.
+  // The operator's own number and the code keyed on a call to it.
   {
     name: 'operator phone',
     cli: false,
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'A signed-in person types their own number and code on the page (its own route, D110); a client with an API token could make Cardea ring anybody.',
+      'A signed-in person types their own number and code on the page (its own route); a client with an API token could make Cardea ring anybody.',
     why_not_mcp:
       'An AI client must never choose who is rung, or learn the code that proves the operator is on the phone; it only asks for a call to the number already confirmed.',
   },
-  // PANT-3542: asking again for a change whose request ran out is a person's decision, like approving it.
+  // Asking again for a change whose request ran out is a person's decision, like approving it.
   {
     name: 'ask-again',
     cli: true,
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'A person asks again for a change that ran out, at an interactive TTY or in a signed-in browser session (the approval route, D110); a client with an API token never does (D41).',
-    why_not_mcp:
-      'A helper can never ask again for its own change or make its request last longer; only a person can (D41).',
+      'A person asks again for a change that ran out, at an interactive TTY or in a signed-in browser session (the approval route); a client with an API token never does.',
+    why_not_mcp: 'A helper can never ask again for its own change or make its request last longer; only a person can.',
   },
-  // PANT-3005: a flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
+  // A flag of the `talk` command (itself a COMMAND_EXCLUSIONS entry), not an operation; no operation
   // input takes it, so nothing over the network can raise a caller from a claim to vouched.
   {
     name: 'talk --vouched',
@@ -154,9 +153,9 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      "Vouches for a typed caller's identity, which opens that caller's memory card; only the operator at the terminal may, as for an approval (D41), never an HTTP request.",
+      "Vouches for a typed caller's identity, which opens that caller's memory card; only the operator at the terminal may, as for an approval, never an HTTP request.",
     why_not_mcp:
-      "A model client must never claim a verified identity for a caller: it could be misled by caller text into reading or writing someone's memory (D38).",
+      "A model client must never claim a verified identity for a caller: it could be misled by caller text into reading or writing someone's memory.",
   },
   {
     name: 'calls.live.say',
@@ -192,7 +191,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'whether somebody is recorded is decided by a person; an AI client can be misled by caller text. It may stop a recording',
   },
   {
-    // s7-recording-playback: the operator UI plays it through GET /api/v1/calls/:slug/:id/recording instead.
+    // The operator UI plays it through GET /api/v1/calls/:slug/:id/recording instead.
     name: 'calls.recording.fetch',
     cli: true,
     api: false,
@@ -202,7 +201,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "a caller's recorded voice must not pass into a model or an MCP client's context",
   },
   {
-    // s20-camera-mirror: the operator UI shows it through GET /api/live/:session/camera on the operator
+    // The operator UI shows it through GET /api/live/:session/camera on the operator
     // listener; it is a route, not an operation, on no surface.
     name: 'calls.live.camera',
     cli: false,
@@ -222,7 +221,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "the sound of a live conversation must not pass into a model or an MCP client's context",
   },
   {
-    // s20-room-picture: the operator UI shows it through GET /api/live/:session/room beside the camera route;
+    // The operator UI shows it through GET /api/live/:session/room beside the camera route;
     // it is a route, not an operation, on no surface.
     name: 'calls.live.room',
     cli: false,
@@ -233,7 +232,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: "a picture of the people in a live meeting must not pass into a model or an MCP client's context",
   },
   {
-    // PANT-3421: the operator UI's live face reads the model through GET /api/v1/characters/:ref/model on the
+    // The operator UI's live face reads the model through GET /api/v1/characters/:ref/model on the
     // operator listener; it is a route, not an operation, on no surface.
     name: 'characters.model',
     cli: false,
@@ -269,7 +268,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator declines a meeting from the operator API and the CLI.',
     why_not_mcp:
-      'An invitation is written by whoever sends it, and declining deletes its link for good: a misled AI client could drop a real meeting. Only the operator takes a receptionist out of a meeting (D50).',
+      'An invitation is written by whoever sends it, and declining deletes its link for good: a misled AI client could drop a real meeting. Only the operator takes a receptionist out of a meeting.',
   },
   {
     name: 'meetings.intro.approve',
@@ -316,7 +315,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'Not excluded there: the operator starts local capture on the CLI, the operator API and the app.',
     why_not_mcp:
-      'Local capture opens the room audio of a meeting only after the operator confirms and says they told everyone (D97); an AI client could claim a notice nobody gave.',
+      'Local capture opens the room audio of a meeting only after the operator confirms and says they told everyone; an AI client could claim a notice nobody gave.',
   },
   {
     name: 'meetings.leave',
@@ -325,7 +324,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     mcp: false,
     why_not_cli_or_api: 'Not excluded there: the operator ends a live meeting from the operator API and the CLI.',
     why_not_mcp:
-      'A live meeting is steered by a person: an AI client can be misled by what is said in it. It may send a receptionist in, never take it out (D50).',
+      'A live meeting is steered by a person: an AI client can be misled by what is said in it. It may send a receptionist in, never take it out.',
   },
   {
     name: 'meetings.yours.unsend',
@@ -335,7 +334,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'Not excluded there: the operator takes an assistant back out from the operator API and the CLI.',
     why_not_mcp:
-      'Text in an invitation could talk an AI client into it. Only the operator takes a receptionist out of a meeting (D50).',
+      'Text in an invitation could talk an AI client into it. Only the operator takes a receptionist out of a meeting.',
   },
   {
     name: 'meetings.open',
@@ -345,7 +344,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api: 'Not excluded there: the operator opens a meeting from the operator API and the CLI.',
     why_not_mcp: `${WRITTEN_BY_ANYONE} pass on the link or the code of a meeting`,
   },
-  // s20-flayr-link (D112 b): a Flayr link stores a read key at once, so only a person starts one: at the
+  // A Flayr link stores a read key at once, so only a person starts one: at the
   // terminal (`cardea character flayr link`) or in the signed-in browser's own route. Status and unlink are operations.
   {
     name: 'character.flayr.link',
@@ -353,11 +352,11 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api:
-      'A link stores a Flayr key the moment it is approved (D112), so a person starts it: at the terminal or in a signed-in browser session (its own route, D110); a client with an API token never does.',
+      'A link stores a Flayr key the moment it is approved, so a person starts it: at the terminal or in a signed-in browser session (its own route); a client with an API token never does.',
     why_not_mcp:
       'A model must never start a link that stores a key; a misled AI client could hand someone a code that links their Flayr account to this install.',
   },
-  // s24-own-notes (proposed D125): the operator's own notes on the call screen.
+  // The operator's own notes on the call screen.
   {
     name: 'screen.note.add',
     cli: true,
@@ -397,7 +396,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'Not excluded there: the operator pins their own note from the call screen, the operator API and the CLI.',
     why_not_mcp:
       "An own note is the operator's word on the call record, marked as theirs; an AI client must never write, change or remove it.",
-  }, // s24-ask-cardea (proposed D125 (3)): the operator's typed question to Cardea on the call screen.
+  }, // The operator's typed question to Cardea on the call screen.
   {
     name: 'screen.ask',
     cli: true,
@@ -406,9 +405,9 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'Not excluded there: the operator asks Cardea from the call screen, the operator API and the CLI.',
     why_not_mcp:
-      'The s22 boundary (D114): an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
+      'The s22 boundary: an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
   },
-  // s24-research (proposed D125 (5)): a lookup on the call screen.
+  // A lookup on the call screen.
   {
     name: 'screen.lookup',
     cli: true,

@@ -1,8 +1,8 @@
-// What a setup interview drafted, to read, change and create (S16-10, D105): one card per receptionist, the answers
+// What a setup interview drafted, to read, change and create: one card per receptionist, the answers
 // nobody gave marked as assumed, then the connections the drafts need, in order. It sits on the Interviews page and
-// at the end of the setup talk (PANT-3461). The drafted words came from a conversation: they are shown as text only,
+// at the end of the setup talk. The drafted words came from a conversation: they are shown as text only,
 // through `UntrustedText` or in the box they are edited in. "Create" sends `intake.apply`, which over the API only
-// makes a pending approval: the batch is created after the signed-in person approves it on this page (D110).
+// makes a pending approval: the batch is created after the signed-in person approves it on this page.
 import { type FocusEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { OperationError } from '../api/client';
 import { type IntakeCard, type IntakeEdit, type OperationOutput, type Untrusted, untrustedAt } from '../api/operations';
@@ -46,7 +46,7 @@ const inWords = (names: readonly string[]): string =>
 
 /**
  * The card as the page draws it: a menu or tick box shows the person's choice at once, not when the review comes back
- * with it (PANT-3515).
+ * with it.
  */
 function chosen(card: IntakeCard, edit: IntakeEdit | undefined): IntakeCard {
   if (edit === undefined) return card;

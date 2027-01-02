@@ -1,4 +1,4 @@
-// Where the running service of an instance home is reached (PANT-2407). `cardea start` writes this
+// Where the running service of an instance home is reached. `cardea start` writes this
 // private file once its operator listener is up and deletes it when it stops, so a CLI command that
 // changes something the service holds in memory (removing a receptionist with a call in progress)
 // can ask the service first. It holds a process id and a loopback address, never a credential.
@@ -12,7 +12,7 @@ export const RUN_FILE = 'service.json';
 /**
  * What only newer versions know about the running service, with its process id. An update is run by the version
  * it replaces, and versions up to 0.1.0-dev.28 refuse a `service.json` with a field they do not know: they would
- * find no service, and put a healthy new version away (PANT-3632). So nothing is ever added to that file.
+ * find no service, and put a healthy new version away. So nothing is ever added to that file.
  */
 export const RUN_EXTRA_FILE = 'service-extra.json';
 
@@ -26,7 +26,7 @@ const runFileSchema = z.object({
 
 const extraSchema = z.object({
   pid: z.number().int().positive(),
-  /** The service restarts by itself on a program the installer put in its place (PANT-3605). */
+  /** The service restarts by itself on a program the installer put in its place. */
   restarts_on_install: z.boolean(),
 });
 

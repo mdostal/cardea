@@ -1,4 +1,4 @@
-// The public knowledge shape (D22, D42). A `PublicEntry` is the only thing the
+// The public knowledge shape. A `PublicEntry` is the only thing the
 // public-facing path may read from memory: a closed, strict object of five
 // plain fields that cannot carry a contact, a provenance or anything private.
 // It is exported from the optional `@cardea/conversation/public` entry only.

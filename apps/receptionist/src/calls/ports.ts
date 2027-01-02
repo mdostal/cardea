@@ -1,6 +1,6 @@
-// Where post-call results go (s1-call-outcomes, D35). Ports with in-memory
+// Where post-call results go. Ports with in-memory
 // implementations for the console, tests and the development launcher; the
-// SQLite implementations are s1-call-records-ops. Every write happens once,
+// SQLite implementations are in `store/`. Every write happens once,
 // at call end, never in the audio path.
 import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
 

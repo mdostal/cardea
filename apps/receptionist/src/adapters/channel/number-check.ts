@@ -2,7 +2,7 @@ import type { NumberCheck } from '../../contracts/index.js';
 
 /**
  * What the phone network said of a caller's number (STIR/SHAKEN), read only from a callback whose
- * signature was checked (PANT-3622). `verified` is the one value that lets a number be
+ * signature was checked. `verified` is the one value that lets a number be
  * `carrier_attested`; `not_verified` means it could be spoofed; `unchecked` means the carrier gave no
  * answer, or one Cardea does not know. Not verified alone never refuses a caller.
  */

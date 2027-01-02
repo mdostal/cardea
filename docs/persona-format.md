@@ -1,6 +1,6 @@
 # Starter personas
 
-PANT-3532. A starter persona is a way of coming across that somebody can pick on the **Customize** page and then change word by word: a suggested name, a manner, a line to hear and what it suits. Cardea ships ten. Each is one small YAML file, so adding one needs no code.
+A starter persona is a way of coming across that somebody can pick on the **Customize** page and then change word by word: a suggested name, a manner, a line to hear and what it suits. Cardea ships ten. Each is one small YAML file, so adding one needs no code.
 
 A starter is words only. It sits below the fixed rules, like any other persona text, and it cannot change what a role may do, what it knows or who it may call: a file with any other field is left out.
 

@@ -1,4 +1,4 @@
-// Notices to the operator's own channels (channels plan 4.3). A dispatcher subscribed to the
+// Notices to the operator's own channels. A dispatcher subscribed to the
 // conversation outcomes of the process sends one notice per taken message, or per conversation that
 // needs attention, on any channel, to every running `operator_only` channel whose adapter has
 // `notify`. A notice holds the outcome kind, the time, the channel and a link to the operator UI;
@@ -38,7 +38,7 @@ export interface NoticeDeps {
   includeSummary(slug: string): Promise<boolean>;
   /** The stored summary of a taken message; read only when the summary is on. */
   summary?(slug: string, messageId: string): Promise<string | undefined>;
-  /** The stored summary of a call; read only for a put-through nobody took, when the summary is on (PANT-4292). */
+  /** The stored summary of a call; read only for a put-through nobody took, when the summary is on. */
   callSummary?(slug: string, callId: string): Promise<string | undefined>;
   /** The operator UI's address, for the link. */
   operatorUrl?(): string | undefined;

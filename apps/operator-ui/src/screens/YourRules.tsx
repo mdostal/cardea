@@ -1,8 +1,8 @@
-// Your rules (PANT-3530): how calls come through, on one screen. Who always gets through and who never does, what
+// Your rules: how calls come through, on one screen. Who always gets through and who never does, what
 // is urgent and at what hours, what sellers hear, what partners are asked for, what the receptionist may never say
 // or agree to, and how things reach the operator. Each rule is a setting: `settings.set` for the `house_rules`,
 // `sellers` and `persona.referral` keys, `settings.rules.set` for the never-say list. A change to a protected one
-// (D41) answers with a pending approval, which is approved here by the signed-in person (D110) and changes nothing
+// answers with a pending approval, which is approved here by the signed-in person and changes nothing
 // until then. "Never agree to anything on a call" is a hard rule in code and has no control.
 //
 // At the end, every rule can be tried: a scripted pushy seller, real client, urgent client, recruiter or wrong number

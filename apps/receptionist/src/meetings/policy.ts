@@ -1,4 +1,4 @@
-// The join policy (j3-meetings-store-policy-ops, meetings plan 4.7): whether the receptionist walks
+// The join policy: whether the receptionist walks
 // into a meeting by itself. One pure function, with no model, no clock of its own and no network.
 //
 // - Anyone can send an invitation, and its organiser is what the invitation says. So the default joins
@@ -22,14 +22,14 @@ export type PolicyDecision =
   | { act: 'hold'; reason: 'unknown_organiser' | 'auto_join_off' | 'daily_cap' | 'no_line_free' }
   | { act: 'skip'; reason: Exclude<LimitReason, 'daily_cap'> };
 
-/** `dial_in_off`: it has a number, and calling meetings is not allowed to this receptionist (PANT-4256). */
+/** `dial_in_off`: it has a number, and calling meetings is not allowed to this receptionist. */
 export type WayIn = 'usable' | 'no_way_in' | 'number_not_allowed' | 'dial_in_off';
 
 /** The ways in a receptionist has now. */
 export interface Ways {
   link: boolean;
   dialIn: boolean;
-  /** Nothing has to go in: the service's own transcript is fetched when it is over (PANT-4312). */
+  /** Nothing has to go in: the service's own transcript is fetched when it is over. */
   afterwards?: boolean;
   /** Its phone line could call a meeting, and the operator has not allowed it. */
   dialInOff?: boolean;
@@ -44,7 +44,7 @@ export interface PolicyInvitation {
   /** What `wayInOf` made of the parsed invitation and this receptionist's joiners. */
   wayIn: WayIn;
   cancelled: boolean;
-  /** Its only way in is a phone call, and that call is the last one the account holds (PANT-4256). */
+  /** Its only way in is a phone call, and that call is the last one the account holds. */
   takesLastCall?: boolean;
 }
 

@@ -1,9 +1,9 @@
-// The install desk backlog on the Inbox page (S13.19, PANT-3242): one row per desk item from
+// The install desk backlog on the Inbox page: one row per desk item from
 // `desk.backlog.list`, or the install daily report from `desk.backlog.report`, which folds the same
 // events at the end of one UTC day, so both show the same item ids and timelines. Filters: one category
 // and, separately, waiting on you. Rows page with `next`. Expanding a row shows who did what, why and when.
 //
-// Both operations are install-wide: a session that reaches every receptionist runs them (D110). A
+// Both operations are install-wide: a session that reaches every receptionist runs them. A
 // device paired for some receptionists is refused, and this section then says so and shows no rows
 // and no counts. Every value is shown as text.
 import { useState } from 'react';

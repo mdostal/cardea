@@ -1,4 +1,4 @@
-// What of ours is out to a person without an answer (s46-gate, s46-approve): read from the record of every receptionist
+// What of ours is out to a person without an answer: read from the record of every receptionist
 // and from the install's list of sends. The gate stops on it, and `replies show` shows it, so that a yes can name it.
 import { createHmac } from 'node:crypto';
 import { byHand, isMail, mailName, type OwnMail, type SeenMail, seenMail } from './mailboxes.js';
@@ -127,7 +127,7 @@ export async function saidBetween(
       sendId: send.sendId,
     });
   }
-  // What the operator wrote by hand, and what came in that no conversation took: found in the mailbox (s46-gmail). One
+  // What the operator wrote by hand, and what came in that no conversation took: found in the mailbox. One
   // mailbox may serve two receptionists, and Cardea's own mail lies in it too.
   const found = new Map<string, SeenMail & { receptionistId: string }>();
   const ours = new Set<string>();

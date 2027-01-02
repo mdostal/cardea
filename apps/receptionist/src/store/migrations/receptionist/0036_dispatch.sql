@@ -1,4 +1,4 @@
--- PANT-2939 (S13.10, D86, D87): dispatches a pipeline product handed this receptionist, their
+-- Dispatches a pipeline product handed this receptionist, their
 -- people, the outcomes read back, and the optional signed webhook the outcomes go to. Everything a
 -- pipeline wrote (names, addresses, reasons, wording, context) is outside text: stored and returned
 -- only as untrusted data, never as an instruction to a model. No CRM or campaign logic lives here.

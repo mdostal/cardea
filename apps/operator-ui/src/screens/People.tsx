@@ -1,4 +1,4 @@
-// Everyone who called, each once (s34, PANT-3817): the names they gave, their number, how many calls, when last and who
+// Everyone who called, each once: the names they gave, their number, how many calls, when last and who
 // answered, from `conversations.people`. A person is never joined across two companies. Calls with a withheld number
 // cannot be told apart, so they are one line and nobody. A press shows that person's conversations.
 

@@ -1,7 +1,7 @@
-// Background jobs (PANT-3537, D134): the one shape of work the front model hands to somebody slower while
+// Background jobs: the one shape of work the front model hands to somebody slower while
 // the conversation goes on. A job has a kind, an input, a deadline and, when it is done, a result with the
 // sources the code attached. What the front sees of it is its state, and the result as `origin: "brain"`
-// data: never a rule, and never words the other party hears as they are (D38).
+// data: never a rule, and never words the other party hears as they are.
 //
 // The desk (`brain.ts`) starts jobs, keeps their deadlines and their budget, and decides what the front is
 // shown. A kind only says how the work is done. Two kinds exist, both one call to the deep model without
@@ -179,7 +179,7 @@ async function call<T>(
       noTools: NO_TOOLS,
       ...(deps.thinking === undefined ? {} : { thinking: deps.thinking }),
     });
-  // One call in ten never came back in the talks measured (PANT-3537), while the others took a third of the
+  // One call in ten never came back in the talks measured, while the others took a third of the
   // deadline: a call that failed or is late by half of it is made once more in the time that is left.
   const half = Math.ceil(run.timeLeft() / 2);
   const response = await ask(half).catch((error: unknown) => {

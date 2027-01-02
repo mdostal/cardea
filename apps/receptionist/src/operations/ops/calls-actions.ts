@@ -1,4 +1,4 @@
-// `calls.actions.send` (PANT-3400): the operator sends the action items of a call's notes on through the
+// `calls.actions.send`: the operator sends the action items of a call's notes on through the
 // dispatch connection, to the signed webhook a person approved at the terminal (`dispatch.webhook.set`),
 // where a pipeline can make tickets of them. The items carry caller words, so it needs read_sensitive;
 // it only goes to that one approved address, so it needs no approval of its own.
@@ -65,7 +65,7 @@ export const callsActionsSendOperation: Operation<typeof input, typeof output> =
           : 'The notes of this call could not be written.',
       );
     }
-    // The item rows (PANT-3658) hold Circleback's items too; the stored value only where rows are not kept.
+    // The item rows hold Circleback's items too; the stored value only where rows are not kept.
     const items = records.actionItems
       ? (await records.actionItems(id)).map((item) => ({ index: item.index, action: asAction(item) }))
       : (JSON.parse(row.result) as CallNotes).actions.map((action, place) => ({ index: place, action }));

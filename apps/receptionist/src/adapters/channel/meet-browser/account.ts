@@ -40,7 +40,7 @@ export function inspectAccount(expected: string) {
   if (/verify it.s you|2-step verification|passkey/i.test(text) || /\/challenge\/(?!pwd)/.test(location.pathname))
     return 'verify';
   if (visible('input[name=Passwd][type=password]').length) {
-    // Google no longer marks the address it asks a password for (PANT-3749): then every address shown must be ours.
+    // Google no longer marks the address it asks a password for: then every address shown must be ours.
     const marked = visible('#displayIdentifier,[data-email]')[0];
     const shown = marked
       ? [marked.dataset.email ?? marked.textContent]
@@ -55,7 +55,7 @@ export function inspectAccount(expected: string) {
 
 /**
  * Reads whether the profile is signed in to `expected`. It opens Google's account page and looks; it types
- * nothing and clicks nothing. A profile is signed in by a person (D257): in its own Chrome window, or through
+ * nothing and clicks nothing. A profile is signed in by a person: in its own Chrome window, or through
  * the sign-in view on a server.
  */
 export async function readAccount(page: Page, expected: string): Promise<Result> {

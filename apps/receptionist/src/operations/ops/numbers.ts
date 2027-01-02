@@ -1,11 +1,11 @@
-// `numbers.search`, `numbers.buy`, `numbers.bind` and `tunnel.status` (s1-wizard-e2e): the staged
+// `numbers.search`, `numbers.buy`, `numbers.bind` and `tunnel.status`: the staged
 // phone actions of the setup wizard as operations, so the CLI wizard, the operator API and MCP share
 // one set of functions.
 //
 // Searching is read-only at the carrier. Buying spends money and binding changes where a number's
-// calls go, so both are done by a person at this machine's terminal (D41): over the API and MCP they
+// calls go, so both are done by a person at this machine's terminal: over the API and MCP they
 // change nothing, whatever confirmation the call claims to carry. This build has no approvals queue
-// yet (f6b-approvals), so a remote call is refused with the terminal command instead of left as a
+// yet, so a remote call is refused with the terminal command instead of left as a
 // pending approval; that refusal is the seam the approvals story replaces.
 import { z } from 'zod';
 import { insideRoleRefusal, roleAudienceOf } from '../../assistants/audience.js';
@@ -63,7 +63,7 @@ function atTerminal(ctx: OperationContext, what: string, command: string): void 
   }
 }
 
-/** A phone number is a public line: an inside role is never given one (PANT-3339). */
+/** A phone number is a public line: an inside role is never given one. */
 async function notInside(ctx: OperationContext, slug: string, what: string): Promise<void> {
   if ((await roleAudienceOf(ctx.home, slug)) === 'inside') throw new OperationError(insideRoleRefusal(slug, what));
 }

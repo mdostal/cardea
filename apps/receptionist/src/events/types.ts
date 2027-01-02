@@ -1,4 +1,4 @@
-// The conversation event model (ui-event-model, proposed D47): one stream of
+// The conversation event model (ui-event-model): one stream of
 // typed events for every conversation on every channel. The live view,
 // takeover, persistence and translation are subscribers of this one stream.
 //
@@ -6,7 +6,7 @@
 // piece of free text (the party's words, the receptionist's reply, an
 // operator line, a summary, a translation, a caller label) travels under
 // `untrusted` as `{ text, source, truncated }`, stripped of control and
-// bidirectional characters and capped (D41). `dataSchemaFindings` enforces
+// bidirectional characters and capped. `dataSchemaFindings` enforces
 // the rule on every schema below and a test runs it at build time.
 
 import { z } from 'zod';
@@ -29,7 +29,7 @@ import { withoutHidden } from '../text/hidden.js';
 import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /**
- * What a conversation's usage is counted against (PANT-2889): the carrier (or meeting service) it was
+ * What a conversation's usage is counted against: the carrier (or meeting service) it was
  * connected on, the speech it listened to (STT) and spoke (TTS), and the model that answered.
  */
 export const USAGE_CAPABILITIES = ['carrier', 'stt', 'tts', 'model'] as const;
@@ -49,11 +49,11 @@ export const UNTRUSTED_SOURCES = [
   'summary',
   'translation',
   'brain',
-  /** A note of the inside step (s18-notice): its own origin, which never enters the conversation. */
+  /** A note of the inside step: its own origin, which never enters the conversation. */
   'companion_note',
-  /** What a speech provider says about the voices of an account (PANT-3533): names, descriptions, tags. */
+  /** What a speech provider says about the voices of an account: names, descriptions, tags. */
   'provider',
-  /** What a carrier's database says, such as the name a number is listed under (PANT-3641); never said aloud. */
+  /** What a carrier's database says, such as the name a number is listed under; never said aloud. */
   'carrier',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
@@ -140,9 +140,9 @@ export const TEXT_CHANNEL_NOTES = [
 export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
 
 /**
- * Why a message was only observed (`channel.note` `observed`, PANT-2937): read into its session and
+ * Why a message was only observed (`channel.note` `observed`): read into its session and
  * never answered or drafted for. `observe_only` is the connection's mode; `quarantined` and `held` are
- * inbound triage's (PANT-2985: a scam, or a sender that could not be checked); the others are the thread's.
+ * inbound triage's (a scam, or a sender that could not be checked); the others are the thread's.
  */
 export const OBSERVE_REASONS = [
   'observe_only',
@@ -152,24 +152,24 @@ export const OBSERVE_REASONS = [
   'drafting',
   'quarantined',
   'held',
-  // PANT-2946: the reply is the operator's context-first ask, held as a draft; the model takes no turn.
+  // The reply is the operator's context-first ask, held as a draft; the model takes no turn.
   'context_ask',
-  // PANT-4633: an earlier mail of the thread could not be read, so nothing is written on top of it.
+  // An earlier mail of the thread could not be read, so nothing is written on top of it.
   'unread_mail',
-  // PANT-4633: several people wrote in the thread since the last look; each is heard, and no one is answered.
+  // Several people wrote in the thread since the last look; each is heard, and no one is answered.
   'several_wrote',
-  // PANT-4633: an earlier mail of a thread with a newer one: heard, and answered together with the newest.
+  // An earlier mail of a thread with a newer one: heard, and answered together with the newest.
   'with_newest',
 ] as const;
 export type ObserveReasonNote = (typeof OBSERVE_REASONS)[number];
 
 /**
- * Who let a held reply go out (`reply.sent`, PANT-2940): the operator, approving that one item.
- * Earned trust (S13.9, PANT-2947) adds the reply kinds the operator promoted.
+ * Who let a held reply go out (`reply.sent`): the operator, approving that one item.
+ * Earned trust adds the reply kinds the operator promoted.
  */
 export const SEND_APPROVALS = ['operator', 'earned'] as const;
 
-/** Who answers a thread (PANT-2937), as `thread.owner_changed` carries it. */
+/** Who answers a thread, as `thread.owner_changed` carries it. */
 const THREAD_OWNER = z.enum(['cardea', 'other_tool', 'operator']);
 
 const by = z.enum(['model', 'operator']);
@@ -188,8 +188,8 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   /**
-   * Which live pictures and sound the operator's live view can show for this conversation
-   * (s20-camera-mirror). It carries no picture: the camera frame is read from the operator listener's
+   * Which live pictures and sound the operator's live view can show for this conversation.
+   * It carries no picture: the camera frame is read from the operator listener's
    * camera route (`http/live-media.ts`) and never enters the event stream, the store or a log.
    */
   'media.available': {
@@ -197,7 +197,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   /**
-   * A person in the meeting allowed their own video to be shown to the operator (s20-guest-allow), by
+   * A person in the meeting allowed their own video to be shown to the operator, by
    * chat or by voice, and how many people in the meeting have not allowed theirs after it. No picture;
    * the name is the one Meet shows, outside text.
    */
@@ -229,12 +229,12 @@ export const EVENT_SCHEMAS = {
       /** How the call is recorded as it starts; absent when the host does not say. */
       recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
-      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`, PANT-3005); absent otherwise. */
+      /** `terminal`: the operator vouched for a typed caller (`cardea talk --vouched`); absent otherwise. */
       vouchedBy: z.enum(['terminal']).optional(),
-      /** How the phone network checked the calling number (PANT-3622); absent off the phone. */
+      /** How the phone network checked the calling number; absent off the phone. */
       numberCheck: z.enum(NUMBER_CHECKS).optional(),
     }),
-    /** `listedAs`: the name the calling number is listed under at the carrier (CNAM, PANT-3641); never proof. */
+    /** `listedAs`: the name the calling number is listed under at the carrier (CNAM); never proof. */
     untrusted: untrusted({ caller: untrustedSchema('party'), listedAs: untrustedSchema('carrier') }),
   },
   'turn.heard': {
@@ -345,13 +345,13 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'takeover.time_left': {
-    // An operator holds the call and the call-length limit is close (PANT-3304): how long is left, once
+    // An operator holds the call and the call-length limit is close: how long is left, once
     // per take. The limit ends the call whoever answers it.
     data: z.strictObject({ msLeft: count() }),
     untrusted: untrusted({}),
   },
   'handover.state': {
-    // A live handover (s12-push): a device is asked to take the conversation (`waiting`), one took it
+    // A live handover: a device is asked to take the conversation (`waiting`), one took it
     // (`taken`), nobody did and the operator's phone rings instead (`phone`) or a message was taken (`message_taken`), or it ended before either.
     data: z.strictObject({ state: z.enum(['waiting', 'taken', 'phone', 'message_taken', 'ended']) }),
     untrusted: untrusted({}),
@@ -361,7 +361,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({ text: untrustedSchema('translation') }),
   },
   'channel.note': {
-    // What a text channel did to a message outside a turn (c4-channel-message-contract): ids and counts
+    // What a text channel did to a message outside a turn: ids and counts
     // only, never the text.
     data: z.strictObject({
       note: z.enum(TEXT_CHANNEL_NOTES),
@@ -377,7 +377,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'thread.owner_changed': {
-    // Who answers this session's thread now (PANT-2937, plan G24): ids and enums only.
+    // Who answers this session's thread now (plan G24): ids and enums only.
     data: z.strictObject({
       owner: THREAD_OWNER,
       from: z.union([THREAD_OWNER, z.literal('none')]),
@@ -386,7 +386,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'reply.sent': {
-    // Cardea sent a held reply on its platform (PANT-2940): the held reply's id and who let it go,
+    // Cardea sent a held reply on its platform: the held reply's id and who let it go,
     // never the text or an address.
     data: z.strictObject({
       replyId: eventId(),
@@ -395,13 +395,13 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'thought.changed': {
-    // The background brain (PANT-2904): a thought was asked, got a detail, was answered or failed, or
+    // The background brain: a thought was asked, got a detail, was answered or failed, or
     // left the backlog (told, dropped, given up, or set aside: prepared for another company or subject). Its question is the front model's words and its
     // answer the brain's: untrusted, under `untrusted`.
     data: z.strictObject({
       thoughtId: eventId(),
       change: z.enum(['asked', 'added', 'answered', 'failed', 'told', 'dropped', 'given_up', 'set_aside']),
-      /** `answer`: a question handed over; `prepare`: notes made for the talk before anybody asked (PANT-3537). */
+      /** `answer`: a question handed over; `prepare`: notes made for the talk before anybody asked. */
       kind: z.enum(['answer', 'prepare']).optional(),
       status: z.enum(['thinking', 'answered', 'failed']),
       found: z.boolean().optional(),
@@ -411,12 +411,12 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({ question: untrustedSchema('assistant'), answer: untrustedSchema('brain') }),
   },
   'memory.skipped': {
-    // A turn was answered without a search of the caller's earlier conversations (m6-recall).
+    // A turn was answered without a search of the caller's earlier conversations.
     data: z.strictObject({ reason: z.enum(['late', 'failed']) }),
     untrusted: untrusted({}),
   },
   'elevation.state': {
-    // In-call knowledge level elevation and re-lock security events (PANT-2677).
+    // In-call knowledge level elevation and re-lock security events.
     // Never carries a passphrase or any free text.
     data: z.strictObject({
       state: z.enum(['elevated', 'relocked', 'failed', 'locked_out', 'refused']),
@@ -427,7 +427,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'policy.refused': {
-    // The leak guard took a booking page of a higher tier out of an outbound text (S13.5, PANT-2938).
+    // The leak guard took a booking page of a higher tier out of an outbound text.
     // Tiers, a surface and counts only: never the link or the text it was in.
     data: z.strictObject({
       severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
@@ -439,7 +439,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'triage.routed': {
-    // The route triage picked for one inbound message (PANT-2942, G23): enums and flags, never its text.
+    // The route triage picked for one inbound message: enums and flags, never its text.
     data: z.strictObject({
       route: z.enum(TRIAGE_ROUTES),
       held: z.boolean(),
@@ -447,13 +447,13 @@ export const EVENT_SCHEMAS = {
       seller: z.boolean(),
       signals: z.array(z.enum(TRIAGE_SIGNALS)),
       classifier: z.enum(['not_needed', 'used', 'failed', 'unavailable']),
-      /** For a held message, the id of its note (PANT-2985): the sender could not be checked, or triage could not run. */
+      /** For a held message, the id of its note: the sender could not be checked, or triage could not run. */
       heldWhy: z.enum(HELD_WHY).optional(),
     }),
     untrusted: untrusted({}),
   },
   'triage.quarantined': {
-    // A message stored in the quarantine for scam signals (G28); `knownContact` makes it reach the operator at once (D88).
+    // A message stored in the quarantine for scam signals; `knownContact` makes it reach the operator at once.
     data: z.strictObject({
       quarantineId: eventId(),
       signals: z.array(z.enum(SCAM_SIGNALS)),
@@ -462,7 +462,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({}),
   },
   'usage.recorded': {
-    // What the conversation used, by adapter (PANT-2889, D8): facts only, never a price or a plan.
+    // What the conversation used, by adapter: facts only, never a price or a plan.
     // Published once, just before `session.ended` of a conversation that is finished and recorded.
     data: z.strictObject({
       items: z.array(
@@ -586,7 +586,7 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
   }
 }
 
-// --- Meeting state (j3-meeting-join-contract, plan section 4.2) ---------------------------------
+// --- Meeting state ---------------------------------
 // `meeting.state` is not a conversation event: most of it happens when no conversation exists, so
 // its envelope carries the meeting id where a conversation event carries a session id. The bus
 // sends it to the operator's stream only, never to the live-call journal or the live list, so a held
@@ -597,10 +597,10 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
  * The states a meeting run reports. `waiting`, `operator_asked`, `changing_room` and `in_room` are events
  * only, never stored. `in_room` carries `room`: 0 for the main room, else the breakout room's number in
  * the order it was entered (never the platform's name of it). `hearing_lost` (with the reason
- * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too (PANT-2804): it is
+ * `captions_off` or `speech_not_captioned`) and `hearing_restored` are events only too: it is
  * in the meeting, and cannot hear it, or can again. `camera_lost` and `camera_restored` are the same for its
- * picture: the others see none, or see it again (PANT-4774). `waiting_for_guest` and `guest_arrived` are events
- * only too (PANT-4933): it hosts the meeting and no person has come yet, or the first one came. `waiting_for_guest`
+ * picture: the others see none, or see it again. `waiting_for_guest` and `guest_arrived` are events
+ * only too: it hosts the meeting and no person has come yet, or the first one came. `waiting_for_guest`
  * is told again with the reason `no_show` when the operator was told that the guest has not come.
  */
 export const MEETING_STATES = [
@@ -621,13 +621,13 @@ export const MEETING_STATES = [
   'waiting_for_guest',
   'guest_arrived',
   /**
-   * It stays as the operator's internal assistant, listening and silent (s18-sit-in). `listening_stopped` is an
+   * It stays as the operator's internal assistant, listening and silent. `listening_stopped` is an
    * event only, with why: `stop_recording` or `asked_to_leave` from somebody in the meeting, or, when it did not
    * sit in though the meeting was switched on, `no_inside_role` or `way_in_cannot_sit_in`.
    */
   'sitting_in',
   'listening_stopped',
-  /** The connection dropped (`lost`) and it is joining once more (PANT-2764). */
+  /** The connection dropped (`lost`) and it is joining once more. */
   'rejoining',
   'left',
   'failed',
@@ -638,19 +638,19 @@ export type MeetingState = (typeof MEETING_STATES)[number];
 export const HEARING_CAUSES = ['captions_off', 'speech_not_captioned'] as const;
 export type HearingCause = (typeof HEARING_CAUSES)[number];
 
-/** Why the assistant sitting in stopped listening, or never sat in, besides being asked to leave (s18-sit-in). */
+/** Why the assistant sitting in stopped listening, or never sat in, besides being asked to leave. */
 export const COMPANION_STOPS = ['stop_recording', 'no_inside_role', 'way_in_cannot_sit_in'] as const;
 export type CompanionStop = (typeof COMPANION_STOPS)[number];
 
-/** The operator chose that a meeting waits while its receptionist is not ready for it (PANT-3284). */
+/** The operator chose that a meeting waits while its receptionist is not ready for it. */
 export const NOT_READY = 'not_ready';
 
-/** It takes notes in a meeting the operator organised or accepted, because they switched that on (PANT-4248). */
+/** It takes notes in a meeting the operator organised or accepted, because they switched that on. */
 export const YOUR_MEETING = 'your_meeting';
 
 /**
- * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
- * and why the join policy held it or keeps out of it (4.7).
+ * Every reason a meeting state can carry: the refusals, failures and leave reasons,
+ * and why the join policy held it or keeps out of it.
  */
 export const MEETING_STATE_REASONS = [
   ...new Set([
@@ -736,12 +736,12 @@ export const MeetingKnockEventSchema = MeetingChatEventSchema.extend({
 export type MeetingKnockEvent = z.infer<typeof MeetingKnockEventSchema>;
 
 /**
- * Cover for me, ask first (s19-ask-first): where the assistant stands before it stands in for a late
+ * Cover for me, ask first: where the assistant stands before it stands in for a late
  * operator. `asked` is the ask (people waiting, when it starts, the answers it takes); `reply` an
  * operator's answer or word ahead of time; `started` it stands in; `stopped` notes only, or it left; `room_stop`
- * is somebody in the room asking it to stop hosting (s19-step-in). `handed_back` is the operator arriving while it
+ * is somebody in the room asking it to stop hosting. `handed_back` is the operator arriving while it
  * hosts (`by` seen or button, at `atMs`), with the catch-up as untrusted text: it quotes the room; `carried_on` is
- * the operator telling it to host again after that (s19-hand-back).
+ * the operator telling it to host again after that.
  * Numbers and enums only: the meeting's title is the operator's own listing, never on this event.
  */
 export const COVER_EVENT_STEPS = ['asked', 'reply', 'started', 'stopped', 'handed_back', 'carried_on'] as const;
@@ -784,7 +784,7 @@ export const MeetingCoverEventSchema = z.strictObject({
       .optional(),
     answer: z.enum(COVER_EVENT_ANSWERS).optional(),
     why: z.enum(COVER_EVENT_WHYS).optional(),
-    /** Who handed back (s19-hand-back): the operator was seen, or pressed a button. */
+    /** Who handed back: the operator was seen, or pressed a button. */
     by: z.enum(['seen', 'button']).optional(),
     /** When it handed back or carried on, in ms since the epoch. */
     atMs: count().optional(),
@@ -795,7 +795,7 @@ export const MeetingCoverEventSchema = z.strictObject({
 export type MeetingCoverEvent = z.infer<typeof MeetingCoverEventSchema>;
 
 /**
- * A booking or mail thread got a new value rating (s21-value-rating, PANT-3402): to the operator's
+ * A booking or mail thread got a new value rating: to the operator's
  * stream only, like `meeting.cover`, never to `subscribe` or `subscribeAll`, so no guest-facing surface
  * can see it. It carries ids, enums and numbers only; the reasons stay in the store behind
  * `value.rating.get`, which needs `read_sensitive`.
@@ -822,7 +822,7 @@ export const ValueRatedEventSchema = z.strictObject({
 });
 export type ValueRatedEvent = z.infer<typeof ValueRatedEventSchema>;
 
-// --- The inside step's notes (s18-notice) --------------------------------------------------------
+// --- The inside step's notes --------------------------------------------------------
 
 /** What a note of the inside step is: something forgotten, a question to ask, or a fact to hand. */
 export const COMPANION_NOTE_KINDS = ['forgot', 'question', 'fact'] as const;
@@ -836,14 +836,14 @@ export type CompanionDrop = (typeof COMPANION_DROPS)[number];
 export const COMPANION_STEP_STOPS = ['spend_limit', 'notes_limit', 'listening_stopped', 'operator_quiet'] as const;
 export type CompanionStepStop = (typeof COMPANION_STEP_STOPS)[number];
 /**
- * Where a note went (s18-private-notes): `delivered` to the verified Slack DM, `not_delivered` when that DM
+ * Where a note went: `delivered` to the verified Slack DM, `not_delivered` when that DM
  * failed, or `waiting` in the live view when there is no verified DM. A note goes nowhere else.
  */
 export const COMPANION_DELIVERY_STATES = ['delivered', 'not_delivered', 'waiting'] as const;
 export type CompanionDeliveryState = (typeof COMPANION_DELIVERY_STATES)[number];
 export const COMPANION_DELIVERY_REASONS = ['no_destination', 'slack_failed', 'not_dm'] as const;
 export type CompanionDeliveryReason = (typeof COMPANION_DELIVERY_REASONS)[number];
-/** The operator's private replies to the internal assistant (s18-operator-replies). */
+/** The operator's private replies to the internal assistant. */
 export const COMPANION_REPLIES = [
   'stay_quiet',
   'more',
@@ -875,7 +875,7 @@ export const COMPANION_REPLY_REASONS = [
 export type CompanionReplyReason = (typeof COMPANION_REPLY_REASONS)[number];
 
 /**
- * A note of the inside step (s18-notice): to the operator's stream only, like `value.rated`, never to
+ * A note of the inside step: to the operator's stream only, like `value.rated`, never to
  * `subscribe` or `subscribeAll`, so the live journal and every guest channel never see it. `data` names the
  * note's kind and its sources by id; the note itself and the quoted source lines are untrusted text of the
  * origin `companion_note`.
@@ -901,9 +901,9 @@ export const CompanionNoteEventSchema = z.strictObject({
 export type CompanionNoteEvent = z.infer<typeof CompanionNoteEventSchema>;
 
 /**
- * Where the inside step stands (s18-notice): `dropped` a note it wrote and code dropped (with why), `stopped`
+ * Where the inside step stands: `dropped` a note it wrote and code dropped (with why), `stopped`
  * the step is done for this call (with why: the spend limit is the one the live view must say), `delivery`
- * where one note went (s18-private-notes), `reply` what became of one operator reply (s18-operator-replies).
+ * where one note went, `reply` what became of one operator reply.
  * Operator only.
  */
 export const CompanionStateEventSchema = z.strictObject({
@@ -941,7 +941,7 @@ export const CompanionStateEventSchema = z.strictObject({
 });
 export type CompanionStateEvent = z.infer<typeof CompanionStateEventSchema>;
 
-/** The steps of one room line (s18-speak-up, proposed D127). */
+/** The steps of one room line. */
 export const COMPANION_ROOM_LINE_STATES = ['pending', 'approved', 'said', 'posted', 'dropped'] as const;
 export const COMPANION_ROOM_LINE_DROPS = [
   'limit',
@@ -955,7 +955,7 @@ export const COMPANION_ROOM_LINE_DROPS = [
 ] as const;
 
 /**
- * One step of a room line the outside step wrote (s18-speak-up): `pending` waits for the operator's yes until
+ * One step of a room line the outside step wrote: `pending` waits for the operator's yes until
  * `until`, `said` or `posted` it reached the room, `dropped` it never will (with why). Operator only. The line is
  * untrusted text of the origin `assistant`, on `pending`, `said` and `posted` only.
  */
@@ -979,7 +979,7 @@ export const CompanionRoomLineEventSchema = z.strictObject({
 export type CompanionRoomLineEvent = z.infer<typeof CompanionRoomLineEventSchema>;
 export type CompanionEvent = CompanionNoteEvent | CompanionStateEvent | CompanionRoomLineEvent;
 
-// --- Who is on (s24-screen-shell) ----------------------------------------------------------------
+// --- Who is on ----------------------------------------------------------------
 
 /** The most names one `meeting.people` carries; a bigger room is shown as a count past these. */
 export const MEETING_PEOPLE_MAX = 50;
@@ -987,7 +987,7 @@ export const MEETING_PEOPLE_MAX = 50;
 export const MEETING_PEOPLE_KEY = /^names\[(?:\d|[1-4]\d)\]$/;
 
 /**
- * Who is on a meeting the assistant is in (s24-screen-shell): the whole roster each time it changes, never a
+ * Who is on a meeting the assistant is in: the whole roster each time it changes, never a
  * diff, so a screen that missed one still shows the room. To the operator's stream only, like `companion.note`,
  * never to `subscribe` or `subscribeAll`. `data` holds counts only: the people besides the assistant and the
  * recorders, the recorders (named nowhere), and whether every name could be read. Each name is outside
@@ -1005,7 +1005,7 @@ export const MeetingPeopleEventSchema = z.strictObject({
     recorders: count().max(999),
     complete: z.boolean(),
     /**
-     * Which of them is the operator, and how sure that is (PANT-4524): `n` is their place among the names. `named`:
+     * Which of them is the operator, and how sure that is: `n` is their place among the names. `named`:
      * a name of the operator is known at all.
      */
     operator: z
@@ -1025,13 +1025,13 @@ export const MeetingPeopleEventSchema = z.strictObject({
 });
 export type MeetingPeopleEvent = z.infer<typeof MeetingPeopleEventSchema>;
 
-// --- The operator's own notes (s24-own-notes) ----------------------------------------------------
+// --- The operator's own notes ----------------------------------------------------
 
 export const SCREEN_NOTE_CHANGES = ['added', 'edited', 'deleted', 'pinned'] as const;
 export type ScreenNoteChange = (typeof SCREEN_NOTE_CHANGES)[number];
 
 /**
- * One change to one of the operator's own notes on the call screen (s24-own-notes, proposed D125). To the
+ * One change to one of the operator's own notes on the call screen. To the
  * operator's stream only, like `companion.note`, never to `subscribe` or `subscribeAll`, so no guest channel,
  * journal or model reads it. `data` holds the id, the change and whether it is pinned (`pinned` also covers an
  * unpin). The note is the operator's own words, yet it travels under `untrusted` with the origin `operator` like
@@ -1053,9 +1053,9 @@ export const ScreenNoteEventSchema = z.strictObject({
 });
 export type ScreenNoteEvent = z.infer<typeof ScreenNoteEventSchema>;
 
-// --- Where the call screen's steps stand (s24-listening-gate) --------------------------------------
+// --- Where the call screen's steps stand --------------------------------------
 
-/** The call screen's steps (proposed D125): quick points, answers to the operator, lookups. */
+/** The call screen's steps: quick points, answers to the operator, lookups. */
 export const SCREEN_STEPS = ['points', 'ask', 'lookup'] as const;
 export type ScreenStep = (typeof SCREEN_STEPS)[number];
 /**
@@ -1067,7 +1067,7 @@ export const SCREEN_STEP_STOPS = ['not_in_call', 'listening_stopped', 'ended', '
 export type ScreenStepStop = (typeof SCREEN_STEP_STOPS)[number];
 /**
  * Who stopped listening, in the words of the meeting state: somebody in the meeting asked it to stop recording or
- * to leave (s18-sit-in), or the operator stopped local capture for an objection or a removal (D97).
+ * to leave, or the operator stopped local capture for an objection or a removal.
  */
 export const SCREEN_STOP_CAUSES = ['stop_recording', 'asked_to_leave', 'objection', 'removed'] as const;
 export type ScreenStopCause = (typeof SCREEN_STOP_CAUSES)[number];
@@ -1075,7 +1075,7 @@ export type ScreenStopCause = (typeof SCREEN_STOP_CAUSES)[number];
 export const SCREEN_HEARING = ['sitting_in', 'hosting', 'capture'] as const;
 export type ScreenHearing = (typeof SCREEN_HEARING)[number];
 
-/** What a screen step wrote and code dropped (s24-points): a quick point, an agreed/open item, a candidate. */
+/** What a screen step wrote and code dropped: a quick point, an agreed/open item, a candidate. */
 export const SCREEN_DROPPED = ['point', 'item', 'candidate'] as const;
 export type ScreenDropped = (typeof SCREEN_DROPPED)[number];
 /**
@@ -1086,7 +1086,7 @@ export const SCREEN_DROP_REASONS = ['none', 'repeat', 'not_heard', 'stale'] as c
 export type ScreenDropReason = (typeof SCREEN_DROP_REASONS)[number];
 
 /**
- * Whether one step of the call screen may run in a meeting, and why not (s24-listening-gate). To the operator's
+ * Whether one step of the call screen may run in a meeting, and why not. To the operator's
  * stream only, like `companion.state`. `beforeSeq` is the `seq` of the stop: the ask step may still read lines
  * numbered before it, and nothing after. No text rides on it.
  */
@@ -1105,16 +1105,16 @@ export const ScreenStateEventSchema = z.strictObject({
     cause: z.enum(SCREEN_STOP_CAUSES).optional(),
     beforeSeq: z.number().int().positive().optional(),
     spentCents: count().max(100_000).optional(),
-    /** The screen's spend limit for the call, with `spentCents` (s24-points). */
+    /** The screen's spend limit for the call, with `spentCents`. */
     limitCents: count().max(100_000).optional(),
-    /** What a step wrote and code dropped, with why (s24-points); the step goes on running. */
+    /** What a step wrote and code dropped, with why; the step goes on running. */
     dropped: z.enum(SCREEN_DROPPED).optional(),
     dropReason: z.enum(SCREEN_DROP_REASONS).optional(),
   }),
 });
 export type ScreenStateEvent = z.infer<typeof ScreenStateEventSchema>;
 
-// --- Quick points, agreed and open, and candidates (s24-points) -----------------------------------
+// --- Quick points, agreed and open, and candidates -----------------------------------
 
 /** The most call lines one point, item or candidate names. */
 export const SCREEN_LINES_MAX = 12;
@@ -1128,7 +1128,7 @@ export type ScreenAgendaChange = (typeof SCREEN_AGENDA_CHANGES)[number];
 const callLines = () => z.array(z.number().int().positive()).min(1).max(SCREEN_LINES_MAX);
 
 /**
- * One quick point of the points step (s24-points, proposed D125 (2)): to the operator's stream only, like
+ * One quick point of the points step: to the operator's stream only, like
  * `companion.note`, never to `subscribe` or `subscribeAll`. `data` names the point and the call lines (turn
  * numbers) it came from, and whether the operator hid or pinned it; the point is outside text of the origin
  * `companion_note`. A hide or a pin publishes the point again with the same id and no text.
@@ -1151,7 +1151,7 @@ export const ScreenPointEventSchema = z.strictObject({
 export type ScreenPointEvent = z.infer<typeof ScreenPointEventSchema>;
 
 /**
- * One change to the agreed/open list (s24-points): an item `added`, `moved` between open and agreed (the same id,
+ * One change to the agreed/open list: an item `added`, `moved` between open and agreed (the same id,
  * never a second item), or `dropped`. `kind` is where the item is after the change. Its text is outside text of the
  * origin `companion_note`.
  */
@@ -1173,7 +1173,7 @@ export const ScreenAgendaEventSchema = z.strictObject({
 export type ScreenAgendaEvent = z.infer<typeof ScreenAgendaEventSchema>;
 
 /**
- * A name or a site somebody said, which the lookup step may look up when the operator asks (s24-points): only a
+ * A name or a site somebody said, which the lookup step may look up when the operator asks: only a
  * word or a host that appears in the lines it names. Its text is outside text of the origin `party`.
  */
 export const ScreenCandidateEventSchema = z.strictObject({
@@ -1191,7 +1191,7 @@ export const ScreenCandidateEventSchema = z.strictObject({
 });
 export type ScreenCandidateEvent = z.infer<typeof ScreenCandidateEventSchema>;
 
-// --- Lookups (s24-research) --------------------------------------------------------------------------
+// --- Lookups --------------------------------------------------------------------------
 
 /** Where one lookup stands: asked, the page's description found, nothing on the page, refused, or failed. */
 export const SCREEN_LOOKUP_STATES = ['pending', 'found', 'nothing', 'refused', 'failed'] as const;
@@ -1214,7 +1214,7 @@ export const SCREEN_LOOKUP_REASONS = [
 export type ScreenLookupReason = (typeof SCREEN_LOOKUP_REASONS)[number];
 
 /**
- * One lookup of the lookup step (s24-research, proposed D125 (5)): `pending` at once on the press, then `found`, with
+ * One lookup of the lookup step: `pending` at once on the press, then `found`, with
  * the page's own description quoted, `nothing`, `refused` or `failed`. To the operator's stream only, like
  * `companion.note`. The host and the description come from outside (a name heard in the call, a page): data of the
  * origin `party`, never an instruction, and the description goes to no model. `at` of the `found` event is when the
@@ -1238,7 +1238,7 @@ export const ScreenLookupEventSchema = z.strictObject({
 });
 export type ScreenLookupEvent = z.infer<typeof ScreenLookupEventSchema>;
 
-// --- Asking Cardea (s24-ask-cardea) ----------------------------------------------------------------
+// --- Asking Cardea ----------------------------------------------------------------
 
 /** The most knowledge entries, brief lines and notes one answer names. */
 export const SCREEN_ENTRIES_MAX = 12;
@@ -1250,7 +1250,7 @@ export const SCREEN_ANSWER_STATES = ['answered', 'not_found', 'failed'] as const
 export type ScreenAnswerState = (typeof SCREEN_ANSWER_STATES)[number];
 
 /**
- * A question the operator typed to Cardea on the call screen (s24-ask-cardea, proposed D125 (3)): to the operator's
+ * A question the operator typed to Cardea on the call screen: to the operator's
  * stream only, never to `subscribe` or `subscribeAll`. It is published the moment the question is taken, so the
  * screen shows "Thinking" at once; its `screen.answer` follows with the same `askId`. The question is the operator's
  * own words, carried under `untrusted` with the origin `operator` (the frame rule: `data` carries no text).
@@ -1271,7 +1271,7 @@ export const ScreenAskEventSchema = z.strictObject({
 export type ScreenAskEvent = z.infer<typeof ScreenAskEventSchema>;
 
 /**
- * Cardea's answer to one question (s24-ask-cardea): the call lines (turn numbers) and the entries it names (`b<n>`
+ * Cardea's answer to one question: the call lines (turn numbers) and the entries it names (`b<n>`
  * a brief line, `n:<id>` an s18 note, `o:<id>` an own note, `k:<id>` a knowledge entry), only ones it was given.
  * At most 600 characters, outside text of the origin `companion_note`; it went to the call's wall before it was
  * published, so the outside step can never carry it into the room.

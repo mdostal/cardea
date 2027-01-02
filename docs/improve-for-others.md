@@ -1,8 +1,8 @@
 # Improve for others
 
-Status: **built (PANT-3499, s23-setting-and-approval; PANT-3500, s23-export).** A real share from a real install is not proven live yet (`docs/live-checks.yaml`, `share-approve-real-install`), nor is a real filing on GitHub (`share-export-real-github`).
+Status: **built.** A real share from a real install is not proven live yet (`docs/live-checks.yaml`, `share-approve-real-install`), nor is a real filing on GitHub (`share-export-real-github`).
 
-Improve for others lets an install share what its scored calls taught, so Cardea gets better for everybody. It is the install-wide setting `share.improve_for_others`, off on a new install. The plan is `.pHive/epics/cardea-s23-improve-for-others/docs/plan.md`, sections 4.1 to 4.3.
+Improve for others lets an install share what its scored calls taught, so Cardea gets better for everybody. It is the install-wide setting `share.improve_for_others`, off on a new install.
 
 ## What can leave
 
@@ -27,7 +27,7 @@ Your GitHub account is visible on what you file, and a filed lesson is public un
 
 ## Switching it on and off
 
-- **On is protected (D41).** At the CLI, `cardea share set on` shows the help below and a person types yes at a terminal; a script with `--yes` is refused. Over the API with a token, over MCP and from the setup chat, `share.set` only creates a pending approval, which a person approves with `cardea approve <id>` (the code typed back) or with one click in a signed-in browser ([browser-approvals.md](browser-approvals.md)).
+- **On is protected.** At the CLI, `cardea share set on` shows the help below and a person types yes at a terminal; a script with `--yes` is refused. Over the API with a token, over MCP and from the setup chat, `share.set` only creates a pending approval, which a person approves with `cardea approve <id>` (the code typed back) or with one click in a signed-in browser ([browser-approvals.md](browser-approvals.md)).
 - **Off takes effect at once**, with a confirmation a script can give (`cardea share set off --yes`): every share not approved is deleted and Cardea prepares no new ones. Approved shares stay, so their hash stays in the audit.
 
 ## Each share is approved after reading its exact text

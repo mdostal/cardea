@@ -1,4 +1,4 @@
-// Placing the times of a saved chat (PANT-2758). A copied chat says "10:02 AM" without a day, and a chat
+// Placing the times of a saved chat. A copied chat says "10:02 AM" without a day, and a chat
 // saved with a recording says "00:12:34" from its start; the meeting gives the day and the start, and
 // the operator's time zone turns a clock time into an instant.
 

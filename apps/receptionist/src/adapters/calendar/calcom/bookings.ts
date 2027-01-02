@@ -1,4 +1,4 @@
-// From Cal.com v2 bookings to the `calendar` contract (d4-calendar-calcom, D4.3).
+// From Cal.com v2 bookings to the `calendar` contract.
 // Pure: JSON in, `CalendarEvent` out. Every text field is untrusted data from outside.
 import { z } from 'zod';
 import type {
@@ -55,7 +55,7 @@ const STATUS_MAP: Record<CalcomStatus, CalendarEventStatus> = {
 };
 
 /**
- * What the host said (PANT-4248). A booking that is `accepted` may have been confirmed by the booking page alone, so
+ * What the host said. A booking that is `accepted` may have been confirmed by the booking page alone, so
  * it is no answer of theirs. Cal.com has no mark for a private booking either.
  */
 const ANSWERS: Partial<Record<CalcomStatus, CalendarAnswer>> = {

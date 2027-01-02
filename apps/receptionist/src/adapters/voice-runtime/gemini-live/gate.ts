@@ -1,4 +1,4 @@
-// The speech gate (PANT-2921, grill L1, L7, L8): Live's audio for one response is held in Cardea and
+// The speech gate (grill L1, L7, L8): Live's audio for one response is held in Cardea and
 // released to the phone only as far as the guarded transcript covers it. Audio is measured exactly,
 // by its bytes of 8 kHz mu-law; guarded text covers audio at a fast-side rate of 50 ms a letter
 // (20 letters a second), so the gate never releases more than the guarded words could take to say.

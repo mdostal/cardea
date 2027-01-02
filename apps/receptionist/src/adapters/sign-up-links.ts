@@ -1,4 +1,4 @@
-// Every page where setup sends a person to make an account with a provider (PANT-3528), in one table. A provider
+// Every page where setup sends a person to make an account with a provider, in one table. A provider
 // with a referral programme Cardea's makers have joined gets a `referral` link beside its plain one; the guide
 // then says so next to the link. No provider has one yet: joining is the operator's step (docs/sign-up-links.md).
 //

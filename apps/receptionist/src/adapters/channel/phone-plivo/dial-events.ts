@@ -1,4 +1,4 @@
-// What Plivo says while the operator's phone is rung (PANT-3653). Plivo's documentation (read 27 December
+// What Plivo says while the operator's phone is rung. Plivo's documentation (read 27 December
 // 2026) lists the `DialAction` values answer, connected, hangup and digits without saying what they mean, and
 // does not say what `DialStatus` is when somebody answers and nobody presses the key. So a forward counts as
 // taken only when `connected` came after `answer`; anything missing, or in an order not known, does not.

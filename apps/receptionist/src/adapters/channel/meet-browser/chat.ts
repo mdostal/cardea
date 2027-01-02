@@ -79,7 +79,7 @@ export function panelReader(
   };
 }
 
-// Serialized into the tab. Posts the operator's own text (networking mode's intro, PANT-2766) through the
+// Serialized into the tab. Posts the operator's own text (networking mode's intro) through the
 // chat composer of the joiner's admitted tab; false when the panel or its composer is not there.
 export function writePanel({ room, text }: { room: string; text: string }): boolean {
   if (location.origin !== 'https://meet.google.com' || location.pathname.replace(/\/$/, '') !== `/${room}`)

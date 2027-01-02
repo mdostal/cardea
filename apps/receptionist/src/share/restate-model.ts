@@ -1,4 +1,4 @@
-// The judge model as the restater of s23-restate (docs/plan.md section 3.3 of cardea-s23-improve-for-others). It
+// The judge model as the restater of restate.ts. It
 // drafts only a wording: fixed rules, the record as data parts, a strict answer schema, no tools and a time limit.
 // Whatever it answers, restate.ts takes only the text (and the question kind) and the checker decides.
 import {

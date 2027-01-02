@@ -1,4 +1,4 @@
--- Finding what was said (PANT-4255, s42-find): every kept transcript line, and every line of the notes, folded to plain
+-- Finding what was said: every kept transcript line, and every line of the notes, folded to plain
 -- lower-case words so that accents and capitals do not matter, with a full-text index over three-letter pieces so that
 -- parts of words are found. Everything here is derived: the words that are shown are read from where they are stored.
 --

@@ -1,4 +1,4 @@
-// The one place every line passes on its way into a meeting (PANT-4301). While the receptionist only listens, a line
+// The one place every line passes on its way into a meeting. While the receptionist only listens, a line
 // is refused here unless it says why it may still be heard, so a part added later is quiet without having to know the
 // rule. The runner puts it around the way in, and everything that speaks there (the conversation, the welcome, the
 // fixed lines, a warning to a guest, the operator through it, the sound of a speech model) goes through it.

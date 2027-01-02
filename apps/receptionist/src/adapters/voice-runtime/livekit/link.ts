@@ -1,4 +1,4 @@
-// The link between Cardea and the LiveKit agent worker (s1-livekit-runtime).
+// The link between Cardea and the LiveKit agent worker.
 // LiveKit Agents runs each room's job in its own child process, so the
 // engine (which lives in the Cardea process with the host, the gate and the
 // memory) cannot be called in-process. The worker job connects back over a
@@ -172,7 +172,7 @@ export interface LinkServerOptions {
   onLink(link: CardeaLink, room: string): void;
   /** How long a connection may take to say hello. */
   helloTimeoutMs?: number;
-  /** The loopback port to listen on (CARDEA_VOICE_LINK_PORT, PANT-3634); a free one when absent. */
+  /** The loopback port to listen on (CARDEA_VOICE_LINK_PORT); a free one when absent. */
   port?: number;
 }
 

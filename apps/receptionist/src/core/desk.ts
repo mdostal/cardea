@@ -1,4 +1,4 @@
-// The install desk's shared LinkedIn intake (S13.17, PANT-3240, D103): the services behind the
+// The install desk's shared LinkedIn intake: the services behind the
 // `desk.connection.*`, `desk.intake`, `desk.paste` and `desk.item.show` operations.
 //
 // The connection is the install's own binding with its own signing key (in the `_install` secret scope),
@@ -162,7 +162,7 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
   async function run<T>(home: HomePath, fn: (desk: ReturnType<typeof createDeskRouter>) => Promise<T>): Promise<T> {
     const opened = router(home);
     try {
-      // Anything a crashed or stopped worker left pending goes first (S13.17: resume on restart).
+      // Anything a crashed or stopped worker left pending goes first (resume on restart).
       await opened.desk.resume();
       return await fn(opened.desk);
     } catch (error) {
@@ -191,7 +191,7 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
     },
 
     /**
-     * Enrolls or drains the install's one call connection (S13.20). Its account is the receptionist on
+     * Enrolls or drains the install's one call connection. Its account is the receptionist on
      * the install line; it must be a ready receptionist here, and the approved rules need a default.
      */
     async configureCalls(home: HomePath, mode: 'connect' | 'disconnect', account: string | undefined) {
@@ -290,7 +290,7 @@ export function deskService(mechanism: AdapterMechanism, linkedin: LinkedinServi
       return readDeskItem(home, id);
     },
 
-    /** The operator's own check of a screened item (S13.18). */
+    /** The operator's own check of a screened item. */
     async resolve(home: HomePath, id: string, resolution: DeskScreenResolution) {
       await run(home, (desk) => desk.resolve(id, resolution));
       const found = await readDeskItem(home, id);

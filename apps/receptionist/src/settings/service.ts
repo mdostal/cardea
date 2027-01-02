@@ -1,4 +1,4 @@
-// The settings service (R0.15): reads, seeds and changes the settings document of one receptionist
+// The settings service: reads, seeds and changes the settings document of one receptionist
 // in that receptionist's own file, and the install-level document in the registry. Every change is
 // validated first, written in one transaction with a bump of `meta.settings_revision` and exactly
 // one audit row, and nothing is written when a check fails.
@@ -6,7 +6,7 @@
 // Three more things live here and are wired into the composition root by a later story: the chooser
 // (for a slug, the adapters to resolve and the settings revision), the start check that blocks only
 // the receptionist whose stored settings name an adapter this build does not have, and the answer
-// rules inside `response_rules`, whose widening needs a person (D41).
+// rules inside `response_rules`, whose widening needs a person.
 
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
@@ -354,7 +354,7 @@ export async function readSettings(store: Store): Promise<StoredSettings> {
 }
 
 /**
- * The connections a receptionist has stored and whether it may respond at all (PANT-2940): what
+ * The connections a receptionist has stored and whether it may respond at all: what
  * decides whether approving a held Gmail draft sends it.
  */
 export async function storedMailConnections(store: Store) {
@@ -376,7 +376,7 @@ export async function writeSettings(tx: Store, document: SettingsDocument): Prom
 }
 
 /**
- * Keeps the name of the operator's own tile, tapped in a meeting (PANT-4524), for the next one. One that cannot be
+ * Keeps the name of the operator's own tile, tapped in a meeting, for the next one. One that cannot be
  * kept, or no longer fits, counts for that meeting only. The names that are kept now.
  */
 export async function keepOperatorName(
@@ -469,7 +469,7 @@ function withInvitations(
 export interface SeedChoices {
   scripted?: ScriptedChoices;
   brainModel?: string;
-  /** "Quick only" (PANT-3537): no deep thinker. Left out, there is one when the company has a stronger model. */
+  /** "Quick only": no deep thinker. Left out, there is one when the company has a stronger model. */
   quickOnly?: true;
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean; wording?: string };
@@ -483,25 +483,25 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
-  /** The answer to the room sound question (D79); only what differs from the defaults is stored. */
+  /** The answer to the room sound question; only what differs from the defaults is stored. */
   room_sound?: Partial<RoomSoundSettings>;
-  /** How it sounds (PANT-3007): the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
+  /** How it sounds: the `persona` keys and `chattiness` the wizard's sound step chose; left out, the defaults. */
   persona?: { fillers?: boolean; offers?: readonly { kind: OfferKind; text: string }[] };
   chattiness?: Chattiness;
-  /** Asking for context first (PANT-2946): the `context_asks` lines the wizard's step wrote; left out, none. */
+  /** Asking for context first: the `context_asks` lines the wizard's step wrote; left out, none. */
   contextAsks?: ContextAsks;
-  /** What to do with sellers and would-be partners (PANT-3540); left out, they are heard out. */
+  /** What to do with sellers and would-be partners; left out, they are heard out. */
   sellers?: { handling: SellerHandling };
   /**
-   * The role the wizard set up (PANT-3336, D108): its audience and, unless it keeps the owner default (the
-   * receptionist's own entries only), the knowledge levels it is granted. Both are protected (D41).
+   * The role the wizard set up: its audience and, unless it keeps the owner default (the
+   * receptionist's own entries only), the knowledge levels it is granted. Both are protected.
    */
   role?: {
     audience: PersonaAudience;
     knowledge?: readonly string[];
     /** The shipped way of working of a ready-made role (`assistants/role-ways.ts`). */
     way?: { purpose: string; playbook: string };
-    /** Research in calls it hosts (PANT-3342): the role template's defaults; only what differs is written. */
+    /** Research in calls it hosts: the role template's defaults; only what differs is written. */
     research?: ResearchSettings;
   };
   /** Who chose, for the audit rows of these values. */
@@ -510,13 +510,13 @@ export interface SeedChoices {
 
 export interface SeedInput {
   receptionistId: string;
-  /** Being made now, and not one from before there were settings: it gets the recommended orders (PANT-4311). */
+  /** Being made now, and not one from before there were settings: it gets the recommended orders. */
   isNew?: true;
   /** The receptionist's type; the default type when left out. */
   type?: TypeId;
   /** Test seam; production seeds the ten capability ids. */
   capabilities?: readonly string[];
-  /** The setup wizard's choices (f6-apply-rollback); a plain create leaves them out. */
+  /** The setup wizard's choices; a plain create leaves them out. */
   choices?: SeedChoices;
 }
 
@@ -609,7 +609,7 @@ export function withChoices(
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'response_rules.may_respond', to: String(setup.may_respond) });
     }
   }
-  // How it sounds (PANT-3007): only what differs from the defaults is stored, each named in its own audit row.
+  // How it sounds: only what differs from the defaults is stored, each named in its own audit row.
   const persona = choices.persona ?? {};
   if (persona.fillers !== undefined || (persona.offers?.length ?? 0) > 0) {
     document = withPersona(document, {
@@ -637,7 +637,7 @@ export function withChoices(
       // Level ids may be the operator's own, so the key is recorded alone.
       rows.push({ kind: SETTINGS_CHANGED, ...by, key: 'knowledge.levels' });
     }
-    // Only what differs from the defaults is written (PANT-3342).
+    // Only what differs from the defaults is written.
     const research = choices.role.research;
     if (research !== undefined) {
       const changed = (Object.keys(DEFAULT_RESEARCH) as (keyof ResearchSettings)[]).filter(
@@ -701,7 +701,7 @@ async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
   const chosen = withChoices(document, init.receptionistId, init.choices ?? {});
   // One write and one revision: the preset and setup's choices are stored together.
   await writeSettings(tx, chosen.document);
-  // One row per seeded group (B5.16). The preset chose these values, so the actor is the system.
+  // One row per seeded group. The preset chose these values, so the actor is the system.
   const seeded = { actor: 'system', receptionistId: init.receptionistId, seeded: true } as const;
   const rows: AuditRow[] = [
     { kind: SETTINGS_CHANGED, ...seeded, key: 'type', to: document.type },
@@ -718,7 +718,7 @@ async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
 }
 
 /**
- * Gives a new receptionist the settings of its type (B5.1): level, type and rules from the preset,
+ * Gives a new receptionist the settings of its type: level, type and rules from the preset,
  * `may_respond` false whatever the type, the preset's memory adapter and no other adapter. Writes
  * one audit row per seeded group, marked seeded. Changes nothing when settings are already stored.
  */
@@ -746,7 +746,7 @@ interface Settable<T> {
   parse(value: string, document: SettingsDocument): T | typeof INVALID;
   read(document: SettingsDocument): T;
   write(document: SettingsDocument, value: T): SettingsDocument;
-  /** True when going from `from` to `to` gives the receptionist more freedom (B5.3). */
+  /** True when going from `from` to `to` gives the receptionist more freedom. */
   raises?(from: T, to: T): boolean;
   /** The key and values the audit row records, when they are not the key and value set. */
   audited?: { key: string; value(document: SettingsDocument): string };
@@ -760,7 +760,7 @@ const oneOf =
 const bool = (value: string): boolean | typeof INVALID =>
   value === 'true' ? true : value === 'false' ? false : INVALID;
 
-/** The document with some `house_rules` keys replaced (PANT-3530). */
+/** The document with some `house_rules` keys replaced. */
 const withHouseRules = (document: SettingsDocument, change: Partial<StoredHouseRules>): SettingsDocument => ({
   ...document,
   house_rules: { ...document.house_rules, ...change },
@@ -777,7 +777,7 @@ const houseRulesFlag = (name: HouseRulesFlag): Record<string, Settable<boolean>>
   },
 });
 
-/** `house_rules.questions_first_<kind>` (PANT-4292): real questions before a put-through or a booking. */
+/** `house_rules.questions_first_<kind>`: real questions before a put-through or a booking. */
 const houseRulesQuestions = (
   name: 'questions_first_project' | 'questions_first_job' | 'questions_first_partner' | 'questions_first_other',
 ): Record<string, Settable<number>> => ({
@@ -820,8 +820,8 @@ const houseRulesCallerList = (
 });
 
 /**
- * `autonomy.<connection>` (PANT-2940, D88): what one connected message channel may do on its own.
- * A move to a more autonomous mode is protected (D41): only a person confirming at the terminal makes it.
+ * `autonomy.<connection>`: what one connected message channel may do on its own.
+ * A move to a more autonomous mode is protected: only a person confirming at the terminal makes it.
  */
 const autonomySetting = (connection: string, slug: string): Settable<Autonomy> => {
   const entryOf = (document: SettingsDocument) => {
@@ -884,7 +884,7 @@ const safetyChange = (
   audited: { key: `safety.${auditKey}`, value: (document) => rulesHashOf(document.safety) },
 });
 
-/** A text limit (channels plan 4.1): a whole number from 1 to the key's hard upper bound. */
+/** A text limit: a whole number from 1 to the key's hard upper bound. */
 const textLimit = (key: TextLimitKey): Settable<number> => ({
   allowed: `a whole number from 1 to ${TEXT_LIMITS[key].max}`,
   parse: (value) => {
@@ -895,7 +895,7 @@ const textLimit = (key: TextLimitKey): Settable<number> => ({
   write: (document, value) => ({ ...document, text: { ...document.text, [key]: value } }),
 });
 
-/** A number of the search through earlier conversations (m6-recall). */
+/** A number of the search through earlier conversations. */
 const recallNumber = (key: RecallKey): Settable<number> => ({
   allowed: `a whole number from ${RECALL_LIMITS[key].min} to ${RECALL_LIMITS[key].max}`,
   parse: (value) => {
@@ -912,7 +912,7 @@ const talkModelOf = (document: SettingsDocument): string => {
   return typeof model === 'string' ? model : 'none';
 };
 
-/** A number of the background brain's budget (PANT-2904). */
+/** A number of the background brain's budget. */
 const brainNumber = (key: BrainKey): Settable<number> => ({
   allowed: `a whole number from ${BRAIN_LIMITS[key].min} to ${BRAIN_LIMITS[key].max}`,
   parse: (value) => {
@@ -923,13 +923,13 @@ const brainNumber = (key: BrainKey): Settable<number> => ({
   write: (document, value) => ({ ...document, brain: { ...document.brain, [key]: value } }),
 });
 
-/** The document with some improve keys changed; only what was set is stored (PANT-3316). */
+/** The document with some improve keys changed; only what was set is stored. */
 const withImprove = (
   document: SettingsDocument,
   change: NonNullable<SettingsDocument['improve']>,
 ): SettingsDocument => ({ ...document, improve: { ...document.improve, ...change } });
 
-/** `improve.auto.<kind>` (PANT-3316, D106): protected, so only a person at the terminal switches a kind to auto. */
+/** `improve.auto.<kind>`: protected, so only a person at the terminal switches a kind to auto. */
 const improveAuto = (kind: AutoKind): Settable<ImproveMode> => ({
   allowed: IMPROVE_MODES.join(', '),
   parse: oneOf(IMPROVE_MODES),
@@ -944,7 +944,7 @@ const withMeetings = (
   change: NonNullable<SettingsDocument['meetings']>,
 ): SettingsDocument => ({ ...document, meetings: { ...document.meetings, ...change } });
 
-/** The order of the ways into the meetings of one service (PANT-4311); `default` goes by `meetings.order` again. */
+/** The order of the ways into the meetings of one service; `default` goes by `meetings.order` again. */
 const wayOrder = (service: MeetingService): Settable<readonly WayKind[] | undefined> => ({
   allowed: `${WAY_ORDER_RULE}, separated by commas; or default`,
   parse: (value) => {
@@ -973,7 +973,7 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
   },
 });
 
-/** Calling a meeting's phone number (PANT-4256): whether it may at all, and whether for notes alone. */
+/** Calling a meeting's phone number: whether it may at all, and whether for notes alone. */
 const dialInFlag = (key: 'allowed' | 'notes'): Settable<boolean | undefined> => ({
   allowed: 'true or false',
   parse: bool,
@@ -1025,7 +1025,7 @@ const meetingText = (key: 'opening_line' | 'display_name', max: number): Settabl
   },
 });
 
-/** Networking mode's intro (PANT-2766): one part of it changed, the rest kept. */
+/** Networking mode's intro: one part of it changed, the rest kept. */
 const withNetworking = (
   document: SettingsDocument,
   change: Partial<MeetingSettings['networking']>,
@@ -1036,7 +1036,7 @@ const withNetworking = (
   return { ...document, meetings: { ...rest, networking: { ...next, intro_links: [...(next.intro_links ?? [])] } } };
 };
 
-/** Cover for me (s19): one part of the role's cover changed, the rest kept; undefined drops it. */
+/** Cover for me: one part of the role's cover changed, the rest kept; undefined drops it. */
 const withCover = (document: SettingsDocument, change: Partial<MeetingSettings['cover']>): SettingsDocument => {
   const { cover, ...rest } = document.meetings ?? {};
   const next: Record<string, unknown> = { ...cover, ...change };
@@ -1044,7 +1044,7 @@ const withCover = (document: SettingsDocument, change: Partial<MeetingSettings['
   return { ...document, meetings: { ...rest, cover: next as NonNullable<SettingsDocument['meetings']>['cover'] } };
 };
 
-/** The internal assistant sitting in (s18-sit-in): one part changed, the rest kept; undefined drops it. */
+/** The internal assistant sitting in: one part changed, the rest kept; undefined drops it. */
 const withCompanion = (document: SettingsDocument, change: Partial<MeetingSettings['companion']>): SettingsDocument => {
   const { companion, ...rest } = document.meetings ?? {};
   const next: Record<string, unknown> = { ...companion, ...change };
@@ -1065,7 +1065,7 @@ const greetingFor = (document: SettingsDocument, line: string | null): { greetin
 };
 
 type StoredScreening = Readonly<Record<string, unknown>>;
-/** The key the list of phones is audited and refused by (PANT-3738). */
+/** The key the list of phones is audited and refused by. */
 const FORWARD_TARGETS_SETTING = 'handover.targets';
 
 /** The phones callers are put through to, as stored; a list that does not read is no list. */
@@ -1098,7 +1098,7 @@ function personLineOf(document: SettingsDocument): string | null {
   return typeof personAnswer === 'string' ? personAnswer : null;
 }
 
-/** One of the companion's own lines (s18-sit-in): operator text, or default for the built-in one. */
+/** One of the companion's own lines: operator text, or default for the built-in one. */
 const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string | null> => ({
   allowed: `1 to ${COMPANION_LINE_MAX} characters on one line, or default`,
   parse: (value) => {
@@ -1110,7 +1110,7 @@ const companionLine = (key: 'announcement' | 'not_person_line'): Settable<string
   write: (document, value) => withCompanion(document, { [key]: value ?? undefined }),
 });
 
-/** One of the companion's choices (s18-sit-in, proposed D118). */
+/** One of the companion's choices. */
 const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'private_note'>(
   key: K,
   values: readonly MeetingSettings['companion'][K][],
@@ -1121,7 +1121,7 @@ const companionChoice = <K extends 'room_voice' | 'ask_about' | 'sit_in' | 'priv
   write: (document, value) => withCompanion(document, { [key]: value }),
 });
 
-/** One of the inside step's limits (s18-notice, proposed D121): a whole number in its range. */
+/** One of the inside step's limits: a whole number in its range. */
 const companionNumber = (
   key:
     | 'notes_per_call'
@@ -1142,7 +1142,7 @@ const companionNumber = (
 });
 
 /**
- * The internal role's own value for one of those limits (PANT-3493): a whole number in the same range, or `default`
+ * The internal role's own value for one of those limits: a whole number in the same range, or `default`
  * to drop it so the meeting receptionist's value applies again.
  */
 const companionRoleNumber = (
@@ -1194,7 +1194,7 @@ const meetingKeepDays: Settable<number | null> = {
   raises: (from, to) => to !== null && (from === null || to < from),
 };
 
-/** How long a host waits for the first person (PANT-4933): `booked_end` until the invitation's end, or minutes. */
+/** How long a host waits for the first person: `booked_end` until the invitation's end, or minutes. */
 const meetingGuestWait: Settable<number | null> = {
   allowed: `${meetingNumberAllowed('guest_wait_minutes')}, or booked_end`,
   parse: (value) => {
@@ -1245,7 +1245,7 @@ const personaText = (field: 'department' | 'purpose' | 'playbook', max: number):
   write: (document, value) => withPersona(document, { [field]: value === '' ? undefined : value }),
 });
 
-/** One direction of the referral terms (PANT-3315): a range in whole percent; empty or `none` clears it. */
+/** One direction of the referral terms: a range in whole percent; empty or `none` clears it. */
 const referralTerm = (direction: ReferralDirection): Settable<ReferralRange | null> => ({
   allowed: `whole percent of the referred work from 0 to ${PERSONA_CAPS.referralPercent}, one figure or a range (10 or 10-15), or none to clear`,
   parse: (value) => {
@@ -1262,7 +1262,7 @@ const referralTerm = (direction: ReferralDirection): Settable<ReferralRange | nu
   },
 });
 
-/** One context-ask line (PANT-2946, G29): empty or `none` clears it. */
+/** One context-ask line: empty or `none` clears it. */
 const contextAskLine = (key: ContextAskKey): Settable<string> => ({
   allowed: `one line of at most ${CONTEXT_ASK_LINE_MAX} characters, or none to clear`,
   parse: (value) => parseContextAskLine(value) ?? INVALID,
@@ -1274,14 +1274,14 @@ const contextAskLine = (key: ContextAskKey): Settable<string> => ({
   },
 });
 
-/** The context-ask lines as settings show lists them (PANT-2946). */
+/** The context-ask lines as settings show lists them. */
 function contextAskRows(document: SettingsDocument): SettingsView['settings'] {
   const asks = contextAsksOf(document);
   return CONTEXT_ASK_KEYS.map((key) => ({ setting: `context_asks.${key}`, value: asks[key] ?? 'none' }));
 }
 
-/** The persona block as settings show lists it (PANT-3003). */
-/** The granted levels an outside persona may not read (PANT-3315): every level a guest may not hear. */
+/** The persona block as settings show lists it. */
+/** The granted levels an outside persona may not read: every level a guest may not hear. */
 function internalGrants(document: SettingsDocument, levels: readonly KnowledgeLevel[]): string[] {
   return (document.knowledge?.levels ?? []).filter((id) => {
     const level = levels.find((l) => l.id === id);
@@ -1318,7 +1318,7 @@ function personaRows(document: SettingsDocument): SettingsView['settings'] {
   ];
 }
 
-/** `human_review.<kind>` (PANT-3807): on or off; off is the default and widens what goes out unasked. */
+/** `human_review.<kind>`: on or off; off is the default and widens what goes out unasked. */
 function humanReviewSettable(kind: HumanReviewKind): Record<string, Settable<boolean>> {
   return {
     [`human_review.${kind}`]: {
@@ -1366,7 +1366,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
-  // How callers are told that the call is recorded (PANT-4294). Audited by its kind, never the sentence.
+  // How callers are told that the call is recorded. Audited by its kind, never the sentence.
   'recording.wording': {
     allowed: `short, long, or your own sentence: at least three words, at most ${OWN_WORDING_MAX} characters on one line, never one that says the call is not recorded`,
     parse: (value) => parseWording(value) ?? INVALID,
@@ -1433,8 +1433,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, notices: { ...document.notices, include_brief: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
-  // Turning it on lets a finished call or meeting send its contact to the contact book with no hold
-  // (PANT-2881, D81): it needs a person at the terminal, like `response_rules.may_respond`.
+  // Turning it on lets a finished call or meeting send its contact to the contact book with no hold:
+  // it needs a person at the terminal, like `response_rules.may_respond`.
   'contacts_sink.auto_send': {
     allowed: 'true or false',
     parse: bool,
@@ -1454,7 +1454,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, replies: { ...document.replies, hold: value } }),
     raises: (from, to) => from && !to,
   } satisfies Settable<boolean>,
-  // PANT-3807: with one on, that kind of message waits for an approval of its exact text in Human Review.
+  // With one on, that kind of message waits for an approval of its exact text in Human Review.
   // Turning one off is protected like `replies.hold` (isHumanReviewOff).
   ...humanReviewSettable('reply'),
   ...humanReviewSettable('new_message'),
@@ -1476,7 +1476,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
-  // Push notifications to the operator's browsers (s12-push), one switch per kind; the body never holds caller text.
+  // Push notifications to the operator's browsers, one switch per kind; the body never holds caller text.
   ...Object.fromEntries(
     PUSH_KINDS.map((kind) => [
       `push.${kind}`,
@@ -1491,7 +1491,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       } satisfies Settable<boolean>,
     ]),
   ),
-  // Where a caller is put through (PANT-3653): the phone, a browser that takes notifications, or both in turn.
+  // Where a caller is put through: the phone, a browser that takes notifications, or both in turn.
   'handover.ring': {
     allowed: HANDOVER_RINGS.join(', '),
     parse: oneOf(HANDOVER_RINGS),
@@ -1508,7 +1508,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: handoverWaitSecondsOf,
     write: (document, value) => ({ ...document, handover: { ...document.handover, wait_seconds: value } }),
   } satisfies Settable<number>,
-  // Who reaches the operator, how long the phone rings and who is rung next (PANT-3738, D152).
+  // Who reaches the operator, how long the phone rings and who is rung next.
   'handover.through': {
     allowed: THROUGH_CHOICES.join(', '),
     parse: oneOf(THROUGH_CHOICES),
@@ -1577,8 +1577,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'memory.recall_max_chars': recallNumber('recall_max_chars'),
   'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
   'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
-  // Protected: the conversation then also goes to a second model, at its own cost (PANT-2904, D41).
-  // The quick model that talks (PANT-3629), of the company already chosen; another company is `settings.adapter`.
+  // Protected: the conversation then also goes to a second model, at its own cost.
+  // The quick model that talks, of the company already chosen; another company is `settings.adapter`.
   'talk.model': {
     allowed: `a model name of the receptionist's llm provider (at most ${BRAIN_MODEL_MAX} characters)`,
     parse: (value) => (value.length <= BRAIN_MODEL_MAX && BRAIN_MODEL_PATTERN.test(value) ? value : INVALID),
@@ -1625,7 +1625,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'brain.timeout_ms': brainNumber('timeout_ms'),
   'brain.max_thoughts': brainNumber('max_thoughts'),
-  // The research brief in calls it hosts (PANT-3342). Protected: raising one widens what a guest hears (D41).
+  // The research brief in calls it hosts. Protected: raising one widens what a guest hears.
   'research.in_calls': {
     allowed: RESEARCH_IN_CALLS.join(', '),
     parse: oneOf(RESEARCH_IN_CALLS),
@@ -1647,7 +1647,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, research: { ...document.research, drive: value } }),
     raises: researchRaises.drive,
   } satisfies Settable<boolean>,
-  // The call screen's spend per call (s24-points). Protected: it is what a call may cost (D41).
+  // The call screen's spend per call. Protected: it is what a call may cost.
   'screen.spend_cents': {
     allowed: `a whole number from ${SCREEN_SPEND_CENTS.min} to ${SCREEN_SPEND_CENTS.max}`,
     parse: (value) => {
@@ -1657,7 +1657,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => screenOf(document).spend_cents,
     write: (document, value) => ({ ...document, screen: { ...document.screen, spend_cents: value } }),
   } satisfies Settable<number>,
-  // Whether the screen's ask step still answers from the lines heard before a stop (s24-ask-cardea). Off: a stop
+  // Whether the screen's ask step still answers from the lines heard before a stop. Off: a stop
   // ends the ask step too.
   'screen.ask_after_stop': {
     allowed: 'true or false',
@@ -1665,7 +1665,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => screenOf(document).ask_after_stop,
     write: (document, value) => ({ ...document, screen: { ...document.screen, ask_after_stop: value } }),
   } satisfies Settable<boolean>,
-  // Every company host heard looked up without a press (s24-research). Protected: hosts leave the install (D41).
+  // Every company host heard looked up without a press. Protected: hosts leave the install.
   'screen.lookup.auto': {
     allowed: 'true or false',
     parse: bool,
@@ -1675,8 +1675,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       screen: { ...document.screen, lookup: { ...document.screen?.lookup, auto: value } },
     }),
   } satisfies Settable<boolean>,
-  // Protected: a finished call then goes to another model, at its own cost (PANT-3286, D41).
-  // The improvement loop (PANT-3316, D106): which kinds apply by themselves, the bar and the money limit of a run.
+  // Protected: a finished call then goes to another model, at its own cost.
+  // The improvement loop: which kinds apply by themselves, the bar and the money limit of a run.
   ...Object.fromEntries(AUTO_KINDS.map((kind) => [`improve.auto.${kind}`, improveAuto(kind)])),
   'improve.bar': {
     allowed: 'a whole number from 1 to 100',
@@ -1710,7 +1710,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
   'text.sessions_per_day': textLimit('sessions_per_day'),
-  // The first words on a call (PANT-3609, D136): kept with the screening rules, where the phone reads them.
+  // The first words on a call: kept with the screening rules, where the phone reads them.
   'calls.opening_line': {
     allowed: `1 to ${SCREENING_CAPS.greeting} characters on one line, with {name} and {answers_for} filled in, or default`,
     parse: (value) => {
@@ -1730,7 +1730,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       } as SettingsDocument;
     },
   } satisfies Settable<string | null>,
-  // What it answers to a sincere "are you a person?" (PANT-3621), on calls and in meetings alike.
+  // What it answers to a sincere "are you a person?", on calls and in meetings alike.
   'calls.person_answer': {
     allowed: `1 to ${SCREENING_CAPS.personAnswer} characters on one line that say it is not a person, with {name} and {answers_for} filled in, or default`,
     parse: (value) => {
@@ -1842,16 +1842,16 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
-  // The opening names this meeting's own invitation title (PANT-3003): who hears it is the meeting.
+  // The opening names this meeting's own invitation title: who hears it is the meeting.
   'meetings.say_title': meetingWord('say_title', 'true or false', bool),
-  // The readiness check before a meeting (PANT-3284).
+  // The readiness check before a meeting.
   'meetings.when_not_ready': meetingWord('when_not_ready', WHEN_NOT_READY.join(' or '), oneOf(WHEN_NOT_READY)),
   'meetings.few_entries_ok': meetingWord('few_entries_ok', 'true or false', bool),
   'meetings.greet_arrivals': meetingWord('greet_arrivals', 'true or false', bool),
   'meetings.wait_for_people': meetingWord('wait_for_people', 'true or false', bool),
-  // A picture of the meeting room in the live view (PANT-3375): who sees it is the operator.
+  // A picture of the meeting room in the live view: who sees it is the operator.
   'meetings.room_picture': meetingWord('room_picture', ROOM_PICTURE.join(' or '), oneOf(ROOM_PICTURE)),
-  // Networking mode's intro (PANT-2766): operator text posted to a meeting chat, and whether it waits for the operator.
+  // Networking mode's intro: operator text posted to a meeting chat, and whether it waits for the operator.
   'meetings.networking.intro_text': {
     allowed: `1 to ${INTRO_TEXT_MAX} characters on one line, or none`,
     parse: (value) => {
@@ -1902,7 +1902,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).networking.chat_invites,
     write: (document, value) => withNetworking(document, { chat_invites: value }),
   } satisfies Settable<boolean>,
-  // Cover for me (s19): turning cover on is protected (D41, protected.ts); notes, N and the names are not.
+  // Cover for me: turning cover on is protected (protected.ts); notes, N and the names are not.
   'meetings.cover.mode': {
     allowed: COVER_MODES.join(' or '),
     parse: oneOf(COVER_MODES),
@@ -1945,7 +1945,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => meetingsOf(document).cover.operator_spoken_name ?? null,
     write: (document, value) => withCover(document, { operator_spoken_name: value ?? undefined }),
   } satisfies Settable<string | null>,
-  // The internal assistant sitting in (s18-sit-in, proposed D118): every key is protected (protected.ts).
+  // The internal assistant sitting in: every key is protected (protected.ts).
   'meetings.companion.announcement': companionLine('announcement'),
   'meetings.companion.not_person_line': companionLine('not_person_line'),
   'meetings.companion.room_voice': companionChoice('room_voice', COMPANION_ROOM_VOICE),
@@ -2128,14 +2128,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).keep_limit,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
   } satisfies Settable<number>,
-  // `send_through` lets a seller reach a forward target, so every value waits for a person (D41, PANT-3540).
+  // `send_through` lets a seller reach a forward target, so every value waits for a person.
   'sellers.handling': {
     allowed: SELLER_HANDLINGS.join(', '),
     parse: oneOf(SELLER_HANDLINGS),
     read: (document) => sellersOf(document).handling,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, handling: value } }),
   } satisfies Settable<SellerHandling>,
-  // The operator's own rules for calls (PANT-3530). Defaults are filled in by houseRulesOf, never stored.
+  // The operator's own rules for calls. Defaults are filled in by houseRulesOf, never stored.
   ...houseRulesFlag('prices_from_knowledge'),
   ...houseRulesFlag('ask_one_pager'),
   ...houseRulesFlag('one_pager_auto_send'),
@@ -2264,7 +2264,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       return { ...document, room_sound: value === ANY_OWN_SOUND ? rest : { ...rest, own: value } };
     },
   } satisfies Settable<string>,
-  // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
+  // Protected: it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
   // then wins over the character's chattiness.
   chattiness: {
     allowed: CHATTINESS.join(', '),
@@ -2272,7 +2272,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => chattinessSettingOf(document) ?? null,
     write: (document, value) => ({ ...document, chattiness: value ?? undefined }),
   } satisfies Settable<Chattiness | null>,
-  // How it answers "what can you do" (PANT-3003). Protected: each changes what callers hear (D41).
+  // How it answers "what can you do". Protected: each changes what callers hear.
   'persona.offers.add': {
     allowed: `<kind>: <words>, kind one of ${OFFER_KINDS.join(', ')}, words 1 to ${PERSONA_CAPS.offer} characters on one line (at most ${PERSONA_CAPS.offers})`,
     parse: (value, document) => {
@@ -2329,12 +2329,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<PersonaSettings['examples']>,
   'persona.department': personaText('department', PERSONA_CAPS.department),
   'persona.purpose': personaText('purpose', PERSONA_CAPS.purpose),
-  // Referral terms, one key per direction so who pays whom is never shorthand (PANT-3315).
+  // Referral terms, one key per direction so who pays whom is never shorthand.
   ...Object.fromEntries(
     REFERRAL_DIRECTIONS.map((direction) => [`persona.referral.${direction}`, referralTerm(direction)]),
   ),
   'persona.playbook': personaText('playbook', PERSONA_CAPS.playbook),
-  // Outside or inside (PANT-3315): an outside persona never reads an internal knowledge level (D58).
+  // Outside or inside: an outside persona never reads an internal knowledge level.
   'persona.audience': {
     allowed: `${PERSONA_AUDIENCES.join(' or ')}, or none to clear`,
     parse: (value) => {
@@ -2345,7 +2345,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => personaOf(document).audience ?? null,
     write: (document, value) => withPersona(document, { audience: value ?? undefined }),
   } satisfies Settable<PersonaAudience | null>,
-  // The context-first ask lines (PANT-2946, S13.8, G29). Protected like the standing offer (D41).
+  // The context-first ask lines. Protected like the standing offer.
   ...Object.fromEntries(CONTEXT_ASK_KEYS.map((key) => [`context_asks.${key}`, contextAskLine(key)])),
 });
 
@@ -2633,7 +2633,7 @@ function view(
       setting: `channels.${connectionKey(entry)}`,
       value: entry.audience,
     })),
-    // What each connection may do on its own (PANT-2940), and what holds it at observe-only now.
+    // What each connection may do on its own, and what holds it at observe-only now.
     ...(document.channels ?? []).map((entry) => {
       const stored = storedAutonomy(entry);
       const now = effectiveAutonomy(entry, respondingOf(document));
@@ -2742,7 +2742,7 @@ export async function invitationsNeedAPerson(
   if (!read.ok) return read;
   const [first] = withInvitations(read.settings.document, choice).changed;
   if (first === undefined || isPerson(by)) return { ok: true };
-  // Said in full, so that an answers file run with --yes knows what to do next (PANT-3220).
+  // Said in full, so that an answers file run with --yes knows what to do next.
   const next =
     by.via === 'cli'
       ? ` Run the same command without --yes and confirm at the prompt, or leave ${first.key} out of the answers to keep it as it is.`
@@ -2921,7 +2921,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const from: unknown = settable.read(current);
         if (JSON.stringify(from) === JSON.stringify(to)) return { setting: key, next: null };
         const raised = settable.raises?.(from, to) === true;
-        // Letting it respond, and a connection doing more on its own (PANT-2940), need a person at the terminal.
+        // Letting it respond, and a connection doing more on its own, need a person at the terminal.
         if (
           raised &&
           (key === 'response_rules.may_respond' || key === 'contacts_sink.auto_send' || autonomyOf !== undefined) &&
@@ -2962,7 +2962,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         }
         let next: AdapterChoice | null = null;
         if (adapterId !== null) {
-          // Planned and not built yet: refused with its ticket, whatever the capability (PANT-3021).
+          // Planned and not built yet: refused, whatever the capability.
           const planned = plannedRefusal(adapterId);
           if (planned !== undefined) throw new SettingsError(planned);
           if (capability === HOST_CAPABILITY)
@@ -2993,7 +2993,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (sameAdapter && invites.changed.length === 0 && !bookingKeys.length) return { setting, next: null };
         const [first] = invites.changed;
         if (first !== undefined && !isPerson(by)) throw needsAPerson(first.key);
-        // Replacing an adapter leaves its data behind (B5.15): a person or --yes must have agreed.
+        // Replacing an adapter leaves its data behind: a person or --yes must have agreed.
         const replaces = before !== null && before.id !== next?.id;
         if (replaces && by.confirmedVia === undefined) throw needsConfirmation(`changing the ${capability} adapter`);
         return {
@@ -3141,7 +3141,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           throw new SettingsError(`a receptionist has at most ${JOINERS_MAX} meeting joiners`);
         }
         const adapter = registry.get(adapterId);
-        // One that joins, or one that fetches the meeting service's own transcript afterwards (PANT-4312).
+        // One that joins, or one that fetches the meeting service's own transcript afterwards.
         if (adapter === undefined || !(isChannel(adapter) || adapter.capability === MEETING_TRANSCRIPT_CAPABILITY)) {
           throw new SettingsError(`${named} is not a channel adapter; run cardea adapters list`);
         }
@@ -3446,7 +3446,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             }
           }
           const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
-          // The guides this process shows use the new sign-up links at once (PANT-3528).
+          // The guides this process shows use the new sign-up links at once.
           if (key.startsWith('sign_up.')) useSignUpChoice(signUpChoiceOf(await system.installSettings()));
           return { ok: true as const, setting: key, changed };
         } finally {
@@ -3464,7 +3464,7 @@ export interface ChosenAdapters {
 
 /**
  * The service-level chooser. It reads the receptionist's own file on every call, so a change made
- * by another process (the CLI) is seen by the next request, with a new revision (B5.5).
+ * by another process (the CLI) is seen by the next request, with a new revision.
  */
 export interface SettingsChooser {
   forReceptionist(slug: string): Promise<ChosenAdapters>;
@@ -3519,7 +3519,7 @@ export interface SettingsCheckResult {
 export const SETTINGS_INVALID = 'settings_invalid';
 
 /**
- * The start check (B5.6): a receptionist whose stored settings are not valid, or name an adapter
+ * The start check: a receptionist whose stored settings are not valid, or name an adapter
  * this build does not have, is set to `blocked` with a path-free `last_error`; every other
  * receptionist is left as it is, and one blocked by an earlier check is set back to `ready`.
  */
@@ -3557,7 +3557,7 @@ export async function checkStoredSettings(home: HomePath, registry: Registry): P
 
 /**
  * The booking settings after a booking adapter is chosen: the old adapter's event type is not kept for a new
- * adapter that names none (PANT-3418), so a Google calendar uses its own meeting type, not a Cal.com event id.
+ * adapter that names none, so a Google calendar uses its own meeting type, not a Cal.com event id.
  */
 function keptBooking<T extends { event_type?: string }>(
   current: T | undefined,

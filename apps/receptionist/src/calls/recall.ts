@@ -58,14 +58,14 @@ export interface RecallDeps {
   settings(): Promise<RecallNumbers>;
   /** Receptionist id, used to restrict recall when `callers.shared_memory` is off. */
   receptionistId?: string;
-  /** Returns whether `callers.shared_memory` is enabled (default true per D58). */
+  /** Returns whether `callers.shared_memory` is enabled (default true). */
   sharedMemory?: () => Promise<boolean>;
   /** Told when a search was too late or failed. Never what was said or found. */
   skipped?(sessionId: string, why: RecallSkipped): void;
 }
 
 /**
- * The caller's last conversation as text, for code to count with (PANT-4292): by the rules of `startRecall`, so
+ * The caller's last conversation as text, for code to count with: by the rules of `startRecall`, so
  * only for a caller the carrier vouches for, from this receptionist's own calls, and nothing while the last
  * conversation is switched off.
  */
@@ -76,7 +76,7 @@ export async function lastConversationText(deps: RecallDeps, contact: ContactRef
 }
 
 /** The engine's `rememberedContext` hook for one conversation. */
-/** `early`: an early model call's search (PANT-3435); it reports nothing, since the turn may never use it. */
+/** `early`: an early model call's search; it reports nothing, since the turn may never use it. */
 export type RecallHook = (turn: Turn, early?: EarlyAsk) => Promise<readonly ContentPart[]>;
 
 const saidIn = (turn: Turn): string =>

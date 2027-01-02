@@ -1,4 +1,4 @@
-// How long a change a helper asks for waits for a person (PANT-3542). It has no imports, so the approvals store
+// How long a change a helper asks for waits for a person. It has no imports, so the approvals store
 // reads it without loading the rest of the install settings.
 
 /**

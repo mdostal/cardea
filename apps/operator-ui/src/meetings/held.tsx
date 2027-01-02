@@ -1,4 +1,4 @@
-// Held booking requests (PANT-3416): a time the assistant offered and the person picked, waiting for the
+// Held booking requests: a time the assistant offered and the person picked, waiting for the
 // operator's yes. They count in `useWaiting` (app/waiting.tsx), shown on Home in the menu, on Home and in Conversations.
 // Both read `booking.list` for the selected receptionist and follow each other through one window event.
 import { useCallback, useEffect, useRef, useState } from 'react';

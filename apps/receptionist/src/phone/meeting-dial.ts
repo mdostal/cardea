@@ -1,4 +1,4 @@
-// What a receptionist's phone channel needs to dial into a meeting (j3-dial-in-join, meetings plan 4.3),
+// What a receptionist's phone channel needs to dial into a meeting,
 // from what is stored already: the carrier account its number is on (`numbers.twilio`), the public route
 // of its phone channel and its meeting settings. Nothing is asked of the operator for it.
 //
@@ -95,7 +95,7 @@ export async function storedMeetingDial(deps: {
   };
 }
 
-/** The same for a Plivo line (PANT-4256): undefined until the operator allowed it to call meetings. */
+/** The same for a Plivo line: undefined until the operator allowed it to call meetings. */
 export function plivoMeetingDial(
   deps: Omit<Parameters<typeof phoneMeeting>[0], 'channelId'> & Pick<PlivoMeetingConfig, 'numbers' | 'lineFree'>,
 ): PlivoMeetingConfig | undefined {

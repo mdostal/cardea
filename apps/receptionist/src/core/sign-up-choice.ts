@@ -1,4 +1,4 @@
-// Hands the install's sign-up link choice (PANT-3528: `sign_up.referrals`, `sign_up.links`) to the table the
+// Hands the install's sign-up link choice (`sign_up.referrals`, `sign_up.links`) to the table the
 // guides read, once the home is known. A home with no instance yet keeps the table's own links.
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';

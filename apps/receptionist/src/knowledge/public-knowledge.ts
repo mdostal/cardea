@@ -1,4 +1,4 @@
-// What a caller can hear (D38): the single door from a conversation to a receptionist's knowledge,
+// What a caller can hear: the single door from a conversation to a receptionist's knowledge,
 // and the only module of `knowledge/` the conversation path may import. Public knowledge is read from
 // the install and checked owner files whatever memory adapter is selected; an adapter's own `public()` is
 // never asked, so an outside memory system cannot supply what a caller hears.

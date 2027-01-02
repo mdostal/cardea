@@ -1,4 +1,4 @@
-// Who the operator lets through, how long the phone rings and what happens when nobody answers (PANT-3738, D152).
+// Who the operator lets through, how long the phone rings and what happens when nobody answers.
 // Pure, and beside the screening rules so the call path reads it without the settings model.
 import type { HouseRules } from '../contracts/index.js';
 

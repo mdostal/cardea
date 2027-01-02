@@ -1,4 +1,4 @@
-// Settings of `channel.a2a` (c4-a2a-exposure, channels plan 4.6): the two things the agent card says
+// Settings of `channel.a2a`: the two things the agent card says
 // about the receptionist. Anyone who has the card's address can read them, so they are the operator's
 // own words for the public and nothing is ever filled in from elsewhere.
 import { z } from 'zod';

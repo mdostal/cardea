@@ -1,4 +1,4 @@
-// Cardea in Google Meet's side panel (PANT-4315, D197): what setting it up needs, and the browsers that have a pass.
+// Cardea in Google Meet's side panel: what setting it up needs, and the browsers that have a pass.
 //
 // - `meetings.panel.show` says what is missing first (an https address the operator's browser reaches), then gives the
 //   steps in Google's console and the manifest to paste there, and lists the passes of one receptionist.

@@ -1,9 +1,9 @@
-// "Improve for others" on the Settings screen (PANT-3499, s23-setting-and-approval, D110, D41). The help of the
+// "Improve for others" on the Settings screen. The help of the
 // setting is shown before it is switched on; switching on only asks and waits for Approve here; switching off takes
 // effect once confirmed. Each waiting share is shown byte for byte in a monospaced block under the line of section 4.2,
 // with its own Approve (which asks `share.approve` with that share's id and the hash this page showed, then waits for
 // Approve here), a reword of one lesson and Drop. There is no approve-all: each share is its own ask and its own click.
-// PANT-3500 (s23-export): the repository address waits for Approve here and clears at once; each approved share has its
+// The repository address waits for Approve here and clears at once; each approved share has its
 // own Export, which writes the file into the exports folder and shows the prefilled issue link, opened in a new tab
 // with no opener, and a download of the exact bytes. The person files it on GitHub themselves; Cardea sends nothing.
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';

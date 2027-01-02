@@ -1,4 +1,4 @@
-// The model one receptionist talks with, opened for a single question outside a call (PANT-3657: greeting ideas).
+// The model one receptionist talks with, opened for a single question outside a call (greeting ideas).
 import type { LlmAdapter } from '@cardea/conversation';
 import type { HomePath } from '../home/resolve.js';
 import type { Slug } from '../store/slug.js';

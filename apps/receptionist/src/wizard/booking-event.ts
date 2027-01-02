@@ -52,7 +52,7 @@ export const bookingStep: CoreWizardStep = {
 };
 
 /**
- * Booking on Google Calendar (PANT-3418): its one meeting type is the adapter's own, so only the time zone
+ * Booking on Google Calendar: its one meeting type is the adapter's own, so only the time zone
  * is asked.
  */
 export const googleBookingStep: CoreWizardStep = {
@@ -66,7 +66,7 @@ export const googleBookingStep: CoreWizardStep = {
 
 /**
  * What the booking step saves: the event chosen on Cal.com or Calendly, and for every booking calendar the
- * time zone for offering times (this machine's when none was given, PANT-3418), so it is never UTC unasked.
+ * time zone for offering times (this machine's when none was given), so it is never UTC unasked.
  */
 export function bookingChoice(answers: Answers) {
   const google = answers['adapters.booking'] === 'booking.google';
@@ -84,7 +84,7 @@ export async function checkBookingEvent(
   secrets: ReadonlyMap<string, Secret>,
   slug: string,
   prompt?: WizardPrompter,
-  /** The calendar's values wait for a person's approval (D41): a shared account's key is not used. */
+  /** The calendar's values wait for a person's approval: a shared account's key is not used. */
   held = false,
 ) {
   const id = answers['adapters.booking'];

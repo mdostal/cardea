@@ -1,4 +1,4 @@
-// The retention sweep (plan section 4.9). Everything is kept until the operator sets a period. Then
+// The retention sweep. Everything is kept until the operator sets a period. Then
 // what is older is deleted: the words of a call (its turns, events and summary; the row keeps the
 // outcome), its recordings, and contacts nobody gave a relation to that have been idle for the period.
 // Meetings have a period of their own, `meetings.keep_days`.
@@ -241,13 +241,13 @@ export async function sweep(
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from conversation_vectors where call_id in (select value from json_each(?))', [ids]);
       await tx.run(
-        // Who rang goes with what they said (D157); that a number was withheld, and the line, name nobody.
+        // Who rang goes with what they said; that a number was withheld, and the line, name nobody.
         `update calls set summary = null, caller_number = null, listed_name = null
            where id in (select value from json_each(?))`,
         [ids],
       );
       if (periods.transcripts_days !== null) {
-        // The operator's own notes on the call screen (s24-own-notes) follow the transcript: those of a swept
+        // The operator's own notes on the call screen follow the transcript: those of a swept
         // call's meeting, and any older than the period, also of a meeting no call was saved for.
         await tx.run(
           `delete from screen_notes where created_at < ?
@@ -256,7 +256,7 @@ export async function sweep(
         );
         // The words captured from this computer are a transcript as well, whether or not a call was saved of them.
         await tx.run('delete from meeting_capture_segments where at < ?', [before(now, periods.transcripts_days)]);
-        // That something was said stays, with its day and channel; what was said goes (s46-record).
+        // That something was said stays, with its day and channel; what was said goes.
         await tx.run('update message_record set words = null where words is not null and at < ?', [
           before(now, periods.transcripts_days),
         ]);
@@ -271,7 +271,7 @@ export async function sweep(
         await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
       }
       if (periods.contacts_days !== null && staying !== undefined) {
-        // Which greeting and which assistant a caller had last (PANT-3657), also for a caller nobody kept a card of.
+        // Which greeting and which assistant a caller had last, also for a caller nobody kept a card of.
         for (const table of ['greeting_picks', 'assistant_picks'])
           await tx.run(
             `delete from ${table} where picked_at < ? and contact_id not in (select value from json_each(?))`,

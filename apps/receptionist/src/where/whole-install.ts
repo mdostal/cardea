@@ -1,7 +1,7 @@
-// The install as a whole on this machine (PANT-2886): packing it to move somewhere else, unpacking one here, and
+// The install as a whole on this machine: packing it to move somewhere else, unpacking one here, and
 // saying that this copy answers from now on. Around the files (lifecycle/install-pack.ts) this stops the service
 // first, so nothing is written meanwhile, and starts it again after, also when this command is killed or its terminal
-// is closed (PANT-4262). A copy made with `keep` stops nothing: every database is copied whole while it is in use.
+// is closed. A copy made with `keep` stops nothing: every database is copied whole while it is in use.
 
 import { existsSync } from 'node:fs';
 import { INSTALL_SCOPE, type Registry } from '@cardea/conversation';
@@ -50,7 +50,7 @@ export interface Standing {
 export function createWholeInstall(deps: WholeInstallDeps) {
   const running = deps.running ?? ((home: HomePath) => runningService(home) !== undefined);
   const liveCalls = deps.liveCalls ?? askLive;
-  // Each home on the machine has its own service (PANT-3662); this stops and starts only this home's.
+  // Each home on the machine has its own service; this stops and starts only this home's.
   const unit = async (home: HomePath, verb: 'isActive' | 'start' | 'stop' | 'restart') =>
     deps.local.run(userService[verb]((await resolveServiceNames(deps.local, home)).unit));
   const isService = async (home: HomePath) => (await unit(home, 'isActive')).stdout.trim() === 'active';

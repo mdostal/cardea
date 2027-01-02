@@ -1,4 +1,4 @@
-// Connecting the calendar people book on, by a person in the signed-in browser: Cal.com or Calendly (D49, D110).
+// Connecting the calendar people book on, by a person in the signed-in browser: Cal.com or Calendly.
 // The key is tried by asking the account for its event types, the person picks the one callers are offered and sees
 // the next free times the provider really gives, and only then anything is stored. Trust rules:
 // - only a browser session that may write, from a page of this listener, and only for receptionists it reaches. It
@@ -285,7 +285,7 @@ export function registerBookingRoute(app: FastifyInstance, deps: BookingRouteDep
 
   async function connect(slug: Slug, one: Tried, event: string, timeZone: string): Promise<void> {
     const { provider } = one;
-    // The person at the signed-in browser confirms this, as an approval there does (D110).
+    // The person at the signed-in browser confirms this, as an approval there does.
     const by: ChangeBy = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' };
     const settings = Object.entries(one.settings).map(([name, value]) => [
       adapterFieldKey(provider.adapter, name),

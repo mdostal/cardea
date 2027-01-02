@@ -1,4 +1,4 @@
-// What looks like a date or a time and is clearly something else (s46-dates, PANT-4343): a short list, each with its
+// What looks like a date or a time and is clearly something else: a short list, each with its
 // reason. It is taken out of the text before anything is read. Whatever is not here and cannot be read is said to the
 // operator when it stands beside anything about a meeting, so a gap in this list costs a question and never a wrong date.
 

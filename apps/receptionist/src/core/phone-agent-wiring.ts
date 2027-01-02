@@ -1,4 +1,4 @@
-// The running service's side of a hosted voice agent (s28-phone-agent): one receptionist, as the phone agent
+// The running service's side of a hosted voice agent: one receptionist, as the phone agent
 // routes see it. The receptionist runtime is opened on the first request and kept until the adapter instance is
 // replaced or the service stops. No provider is named here.
 import { firstNumberLimits, type Registry } from '@cardea/conversation';

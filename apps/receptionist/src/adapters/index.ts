@@ -1,5 +1,5 @@
 // The application's adapter descriptors, one line each, and the static list the composition root
-// builds the registry from (R0.14, B4.14). An adapter is added by importing it here and naming it in
+// builds the registry from. An adapter is added by importing it here and naming it in
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { bookingCalcomDescriptor } from './booking/calcom/descriptor.js';
@@ -129,7 +129,7 @@ export const meetHostedUnwired = meetHostedDescriptor();
 /** The Retell phone agent as the list holds it: it publishes and removes, but serves no routes until wired. */
 export const retellUnwired = retellDescriptor();
 
-/** The agent hosted at Plivo (PANT-3647), held the same way as Retell's until wired. */
+/** The agent hosted at Plivo, held the same way as Retell's until wired. */
 export const plivoAgentUnwired = plivoAgentDescriptor();
 
 /**
@@ -185,7 +185,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   heyreach,
   bothOutreach,
   humanReview,
-  // Offered in this order (PANT-2744): the core calendars first (D49), then the ones that need no
+  // Offered in this order: the core calendars first, then the ones that need no
   // sign-up, and Google last: it needs a Google Cloud client of the operator's own.
   calendarCalcomDescriptor(),
   calendarCalendlyDescriptor(),

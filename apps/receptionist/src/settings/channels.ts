@@ -1,4 +1,4 @@
-// The registry half of the `channels` check (channels plan 4.2). The schema refuses the shape: more
+// The registry half of the `channels` check. The schema refuses the shape: more
 // than eight entries, a repeated id, an unknown key. Whether an entry names a text channel this
 // build has, with settings that adapter accepts, needs the registry, so it is checked here. A fault
 // names the entry, never a value. It is not part of `settingsProblem`: one bad channel is reported

@@ -1,4 +1,4 @@
-// The safety defaults for a first live number (s1-safety-minimum, D38, D42).
+// The safety defaults for a first live number.
 // Conservative on purpose: a short call, a small repeat cap and a small output
 // cap. An operator raises them in settings; nothing on the model side can.
 import { type ConversationLimits, defaultLimits } from '../safety-types.js';

@@ -1,6 +1,6 @@
-// Placing images on states and choosing the background (S9.32), inside a character's page on the
-// Characters screen (PANT-3379). Each change is only asked for: it waits as a pending approval until the
-// person approves it, here beside the image (D41, D110).
+// Placing images on states and choosing the background, inside a character's page on the
+// Characters screen. Each change is only asked for: it waits as a pending approval until the
+// person approves it, here beside the image.
 import { useEffect, useState } from 'react';
 import type { OperationOutput } from '../api/operations';
 import { ApproveHere } from '../app/ApproveHere';

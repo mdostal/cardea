@@ -1,4 +1,4 @@
-// `cardea mcp`: serves the operations registry as MCP tools over stdio (B6b.13).
+// `cardea mcp`: serves the operations registry as MCP tools over stdio.
 // Wraps no operation because it owns the transport process (operations/exclusions.ts).
 import type { Command } from 'commander';
 import { registerProcessCommand } from '../../operations/commander.js';

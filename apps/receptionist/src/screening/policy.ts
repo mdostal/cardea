@@ -1,4 +1,4 @@
-// The screening policy the host plugs into the engine (s1-screening-policy):
+// The screening policy the host plugs into the engine:
 // the trusted rules, the action gate and the opening line, all from one
 // operator config.
 import type { ConversationState, DecisionAction, TrustedRules } from '@cardea/conversation';
@@ -37,7 +37,7 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   readonly takingPart?: boolean;
 }
 
-/** The fact a meeting keeps the name of whoever gave it under (PANT-2716). */
+/** The fact a meeting keeps the name of whoever gave it under. */
 export const NAME_FACT = 'name';
 
 /** `answering` adds the rules for answering questions; without it the text is the one of a receptionist that does not. */
@@ -55,15 +55,15 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
 }
 
 /**
- * The policy in a meeting (j3-meeting-screening): the rules of `IN_A_MEETING`, and the fixed first line
+ * The policy in a meeting: the rules of `IN_A_MEETING`, and the fixed first line
  * the meeting gives for each mode in place of the greeting. With the stance `screen` the gate and the
  * questions are a call's, except that the model's `end` is withheld: in a meeting it leaves when the
- * meeting ends, when it is asked to, or when the operator says so (PANT-2716), never because somebody
+ * meeting ends, when it is asked to, or when the operator says so, never because somebody
  * said they were dropping off. With the stance `meeting` it takes part instead: no screening question is
  * asked, only an opted-in appointment request may pass, and the notice says whether a name is already recorded.
- * With the stance `host` (PANT-3281) it runs the meeting: ending its part and taking a message pass too, and
+ * With the stance `host` it runs the meeting: ending its part and taking a message pass too, and
  * nobody is put through. Its end is held back while `proposeEnd` returns true: the meeting then asks first
- * whether there is anything else, and ends the call itself after a short quiet (PANT-3307).
+ * whether there is anything else, and ends the call itself after a short quiet.
  *
  * `stance` as a function is `meetings.stance` `auto`: read at every use, so that a meeting that grows from one
  * other person to several changes from the host's rules and gate to the guest's, both at once.
@@ -98,7 +98,7 @@ export function meetingScreeningPolicy(
       ...handle,
       gate: Object.assign(
         (action: DecisionAction, state: ConversationState, known?: ReadonlySet<string>): DecisionAction | null => {
-          // A host's own end first asks whether there is anything else, where the meeting can do that (PANT-3307).
+          // A host's own end first asks whether there is anything else, where the meeting can do that.
           if (stance === 'host' && action.type === 'end' && proposeEnd?.() === true) return null;
           // What a host may do. A time is only ever requested here, and no question has to be answered first.
           if (stance === 'host' && (action.type === 'end' || action.type === 'take_message')) return action;

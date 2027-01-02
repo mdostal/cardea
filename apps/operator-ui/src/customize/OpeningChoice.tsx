@@ -1,4 +1,4 @@
-// The first words on a call, chosen before the receptionist is there (PANT-3609, D136): on the setup pages and on the
+// The first words on a call, chosen before the receptionist is there: on the setup pages and on the
 // cards of a setup interview. The ready lines are those of the Customize page; an empty value is the first of them.
 // Saved lines are heard, changed and made to say "automated" on Customize.
 import { useId, useState } from 'react';

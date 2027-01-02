@@ -1,4 +1,4 @@
-// `calendar.ics-feed` adapter implementation (plan section 4.5, J3.18–J3.25).
+// `calendar.ics-feed` adapter implementation.
 //
 // Implements `CalendarReader` (`list` only — no write method). Reads the feed URL from the
 // receptionist's secret store (never logged or included in errors), validates it, fetches with

@@ -42,14 +42,14 @@ export function createMemorySession(initial: string | null = null): Session {
 // in on this device" was ticked (30 days). Signing out revokes the token on the server first.
 
 export const SESSION_ROUTE = '/api/v1/ui/session';
-/** The one sign-in where an address serves several companies (s51). */
+/** The one sign-in where an address serves several companies. */
 export const DOOR_SESSION_ROUTE = '/door/v1/session';
 export const STORAGE_KEY = 'cardea.ui.session';
-/** Where one address serves several companies, one sign-in stands for all of them (s51, D252). */
+/** Where one address serves several companies, one sign-in stands for all of them. */
 export const DOOR_STORAGE_KEY = 'cardea.door.session';
 const NO_LOCAL_EXPIRY = '9999-12-31T23:59:59.000Z';
 
-/** The number of a device's session in the company of the page: at an address for several, the same digits (s51). */
+/** The number of a device's session in the company of the page: at an address for several, the same digits. */
 export const idInCompany = (id: string): string => (atDoor() ? id.replace(/^dev_/, 'ui_') : id);
 
 /** What the session route returns, less the scopes and receptionists the screens ask for themselves. */
@@ -139,7 +139,7 @@ export function onThisComputer(hostname: string): boolean {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]';
 }
 
-/** Signs in without a code on the computer Cardea runs on (PANT-3561); the server decides whether it may. */
+/** Signs in without a code on the computer Cardea runs on; the server decides whether it may. */
 export function signInHere(input: { installed?: boolean }, doFetch?: typeof fetch): Promise<SignInResult> {
   return postSignIn({ this_computer: true, ...(input.installed === true ? { installed: true } : {}) }, doFetch);
 }
@@ -148,7 +148,7 @@ export function signInHere(input: { installed?: boolean }, doFetch?: typeof fetc
 const HERE_WAIT_MS = 1500;
 
 /**
- * On the computer Cardea runs on, brings a session from before a receptionist was made up to date (PANT-3650), so
+ * On the computer Cardea runs on, brings a session from before a receptionist was made up to date, so
  * nothing is refused that a new sign-in would allow. It never fails: the page then opens as it was.
  */
 export async function completeHere(token: string, doFetch: typeof fetch = (...args) => fetch(...args)): Promise<void> {

@@ -1,4 +1,4 @@
-// The one receptionist the first five minutes suggest (PANT-3527), drafted through the setup chat's own edits so
+// The one receptionist the first five minutes suggest, drafted through the setup chat's own edits so
 // the server holds it, and a copy of it for another role or another assistant. Needs no model.
 import type { CallResult, OperationsClient } from '../../api/client';
 import type { SetupChat, SetupChatEdit, SetupRoleKind } from '../../api/operations';
@@ -17,7 +17,7 @@ export const ROLE_WORDS: Record<SetupRoleKind, string> = {
 };
 
 export function jobOf(kind: SetupRoleKind, company: string): string {
-  // A person is spoken of by name, or as "me" without one (PANT-4260).
+  // A person is spoken of by name, or as "me" without one.
   const person = personOf(company);
   const who = (person === undefined ? company.trim().slice(0, 60) : person || 'me') || 'us';
   if (person !== undefined && kind === 'internal-assistant') return `Help ${who} with questions, and take notes.`;

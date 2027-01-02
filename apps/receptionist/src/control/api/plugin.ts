@@ -62,7 +62,7 @@ function tokenBindingFor(caller: BearerCaller): TokenBinding {
 }
 
 /**
- * A browser session that reaches every receptionist holds the install (D110), as it does when it decides an
+ * A browser session that reaches every receptionist holds the install, as it does when it decides an
  * approval: it may ask for an install-wide change, or one that names no receptionist (a library character).
  * One paired for some receptionists still may not.
  */
@@ -74,7 +74,7 @@ async function withInstallReach(
   deps: ApiDeps,
 ): Promise<TokenBinding> {
   if (caller.kind !== 'ui' || binding.receptionists === 'all') return binding;
-  // The whole list of assistants too, so a copy not yet on a role is seen by who made it (PANT-3532).
+  // The whole list of assistants too, so a copy not yet on a role is seen by who made it.
   const whole = op.installWide === true || op.name === 'assistants.list';
   if (op.name !== 'calls.show' && !whole && !namesNoReceptionist(op, body)) return binding;
   const reach = binding.receptionists;
@@ -161,7 +161,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               }
               const binding = await withInstallReach(tokenBindingFor(caller), caller, op, request.body, deps);
               const bound = bindOperations(ops, binding);
-              // A new receptionist's calendar link is the one protected value a browser may send (D41):
+              // A new receptionist's calendar link is the one protected value a browser may send:
               // it leaves the answers here and only waits with the calendar's pending approval.
               const calendarLink =
                 caller.kind === 'ui' ? heldCalendarLink(op, request.body, deps.services.wizard?.registry) : undefined;
@@ -177,7 +177,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 ...(held !== undefined && held.size > 0 ? { secrets: held } : {}),
               });
               // Strip surface confirm before approval gating so `approval_required` operations
-              // always create a pending approval even when `confirm` is supplied (B6b.8).
+              // always create a pending approval even when `confirm` is supplied.
               const rawBody = calendarLink?.input ?? request.body;
               const bodyWithoutConfirm =
                 rawBody !== null && typeof rawBody === 'object' && !Array.isArray(rawBody) && 'confirm' in rawBody
@@ -207,10 +207,10 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
               }
               const notFromABrowser = caller.kind === 'ui' ? browserRefusal(op, bodyWithoutConfirm) : undefined;
               if (notFromABrowser !== undefined) return apiError(reply, 'invalid_input', notFromABrowser);
-              // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
+              // A fixed refusal comes before an approval is created for what it refuses.
               const refused = op.refuse?.(bodyWithoutConfirm as never);
               if (refused !== undefined) return apiError(reply, 'invalid_input', refused);
-              // Answers that could not work are refused with the reason, before a person is asked (PANT-3396).
+              // Answers that could not work are refused with the reason, before a person is asked.
               // From a browser, an operation that only stores another's pending approval is asked as that one.
               const askedAs = caller.kind === 'ui' ? BROWSER_ASKS_AS[op.name] : undefined;
               const gateOp = (askedAs !== undefined ? ops.get(askedAs) : undefined) ?? op;
@@ -227,7 +227,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                         check: { home: deps.home, services: deps.services },
                         ...(held !== undefined ? { held } : {}),
                         ...(caller.kind === 'ui' && browserAsksOnly(op) ? { always: true } : {}),
-                        // Who asked, so a person can approve several from one helper together (PANT-3542).
+                        // Who asked, so a person can approve several from one helper together.
                         requester: caller.kind === 'ui' ? 'ui' : `token:${binding.id}`,
                       });
               } catch (error) {

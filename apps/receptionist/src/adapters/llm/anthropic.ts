@@ -1,4 +1,4 @@
-// The Anthropic llm adapter (s1-llm-ai-sdk): Anthropic models through the Vercel AI SDK.
+// The Anthropic llm adapter: Anthropic models through the Vercel AI SDK.
 import { z } from 'zod';
 import { anthropicKeyGuide } from '../provider-guides.js';
 import { llmDescriptor } from './descriptor-common.js';

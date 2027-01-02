@@ -1,6 +1,6 @@
 # Usage facts
 
-Every finished call and meeting keeps a usage record (PANT-2889): what each adapter did for it, in plain amounts. Cardea records facts only. It has no prices, rates, plans or billing (D8); the operator, or a wrapper product, prices the facts from `usage.list`.
+Every finished call and meeting keeps a usage record: what each adapter did for it, in plain amounts. Cardea records facts only. It has no prices, rates, plans or billing; the operator, or a wrapper product, prices the facts from `usage.list`.
 
 ## What is counted
 
@@ -46,7 +46,7 @@ When a conversation finishes, the host decorator publishes a `usage.recorded` ev
 
 `usage.list` (`cardea usage list <slug> [--limit <n>] [--ended-after <time>] [--cursor <cursor>]`, the operator API, MCP; scope `read`) returns finished calls and meetings, newest first, each with `call_id`, `started_at`, `ended_at`, `channel_id`, `meeting_id` (null for a phone call) and its `items` as `{ capability, adapter_id, unit, amount }`. A call written before usage was kept has no items.
 
-A page holds at most `limit` calls (1 to 500, default 50). The answer's `next` is the cursor of the next, older page, or null when this page holds the last call. To read every call that ended after a time, pass `ended_after` (an ISO time with an offset; calls that ended exactly then are left out) and read page after page with `cursor` set to the last `next` until `next` is null (PANT-3635):
+A page holds at most `limit` calls (1 to 500, default 50). The answer's `next` is the cursor of the next, older page, or null when this page holds the last call. To read every call that ended after a time, pass `ended_after` (an ISO time with an offset; calls that ended exactly then are left out) and read page after page with `cursor` set to the last `next` until `next` is null:
 
 ```sh
 cardea usage list studio --ended-after 2026-12-01T00:00:00Z --limit 500

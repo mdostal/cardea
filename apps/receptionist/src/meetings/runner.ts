@@ -1,8 +1,8 @@
-// The meeting runner (j3-meeting-join-contract, plan section 4.2): the only code that calls a
+// The meeting runner: the only code that calls a
 // meeting joiner, and the code that calls the conversation host for a meeting (an adapter never does).
 // For one meeting it:
 // 1. asks each joiner, in order, whether it takes the target (`canJoin`, offline) and works down the list until one
-//    is in (PANT-4311). A person's no ends all of them: a meeting that said no is never retried another way. The one
+//    is in. A person's no ends all of them: a meeting that said no is never retried another way. The one
 //    before is out before the next starts, and `mayEnter` is asked before each: two are never in at once. A
 //    connection that drops goes back in the same way as often as that allows, then by the ways after it;
 // 2. bounds the wait to be let in with `admit_wait_seconds`, then aborts and leaves with `waited_out`;
@@ -84,7 +84,7 @@ import { type Welcome, welcomeRoom } from './welcome.js';
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
-/** How long the one rejoin after a dropped connection may take (`meetings.rejoin_seconds`, PANT-2764). */
+/** How long the one rejoin after a dropped connection may take (`meetings.rejoin_seconds`). */
 export const DEFAULT_REJOIN_SECONDS = 30;
 /** Before each go back in: the first at once, then after a while, for what broke may need one. */
 /** States told on top of where the meeting is, never in its place. */
@@ -150,14 +150,14 @@ export interface MeetingRunnerDeps {
   onWay?(tried: WayTried): void;
   presence?: import('./cover/presence.js').OperatorPresence;
   /**
-   * Cover for me (s19-step-in, G7): true while the countdown or the operator's "wait" runs and somebody besides the
+   * Cover for me: true while the countdown or the operator's "wait" runs and somebody besides the
    * assistant is there. The quiet leave rule is held then; being alone still sends it away.
    */
   holdsQuiet?: () => boolean;
   offers?: (tool: Tool) => boolean;
   allowed?: (tool: Tool) => boolean;
   duplex?(): Promise<TextSessionDeps['duplex']>;
-  /** Which of the people there is the operator (PANT-4524), and who hears that they tapped "This is me". */
+  /** Which of the people there is the operator, and who hears that they tapped "This is me". */
   operatorSign?: { now(): OperatorSign; onTap(cb: () => void): void };
   onRuntimeEvent?(sessionId: string, event: import('../contracts/index.js').RuntimeEvent): void;
   /** The receptionist (the bus scope). */
@@ -178,13 +178,13 @@ export interface MeetingRunnerDeps {
   clock: MeetingRunnerClock;
   store: MeetingStorePort;
   host: ConversationHost;
-  /** `publishPeople` sends who is on to the operator's call screen (s24-screen-shell); without it, nothing is sent. */
+  /** `publishPeople` sends who is on to the operator's call screen; without it, nothing is sent. */
   events: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> &
     Partial<Pick<ConversationEventBus, 'publishPeople'>>;
   admitWaitSeconds?: number;
   operatorWaitSeconds?: number;
   /**
-   * `meetings.rejoin_seconds` (PANT-2764): after the joiner reports a dropped connection (`lost`), the run
+   * `meetings.rejoin_seconds`: after the joiner reports a dropped connection (`lost`), the run
    * joins once more with the same joiner within this many seconds. 0 never rejoins. A removal never rejoins:
    * that is the host's decision.
    */
@@ -192,7 +192,7 @@ export interface MeetingRunnerDeps {
   /** `meetings.max_minutes`. */
   maxMinutes?: () => number;
   /**
-   * `meetings.guest_wait_minutes` (PANT-4933): hosting, it waits this long for the first person after it was let
+   * `meetings.guest_wait_minutes`: hosting, it waits this long for the first person after it was let
    * in; null waits until the booked end, and without one for its longest stay.
    */
   guestWaitMinutes?: () => number | null;
@@ -200,7 +200,7 @@ export interface MeetingRunnerDeps {
   guestAlertMinutes?: () => number;
   /** For the owner, once: it hosts the meeting and nobody came since `since`, when it was let in. */
   onNoGuest?: (news: { since: number; waitsUntil?: number }) => void;
-  /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
+  /** It only takes notes: with somebody there it stays to the end (behaviour/leave-rules.ts). */
   onlyNotes?: () => boolean;
   /** It was sent there only for notes, so a way that cannot answer will do (`onlyNotes` by default). */
   sentForNotes?: () => boolean;
@@ -210,13 +210,13 @@ export interface MeetingRunnerDeps {
   onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
-  /** Told of each line of the opening and the welcome as it is said, for the transcript only (PANT-4927). */
+  /** Told of each line of the opening and the welcome as it is said, for the transcript only. */
   onOpening?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
   holds?: (sessionId: string) => boolean;
-  /** The sound of the meeting may be kept (PANT-4250): the way in gets ready to hand it over. */
+  /** The sound of the meeting may be kept: the way in gets ready to hand it over. */
   keepSound?: boolean;
-  /** The operator allowed this meeting the phone account's last call (PANT-4256). */
+  /** The operator allowed this meeting the phone account's last call. */
   lastCall?: boolean;
   /** It was in this meeting before the service was cut off: by phone it may come back to an empty room. */
   cameBack?: boolean;
@@ -224,7 +224,7 @@ export interface MeetingRunnerDeps {
   onCall?: (meetingId: string, callId: string) => void;
   /** Everybody there has been told what is kept. */
   onAnnounced?: (meetingId: string) => void;
-  /** For the owner, who hears it once (PANT-4301): it hears nobody, gave up, or did not get back in. */
+  /** For the owner, who hears it once: it hears nobody, gave up, or did not get back in. */
   onDeaf?: (news: DeafNews) => void;
   /** A stretch in which nothing was heard began at `since`, or is over: for the call's record. */
   onUnheard?: (stretch: { since: number; until?: number }) => void;
@@ -237,7 +237,7 @@ export interface MeetingRunnerDeps {
   log?: (entry: MeetingLogEntry) => void;
   /**
    * How long a text way in may hear nothing while captions are off, or while somebody else is shown
-   * speaking, before the operator and the room are told (PANT-2804). Default 20 seconds.
+   * speaking, before the operator and the room are told. Default 20 seconds.
    */
   hearingLostSeconds?: number;
   /**
@@ -247,17 +247,17 @@ export interface MeetingRunnerDeps {
   onLeaving?: (meetingId: string, reason: LeaveReason) => void;
   /**
    * Called once when a text way in is in the meeting and its first conversation began (networking mode's
-   * intro, PANT-2766). The media is shared: add listeners, never replace them.
+   * intro). The media is shared: add listeners, never replace them.
    */
   onText?: (meetingId: string, media: TextMeetingMedia) => void;
   /**
-   * Told each change of who allowed their own video into the room picture (s20-guest-allow), for the event
+   * Told each change of who allowed their own video into the room picture, for the event
    * stream. Only a text way in that takes room pictures has any.
    */
   onRoomAllow?: (sessionId: string, change: MeetingRoomAllowChange) => void;
 }
 
-/** What the owner is told about a meeting it hears nobody in, and since when (PANT-4301). */
+/** What the owner is told about a meeting it hears nobody in, and since when. */
 export interface DeafNews {
   /** `no_words`: nothing says that it is deaf, only that no word came for long with several people there. */
   kind: 'cannot_hear' | 'gave_up' | 'not_back' | 'no_words';
@@ -293,7 +293,7 @@ export type MeetingRunResult =
   | { state: 'ended'; reason: LeaveReason; joinerId: string }
   | { state: 'failed'; reason: JoinRefusal | JoinFailure | 'cancelled'; joinerId?: string };
 
-/** How one stay in the meeting ends: as the run does, or dropped, to be joined again (PANT-2764). */
+/** How one stay in the meeting ends: as the run does, or dropped, to be joined again. */
 type StayResult = MeetingRunResult | { state: 'dropped'; joinerId: string };
 
 export interface MeetingRun {
@@ -311,19 +311,19 @@ export interface MeetingRun {
   /** The operator's lines, and their end of the conversation: the receptionist then leaves the meeting. */
   readonly output: Pick<OperatorOutput, 'speak' | 'terminate'>;
   /**
-   * Stays in the meeting as the operator's internal assistant (s18-sit-in): the conversation is handed over and
+   * Stays in the meeting as the operator's internal assistant: the conversation is handed over and
    * ended without a word, and the assistant announces itself once and listens, saying nothing else. False when
    * this way in cannot (it has no text media, or it is leaving or between rooms); the caller then leaves.
    */
   sitIn(sit: CompanionSit): Promise<boolean>;
   /**
-   * Says the operator's own line word for word while the assistant sits in (s18-operator-replies, "say: …"): the
+   * Says the operator's own line word for word while the assistant sits in ("say: …"): the
    * operator's word, never the assistant's, so it passes the gate that holds the assistant to its three lines.
    * False when it does not sit in, or the run is over.
    */
   companionSay?(line: string): Promise<boolean>;
   /**
-   * Says or posts a room line the outside step wrote, once speak-up let it go (s18-speak-up): a code-started turn of
+   * Says or posts a room line the outside step wrote, once speak-up let it go: a code-started turn of
    * this seat only, past the gate that holds the assistant to its three lines. False when it does not sit in, the run
    * is over, or the way in cannot post to the chat.
    */
@@ -364,7 +364,7 @@ interface InAWay {
 }
 
 /**
- * Who is on, for the operator's call screen (s24-screen-shell): the whole roster as one `meeting.people`, sent
+ * Who is on, for the operator's call screen: the whole roster as one `meeting.people`, sent
  * only when it changed. Names are outside text; the first `MEETING_PEOPLE_MAX` are sent, the count says the rest.
  */
 function peoplePublisher(deps: MeetingRunnerDeps, meetingId: string) {
@@ -445,10 +445,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let companionSayNow: ((line: string) => Promise<boolean>) | undefined;
       let companionRoomLineNow: ((text: string, via: 'voice' | 'chat') => Promise<boolean>) | undefined;
       let inside: GatedMedia | undefined;
-      /** Every line said in the meeting passes here: only listening, it says no more than it has to (PANT-4301). */
+      /** Every line said in the meeting passes here: only listening, it says no more than it has to. */
       const gate = createVoiceGate(behaviour.listens, behaviour.answerStands);
       const ungate = behaviour.onListens(gate.changed);
-      /** How often it went back in after a dropped connection (PANT-2764, PANT-4256). */
+      /** How often it went back in after a dropped connection. */
       let rejoined = 0;
       /** The ways that may still be tried, in order; one that was tried first is not in it any more. */
       const ways: OrderedJoiner[] = [];
@@ -466,17 +466,17 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       };
       /** When it first came in: its longest stay counts from there, however often the line dropped. */
       let cameIn: number | undefined;
-      /** What it does when it hears nobody (PANT-4301), across its stays in the meeting. */
+      /** What it does when it hears nobody, across its stays in the meeting. */
       const deaf = createDeafWatch(() => deps.clock.now());
       /** Leaving to come back because it hears nobody: since when. */
       let deafSince: number | undefined;
-      /** The people in this meeting have heard the whole opening: another way goes on from there (PANT-4311). */
+      /** The people in this meeting have heard the whole opening: another way goes on from there. */
       let opened = false;
       /** What says that it is deaf now. */
       let deafFor: HearingCause | undefined;
       /** The owner was told once that no word came for long (`no_words`). */
       let wordlessTold = false;
-      /** A person came while it hosted, on whichever connection (PANT-4933): from then on silence counts. */
+      /** A person came while it hosted, on whichever connection: from then on silence counts. */
       let guestCame = false;
       /** The owner was told once that the guest has not come. */
       let noGuestTold = false;
@@ -601,7 +601,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         while ('media' in way) {
           const stay = await inMeeting(way.entry, way.media);
           if (stay.state !== 'dropped') return stay;
-          // Leaving to come back because it hears nobody is no broken way (PANT-4301).
+          // Leaving to come back because it hears nobody is no broken way.
           if (deafSince === undefined) deps.onWay?.({ joinerId: way.entry.id, came: 'dropped' });
           way = await rejoin(way.entry, target);
         }
@@ -648,7 +648,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                   : { state: 'failed', reason: NOT_FREE[free] };
           if (result.state === 'joined') {
             rejoined = 0;
-            // The people there know it: it goes on as it was, with no second introduction (PANT-4301).
+            // The people there know it: it goes on as it was, with no second introduction.
             if (dropped && opened) behaviour.comingBack();
             else behaviour.opensAnew();
             deps.onWay?.({ joinerId: entry.id, came: 'joined' });
@@ -709,12 +709,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       };
 
       /**
-       * Goes back in after the joiner reported a dropped connection (PANT-2764): the same joiner, once within `rejoinMs`,
-       * or as often and as long as the joiner says (`rejoins`: by phone three times, PANT-4256), and then by the ways
-       * after it (PANT-4311). When none gets in the meeting ends `lost` (or `not_admitted`, when somebody refused it),
+       * Goes back in after the joiner reported a dropped connection: the same joiner, once within `rejoinMs`,
+       * or as often and as long as the joiner says (`rejoins`: by phone three times), and then by the ways
+       * after it. When none gets in the meeting ends `lost` (or `not_admitted`, when somebody refused it),
        * and the notetaker fallback is offered from there. Each go has a wait of its own before it, and none begins once
        * the meeting is over by its plan. Hearing nobody it comes back the same way, once and at once, and uses up none of
-       * those goes (PANT-4301); only when that fails is it out, and the ways after it have their turn. There is one of
+       * those goes; only when that fails is it out, and the ways after it have their turn. There is one of
        * these at a time, whatever it left for, so two joins never run beside each other.
        */
       async function rejoin(entry: OrderedJoiner, target: MeetingJoinTarget): Promise<InAWay | MeetingRunResult> {
@@ -863,7 +863,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         /** Why a conversation that ended by itself did. */
         let endedWith: LeaveReason = 'outcome';
         let leavingFor: LeaveReason | undefined;
-        /** Sitting in as the operator's internal assistant (s18-sit-in): its lines, and whether it still listens. */
+        /** Sitting in as the operator's internal assistant: its lines, and whether it still listens. */
         // Handover drains the conversation loop immediately. Its single finish transaction
         // waits for the listening seat to leave, so the private events belong to this call.
         let handover:
@@ -911,7 +911,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             hadCompany = true;
             company = true;
             behaviour.participantJoined();
-            // Anyone who joins re-locks a passphrase unlock (D94).
+            // Anyone who joins re-locks a passphrase unlock.
             (fallback ?? live)?.noteOutsideParty?.();
           }
         });
@@ -927,7 +927,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const notesToTheEnd = () =>
           (deps.listened ?? deps.onlyNotes)?.() === true && company ? { notesToTheEnd: true } : {};
         /**
-         * It hosts the meeting and no person has come yet (PANT-4933): a note-taker is no person, and the quiet of
+         * It hosts the meeting and no person has come yet: a note-taker is no person, and the quiet of
          * an empty room is no reason to go. It waits until `meetings.guest_wait_minutes`, the booked end or its
          * longest stay, and the silence rule starts with the first person. A phone line that cannot count people
          * keeps its own rules.
@@ -956,7 +956,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           publish('waiting_for_guest', { joinerId: entry.id, reason: 'no_show' });
         };
 
-        // The text session keeps the opening and the welcome as it says them (PANT-4927); a runtime keeps its own.
+        // The text session keeps the opening and the welcome as it says them; a runtime keeps its own.
         const begin = async (
           mode: 'screen' | 'message_only',
           saysOpening = media.kind === 'text',
@@ -974,8 +974,8 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           }
           return {
             ...begun,
-            // An interview opens with its own first question, after the announcement (S16-09).
-            // Worked out when it is said: how it is in the meeting may have been changed by then (PANT-4301).
+            // An interview opens with its own first question, after the announcement.
+            // Worked out when it is said: how it is in the meeting may have been changed by then.
             get openingLine() {
               return behaviour.interview === true ? begun.openingLine : behaviour.openingLine(mode);
             },
@@ -1040,7 +1040,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
         /** Between rooms: the conversation of the room it left is over, the next one has not begun. */
         let changing = false;
-        /** Whether the way in can hear the meeting (PANT-2804); a text way in that reports it. */
+        /** Whether the way in can hear the meeting; a text way in that reports it. */
         const hearing = createHearingMonitor({
           now: () => deps.clock.now(),
           ...(deps.hearingLostSeconds === undefined ? {} : { lostAfterMs: deps.hearingLostSeconds * 1000 }),
@@ -1073,7 +1073,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let stopWaiting: () => void = () => {};
         /** One room's conversation over the text way in. */
         // Sound came in and the recogniser found no word in it. Music, a cough or typing does that too: it is shown to
-        // the owner, and only the captions being gone or somebody shown speaking makes it deaf (PANT-4301).
+        // the owner, and only the captions being gone or somebody shown speaking makes it deaf.
         let degraded = false;
         /** Since when no word came although several people are there; undefined where the way in cannot tell. */
         let wordless: number | undefined;
@@ -1102,7 +1102,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let duplex: TextSessionDeps['duplex'];
         /** The same, also while it only listens. */
         let speechToSpeech: TextSessionDeps['duplex'];
-        // Back in the meeting it left to hear again, it does not greet anybody anew (PANT-4301).
+        // Back in the meeting it left to hear again, it does not greet anybody anew.
         const greets = (text: GatedTextMedia): boolean =>
           !!text.guests && deps.waitForPeople !== false && !behaviour.cameBack();
         const welcomeFor = (text: GatedTextMedia, conversation: LiveConversation): Welcome | undefined => {
@@ -1299,7 +1299,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // Sitting in, the conversation was handed over: the meeting ends for its own reason.
           const reason = sitting === undefined ? (leavingFor ?? wanted) : wanted;
           // The joiner reported the connection dropped, nothing else was ending it and a rejoin is left: it goes back
-          // in (PANT-2764), by phone while the meeting still runs. A removal is the host's decision and never is.
+          // in, by phone while the meeting still runs. A removal is the host's decision and never is.
           const drop =
             reason === 'lost' &&
             (back ||
@@ -1500,7 +1500,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           media.onUtterance((line) => {
             if (sitting === undefined || result !== undefined) return;
             // A chat line is dropped before anything reads it. One that reads as a reply to the assistant is only
-            // recorded: a guest cannot steer it (s18-operator-replies). Once stopped it hears nothing more.
+            // recorded: a guest cannot steer it. Once stopped it hears nothing more.
             if (line.kind === 'chat') {
               if (looksLikeReply(line.text)) sit.chatReply?.();
               return;
@@ -1520,7 +1520,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
                 say(lines.notPerson);
                 return;
               default:
-                // Spoken to by name or not, it answers nothing else; the inside step reads the line (s18-notice).
+                // Spoken to by name or not, it answers nothing else; the inside step reads the line.
                 sit.inside?.hear({ text: line.text });
                 sit.room?.heard({ text: line.text, speaker: line.speaker });
                 return;
@@ -1602,9 +1602,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const look = (): void => {
           // The operator's phone rings, or they are in the meeting on this way in: it lasts as long as they stay.
           if (leavingFor !== undefined || fetching === 'ringing') return;
-          // They asked it to wait (PANT-3398): the quiet while they are away is not a reason to leave.
+          // They asked it to wait: the quiet while they are away is not a reason to leave.
           if ((fallback ?? live)?.waitingUntil?.() !== undefined) quietSince = deps.clock.now();
-          // People wait for a late operator: their quiet is not a reason to leave either (s19-step-in).
+          // People wait for a late operator: their quiet is not a reason to leave either.
           if (deps.holdsQuiet?.() === true) quietSince = deps.clock.now();
           const waiting = waitsForGuest();
           if (waiting) lookGuest();
@@ -1671,7 +1671,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             () => {},
           );
         };
-        /** In a real pause it may add one short thing by itself (PANT-4528); a voice that speaks by itself never does. */
+        /** In a real pause it may add one short thing by itself; a voice that speaks by itself never does. */
         const addSomething = (): void => {
           const held = session;
           if (held === undefined || duplex !== undefined || held.speaking() || aloneSince !== undefined) return;
@@ -1793,7 +1793,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             });
             const onRoomAllow = media.onRoomAllow;
             if (onRoomAllow !== undefined) {
-              // The room picture asks (s20-guest-allow): one fixed sentence after the opening line, said and
+              // The room picture asks: one fixed sentence after the opening line, said and
               // posted; an allow is confirmed in the chat, and aloud when it was said.
               const text = media;
               const post = (line: string) => void text.sendChat?.(line).catch(() => {});

@@ -1,4 +1,4 @@
-# Cardea: the standalone service in a container (R0.10, D24).
+# Cardea: the standalone service in a container.
 #
 # Each release is published from this file for amd64 and arm64 by scripts/container-release.mjs
 # (README, "Container"); `compose.yaml` runs the published image. Build and run it yourself:
@@ -29,7 +29,7 @@
 #   restrict egress.
 # - Provider webhooks need a published port bound to loopback behind a reverse proxy or a tunnel; that
 #   is a deployment choice for the hosting guide.
-# - The Pipecat voice runtime (D31) is a Python sidecar: the runtime stage will gain a second language
+# - The Pipecat voice runtime is a Python sidecar: the runtime stage will gain a second language
 #   runtime and a supervised second process. Expect a process supervisor and a larger image then.
 #   Nothing here assumes the service is the only process or that it runs as PID 1.
 # The read-only root, the numeric user and the dropped capabilities stay through all of that.
@@ -58,7 +58,7 @@ COPY AGENTS.md llms.txt ./
 COPY skills skills
 # The engine and the application.
 RUN npm run build --workspace @cardea/conversation --workspace @cardea/receptionist
-# The operator page the operator listener serves under /ui/ (PANT-5039). Only its `vite build`: the
+# The operator page the operator listener serves under /ui/. Only its `vite build`: the
 # token step reads the brand files under .pHive, which never enter the build context, and its output
 # (src/styles/tokens.css) is checked in. The page imports a few files of apps/receptionist/src, copied above.
 COPY apps/operator-ui/tsconfig.json apps/operator-ui/vite.config.ts apps/operator-ui/index.html apps/operator-ui/panel.html apps/operator-ui/

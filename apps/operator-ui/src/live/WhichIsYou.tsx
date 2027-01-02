@@ -1,4 +1,4 @@
-// Which person in the meeting is the operator (PANT-4524). One tap on "This is me" is what the assistant goes by when
+// Which person in the meeting is the operator. One tap on "This is me" is what the assistant goes by when
 // a voice in the room tells it to be quiet: the page is signed in, a name on a tile anybody can type. The names are
 // outside text and shown as text. The tap holds for this meeting, and the name is kept for the next one.
 import { useState } from 'react';

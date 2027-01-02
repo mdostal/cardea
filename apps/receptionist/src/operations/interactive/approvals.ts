@@ -1,5 +1,5 @@
-// The interactive terminal handler of `cardea approve <id>` (F6b, D41, D93).
-// Lives under operations/interactive/ so cli/commands/approvals.ts stays a thin wrapper (B2.18).
+// The interactive terminal handler of `cardea approve <id>`.
+// Lives under operations/interactive/ so cli/commands/approvals.ts stays a thin wrapper.
 import { randomInt } from 'node:crypto';
 import { userInfo } from 'node:os';
 import { describeTargetChange, targetChangedSince } from '../../control/approvals/gate.js';
@@ -12,7 +12,7 @@ import { outdatedReason } from '../registry.js';
 const APPROVAL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const APPROVAL_CODE_LENGTH = 6;
 
-/** Generates a fresh short code for a single `cardea approve` terminal prompt (D93). */
+/** Generates a fresh short code for a single `cardea approve` terminal prompt. */
 export function newApprovalCode(draw: (max: number) => number = (max) => randomInt(max)): string {
   let code = '';
   for (let i = 0; i < APPROVAL_CODE_LENGTH; i += 1) {
@@ -55,7 +55,7 @@ export async function runApprove(
   if (outdated !== undefined) throw new Error(`${outdated} Remove it with cardea refuse ${id}.`);
   const asked =
     (await operation?.approvalDetails?.(operation.input.parse(JSON.parse(pending.inputJson)) as never, check)) ?? [];
-  // What it would change was changed since it was asked: both values, before the code (PANT-3542).
+  // What it would change was changed since it was asked: both values, before the code.
   const changed = await targetChangedSince(operation, pending, check);
   runtime.stdout(
     `Pending approval ${pending.id}\n` +
@@ -140,9 +140,9 @@ export async function runRefuse(
 }
 
 /**
- * `cardea ask-again <id>` (PANT-3542): the person at the terminal asks again for a change whose request ran out.
+ * `cardea ask-again <id>`: the person at the terminal asks again for a change whose request ran out.
  * It is checked again against today's settings and becomes a new pending approval; nothing is applied. There is
- * no API or MCP form (D41): a helper can never ask again for its own change.
+ * no API or MCP form: a helper can never ask again for its own change.
  */
 export async function runAskAgain(
   id: string,

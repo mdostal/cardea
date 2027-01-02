@@ -3,10 +3,10 @@
 // step `wizard.next` returned; this file knows no field, capability or adapter by name. A `secret`
 // field is never drawn here: StepForm hands it to SecretHandOff, which has no input.
 //
-// A choice shows each option by its plain label, with what it is for and its cost and speed below it
-// (PANT-2740). The raw ids are behind a "Technical names" toggle, closed at first. Every value is
+// A choice shows each option by its plain label, with what it is for and its cost and speed below it.
+// The raw ids are behind a "Technical names" toggle, closed at first. Every value is
 // shown as text, never as markup. A boolean marked `display: 'checkbox'` is one box instead, as in the
-// integrations checklist (PANT-3161).
+// integrations checklist.
 import { useId } from 'react';
 import type { WizardChoiceOption, WizardFieldView } from '../api/operations';
 import { WhomField } from '../app/whom';
@@ -41,7 +41,7 @@ function Help({ id, text }: { id: string; text: string | undefined }) {
 /** A choice's options: as `wizard.next` worded them, or each choice as it is when it has no words. */
 function choiceOptions(field: WizardFieldView): WizardChoiceOption[] {
   const choices = field.choices ?? [];
-  // The planned options (PANT-3021) follow the built ones and are not among `choices`.
+  // The planned options follow the built ones and are not among `choices`.
   const built = (field.options ?? []).filter((option) => option.planned === undefined);
   if (field.options !== undefined && built.length === choices.length) return field.options;
   return choices.map((choice) => ({ value: choice, label: choice }));
@@ -122,7 +122,7 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
       label: string;
       about?: string;
       note?: string;
-      planned?: { ticket: string };
+      planned?: true;
     }[] =
       field.kind === 'boolean'
         ? [
@@ -133,7 +133,7 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     const technical = options.filter(
       (option): option is WizardChoiceOption =>
         typeof option.value === 'string' &&
-        // Only an id is worth showing: "warm" under "Warm and friendly" tells nobody anything (PANT-3395).
+        // Only an id is worth showing: "warm" under "Warm and friendly" tells nobody anything.
         /[._-]/.test(option.value) &&
         option.planned === undefined &&
         option.value.toLowerCase() !== option.label.toLowerCase(),
@@ -164,15 +164,13 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
               </span>
             </label>
           ) : (
-            // Planned, not built yet (PANT-3021): shown after the built ones, greyed, never selectable. Its
-            // words are text; the ticket says what builds it.
+            // Planned, not built yet: shown after the built ones, greyed, never selectable. Its
+            // words are text.
             <label key={String(option.value)} className="opt" data-planned="true">
               <input type="radio" name={`${id}-${field.name}`} checked={false} disabled aria-disabled="true" readOnly />
               <span className="opt-text">
                 <span>{option.label}</span>
-                <span className="opt-planned">
-                  Planned, not built yet · <span data-ticket>{option.planned.ticket}</span>
-                </span>
+                <span className="opt-planned">Planned, not built yet</span>
                 {option.about ? <span className="small muted opt-about">{option.about}</span> : null}
               </span>
             </label>
@@ -195,7 +193,7 @@ export function Field({ field, value, onChange, problem }: FieldProps) {
     );
   }
 
-  // Whom it answers for: a company, or Personal as a choice of its own (PANT-4260).
+  // Whom it answers for: a company, or Personal as a choice of its own.
   if (field.name === 'brand')
     return (
       <div className="wizard-field" data-field={field.name} data-kind={field.kind}>

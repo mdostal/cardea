@@ -1,4 +1,4 @@
-// The typed test conversations of a running service (ui-talk-page, PANT-2396): what the Talk page and
+// The typed test conversations of a running service (ui-talk-page): what the Talk page and
 // `talk.start` reach. Each receptionist runs on its stored model, rules, memory and recording choice,
 // through the same host, guard and limits as a phone call, and on the service's live side: the
 // conversation shows in the live list and the event stream and is stored with its events when it ends.
@@ -27,13 +27,13 @@ export interface StoredTalkDeps {
   settings: Pick<StoredSettingsAccess, 'document'>;
   live: LiveSide;
   voiceReady?: ReadonlySet<string>;
-  /** Where a voice conversation is held: the local pair or the Google key, in `voice` when one is tried (PANT-3532). */
+  /** Where a voice conversation is held: the local pair or the Google key, in `voice` when one is tried. */
   voiceRoute?(slug: Slug, voice?: CharacterVoice): Promise<TalkVoiceRoute | undefined>;
-  /** What local voice still needs for a receptionist whose voice does not run (PANT-3415). */
+  /** What local voice still needs for a receptionist whose voice does not run. */
   voiceMissing?(slug: Slug): Promise<VoiceMissing>;
-  /** Whether the receptionist can talk by voice on its Google key while no local pair runs (PANT-3420). */
+  /** Whether the receptionist can talk by voice on its Google key while no local pair runs. */
   googleReady?(slug: Slug): Promise<boolean>;
-  /** Whose speech service hears a running local voice; OpenAI when not handed (PANT-3460). */
+  /** Whose speech service hears a running local voice; OpenAI when not handed. */
   localHeardBy?(slug: Slug): Promise<VoiceHeardBy>;
   /** Receives failures, never anything that was said. */
   warn(slug: Slug, error: unknown, message: string): void;

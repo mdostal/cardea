@@ -1,4 +1,4 @@
-// The wall between the inside and the outside step (s18-room-writer, D58, D108, proposed D120). The real wall is
+// The wall between the inside and the outside step. The real wall is
 // the outside step's input type: it has no field for inside text, and its reader is built with the outside
 // audience (outside.ts). This is the net behind it. Every string the inside step produces for a call is registered
 // here, and before each model call of the outside step its whole input is checked against them: on any match the

@@ -1,4 +1,4 @@
-// The install's list of sends in flight (s46-gate, D180): who is being written to right now, by any receptionist. It
+// The install's list of sends in flight: who is being written to right now, by any receptionist. It
 // lives in the registry, so two receptionists see each other, and holds no words.
 import type { Store } from '../store/sqlite.js';
 import type { Purpose } from './record.js';

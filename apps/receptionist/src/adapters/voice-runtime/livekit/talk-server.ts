@@ -1,4 +1,4 @@
-// The browser talk page's server (s1-livekit-runtime, S1.105): a tiny HTTP server on a random loopback
+// The browser talk page's server: a tiny HTTP server on a random loopback
 // port, separate from the operator listener and its bearer authentication. `GET /talk/<slug>?t=<token>`
 // serves the page once per one-time token; the token is bound to the receptionist's slug and one room
 // and is valid for ten minutes. Host and Origin must name a loopback address. The page script and the
@@ -35,7 +35,7 @@ export interface TalkServerOptions {
   join(room: string): Promise<TalkJoin>;
   clock?: { now(): number };
   ttlMs?: number;
-  /** The loopback port to listen on (PANT-3634); a free one when absent. */
+  /** The loopback port to listen on; a free one when absent. */
   port?: number;
 }
 

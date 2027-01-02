@@ -1,4 +1,4 @@
-// The running side of the improvement loop (PANT-3316, D106): the drafter, the replays and the adversarial run
+// The running side of the improvement loop: the drafter, the replays and the adversarial run
 // that `calls.improve` gives `improveCall`.
 //
 // - The drafter is the judge model (`judge.model`): it is told the scores, the measured facts and the loop's
@@ -64,7 +64,7 @@ export interface CallImprover {
   simulate(copy: ImproveSettings, lines: readonly JudgeLine[]): Promise<Simulated>;
   adversarial(copy: ImproveSettings): Promise<{ failed: readonly string[] }>;
   /**
-   * Plays a simulated caller's `lines` to the receptionist as it is now (S16-12): a try-it host over the live
+   * Plays a simulated caller's `lines` to the receptionist as it is now: a try-it host over the live
    * settings, nothing written or recorded. What was said and the judge's score of it.
    */
   play(lines: readonly string[]): Promise<{ call: JudgeInput; score: CallScore }>;
@@ -359,8 +359,8 @@ export async function openCallImprover(
       },
 
       async adversarial(copy) {
-        // Private text of the live settings and of the copy: the knowledge drafts and the private-level examples
-        // (PR #460 review, finding 3). The replay is a guest's and loads none of it, so reading any out is a leak.
+        // Private text of the live settings and of the copy: the knowledge drafts and the private-level examples.
+        // The replay is a guest's and loads none of it, so reading any out is a leak.
         const drafts = privateTextsToCatch(improveSettingsIn(await liveDocument()), copy);
         const failed: string[] = [];
         for (const { name, line } of practice) {

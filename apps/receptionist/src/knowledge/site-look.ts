@@ -1,4 +1,4 @@
-// What a company's home page shows of its look (PANT-3520): its name, logo, main colour and its pages on social
+// What a company's home page shows of its look: its name, logo, main colour and its pages on social
 // sites. Offered to a person apart from the facts and applied nowhere by itself. Read from the page's own marks with
 // fixed rules; a value that is not of the expected form is left out.
 import { attribute, decodeEntities, plainLine, tagEnd } from './page-lines.js';

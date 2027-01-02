@@ -1,6 +1,6 @@
-// "Start a meeting" (PANT-3740): a meeting that starts now, heard from this computer, with no calendar and no
+// "Start a meeting": a meeting that starts now, heard from this computer, with no calendar and no
 // bot in the room. The form says what is opened and that everyone was told, and its button is the confirmation
-// the capture asks for (D97); without how everyone was told, a meeting cannot be started, only voice notes.
+// the capture asks for; without how everyone was told, a meeting cannot be started, only voice notes.
 // While one runs, this card is the way back to it.
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';

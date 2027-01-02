@@ -1,6 +1,6 @@
-// Where the screening config comes from (s1-screening-policy): a file, for development and tests.
+// Where the screening config comes from: a file, for development and tests.
 // The receptionist's settings document is the other source; it writes settings, so it lives in
-// `settings/screening-source.ts`, out of reach of the conversation (B5.24).
+// `settings/screening-source.ts`, out of reach of the conversation.
 import { readFile } from 'node:fs/promises';
 import { parseScreeningConfig, type ScreeningSetup } from './config.js';
 

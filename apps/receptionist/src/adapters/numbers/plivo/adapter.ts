@@ -114,11 +114,11 @@ export interface DialLimits {
 }
 
 export type PlivoNumbers = NumbersAdapter & {
-  /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does (PANT-3665). */
+  /** `limits`: how long it rings, and when the phone company cuts the call whatever Cardea does. */
   dial(from: string, to: string, answer: string, limits?: DialLimits): Promise<string>;
   /** How many calls the whole account has up now, whoever placed or took them. */
   liveCalls(): Promise<number>;
-  /** Takes back a request to ring, by the id `dial` gave (PANT-4151). */
+  /** Takes back a request to ring, by the id `dial` gave. */
   cancel(request: string): Promise<void>;
   /** Ends one call. Plivo ends every call of the account when the id is missing, so only a whole id is sent. */
   hangUp(call: string): Promise<void>;
@@ -347,7 +347,7 @@ export function plivoNumbers(
         answer_url: b.voiceUrl,
         answer_method: 'POST',
         ...(b.statusUrl ? { hangup_url: b.statusUrl, hangup_method: 'POST' } : {}),
-        // Plivo asks this address when the answer address fails (PANT-3654).
+        // Plivo asks this address when the answer address fails.
         ...(b.fallbackUrl ? { fallback_answer_url: b.fallbackUrl, fallback_method: 'POST' } : {}),
       };
       if (app) {
@@ -366,7 +366,7 @@ export function plivoNumbers(
       );
       await request(path, z.unknown(), { app_id: created.app_id });
     },
-    // Retrieve all calls (GET Call/) lists ended calls, 20 a page, at most 30 days back (PANT-3654). Its docs give the
+    // Retrieve all calls (GET Call/) lists ended calls, 20 a page, at most 30 days back. Its docs give the
     // `end_time` filter as `YYYY-MM-DD HH:MM[:ss]` without a time zone, so the filter reaches a day further back and
     // each call's own time, which carries its offset, decides. Unanswered: no answer time.
     async incomingSince(numberId, sinceMs) {
@@ -399,7 +399,7 @@ export function plivoNumbers(
       return found;
     },
     // Update an Account Phone Number takes `cnam_lookup` (`enabled` or `disabled`, US numbers only); the voice
-    // callbacks of the number then carry `cnam_lookup_result` (PANT-3641).
+    // callbacks of the number then carry `cnam_lookup_result`.
     async nameLookup(numberId, on) {
       if (!digits.test(numberId)) throw new NumbersError('invalid', 'Check the Plivo number.');
       await request(`Number/${numberId}/`, z.unknown(), { cnam_lookup: on ? 'enabled' : 'disabled' });

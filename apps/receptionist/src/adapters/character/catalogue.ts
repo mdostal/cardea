@@ -1,4 +1,4 @@
-// The `character.catalogue` adapter (PANT-3535, D65, D66): a small index of ready characters other people made,
+// The `character.catalogue` adapter: a small index of ready characters other people made,
 // each with its picture, name, licence, credit and address. Cardea makes no art: an entry either points at the
 // maker's own page, or names a picture (and optionally a VRM or GLB model) Cardea downloads from the maker on the
 // operator's request and imports in the character format, with the licence and credit kept beside it.
@@ -6,7 +6,7 @@
 // The index holds text and addresses only; nothing an entry names is copied into the repository. An entry with no
 // licence, or a licence that does not say whether commercial use, change and redistribution are allowed and
 // whether credit is required, fails the schema and is left out. Prices and paid items name who sells them; Cardea
-// takes no payment (D8). A referral address is shown only with the PANT-3528 sentence, and `sign_up.referrals off`
+// takes no payment. A referral address is shown only with the sentence that says so, and `sign_up.referrals off`
 // removes it.
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -87,7 +87,7 @@ const entrySchema = z.strictObject({
   download: z.strictObject({ picture: https, model: modelSchema.optional() }).optional(),
   /** Who sells it and for how much, when it is a paid item. Cardea takes no payment. */
   seller: z.strictObject({ name: text(80), price: text(40) }).optional(),
-  /** The address through a referral programme Cardea's makers joined (PANT-3528). */
+  /** The address through a referral programme Cardea's makers joined. */
   referral: https.optional(),
 });
 
@@ -157,7 +157,7 @@ export const starterCatalogue = {
 
 /**
  * The address to show for an entry, and the disclosure beside it when it is a referral. The install's
- * `sign_up.referrals off` (PANT-3528) always shows the plain address.
+ * `sign_up.referrals off` always shows the plain address.
  */
 export function entryAddress(entry: CatalogueEntry, choice: SignUpChoice): { url: string; disclosure?: string } {
   if (choice.referrals && entry.referral !== undefined) return { url: entry.referral, disclosure: SIGN_UP_DISCLOSURE };

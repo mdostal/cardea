@@ -1,4 +1,4 @@
-// The meetings the operator sent an assistant to from their own calendars (PANT-3758), and those they took it
+// The meetings the operator sent an assistant to from their own calendars, and those they took it
 // back out of. Which calendar one was read from is kept so that a move or a cancellation there is followed.
 import type { Store } from '../store/sqlite.js';
 

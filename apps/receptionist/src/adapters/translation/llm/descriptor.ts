@@ -1,4 +1,4 @@
-// The `translation.llm` descriptor (ui-translation, D48): optional and off by default. No secret
+// The `translation.llm` descriptor (ui-translation): optional and off by default. No secret
 // of its own and nothing for the operator to arrange: it uses the model the receptionist already
 // has. One wizard step, "Languages".
 //

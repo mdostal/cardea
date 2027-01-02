@@ -1,4 +1,4 @@
-// The website's face (PANT-3713): Doorway, the character Cardea comes with, drawn as the page's own SVG and
+// The website's face: Doorway, the character Cardea comes with, drawn as the page's own SVG and
 // moved by the operator UI's face code (the shared face driver, the 2D layer picker, the listening nod and
 // the made-up voice). The picture is in the page and reads without this script; the script adds the state
 // buttons, the movement, and a 3D view that is fetched only when a visitor asks for it. Under reduced motion

@@ -1,4 +1,4 @@
-// The `channel.discord` descriptor (c4-discord-adapter, plan section 4.7):
+// The `channel.discord` descriptor:
 // - Outbound gateway only: no public address and no HTTP route bound.
 // - All Chat SDK imports stay inside `adapters/channel/chat-sdk/`.
 import type { DoctorFinding, Scope } from '@cardea/conversation';

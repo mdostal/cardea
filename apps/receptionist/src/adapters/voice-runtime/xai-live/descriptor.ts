@@ -1,6 +1,6 @@
-// The xAI live voice runtime's descriptor (PANT-3626, epic s28): xAI's Grok voice model hears the caller and
+// The xAI live voice runtime's descriptor: xAI's Grok voice model hears the caller and
 // speaks its own replies, on the Plivo phone path and in meetings, behind the same speech gate and governor as
-// Gemini Live. It is offered only once its own safety run has passed (D38). The model is named by version and
+// Gemini Live. It is offered only once its own safety run has passed. The model is named by version and
 // never as "latest": a pass belongs to one model.
 import type { AdapterDescriptor, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
@@ -17,7 +17,7 @@ export const XAI_LIVE_RUNTIME_ID = XAI_LIVE_RUNTIME;
 /** The answer that copies the key of the receptionist's xAI voice instead of asking for one. */
 export const XAI_LIVE_REUSE_FIELD = 'reuse_voice_account';
 
-/** The default first. Kept open as a setting (D56), and a model with no pass is refused where it is chosen. */
+/** The default first. Kept open as a setting, and a model with no pass is refused where it is chosen. */
 export const XAI_LIVE_MODELS = Object.freeze(['grok-voice-3.0'] as const);
 
 export const XAI_LIVE_PRIVACY_SENTENCE =

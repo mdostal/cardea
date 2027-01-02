@@ -1,5 +1,5 @@
-// How an assistant's face is drawn on the Talk page and the meeting camera (PANT-3429): the worn character's
-// still picture, its layered 2D art or picture face (PANT-4773), or its 3D model. One choice per assistant, the same on both surfaces.
+// How an assistant's face is drawn on the Talk page and the meeting camera: the worn character's
+// still picture, its layered 2D art or picture face, or its 3D model. One choice per assistant, the same on both surfaces.
 //
 // A choice the character has no files for cannot be made, and says why. A face that cannot be drawn when it is
 // shown (or drops below the frame limit) falls back without holding up the call: 3D to 2D when there is 2D art,

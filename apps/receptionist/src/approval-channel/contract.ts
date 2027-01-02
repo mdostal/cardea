@@ -1,4 +1,4 @@
-// The two outside parties of the approval channel (D158), as Cardea sees them.
+// The two outside parties of the approval channel, as Cardea sees them.
 //
 // - Human Review's channel routes (`guide/channels.md` in mdostal/human-review, a proposal until Portunus,
 //   Cardea and Votum agree): list what waits, ask for a challenge for one exact answer, send the answer
@@ -120,7 +120,7 @@ export interface ProofVerifier {
   issue(input: IssueInput): Promise<IssueOutcome>;
   /**
    * Optional: a proof for a later payload in the same conversation without a new code, inside a window the
-   * verifier opened after a good check (D158 point 7). Portunus has no such call yet; without it Cardea asks
+   * verifier opened after a good check. Portunus has no such call yet; without it Cardea asks
    * for a code for every answer.
    */
   readonly sessions?: ProofSessions | undefined;

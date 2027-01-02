@@ -1,4 +1,4 @@
-// The access token of `calendar.google` (J3.61, J3.64): asked for with the refresh token, kept in memory
+// The access token of `calendar.google`: asked for with the refresh token, kept in memory
 // only, and asked for again shortly before it expires. What the provider wrote is never in an error.
 import { Secret } from '@cardea/conversation';
 import { z } from 'zod';

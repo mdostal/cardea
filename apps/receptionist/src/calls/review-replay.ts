@@ -1,4 +1,4 @@
-// Replays a fixture exported from a reviewed call (PANT-2790, D63). An export replays here before it
+// Replays a fixture exported from a reviewed call. An export replays here before it
 // is returned, and the reviewed-call suite replays every committed one the same way, so both see the
 // same receptionist: a placeholder studio with one forward target, `studio-desk`, on a fictional number.
 // A `needs_work` fixture stays `open` while the replay still fails its corrected expectation; once the

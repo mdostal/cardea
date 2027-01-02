@@ -1,4 +1,4 @@
-// Moving a whole install (PANT-2886): `cardea where pack` writes everything one install knows into one folder, and
+// Moving a whole install: `cardea where pack` writes everything one install knows into one folder, and
 // `cardea where unpack` makes an install of it somewhere else, and back again. Each receptionist travels as its
 // ordinary backup (backup-restore.ts), so what a backup leaves out is left out here too: no key and no meeting link.
 // Beside them goes a copy of the registry, for what belongs to the install and not to one receptionist: names,
@@ -60,7 +60,7 @@ const keySchema = z.strictObject({
 export type KeyName = z.infer<typeof keySchema>;
 export const keyNames = z.array(keySchema);
 
-/** Sign-ins of the whole install. They belong to no adapter, so the registry does not name them (PANT-4235). */
+/** Sign-ins of the whole install. They belong to no adapter, so the registry does not name them. */
 const INSTALL_SIGN_INS = [
   { adapter: GOOGLE_INSTALL, name: 'CLIENT_SECRET' },
   { adapter: GOOGLE_INSTALL, name: 'REFRESH_TOKEN' },

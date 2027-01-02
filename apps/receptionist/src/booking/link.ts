@@ -1,4 +1,4 @@
-// A one-use booking link for a caller who would rather choose a time themselves (PANT-2727).
+// A one-use booking link for a caller who would rather choose a time themselves.
 //
 // The link is never read aloud: it goes to the address the caller confirmed after it was read back to
 // them, through a `LinkSender`. Sending is its own adapter, so the way it reaches the caller (mail, a

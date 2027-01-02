@@ -1,6 +1,6 @@
-// Customize (PANT-3532): one page for one assistant's voice, persona and character, with a talk and a typed test
+// Customize: one page for one assistant's voice, persona and character, with a talk and a typed test
 // beside them that use what is chosen here before it is saved. Saving is one approval for the whole page, decided
-// here by the signed-in person (D110); `assistants.set` replaces the assistant, so every stored field is sent.
+// here by the signed-in person; `assistants.set` replaces the assistant, so every stored field is sent.
 //
 // Names, manner and what a provider or a starter says of itself are other people's text: drawn as text only.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -492,7 +492,7 @@ function Page({
             library={library}
             reload={reloadLibrary}
           />
-          {/* The job it is tried in: which model talks and whether a stronger one thinks behind it (PANT-3537). */}
+          {/* The job it is tried in: which model talks and whether a stronger one thinks behind it. */}
           {!copying && thinking.view?.front ? (
             <ThinkingFold key={`thinking-${slug}`} slug={slug} view={thinking.view} reload={thinking.reload} />
           ) : null}

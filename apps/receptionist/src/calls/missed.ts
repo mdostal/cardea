@@ -1,8 +1,8 @@
-// Missed calls (PANT-3654): a phone caller who got nobody and left no word. Five kinds, each kept on the call
+// Missed calls: a phone caller who got nobody and left no word. Five kinds, each kept on the call
 // row as `calls.missed` (migrations 0075 and 0078) and shown in Calls, each sent as a `missed` push of `{kind, id}`:
 // - `forward_failed`: the receptionist put the caller through, nobody took it, and the caller left no message;
 // - `silent`: the caller hung up before saying a word;
-// - `our_failure`: listening, speaking or the model broke and the call ended for it, whatever was said (PANT-4160);
+// - `our_failure`: listening, speaking or the model broke and the call ended for it, whatever was said;
 // - `busy`: the line answered busy (every line in use, or the call could not be begun), so no conversation ran;
 // - `unseen`: the phone company lists an incoming call Cardea never saw (it could not be reached), found when
 //   Cardea is back. Its `carrier_call_id` keeps it to one row however often the list is read.

@@ -1,8 +1,8 @@
-// How a receptionist answers "what can you do" (PANT-3003): the `persona` block of its settings document.
+// How a receptionist answers "what can you do": the `persona` block of its settings document.
 // Operator text only, below the fixed rules: what it offers (each tied to what it needs, so an offer that is
 // not on is never shown), example tasks for an internal receptionist (each tied to a knowledge level, so a
-// level it does not read is never shown, D58), whether it says "hmm" now and then (D56), and the department
-// and purpose a meeting screener names. The playbook (PANT-3314) says how it runs a conversation; it is never said aloud. The operator's own words live in their install, never in the repo.
+// level it does not read is never shown), whether it says "hmm" now and then, and the department
+// and purpose a meeting screener names. The playbook says how it runs a conversation; it is never said aloud. The operator's own words live in their install, never in the repo.
 import { z } from 'zod';
 import { type FrontDesk, OFFER_KINDS, type OfferKind } from '../contracts/screening.js';
 import { levelId } from '../knowledge/catalogue.js';
@@ -20,7 +20,7 @@ export const PERSONA_CAPS = Object.freeze({
 });
 
 /**
- * The two directions of referral terms (PANT-3315), each with its own range in percent of the referred work:
+ * The two directions of referral terms, each with its own range in percent of the referred work:
  * - `we_pay`: what we pay the other party when they bring work to us;
  * - `they_pay`: what the other party pays us when we send work to them.
  * Each is its own field, never one line of shorthand, so the model is never left to guess who pays whom.
@@ -29,7 +29,7 @@ export const REFERRAL_DIRECTIONS = ['we_pay', 'they_pay'] as const;
 export type ReferralDirection = (typeof REFERRAL_DIRECTIONS)[number];
 
 /**
- * Who a persona speaks for (PANT-3315, D58):
+ * Who a persona speaks for:
  * - `outside`: talks to people outside the company. It may go deeper on the company, its areas and how it works,
  *   but only from knowledge levels a guest may hear; no internal level reaches it, whatever it is granted.
  * - `inside`: for the team only. It reads the internal levels it is granted, such as meeting figures and finances.
@@ -127,7 +127,7 @@ export function personaOf(document: object): PersonaSettings {
   };
 }
 
-/** The referral terms of the front desk (PANT-3315); nothing when no direction is set. */
+/** The referral terms of the front desk; nothing when no direction is set. */
 export function referralOf(persona: Pick<PersonaSettings, 'referral'>): Pick<FrontDesk, 'referral'> {
   const { we_pay: wePay, they_pay: theyPay } = persona.referral;
   if (wePay === undefined && theyPay === undefined) return {};

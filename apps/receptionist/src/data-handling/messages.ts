@@ -1,4 +1,4 @@
-// The written messages of one person (s46-gate, PANT-4339): replies held and sent, the mails and pasted messages that
+// The written messages of one person: replies held and sent, the mails and pasted messages that
 // came in, the lists they were on, and the record of who spoke last. All of it names a person by an address or an id
 // of their own, so "forget this person" takes it out of the file of every receptionist of the install.
 import { threadKey } from '../outgoing/record.js';

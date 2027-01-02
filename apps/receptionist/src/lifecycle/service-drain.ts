@@ -1,4 +1,4 @@
-// The CLI's side of removing a receptionist that a running service is using (PANT-2407). The
+// The CLI's side of removing a receptionist that a running service is using. The
 // removal runs in this process; the calls in progress are in the service. Before anything is
 // deleted the removal asks the service, over its operator API, to refuse new calls, lets the calls
 // in progress end for the drain time, then has the service end what is left and close the files.

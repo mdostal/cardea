@@ -1,4 +1,4 @@
-// Google Meet's own transcript, read after the meeting over the Meet REST API (PANT-4313, s45-meet-after), with the
+// Google Meet's own transcript, read after the meeting over the Meet REST API, with the
 // operator's own sign-in and by asking: no public address, and never the Meet Media API. What Google holds is a
 // conference for each time people met in a room, its transcripts, their entries, and the people who were there; it
 // deletes all of it after 30 days. Written from Google's documentation: not proven live.

@@ -1,4 +1,4 @@
-// Cardea in Google Meet's side panel (PANT-4315, D197): the page Google Meet shows in its frame, the panel's own few
+// Cardea in Google Meet's side panel: the page Google Meet shows in its frame, the panel's own few
 // routes, and the signed-in person's yes to the code it shows. Trust rules:
 // - PANEL_PAGE is the only page of Cardea another site may frame, and only https://meet.google.com. The guard lets a
 //   cross-site load of it through for that alone (`FRAMED_ROUTE`); every other page keeps `frame-ancestors 'none'`.

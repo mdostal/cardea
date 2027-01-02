@@ -1,4 +1,4 @@
-// "Talk" (PANT-3527): makes the receptionist drafted on the place before (setup.chat.finish), asks for what it should
+// "Talk": makes the receptionist drafted on the place before (setup.chat.finish), asks for what it should
 // know (knowledge.publish) and for the three direct answers in its playbook (settings.set persona.playbook), each an
 // approval decided here, and then lets you talk to it on the same page. Beside the talk: another voice, another
 // assistant and "Not like that", which adds what to do instead to the playbook, again as an approval.

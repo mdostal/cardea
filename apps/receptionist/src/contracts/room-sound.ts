@@ -1,4 +1,4 @@
-// Room sound contract (D79): an optional capability on the voice path. An adapter gives the quiet
+// Room sound contract: an optional capability on the voice path. An adapter gives the quiet
 // background bed of one call or meeting; the voice path mixes it under the receptionist's voice and
 // stops it when a person takes the conversation. Nothing a caller says reaches it.
 import type { HomePath } from '../home/resolve.js';

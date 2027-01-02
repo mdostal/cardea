@@ -1,4 +1,4 @@
-// The `character.local` adapter (s9-character-format, D65): validates and imports a character from a local folder.
+// The `character.local` adapter: validates and imports a character from a local folder.
 import { resolve } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

@@ -1,4 +1,4 @@
-// Supervises the local voice pair (s1-livekit-runtime, S1.106): `livekit-server --dev` bound to loopback,
+// Supervises the local voice pair: `livekit-server --dev` bound to loopback,
 // then the agent worker once the server answers its health check. Nothing is restarted silently: when
 // either child ends on its own, the other is stopped and the end is reported with which child it was and
 // how it ended. `stop` ends the worker first, then the server. A port already in use is named before any

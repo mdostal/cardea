@@ -1,4 +1,4 @@
-// Tidying the conversations (PANT-4926). `calls.label` marks one `real`, `test` or `spam` (or clears the mark), and
+// Tidying the conversations. `calls.label` marks one `real`, `test` or `spam` (or clears the mark), and
 // `calls.archive` takes one out of the list of conversations, or puts it back with `undo`. A conversation marked test
 // or spam leaves the default list and its counts as the operator's own tests do; an archived one leaves every list but
 // `archived`. Nothing is deleted: the call, its recording, notes and memory stay as they were. Both are ordinary

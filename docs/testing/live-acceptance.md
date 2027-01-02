@@ -1,4 +1,4 @@
-# Scripted acceptance run (PANT-2788)
+# Scripted acceptance run
 
 `scripts/live-acceptance` runs [the acceptance run](../first-receptionist.md#the-acceptance-run) as a script. It runs the same sequence in two modes.
 
@@ -9,7 +9,7 @@
 3. **Fit caller.** `cardea start` binds the number. A second number calls it and says the lines of the fit caller fixture (`fit-forward.convo.yaml`). A third number acts as the operator's phone. It answers, checks that it was rung with the caller's number, hears the whisper, presses 1 and speaks. The caller hears the operator. The call is recorded as `forwarded`.
 4. **Non-fit caller.** The second number calls again with the no-fit lines (`no-fit-message.convo.yaml`). The operator's phone never rings. A message is taken, and `cardea messages list` shows it with a summary.
 5. **Unanswered forward.** A fit caller calls again, and the operator's phone lets the forward ring out. The script checks that Cardea takes a second message.
-6. **Own server (S11.09).** A receptionist moves with `cardea where move` to a server over SSH. Cardea is installed and started there as a user service, and the operator listener answers on the server's loopback. The settings arrive, and the receptionist stays blocked until its secrets are typed in there. No secret of this install is anywhere on the server.
+6. **Own server.** A receptionist moves with `cardea where move` to a server over SSH. Cardea is installed and started there as a user service, and the operator listener answers on the server's loopback. The settings arrive, and the receptionist stays blocked until its secrets are typed in there. No secret of this install is anywhere on the server.
 
 Every carrier callback goes through a recording proxy on its way to the install or the scripted phones. The proxy keeps the path, the form field names and the signature headers. The sanitiser turns each call into a carrier fixture. It replaces numbers with 555 placeholders and ids with zero ids, and it drops what was said.
 
@@ -19,7 +19,7 @@ Every carrier callback goes through a recording proxy on its way to the install 
 scripts/live-acceptance          # or: npm run acceptance:live
 ```
 
-The run uses a fake Plivo network, a fake Deepgram and the stub model on loopback, reached through the [test provider pack](test-pack.md). Call audio is text framed in the media stream. The move goes to the fake SSH host of the S11.09 tests, and the harness's person at the terminal approves it. The run spends nothing and changes no check in `docs/live-checks.yaml`. `scripts/verify` runs it on every check. It takes about a minute, 25 seconds of which is the unanswered forward ringing out.
+The run uses a fake Plivo network, a fake Deepgram and the stub model on loopback, reached through the [test provider pack](test-pack.md). Call audio is text framed in the media stream. The move goes to the fake SSH host of the server-install tests, and the harness's person at the terminal approves it. The run spends nothing and changes no check in `docs/live-checks.yaml`. `scripts/verify` runs it on every check. It takes about a minute, 25 seconds of which is the unanswered forward ringing out.
 
 ## Live mode
 
@@ -39,7 +39,7 @@ In a live run:
 
 - **Numbers.** The run buys the install's number. The caller and the operator's phone are two more numbers of the same Plivo account: spare numbers with no application are used first, and any still missing are bought. Numbers bought for the run are released when it ends. `CARDEA_LIVE_KEEP_NUMBER=1` keeps them. `CARDEA_LIVE_NUMBER`, `CARDEA_LIVE_CALLER` and `CARDEA_LIVE_OPERATOR` name numbers of the account to use instead. `CARDEA_LIVE_AREA_CODE` sets where numbers are bought (default 415). The operator phone's number gets its own application back after the run.
 - **Public address.** `CARDEA_LIVE_PUBLIC_URL` with `CARDEA_LIVE_PROXY_PORT` names an https address that already reaches a local port, where the recording proxy listens. The run opens no link by itself (since 0.1.3); the operator tooling repository has a helper that opens a changing one for a test.
-- **Own server.** A local Podman container (a test image kept in the companion repository, `scripts/installers/live-acceptance-server/Containerfile` there, found through `CARDEA_OPS_DIR`: Debian, sshd, a systemd user manager, Node 24) is the SSH host. The key pair, known hosts and SSH config live in the run's scratch directory, and an `ssh` wrapper in front of the real one adds `-F <config>`. Nothing is written to your home. The move is an approval-required operation (D41), so the run never approves it. It prints one command (`sh <scratch>/approve-move.sh`) for you to run and approve at a terminal, then waits up to 30 minutes for the server to answer (`CARDEA_LIVE_APPROVAL_WAIT_MS`). The container is removed when the run ends.
+- **Own server.** A local Podman container (a test image kept in the companion repository, `scripts/installers/live-acceptance-server/Containerfile` there, found through `CARDEA_OPS_DIR`: Debian, sshd, a systemd user manager, Node 24) is the SSH host. The key pair, known hosts and SSH config live in the run's scratch directory, and an `ssh` wrapper in front of the real one adds `-F <config>`. Nothing is written to your home. The move is an approval-required operation, so the run never approves it. It prints one command (`sh <scratch>/approve-move.sh`) for you to run and approve at a terminal, then waits up to 30 minutes for the server to answer (`CARDEA_LIVE_APPROVAL_WAIT_MS`). The container is removed when the run ends.
 - **Results.** The carrier fixtures are written to `apps/receptionist/test/fixtures/plivo-live/`. Once they exist, `live-acceptance.test.ts` checks that the fake network sends no callback field the carrier did not. The results go into `docs/live-checks.yaml`:
 
 | Check | Passed when |

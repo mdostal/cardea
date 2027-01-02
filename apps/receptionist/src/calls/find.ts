@@ -1,4 +1,4 @@
-// Finds what was said and noted in one receptionist's own file (PANT-4255): the lines that hold every word typed, in
+// Finds what was said and noted in one receptionist's own file: the lines that hold every word typed, in
 // any order, also as a part of a word and without its accents. The full-text index narrows by three-letter pieces and
 // the line itself decides, so a word shorter than that, or a SQLite without the index, only makes it slower. What was
 // typed is cut to letters and digits first and always bound, so it can never be query syntax. The words that come back

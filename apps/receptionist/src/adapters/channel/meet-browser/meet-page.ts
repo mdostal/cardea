@@ -183,7 +183,7 @@ declare const document: CaptionElement & {
 export type MeetCameraBoot = Omit<MeetCameraConfig, 'liveFace'> & {
   displayName?: string;
   faceBudget?: { budgetMs: number; cooldownMs: number; maxFallbacks: number };
-  /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`, s1-livekit-meetings). */
+  /** The meeting is heard and spoken through LiveKit (`speech: voice_runtime`). */
   liveKit?: boolean;
 };
 
@@ -204,10 +204,10 @@ export function faceNews(said: unknown): MeetFaceNews | undefined {
   return { shown: 'still', reason: FACE_REASONS[said as keyof typeof FACE_REASONS] };
 }
 
-/** The character's pictures. They are megabytes, so they follow once Meet is open (PANT-3314). */
+/** The character's pictures. They are megabytes, so they follow once Meet is open. */
 export type MeetCameraPictures = Pick<MeetCameraConfig, 'background' | 'states' | 'layers'>;
 
-/** The agent's voice reaches the microphone this long after the meter has read it (s1-livekit-meetings). */
+/** The agent's voice reaches the microphone this long after the meter has read it. */
 export const VOICE_LEAD_SECONDS = 0.05;
 /** How often the meter reads the agent's voice; below the lead, so the room sound is lowered in time. */
 export const VOICE_METER_MS = 20;
@@ -256,21 +256,21 @@ export function installVoice(camera?: MeetCameraBoot) {
   const LEVEL_SAMPLES = 256;
 
   let current: AudioSource | undefined;
-  /** The agent's LiveKit track while one plays (s1-livekit-meetings). */
+  /** The agent's LiveKit track while one plays. */
   let agentVoice:
     | { track: unknown; nodes: PageNode[]; sink?: PageSink; meter: ReturnType<typeof setInterval> }
     | undefined;
   const queued = new Set<AudioSource>();
   let generation = 0;
   let cameraStream: PageStream | undefined;
-  /** The camera's canvas: the room picture (s20-room-picture) draws the character's own cell from it. */
+  /** The camera's canvas: the room picture draws the character's own cell from it. */
   let cameraCanvas: unknown;
   /** The ids of the camera tracks handed to Meet, so the room picture knows the receptionist's own tile. */
   const ownTracks = new Set<string>();
   let cameraTimer: ReturnType<typeof setInterval> | undefined;
-  /** Reads the mouth shapes from the voice 30 times a second while the live face is drawn (PANT-3422). */
+  /** Reads the mouth shapes from the voice 30 times a second while the live face is drawn. */
   let voiceTimer: ReturnType<typeof setInterval> | undefined;
-  /** The operator's copy of the camera (s20-camera-mirror): 320x180 JPEG, twice a second. */
+  /** The operator's copy of the camera: 320x180 JPEG, twice a second. */
   let copyTimer: ReturnType<typeof setInterval> | undefined;
   const copyStats = { count: 0, maxMs: 0, totalMs: 0 };
   let currentState = 'idle';
@@ -295,7 +295,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           img.src = uri;
           images.set(key, img);
         };
-        // The 2D face's variants the character has (PANT-3430), for the shared driver to pick from.
+        // The 2D face's variants the character has, for the shared driver to pick from.
         const layerParts: { eyes: string[]; brows: string[]; mouth: string[] } = { eyes: [], brows: [], mouth: [] };
         loadPictures = ({ background, states, layers }) => {
           if (background.startsWith('data:')) load('__bg__', background);
@@ -323,7 +323,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             h,
           );
         };
-        // A still portrait fills the camera (PANT-4924): scaled to cover it, centred across, and cut more from
+        // A still portrait fills the camera: scaled to cover it, centred across, and cut more from
         // the bottom than the top so the head stays in the picture.
         const drawCover = (img: PageImage) => {
           const scale = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
@@ -341,7 +341,7 @@ export function installVoice(camera?: MeetCameraBoot) {
         const [name, ...parts] = camera.asWritten ? [camera.displayName] : (camera.displayName ?? '').split('·');
         const persona = name?.trim();
         const title = parts.join('·').trim();
-        // The live face (PANT-3170): the model drawn while frames keep to the budget, the stills otherwise.
+        // The live face: the model drawn while frames keep to the budget, the stills otherwise.
         let face: { renderer: PageFace; driver: FaceDriver; budget: FrameBudget; notice?: string } | undefined;
         let budget: FrameBudget | undefined;
         /** The live face's last picture, faded out over the still, and how much of it is left. */
@@ -357,7 +357,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             /* Only a line in the log is lost. */
           }
         };
-        // One driver moves the face, the 3D model or the 2D layers (PANT-3430), so a fall back to the
+        // One driver moves the face, the 3D model or the 2D layers, so a fall back to the
         // layers keeps the same blink, gaze and mouth. It is made once, with the voice read into it.
         let driver: FaceDriver | undefined;
         const faceDriver = () => {
@@ -391,7 +391,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           const page = document as unknown as FaceDocument & PictureDocument;
           let renderer: PageFace | undefined;
           if ('kind' in payload) {
-            // A picture face (PANT-4773): the same driver, brought down to what a portrait can do.
+            // A picture face: the same driver, brought down to what a portrait can do.
             const picture = kit.createPictureRenderer(page, payload, canvas.width, canvas.height);
             const start = () => kit.createPictureMoves(payload.moves, payload.picture.view[2]);
             let moves = start();
@@ -472,7 +472,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           wall.addColorStop(1, shade(0.2, 0));
           return wall;
         };
-        // One quiet sign in the lower left corner for a 3D face (PANT-4485): the state's colour and word, the
+        // One quiet sign in the lower left corner for a 3D face: the state's colour and word, the
         // name and the title. The face itself shows the state, so nothing is drawn round it or over it.
         const quietSign = (cue: { label: string; colour: string } | undefined) => {
           const pill = (x: number, y: number, w: number, h: number, round: number) => {
@@ -501,7 +501,7 @@ export function installVoice(camera?: MeetCameraBoot) {
             ctx.fillText(text, 56, canvas.height - 39 + Math.round(size * 0.35), wide);
             return;
           }
-          // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin (PANT-4485).
+          // Two short lines: name and state, then what it is. Kept narrow, so it stands beside the chin.
           // The usual name ends in "(AI assistant)", which goes to the second line and leaves the first to the name.
           const usual = /^(.*\S)\s*\((AI assistant)\)$/.exec(persona ?? '');
           const who = usual?.[1] ?? persona ?? '';
@@ -624,7 +624,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           const bodyLayer = images.get('__layer_body__');
           // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
           const standsIn = !drewFace && (!drawn(bodyLayer) || layersFailed) && inFrame;
-          // Only still portraits, no face to move (PANT-4924): the picture is drawn as it is, with no bounce, no
+          // Only still portraits, no face to move: the picture is drawn as it is, with no bounce, no
           // painted mouth or blink and no rings or badge, and wears the quiet sign.
           const stillOnly = !drewFace && !standsIn && (!drawn(bodyLayer) || layersFailed);
           const bounce = drewFace || stillOnly ? 0 : Math.round(level * 12);
@@ -639,7 +639,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           const kit = window.cardeaLiveFaceKit;
           let frame: LayeredFrame | undefined;
           if (!drewFace && !layersFailed && drawn(bodyLayer) && kit && typeof kit.layeredFace === 'function') {
-            // The shared driver picks the layers (PANT-3430): blinks, gaze, brows and smile by state, the
+            // The shared driver picks the layers: blinks, gaze, brows and smile by state, the
             // mouth from the voice's shapes, and the head turning, nodding and tilting a little.
             try {
               const layered = faceDriver();
@@ -671,7 +671,7 @@ export function installVoice(camera?: MeetCameraBoot) {
               ctx.globalAlpha = 1;
             }
           } else if (drawn(bodyLayer) && !layersFailed) {
-            // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
+            // Layered 2D compositing: body -> brows -> eyes -> mouth (A-F, G, H, X).
             if (frame) {
               const tilt =
                 frame.head.roll !== 0 &&
@@ -740,8 +740,8 @@ export function installVoice(camera?: MeetCameraBoot) {
           }
 
           // The state, the same one the operator's live panel shows: a ring and a labelled badge, so a
-          // character with one picture still shows listening, thinking and speaking apart (PANT-2801).
-          // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
+          // character with one picture still shows listening, thinking and speaking apart.
+          // Each state also moves its own way, big enough to read on a small meeting tile:
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
           // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
           if (drewFace || standsIn || stillOnly) {
@@ -910,8 +910,8 @@ export function installVoice(camera?: MeetCameraBoot) {
     throw new DOMException('No camera', 'NotFoundError');
   };
   // Meet looks at the list of devices first and asks for a picture only when a camera is on it. A server has none
-  // (or has video parts that are no camera, such as a decoder), so the list names Cardea's own and no other
-  // (PANT-4774). The voice has its own entry for the same reason, and no real device's name goes to the page.
+  // (or has video parts that are no camera, such as a decoder), so the list names Cardea's own and no other.
+  // The voice has its own entry for the same reason, and no real device's name goes to the page.
   const listed = navigator.mediaDevices.enumerateDevices?.bind(navigator.mediaDevices);
   const entry = (kind: string, deviceId: string, label: string) => ({
     kind,
@@ -1022,7 +1022,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     limitRoom();
     return playing ? performance.now() : undefined;
   };
-  // Room sound (D79): one looping source into the same output as the voice, never into the analyser
+  // Room sound: one looping source into the same output as the voice, never into the analyser
   // (the character's mouth moves with the voice only). The clip arrives at its set, low level.
   let roomGeneration = 0;
   const stopRoomSound = () => {
@@ -1034,7 +1034,7 @@ export function installVoice(camera?: MeetCameraBoot) {
     } catch {}
     room = undefined;
   };
-  // LiveKit (s1-livekit-meetings): what the other people in the meeting say is mixed into `heard` and
+  // LiveKit: what the other people in the meeting say is mixed into `heard` and
   // published to the room; the bot's own `output` (its voice and the room sound) never is. Only Meet's
   // audio comes in: its decoder's output, and the tracks of peer connections Meet opened before the
   // room was joined. LiveKit's own peer connections are never tapped.
@@ -1335,7 +1335,7 @@ interface MeetWindow {
     /** Starts drawing the live face; false when the page cannot (no WebGL, or no live face asked for). */
     loadFace(payload: LiveFacePayload | PictureFacePayload): boolean;
     loadPictures(pictures: MeetCameraPictures): void;
-    /** Whether Meet took the camera and its picture still runs (PANT-4774). */
+    /** Whether Meet took the camera and its picture still runs. */
     sending?(): boolean;
     /** Frame times and fallbacks of the live face, once one is loaded. */
     liveFace(): FrameBudgetStats | undefined;
@@ -1374,7 +1374,7 @@ interface Tile {
 
 /**
  * The people in the call besides the receptionist, by the names on their tiles. Page code: self-contained. A
- * recorder or note-taking bot is no person (D104): with only those left, the receptionist is alone.
+ * recorder or note-taking bot is no person: with only those left, the receptionist is alone.
  */
 export function others(): { name: string; recorder: boolean }[] {
   const bots =
@@ -1436,7 +1436,7 @@ export function snapshot() {
     (row.getAttribute('data-participant-id') || row.getAttribute('aria-label') || '').trim().slice(0, 256),
   );
   const complete = roster.length > 0 && roster.every(Boolean);
-  // Whether it can hear (PANT-2804): captions are on when their region shows, or the button (named by its
+  // Whether it can hear: captions are on when their region shows, or the button (named by its
   // label or its text, as the role lookup that presses it names it) offers to turn them off; somebody else is speaking when a tile other than its own says so.
   const labelled = (re: RegExp) =>
     Array.from(document.querySelectorAll('button')).some((b) =>
@@ -1448,7 +1448,7 @@ export function snapshot() {
     (tile) => tile.getAttribute('data-self') !== 'true',
   );
   const unreadable = !!region?.textContent?.trim() && !captions.some((row) => row.text && row.speaker);
-  // Who is in the meeting by participant id and the one name each tile shows (s20-guest-allow), read as
+  // Who is in the meeting by participant id and the one name each tile shows, read as
   // the room picture reads them. A tile with no id or not exactly one name is left out: it is never allowed.
   const share = /\s*(?:\(presentation\)|is presenting|['’]s presentation)\s*$/i;
   const tiles: { id: string; name: string }[] = [];
@@ -1583,7 +1583,7 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
   let receive: ((packet: unknown) => void) | undefined;
   let soundTo: ((packet: unknown) => void) | undefined;
   let installed = false;
-  /** Puts a pop-up of Meet's away by the answer that decides nothing (PANT-4301). */
+  /** Puts a pop-up of Meet's away by the answer that decides nothing. */
   const putAway = async () => {
     const no = page
       .getByRole('dialog')
@@ -1629,13 +1629,13 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       camera?: MeetCameraConfig,
       /** livekit-client's UMD bundle, for a meeting heard and spoken through LiveKit. */
       liveKit?: { client: string },
-      /** Receives the operator's copy of the camera, a small JPEG twice a second (s20-camera-mirror). */
+      /** Receives the operator's copy of the camera, a small JPEG twice a second. */
       onCameraCopy?: (jpeg: Uint8Array) => void,
-      /** Receives the operator's copy of the voice, Opus in WebM in 500 ms chunks (s20-voice-listen). */
+      /** Receives the operator's copy of the voice, Opus in WebM in 500 ms chunks. */
       onVoiceCopy?: (chunk: Uint8Array) => void,
       /**
        * Receives the room picture, a 640x360 JPEG at most once a second, only when `meetings.room_picture` is
-       * `ask` (s20-room-picture). Without it the composer is not installed at all.
+       * `ask`. Without it the composer is not installed at all.
        */
       onRoomPicture?: (jpeg: Uint8Array) => void,
       /** Hears why the still picture is shown in place of the live face, and when the face is back. */
@@ -1645,7 +1645,7 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
         background: CHARACTER_DEFAULT_BACKGROUND,
         states: {},
       };
-      // The kit draws the live face and moves the 2D layers with the same driver (PANT-3430).
+      // The kit draws the live face and moves the 2D layers with the same driver.
       if (liveFace || layers) await page.addInitScript({ content: liveFaceKitScript() });
       if (liveKit) await page.addInitScript({ path: liveKit.client });
       await page.addInitScript(installVoice, {
@@ -1743,7 +1743,7 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       if (onVoiceCopy) await page.evaluate(() => window.cardeaVoice?.startVoiceCopy()).catch(() => {});
       // The pictures and the model are large, so they go to the open Meet tab once rather than into every
-      // frame's script: a character's pictures there kept Meet from opening at all (PANT-3314).
+      // frame's script: a character's pictures there kept Meet from opening at all.
       await page
         .evaluate((pictures) => window.cardeaCamera?.loadPictures(pictures), { background, states, layers })
         .catch(() => undefined);
@@ -1829,12 +1829,12 @@ export function meetPage(page: Page, capture = false, keepSound = false) {
     roomSound: (wav: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.roomSound(data), Buffer.from(wav).toString('base64')),
     stopRoomSound: () => page.evaluate(() => window.cardeaVoice.stopRoomSound()),
-    /** Joins the meeting's LiveKit room (s1-livekit-meetings). */
+    /** Joins the meeting's LiveKit room. */
     joinLiveKit: (join: { serverUrl: string; accessToken: string }) =>
       page.evaluate((next) => window.cardeaVoice.liveKit(next), join),
     leaveLiveKit: () => page.evaluate(() => window.cardeaVoice.leaveLiveKit()),
     setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
-    /** Replaces the room picture's allowed list: Meet participant ids (s20-guest-allow fills it). */
+    /** Replaces the room picture's allowed list: Meet participant ids. */
     setRoomAllowed: (ids: readonly string[]) =>
       page.evaluate((next) => window.cardeaRoom?.allow(next), [...ids]).catch(() => {}),
     others: () => page.evaluate(others),

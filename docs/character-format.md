@@ -1,6 +1,6 @@
 # Cardea Character Format
 
-A character is a folder holding `character.yaml` and its image files. Cardea defines the format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits (D65, D66).
+A character is a folder holding `character.yaml` and its image files. Cardea defines the format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits.
 
 Every character adapter (such as `character.local` and `character.flayr`) imports into this same format and copies the validated files into `<home>/receptionists/<slug>/character/`, so later changes to the source folder do nothing until the character is imported again.
 
@@ -77,12 +77,12 @@ persona:                     # optional
   - `sample_lines`: at most 10 lines, 200 characters each
   - `boundaries`: at most 10 lines, 200 characters each
   - `chattiness`: `brief`, `normal` or `chatty`, how much small talk the character makes ([screening.md](screening.md#warm-never-a-pushover)). It picks one fixed line of the rules, never operator text, and it is used only while the receptionist sets no `chattiness` of its own
-  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only (PANT-2871). A call that opened with one of the assistant's own greetings leaves the `greeting` note out (PANT-3657).
-  - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The operator's own answer (`calls.person_answer`) wins over it, and the fixed rule that the receptionist never claims to be a person stays above both (D52, D137).
+  - `greeting`, `decline`, `handoff`: at most 500 characters each. They are manner notes on how the character greets people, says no and hands over or takes a message. They are style only. A call that opened with one of the assistant's own greetings leaves the `greeting` note out.
+  - `automated_line`: at most 300 characters. This is the character's own answer to a sincere "are you a person?". A line that does not say it is automated, denies it, or claims to be a person is refused. The operator's own answer (`calls.person_answer`) wins over it, and the fixed rule that the receptionist never claims to be a person stays above both.
 
 ## `manner.json`: how the character is
 
-An optional file beside `character.yaml` (PANT-3656) that keeps each part of a personality in its own field:
+An optional file beside `character.yaml` that keeps each part of a personality in its own field:
 
 ```json
 {
@@ -114,9 +114,9 @@ In a conversation the manner becomes the `Character` part of the operator block,
 
 ## Trust and precedence rules
 
-- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`, and every part of `manner.json`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It never changes the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
-- Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
-- Changing or removing a receptionist's character requires a person's approval (D41); over the API and MCP it creates a pending approval, decided in the signed-in browser or with `cardea approve <id>`.
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`, and every part of `manner.json`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules. It never changes the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked.
+- Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's.
+- Changing or removing a receptionist's character requires a person's approval; over the API and MCP it creates a pending approval, decided in the signed-in browser or with `cardea approve <id>`.
 
 ## A Google voice with a personality
 
@@ -144,9 +144,9 @@ The personality changes how the receptionist sounds and words things. It never c
 
 ### Hearing a voice before choosing it
 
-`cardea character voices <slug> [--provider google|openai]` lists the voices a speech adapter documents (Google's 30 prebuilt voices with Google's one-word note on each, such as `Achernar · Soft` or `Sulafat · Warm`; OpenAI's nine), and marks the one the character uses. The list comes from the adapter's `voices()`, never from the operation or the UI. `cardea character sample <slug> <voice> [--provider ...] [--model ...] [--text "..."]` has that voice say a line, by default the receptionist's opening line in its character's name, with the character's model and speaking style when the provider is the character's own. The line is capped at 300 characters: a longer `--text` is refused and a longer opening line is cut at a word. The audio is spoken with the operator's own configured speech key (the receptionist's speech key, or its model key of the same provider where it has none), cached under `<home>/receptionists/<slug>/voice-samples/<provider>/<voice>-<hash>.<wav|mp3>` (mode `0600`, keyed by provider, voice and a hash of the model, style and line), and a repeat plays from the cache with no provider call. A sample changes no setting: to choose a voice, set `voice.voice` in `character.yaml` and import the character again, or run `cardea settings wizard <slug> tts`. Making a new sample spends provider credits, so `character.sample` needs the `write` scope (it is not on the read-only MCP server and a `read` token cannot call it) and writes an audit row; it is not an approval-required change (D41) because it changes no setting. The operator UI's Faces screen shows the same list with a play button per voice on each character's page, and plays each wearing assistant's own voice the same way; a typed line over 300 characters is refused there before any call.
+`cardea character voices <slug> [--provider google|openai]` lists the voices a speech adapter documents (Google's 30 prebuilt voices with Google's one-word note on each, such as `Achernar · Soft` or `Sulafat · Warm`; OpenAI's nine), and marks the one the character uses. The list comes from the adapter's `voices()`, never from the operation or the UI. `cardea character sample <slug> <voice> [--provider ...] [--model ...] [--text "..."]` has that voice say a line, by default the receptionist's opening line in its character's name, with the character's model and speaking style when the provider is the character's own. The line is capped at 300 characters: a longer `--text` is refused and a longer opening line is cut at a word. The audio is spoken with the operator's own configured speech key (the receptionist's speech key, or its model key of the same provider where it has none), cached under `<home>/receptionists/<slug>/voice-samples/<provider>/<voice>-<hash>.<wav|mp3>` (mode `0600`, keyed by provider, voice and a hash of the model, style and line), and a repeat plays from the cache with no provider call. A sample changes no setting: to choose a voice, set `voice.voice` in `character.yaml` and import the character again, or run `cardea settings wizard <slug> tts`. Making a new sample spends provider credits, so `character.sample` needs the `write` scope (it is not on the read-only MCP server and a `read` token cannot call it) and writes an audit row; it is not an approval-required change because it changes no setting. The operator UI's Faces screen shows the same list with a play button per voice on each character's page, and plays each wearing assistant's own voice the same way; a typed line over 300 characters is refused there before any call.
 
-## One library per install (PANT-3378)
+## One library per install
 
 Characters live in one library per install, under `<home>/characters/<id>/`, in the format above and with the same checks. An id is `default` for the bundled character, or `chr_` and 16 random hex digits; it is generated on import and never taken from the imported text. An assistant wears a library character: `cardea assistants set <assistant> --character <id>`. A receptionist's own assistant wears the character imported onto it (`<home>/receptionists/<slug>/character-ref.json` holds the id).
 
@@ -166,11 +166,11 @@ Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHiv
 
 ## Import from Flayr
 
-An install links one Flayr account (s20-flayr-link, D112). Run `cardea character flayr link` at a terminal, or press **Link Flayr** on the Faces screen of the signed-in browser. Cardea asks Flayr for a device code (RFC 8628, client `cardea`, scope `characters:read characters:export`), shows the code and opens Flayr's link page. It then polls Flayr at Flayr's interval, slowing down when asked, until a read-only key arrives or the code runs out after ten minutes at most. The key is written to the install's secret store the moment it arrives. It is in no output, answer, log line, event or audit row, and nothing reads it back. Only a person at the terminal or in the signed-in browser can start a link; the operator API and MCP cannot (written exclusion `character.flayr.link`). `cardea character flayr status` says whether an account is linked. `cardea character flayr unlink` asks Flayr to revoke the key and deletes it, and it does so even when Flayr does not answer. Unlinking is approval-required, so a browser or API call only asks for it. A Flayr that has no device link yet answers the start with 404; Cardea then says "Flayr cannot start links yet. Paste a read key instead." rather than asking for another try (PANT-3536).
+An install links one Flayr account. Run `cardea character flayr link` at a terminal, or press **Link Flayr** on the Faces screen of the signed-in browser. Cardea asks Flayr for a device code (RFC 8628, client `cardea`, scope `characters:read characters:export`), shows the code and opens Flayr's link page. It then polls Flayr at Flayr's interval, slowing down when asked, until a read-only key arrives or the code runs out after ten minutes at most. The key is written to the install's secret store the moment it arrives. It is in no output, answer, log line, event or audit row, and nothing reads it back. Only a person at the terminal or in the signed-in browser can start a link; the operator API and MCP cannot (written exclusion `character.flayr.link`). `cardea character flayr status` says whether an account is linked. `cardea character flayr unlink` asks Flayr to revoke the key and deletes it, and it does so even when Flayr does not answer. Unlinking is approval-required, so a browser or API call only asks for it. A Flayr that has no device link yet answers the start with 404; Cardea then says "Flayr cannot start links yet. Paste a read key instead." rather than asking for another try.
 
-To use a key in the browser (PANT-3536, D110), open **Use a key instead** under **Link Flayr** on the Faces screen. Make a key that can only read at https://flayr.social/developers and paste it. It goes once to `POST /api/v1/ui/key` (`{ adapter: "character.flayr", keys: { API_KEY } }`), only for a signed-in session that reaches every receptionist. Cardea tries it at once with one read of the character list and answers "Connected, N faces"; a refused key is not stored. Cardea then asks Flayr's `GET /api/v2/whoami` what the key may do: when Flayr says it can do more than read, nothing is stored and the page says so, offering to use it anyway (`wide: true`) or make a narrower one. A kept key is the install's one Flayr key, is in no answer or log line, and the character list opens by itself. The operator API with a token and MCP still cannot enter it.
+To use a key in the browser, open **Use a key instead** under **Link Flayr** on the Faces screen. Make a key that can only read at https://flayr.social/developers and paste it. It goes once to `POST /api/v1/ui/key` (`{ adapter: "character.flayr", keys: { API_KEY } }`), only for a signed-in session that reaches every receptionist. Cardea tries it at once with one read of the character list and answers "Connected, N faces"; a refused key is not stored. Cardea then asks Flayr's `GET /api/v2/whoami` what the key may do: when Flayr says it can do more than read, nothing is stored and the page says so, offering to use it anyway (`wide: true`) or make a narrower one. A kept key is the install's one Flayr key, is in no answer or log line, and the character list opens by itself. The operator API with a token and MCP still cannot enter it.
 
-To use a key at a terminal instead, choose `character.flayr` in the interactive setup wizard. Open API keys at flayr.social, create a read key for the brand and enter it at the masked prompt. Choose a character by name and confirm the setup review. Key entry and the brand picker are terminal-only under D41 and D27. A pasted key is the install's Flayr key too. A key stored for one receptionist before S20 moves to the install the first time it is needed; a receptionist that held a different key keeps its own. The saved source is the Flayr character ID.
+To use a key at a terminal instead, choose `character.flayr` in the interactive setup wizard. Open API keys at flayr.social, create a read key for the brand and enter it at the masked prompt. Choose a character by name and confirm the setup review. Key entry and the brand picker are terminal-only. A pasted key is the install's Flayr key too. A key stored for one receptionist before S20 moves to the install the first time it is needed; a receptionist that held a different key keeps its own. The saved source is the Flayr character ID.
 
 The install setting `flayr.base_url` (`cardea settings install set flayr.base_url <https origin>`, a public https address with no path or port) points linking, import and refresh at another Flayr address, such as a test stand-in. Unset, Cardea uses Flayr itself.
 
@@ -182,7 +182,7 @@ A Flayr bible whose `voice.source` is `clone` speaks with a Flayr voice clone, w
 
 Run `cardea character refresh <slug>` to review changes. API and MCP callers can request `character.refresh` with a slug. A person runs `cardea approve <id>` to see the changes and decide. The terminal reads the character again on confirmation and refuses to apply if the reviewed content changed. Remote clients can read the imported name and source under `untrusted` through `character.show`.
 
-## Starter gallery (PANT-3535)
+## Starter gallery
 
 An operator with no character yet starts from the gallery. `cardea character starters [--folder <path>]` (operation `character.starters`, on the CLI, API and MCP) reads three adapters and changes nothing:
 
@@ -210,15 +210,15 @@ An entry whose licence is missing, or does not answer all four questions, is lef
 
 `cardea character import --catalogue <id> [<slug>]` takes an entry that has a `download`. Before anything is downloaded, the confirmation shows where it comes from, a summary of what the licence allows, the licence page and the credit. Cardea downloads the picture and the model from the maker's address (public https only, no redirects followed). The model must match the listed size and SHA-256 and pass the glTF header check. Cardea writes the result in this format and imports it into the library. The credit and the licence name and page are kept in the character's `source.json`, and `character show` and `character list` return them. If the same character is already in the library without a credit, the credit is added to it.
 
-Prices and paid items say who sells them. Cardea takes no payment and has no paid step (D8, D66). A referral address follows PANT-3528: it is shown only with the disclosure sentence, and `cardea settings install set sign_up.referrals off` shows the plain address instead. Whether an entry has a referral never changes its place in the list. The bundled catalogue has no referral addresses.
+Prices and paid items say who sells them. Cardea takes no payment and has no paid step. A referral address is shown only with the disclosure sentence, and `cardea settings install set sign_up.referrals off` shows the plain address instead. Whether an entry has a referral never changes its place in the list. The bundled catalogue has no referral addresses.
 
-## Conversation states and placements (PANT-2672)
+## Conversation states and placements
 
 The operator stream carries `character.state` with `data.state` for each live session. Caller speech or interruption gives listening, a received turn gives thinking, and a reply or agent audio gives speaking. Silence returns to idle. Forwarding or a completed booking gives pleased, a refusal or no-fit gives sorry, and asking again gives confused. The last state is goodbye before the session closes. Only typed signals count. Transcripts never select a state.
 
-**At rest a face is neutral; a smile is an action.** Between sentences, while listening and while waiting, the mouth is closed and relaxed with level corners, friendly but not smiling. A smile belongs to the first appearance (not when the face appears already listening or thinking), to `pleased` and `goodbye`, and now and then to something that is said. When the main picture of a character smiles, draw a neutral one for `idle`. The live driver follows this (PANT-4681): a smile that is on fades out as soon as a state without one begins.
+**At rest a face is neutral; a smile is an action.** Between sentences, while listening and while waiting, the mouth is closed and relaxed with level corners, friendly but not smiling. A smile belongs to the first appearance (not when the face appears already listening or thinking), to `pleased` and `goodbye`, and now and then to something that is said. When the main picture of a character smiles, draw a neutral one for `idle`. The live driver follows this: a smile that is on fades out as soon as a state without one begins.
 
-An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations (D27). It is fixed when the shared event bus starts.
+An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations. It is fixed when the shared event bus starts.
 
 Open **Character** in the operator UI to preview an imported image for any state. Request a change and approve it beside the image. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
 
@@ -234,7 +234,7 @@ Use `cardea character gallery <slug>` to list `backgrounds` and the selected `ba
 
 For binary image responses, POST the slug and image ID to `/api/v1/operations/character.gallery` with `Accept: image/*` and the session bearer header on the operator listener. The response type comes from the checked bytes. JSON previews remain available for other clients.
 
-## Full open-character package (D70)
+## Full open-character package
 
 A character package may include a full open-character profile alongside `states` and `persona`:
 
@@ -242,8 +242,8 @@ A character package may include a full open-character profile alongside `states`
 - `wiki`: optional list of up to 16 UTF-8 markdown/text pages (`{ slug, title, path }`), each at most 64 KiB and contained inside the character folder.
 - `layers`: optional layered 2D art (`body`, `eyes` with `open`/`closed`/`wide`/`squint`, `brows` with `neutral`/`raised`/`furrowed`, and `mouth` shapes `A`–`F` plus `G`, `H`, `X`). Every layer image is checked by its bytes like state images and drives both the Meet camera canvas and the operator UI live character panel, moved by the same driver as the 3D face (see [operator-ui.md](operator-ui.md#the-2d-face-from-layers)).
 - `models`: optional list of up to 4 3D models (`{ format: "gltf" | "glb" | "vrm", path }`), each at most 50 MiB, verified by glTF 2.0 JSON (`asset.version`) or GLB/VRM binary header (`glTF` magic, version 2).
-  The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-characters-live-face)); a VRM gives it expressions, eyes and natural arms.
-- `picture-face/`: an optional folder beside `character.yaml`, not named in it (PANT-4773): one accepted portrait made to move, see [the picture face](#the-picture-face).
+  The operator UI draws the first model live (see [operator-ui.md](operator-ui.md#the-live-face)); a VRM gives it expressions, eyes and natural arms.
+- `picture-face/`: an optional folder beside `character.yaml`, not named in it: one accepted portrait made to move, see [the picture face](#the-picture-face).
 
 All persona names, wiki pages, 2D layers, and 3D models live in the install under `<home>/receptionists/<slug>/character/`, never in the repository.
 
@@ -274,13 +274,13 @@ Nothing is copied and any character already on the receptionist stays. `cardea c
 
 ## Flayr's personality
 
-The `character.flayr` adapter maps a Flayr personality one to one into `manner.json` (PANT-3656): `traits`, `humor`, `treatsAudience` as `treats_people`, `catchphrases`, and `exampleExchanges` as `examples`. An example of a shape Cardea does not know is skipped; it never fails the import. In `character.yaml`, `tone` is the tone words, `bio` is the character's one-line description (its traits when it has none), `sample_lines` are the sample lines, and `boundaries` are the boundaries and banned phrases.
+The `character.flayr` adapter maps a Flayr personality one to one into `manner.json`: `traits`, `humor`, `treatsAudience` as `treats_people`, `catchphrases`, and `exampleExchanges` as `examples`. An example of a shape Cardea does not know is skipped; it never fails the import. In `character.yaml`, `tone` is the tone words, `bio` is the character's one-line description (its traits when it has none), `sample_lines` are the sample lines, and `boundaries` are the boundaries and banned phrases.
 
 A character brought in before this keeps what it has until **Refresh from Flayr** (or `cardea character refresh`) is approved; the preview lists `manner` among the changes.
 
 ## Flayr's live-agent pack
 
-The `character.flayr` adapter maps a Flayr character's optional `bible.liveAgent` pack (PANT-2871) like this:
+The `character.flayr` adapter maps a Flayr character's optional `bible.liveAgent` pack like this:
 
 - `greeting`, `decline` and `handoff` map to the `persona` fields of the same names, made one line and capped.
 - `chattiness` maps to `persona.chattiness` when it is `brief`, `normal` or `chatty`. Any other value is dropped.
@@ -292,7 +292,7 @@ In the operator block these fields render as `Greeting style`, `How you say no`,
 
 When a character has a 3D model and the assistant wearing it has chosen the `3d` face (see [assistants-and-roles.md](assistants-and-roles.md#voice-meeting-name-and-look)), the operator app draws it moving on Talk and in the live view; with `2d` it draws the layered art, and with `picture` (the default) the still picture. The character's own page always previews the model, with a button for each state. A whole VRM moves through its expressions, eyes, head, arms and hair; any other glTF or GLB moves through its named face shapes. On Talk by voice the mouth follows the voice the page is playing. Where the page cannot hear the voice, the mouth moves while the receptionist is speaking.
 
-The same movements play in the app and in a meeting (PANT-4483). A model moves in every part it has: the bones are found by name, in any case, and a missing one is left out.
+The same movements play in the app and in a meeting. A model moves in every part it has: the bones are found by name, in any case, and a missing one is left out.
 
 | Part | Bone names |
 | --- | --- |
@@ -306,11 +306,11 @@ A face shape named `breathIn`, `breatheIn` or `chestExpand` is used for breathin
 
 The still picture shows until the first frame is drawn, and the 2D art (when the character has it) or the still picture comes back when the browser has no WebGL, the model cannot be read, or drawing stays under 12 frames a second after the picture has been made coarser. With reduced motion only the expression and the mouth move.
 
-The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models (D66).
+The model comes from `GET /api/v1/characters/<receptionist or character id>/model` on the operator listener, behind the token and `read`. A model must hold everything it needs: one that names another file is not drawn. Models packed with Draco, Meshopt or KTX2 are not read. Cardea makes no models.
 
 ## The picture face
 
-A picture face is one accepted portrait, cut into layers and moved live in a meeting (PANT-4773). Nothing in it is a finished clip: every frame is drawn when it is shown, from the voice and the state of the conversation. Cardea reads and draws it; it does not make one (D66).
+A picture face is one accepted portrait, cut into layers and moved live in a meeting. Nothing in it is a finished clip: every frame is drawn when it is shown, from the voice and the state of the conversation. Cardea reads and draws it; it does not make one.
 
 `picture-face/face.json` holds the settings, `format: "cardea-picture-face"` and `version: 1`; `apps/receptionist/src/character/live-face/picture-format.ts` describes each field. Beside it lie one binary with the meshes and how each mouth shape, the lids, the brows and the smile move them, and up to 12 WebP or PNG pictures of at most 4096 points a side and 16 million points together. A value in the binary that is not a number, or lies far outside the picture, is refused. All files together are at most 16 MiB. Places are given in the points of a 2752×1536 portrait; `moves` is this person's own measure for each movement, so a portrait that only bears a small turn of the head is never turned further.
 

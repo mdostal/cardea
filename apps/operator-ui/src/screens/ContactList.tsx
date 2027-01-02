@@ -1,4 +1,4 @@
-// The people a receptionist has talked to (PANT-3425), newest first, so the operator finds a person by name, number or
+// The people a receptionist has talked to, newest first, so the operator finds a person by name, number or
 // email instead of by an id. From `contacts.list`; everything in a row is what the person gave, so the list carries
 // the one mark and draws it as text only. A row opens the person's card.
 import { useEffect, useState } from 'react';

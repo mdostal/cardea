@@ -1,4 +1,4 @@
-// The bots one receptionist has in meetings, and what the service sends about them (J3.102, J3.103).
+// The bots one receptionist has in meetings, and what the service sends about them.
 // Several meetings of a receptionist share one public route, so they share this: an event goes to the
 // meeting whose bot it names, and one that names any other bot is refused.
 import type { Secret } from '@cardea/conversation';

@@ -1,4 +1,4 @@
-// `cardea storage backups|backup|connect`: thin wrappers over the storage operations (PANT-2887).
+// `cardea storage backups|backup|connect`: thin wrappers over the storage operations.
 // `connect` asks for the repository password and bucket keys at the terminal.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

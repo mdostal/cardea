@@ -27,9 +27,9 @@ interface LineItemProps {
   showTranslation: boolean;
   /** Who the other party is, when it is not a caller. */
   partyLabel?: string | undefined;
-  /** The assistant's name in place of "Cardea", drawn as text (PANT-3518). */
+  /** The assistant's name in place of "Cardea", drawn as text. */
   receptionistLabel?: string | undefined;
-  /** The opening line is prepared but not said yet: it waits for the guest (PANT-4933). */
+  /** The opening line is prepared but not said yet: it waits for the guest. */
   openingPrepared?: boolean | undefined;
 }
 
@@ -156,7 +156,7 @@ export function LiveTranscript({
   receptionistLabel?: string | undefined;
   /** Only what was said: no lines on how it decided or what it thought over. */
   quiet?: boolean;
-  /** The opening line waits for the guest: marked as prepared, not said (PANT-4933). */
+  /** The opening line waits for the guest: marked as prepared, not said. */
   openingPrepared?: boolean;
 }) {
   const ref = useRef<HTMLOListElement>(null);
@@ -200,7 +200,7 @@ export function LiveTranscript({
     pinned.current = true;
     setUnseen(false);
     if (!log) return;
-    // "New lines" glides to the end (PANT-3618); with less motion asked it jumps.
+    // "New lines" glides to the end; with less motion asked it jumps.
     if (wantsMotion() && typeof log.scrollTo === 'function') {
       gliding.current = true;
       // A person who scrolls during the glide stops it; after this the scrolls are theirs again in any case.

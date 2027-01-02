@@ -1,6 +1,6 @@
-// The scorecard of a finished call (PANT-3286). `calls.judge` has the judge model read the call and keeps
-// the score; `calls.score` reads it back beside the operator's own review and what another note-taker kept
-// (s7-circleback-compare). Quotes and reasons come from the call, so they are marked untrusted.
+// The scorecard of a finished call. `calls.judge` has the judge model read the call and keeps
+// the score; `calls.score` reads it back beside the operator's own review and what another note-taker kept.
+// Quotes and reasons come from the call, so they are marked untrusted.
 import { LlmError } from '@cardea/conversation';
 import { z } from 'zod';
 import { CallJudgeError, type CallScore, judgeCall, spokeOnCall } from '../../calls/judge.js';

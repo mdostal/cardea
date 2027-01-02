@@ -1,4 +1,4 @@
-// The text channels a receptionist has connected (channels plan 4.2), started side by side with its
+// The text channels a receptionist has connected, started side by side with its
 // phone channel. For one receptionist this module reads `channels`, creates each entry's adapter
 // from the registry with the values the text session runner takes (the audience and the `text` limits
 // read live, the contact salt, a clock, the contact resolver and the event bus), calls its `run(host, signal)` under its own abort signal and keeps the running
@@ -8,7 +8,7 @@
 // signal once and waits for `run` to settle, so a runner finishes its open sessions first.
 //
 // It reads the settings, so it lives with the composition and not under `channels/`, which the
-// visitor-facing model reaches (B5.27). Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
+// visitor-facing model reaches. Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
 // adapter's own error message; nothing a party wrote is kept.
 
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
@@ -57,7 +57,7 @@ export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
 
 /** One connected channel as `status`, `doctor` and `channels.list` show it. */
 export interface ConnectedChannelView {
-  /** The connection key: the adapter id, or `<adapter>:<account>` for another account (PANT-2937). */
+  /** The connection key: the adapter id, or `<adapter>:<account>` for another account. */
   readonly id: string;
   readonly kind: 'message' | 'live';
   readonly audience: Audience;
@@ -75,7 +75,7 @@ export interface ChannelInstance {
   /** Shows a line on a live session, outside a model turn (ui-takeover-ops). */
   send?(sessionId: string, text: string): Promise<void>;
   /**
-   * Prepares a new mail as a held draft for a dispatch (PANT-2939): to one person, never sent from here.
+   * Prepares a new mail as a held draft for a dispatch: to one person, never sent from here.
    * Present on a mail connection.
    */
   compose?(message: {
@@ -86,19 +86,19 @@ export interface ChannelInstance {
     contactId: string;
     thread?: string | undefined;
   }): Promise<{ thread: string; held: string }>;
-  /** Sends an approved held reply, through the check before sending (s46-gate). */
+  /** Sends an approved held reply, through the check before sending. */
   sendReply?(reply: ApprovedReply): Promise<{ text: string }>;
   /**
-   * Sends a held reply that the platform holds as a draft, once the operator approved it (PANT-2940):
+   * Sends a held reply that the platform holds as a draft, once the operator approved it:
    * the text that left. Throws, with nothing sent, when it may not go.
    */
   sendHeld?(heldId: string, how?: SendHow): Promise<{ text: string }>;
   /**
-   * Writes a mail draft that Cardea kept into the mailbox, after a yes, on a connection that only drafts
-   * (s46-approve): the operator sends it there. Throws, with nothing written, when it may not go on top of what is out.
+   * Writes a mail draft that Cardea kept into the mailbox, after a yes, on a connection that only drafts:
+   * the operator sends it there. Throws, with nothing written, when it may not go on top of what is out.
    */
   writeHeld?(heldId: string, how?: SendHow): Promise<void>;
-  /** A held mail draft as the mailbox holds it now (PANT-3807), or as Cardea keeps it. */
+  /** A held mail draft as the mailbox holds it now, or as Cardea keeps it. */
   heldDraft?(heldId: string): Promise<HeldDraftContent>;
   /** Sends a held draft only if it is exactly what Human Review approved; refusals are `NotSentError`. */
   sendApproved?(heldId: string, exact: HeldDraftContent, how?: SendHow): Promise<{ text: string }>;
@@ -106,13 +106,13 @@ export interface ChannelInstance {
   resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
   /**
-   * Sends one mail to the connection's own mailbox address and nobody else (the daily brief, PANT-3340).
+   * Sends one mail to the connection's own mailbox address and nobody else (the daily brief).
    * Present on a Gmail connection.
    */
   toSelf?(subject: string, text: string): Promise<void>;
-  /** The mail of this connection with one address (s46-gmail), for the check before sending. */
+  /** The mail of this connection with one address, for the check before sending. */
   searchMail?: MailSearch;
-  /** The whole mailbox of a mail connection, old mail included, for `mail.search` and `mail.thread` (PANT-5010). */
+  /** The whole mailbox of a mail connection, old mail included, for `mail.search` and `mail.thread`. */
   findMail?: MailFinder;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
@@ -123,7 +123,7 @@ export interface ChannelInstance {
 /** The settings this module reads, as stored now. */
 /**
  * Whether a connection holds its replies for the operator: its own `replies.hold` (or the receptionist's
- * default), or `human_review.reply` on a channel Cardea sends itself (PANT-3807), so no reply goes out
+ * default), or `human_review.reply` on a channel Cardea sends itself, so no reply goes out
  * there without the owner's approval.
  */
 export function holdsReplies(
@@ -142,13 +142,13 @@ export interface ConnectedSettings {
   text: TextLimits;
   repliesHoldDefault?: boolean;
   /**
-   * `human_review.reply` is on (PANT-3807): every reply Cardea would send itself is held so it can be filed with
+   * `human_review.reply` is on: every reply Cardea would send itself is held so it can be filed with
    * Human Review, whatever `replies.hold` says. Channels where the owner sends by hand are left as they are.
    */
   humanReviewReply?: boolean;
   expireDays?: number;
   /**
-   * `level` is responding and `response_rules.may_respond` is true (PANT-2940). Anything past
+   * `level` is responding and `response_rules.may_respond` is true. Anything past
    * observe-only needs it; absent counts as false.
    */
   responding?: boolean;
@@ -177,17 +177,17 @@ export interface ConnectedChannelsDeps {
   peers?: AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
-  /** The internal assistant's private replies on Slack (s18-operator-replies), read before the conversation. */
+  /** The internal assistant's private replies on Slack, read before the conversation. */
   operatorReply?(message: import('../adapters/channel/chat-sdk/types.js').SlackOperatorMessage): Promise<boolean>;
   /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
   /**
-   * The leak guard for a mail Cardea is about to send (PANT-2940); refusals go to `refused`. Without
+   * The leak guard for a mail Cardea is about to send; refusals go to `refused`. Without
    * it, a mail channel sends nothing.
    */
   outbound?(draft: OutboundDraft, refused: (refusal: PolicyRefusal) => void): Promise<boolean>;
   /**
-   * The receptionist's own file, for the record and the check before sending (s46-gate). Most channels keep nothing
+   * The receptionist's own file, for the record and the check before sending. Most channels keep nothing
    * of their own there, so it is not reached through the adapter's storage. Without it a channel sends nothing.
    */
   store?(): Promise<ReceptionistStore>;
@@ -196,7 +196,7 @@ export interface ConnectedChannelsDeps {
   /** Stores a reply that waits: `replies.hold` is on for the channel, or the check before sending stopped it. */
   onHoldReply?(channelId: string, draft: HeldReplyDraft): Promise<void>;
   /**
-   * Inbound triage of a mail connection (PANT-2985), over the receptionist's own store and under the
+   * Inbound triage of a mail connection, over the receptionist's own store and under the
    * connection's key. The running service always gives it; without it a mail connection routes nothing.
    */
   triage?(store: Store, connection: string): MailTriage;
@@ -228,7 +228,7 @@ export interface ConnectedChannels {
 interface Held {
   entry: ChannelEntry;
   audience: Audience;
-  /** What the connection may do now (PANT-2940): read live by the adapter, like the audience. */
+  /** What the connection may do now: read live by the adapter, like the audience. */
   autonomy: Autonomy;
   repliesHold: boolean;
   state: Exclude<ChannelState, 'connecting'>;
@@ -357,10 +357,10 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
-      // Another account of the adapter reads its own secrets under the adapter's names (PANT-2937).
+      // Another account of the adapter reads its own secrets under the adapter's names.
       const scope = accountScope(await deps.scopeFor(accountDescriptor(adapter, account)), account);
       // Every message heard changes its conversation's state, so an approval given in Human Review before it
-      // no longer counts (PANT-3807). Only the reference and a count are kept, never the text.
+      // no longer counts. Only the reference and a count are kept, never the text.
       const heardStore = await deps.store?.();
       if (heardStore) {
         context.record = channelRecord(heardStore, context.salt, key);
@@ -387,13 +387,13 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         if (store) context.threads = threadOwners(store, key);
         if (store)
           context.dispatch = {
-            // A reply in a thread a dispatch started also stops an approval of a follow-up there (PANT-3807).
+            // A reply in a thread a dispatch started also stops an approval of a follow-up there.
             inbound: async (event) => {
               await noteHeard(store, key, event.thread, event.ref, new Date(clock.now()));
               await noteInbound(store, { connection: key, ...event });
             },
           };
-        // A heard-out seller's or would-be partner's mailed page goes onto their record (PANT-3540).
+        // A heard-out seller's or would-be partner's mailed page goes onto their record.
         const memory = installMemoryForScopeStorage(scope.storage);
         if (store && memory) {
           const receptionistId = (store as { receptionistId?: string }).receptionistId ?? deps.slug;

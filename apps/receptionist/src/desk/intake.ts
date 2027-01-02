@@ -1,5 +1,4 @@
-// Shared intake through the install desk (S13.17 LinkedIn, PANT-3240; S13.20 mail and calls, PANT-3243;
-// D103): one enrolled connection per provider, every arrival routed exactly once by the approved ordered
+// Shared intake through the install desk (LinkedIn, mail and calls): one enrolled connection per provider, every arrival routed exactly once by the approved ordered
 // rules, and its history kept in the registry.
 //
 //   admit     one transaction: the connection must be active and a rule revision approved; the item is
@@ -15,7 +14,7 @@
 //
 //   screen    an item the desk suspects goes only to a `cautious-screener` receptionist of this install, which
 //             drafts one fixed neutral question; any other destination holds it for the operator. Only the
-//             operator's independent check ends the screening (S13.18, PANT-3241, desk/screener.ts): scam is
+//             operator's independent check ends the screening (desk/screener.ts): scam is
 //             quarantined, unsure is held, vetted real is handed off once to the follow-up receptionist the
 //             approved rules give for a clear item; that one's reply is the only draft for the sender.
 //
@@ -67,7 +66,7 @@ export const DESK_HOLD_REASONS = [
   'target_unavailable',
   'thread_owner_conflict',
   'destination_refused',
-  // S13.18: the screener could not settle it; a thread already in screening or quarantined; no safe follow-up.
+  // The screener could not settle it; a thread already in screening or quarantined; no safe follow-up.
   'unsure',
   'screening_open',
   'quarantined',
@@ -206,7 +205,7 @@ export interface DeskRouterDeps {
    * Returns the reply id. This is the only way the screener writes anything.
    */
   draftFixed(slug: string, arrival: StagedArrival, ref: string, text: string): Promise<string>;
-  /** Whether a receptionist drafts replies at all; false while it only observes (D88). */
+  /** Whether a receptionist drafts replies at all; false while it only observes. */
   drafts(slug: string): Promise<boolean>;
   /** Drops a held draft of the screener so it can no longer be sent. Nothing when it is gone already. */
   revoke(slug: string, replyId: string): Promise<void>;
@@ -503,7 +502,7 @@ export function deskMailCursor(home: HomePath, connectionId: string, mailbox: st
   return withDeskRegistry(home, (store) => cursorIn(store, connectionId, mailbox));
 }
 
-/** What the operator found when they checked a screened item themselves (S13.18). */
+/** What the operator found when they checked a screened item themselves. */
 export interface DeskScreenResolution {
   finding: DeskScreenFinding;
   /** For `confirmed`: how the operator checked, independently of anything the item says. */
@@ -939,7 +938,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
     screenerMay('ask_question');
     const staged = JSON.parse(row.staged_json) as StagedArrival;
     const screener = row.screener;
-    // A screener that only observes drafts nothing (D88): the operator decides with no question asked.
+    // A screener that only observes drafts nothing: the operator decides with no question asked.
     if (!(await deps.drafts(screener))) {
       await withDeskRegistry(home, (store) => store.transaction((tx) => escalate(tx, id, 'observe_only', now())));
       return;
@@ -978,7 +977,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
 
   /**
    * An item an older version handed off without finishing it: its staged copy is dropped. The sender gets one draft, the
-   * reply of the receptionist it went to, and no thank-you beside it (s46-approve).
+   * reply of the receptionist it went to, and no thank-you beside it.
    */
   async function settle(id: string): Promise<void> {
     await withDeskRegistry(home, (store) =>
@@ -990,7 +989,7 @@ export function createDeskRouter(home: HomePath, deps: DeskRouterDeps) {
   }
 
   /**
-   * The operator's own check of a screened item (S13.18). Only this ends a screening: `impersonation`
+   * The operator's own check of a screened item. Only this ends a screening: `impersonation`
    * quarantines and reports, `unconfirmed` holds as unsure, `confirmed` with an independent check hands the
    * item once to the receptionist the approved rules give for a clear item, whose reply is the sender's only draft.
    */

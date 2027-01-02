@@ -1,4 +1,4 @@
-// `cardea setup model` (PANT-3394): the model and its key for the whole install, before there is any receptionist.
+// `cardea setup model`: the model and its key for the whole install, before there is any receptionist.
 // The setup chat needs it, and the receptionists it creates fall back to the same key. Trust rules are those of
 // every key: it is typed at a masked prompt in a terminal, goes to the secret store and is never printed, so the
 // command wraps no operation and has no API or MCP form; it is listed in operations/exclusions.ts.

@@ -1,4 +1,4 @@
--- Other agents that may talk to this receptionist (c4-a2a-exposure, channels plan 4.6).
+-- Other agents that may talk to this receptionist.
 --
 -- A peer is made by an operation a person approved; its token is made and shown once by a command at a
 -- terminal, and only the hash is here. `token_hash` is null for a peer that has no token: a new one,

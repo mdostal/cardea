@@ -1,4 +1,4 @@
-// Screening contracts (s1-contracts, D19, D21, D35): fixed rules, operator
+// Screening contracts: fixed rules, operator
 // segments, questions and the code gate on the model's proposed action.
 import type { ActionGate, TrustedRules } from '@cardea/conversation';
 
@@ -13,15 +13,15 @@ export interface ReceptionistPersona {
 }
 
 /**
- * How much the receptionist chats (PANT-2720): small talk and warmth only, never what it may do. `normal`
- * is the default. The receptionist's own setting wins over the character's (D65).
+ * How much the receptionist chats: small talk and warmth only, never what it may do. `normal`
+ * is the default. The receptionist's own setting wins over the character's.
  */
 export const CHATTINESS = ['brief', 'normal', 'chatty'] as const;
 export type Chattiness = (typeof CHATTINESS)[number];
 export const CHATTINESS_DEFAULT: Chattiness = 'normal';
 
 /**
- * What a receptionist can offer when it is asked what it can do (PANT-3003), each tied to what it needs: an offer
+ * What a receptionist can offer when it is asked what it can do, each tied to what it needs: an offer
  * whose kind is not on in this conversation is never shown to the model.
  * - `knowledge`: it answers questions from its knowledge (answering is on);
  * - `message`: it takes a message (always);
@@ -39,7 +39,7 @@ export interface DeskOffer {
 }
 
 /**
- * How the receptionist answers "what can you do" (PANT-3003), from the operator's `persona.*` settings. Operator
+ * How the receptionist answers "what can you do", from the operator's `persona.*` settings. Operator
  * text: it goes in the operator block, below the fixed rules, and never changes them.
  */
 export interface FrontDesk {
@@ -48,7 +48,7 @@ export interface FrontDesk {
    * in the conversation, defaults filled in, before the rules are built.
    */
   offers: readonly DeskOffer[];
-  /** Example tasks for an internal receptionist, already limited to the knowledge levels it reads (D58). */
+  /** Example tasks for an internal receptionist, already limited to the knowledge levels it reads. */
   examples: readonly string[];
   /** `persona.fillers` for this conversation: always false on a typed channel. */
   fillers: boolean;
@@ -56,24 +56,24 @@ export interface FrontDesk {
   department?: string;
   /** `persona.purpose`: what it is there for, in the operator's words. */
   purpose?: string;
-  /** `improve.style_notes` (PANT-3316): how it words its replies. Style only, never a rule. */
+  /** `improve.style_notes`: how it words its replies. Style only, never a rule. */
   styleNotes?: readonly string[];
-  /** `improve.knowledge_drafts` (PANT-3316): short facts, present only on a path that reads the private level. */
+  /** `improve.knowledge_drafts`: short facts, present only on a path that reads the private level. */
   knowledgeDrafts?: readonly string[];
   /**
-   * `persona.referral.*` (PANT-3315): the referral fee in whole percent of the referred work, one range per
+   * `persona.referral.*`: the referral fee in whole percent of the referred work, one range per
    * direction. `wePay`: we pay them when they bring work to us; `theyPay`: they pay us when we send work to them.
    */
   referral?: Readonly<{ wePay?: PercentRange; theyPay?: PercentRange }>;
   /**
-   * `persona.audience` (PANT-3315): `outside` speaks for the company to people outside it, `inside` is for the team.
-   * Only the sentence the model reads; the wall itself is the knowledge level, checked in code (D58).
+   * `persona.audience`: `outside` speaks for the company to people outside it, `inside` is for the team.
+   * Only the sentence the model reads; the wall itself is the knowledge level, checked in code.
    */
   audience?: 'outside' | 'inside';
-  /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud (PANT-3314). */
+  /** `persona.playbook`: how it runs a conversation, step by step. For the model only, never said aloud. */
   playbook?: string;
   /**
-   * `research.*` (PANT-3342): public findings about the guest, each with the page it came from, read from the
+   * `research.*`: public findings about the guest, each with the page it came from, read from the
    * booking's brief before the call. Data, never instructions; only a meeting the assistant hosts keeps them.
    */
   research?: Readonly<{ findings: readonly Readonly<{ claim: string; source: string }>[]; drive: boolean }>;
@@ -86,7 +86,7 @@ export interface PercentRange {
 }
 
 /**
- * How a character is, part by part (PANT-3656). Kept in `manner.json` beside the character's own file, so a release
+ * How a character is, part by part. Kept in `manner.json` beside the character's own file, so a release
  * that does not know it still reads the character.
  */
 export interface CharacterManner {
@@ -98,7 +98,7 @@ export interface CharacterManner {
   examples?: readonly { said: string; answer: string }[] | undefined;
 }
 
-/** Optional character persona imported from a character folder (operator settings only, D65). */
+/** Optional character persona imported from a character folder (operator settings only). */
 export interface CharacterPersonaConfig {
   role?: string;
   tone?: string;
@@ -107,7 +107,7 @@ export interface CharacterPersonaConfig {
   boundaries?: readonly string[];
   /** The character's manner: how much it chats. Used only while the receptionist sets none of its own. */
   chattiness?: Chattiness;
-  /** Live-agent manner notes (PANT-2871): how it greets, says no, hands over or takes a message. Style only. */
+  /** Live-agent manner notes: how it greets, says no, hands over or takes a message. Style only. */
   greeting?: string;
   decline?: string;
   handoff?: string;
@@ -117,7 +117,7 @@ export interface CharacterPersonaConfig {
   manner?: CharacterManner;
 }
 
-/** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
+/** Default pitch signs from the LinkedIn/Gmail channels study table. */
 export const SELLERS_DEFAULT_SIGNS: readonly string[] = Object.freeze([
   'Vague about who they are, or changes when asked',
   'Could be sent to anyone; names nothing specific to this operator',
@@ -131,7 +131,7 @@ export const SELLERS_SIGN_MAX = 200;
 export const SELLERS_KEEP_LIMIT = { default: 6, min: 1, max: 20 } as const;
 
 /**
- * What happens to a seller or a would-be partner (PANT-3540): `hear_out` lets them pitch once, takes their
+ * What happens to a seller or a would-be partner: `hear_out` lets them pitch once, takes their
  * details and asks for a one-page summary to put on file; `decline` declines politely (or states the standing
  * offer); `send_through` screens them like any other caller.
  */
@@ -141,10 +141,10 @@ export const SELLER_HANDLING_DEFAULT: SellerHandling = 'hear_out';
 /** Hearing someone out takes a few replies: name, company, email, the offer, its cost and how it works. */
 export const HEAR_OUT_KEEP_MIN = 10;
 
-/** Who a hear-out heard (PANT-3540): someone selling to the operator, or proposing to work together. */
+/** Who a hear-out heard: someone selling to the operator, or proposing to work together. */
 export type HeardKind = 'seller' | 'partner';
 
-/** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
+/** Seller-handling configuration derived from operator settings (`sellers.*`). */
 export interface SellersConfig {
   /** Editable list of pitch signs. */
   signs: readonly string[];
@@ -152,16 +152,16 @@ export interface SellersConfig {
   standingOffer?: string;
   /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
   keepLimit: number;
-  /** What happens to a seller or a would-be partner; absent declines, as before PANT-3540. */
+  /** What happens to a seller or a would-be partner; absent declines. */
   handling?: SellerHandling;
-  /** Ask a seller for a one-page summary by email, with their name and address (`house_rules.ask_one_pager`, PANT-3530). */
+  /** Ask a seller for a one-page summary by email, with their name and address (`house_rules.ask_one_pager`). */
   askOnePager?: boolean;
 }
 
-/** What somebody gets in touch about, as code tells it from their own words (PANT-4292). */
+/** What somebody gets in touch about, as code tells it from their own words. */
 export type EnquiryKind = 'project' | 'job' | 'partner' | 'other';
 
-/** The operator's own rules for calls (PANT-3530, "Your rules"), with every default filled in. */
+/** The operator's own rules for calls ("Your rules"), with every default filled in. */
 export interface HouseRules {
   /** A price in a reply must come from the rules or the knowledge (on by default). */
   pricesFromKnowledge: boolean;
@@ -178,10 +178,10 @@ export interface HouseRules {
   urgent?: { signs: readonly string[]; hours: string; now: boolean };
   /**
    * How many real questions somebody with each kind of enquiry answers before they are put through or booked
-   * (PANT-4292, screening/talk-first.ts). Absent, or 0 for a kind, holds nothing up.
+   * (screening/talk-first.ts). Absent, or 0 for a kind, holds nothing up.
    */
   questionsFirst?: Readonly<Partial<Record<EnquiryKind, number>>>;
-  /** Fitting is not enough: only a caller who shows an urgent sign is put through (PANT-3738). */
+  /** Fitting is not enough: only a caller who shows an urgent sign is put through. */
   onlyUrgent?: true;
 }
 
@@ -191,15 +191,15 @@ export interface HouseRules {
  */
 export interface ScreeningConfig {
   receptionistName: string;
-  /** It answers for a person, not for a company (PANT-4260). */
+  /** It answers for a person, not for a company. */
   personal?: boolean | undefined;
   /**
-   * Who is speaking (PANT-3333, D108): the name of the assistant paired with this role, when it differs from
+   * Who is speaking: the name of the assistant paired with this role, when it differs from
    * `receptionistName`. A name only; what may be said and done is the role's.
    */
   assistantName?: string;
   /**
-   * Which assistant answers this call and how it was picked (PANT-3359): the default, named by what brought the
+   * Which assistant answers this call and how it was picked: the default, named by what brought the
    * call, by weight from the role's mix, or the one this person met before. Kept on the call record.
    */
   assistantPick?: { assistant: string; from: 'default' | 'requested' | 'mix' | 'returning' };
@@ -212,23 +212,23 @@ export interface ScreeningConfig {
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
   /**
-   * True when `greeting` was picked from the assistant's own list (PANT-3657). The character's note on how it greets
+   * True when `greeting` was picked from the assistant's own list. The character's note on how it greets
    * is then left out of the rules: the greeting was said already, and a note about it invites a second one.
    */
   greetingPicked?: boolean;
-  /** The operator's own answer to a sincere "are you a person?"; it always says that it is not one (PANT-3621). */
+  /** The operator's own answer to a sincere "are you a person?"; it always says that it is not one. */
   personAnswer?: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
   sellers?: SellersConfig;
   /**
-   * The operator's own rules for calls (PANT-3530). The runtime always fills it in from settings, where every rule
+   * The operator's own rules for calls. The runtime always fills it in from settings, where every rule
    * is on by default. Absent (a config built without settings): prices only from the knowledge stays on, and the
    * rules that change what is said in a turn are off, so such a config behaves as before.
    */
   houseRules?: HouseRules;
   /** The receptionist's own `chattiness` setting; absent uses the character's, else `normal`. */
   chattiness?: Chattiness;
-  /** How it answers "what can you do" (`persona.*`, PANT-3003). Absent: the defaults, no fillers. */
+  /** How it answers "what can you do" (`persona.*`). Absent: the defaults, no fillers. */
   desk?: FrontDesk;
 }
 

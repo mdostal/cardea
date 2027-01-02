@@ -1,4 +1,4 @@
-// Character (PANT-3532): none, one of this install's library, one of the linked Flayr account or one from a folder,
+// Character: none, one of this install's library, one of the linked Flayr account or one from a folder,
 // side by side with a picture each. A library character is only chosen here and kept with the page's one save. One
 // that is not in the library yet is brought in first: from Flayr or the bundled one at once, from a folder on
 // Cardea's machine after an approval that shows the path.

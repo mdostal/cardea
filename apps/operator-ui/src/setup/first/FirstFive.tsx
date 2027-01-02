@@ -1,8 +1,8 @@
-// The first five minutes (PANT-3527): one page with four named places, each at its own address: Your company, Your
+// The first five minutes: one page with four named places, each at its own address: Your company, Your
 // receptionist, Talk and Connect. What the page gathered is kept in this browser and the draft on the server, so
 // it can be left and picked up again; /start alone opens the place last used.
 //
-// PANT-3618: going on to a later place slides the page in from the side it lies on (back slides the other way), and
+// Going on to a later place slides the page in from the side it lies on (back slides the other way), and
 // the step just finished gets its check drawn. The first place drawn after opening the page slides nothing.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';

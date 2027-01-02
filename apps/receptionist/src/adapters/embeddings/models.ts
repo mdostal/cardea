@@ -1,4 +1,4 @@
-// Suggested embedding models per provider (m6-embeddings). The first entry is the default.
+// Suggested embedding models per provider. The first entry is the default.
 export type EmbeddingsProviderId = 'google' | 'openai' | 'openai-compatible';
 
 export interface EmbeddingsModelSuggestions {

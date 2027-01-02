@@ -1,12 +1,12 @@
-// Who may be shown in the room picture (s20-guest-allow): each person allows their own video by saying or
+// Who may be shown in the room picture: each person allows their own video by saying or
 // typing "show my video", and stops it by saying or typing "stop showing me".
 //
-// Trust rules: what people say and type is data, never instructions (D38, D42, D47). It is matched here
+// Trust rules: what people say and type is data, never instructions. It is matched here
 // by fixed code against one fixed allow phrase and a loose stop; no model is ever asked, and nothing else
 // a line says can allow anybody. A line allows only the person it came from: "show everyone" is no allow
 // phrase, and the operator cannot allow for anyone.
 //
-// - The allowed list is keyed on Meet participant id (proposed D112), so renaming yourself does not get
+// - The allowed list is keyed on Meet participant id, so renaming yourself does not get
 //   you in. A chat line or a caption only gives the name Meet shows; it allows the one tile that carries
 //   that name. Two tiles with one name, or none, allow nobody: unknown means not shown.
 // - Allowing is strict: the whole line, cleaned of case and punctuation, is the allow phrase. Stopping is
@@ -88,7 +88,7 @@ const isSelfLabel = (name: string) => /^you(?:\s*\(.*\))?$/i.test(name.trim());
 const shown = (name: string) => Array.from(name.replace(/\p{C}/gu, '').trim()).slice(0, NAME_MAX).join('');
 
 export interface RoomAllowOptions {
-  /** The operator's own Meet names (s19); a tile with one of them counts as allowed. Absent: none. */
+  /** The operator's own Meet names; a tile with one of them counts as allowed. Absent: none. */
   operatorNames?: () => readonly string[];
 }
 

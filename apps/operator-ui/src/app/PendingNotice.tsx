@@ -1,4 +1,4 @@
-// The notice shown when any operation answered 202 `pending_approval` (D41): nothing changed yet, the change waits
+// The notice shown when any operation answered 202 `pending_approval`: nothing changed yet, the change waits
 // for the person. It links to the approvals screen, where it is decided.
 import { Link } from 'wouter';
 import { Button } from '../components/Button';

@@ -58,7 +58,7 @@ const ACTS: Partial<Record<MeetingRow['state'], readonly MeetingAct[]>> = {
   in_meeting: ['open', 'hand_over', 'leave'],
 };
 
-/** Where cover for me can still be set: a meeting still to come or under way (s19). */
+/** Where cover for me can still be set: a meeting still to come or under way. */
 const COVERABLE: readonly MeetingRow['state'][] = ['held', 'scheduled', 'joining', 'in_meeting'];
 
 const LABELS: Record<MeetingAct, string> = {
@@ -214,7 +214,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
           <Link href="/live">Follow it live</Link>
         </p>
       ) : null}
-      {/* A past meeting has its own page: what was decided and who does what (PANT-3659). */}
+      {/* A past meeting has its own page: what was decided and who does what. */}
       {COVERABLE.includes(meeting.state) ? null : (
         <p className="small">
           <Link href={meetingPagePath(meeting.id)} data-meeting-page aria-describedby={title}>
@@ -244,7 +244,7 @@ export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }:
             {LABELS[what]}
           </Button>
         ))}
-        {/* The call screen, for a meeting coming up or under way (s24-screen-shell). */}
+        {/* The call screen, for a meeting coming up or under way. */}
         {COVERABLE.includes(meeting.state) ? (
           <Button variant="secondary" data-call-screen onClick={() => openCallScreen(base, slug, meeting.id)}>
             Call screen

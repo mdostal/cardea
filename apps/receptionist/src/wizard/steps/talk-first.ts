@@ -1,4 +1,4 @@
-// "Try it first" (PANT-3395): right after the model the wizard asks whether to make the assistants now and
+// "Try it first": right after the model the wizard asks whether to make the assistants now and
 // talk to them, or to set up the phone and the rest before that. Talking first answers every later question
 // that has a usable default with that default, so only the recording question is still asked; nothing it
 // leaves out is lost, and the finished page says how to set up each part afterwards.

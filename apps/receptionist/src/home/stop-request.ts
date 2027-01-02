@@ -1,4 +1,4 @@
-// Asking the service of a home to stop, on Windows (PANT-3724). Windows delivers no SIGTERM: `process.kill(pid,
+// Asking the service of a home to stop, on Windows. Windows delivers no SIGTERM: `process.kill(pid,
 // 'SIGTERM')` there ends the process at once, so the service would never close its listeners, calls and child
 // processes. `cardea stop` instead writes a private file in the home naming the running service's process id; the
 // service, on Windows only, looks for it once a second and closes exactly as it does on SIGTERM elsewhere. The

@@ -1,4 +1,4 @@
-// What the first five minutes (PANT-3527) remember between the four places and across a reload: the company, the
+// What the first five minutes remember between the four places and across a reload: the company, the
 // facts read for it, the three direct answers and how far it got. The draft of the assistant and its role lives on
 // the server (setup.chat); this keeps only what the page itself gathered, in this browser.
 

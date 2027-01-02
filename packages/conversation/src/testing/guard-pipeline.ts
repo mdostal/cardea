@@ -1,4 +1,4 @@
-// A test pipeline for the OutputGuard port (B4.31): every `reply` and
+// A test pipeline for the OutputGuard port: every `reply` and
 // `partial` passes the guard before it is yielded to a Transport stand-in.
 // Partials are held in a small lookahead window and the guard checks the
 // whole window, so a phrase split across partials is caught before its first

@@ -1,4 +1,4 @@
-// The OpenAI-compatible llm adapter (s1-llm-ai-sdk, D24): a local model
+// The OpenAI-compatible llm adapter: a local model
 // server or any endpoint that speaks the OpenAI chat completions API, through
 // the Vercel AI SDK. The key is optional; most local servers need none.
 import { z } from 'zod';
@@ -23,7 +23,7 @@ export function baseUrlProblem(value: string): string | undefined {
   return BASE_URL_RULE;
 }
 
-/** An endpoint address under the rules above; the local speech server uses the same one (PANT-3460). */
+/** An endpoint address under the rules above; the local speech server uses the same one. */
 export const baseUrlSchema = z
   .string()
   .trim()

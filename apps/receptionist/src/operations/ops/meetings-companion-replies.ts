@@ -1,9 +1,9 @@
-// The operator answers the internal assistant privately (s18-operator-replies): the same replies as the live view
+// The operator answers the internal assistant privately: the same replies as the live view
 // and the verified Slack DM, on the CLI, the API and MCP. Each needs the running service, which holds the meeting.
 //
 // - `meetings.companion.reply` sends a ready word: stay_quiet (nothing more is noted or said in that meeting,
 //   enforced in code), more or less (the limits move within their range), useful or not_useful (counted for
-//   scoring, D106).
+//   scoring).
 // - `meetings.companion.reply.ask` asks the outside step to ask the room about a topic; `.say` has one line said
 //   word for word under the rules of `calls.live.say`. Neither is an MCP tool (src/control/exclusions.ts): words in
 //   the room are the operator's, never an AI client's.
@@ -126,7 +126,7 @@ const approveInput = z.strictObject({
 });
 
 /**
- * The operator's yes to a room line waiting in a meeting (s18-speak-up, proposed D127): with the role's room voice on
+ * The operator's yes to a room line waiting in a meeting: with the role's room voice on
  * ask, a line the outside step wrote goes to the operator's private destinations first and is said in the next pause
  * only after this, within a minute. Not an MCP tool (src/control/exclusions.ts), like `meetings.intro.approve`.
  */

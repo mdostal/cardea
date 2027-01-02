@@ -1,4 +1,4 @@
-// A real talk before the put-through (PANT-4292). A caller who brings a new project was put through, or offered a time,
+// A real talk before the put-through. A caller who brings a new project was put through, or offered a time,
 // after one line. Code now holds putting through and booking until they answered a set number of real questions
 // (`house_rules.questions_first_<kind>`). It decides only when, never who: the action gate (gate.ts) still says whether
 // a caller may be put through at all, and runs first.
@@ -140,7 +140,7 @@ const URGENT = [
   /\b(?:nobody|no one|none of us|nothing|everybody|everyone|we|i|customers?|clients?|people|staff)\b[^.?!]{0,20}\b(?:can(?:'?t|’t|not)|unable to|not able to) (?:\w+ )?(?:work|log ?in|sign in|order|pay|open|place|reach|call|get in(?:to)?|enter|send|print|invoice|leave|access|use|check out|do anything)\b(?=[^.?!]*\b(?:any ?more|right now|at the moment|since|today|suddenly|now)\b|(?: (?:the|our|into|in|to|any|on) \w+| \w+){0,2}(?:, the\b|\W*$))/i,
   /\b(?:fire|flood\w*|leak\w*|burst|smoke|gas|explosion|accident|injured|hurt|bleeding|unconscious|ambulance|robbed|robbery|break-?in|broken into|water coming)\b(?! (?:alarms?|safety|station|doors?|insurance|protection|extinguishers?|departments?|leads?|pages?|company|supplier)\b)/i,
 ];
-/** No sign from somebody with a new project: "our process is broken", "help us with that today" (PANT-4292). */
+/** No sign from somebody with a new project: "our process is broken", "help us with that today". */
 const URGENT_UNLESS_PROJECT = [
   /\b(?:broken?|broke)\b/i,
   /\bcan \w+ (?:come|help|call|fix it)\b[^.?!]*\b(?:today|now|tonight)\b/i,
@@ -195,7 +195,7 @@ export const knowsThem = (line: string): boolean => sentences(line).some((one) =
 
 // ---- Where the talk stands ----
 
-/** The most turns of theirs anybody is held for, from their first one, whatever they bring (PANT-4292). */
+/** The most turns of theirs anybody is held for, from their first one, whatever they bring. */
 export const HELD_TURNS_MAX = 4;
 
 export interface TalkAnswer {

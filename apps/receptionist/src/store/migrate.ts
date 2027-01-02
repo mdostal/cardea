@@ -1,4 +1,4 @@
-// Forward-only migrations (R0.4). A directory holds `NNNN_name.sql` files; each one is applied in
+// Forward-only migrations. A directory holds `NNNN_name.sql` files; each one is applied in
 // order inside its own transaction and recorded in `schema_migrations`, which the first migration
 // creates. A file already recorded is skipped, so a second run is a no-op. There are no down
 // migrations: a fix ships as the next number. One receptionist's failure is isolated by the

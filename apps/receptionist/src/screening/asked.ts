@@ -1,4 +1,4 @@
-// How often each screening question was asked in one conversation (PANT-3001, D38 layer two). A caller who
+// How often each screening question was asked in one conversation (safety layer two). A caller who
 // is asking their own questions heard the same screening question after every answer, because the rules say
 // to go on with the screening after answering. Code now counts what the receptionist asked and holds the line:
 //
@@ -18,7 +18,7 @@ import { notHeard, spokenName } from './spoken-name.js';
 /** The most times one screening question is asked in a conversation. */
 export const ASK_LIMIT = 2;
 
-/** An optional question is asked once: no answer is an answer (PANT-3628). */
+/** An optional question is asked once: no answer is an answer. */
 const limitOf = (question: { required: boolean }): number => (question.required ? ASK_LIMIT : 1);
 
 /** What is said when every sentence of a reply was held back and no question may be asked: the way to a message. */
@@ -90,11 +90,11 @@ export interface AskedTracker {
   turnNotice(facts: Readonly<Record<string, unknown>>, party: string): string | undefined;
   /**
    * The reply without the sentences that ask a question code holds back, then counted. `weighing`: what they
-   * brought is being thought about, so they are not asked what the call is about (PANT-3537).
+   * brought is being thought about, so they are not asked what the call is about.
    */
   shape(text: string, facts: Readonly<Record<string, unknown>>, party: string, weighing?: boolean): string;
   /**
-   * How `party` answered when `before`, what was said to them last, asked for their name (PANT-4142): with the name,
+   * How `party` answered when `before`, what was said to them last, asked for their name: with the name,
    * or with nothing that could be heard. Undefined when it was not asked, or was answered with something else.
    */
   nameHeard(party: string, before: string | undefined): NameAnswer | undefined;
@@ -102,12 +102,12 @@ export interface AskedTracker {
   thankFor(answer: NameAnswer, text: string): string;
   /**
    * The questions a put-through need not wait for: the name, when it was asked for twice, no answer to it could be
-   * heard, and why they are calling is known (PANT-4142). Any other answer, a refusal too, is not this.
+   * heard, and why they are calling is known. Any other answer, a refusal too, is not this.
    */
   unheard(facts: Readonly<Record<string, unknown>>): ReadonlySet<string>;
   /** `text` with something to answer at its end, when it has none: the next question, or what else they need. */
   goOn(text: string, facts: Readonly<Record<string, unknown>>, party: string): string;
-  /** A line was cut off after `heard`: a question that was not heard was not asked (PANT-4144). */
+  /** A line was cut off after `heard`: a question that was not heard was not asked. */
   cutOff(heard: string): void;
 }
 
@@ -328,7 +328,7 @@ export interface KnownLine {
 }
 
 /**
- * The questions the caller's card already answers (PANT-3001): a name or a company, never why they call,
+ * The questions the caller's card already answers: a name or a company, never why they call,
  * which is new each time. A question counts only when the card holds one value for it; two (two people on
  * one number) leave it to be asked.
  */

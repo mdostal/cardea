@@ -1,4 +1,4 @@
-// A try-it conversation (PANT-3007): the operator talks with a receptionist to get the feel of it, through the same
+// A try-it conversation: the operator talks with a receptionist to get the feel of it, through the same
 // host, engine, gate, guard and monitor as a call, on the local channel that the talk page uses. The operator plays
 // the caller, and the caller is a throwaway label on a host that has no memory, so nothing of a real caller is read
 // and nothing is remembered (the opener builds such a host: core/stored-try.ts).
@@ -6,7 +6,7 @@
 // A short line about how it sounds ("fewer fillers") is read by code (tuning.ts): the persona being tried changes,
 // the conversation starts again so the next turn is built with it, and the change is reported in words. Nothing is
 // stored here: what was tried and differs from the settings is `pending()`, which the terminal asks a person to keep
-// (D41) and the API and MCP return as the `settings set` calls to make, each a pending approval there.
+// and the API and MCP return as the `settings set` calls to make, each a pending approval there.
 import type { ConsoleTimers } from '../channels/console/session.js';
 import { createLocalChannel, type LocalChannel } from '../channels/local/adapter.js';
 import type { CallOutcome, ConversationHost, DeskOffer } from '../contracts/index.js';

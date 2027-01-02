@@ -1,4 +1,4 @@
-// The shipped fixed rules (D38 layer one, B5.24). The text is shipped code:
+// The shipped fixed rules (safety layer one). The text is shipped code:
 // only a new release changes it, and every change bumps `version`. The
 // operator's segments come from the receptionist's settings (the reserved
 // `safety` block) and follow the fixed text; nothing from a conversation is

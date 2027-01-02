@@ -1,4 +1,4 @@
-// Where an install's local voice runtime listens (PANT-3634), so several installs can share one host,
+// Where an install's local voice runtime listens, so several installs can share one host,
 // each in its own block of loopback ports. Every receptionist with local voice takes three ports from
 // each block, in the order the service starts them.
 //

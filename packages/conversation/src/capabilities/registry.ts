@@ -1,5 +1,5 @@
-// The capability registry: the build rules every adapter descriptor must pass
-// (R0.14, B4.1, B4.15, B4.16 part). Adapters never see the registry; only the
+// The capability registry: the build rules every adapter descriptor must pass.
+// Adapters never see the registry; only the
 // composition root builds it and hands it to the resolver.
 import { routesViolation } from '../route-grammar.js';
 import type { AdapterDescriptor } from './descriptor.js';

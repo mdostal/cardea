@@ -1,4 +1,4 @@
--- One contact across channels (c4-contact-identity-linking, channels plan 4.4).
+-- One contact across channels.
 --
 -- `contact_links` maps an identity on one channel to the contact it belongs to: one hop, two derived
 -- contact ids, never the platform's own id of an account or a phone number. A row is made by an

@@ -1,4 +1,4 @@
-// Where a meeting's transcript at its service stands (PANT-4312, migration 0096), and how what was found gets into the
+// Where a meeting's transcript at its service stands (migration 0096), and how what was found gets into the
 // records. Everything found is a stranger's text: stored as text, with the adapter it came from on every line.
 
 import { cleanText } from '../../calls/message.js';

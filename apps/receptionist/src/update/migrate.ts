@@ -1,4 +1,4 @@
-// `cardea update migrate` (PANT-3318): opens every database of a home with this version's code, which
+// `cardea update migrate`: opens every database of a home with this version's code, which
 // runs its forward-only migrations, and names each one that fails. The service would start with a
 // failed receptionist blocked and its health still ok, so an update runs this before it restarts.
 import type { HomePath } from '../home/resolve.js';

@@ -1,4 +1,4 @@
-// "Your own phone" (PANT-3665, D141): the signed-in person gives the one number Cardea may ring by itself, and
+// "Your own phone": the signed-in person gives the one number Cardea may ring by itself, and
 // answering a call to it confirms it. This card calls them now, says who calls, and shows how the last call went. What was said on a call is outside text and is rendered as text.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { OperatorPhone, OperatorPhoneAsk } from '../api/person';

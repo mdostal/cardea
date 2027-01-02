@@ -1,4 +1,4 @@
-// The numbers of a picture face (PANT-4773): one accepted portrait, cut into layers and moved as a mesh. The
+// The numbers of a picture face: one accepted portrait, cut into layers and moved as a mesh. The
 // character's folder holds `picture-face/face.json` beside `character.yaml`, a binary with the meshes and their
 // movements, and a few pictures. All places are in the points of the portrait the face was made from.
 

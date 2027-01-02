@@ -1,4 +1,4 @@
-// The picture a meeting sees of whoever answers for a receptionist (PANT-3338, PANT-3429, PANT-4774).
+// The picture a meeting sees of whoever answers for a receptionist.
 import { defaultMeetCamera, loadMeetCamera, type MeetCameraConfig, meetCameraFace } from '../adapters/index.js';
 import { pairedPresence } from '../assistants/presence.js';
 import { readFace } from '../assistants/store.js';

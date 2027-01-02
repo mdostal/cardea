@@ -1,4 +1,4 @@
-// Finished speech in, what a phone line's media stream carries out (PANT-2785): a WAV file of any
+// Finished speech in, what a phone line's media stream carries out: a WAV file of any
 // common sample rate becomes 8 kHz mono G.711 mu-law. The resampler low-passes before it decimates, so
 // the top of a 24 kHz voice does not fold back into the line as hiss. No dependencies; pure functions.
 

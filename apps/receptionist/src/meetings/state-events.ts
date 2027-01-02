@@ -1,5 +1,5 @@
-// The `meeting.state` events of what the calendar and the clock did to a stored meeting
-// (j3-invite-auto-join): ids and enums only, never a title, an address or a way in. The runner
+// The `meeting.state` events of what the calendar and the clock did to a stored meeting:
+// ids and enums only, never a title, an address or a way in. The runner
 // publishes those of a meeting that is being joined.
 import type { ConversationEventBus } from '../events/bus.js';
 import type { MeetingState, MeetingStateData } from '../events/types.js';

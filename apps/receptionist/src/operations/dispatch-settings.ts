@@ -1,5 +1,5 @@
 import { respondingOf } from '../channels/autonomy.js';
-// What a dispatch reads of a receptionist's settings (PANT-2939). It lives with the operations, which
+// What a dispatch reads of a receptionist's settings. It lives with the operations, which
 // own the settings reads and writes: the dispatch engine is handed these and imports no settings module.
 import { repliesExpireDaysOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';

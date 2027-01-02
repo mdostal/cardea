@@ -1,9 +1,9 @@
-// Voice runtime contracts (s1-contracts, D29): a runtime wraps a speech
+// Voice runtime contracts: a runtime wraps a speech
 // framework (carrier speech, LiveKit Agents, Pipecat); the engine stays the
 // brain and the runtime only moves speech to and from a `LiveConversation`.
-// A speech-to-speech runtime (PANT-2920, proposed D82) is the one exception:
+// A speech-to-speech runtime is the one exception:
 // its model hears and speaks itself, so it drives the conversation's realtime
-// governor instead of the turn handler, and the governor holds D38 in code.
+// governor instead of the turn handler, and the governor holds the safety rules in code.
 // This file is frozen: `test/contracts/frozen/voice-runtime.txt`.
 import type { ContactRef, VoiceRuntimeContract } from '@cardea/conversation';
 import type { LiveConversation } from './channel.js';
@@ -37,7 +37,7 @@ export type RuntimeEvent =
   | { type: 'ended'; by: 'caller' | 'engine' | 'carrier' | 'error' };
 
 /**
- * A voice runtime adapter. `terminate` is the kill path (B4.32): idempotent,
+ * A voice runtime adapter. `terminate` is the kill path: idempotent,
  * cuts audio at once and resolves within 500 ms. `dispose` drains live
  * sessions first.
  */

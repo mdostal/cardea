@@ -1,4 +1,4 @@
-// How the assistant is in a meeting (PANT-4301): it listens only, takes part, runs the meeting, or decides. The same
+// How the assistant is in a meeting: it listens only, takes part, runs the meeting, or decides. The same
 // choice in three places: for one coming or running meeting on its card, for the meetings of one of the operator's
 // own calendars, and for the receptionist, which holds where neither chose. Only what makes it quieter goes straight
 // through; anything that lets it speak more waits for a person's yes, right here. In every one of them it still says
@@ -66,7 +66,7 @@ export function stanceText(view: StanceView): string {
         ? ' It speaks only when somebody calls it by name.'
         : ' After its first line it says nothing at all.'
       : '';
-  // The operator is there and speaks for themselves (PANT-4528).
+  // The operator is there and speaks for themselves.
   if (view.stance === 'meeting' && view.stance_from === 'operator')
     return 'It answers when somebody calls it by name, and seldom adds something by itself.';
   return `${DOES[view.stance]}${says}`;

@@ -1,4 +1,4 @@
-// The model study as the application uses it (PANT-2911): the profiles, the ranking and the copy that ships.
+// The model study as the application uses it: the profiles, the ranking and the copy that ships.
 
 export { LLM_FILE, parseStudy, readStudy } from './load.js';
 export {

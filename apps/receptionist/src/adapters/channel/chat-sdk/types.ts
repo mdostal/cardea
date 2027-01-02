@@ -1,4 +1,4 @@
-// Platform-agnostic types for the Chat SDK boundary (c4-slack-adapter, plan section 4.7).
+// Platform-agnostic types for the Chat SDK boundary.
 // Only files under `adapters/channel/chat-sdk/` import `chat` or `@chat-adapter/*`.
 import type { Clock } from '@cardea/conversation';
 import type { MessageChannelParts, RouteHandlers } from '../../../contracts/index.js';
@@ -57,7 +57,7 @@ export interface SlackTransport {
   ): Promise<void>;
   /** Posts a text message to a Slack channel or DM and returns the platform message ts. */
   postMessage(channel: string, text: string, threadTs?: string): Promise<{ ts: string }>;
-  /** Opens (or finds) the bot's direct message with one Slack user and returns its id (s18-private-notes). */
+  /** Opens (or finds) the bot's direct message with one Slack user and returns its id. */
   openDm?(userId: string): Promise<{ channel: string }>;
   /** What kind of conversation an id names, and for a direct message, the one user in it. */
   conversationInfo?(channel: string): Promise<SlackConversationInfo>;
@@ -96,7 +96,7 @@ export interface SlackChatSdkConfig {
   /** Called when a non-fatal error occurs (never receives secrets). */
   readonly onError?: (error: unknown) => void;
   /**
-   * Reads a message before the conversation does (s18-operator-replies): true when it was the operator's private
+   * Reads a message before the conversation does: true when it was the operator's private
    * reply to the internal assistant, so the conversation never answers it. `user` and `channel` are Slack's ids.
    */
   readonly operatorReply?: (message: SlackOperatorMessage) => Promise<boolean>;

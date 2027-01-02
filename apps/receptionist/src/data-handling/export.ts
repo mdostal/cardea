@@ -1,4 +1,4 @@
-// Exporting a receptionist's knowledge (plan section 4.9): JSON Lines, one record for every node, key
+// Exporting a receptionist's knowledge: JSON Lines, one record for every node, key
 // and edge, then a trailer with the counts. The file holds text from outside and people's names and
 // numbers, so it is private (0600), never overwrites anything and is never written inside a git work
 // tree. Cardea never reads it back.

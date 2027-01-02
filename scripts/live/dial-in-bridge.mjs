@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A conference bridge of your own for the live check `meeting-dial-in-plivo` (PANT-4256, docs/testing/dial-in-plivo.md):
+// A conference bridge of your own for the live check `meeting-dial-in-plivo` (docs/testing/dial-in-plivo.md):
 // what a meeting service does on its phone number, in Plivo XML, so Cardea can be tried without anybody else's meeting.
 //
 //   a prompt for the meeting id, one for the passcode, "please wait for the host" when asked for, then a conference in

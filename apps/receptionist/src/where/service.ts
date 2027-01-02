@@ -1,4 +1,4 @@
-// The user service that starts Cardea at boot (s11-where-it-runs): a user unit that runs `cardea start`
+// The user service that starts Cardea at boot: a user unit that runs `cardea start`
 // with Node, or a Podman container described by a Quadlet file, which the service manager turns into the
 // same `cardea.service`. Both are user services: nothing is installed for other users and nothing needs
 // root. The same code works on this machine and, through an SSH shell, on the operator's own server.
@@ -7,7 +7,7 @@
 // The text of the unit files and every command to the service manager are in ../service-manager; this
 // file decides which names a home has, which ports it gets, and in which order the commands run.
 //
-// Several homes on one machine (s29-more-homes, PANT-3662): the first home keeps the names `cardea.service`,
+// Several homes on one machine: the first home keeps the names `cardea.service`,
 // `cardea` and `cardea-update.timer`, as every install made before. Each other home gets names of its own,
 // `cardea-<tag>`, where the tag comes from its path, and its own ports, so setting it up, updating it,
 // restarting it or removing it never touches another. Which names a home has is read from the unit files

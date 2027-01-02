@@ -1,9 +1,9 @@
 // The signed-in browsers (ui-auth-session): `ui.sessions.list` with a "Sign out" button on each,
 // which calls `ui.sessions.revoke` after the operator confirms the exact text. A revoked browser is
 // refused on its next request, and its push subscription is deleted with it. Revoking this browser's
-// own session signs it out here too. A phone is one more browser (s12-phone-pairing, D92).
+// own session signs it out here too. A phone is one more browser.
 //
-// This browser's own card has a push switch (s12-push): on, it asks for notification permission,
+// This browser's own card has a push switch: on, it asks for notification permission,
 // subscribes with the install's key and stores the subscription with this session; off, it drops it.
 import { useCallback, useEffect, useState } from 'react';
 import { OperationError } from '../api/client';

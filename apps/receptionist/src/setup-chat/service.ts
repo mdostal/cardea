@@ -1,4 +1,4 @@
-// The setup chat of an install (PANT-3394), for the `setup.chat.*` operations. It works with no receptionist and
+// The setup chat of an install, for the `setup.chat.*` operations. It works with no receptionist and
 // with no running service: every turn is one short conversation on the interview's host, and what lasts between
 // turns (the draft and the lines) is in the registry. Nothing here creates an assistant or a receptionist;
 // that is create.ts, when a person chooses Create.
@@ -39,7 +39,7 @@ export interface SetupChats {
   get(home: HomePath, id: string | undefined): Promise<SetupChat>;
   /**
    * One line of the person, and the reply. `llm` is the model of the conversation the line was heard in, such as a
-   * receptionist's on a call (PANT-3398); the install's own model when left out.
+   * receptionist's on a call; the install's own model when left out.
    */
   say(
     home: HomePath,

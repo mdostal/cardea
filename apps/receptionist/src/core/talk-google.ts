@@ -1,10 +1,10 @@
-// Talk by voice with the Google key a receptionist already has (PANT-3420): when no local voice pair runs, the
+// Talk by voice with the Google key a receptionist already has: when no local voice pair runs, the
 // Talk page's voice is a phone call without the phone. Google writes down what the operator says, the
 // receptionist answers on the same text path as a phone line (its approved model, rules, guard and monitor),
 // and its own voice reads the answer. So nobody needs a second account to hear it. Gemini Live is not used: it
 // answers by itself, and no model of it has passed the safety runs (safety/model-runs.yaml).
 //
-// The trust rules are the voice route's (PANT-3415); this only makes the leg behind it. It is the operator's own
+// The trust rules are the voice route's; this only makes the leg behind it. It is the operator's own
 // path (`operator_only`), nothing is recorded, a forward is simulated, and the conversation is published and
 // stored as any other.
 import { randomUUID } from 'node:crypto';
@@ -55,18 +55,18 @@ export interface TalkGoogleDeps extends Pick<ReceptionistRuntimeDeps, 'settings'
 
 export interface TalkLegOptions {
   interview?: string;
-  /** Answers as this unsaved assistant, in its voice (PANT-3532). */
+  /** Answers as this unsaved assistant, in its voice. */
   trying?: TriedAssistant;
 }
 
 export interface TalkGoogle {
   /** Whether this receptionist can talk by voice with the Google key it has. Reads no caller data. */
   ready(slug: Slug): Promise<boolean>;
-  /** Whether a conversation here can be spoken in `voice` (PANT-3532); asked before one is started. */
+  /** Whether a conversation here can be spoken in `voice`; asked before one is started. */
   speaks(slug: Slug, voice: CharacterVoice): Promise<boolean>;
-  /** A voice conversation, with `interview` the setup interview of that name (PANT-3461), or with an unsaved assistant. */
+  /** A voice conversation, with `interview` the setup interview of that name, or with an unsaved assistant. */
   leg(slug: Slug, opts?: TalkLegOptions): TalkLeg;
-  /** Google's speech-to-text alone on the same key, for speaking into a text box (PANT-3517); undefined without a key. */
+  /** Google's speech-to-text alone on the same key, for speaking into a text box; undefined without a key. */
   listening(slug: Slug): Promise<StreamingStt | undefined>;
   /** Ends every conversation and waits for its record to be written. */
   close(): Promise<void>;

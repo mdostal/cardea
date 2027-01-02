@@ -1,4 +1,4 @@
-// A finished call or meeting on the record (s46-record): when the other side spoke, that is something heard, dated at
+// A finished call or meeting on the record: when the other side spoke, that is something heard, dated at
 // its end. What they gave of themselves on it (a mail address, a number) ties those addresses to them. Written in the
 // call's own transaction. A text conversation is not written here: each of its messages is on record already.
 import type { CallFacts } from '../calls/sqlite-store.js';

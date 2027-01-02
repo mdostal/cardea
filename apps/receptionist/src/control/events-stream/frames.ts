@@ -8,7 +8,7 @@
 // produced by `JSON.stringify`, which escapes every line break inside a string, so outside text
 // can never end the `data:` line, start a new field or forge a frame.
 //
-// A stream of several receptionists (PANT-3886) names whose each event is: `id: <run>:<slug>:<seq>` and a
+// A stream of several receptionists names whose each event is: `id: <run>:<slug>:<seq>` and a
 // `receptionist` in the JSON. `seq` counts per receptionist and starts again with the service, so the id also names
 // the run. Its client resumes with one position per receptionist: `Last-Event-ID: <run>:<slug>:<seq>,<slug>:<seq>`.
 
@@ -19,7 +19,7 @@ export interface FrameEvent {
   at: string;
   /** Absent on a `meeting.state`, which carries `meetingId` instead. */
   sessionId?: string;
-  /** The meeting of a `meeting.state` (j3-meeting-join-contract). */
+  /** The meeting of a `meeting.state`. */
   meetingId?: string;
   data: unknown;
   untrusted?: unknown;

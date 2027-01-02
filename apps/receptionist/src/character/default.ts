@@ -1,4 +1,4 @@
-// Resolves the bundled default character folder (drawn from the Doorway Voice logo, D66).
+// Resolves the bundled default character folder (drawn from the Doorway Voice logo).
 import { fileURLToPath } from 'node:url';
 
 /** Absolute path to the bundled default character folder (`character.yaml` + `idle.png`). */

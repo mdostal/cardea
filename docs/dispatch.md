@@ -1,6 +1,6 @@
-# Dispatch and outcomes (S13.10 and S13.15, D86–D88)
+# Dispatch and outcomes
 
-A pipeline outside Cardea (a lead product, a CRM, a script) can hand an outbound-role receptionist a **message or call list**. Cardea does the communicating (D86): it prepares one message or places one approved call per person on the receptionist's own connection, under that connection's autonomy mode (D88), and reports what happened as **outcomes**. Cardea keeps no CRM and no campaign logic; the pipeline owns the list, the targeting and the follow-up policy (D87).
+A pipeline outside Cardea (a lead product, a CRM, a script) can hand an outbound-role receptionist a **message or call list**. Cardea does the communicating: it prepares one message or places one approved call per person on the receptionist's own connection, under that connection's autonomy mode, and reports what happened as **outcomes**. Cardea keeps no CRM and no campaign logic; the pipeline owns the list, the targeting and the follow-up policy.
 
 Everything here is off until someone submits a list. With no pipeline, nothing in this page exists for the operator, and `dispatch.*` and `outcomes.*` are only on the operator surfaces (CLI, operator API, MCP); none is on the public listener.
 
@@ -26,7 +26,7 @@ Everything here is off until someone submits a list. With no pipeline, nothing i
 - `source` + `list_ref` make a submit idempotent: sending the same list again returns the first one.
 - Up to 200 people; each `ref` is yours and must be unique in the list.
 
-Text in a list is **data**. Names, addresses, notes, the reason and the wording are returned to API and MCP clients in the separate `untrusted` field (D38, D41) and rendered as text.
+Text in a list is **data**. Names, addresses, notes, the reason and the wording are returned to API and MCP clients in the separate `untrusted` field and rendered as text.
 
 ## Approval, autonomy, and what is prepared
 
@@ -43,7 +43,7 @@ For email and LinkedIn, after approval each person is handled by the connection'
 
 A person is skipped, with a fixed reason, when they opted out, are marked as handled by another tool (`outreach mark`), already have an active conversation, or the receptionist may not respond. Each message is held as a waiting reply, so the existing **Waiting replies** screen, `replies list` and `replies approve` apply; the thread's owner is `cardea` and a person who answers is handled by the receptionist from then on.
 
-### The shared contact check (PANT-4920)
+### The shared contact check
 
 With a `contact_check` adapter chosen (`contact_check.gigradar` asks GigRadar's `check_contact`), Cardea asks it about each email or LinkedIn person before their first message, and again when an approved first mail leaves:
 
@@ -56,7 +56,7 @@ A reply in a conversation that is already open, a follow-up, and a one-pager a c
 
 An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
 
-## Asking a partner for a one-pager (PANT-3326)
+## Asking a partner for a one-pager
 
 Someone who wants to partner can be asked for a one-pager by email:
 
@@ -118,7 +118,7 @@ One record per fact, never twice. `outcomes.list` returns them oldest first with
 | `skipped` | not messaged; `detail` is the fixed reason |
 | `cancelled` | the dispatch was cancelled before the person was messaged |
 | `flagged_scam` | their reply was routed as a scam by triage |
-| `booked`, `opted_out`, `handover_notes`, `connected`, `voicemail` | recorded with `outcomes.add` (or by the call driver, S13.15); notes are marked untrusted |
+| `booked`, `opted_out`, `handover_notes`, `connected`, `voicemail` | recorded with `outcomes.add` (or by the call driver); notes are marked untrusted |
 
 Notes and the thread id are untrusted text.
 
@@ -128,7 +128,7 @@ Notes and the thread id are untrusted text.
 
 Headers: `x-cardea-timestamp` (seconds), `x-cardea-signature` (`v1=` + hex HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `x-cardea-delivery` (outcome id). Verify the signature over the raw body, reject a timestamp more than five minutes old, and treat `x-cardea-delivery` as an idempotency key. A non-2xx answer or a redirect is a failure: Cardea retries with a growing pause (up to eight attempts) and keeps outcomes in order. Text from the pipeline inside the body is under `untrusted`.
 
-## Action items of a call (PANT-3400)
+## Action items of a call
 
 The action items of a call's notes (what was agreed, and each request and complaint in the words used) can be sent on to the same webhook, where a pipeline can make tickets of them: `cardea calls send-actions <id> [--slug <slug>] [--actions 0,2]`, the `calls.actions.send` operation, or **Send to dispatch** under the notes in the operator UI. It needs a webhook set as above and `read_sensitive`. It is one signed `POST`, with the same headers:
 
@@ -150,4 +150,4 @@ The action items of a call's notes (what was agreed, and each request and compla
 
 ## What builds on this
 
-- **Pipeline products (S13.12 and later)** read `outcomes.list --after <cursor>` or the webhook; they never need the receptionist's memory or contacts.
+- **Pipeline products** read `outcomes.list --after <cursor>` or the webhook; they never need the receptionist's memory or contacts.

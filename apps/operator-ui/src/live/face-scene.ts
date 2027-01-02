@@ -1,6 +1,6 @@
-// Draws a character's own 3D model and moves it (PANT-3421): a VRM through its expressions, eyes, head, arms and
+// Draws a character's own 3D model and moves it: a VRM through its expressions, eyes, head, arms and
 // hair, any other glTF model through its named face shapes. A model without mouth shapes opens its jaw bone
-// with the voice, and one without a blink shuts its eyelid bones (PANT-3455). It holds three.js and three-vrm, so it is only
+// with the voice, and one without a blink shuts its eyelid bones. It holds three.js and three-vrm, so it is only
 // loaded when a character has a model (`LiveFace.tsx` imports it on demand).
 //
 // The model is a file somebody else made: it is parsed as data and may load nothing. The listener's model
@@ -153,7 +153,7 @@ function reach(root: Object3D, bone: Object3D): 1 | -1 {
 }
 
 /**
- * Moves the body's parts (PANT-4483) as the Meet camera's renderer does: each turns about the viewer's axes on top
+ * Moves the body's parts as the Meet camera's renderer does: each turns about the viewer's axes on top
  * of what carries it, the body and neck carry the head, and breathing lifts the body.
  */
 function bodyMover(root: Object3D, height: number): ((pose: FacePose, still: boolean) => void) | undefined {

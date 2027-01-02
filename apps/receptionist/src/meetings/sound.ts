@@ -1,4 +1,4 @@
-// Where the sound of a running meeting is remembered (PANT-4250, s42-sound): one recording for one meeting, named in the
+// Where the sound of a running meeting is remembered: one recording for one meeting, named in the
 // meeting's own row (migration 0085) while it runs and in its call afterwards.
 import type { LocalRecordings } from '../recording/local-recordings.js';
 import type { SoundNote } from '../recording/meeting-sound.js';

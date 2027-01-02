@@ -1,4 +1,4 @@
-// `calendar.calcom`: reads bookings from Cal.com API v2, live and read-only (d4-calendar-calcom, D49).
+// `calendar.calcom`: reads bookings from Cal.com API v2, live and read-only.
 //
 // Each read polls the whole window, page by page, using cursor pagination. A 429 or 5xx is retried once
 // before failing with `provider_error`. A page that fails after the first returns what was already read

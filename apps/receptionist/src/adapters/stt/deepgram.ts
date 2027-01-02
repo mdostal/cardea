@@ -1,4 +1,4 @@
-// The `stt.deepgram` descriptor (PANT-2932): a caller's speech to text with Deepgram's streaming API and the
+// The `stt.deepgram` descriptor: a caller's speech to text with Deepgram's streaming API and the
 // operator's own key, asked in its own wizard step.
 import type {
   AdapterDescriptor,
@@ -25,7 +25,7 @@ const STEPS: readonly WizardStep[] = Object.freeze([
       'Turns what callers say on a Plivo line into text, and speaks the replies when no voice is set.',
       'Create a key at https://console.deepgram.com and paste it here. It is stored in this receptionist’s',
       'secrets, never in settings, and is not shown again. What callers say is sent to Deepgram, which charges for it.',
-      // What the key costs, before it is asked for (PANT-3164).
+      // What the key costs, before it is asked for.
       deepgramPriceLine(),
     ].join('\n'),
     fields: [{ name: DEEPGRAM_KEY_SECRET, label: 'Deepgram API key', kind: 'secret', required: true }],

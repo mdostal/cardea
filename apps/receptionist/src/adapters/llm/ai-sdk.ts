@@ -1,9 +1,9 @@
-// The models' wrapper around the Vercel AI SDK (s1-llm-ai-sdk, D29, D33); speech has its own
+// The models' wrapper around the Vercel AI SDK; speech has its own
 // (`../tts/ai-sdk-speech.ts`), and no other file imports the SDK. The
 // engine and the rest of the application see only the engine's `LlmAdapter`.
 //
-// Structured output, never tools (D38, B5.13): the call is `generateText` (`streamText` where the first sentence
-// is wanted early, PANT-4120) with `Output.object({ schema })`, no `tools` and no `toolChoice`. Each provider
+// Structured output, never tools: the call is `generateText` (`streamText` where the first sentence
+// is wanted early) with `Output.object({ schema })`, no `tools` and no `toolChoice`. Each provider
 // sends that as a JSON-schema response format, checked at build time against
 // the pinned packages (ai 7.1.5):
 //   openai             Responses API `text.format: json_schema`; strict mode is off here and
@@ -13,7 +13,7 @@
 //   anthropic          `output_config.format`; `structuredOutputMode: 'outputFormat'` is pinned
 //                      below because the default `auto` falls back to a forced `json` tool. It has no open
 //                      objects: a `z.record` is sent as an object that can hold nothing, so a
-//                      schema given to a model names its properties (PANT-2543)
+//                      schema given to a model names its properties
 //   google             `responseMimeType: application/json` with `responseJsonSchema`
 //   openai-compatible  `response_format: json_schema`; needs `supportsStructuredOutputs: true`,
 //                      without it the provider sends `json_object` and drops the schema
@@ -68,8 +68,8 @@ const PROVIDER_OPTIONS: Record<LlmProviderId, Record<string, Record<string, stri
 
 /**
  * How much a model may think before it answers. Hidden reasoning counts against `maxOutputTokens` and delays the
- * reply: a Gemini model on its default spends most of a turn's tokens on it and returns half a JSON object
- * (PANT-2428). The SDK maps `none` to the least each model supports. Servers behind `openai-compatible` differ in
+ * reply: a Gemini model on its default spends most of a turn's tokens on it and returns half a JSON object.
+ * The SDK maps `none` to the least each model supports. Servers behind `openai-compatible` differ in
  * what they accept, so those get no reasoning setting.
  */
 const REASONING: Record<LlmProviderId, 'none' | 'provider-default'> = {
@@ -80,7 +80,7 @@ const REASONING: Record<LlmProviderId, 'none' | 'provider-default'> = {
 };
 
 /**
- * The providers whose answer is passed on while it is written (PANT-4120). Only Google has been measured, so the
+ * The providers whose answer is passed on while it is written. Only Google has been measured, so the
  * others answer in one piece as they always have.
  */
 const STREAMS: ReadonlySet<LlmProviderId> = new Set<LlmProviderId>(['google']);
@@ -110,7 +110,7 @@ function providerModel(opts: AiSdkLlmOptions): LanguageModel {
 /** Builds an `LlmAdapter` for one provider and model. */
 export function createAiSdkLlm(opts: AiSdkLlmOptions): LlmAdapter {
   const id = `llm.${opts.providerId}`;
-  // Another model on the same provider, key and endpoint (PANT-2904: the background brain).
+  // Another model on the same provider, key and endpoint (the background brain).
   const withModel = (model: string): LlmAdapter => createAiSdkLlm({ ...opts, model });
   // Without a key a provider would fall back to its environment variable; Cardea's keys come from the wizard only.
   if (opts.providerId !== 'openai-compatible' && opts.apiKey === undefined) {

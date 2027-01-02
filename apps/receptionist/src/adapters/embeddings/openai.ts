@@ -1,4 +1,4 @@
-// The OpenAI embeddings adapter (m6-embeddings): OpenAI embedding models through the Vercel AI SDK.
+// The OpenAI embeddings adapter: OpenAI embedding models through the Vercel AI SDK.
 import { z } from 'zod';
 import { openaiKeyGuide } from '../provider-guides.js';
 import { embeddingsDescriptor } from './descriptor-common.js';

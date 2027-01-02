@@ -1,7 +1,7 @@
-// The xAI live voice wire (PANT-3626, epic s28): the same `LiveWire` the Gemini Live session speaks, for
+// The xAI live voice wire: the same `LiveWire` the Gemini Live session speaks, for
 // xAI's realtime voice agent, so the session, the speech gate and the realtime governor are one code path
 // for both. xAI's frames follow OpenAI's realtime events, with its own names for the caller's transcript;
-// the AI SDK has no xAI realtime model, so the few frames used are built here and nowhere else (D33).
+// the AI SDK has no xAI realtime model, so the few frames used are built here and nowhere else.
 //
 // What differs from Google, and is settled here:
 // - xAI sends the caller's words over and over as they grow, the last before it starts its reply.
@@ -37,7 +37,7 @@ const SPOKEN_TOKENS_A_SECOND = 25;
 
 /**
  * What a reply used. xAI bills live audio by the second and leaves every token count at zero, so the seconds
- * are weighed as tokens: without this a call would have no spending limit (D38).
+ * are weighed as tokens: without this a call would have no spending limit.
  */
 export function xaiUsageOf(usage: unknown): RealtimeUsage | undefined {
   const u = record(usage);

@@ -1,4 +1,4 @@
-// What goes on now with every receptionist this sign-in may see (PANT-3886), from the one event stream of the tab: the
+// What goes on now with every receptionist this sign-in may see, from the one event stream of the tab: the
 // alerts, the live rows on Conversations and the ring on a face all read it here. It holds the last thing said, not
 // the conversation; the live panel has that. A conversation that ended stays for a moment, marked as over, so its row
 // can wait for the finished one: the service writes that a little after the end.

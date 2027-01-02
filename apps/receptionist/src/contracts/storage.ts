@@ -1,4 +1,4 @@
-// The install-level `storage` capability contract (D59, s8-storage-destination).
+// The install-level `storage` capability contract.
 // Live SQLite databases stay on this machine; a storage adapter holds files (recordings, exports,
 // backups) and receives scheduled copies of the databases.
 

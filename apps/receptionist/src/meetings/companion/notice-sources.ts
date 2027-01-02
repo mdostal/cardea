@@ -1,5 +1,5 @@
-// What the inside step (s18-notice) reads besides the meeting: the brief, the agenda, and the inside knowledge
-// levels the receptionist is granted for the operator alone (D58). Read once, when the assistant sits in.
+// What the inside step reads besides the meeting: the brief, the agenda, and the inside knowledge
+// levels the receptionist is granted for the operator alone. Read once, when the assistant sits in.
 import type { HomePath } from '../../home/resolve.js';
 import type { LevelSearch } from '../../knowledge/levels.js';
 import { type MeetingSettings, meetingsOf } from '../../settings/schema.js';
@@ -30,8 +30,8 @@ export async function noticeSources(input: {
 }
 
 /**
- * The inside knowledge entries for `words` (the agenda's, or the operator's question on the call screen,
- * s24-ask-cardea): at most 8, 600 characters each. A failed search finds nothing.
+ * The inside knowledge entries for `words` (the agenda's, or the operator's question on the call screen):
+ * at most 8, 600 characters each. A failed search finds nothing.
  */
 export async function insideKnowledge(
   search: LevelSearch | undefined,
@@ -46,7 +46,7 @@ export async function insideKnowledge(
 }
 
 /**
- * The limits for one meeting (PANT-3493): the meeting receptionist's `meetings.companion.*`, each overridden by the
+ * The limits for one meeting: the meeting receptionist's `meetings.companion.*`, each overridden by the
  * internal role's own `role_*` value when it sets one, read from the role's own file. A failed read throws, so the
  * step does not start: the override may be the stricter.
  */

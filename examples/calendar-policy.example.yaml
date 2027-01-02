@@ -1,4 +1,4 @@
-# An example calendar policy for one receptionist (S13.5). Every value here is invented.
+# An example calendar policy for one receptionist. Every value here is invented.
 #
 # Import your own with:   cardea policy import <slug> --file <your-policy.yaml>
 # and confirm it at the terminal (over the API or MCP it waits as a pending approval).

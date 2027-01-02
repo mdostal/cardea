@@ -1,7 +1,7 @@
--- The follow-up packet of a meeting (PANT-2767): one row per reviewed person, keyed by the stable `person`
+-- The follow-up packet of a meeting: one row per reviewed person, keyed by the stable `person`
 -- of their `meeting_contacts` row. `offer`, `need` and `draft` are derived from what people said and typed:
--- data, never instructions (D42), and never logged. `draft` is a suggested line for the outreach product to
--- pick up (D55); Cardea never sends it. Derived data expires with its sources: deleting the meeting, the
+-- data, never instructions, and never logged. `draft` is a suggested line for the outreach product to
+-- pick up; Cardea never sends it. Derived data expires with its sources: deleting the meeting, the
 -- person's review row, or the chat line or labelled turn a quote came from deletes the row.
 create table meeting_followups (
   meeting_id text not null references meetings (id) on delete cascade,

@@ -18,10 +18,10 @@ export type RunMcpStdioResult =
   { ok: true; handle: McpServerHandle; close(): Promise<void> } | { ok: false; exitCode: number; message: string };
 
 /**
- * Starts the MCP stdio server on `home`. A home that holds no instance yet is served too (PANT-3396):
+ * Starts the MCP stdio server on `home`. A home that holds no instance yet is served too:
  * only the tools that need none are offered, and `setup.prepare` makes the rest available in the same
  * session. Starting creates nothing. A home that can never hold one (it is a file or a link) is refused
- * before stdin is read, on stderr, with nothing on stdout (B6b.13).
+ * before stdin is read, on stderr, with nothing on stdout.
  */
 export async function startMcpStdio(opts: RunMcpStdioOptions): Promise<RunMcpStdioResult> {
   const writeErr = opts.stderr ?? ((text: string) => void process.stderr.write(text));

@@ -1,4 +1,4 @@
-// S13.14. Mnemosyne #79 identifies a layer by owner and slug separately.
+// Mnemosyne identifies a layer by owner and slug separately.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 

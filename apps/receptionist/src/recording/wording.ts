@@ -1,4 +1,4 @@
-// How a caller is told that the call is recorded (PANT-4294). The operator chooses the wording; the rules
+// How a caller is told that the call is recorded. The operator chooses the wording; the rules
 // here do not move, whatever it is:
 //
 // - the caller is told before anything is asked;

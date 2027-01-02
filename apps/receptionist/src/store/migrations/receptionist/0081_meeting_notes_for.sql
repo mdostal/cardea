@@ -1,4 +1,4 @@
--- PANT-4248: a meeting this receptionist takes notes in because the operator organised or accepted it and switched
+-- A meeting this receptionist takes notes in because the operator organised or accepted it and switched
 -- "Take notes in my meetings" on for `calendar`. `claims` are the names (digests) it is known by among the assistants
 -- of the install, as a JSON list. `uncovered_at` is since when nobody goes to it, because of another meeting at that
 -- time or the daily number, and `told_at` when the operator was told. A meeting that is not one of theirs is never stored.

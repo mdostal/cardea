@@ -1,4 +1,4 @@
-// The domain lookup contract (PANT-2942, S13.7): when a sender's domain was registered. The first
+// The domain lookup contract: when a sender's domain was registered. The first
 // adapter reads RDAP (`adapters/domain-lookup/rdap.ts`); tests use a fake. A lookup that cannot
 // answer says so with `failed`, and triage holds the message for the operator instead of guessing.
 

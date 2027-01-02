@@ -1,16 +1,16 @@
-// The dispatch and outcome operations (PANT-2939, S13.10, D27, D41, D86-D88): a pipeline product hands
+// The dispatch and outcome operations: a pipeline product hands
 // a receptionist in an outbound role an approved list of people (`dispatch.submit`), the receptionist
 // works it on its own connection under that connection's autonomy mode, and the pipeline reads back
 // what happened (`outcomes.list`) or receives it on a signed webhook.
 //
 // - `dispatch.submit` is approval-required: over the API and MCP it only creates a pending approval,
-//   and the lists stored and the drafts made come when a person approves it at the terminal. (S13.9
-//   lets an operator let one kind of dispatch through; until then every one waits.) Approval authorizes calls immediately.
+//   and the lists stored and the drafts made come when a person approves it at the terminal. Every
+//   dispatch waits. Approval authorizes calls immediately.
 //   For text the drafts are held, and each is sent only by the approval of that one item
-//   (`replies.approve`, PANT-2940) or by the operator in the mailbox or on LinkedIn.
+//   (`replies.approve`) or by the operator in the mailbox or on LinkedIn.
 // - Names, addresses, the reason, the wording, the context packet and every note came from outside:
 //   the output marks them untrusted, so the API and MCP return them in the `untrusted` envelope.
-// - `dispatch.one_pager` (PANT-3326) is the operator's own dispatch of one: an email asking someone
+// - `dispatch.one_pager` is the operator's own dispatch of one: an email asking someone
 //   who wants to partner for a one-pager. It is not approval-required because it only holds a draft;
 //   the draft is sent by its own approval, as every dispatch draft is.
 // - No pipeline text reaches a model. A draft is the operator-approved wording with a name in it.
@@ -230,7 +230,7 @@ const onePagerOutput = z.strictObject({
 export const dispatchOnePagerOperation: Operation<typeof onePagerInput, typeof onePagerOutput> = {
   name: 'dispatch.one_pager',
   description:
-    'Ask someone who wants to partner for a one-pager by email (PANT-3315). It holds one draft on the receptionist’s own mail connection, a dispatch of one person from partner_intake, in your wording or a default one. Nothing is sent: the draft leaves only when you approve it with cardea replies approve, or send it from the mailbox, and only as the connection’s autonomy mode allows. Someone already being worked or left to another tool is skipped.',
+    'Ask someone who wants to partner for a one-pager by email. It holds one draft on the receptionist’s own mail connection, a dispatch of one person from partner_intake, in your wording or a default one. Nothing is sent: the draft leaves only when you approve it with cardea replies approve, or send it from the mailbox, and only as the connection’s autonomy mode allows. Someone already being worked or left to another tool is skipped.',
   input: onePagerInput,
   output: onePagerOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -312,7 +312,7 @@ const person = z.strictObject({
   drafted_at: z.string().nullable(),
   sent_at: z.string().nullable(),
   follow_up_due_at: z.string().nullable(),
-  /** Why the check before sending holds this person back for now (s46-gate). */
+  /** Why the check before sending holds this person back for now. */
   wait_reason: z.string().nullable(),
 });
 
@@ -548,7 +548,7 @@ const recordOutput = z.strictObject({
   kind: z.enum(RECORDED_OUTCOMES),
   recorded: z.boolean(),
   state: z.enum(ITEM_STATES),
-  /** Whether the shared contact check kept a no or a wait (PANT-4920); absent when none is chosen or it was not told. */
+  /** Whether the shared contact check kept a no or a wait; absent when none is chosen or it was not told. */
   contact_check: z.enum(['recorded', 'unknown_person', 'unreachable']).optional(),
 });
 

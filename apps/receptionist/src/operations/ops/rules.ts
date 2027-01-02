@@ -1,7 +1,7 @@
-// The answer rules as operations (memory and rules plan 4.6, 4.12): what a receptionist may answer
+// The answer rules as operations: what a receptionist may answer
 // callers from, how much at once, and what it must never say. A change that lets a caller hear more
 // (creating the block, another kind of entry, more entries, dropping a never-say phrase) is
-// approval-required (D41); any other change is confirmed. Which one a change is depends on what is
+// approval-required; any other change is confirmed. Which one a change is depends on what is
 // stored, so the settings service decides it: here for the approval, and again as it writes.
 import { z } from 'zod';
 import {

@@ -1,4 +1,4 @@
--- The operator's value policy (s21-value-policy, PANT-3403, D117): every approved revision of the install's
+-- The operator's value policy: every approved revision of the install's
 -- value policy, append-only, and the outcome it decided for each rated item. Outcomes are install-wide
 -- because the operator's calendar limits are: one operator, whichever receptionist the item came in on.
 -- Both hold ids, enums, numbers and fixed codes only, never guest text.

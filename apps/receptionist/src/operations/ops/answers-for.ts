@@ -1,4 +1,4 @@
-// `receptionist.answers_for` (PANT-4260): changes the company, or the person, a receptionist answers for, in either
+// `receptionist.answers_for`: changes the company, or the person, a receptionist answers for, in either
 // direction and at any time. Callers hear the change, so a person approves it, at the terminal or signed in to the
 // page; an API or MCP client only makes a pending approval. Nothing else of the receptionist changes: its knowledge,
 // its contacts, its calls and every line somebody wrote stay.

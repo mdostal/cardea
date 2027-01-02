@@ -1,4 +1,4 @@
--- Kick recovery (PANT-2764): a run whose connection dropped and whose one rejoin did not get back in
+-- Kick recovery: a run whose connection dropped and whose one rejoin did not get back in
 -- leaves the fallback signal `dropped`. It is not an objection: nobody in the meeting removed it. SQLite
 -- cannot change a check, so the table is rebuilt with the same rows.
 create table meeting_fallbacks_next (

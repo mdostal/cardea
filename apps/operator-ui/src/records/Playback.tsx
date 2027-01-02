@@ -1,4 +1,4 @@
-// The recording of a phone call on the call page (s7-recording-playback): an `<audio>` player whose
+// The recording of a phone call on the call page: an `<audio>` player whose
 // audio comes from the operator listener's playback route, and a play position per transcript line.
 //
 // The audio is fetched with the bearer in the header (never a token in an address), on the first play

@@ -1,4 +1,4 @@
-// Whom a receptionist answers for, in its own settings (PANT-4260): a company or Personal, changed at any time and in
+// Whom a receptionist answers for, in its own settings: a company or Personal, changed at any time and in
 // both directions. Callers hear it, so the change becomes a pending approval that a signed-in person decides here.
 import { useState } from 'react';
 import { OperationError, type PendingApproval } from '../api/client';

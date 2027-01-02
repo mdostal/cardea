@@ -161,7 +161,7 @@ export function clock(ms: number): string {
 }
 
 /** Where a conversation runs: the phone, or which text channel. */
-/** Known channel adapters by id, as a person would name them (PANT-3419); the id itself sits under Technical details. */
+/** Known channel adapters by id, as a person would name them; the id itself sits under Technical details. */
 export const CHANNEL_NAMES: Record<string, string> = {
   'channel.local': 'Test talk',
   'channel.gmail': 'Email',
@@ -172,7 +172,7 @@ export const CHANNEL_NAMES: Record<string, string> = {
   'channel.linkedin-paste': 'LinkedIn',
   'channel.dm-bridge': 'Direct message',
   'channel.note': 'Note',
-  // A call a phone agent at another company answered and Cardea kept afterwards (PANT-3646).
+  // A call a phone agent at another company answered and Cardea kept afterwards.
   'phone_agent.retell': 'Answered at Retell',
 };
 
@@ -253,7 +253,7 @@ export function forwardLabel(label: string | undefined): string {
   return label;
 }
 
-/** The warning on a held call close to its length limit (PANT-3304); the time left is shown beside it. */
+/** The warning on a held call close to its length limit; the time left is shown beside it. */
 export function lengthLeftText(ms: number): string {
   return ms > 0 ? 'The call-length limit ends this call soon.' : 'The call-length limit is ending this call.';
 }

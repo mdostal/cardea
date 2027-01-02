@@ -1,4 +1,4 @@
-// Receptionist type behaviour table (M5-T, D19).
+// Receptionist type behaviour table.
 // This table is the only place a receptionist type decides runtime conversation behaviour;
 // `TYPE_PRESETS` in src/settings/presets.ts continues to decide initial defaults only.
 
@@ -22,7 +22,7 @@ export const TYPE_BEHAVIOUR: Readonly<Record<ReceptionistTypeId, TypeBehaviour>>
   'incoming-calls': Object.freeze({ type: 'incoming-calls', knowledge: 'none' }),
   full: Object.freeze({ type: 'full', knowledge: 'public' }),
   'internal-call-centre': Object.freeze({ type: 'internal-call-centre', knowledge: 'account' }),
-  // The install desk's screener for suspected scams (S13.18): it reads no knowledge at all.
+  // The install desk's screener for suspected scams: it reads no knowledge at all.
   'cautious-screener': Object.freeze({ type: 'cautious-screener', knowledge: 'none' }),
 });
 

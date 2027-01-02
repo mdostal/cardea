@@ -1,6 +1,6 @@
-// The finished page (PANT-3321): once the browser wizard has created a receptionist, the review gives way to a
-// page that says it is ready, names the pages an operator needs next (the commands sit closed under "At a terminal", PANT-3649), and offers to talk to it at once
-// (the "Try it now" conversation, PANT-3007). Every command is built from the receptionist's short name only.
+// The finished page: once the browser wizard has created a receptionist, the review gives way to a
+// page that says it is ready, names the pages an operator needs next (the commands sit closed under "At a terminal"), and offers to talk to it at once
+// (the "Try it now" conversation). Every command is built from the receptionist's short name only.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import type { MadeRole } from '../api/operations';
@@ -18,10 +18,10 @@ import { CallCard } from '../talk/CallCard';
 export const FINISHED_TITLE = 'Ready to talk';
 export const KEYS_TITLE = 'Made. It still needs a key';
 export const MODEL_TITLE = 'Made. It needs an AI model before you can talk';
-/** Shown by the disabled talk button while the model key is still missing (PANT-3411). */
+/** Shown by the disabled talk button while the model key is still missing. */
 export const TALK_NEEDS_KEY = 'Enter the key first';
 
-/** The sections the page offers to connect first, right after the test talk (PANT-3459), in that order. */
+/** The sections the page offers to connect first, right after the test talk, in that order. */
 const CONNECT_FIRST: readonly ConnectPart[] = ['integrations', 'phone'];
 
 /**
@@ -89,12 +89,12 @@ export interface FinishedProps {
   next: string | null;
   /** What setup said about the calendar (set up at the terminal, waiting for approval), one line each. */
   notes?: readonly string[];
-  /** The keys still missing (PANT-3319). Each is given on this page (D110, PANT-3412); the terminal is the second way. */
+  /** The keys still missing. Each is given on this page; the terminal is the second way. */
   keys?: readonly MissingKey[];
-  /** Every role this setup made and who does it, the main one first (PANT-3395); empty for a plain one. */
+  /** Every role this setup made and who does it, the main one first; empty for a plain one. */
   made?: readonly MadeRole[];
   later?: readonly string[];
-  /** The phone and the calendar when they were left for later: offered first after the test talk (PANT-3459). */
+  /** The phone and the calendar when they were left for later: offered first after the test talk. */
   connect?: readonly ConnectPart[];
   modelSkipped?: boolean;
   /** The main assistant's name from the answers, used for a plain setup whose `made` list is empty. */
@@ -138,7 +138,7 @@ export function Finished({
     };
   }, [person, keys]);
   const needsModelKey = !modelReady && modelAdapter !== null;
-  // Until the model key is given there is nobody to talk to (PANT-3411). While the provider list is on its way, any
+  // Until the model key is given there is nobody to talk to. While the provider list is on its way, any
   // missing key may be the model's, so the talk waits for the answer.
   const modelKeyMissing = !modelReady && (checked === undefined ? keys.length > 0 : checked !== null);
   const otherKeys = keys
@@ -219,7 +219,7 @@ export function Finished({
           </Button>
         </p>
       ) : (
-        // Each assistant made here is somebody to call (PANT-3518), not a text box.
+        // Each assistant made here is somebody to call, not a text box.
         <section className="call-cards" aria-label="Call your assistants">
           {(made.length > 0 ? made : [{ slug, role: '', assistants: assistant ? [assistant] : [] }]).map((one) => (
             <CallCard
@@ -264,7 +264,7 @@ export function Finished({
       ) : null}
       <h3>Your rules</h3>
       <p>
-        {/* PANT-3530: who always gets through, who never does, sellers, partners and how things reach you. */}
+        {/* Who always gets through, who never does, sellers, partners and how things reach you. */}
         <Link href={RULES_PATH} onClick={() => select(slug)}>
           Your rules
         </Link>{' '}

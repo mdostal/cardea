@@ -1,4 +1,4 @@
-// Moving a receptionist to the operator's own server (s11-where-it-runs, D75). It is a D41 operation:
+// Moving a receptionist to the operator's own server. It is an approval-required operation:
 // it changes where the receptionist's calls and secrets live, so it runs only once a person approves
 // it at the terminal. Every step goes through a `HostShell`, over the SSH the operator already uses:
 //

@@ -1,4 +1,4 @@
-// "Take notes in my meetings" (PANT-4248): on each read of the calendar, the operator's own meetings that they
+// "Take notes in my meetings": on each read of the calendar, the operator's own meetings that they
 // organised or accepted are planned too, to take notes in. ./notes-for.ts says which ones, ./notes-claims.ts keeps
 // two receptionists from going to the same one, and ./sync.ts calls this around its own invitations.
 //

@@ -1,4 +1,4 @@
-// Whose call it is (j3-dial-in-join). A settings change builds a new channel instance for the next
+// Whose call it is. A settings change builds a new channel instance for the next
 // request while the old one lets its calls end, and the carrier's requests of those calls reach the new
 // one. The instances of one receptionist share this table: each names the calls it took or placed, and
 // hands a request of another instance's call to that instance, which checks it itself.

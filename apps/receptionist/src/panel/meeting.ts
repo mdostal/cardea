@@ -1,4 +1,4 @@
-// What the Google Meet side panel may see and do in the one meeting it is open in (PANT-4315, D197).
+// What the Google Meet side panel may see and do in the one meeting it is open in.
 //
 // - The meeting is the one whose link holds the code Google's kit gave the page. No answer names a meeting's id, title,
 //   link or time, or says that another receptionist of the install is in this one; a refusal may say how many run.
@@ -34,7 +34,7 @@ export const panelViewSchema = z.strictObject({
   /** How it hears the meeting; null while it does not. */
   from: z.enum(['in_the_meeting', 'this_computer']).nullable(),
   /**
-   * How it is while it is in the meeting (PANT-4524): told to be quiet, only listening, or it may speak. The same state
+   * How it is while it is in the meeting: told to be quiet, only listening, or it may speak. The same state
    * as on the operator's own page; absent while it is not in it.
    */
   how: z.enum(['quiet', 'only_listens', 'may_speak']).optional(),

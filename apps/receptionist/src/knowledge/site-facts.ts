@@ -1,5 +1,5 @@
-// What one page of a site says that a caller may ask about (PANT-3520), in the groups the Knowledge screen shows.
-// Fixed rules over the page's own lines, no model, as for a knowledge draft (draft.ts, PANT-3284): a fact's text is
+// What one page of a site says that a caller may ask about, in the groups the Knowledge screen shows.
+// Fixed rules over the page's own lines, no model, as for a knowledge draft (draft.ts): a fact's text is
 // the page's words, so a page that gives orders can at most be quoted in a private list a person reads. A line that
 // talks to an assistant is left out and counted.
 import { AMOUNT, capped, HEADINGS, proposeEntries, type Section, sectionsOf, TO_AN_ASSISTANT } from './draft.js';
@@ -54,7 +54,7 @@ const PHONE_WORD = /\b(call|phone|tel|telephone|mobile|whats ?app|ring|text)\b/i
 const STREET =
   /\b\d{1,5}[A-Za-z]?,?\s+(?:[A-Z][\w'’.-]{0,30}\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Boulevard|Blvd|Way|Square|Sq|Court|Ct|Place|Pl|Highway|Hwy|Parade|Terrace|Quay)\b/;
 
-/** True for text with an amount or an opening time in it: it is never kept without being shown (PANT-3520). */
+/** True for text with an amount or an opening time in it: it is never kept without being shown. */
 export const priceOrHours = (fact: { group: string; title: string; body: string }): boolean =>
   fact.group === 'prices' ||
   AMOUNT.test(`${fact.title} ${fact.body}`) ||

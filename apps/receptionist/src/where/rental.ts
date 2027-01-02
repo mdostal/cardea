@@ -25,7 +25,7 @@ export function rentSummary(
   ].join(' ');
 }
 
-/** The price before tax, the tax when OVH tells it, and the total the order may reach (PANT-3688). */
+/** The price before tax, the tax when OVH tells it, and the total the order may reach. */
 function ovhPrice({ monthlyUsd, taxUsd, totalUsd }: Offer): string {
   const total = totalUsd ?? monthlyUsd;
   if (taxUsd !== undefined)

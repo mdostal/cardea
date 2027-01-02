@@ -1,4 +1,4 @@
-// The address check (D92): before an operator address is stored, Cardea fetches a one-time nonce from
+// The address check: before an operator address is stored, Cardea fetches a one-time nonce from
 // this operator listener through that address. The nonce is written to a private file in the home by
 // the process that checks (the wizard, `operator_address.set` or `cardea doctor`); the operator
 // listener, and only it, answers it once at `/_cardea/operator-address/<id>`, to a request whose Host

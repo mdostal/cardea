@@ -1,4 +1,4 @@
-// The voice runtimes whose model hears the caller and speaks for itself (PANT-2921, PANT-3626): one session,
+// The voice runtimes whose model hears the caller and speaks for itself: one session,
 // one speech gate and one governor for all of them, so the phone, meetings and the wizard ask here whether a
 // runtime is one, and never name a provider.
 import { GeminiLiveSettingsSchema, liveVoiceOf as geminiVoiceOf } from './gemini-live/descriptor.js';

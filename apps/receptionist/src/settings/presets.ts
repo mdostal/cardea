@@ -1,4 +1,4 @@
-// The receptionist types (R0.15). A type is code data: it names the level and the rules a new
+// The receptionist types. A type is code data: it names the level and the rules a new
 // receptionist starts with. Whatever the type, a new receptionist may not respond on its own until
 // a person turns that on (hold by default).
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -41,7 +41,7 @@ export const TYPE_PRESETS: Readonly<Record<TypeId, TypePreset>> = Object.freeze(
     level: 'responding',
     memory: null,
   },
-  // S13.18 (PANT-3241): takes the arrivals the install desk suspects. It never responds on its own; the
+  // Takes the arrivals the install desk suspects. It never responds on its own; the
   // desk drafts its one neutral question from fixed text and only the operator's own check clears anyone.
   'cautious-screener': {
     type: 'cautious-screener',

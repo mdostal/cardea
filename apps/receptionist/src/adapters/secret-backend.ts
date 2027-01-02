@@ -1,4 +1,4 @@
-// Opens the secret backend of a home (PANT-5009). `secrets.local` unless the home holds a Portunus config
+// Opens the secret backend of a home. `secrets.local` unless the home holds a Portunus config
 // (`secrets-portunus.json`, written at the terminal by whoever runs the server), in which case `secrets.portunus`.
 // Every place that reads or writes adapter secrets opens its backend here, so they all agree.
 import type { SecretBackend } from '@cardea/conversation';

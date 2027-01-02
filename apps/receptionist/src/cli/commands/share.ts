@@ -1,4 +1,4 @@
-// `cardea share …` (s23-setting-and-approval): thin wrappers over the "improve for others" operations; no logic here
+// `cardea share …`: thin wrappers over the "improve for others" operations; no logic here
 // but how a list is printed, so each file reads byte for byte.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

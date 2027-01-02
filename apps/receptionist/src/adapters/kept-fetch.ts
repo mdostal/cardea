@@ -1,4 +1,4 @@
-// `fetch` that keeps a connection to a provider open between two turns of a call (PANT-4120). Node's own closes one
+// `fetch` that keeps a connection to a provider open between two turns of a call. Node's own closes one
 // after four idle seconds, which is shorter than most callers speak, so nearly every turn paid for a new connection to
 // the model and to the voice. Node gives no public way to set that, so this asks for the dispatcher `fetch` already
 // uses to be made once more with a longer wait; where that is not possible, `fetch` works as it always has.

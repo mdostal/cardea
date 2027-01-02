@@ -1,4 +1,4 @@
-# Google Meet chat (PANT-2761)
+# Google Meet chat
 
 Use one DOM reader for the admitted browser joiner and an operator-started bridge to an existing tab. Keep the browser session, meeting choice and credentials outside page control. The bridge must never join, click, launch or quit the operator's Chrome. Zoom and Teams web adapters can follow separately.
 
@@ -26,7 +26,7 @@ cardea token show --header-file "$dir/operator.hdr"
 google-chrome-stable --user-data-dir="$dir/chrome" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
 ```
 
-Sign in yourself, join exactly one Meet room and keep its chat panel open. The bridge is a developer tool and is not part of a Cardea install: since 0.1.2 it is kept with the other operations tooling in the `cardea-ops` repository (D259). It reads the chat panel of your tab and sends what it sees to the `meetings.chat.live` operation of the running service, which any bridge of your own can call as well. In another terminal at the repository root, with `cardea-ops` checked out beside it, set the same directory and supply the receptionist slug and meeting id.
+Sign in yourself, join exactly one Meet room and keep its chat panel open. The bridge is a developer tool and is not part of a Cardea install: since 0.1.2 it is kept with the other operations tooling in the `cardea-ops` repository. It reads the chat panel of your tab and sends what it sees to the `meetings.chat.live` operation of the running service, which any bridge of your own can call as well. In another terminal at the repository root, with `cardea-ops` checked out beside it, set the same directory and supply the receptionist slug and meeting id.
 
 ```sh
 dir="$CARDEA_HOME/meet-observer"

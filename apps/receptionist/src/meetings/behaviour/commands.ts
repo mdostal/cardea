@@ -1,4 +1,4 @@
-// Who may tell the assistant what in a meeting (PANT-4524). One closed set of commands, one table, whatever they come
+// Who may tell the assistant what in a meeting. One closed set of commands, one table, whatever they come
 // by: what is said in the room, the operator's page (with the command line, the API and MCP), and later the meeting's
 // chat. Code decides it, never the model, and nothing that is said there can add a line to the table.
 //

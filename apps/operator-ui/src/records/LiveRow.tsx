@@ -1,4 +1,4 @@
-// A conversation going on now, on top of the list (PANT-3886), in the columns of a finished one so that it can become
+// A conversation going on now, on top of the list, in the columns of a finished one so that it can become
 // it: who and how they came in, the last thing they said, who holds it, and a running clock. For a moment after its end
 // it says so, until the finished row is there. Every word of the caller is outside text and drawn as text.
 import { useEffect, useState } from 'react';

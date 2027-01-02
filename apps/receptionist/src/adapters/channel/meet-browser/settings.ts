@@ -1,4 +1,4 @@
-// What `channel.meet-browser` is pinned to and where it may be (j3-browser-join, D33).
+// What `channel.meet-browser` is pinned to and where it may be.
 //
 // The bot is joinly (MIT), a separate service the operator starts with one printed command. It hears
 // meetings and asks nobody who they are, so it is bound to, and only ever looked for on, this machine.
@@ -51,7 +51,7 @@ export type MeetCameraMode = (typeof MEET_CAMERA_MODES)[number];
  * How the receptionist hears and speaks in a Google Meet. `captions`: Meet's captions are the turns and the
  * receptionist's lines are spoken into the meeting. `voice_runtime`: with LiveKit as the voice runtime, the
  * bot page joins a LiveKit room of its own, publishes what the meeting hears there and plays the agent's
- * voice into the meeting (s1-livekit-meetings); captions still name who spoke.
+ * voice into the meeting; captions still name who spoke.
  */
 export const MEET_SPEECH_MODES = ['captions', 'voice_runtime'] as const;
 export type MeetSpeechMode = (typeof MEET_SPEECH_MODES)[number];
@@ -72,14 +72,14 @@ export const MeetBrowserSettingsSchema = z.strictObject({
   google_meet_chrome: z.enum(GOOGLE_MEET_CHROME_MODES).default('attach'),
   /**
    * What the Google Meet camera draws. `stills` (the default): what each assistant's face is set to, picture,
-   * 2D or 3D (`cardea assistants face`, PANT-3429). `character.live-face`: the 3D face for every assistant, with
-   * the 2D art or the images whenever a frame misses the 15 fps budget; for trying a test model (PANT-3170).
+   * 2D or 3D (`cardea assistants face`). `character.live-face`: the 3D face for every assistant, with
+   * the 2D art or the images whenever a frame misses the 15 fps budget; for trying a test model.
    */
   meet_camera: z.enum(MEET_CAMERA_MODES).default('stills'),
   /** How it hears and speaks in Google Meet (`MEET_SPEECH_MODES`); `captions` is today's way and the default. */
   speech: z.enum(MEET_SPEECH_MODES).default('captions'),
   /**
-   * Where the Google Meet Chrome draws (display.ts, PANT-3218). `auto` (the default): the service's hidden
+   * Where the Google Meet Chrome draws (display.ts). `auto` (the default): the service's hidden
    * display, gamescope's headless backend where there is a Vulkan device, else Xvfb, and the service's own
    * DISPLAY last when `display_existing_ok` allows it; never the desktop. `gamescope-headless` or `xvfb`:
    * only that one. `existing`: the service's own DISPLAY, as on a server image, only with

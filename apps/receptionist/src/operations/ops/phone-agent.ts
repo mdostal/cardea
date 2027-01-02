@@ -1,10 +1,10 @@
-// The operations on a receptionist's phone agent (s28-phone-agent, proposed D139), on the CLI, the operator API and
-// MCP (D27). The agent itself is chosen with `settings.adapter <slug> phone_agent <adapter>`.
+// The operations on a receptionist's phone agent, on the CLI, the operator API and
+// MCP. The agent itself is chosen with `settings.adapter <slug> phone_agent <adapter>`.
 //
-// - `phone_agent.publish` and `phone_agent.remove` are approval-required (D41): over the API and MCP they only create
+// - `phone_agent.publish` and `phone_agent.remove` are approval-required: over the API and MCP they only create
 //   a pending approval. Publishing sends instructions written from public facts to another company.
 // - `phone_agent.show` reads. No key is ever returned.
-// - Every result says that Cardea's safety monitor (D38) cannot step in on these calls.
+// - Every result says that Cardea's safety monitor cannot step in on these calls.
 import { z } from 'zod';
 import { ADAPTER_NOTES } from '../../adapters/stack.js';
 import { PHONE_AGENT_CAPABILITY, phoneAgentFactsOf } from '../../contracts/phone-agent.js';

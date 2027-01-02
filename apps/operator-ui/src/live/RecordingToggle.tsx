@@ -1,4 +1,4 @@
-// The recording of a live call (ui-recording-toggle, D26): how it is recorded now, and the operator's
+// The recording of a live call (ui-recording-toggle): how it is recorded now, and the operator's
 // stop or start. What it shows follows the event stream alone. "Start recording" is offered only where
 // the call can record audio and never after the caller asked to stop; the server decides again.
 import { useEffect, useRef, useState } from 'react';

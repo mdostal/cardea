@@ -1,4 +1,4 @@
-// Where an update is applied (PANT-3318): an installed Cardea laid out as `<base>/app` (the code that
+// Where an update is applied: an installed Cardea laid out as `<base>/app` (the code that
 // runs) beside `<base>/app.new` (the next version, built before anything stops) and `<base>/app.old`
 // (the version before, kept until the next update). The installer and `cardea where move` both lay
 // an install out this way. Every step is one sh script on a HostShell: this machine, or the server of
@@ -15,7 +15,7 @@
 //   update-aside/<time>/    the databases a restore replaced, which may hold calls taken since: set
 //                           aside, never deleted by a restore (pruned after BACKUP_KEEP_DAYS)
 //
-// Several homes can run one program folder (PANT-3854): each home's databases go to folders of its own,
+// Several homes can run one program folder: each home's databases go to folders of its own,
 // update-backup<copies>, update-restore<copies> and update-aside<copies>, where `copies` is empty for the
 // machine's first home and `-<tag>` for each other. The swap marker stays update-backup/swapped, of the code.
 import { userServiceLine } from '../service-manager/index.js';
@@ -52,7 +52,7 @@ export interface UpdateTarget {
   healthy(): Promise<boolean>;
   /** True when the service that runs now answers its health check, asked once. */
   answers(): Promise<boolean>;
-  /** The homes this target updates together, when more than one (PANT-3854). */
+  /** The homes this target updates together, when more than one. */
   readonly homes?: readonly string[];
   /** The home whose service last failed its health check, when the target holds several. */
   unhealthy?(): string | undefined;
@@ -98,7 +98,7 @@ export interface TargetPlan {
   start: string;
   /**
    * sh that succeeds while the service runs. Given, a service that was off when the update stopped it stays off:
-   * it is neither started nor asked for its health, after the update or after a rollback (PANT-4304). Without it
+   * it is neither started nor asked for its health, after the update or after a rollback. Without it
    * the service is always started.
    */
   runs?: string;

@@ -1,4 +1,4 @@
-// The storage an adapter is handed (R0.14, B5.19): a `ScopeStorage` over the `adapter_kv` table of
+// The storage an adapter is handed: a `ScopeStorage` over the `adapter_kv` table of
 // one receptionist's own file. Every key is stored as `<adapter-id>/<key>`, so an adapter addresses
 // only its own prefix, and the Store reaches only that receptionist's file, so one receptionist's
 // adapters never read another's. There is no way to list keys.

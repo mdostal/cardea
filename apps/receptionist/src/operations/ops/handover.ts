@@ -1,4 +1,4 @@
-// Screening handover and per-contact knowledge level operations (D27, D54, D55, D58, D68).
+// Screening handover and per-contact knowledge level operations.
 // Another product hands a person over for screening (who, thread so far, what they asked for);
 // Cardea keeps each contact's knowledge level and why, and hands them back with the outcome.
 // Outside text is marked with `untrusted(...)` so API and MCP clients receive it in `untrusted`.

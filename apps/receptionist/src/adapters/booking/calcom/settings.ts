@@ -1,4 +1,4 @@
-// Settings and URL validation for `booking.calcom` (d4-booking-contract, D49).
+// Settings and URL validation for `booking.calcom`.
 import { z } from 'zod';
 import { BookingError, type BookingErrorReason } from '../../../contracts/booking.js';
 import { CalendarReadError } from '../../../contracts/calendar.js';

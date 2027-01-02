@@ -1,4 +1,4 @@
-// How each assistant of a role does on its calls (PANT-3359, D108): calls, score, outcomes, length and hang-ups,
+// How each assistant of a role does on its calls: calls, score, outcomes, length and hang-ups,
 // from the call record and its scores. Read only; a role's calls stay in its own file.
 import type { Store } from '../store/sqlite.js';
 import type { AssistantFrom } from './model.js';

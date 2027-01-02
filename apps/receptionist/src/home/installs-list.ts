@@ -1,5 +1,5 @@
-// The Cardeas on this computer (s29-org-menu, PANT-3663, D140): the list the company menu reads to link to the other
-// installs of this account. Installs are walled (D10, D58), so the list is kept in no install: it is one file of the
+// The Cardeas on this computer: the list the company menu reads to link to the other
+// installs of this account. Installs are walled, so the list is kept in no install: it is one file of the
 // user account, `$XDG_CONFIG_HOME/cardea/installs.json` (else `$HOME/.config/cardea/installs.json`), private to it.
 // Each entry is a name and a local address, and nothing else: no folder, no token, no receptionist, nothing of what an
 // install holds. An entry is keyed on its address; a Cardea writes its own when it starts and when its menu is read.
@@ -57,7 +57,7 @@ export interface InstallsList {
   /** Adds `entry`, or renames the one at its address. */
   remember(entry: InstallEntry): void;
   /**
-   * Takes the entry at `address` off the list (PANT-3702) and says whether there was one. Only the entry goes: no
+   * Takes the entry at `address` off the list and says whether there was one. Only the entry goes: no
    * home, file or service of that Cardea is touched, and it adds itself again when it starts.
    */
   forget(address: string): boolean;

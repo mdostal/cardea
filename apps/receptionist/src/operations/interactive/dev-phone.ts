@@ -1,4 +1,4 @@
-// `cardea dev-phone` (s1-phone-twilio): runs the development phone launcher until it is stopped. Like
+// `cardea dev-phone`: runs the development phone launcher until it is stopped. Like
 // `talk` it owns the terminal and is not a request/response operation, so it is listed in
 // operations/exclusions.ts and has no API or MCP form. No flag takes a secret: the carrier's auth
 // token and the model key come from the environment (see src/phone/dev-launcher.ts).

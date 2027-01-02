@@ -1,12 +1,12 @@
-// The operator's value policy (s21-value-policy, PANT-3403, D117): one versioned, install-wide set of rules
+// The operator's value policy: one versioned, install-wide set of rules
 // that turns a rating into an outcome and, for every outcome but `operator`, a role and assistant pair.
 //
 // Everything here is the operator's setting, changed in the browser by a signed-in person who confirms
-// (D117 point 5) or at the terminal: the bands (from which number each band starts and what it does), the
+// or at the terminal: the bands (from which number each band starts and what it does), the
 // per-kind rules (exact matches only), the pair per outcome, the calendar limits and the points per fact.
-// Nothing comes from a model or from text a guest wrote (D38): a rule matches fixed values only.
+// Nothing comes from a model or from text a guest wrote: a rule matches fixed values only.
 //
-// Defaults (D117): 70 and up goes to the operator, everything under 70 to the assistant. There is no
+// Defaults: 70 and up goes to the operator, everything under 70 to the assistant. There is no
 // `together` band until the operator adds one (45 is the value offered). A low number never declines
 // anybody: `decline_hold` comes only from the scam screen, never from a band or a rule.
 import { z } from 'zod';
@@ -89,7 +89,7 @@ export const policyBlockSchema = z
   .strictObject({ days: z.array(z.enum(WEEKDAYS)).min(1).max(7), from: time, to: time })
   .refine((b) => b.from < b.to, 'a block ends after it starts, on the same day');
 
-/** Which assignments wait for the operator's confirmation (s21-suggest-confirm). */
+/** Which assignments wait for the operator's confirmation. */
 export const CONFIRM_MODES = ['operator_calls', 'every'] as const;
 export type ConfirmMode = (typeof CONFIRM_MODES)[number];
 
@@ -117,7 +117,7 @@ export const valuePolicySchema = z
     /** Points per request kind, replacing the shipped ones for the kinds named. `unknown` stays 0. */
     kind_weights: z.partialRecord(z.enum(REQUEST_KINDS), weight).default({}),
     /**
-     * Which assignments wait for the operator (s21-suggest-confirm, D117): `operator_calls` (the default) puts
+     * Which assignments wait for the operator: `operator_calls` (the default) puts
      * an operator call, and a together call when that band is on, in front of the operator to confirm, change
      * or drop, and assigns an assistant call at once; `every` makes every assignment wait.
      */
@@ -141,7 +141,7 @@ export const valuePolicySchema = z
   });
 export type ValuePolicy = z.infer<typeof valuePolicySchema>;
 
-/** The shipped policy (D117): operator from 70, assistant below; no together band; no limits; shipped points. */
+/** The shipped policy: operator from 70, assistant below; no together band; no limits; shipped points. */
 export const DEFAULT_VALUE_POLICY: ValuePolicy = Object.freeze({
   bands: [
     { from: 70, outcome: 'operator' },
@@ -155,7 +155,7 @@ export const DEFAULT_VALUE_POLICY: ValuePolicy = Object.freeze({
   confirm: 'operator_calls',
 }) as ValuePolicy;
 
-/** The threshold offered when the operator switches a together band on (D117 point 3). */
+/** The threshold offered when the operator switches a together band on. */
 export const TOGETHER_FROM_OFFERED = 45;
 
 /** The points of every fact and kind under this policy: the shipped ones, with the operator's on top. */
@@ -294,8 +294,8 @@ export function decide(
     overLimit = notes.some((n) => n === 'over_day_limit' || n === 'over_week_limit' || n === 'in_block');
   }
   if (rating.thin) notes.push('thin_waits');
-  // Until s18 ships, together is the operator taking the call (D117 point 3); until PANT-3342 ships, the
-  // assistant hosts with no research (plan section 6.3).
+  // Until the assistant can sit in, together is the operator taking the call; the
+  // assistant hosts with no research.
   if (outcome === 'together') notes.push('sit_in_not_built');
   if (outcome === 'assistant') notes.push('no_research_yet');
   const pair = outcome === 'operator' ? null : (policy.assign[outcome] ?? null);

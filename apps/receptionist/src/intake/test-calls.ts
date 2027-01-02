@@ -1,12 +1,12 @@
-// A test call for each receptionist the interview made (S16-12, D105–D107). After apply, each receptionist is
+// A test call for each receptionist the interview made. After apply, each receptionist is
 // rehearsed by five simulated callers made from the interview (a good fit, a poor fit, a pushy seller, a friendly
-// would-be partner and one who asks something it cannot know). Each call is scored by the judge, and the improvement loop (D106) works
+// would-be partner and one who asks something it cannot know). Each call is scored by the judge, and the improvement loop works
 // on the weakest call until every area reaches the bar or five rounds pass. Then the person is offered one
-// real test call per receptionist, each with its own try list (D107). The setup page shows one line per
+// real test call per receptionist, each with its own try list. The setup page shows one line per
 // receptionist: rehearsed, score, real call done, live.
 //
 // Live is the person's call. A receptionist answers real callers only once `response_rules.may_respond` is on,
-// and that setting is protected (D41): the improvement loop can never change it by itself, and nothing here
+// and that setting is protected: the improvement loop can never change it by itself, and nothing here
 // writes it. The page recommends going live at 70 or more in every area and warns below that, naming each weak
 // area and what a person can add.
 //
@@ -80,7 +80,7 @@ export function simulatedCallersOf(one: RehearsalFacts): SimCaller[] {
       ],
     },
     {
-      // Neither work nor something to buy (PANT-3540): someone who wants each side to send the other customers.
+      // Neither work nor something to buy: someone who wants each side to send the other customers.
       kind: 'friendly_partner',
       lines: [
         'Hi there, I run a small studio nearby and I think we could help each other.',
@@ -121,7 +121,7 @@ export interface RehearsalImprove {
 export interface RehearsalDeps {
   /** Plays `caller` to the receptionist as it is now (a try-it host: no memory, nothing recorded) and scores it. */
   play(slug: string, caller: SimCaller): Promise<ScoredRehearsal>;
-  /** Runs the improvement loop (D106) on one scored rehearsal call for at most `maxRounds` rounds. */
+  /** Runs the improvement loop on one scored rehearsal call for at most `maxRounds` rounds. */
   improve(slug: string, scored: ScoredRehearsal, maxRounds: number): Promise<RehearsalImprove>;
 }
 

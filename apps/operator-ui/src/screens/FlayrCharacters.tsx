@@ -1,8 +1,8 @@
-// "Add from Flayr" and "Refresh from Flayr" on the Characters screen (s20-flayr-pick-import). The linked account's
+// "Add from Flayr" and "Refresh from Flayr" on the Characters screen. The linked account's
 // characters are listed with their stills, fetched by the receptionist, which checks the bytes; picking one imports
 // it into the library after a confirmation (decision 6), and wearing it still asks. A refresh first shows what would
 // change, then only asks: the person can approve the previewed change here, including for characters in use.
-// Flayr's names and changes are outside text, shown only as text (D38, D47). Nothing here spends money on Flayr.
+// Flayr's names and changes are outside text, shown only as text. Nothing here spends money on Flayr.
 import { useEffect, useState } from 'react';
 import { OperationError } from '../api/client';
 import type { OperationOutput, UntrustedText as UntrustedValue } from '../api/operations';
@@ -25,7 +25,7 @@ function outside(untrusted: Record<string, UntrustedValue>, path: string, value:
 }
 
 /** The linked account's characters with their stills; picking one imports it into the library. */
-/** `opened` shows the list at once, as right after a key was pasted (PANT-3536). */
+/** `opened` shows the list at once, as right after a key was pasted. */
 export function AddFromFlayr({ opened = false }: { opened?: boolean } = {}) {
   const { client } = useServices();
   const { ask, sheet } = useAsk();

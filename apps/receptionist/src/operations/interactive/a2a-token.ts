@@ -1,4 +1,4 @@
-// `cardea a2a peers token <slug> <peer-id>` (c4-a2a-exposure, channels plan 4.6). It makes the token of
+// `cardea a2a peers token <slug> <peer-id>`. It makes the token of
 // a peer that has none and prints it, so it is not an operation and has no API or MCP form; it is
 // listed in operations/exclusions.ts. Trust rules: it runs only when stdout and stdin are a terminal,
 // so the token never lands in a file or a log; the token is printed once and only its hash is stored;

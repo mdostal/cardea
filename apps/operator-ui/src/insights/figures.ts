@@ -1,4 +1,4 @@
-// The figures of Insights in words, and the list of conversations each one opens (PANT-3892). The service counts a
+// The figures of Insights in words, and the list of conversations each one opens. The service counts a
 // figure with the filters of `conversations.list` (`FIGURES` in apps/receptionist/src/calls/insights.ts); here stand
 // the same filters as Conversations has them in its address. `test/contract/insights.test.ts` holds the two together.
 import type { InsightCount, InsightFigures } from '../api/operations';

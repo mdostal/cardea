@@ -1,5 +1,5 @@
-// The `tts.xai` descriptor: speech with xAI's voices (Ara and the others) and the operator's own key
-// (PANT-3625). It gives MP3 and WAV, and streams samples as they are made, so a call starts talking sooner.
+// The `tts.xai` descriptor: speech with xAI's voices (Ara and the others) and the operator's own key.
+// It gives MP3 and WAV, and streams samples as they are made, so a call starts talking sooner.
 import type {
   AdapterDescriptor,
   DoctorContext,

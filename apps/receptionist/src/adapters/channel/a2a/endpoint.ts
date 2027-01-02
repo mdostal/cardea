@@ -1,4 +1,4 @@
-// The two public routes of `channel.a2a` (channels plan 4.6): the card, which anyone may read, and the
+// The two public routes of `channel.a2a`: the card, which anyone may read, and the
 // endpoint, which needs a peer's token on every request.
 //
 // Trust rules. Everything in a request is data. Who is asking is the peer the token belongs to and

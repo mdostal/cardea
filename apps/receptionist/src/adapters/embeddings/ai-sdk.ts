@@ -1,4 +1,4 @@
-// Embeddings wrapper around the Vercel AI SDK (m6-embeddings, D29, D33).
+// Embeddings wrapper around the Vercel AI SDK.
 // Wraps `embedMany` for `google`, `openai` and `openai-compatible` (covering local Ollama).
 // Provider error text is untrusted external data and is never copied into `EmbeddingsError`.
 import { createGoogleGenerativeAI } from '@ai-sdk/google';

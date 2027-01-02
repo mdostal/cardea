@@ -1,4 +1,4 @@
-// What `phone_agent.retell` is and says about itself (s28-phone-agent, proposed D139): the service, its settings,
+// What `phone_agent.retell` is and says about itself: the service, its settings,
 // and what the operator reads before a key is asked for.
 //
 // The service is Retell AI. Its API reference was read on 2026-12-27 (docs.retellai.com): create-retell-llm,
@@ -57,7 +57,7 @@ export const RETELL_SETUP = [
   'Cardea must be running with its public address, so the agent can reach it.',
 ].join('\n');
 
-/** What the page that offers this agent beside Cardea's own answering says about it (PANT-3646). */
+/** What the page that offers this agent beside Cardea's own answering says about it. */
 export const RETELL_FACTS: PhoneAgentFacts = Object.freeze({
   price: RETELL_PRICE,
   audioGoesTo: 'Retell AI hears every call and keeps its transcript.',

@@ -1,4 +1,4 @@
--- Assistants and roles (PANT-3333, D108): an assistant is who answers (name and manner); a role is what
+-- Assistants and roles: an assistant is who answers (name and manner); a role is what
 -- answers (a receptionist, with its audience, knowledge levels, permissions and memory). One assistant list
 -- per install, and per role the assistant it uses by default and the others it allows.
 -- A receptionist with no role_assistants row keeps its own name and character: an assistant locked to it.

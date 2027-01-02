@@ -1,10 +1,10 @@
-// The booking-link leak guard (S13.5, PANT-2938, grill G27).
+// The booking-link leak guard (grill G27).
 //
 // Every outbound text Cardea writes (a reply, a draft, a booking link, a tool output, a dispatch
 // outcome) passes `guardOutbound` with the recipient's tier. A static booking page of a higher tier
 // than the recipient's is refused: it is replaced with the recipient's own tier page (the outsiders
 // page by default) and a refusal is reported, severity 1, for a `policy.refused` event. Cardea's own
-// offers (one-use links and discrete times, D6) are not tier pages and pass untouched.
+// offers (one-use links and discrete times) are not tier pages and pass untouched.
 //
 // Links are found with or without their scheme, in any case, with `www.` or not, and with zero-width
 // characters taken out first. A link spelled out in words ("example dot com") is not found.

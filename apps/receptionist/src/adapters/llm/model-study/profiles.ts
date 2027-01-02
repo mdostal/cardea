@@ -1,5 +1,4 @@
-// The two profiles the model study ranks for (PANT-2911; the setting that chooses one for a receptionist is
-// PANT-2913, which extends this table). A profile is a bar a model must clear and an order among those that do.
+// The two profiles the model study ranks for. A profile is a bar a model must clear and an order among those that do.
 //
 //   fast-receptionist  the public voice: the shortest wait first, then the answers when the caller used other words.
 //   deep-assistant     the internal assistant: the best answers first; a wait of seconds is fine.

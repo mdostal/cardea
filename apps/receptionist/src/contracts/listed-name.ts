@@ -1,5 +1,5 @@
 /**
- * The name the caller's number is listed under (CNAM, PANT-3641), as the carrier sent it on a callback whose
+ * The name the caller's number is listed under (CNAM), as the carrier sent it on a callback whose
  * signature was checked: Plivo's `cnam_lookup_result`, Twilio's `CallerName`. It is outside text from a
  * carrier's database, so it is kept as untrusted data for the operator only. It is never proof of who is
  * calling, never unlocks anything and never reaches the conversation, so the receptionist cannot say it.

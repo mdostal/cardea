@@ -1,4 +1,4 @@
-// Settings and constants for `calendar.calendly` (d4-calendar-calendly, D49).
+// Settings and constants for `calendar.calendly`.
 import { z } from 'zod';
 
 export const CALENDAR_CALENDLY_ID = 'calendar.calendly';

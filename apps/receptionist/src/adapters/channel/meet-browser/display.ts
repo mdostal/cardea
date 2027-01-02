@@ -1,10 +1,10 @@
-// The display of the Google Meet joiner (PANT-3218): where its Chrome draws. Chrome needs a display, and the
+// The display of the Google Meet joiner: where its Chrome draws. Chrome needs a display, and the
 // operator's desktop is never one Cardea takes on its own: a window there takes over the screen. So the
 // service starts a separate display of its own once, shares it between every receptionist's Chrome profile,
 // starts it again when it died and stops it on shutdown.
 //
 // `display` is a capability of the meet-browser joiner with one adapter per way of getting a display
-// (D16 to D19; planned ones are listed greyed, D90), chosen by the joiner setting `display`:
+// (planned ones are listed greyed), chosen by the joiner setting `display`:
 // - `gamescope-headless`: `gamescope --backend headless`. gamescope only runs a child, so the child is a small
 //   shell that writes its DISPLAY to a file and then waits; Chrome starts later on that display. gamescope
 //   needs a Vulkan device (/dev/dri/renderD*), so it is tried only where one exists.
@@ -171,8 +171,8 @@ export const DISPLAY_ADAPTERS: readonly DisplayAdapterDescriptor[] = Object.free
   },
 ]);
 
-/** Display adapters that are planned and not built yet (D90): listed greyed with a ticket, never chosen. */
-export const PLANNED_DISPLAY_ADAPTERS: readonly { id: string; title: string; ticket: string }[] = Object.freeze([]);
+/** Display adapters that are planned and not built yet: listed greyed, never chosen. */
+export const PLANNED_DISPLAY_ADAPTERS: readonly { id: string; title: string }[] = Object.freeze([]);
 
 export const displayAdapter = (id: DisplayAdapterId) =>
   DISPLAY_ADAPTERS.find((adapter) => adapter.id === id) as DisplayAdapterDescriptor;

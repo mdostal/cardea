@@ -1,8 +1,8 @@
-// The follow-up packet of one meeting (PANT-2767), under its details: the people its review found, best
+// The follow-up packet of one meeting, under its details: the people its review found, best
 // fit to the operator's segments first, with what each offers or needs, where they said it, and one
 // suggested line. Names, quotes and lines come from what people said, so each is shown as marked text,
-// never as markup, a link or an instruction. The line is a draft for the outreach product (D55): this
-// screen has no way to send it, and approving a person stays with the contact review (D99).
+// never as markup, a link or an instruction. The line is a draft for the outreach product: this
+// screen has no way to send it, and approving a person stays with the contact review.
 import { useEffect, useState } from 'react';
 import type { FollowUpPerson, Untrusted } from '../api/operations';
 import { untrustedAt } from '../api/operations';

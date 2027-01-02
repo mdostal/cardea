@@ -1,4 +1,4 @@
--- PANT-3657: the greeting each caller was given last. Written once, as the call is answered, so the line that is
+-- The greeting each caller was given last. Written once, as the call is answered, so the line that is
 -- spoken, the transcript and the model's copy are the same one; `open` is 1 until a call of that contact is recorded
 -- (or six hours). Kept afterwards so the next call does not open with the same words. `line` is the greeting as it was
 -- said, `parts_json` the lines of the list it was made of. The contact id is a salted hash, never a number or an

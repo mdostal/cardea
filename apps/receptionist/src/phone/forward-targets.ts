@@ -1,4 +1,4 @@
-// Forward targets for a live channel (s1-phone-twilio, D42). The model, the caller and the carrier's
+// Forward targets for a live channel. The model, the caller and the carrier's
 // request can name a target only by id; the number behind an id is read here, from the operator's
 // screening settings, at the moment of the dial. Nothing in this module takes a number as input.
 import type { ForwardTargetResolver, ResolvedTarget } from '../contracts/index.js';
@@ -7,7 +7,7 @@ import type { ForwardTarget, ScreeningSetup } from '../screening/index.js';
 export type { ForwardTargetResolver };
 
 /**
- * The setup with the operator's own phone filled in (PANT-3738, D141). A target may only say "my phone"; its number is
+ * The setup with the operator's own phone filled in. A target may only say "my phone"; its number is
  * read each time, and while no phone is confirmed that target is left out, so nobody is put through to nothing.
  */
 export async function withOwnPhone<T extends Pick<ScreeningSetup, 'forwardTargets'>>(

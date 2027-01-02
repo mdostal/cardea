@@ -72,7 +72,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
       if (!unlinked) media.interrupt();
       for (const cb of closing) cb();
     };
-    // Only listening, there is nothing for the model to hear or say (PANT-4301): the link is closed, so that losing it
+    // Only listening, there is nothing for the model to hear or say: the link is closed, so that losing it
     // cannot end the meeting, and the conversation goes on with the captions.
     const listensNow = (): boolean => {
       if (open && input.onlyListens?.() === true) {
@@ -174,7 +174,7 @@ export function meetingDuplex(runtime: GeminiLiveRuntime, now: () => number): Me
         stream,
         (line) => {
           // Where the words come first, the caption decides who answers. A line that is not the model's to answer is
-          // written down all the same (including during takeover), and goes to it with the next one that is (PANT-4527).
+          // written down all the same (including during takeover), and goes to it with the next one that is.
           if (!open) return;
           const becomes = input.words(line, audioSentFor(line));
           if (becomes === 'stop') interrupt();

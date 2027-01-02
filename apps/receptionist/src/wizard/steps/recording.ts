@@ -1,4 +1,4 @@
-// The wizard's recording step (D26, B6.19): whether call audio is recorded is asked outright. The
+// The wizard's recording step: whether call audio is recorded is asked outright. The
 // suggested answer, "record", is preselected at the prompt, but there is no silent default: a scripted
 // run that leaves the answer out is refused, naming the field. While audio recording is on, callers
 // are always told; `announce` cannot be false then.
@@ -26,26 +26,26 @@ import { screeningBlock } from './screening.js';
 export const RECORDING_STEP_ID = 'recording';
 export const RECORDING_AUDIO_KEY = 'recording.audio_default';
 export const RECORDING_ANNOUNCE_KEY = 'recording.announce';
-/** How callers are told (PANT-4294): `short`, `long`, or `own` with the sentence in the answer beside it. */
+/** How callers are told: `short`, `long`, or `own` with the sentence in the answer beside it. */
 export const RECORDING_WORDING_KEY = 'recording.wording';
 export const RECORDING_OWN_KEY = 'recording.own_sentence';
 
 export const MEETING_RECORDING_STEP_ID = 'meeting_recording';
 export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
 
-/** Shown on the review page when meetings are set up without dialling in: the Meetings page asks instead (PANT-4250). */
+/** Shown on the review page when meetings are set up without dialling in: the Meetings page asks instead. */
 export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked here; until you choose on the Meetings page, only a transcript is kept.`;
 
-/** Said on both recording questions (PANT-3400): without audio, Cardea keeps text and nothing else. */
+/** Said on both recording questions: without audio, Cardea keeps text and nothing else. */
 export const ONLY_TEXT_LINE =
   'Only text is kept unless you choose to record: the transcript and the notes of each call. Keeping audio is your choice.';
 
 /** The consent and retention reminder, shown with the question. */
-// The decision first, then patient and client data, then the details (PANT-2746, f30: seven of thirty
+// The decision first, then patient and client data, then the details (seven of thirty
 // simulated personas skimmed past the legal text; f41: five hesitated over patient data).
 export const RECORDING_REMINDER = [
   'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
-  // PANT-3400: plainly, what is kept without a recording.
+  // Plainly, what is kept without a recording.
   ONLY_TEXT_LINE,
   'When audio is recorded, callers are told before they are asked anything. You choose the words. Saying "stop recording" always stops it.',
   'Patient or client details: a recording can hold them. If your work has rules on that, do not record unless they allow it.',
@@ -122,7 +122,7 @@ function wordingProblem(answers: Answers): string | undefined {
   return problem === undefined ? undefined : `Your own sentence (${RECORDING_OWN_KEY}) cannot be used: ${problem}.`;
 }
 
-/** True when the answers hold an own sentence: words callers hear, which a person approves (D41). */
+/** True when the answers hold an own sentence: words callers hear, which a person approves. */
 export const recordingWordsAreOwn = (answers: Answers): boolean => given(answers, RECORDING_WORDING_KEY) === 'own';
 
 function wordingFields(answers: Answers): PlanField[] {

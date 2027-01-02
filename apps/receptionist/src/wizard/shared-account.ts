@@ -1,4 +1,4 @@
-// Cal.com as both calendar and booking is one account (PANT-3165, walkthrough #13): its key and address
+// Cal.com as both calendar and booking is one account (walkthrough #13): its key and address
 // are asked once, on the calendar's step, and the booking adapter is given the same values. A settings
 // run on booking alone asks its own step as before.
 import type { Answers, Secret } from '@cardea/conversation';
@@ -25,7 +25,7 @@ export function sharedCalendar(bookingId: unknown, answers: Answers): string | u
 
 /**
  * The answers and protected values with the calendar's account given to the booking adapter too.
- * `held`: the calendar's values wait for a person's approval (D41), so its key is not handed on: the
+ * `held`: the calendar's values wait for a person's approval, so its key is not handed on: the
  * booking key is missing until it is typed at the terminal, like any key the browser leaves there.
  */
 export function withSharedAccount(

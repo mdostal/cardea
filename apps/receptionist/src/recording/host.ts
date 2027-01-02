@@ -1,4 +1,4 @@
-// The recording side of the conversation host (s1-recording-minimum, D26, D42). For each session it
+// The recording side of the conversation host. For each session it
 // decides, in code, how the call is recorded; it puts the announcement in front of the greeting
 // when audio is recorded; it reads every party turn for a request to stop before the model sees
 // the turn; and it keeps the transcript the call record stores.
@@ -93,7 +93,7 @@ export interface CallRecorder {
     stop?(): Promise<void>;
   }>;
   stop(channelSessionRef: string, recordingId: string): Promise<void>;
-  /** In place of `stop` when somebody asked for it: ends the recording and deletes what there is of it (D170). */
+  /** In place of `stop` when somebody asked for it: ends the recording and deletes what there is of it. */
   discard?(channelSessionRef: string, recordingId: string): Promise<void>;
   /**
    * Deletes a finished recording at the carrier, for good. Absent when the carrier offers no deletion.
@@ -101,7 +101,7 @@ export interface CallRecorder {
    */
   delete?(recordingId: string): Promise<void>;
   /**
-   * Streams a finished recording from where it is kept (s7-recording-playback). A
+   * Streams a finished recording from where it is kept. A
    * `range` (one `bytes=` range) is passed on; the answer says whether the carrier honoured it. Absent
    * when the carrier offers no playback.
    */
@@ -126,7 +126,7 @@ export interface RecordingPath {
   runtimeAudioRecording: boolean;
   /** Whether a carrier recorder is wired. */
   hasRecorder: boolean;
-  /** A meeting's way in: what it can record does not depend on the channel it is on (j3-meeting-screening). */
+  /** A meeting's way in: what it can record does not depend on the channel it is on. */
   meeting?: boolean;
 }
 
@@ -169,22 +169,22 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
    */
   ownAnnouncement?: boolean;
   /**
-   * Nothing may be said here (a meeting it only listens in, PANT-4301): a request to stop is carried out without the
+   * Nothing may be said here (a meeting it only listens in): a request to stop is carried out without the
    * words that say so. Whoever wires this tells the operator.
    */
   silent?(): boolean;
-  /** What is said now is not to be written down: the meeting was told goodbye (PANT-4301). */
+  /** What is said now is not to be written down: the meeting was told goodbye. */
   unkept?(text: string): boolean;
   sessions: RecordingSessions;
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
   recorder?: CallRecorder;
   /**
-   * Whether the people there were told that the sound is recorded (a meeting's opening can go without, PANT-4311). No
+   * Whether the people there were told that the sound is recorded (a meeting's opening can go without). No
    * sound is recorded before. Left out, the announcement in front of the greeting has said so.
    */
   toldOfSound?(): boolean;
-  /** Who said "stop recording" earlier in the same meeting (PANT-4247): the next session of it begins stopped. */
+  /** Who said "stop recording" earlier in the same meeting: the next session of it begins stopped. */
   silenced?(): 'caller' | 'operator' | undefined;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
@@ -202,8 +202,8 @@ export interface SessionRecording {
   /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
   noteSpeaker(label: string, saidAt?: number): void;
   /**
-   * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime,
-   * PANT-2921): what the caller said, or what they heard.
+   * Keeps one line of a conversation that does not run through `handler` (a speech-to-speech runtime):
+   * what the caller said, or what they heard.
    */
   noteLine(role: 'party' | 'assistant', text: string): void;
   /** Whether the caller's latest line was kept: not once recording is stopped, and then no copy of it is either. */
@@ -461,7 +461,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
             ...(inner.streams === undefined ? {} : { streams: inner.streams }),
             generate: (req) => inner.generate(noticed(req)),
           };
-          // An early call asks what the turn's own call would ask now (PANT-3435).
+          // An early call asks what the turn's own call would ask now.
           if (!startsEarly(inner)) return adapter;
           const early: EarlyLlmAdapter = { ...adapter, early: (req, call) => inner.early(noticed(req), call) };
           return early;

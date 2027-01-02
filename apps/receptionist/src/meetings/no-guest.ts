@@ -1,4 +1,4 @@
-// PANT-4933: it hosts a meeting and no person came. The owner is told once, after
+// It hosts a meeting and no person came. The owner is told once, after
 // `meetings.guest_alert_minutes`, and it goes on waiting until the time it says.
 import { clockTime } from './cover/ask.js';
 

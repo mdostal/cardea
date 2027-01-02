@@ -1,4 +1,4 @@
-// The `memory.mcp` descriptor (D18, D33, D45, M5-07): strict settings, bundled or custom stdio
+// The `memory.mcp` descriptor: strict settings, bundled or custom stdio
 // server, wizard steps + server check, doctor check (tools, features, queue/dropped counts).
 import { join } from 'node:path';
 import type { AdapterDescriptor, DoctorFinding, MemoryFeatures, ScopeStorage, WizardStep } from '@cardea/conversation';

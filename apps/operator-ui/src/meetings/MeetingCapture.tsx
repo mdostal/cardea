@@ -1,9 +1,9 @@
-// Local capture of one meeting (PANT-2762, D97), under its details: hear it from the operator's own
+// Local capture of one meeting, under its details: hear it from the operator's own
 // machine with no bot in it. Room audio starts only once the operator says how they told everyone, and
 // after the confirmation; an objection or a removal keeps it off for good, leaving voice notes only.
 // Who spoke and what they said are outside text, shown as marked text and never as markup.
 //
-// The notetaker fallback (PANT-2763): one tap says the notetaker was removed or never invited, and an
+// The notetaker fallback: one tap says the notetaker was removed or never invited, and an
 // offer of local capture stands until the operator starts a capture or says no. A tap never opens audio,
 // and a removal counts as an objection, so room audio stays off and voice notes remain.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -52,7 +52,7 @@ export function MeetingCapture({
 }: {
   slug: string;
   id: string;
-  /** The operator started this meeting here (PANT-3740): no notetaker was ever expected in it. */
+  /** The operator started this meeting here: no notetaker was ever expected in it. */
   startedHere?: boolean;
   /** Told once a capture that was running here has stopped, for whatever reason. */
   onStopped?: (heard: number) => void;

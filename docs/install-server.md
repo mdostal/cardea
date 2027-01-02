@@ -57,7 +57,7 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 
 ### On a Raspberry Pi or another arm64 server
 
-Cardea and both installers take arm64 (PANT-4117). A Raspberry Pi 5 needs the 64-bit system: Raspberry Pi OS on Debian 12 or 13, or plain Debian.
+Cardea and both installers take arm64. A Raspberry Pi 5 needs the 64-bit system: Raspberry Pi OS on Debian 12 or 13, or plain Debian.
 
 - **Tried on 29 December 2026**, in an emulated Debian 13 on arm64: Cardea sets up a receptionist, starts and serves its page. Its compiled parts are built for the 16 KB memory pages a Raspberry Pi 5 uses.
 - **Not tried yet**: a real Raspberry Pi, building Cardea there, a phone call, a meeting and the speech models that run on the machine itself.
@@ -172,7 +172,7 @@ Your phone number keeps pointing at the server until you move the install or let
 
 ## Sizing
 
-What one meeting, one phone call and an idle service cost on a machine, how many meetings a machine holds, and what Cardea does when one more would not fit (PANT-2888).
+What one meeting, one phone call and an idle service cost on a machine, how many meetings a machine holds, and what Cardea does when one more would not fit.
 
 ### What a seat costs
 
@@ -183,7 +183,7 @@ A **seat** is one meeting joined in a browser: its own Chrome, with the characte
 | Meet seat (Chrome with the camera) | 1166 MB | 1255 MB | 5% of one core | 12 | macOS, 14 cores, 36 GB; `--headless` proxy; RSS |
 | Service, idle (`cardea start`, nothing joined) | 305 MB | 306 MB | 0% | 1 | the same machine; RSS |
 | Meet seat (Chrome with the camera) | 515 to 638 MB | | | | Raspberry Pi, Linux |
-| Phone call (Plivo) | not measured yet | | | | needs a server with a Plivo number (PANT-2885) |
+| Phone call (Plivo) | not measured yet | | | | needs a server with a Plivo number |
 
 Read these numbers with their limits:
 

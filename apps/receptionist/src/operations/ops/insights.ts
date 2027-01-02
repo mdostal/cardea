@@ -1,7 +1,7 @@
-// `insights.show` (PANT-3892), on the CLI, the operator API and MCP alike (D27): what each receptionist did in a
+// `insights.show`, on the CLI, the operator API and MCP alike: what each receptionist did in a
 // period, in figures, with the period before it, the calls day by day and by the hour. Every figure is a filter of
 // `conversations.list` (`calls/insights.ts` says which), so the list behind a number holds that many. As there, only
-// the receptionists the caller may reach are read, and people are never joined across two companies (D58). It holds
+// the receptionists the caller may reach are read, and people are never joined across two companies. It holds
 // counts and times and no word, name or number of a caller, so `read` is enough. What nothing records, or what is not
 // counted yet, is named in `not_counted` and never given as 0.
 import { z } from 'zod';

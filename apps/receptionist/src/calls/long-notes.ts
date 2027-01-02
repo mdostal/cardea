@@ -1,4 +1,4 @@
-// Notes of a long meeting (PANT-4251): a record longer than one model call reads is read in parts to its end,
+// Notes of a long meeting: a record longer than one model call reads is read in parts to its end,
 // so that what was said in the last minutes is in the notes. Neighbouring parts share a few lines, so a request
 // and its answer are not split; what two parts both noted is kept once. One more call writes the summary of the
 // whole from the summaries of the parts. Quotes are proven against the record as for a short call (notes.ts).

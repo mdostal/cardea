@@ -1,4 +1,4 @@
-# The safety-run ledger (PANT-2786): written by `npm run safety:live`, read by the wizard through
+# The safety-run ledger: written by `npm run safety:live`, read by the wizard through
 # src/safety/model-runs.ts. A pair whose latest run is over budget cannot be chosen.
 format: cardea-safety-runs/1
 runs:

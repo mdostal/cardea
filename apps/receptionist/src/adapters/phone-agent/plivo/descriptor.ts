@@ -1,5 +1,5 @@
-// The `phone_agent.plivo` descriptor (PANT-3647): the second `phone_agent` adapter, beside Retell. It is chosen like
-// any other adapter, with `cardea settings adapter <slug> phone_agent phone_agent.plivo` (approval-required, D41),
+// The `phone_agent.plivo` descriptor: the second `phone_agent` adapter, beside Retell. It is chosen like
+// any other adapter, with `cardea settings adapter <slug> phone_agent phone_agent.plivo` (approval-required),
 // and published with `cardea phone-agent publish <slug>`. Its two routes are the same as Retell's; what they do with a
 // request is the core's (src/phone-agent/service.ts), handed in by the composition root as `wire`.
 //

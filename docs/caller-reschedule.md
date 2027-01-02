@@ -1,4 +1,4 @@
-# Moving a caller booking (PANT-3213)
+# Moving a caller booking
 
 A verified or carrier-attested contact can ask to move one upcoming booking with this receptionist. Offer the normal policy-filtered free times. The booking_reschedule action takes only an offered optionId. Decline ambiguous matches, claimed identities, meetings and adapters without an in-place move. Keep titles, attendee details and provider identifiers out of conversation.
 

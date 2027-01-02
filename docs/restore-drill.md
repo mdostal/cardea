@@ -1,6 +1,6 @@
 ## Encrypted off-site backups and the restore drill
 
-`storage.restic` sends every receptionist's backup (its databases, its memory and its recordings) to an encrypted [restic](https://restic.net) repository off this machine, every night. The repository can be a Google Cloud Storage bucket, an S3-compatible bucket (Backblaze B2 first), an SFTP server such as a Hetzner Storage Box, or Google Drive through [rclone](https://rclone.org) (PANT-4119). `secrets.env` is never sent: after a restore the secrets are typed again.
+`storage.restic` sends every receptionist's backup (its databases, its memory and its recordings) to an encrypted [restic](https://restic.net) repository off this machine, every night. The repository can be a Google Cloud Storage bucket, an S3-compatible bucket (Backblaze B2 first), an SFTP server such as a Hetzner Storage Box, or Google Drive through [rclone](https://rclone.org). `secrets.env` is never sent: after a restore the secrets are typed again.
 
 This page covers connecting the backups, checking them, and the restore drill that proves a backup can be brought back onto a clean machine.
 
@@ -22,7 +22,7 @@ cardea storage connect s3:https://s3.us-west-004.backblazeb2.com/example-cardea-
 
 It asks, at this terminal, for the repository password and, for a bucket, its keys: the key id and secret key, or for Google Cloud Storage the full path of the JSON key file. Cardea stores the content of that file with the install's secrets, so you can delete the file afterwards. It checks that restic can reach the repository with them before anything is stored. Then it stores the password and keys in the install's secrets, stores the repository in the install settings (`storage_restic_repository`), and sets `storage_adapter` to `storage.restic`. A new repository is created by the first backup.
 
-Connecting changes the install's storage adapter and enters secrets, so it is approval-required (D41). Over the operator API and MCP, `storage.connect` only creates a pending approval; the person who runs `cardea approve <id>` types the password and keys. No request ever carries them. Running `cardea storage connect` again with another repository changes where backups go, with the same rules.
+Connecting changes the install's storage adapter and enters secrets, so it is approval-required. Over the operator API and MCP, `storage.connect` only creates a pending approval; the person who runs `cardea approve <id>` types the password and keys. No request ever carries them. Running `cardea storage connect` again with another repository changes where backups go, with the same rules.
 
 ## Nightly backups and retention
 

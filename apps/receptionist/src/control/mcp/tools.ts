@@ -45,7 +45,7 @@ export function mcpErrorResult(
 
 /**
  * Maps one registry operation to an MCP tool definition.
- * Tool name is the operation name; description is the static registry string and never changes with data (B6b.11).
+ * Tool name is the operation name; description is the static registry string and never changes with data.
  */
 export function operationToMcpTool(
   op: AnyOperation,
@@ -96,7 +96,7 @@ export function operationToMcpTool(
         const parsedForGate = op.input.parse(cleanForGate);
         // Before anything is stored, also as a pending approval: a limited token reaches only its own.
         if (meta?.token !== undefined) assertReceptionistAllowed(op, parsedForGate, meta.token);
-        // A fixed refusal comes before an approval is created for what it refuses (PANT-3021).
+        // A fixed refusal comes before an approval is created for what it refuses.
         const refused = op.refuse?.(parsedForGate as never);
         if (refused !== undefined) throw new RefusedOperationError(refused);
         const gated = await gateApprovalRequired({
@@ -105,7 +105,7 @@ export function operationToMcpTool(
           surface: 'mcp',
           approvals,
           check: { home: deps.home, services: deps.services },
-          // Who asked, so a person can approve several from one helper together (PANT-3542).
+          // Who asked, so a person can approve several from one helper together.
           requester: `mcp:${tokenId ?? client ?? 'stdio'}`,
         });
         if (gated.gated) {

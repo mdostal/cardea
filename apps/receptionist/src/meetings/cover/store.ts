@@ -1,4 +1,4 @@
-// Where one meeting's own cover setting is kept (s19): the one module that reads and writes
+// Where one meeting's own cover setting is kept: the one module that reads and writes
 // `meeting_cover`. Holds a meeting id, a mode and a number of minutes only.
 import type { CoverMode } from '../../settings/schema.js';
 import type { Store } from '../../store/sqlite.js';

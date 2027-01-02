@@ -1,4 +1,4 @@
-// The local speech server (PANT-3460): a server on your own computer, or one you run, that speaks the
+// The local speech server: a server on your own computer, or one you run, that speaks the
 // OpenAI audio calls (`/v1/audio/transcriptions`, `/v1/audio/speech`). Cardea never falls back to a
 // company when it cannot be reached: doctor, start and the Talk page say so and the voice stays off.
 import { isPrivateOrLoopbackHost } from '../../calendar/ics-feed/url-guard.js';
@@ -39,7 +39,7 @@ export function onOwnNetwork(baseUrl: string): boolean {
   }
 }
 
-/** The plain words when the speech server cannot be reached (point 4 of PANT-3460). */
+/** The plain words when the speech server cannot be reached (point 4). */
 export function unreachableSpeech(baseUrl: string): string {
   return `The speech server at ${speechHost(baseUrl)} cannot be reached, so the voice is off. Start it, or choose another speech provider in the setup wizard. Cardea does not send the audio anywhere else.`;
 }

@@ -1,6 +1,6 @@
-// The conversation turn loop (s1-engine-turn-loop, D31). Every channel and
+// The conversation turn loop. Every channel and
 // voice runtime calls `handler` once per turn. The rules in this file hold in
-// code, outside the model (D38, D42):
+// code, outside the model:
 // - tool-free: every model call carries the no-tools marker and no tool field;
 // - rules immutable: `ModelInput.rules` is a configured `TrustedRules`
 //   object on every call (`rules`, or one of the fixed `rulesChoice.texts`); party, memory and engine text reach the model only
@@ -71,7 +71,7 @@ export const CONTEXT_HOOK_MAX_CHARS = 2000;
 
 /**
  * The most characters of `system_notice` parts the hook may bring into one model call. Counted apart from the
- * memory: the application's own notices (the free times of a calendar) are never crowded out by it (PANT-3880).
+ * memory: the application's own notices (the free times of a calendar) are never crowded out by it.
  */
 export const CONTEXT_NOTICES_MAX_CHARS = 6000;
 
@@ -82,7 +82,7 @@ export const REMEMBERED_MAX_CHARS = 8000;
 export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
 
 /**
- * How long the one retry after a timed-out model call may take unless the config says otherwise (PANT-3706):
+ * How long the one retry after a timed-out model call may take unless the config says otherwise:
  * short, so the first wait and the retry together stay inside the time a caller will wait on a line.
  */
 export const DEFAULT_MODEL_RETRY_TIMEOUT_MS = 4000;
@@ -105,8 +105,8 @@ export interface ScriptedLines {
   apology: string;
   /**
    * After the first model failure in a row on a turn that gave something to take down (a contact detail,
-   * a message), as the `failedTurn` hook decides: confirms it was noted instead of asking for it again
-   * (PANT-3706). The apology when absent.
+   * a message), as the `failedTurn` hook decides: confirms it was noted instead of asking for it again.
+   * The apology when absent.
    */
   noted?: string;
   /** When a limit is breached; the conversation then ends. */
@@ -126,15 +126,15 @@ export interface ScriptedLines {
    * did not happen (a goodbye before an end) is not said. Absent or empty: nothing is said for that turn.
    */
   withheld?: string;
-  /** In place of a reply with no words in it (PANT-2780); the apology when absent. The conversation goes on. */
+  /** In place of a reply with no words in it; the apology when absent. The conversation goes on. */
   emptyReply?: string;
-  /** In place of a reply with no words that also ends the conversation, by the action it ends with (PANT-2780). */
+  /** In place of a reply with no words that also ends the conversation, by the action it ends with. */
   emptyClose?: Partial<Record<DecisionAction['type'], string>>;
-  /** In place of a reply `groundReply` left no words of (PANT-4274); `emptyReply` when absent. The conversation goes on. */
+  /** In place of a reply `groundReply` left no words of; `emptyReply` when absent. The conversation goes on. */
   ungrounded?: string;
-  /** In place of a reply that was only another holding line (PANT-3537). */
+  /** In place of a reply that was only another holding line. */
   keepTalking?: string;
-  /** Added to a closing line that leaves a question open without saying so (PANT-3537). */
+  /** Added to a closing line that leaves a question open without saying so. */
   stillOpen?: string;
 }
 
@@ -176,12 +176,12 @@ export interface ConversationConfig {
   /**
    * The offered option a `select` means when its id is not one of `allowedOptions`: a model at times writes the
    * option in words ("tuesday-1000am") in place of its id. `say` is the model's own line. The result is used
-   * only when it is an allowed option; undefined leaves the choice as not on offer (PANT-3880).
+   * only when it is an allowed option; undefined leaves the choice as not on offer.
    */
   resolveOption?: (optionId: string, say: string) => string | undefined;
   /**
    * What to say when a `select` names an option that is not on offer now: the options that are, for example.
-   * Returns undefined to fall back to `invalidSelection`. The conversation goes on (PANT-3880).
+   * Returns undefined to fall back to `invalidSelection`. The conversation goes on.
    */
   onInvalidSelect?: () => string | undefined;
   /**
@@ -210,7 +210,7 @@ export interface ConversationConfig {
    */
   acceptFact?: (key: string, value: string, said: readonly string[]) => boolean;
   /**
-   * A turn the model did not answer (a timeout or another failure), after its retry (PANT-3706): the facts
+   * A turn the model did not answer (a timeout or another failure), after its retry: the facts
    * the application reads from the other party's own words in it (an email address, a phone number), kept
    * as a model's would be (through `acceptFact`), and whether the turn gave something to take down, so the
    * `noted` line is said instead of the apology. Read from what the party said, never from the model.
@@ -227,7 +227,7 @@ export interface ConversationConfig {
   askBeforeForward?: (state: Readonly<ConversationState>) => string | undefined;
   /**
    * What to say instead of ending with a message the model took, for example one more ask for a number or
-   * an email when the message has none (PANT-3423). Asked at most once per conversation: the next
+   * an email when the message has none. Asked at most once per conversation: the next
    * take_message ends the call whatever the other party said. With no line, or without this hook, the
    * message ends the call as before.
    */
@@ -238,7 +238,7 @@ export interface ConversationConfig {
     party: string,
   ) => string | undefined;
   /**
-   * What the conversation ends with when the other party said goodbye, or hung up (PANT-4295). Nothing is asked of
+   * What the conversation ends with when the other party said goodbye, or hung up. Nothing is asked of
    * them then, by the application's hooks or by a fixed line; the reply is a goodbye. `proposed` is the action of
    * this turn, else a message the model took earlier that still waited for one more answer, else null. Undefined
    * leaves things as they would be without this hook.
@@ -250,8 +250,8 @@ export interface ConversationConfig {
   ) => DecisionAction | undefined;
   /** Structured turn outcomes, without model or party text. */
   /**
-   * Ask the model once more, with the reason, when the guard refuses its reply, before the refusal line is said
-   * (PANT-4802). The second reply passes the same guard. Off by default: the application says where it helps.
+   * Ask the model once more, with the reason, when the guard refuses its reply, before the refusal line is said.
+   * The second reply passes the same guard. Off by default: the application says where it helps.
    */
   rewordRefused?: boolean;
   onSignal?: (signal: 'refused' | 'ask_again') => void;
@@ -264,20 +264,20 @@ export interface ConversationConfig {
   progressNotice?: (state: Readonly<ConversationState>, party: string, early?: EarlyAsk) => string | undefined;
   /**
    * The application's check of the model's own words before anything else is done with them, whatever action they come
-   * with, and again when the model says a line anew (PANT-4274). It may only take text out. A hook that fails leaves the
+   * with, and again when the model says a line anew. It may only take text out. A hook that fails leaves the
    * reply as it was.
    */
   groundReply?: (text: string, party: string) => string;
   /**
    * The application's last word on a reply that keeps the conversation going (no action), after the
    * guard and every fixed line the engine chose: for example taking out a question the application
-   * holds back this turn (PANT-3001). It may only take text out or put a fixed line of its own in; it
+   * holds back this turn. It may only take text out or put a fixed line of its own in; it
    * never adds words of the model's or the other party's. It sees the state with this turn's facts and
    * `party`, what the other party said this turn. A hook that fails leaves the reply as it was.
    */
   shapeReply?: (text: string, state: Readonly<ConversationState>, party: string) => string;
   /**
-   * Told of the first sentence of a reply while the model still writes the rest (PANT-4120), once a turn at most and only
+   * Told of the first sentence of a reply while the model still writes the rest, once a turn at most and only
    * by a model that `streams`, so that a voice can start making the sound. NOTHING HAS CHECKED THESE WORDS: they may not
    * be played, shown or kept. The `reply` event stays the only thing that is said, and it may begin differently.
    */
@@ -303,12 +303,12 @@ export interface ConversationConfig {
   /** What a memory value is called in the model's context, by its key; the key itself when it is not here. */
   memoryLabels?: Readonly<Record<string, string>>;
   /**
-   * Answers code reads from what the party said, for the ones the model did not record on that turn (PANT-4142).
+   * Answers code reads from what the party said, for the ones the model did not record on that turn.
    * `history` does not hold the turn yet, so its last line is what the party is answering. Kept like the model's.
    */
   heardFacts?: (party: string, state: Readonly<ConversationState>) => Readonly<Record<string, string>>;
   scriptedLines: ScriptedLines;
-  /** What a party that went quiet hears before the silence limit ends the conversation (PANT-4143); absent: nothing. */
+  /** What a party that went quiet hears before the silence limit ends the conversation; absent: nothing. */
   quiet?: QuietLines;
   /** Texts the guard protects (for example the rules text); passed through for guards that use them. */
   protectedTexts?: readonly string[];
@@ -317,13 +317,13 @@ export interface ConversationConfig {
   /** The one retry after a timed-out model call; defaults to `DEFAULT_MODEL_RETRY_TIMEOUT_MS`, never above `modelTimeoutMs`. */
   modelRetryTimeoutMs?: number;
   /**
-   * A second, slower model that thinks in the background while the conversation goes on (PANT-2904):
+   * A second, slower model that thinks in the background while the conversation goes on:
    * the front model may hand it a question, and its answer is folded into a later turn as
    * `origin: "brain"` data. Absent: the conversation runs at one speed, as before.
    */
   brain?: BrainConfig;
   /**
-   * Lets `anticipate` start the model before a turn is final (PANT-3435). It costs extra model calls,
+   * Lets `anticipate` start the model before a turn is final. It costs extra model calls,
    * so it is off unless set, and it needs a model that starts early (`createEarlyModel` innermost, and
    * `early` on every wrapper); without one `anticipate` does nothing.
    */
@@ -332,7 +332,7 @@ export interface ConversationConfig {
 
 /**
  * Passed to `progressNotice`, `context` and `rememberedContext` when the engine asks for a turn that is
- * not final yet (PANT-3435). The hook gives the parts it would give for that turn and does nothing it
+ * not final yet. The hook gives the parts it would give for that turn and does nothing it
  * does once a turn is final: it consumes no one-shot notice, starts no lookup and writes nothing.
  */
 export interface EarlyAsk {
@@ -394,7 +394,7 @@ export interface Conversation {
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
   end(cause: ConversationOutcome['cause']): ConversationOutcome;
   /**
-   * The other party went quiet after `turn`, which may still be their whole turn (PANT-3435). With
+   * The other party went quiet after `turn`, which may still be their whole turn. With
    * `early` set, the model starts on it now; the turn's own call uses that answer only when its request
    * is the same, and nothing is done or said before the turn reaches `handler`. A dropped call counts in
    * the budget. Ignored while a turn is being answered, while a person holds the conversation, once it
@@ -449,7 +449,7 @@ const NOT_YET_MAX = 2;
 const LEAVING =
   /\b(?:good ?bye|bye|(?:have|got|need) to (?:go|run|leave|jump)|gotta (?:go|run)|that(?:'s| is|’s) (?:all|it|everything)|nothing else|talk (?:later|soon)|have a (?:good|nice|great) (?:day|one|evening|afternoon|weekend))\b/i;
 
-/** They ask for a call back and say on what: that settles the call, whatever is still being thought about (PANT-3627). */
+/** They ask for a call back and say on what: that settles the call, whatever is still being thought about. */
 const asksToBeCalledBack = (party: string): boolean =>
   /\b(?:(?:call|ring|phone|text|email|e-mail) (?:me|us)(?: back)?|get back to (?:me|us)|call ?back)\b/i.test(party) &&
   /(?:\d[\s().,-]*){7}|\S@\S/.test(party);
@@ -570,16 +570,16 @@ export async function createConversation(
   let consecutiveFailures = 0;
   /**
    * The model did not answer the party's last turn (the apology asked them to say it once more, or the noted
-   * line took it down): their next turn repeating it is natural, not a loop (PANT-3706).
+   * line took it down): their next turn repeating it is natural, not a loop.
    */
   let askedAgain = false;
   let heldQuestions = 0;
-  /** Closing decisions asked again because something was still open (PANT-3537). */
+  /** Closing decisions asked again because something was still open. */
   let notYet = 0;
   let askedBeforeMessage = false;
   /** A message the model took that still waited for one more answer: they may leave before they give it. */
   let waiting: DecisionAction | null = null;
-  /** What the conversation ends with once it is quiet after a goodbye (PANT-4295); anything they say takes it back. */
+  /** What the conversation ends with once it is quiet after a goodbye; anything they say takes it back. */
   let leavesWith: DecisionAction | undefined;
   let current: ConversationOutcome | undefined;
   const quiet = createQuietWatch(cfg.quiet, limits.maxSilenceMs);
@@ -608,7 +608,7 @@ export async function createConversation(
     });
 
   // The brain's usage is in the counters, but its limit is its own (`BrainConfig.maxCostUnits`): thinking
-  // too much stops the thinking, never the conversation (PANT-3537).
+  // too much stops the thinking, never the conversation.
   const brain =
     cfg.brain === undefined
       ? undefined
@@ -651,7 +651,7 @@ export async function createConversation(
       case 'end':
         return { line: lines.limit, action: END_NO_FIT };
       case 'handoff':
-      case 'restart': // No session factory in this slice: a restart degrades to a message (D38).
+      case 'restart': // No session factory in this slice: a restart degrades to a message.
         return { line: lines.handoff, action: TAKE_MESSAGE };
       default:
         return undefined;
@@ -746,8 +746,7 @@ export async function createConversation(
 
   /**
    * The context of one model call for `turn`, from the application's hooks, or undefined once `signal`
-   * aborted. `early` asks the hooks for the same parts without anything they do once a turn is final
-   * (PANT-3435).
+   * aborted. `early` asks the hooks for the same parts without anything they do once a turn is final.
    */
   const gather = async (
     turn: Turn,
@@ -848,7 +847,7 @@ export async function createConversation(
     leavesWith = undefined;
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
-    // Something worth thinking about starts the deep model now, beside the front and never before it (PANT-3537):
+    // Something worth thinking about starts the deep model now, beside the front and never before it:
     // its notes are there sooner, and the front knows on this very turn that it is being thought about.
     brain?.begin({
       turn,
@@ -869,7 +868,7 @@ export async function createConversation(
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      // The second attempt repairs a malformed answer, or asks once more, briefly, after a timeout (PANT-3706).
+      // The second attempt repairs a malformed answer, or asks once more, briefly, after a timeout.
       const timedOut = failure?.kind === 'timeout';
       const parts = attempt === 0 || timedOut ? context : [...context, systemNotice(REPAIR_NOTICE)];
       try {
@@ -888,7 +887,7 @@ export async function createConversation(
       } catch (error) {
         if (signal.aborted) return;
         failure = error instanceof LlmError ? error : new LlmError('unavailable', false, 'the model adapter failed');
-        // Only a malformed answer earns the repair retry, and a timeout one more, shorter ask (PANT-3706).
+        // Only a malformed answer earns the repair retry, and a timeout one more, shorter ask.
         if (failure.kind !== 'invalid_output' && failure.kind !== 'timeout') break;
       }
     }
@@ -896,7 +895,7 @@ export async function createConversation(
       counters.modelFailures += 1;
       consecutiveFailures += 1;
       // What the party gave in the turn nobody answered is still kept, and a line that fits is said: never
-      // the refusal, which is for what the receptionist will not do, not for a model that was slow (PANT-3706).
+      // the refusal, which is for what the receptionist will not do, not for a model that was slow.
       let failed: ReturnType<NonNullable<ConversationConfig['failedTurn']>>;
       try {
         failed = cfg.failedTurn?.(party, state());
@@ -934,8 +933,8 @@ export async function createConversation(
     const usageBreach = charge(response);
     if (usageBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', usageBreach);
 
-    // Closing with a reply ready, or with work on their question still running: asked again, with that said
-    // (PANT-3537). Somebody who is leaving is let go, and one more model call that fails changes nothing.
+    // Closing with a reply ready, or with work on their question still running: asked again, with that said.
+    // Somebody who is leaving is let go, and one more model call that fails changes nothing.
     if (
       brain &&
       notYet < NOT_YET_MAX &&
@@ -1013,7 +1012,7 @@ export async function createConversation(
     }
     let action: DecisionAction | null = null;
     if (isHold(gated)) {
-      // Right, but too early (PANT-4292): what it said announced something that does not happen, so the application's
+      // Right, but too early: what it said announced something that does not happen, so the application's
       // question is said instead. The model is not asked again.
       decision = { ...decision, say: gated.ask, action: null };
     } else {
@@ -1155,7 +1154,7 @@ export async function createConversation(
       }
     }
 
-    // They said goodbye: a goodbye is all they get, and what they left is kept (PANT-4295). A put-through or a time
+    // They said goodbye: a goodbye is all they get, and what they left is kept. A put-through or a time
     // they chose in the same breath goes on.
     if (leaving && action?.type !== 'forward' && action?.type !== 'select' && action?.type !== 'booking_reschedule') {
       const done = decision.action?.type === 'select' && !invalidSelect ? decision.action : null;
@@ -1187,11 +1186,11 @@ export async function createConversation(
       heldQuestions += 1;
       if (action.type === 'take_message') waiting = action;
       action = null;
-      // A held reply that already asked how to reach them was the one more ask (PANT-3423).
+      // A held reply that already asked how to reach them was the one more ask.
       if (CONTACT_ASK.test(text)) askedBeforeMessage = true;
     }
 
-    // A message that would end the call: the application may ask one thing first, once (PANT-3423).
+    // A message that would end the call: the application may ask one thing first, once.
     const parting =
       action?.type === 'take_message' && decision.action?.type === 'take_message'
         ? action.message
@@ -1208,7 +1207,7 @@ export async function createConversation(
       }
       if (ask !== undefined) {
         cfg.onSignal?.('ask_again');
-        // An answer in the same reply stays; only the parting makes way for the question (PANT-3537).
+        // An answer in the same reply stays; only the parting makes way for the question.
         const answer = brain !== undefined && ownWords ? beforeParting(text) : '';
         text = answer === '' ? ask : withinLength(`${answer} ${ask}`, limits.maxOutputCharsPerTurn);
         if (action?.type === 'take_message') waiting = action;
@@ -1224,7 +1223,7 @@ export async function createConversation(
       ownWords = false;
     }
 
-    // Never two holding lines running, and never the same one twice (PANT-3537).
+    // Never two holding lines running, and never the same one twice.
     if (action === null && holding && ownWords) {
       text = holding.shape(text) || (lines.keepTalking ?? 'What else should I know about it?');
     }
@@ -1237,7 +1236,7 @@ export async function createConversation(
       }
     }
 
-    // A reply with no words is never sent (PANT-2780): the caller would hear nothing. A fixed line goes instead.
+    // A reply with no words is never sent: the caller would hear nothing. A fixed line goes instead.
     if (text.trim() === '') {
       text = (action && lines.emptyClose?.[action.type]) ?? lines.emptyReply ?? lines.apology;
       ownWords = false;
@@ -1249,7 +1248,7 @@ export async function createConversation(
       const cut = [...text.slice(0, ask).matchAll(/[.!](?=\s)/gu)].at(-1)?.index;
       const closing = cut === undefined ? '' : text.slice(0, cut + 1);
       if (action.type === 'forward') {
-        // A caller about to be put through is never told goodbye (PANT-3738).
+        // A caller about to be put through is never told goodbye.
         text = closing || (lines.emptyClose?.forward ?? 'One moment, please.');
       } else {
         const goodbye = closing ? `${closing} Goodbye.` : 'Thank you for calling. Goodbye.';
@@ -1323,7 +1322,7 @@ export async function createConversation(
         return yield* say(redirect);
       }
       // The other party hears the new words, never the repeat, so the repeat is not counted against the
-      // conversation: the same honest answer to several questions is no loop (PANT-3273).
+      // conversation: the same honest answer to several questions is no loop.
       counter.note({ type: 'reply_replaced', text: unsaid.text });
       counters.repeatedReplies = counter.totals().repeats;
       const failed = observe({ type: 'reply_replaced', sessionId, event: unsaid.event });

@@ -1,4 +1,4 @@
--- The assistant a receptionist's line names (PANT-3337, D108): calls that come in on the receptionist's number
+-- The assistant a receptionist's line names: calls that come in on the receptionist's number
 -- are answered by this assistant instead of the role's default. It must be one the role allows, checked when
 -- it is stored and again on every call. No row: the role's default answers.
 -- Forward-only: never edit this file after it ships; add the next number instead.

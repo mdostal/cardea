@@ -1,11 +1,11 @@
-// The character model route (PANT-3421): `GET /api/v1/characters/:ref/model` sends a character's 3D model to
+// The character model route: `GET /api/v1/characters/:ref/model` sends a character's 3D model to
 // the operator UI's live face, as one self-contained GLB, and to nothing else.
 //
 // Trust rules: it is mounted on the operator listener only, never on the public one, and like every route
 // there it is closed behind the bearer token taken from the Authorization header. `ref` is a library id or a
 // receptionist slug, as in the character operations: the slug form needs `read` and that receptionist, the id
 // form names no receptionist and needs a token for all of them. `?answering=1` with a slug sends the model of the
-// assistant that answers for that receptionist (PANT-3708). The file is read only from inside the
+// assistant that answers for that receptionist. The file is read only from inside the
 // character's own folder, within the size limit of `docs/character-format.md`, and only when it names no
 // file or address outside itself (character/model-file.ts). It is not an operation: a binary model has no
 // place in the API's JSON envelope or in MCP, and the exclusion is written in control/exclusions.ts
@@ -28,7 +28,7 @@ export interface CharacterModelRouteDeps {
   home: HomePath;
   /**
    * The character of the assistant that answers for a receptionist, or undefined when it answers as itself. Handed
-   * in, because the listener may not reach the install's store (R0.7).
+   * in, because the listener may not reach the install's store.
    */
   answering(slug: string): Promise<{ character: InstalledCharacter | null } | undefined>;
 }

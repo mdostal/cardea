@@ -1,4 +1,4 @@
-// PANT-3409. How each ready-made role runs a conversation. A role used to be a name, an audience and a knowledge level only, so
+// How each ready-made role runs a conversation. A role used to be a name, an audience and a knowledge level only, so
 // a sales assistant and a team assistant both followed the call screener's rules: they asked for a name, took a
 // message and closed. The text here is shipped with Cardea and chosen by the role's id, never by anybody's words, and
 // it sits below the fixed rules like any persona text. The operator changes it with `cardea settings set <role>

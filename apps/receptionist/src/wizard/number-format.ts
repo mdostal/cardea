@@ -1,10 +1,10 @@
-// How the wizard asks for a phone number (PANT-2746, persona findings f16 and the existing-numbers
+// How the wizard asks for a phone number (persona findings f16 and the existing-numbers
 // refusals): with an example in the operator's own country, and taking a number typed the way people
 // at home write it. Ten of thirty simulated personas stopped at "international form", and seven were
 // refused on the existing-numbers screen, most for a number typed without "+".
 //
 // The home country is the one the phone carrier searches in when it was given, otherwise the region of
-// this machine's locale (the wizard runs on the operator's machine, D45). Every number is still stored
+// this machine's locale (the wizard runs on the operator's machine). Every number is still stored
 // in international form.
 import type { Answers } from '@cardea/conversation';
 import { type CountryCode, getExampleNumber, isSupportedCountry, parsePhoneNumberFromString } from 'libphonenumber-js';

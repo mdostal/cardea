@@ -1,5 +1,5 @@
-// A partner is asked which way the work goes (PANT-3530, `house_rules.partner_direction`). Referral terms run in
-// two directions (PANT-3315): the other party brings work to us and we pay them, or we send work to them and they
+// A partner is asked which way the work goes (`house_rules.partner_direction`). Referral terms run in
+// two directions: the other party brings work to us and we pay them, or we send work to them and they
 // pay us. The two are never mixed, and that is held in code around the turn model, not only in the rules:
 // - the model says in the same turn which way this party's work goes (`brings_work`, `wants_work` or `unknown`);
 //   the first direction it names holds for the rest of the conversation;

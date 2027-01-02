@@ -1,6 +1,6 @@
 # Operator knowledge and contacts
 
-An install shares operator knowledge by level (D58). The writing receptionist owns each entry. On first open, checked public entries are copied to the install registry with their owner id. Sharing rechecks the source so that a stale copy cannot restore a withdrawn entry. The source graph stays with the owner for editing, contact erasure and backup.
+An install shares operator knowledge by level. The writing receptionist owns each entry. On first open, checked public entries are copied to the install registry with their owner id. Sharing rechecks the source so that a stale copy cannot restore a withdrawn entry. The source graph stays with the owner for editing, contact erasure and backup.
 
 ## Granting levels
 
@@ -25,7 +25,7 @@ For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAM
 
 ## Outside and inside personas
 
-A receptionist can say who it speaks for with `persona.audience` (PANT-3315). An **outside** persona speaks for the company to people outside it: it may go into depth on what the company does, but only from sayable levels that are not per contact, which is `public` and any sayable level you add. An **inside** persona is for the team and reads the levels it is granted by the rules above, so meeting figures, finances or team notes belong at `receptionist`, `role` or `private` and only an inside persona is given them. Without the setting nothing changes.
+A receptionist can say who it speaks for with `persona.audience`. An **outside** persona speaks for the company to people outside it: it may go into depth on what the company does, but only from sayable levels that are not per contact, which is `public` and any sayable level you add. An **inside** persona is for the team and reads the levels it is granted by the rules above, so meeting figures, finances or team notes belong at `receptionist`, `role` or `private` and only an inside persona is given them. Without the setting nothing changes.
 
 The wall is the knowledge level, checked in code. For an outside persona the level reader drops every internal level whatever the grant list says, so a grant written straight into the settings document never opens it, and account lookups stay off. `settings.set` also refuses to make a receptionist outside while it holds an internal grant, and refuses an internal grant while it is outside, naming the levels to withdraw. The model reads one sentence for the persona in the operator block, below the fixed rules; for an outside persona it says to decline internal questions and offer to pass them on.
 
@@ -87,18 +87,18 @@ cardea knowledge public <slug>
 
 ### Making an entry public needs a person at the terminal
 
-Making an entry public widens what callers hear, so it is approval-required (D41):
+Making an entry public widens what callers hear, so it is approval-required:
 
 - **In a terminal**, `knowledge add --public`, `knowledge update --public` and `knowledge import` (when the file holds a public entry) show the exact text a caller could hear and ask. Typing the confirmation is the approval. `--yes` does not approve it, and a terminal that is not interactive writes nothing and shows the text that awaits approval.
 - **Over the API or MCP**, the same request writes nothing and answers with a pending approval whose summary is that exact text. `cardea approve <id>` at a terminal applies it. `confirmed: true` does not approve it.
-- **In the signed-in browser** (D110), `knowledge.add` also only asks; the person approves it in the page. The Talk page uses this to ask what the company does before the first call (below).
+- **In the signed-in browser**, `knowledge.add` also only asks; the person approves it in the page. The Talk page uses this to ask what the company does before the first call (below).
 - `knowledge update --public` needs `--kind`, `--title` and `--body` too (copy them from `knowledge show`), so the approval shows the exact words that become public.
 
 Narrowing is confirmed, not approval-required: `knowledge update --private`, `knowledge remove` and `knowledge import --prune` ask for a confirmation (`--yes` on the CLI, `confirm` over the API). A removed or private entry stops being heard at once.
 
 ### Saying what the company does before the first call
 
-With nothing stored, the Talk page and each call card ask "What does <company> do?" (PANT-3524). The person says it with the Speak button, or types it, and changes the words in the box. Save asks for one public entry, `info` titled "What we do", with `--answering`. Nothing is stored until the person approves it in the page; the approval shows the exact words a caller could hear and says that answering is switched on. After that, the next call answers questions about the company from those words.
+With nothing stored, the Talk page and each call card ask "What does <company> do?". The person says it with the Speak button, or types it, and changes the words in the box. Save asks for one public entry, `info` titled "What we do", with `--answering`. Nothing is stored until the person approves it in the page; the approval shows the exact words a caller could hear and says that answering is switched on. After that, the next call answers questions about the company from those words.
 
 `--answering` on `knowledge add` switches on answering for the receptionist in the same approval, as `knowledge approve --answering` does: answer rules (the ones already set, or by default public `faq`, `offer` and `info` entries), the level `responding`, and `may_respond`. It needs `--public` and no `--level`. A receptionist whose type cannot answer (`incoming-calls`) is refused in plain words when the change is approved, and nothing is stored; change the type first (`cardea settings set <slug> type full`).
 

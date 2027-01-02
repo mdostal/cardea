@@ -1,4 +1,4 @@
-// The notetaker adapter's signal (PANT-2763): where a notes source says whether its bot is in a
+// The notetaker adapter's signal: where a notes source says whether its bot is in a
 // meeting, each meeting on now with no signal yet is asked about once a round. A bot removed, kept out
 // or never invited is a signal, which offers local capture once (meetings-fallback.ts). A source with
 // no `presence` (Circleback today) is not asked; a removal then comes from the operator.

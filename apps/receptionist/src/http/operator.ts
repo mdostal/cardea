@@ -36,28 +36,28 @@ export interface OperatorServerOptions {
    */
   ui?: OperatorUiMount;
   /**
-   * The operator address check (D92): the route that answers a one-time nonce to the address being
+   * The operator address check: the route that answers a one-time nonce to the address being
    * checked. Only with `api`, and never on the public listener, so an address that reaches anything
    * but this listener fails the check.
    */
   addressCheck?: OperatorRouteMount;
   /**
-   * The certificate question of the web server on this machine (PANT-2886): yes for the install's own public name.
+   * The certificate question of the web server on this machine: yes for the install's own public name.
    * Only with `api`, and never on the public listener.
    */
   certificateGate?: OperatorRouteMount;
   /**
-   * Recording playback (s7-recording-playback): streams a phone call's audio from the carrier to the
+   * Recording playback: streams a phone call's audio from the carrier to the
    * operator UI. Only with `api`, behind the token, and never on the public listener.
    */
   recordings?: OperatorRouteMount;
   /**
-   * The live camera route (s20-camera-mirror): the latest copy of the character's meeting camera, from
+   * The live camera route: the latest copy of the character's meeting camera, from
    * memory, to the operator UI's live view. Only with `api`, behind the token, and never on the public listener.
    */
   liveMedia?: OperatorRouteMount;
   /**
-   * The character model route (PANT-3421): a character's 3D model as one self-contained GLB, for the
+   * The character model route: a character's 3D model as one self-contained GLB, for the
    * operator UI's live face. Only with `api`, behind the token, and never on the public listener.
    */
   characterModels?: OperatorRouteMount;

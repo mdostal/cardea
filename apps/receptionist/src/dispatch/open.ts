@@ -1,4 +1,4 @@
-// Opens the dispatch engine of one receptionist over its own file (PANT-2939): for the operations and for
+// Opens the dispatch engine of one receptionist over its own file: for the operations and for
 // the running service's timer. The settings it reads are the receptionist's connections, whether it
 // may respond, and how long a held reply waits.
 import { CONTACT_CHECK_NONE_ID, type ContactCheck, UNREACHABLE_CONTACT_CHECK } from '../contracts/contact-check.js';
@@ -13,7 +13,7 @@ import { createDispatchEngine, type DispatchDeps, type DispatchEngine } from './
 export interface DispatchSettings {
   connections(store: Store): ReturnType<DispatchDeps['connections']>;
   expireDays(store: Store): Promise<number>;
-  /** The contact check adapter the receptionist chose (PANT-4920), or undefined when none is chosen. */
+  /** The contact check adapter the receptionist chose, or undefined when none is chosen. */
   contactCheck(store: Store): Promise<string | undefined>;
 }
 
@@ -25,7 +25,7 @@ export interface DispatchEnvironment {
   fetch?: typeof fetch | undefined;
   now?: (() => Date) | undefined;
   /**
-   * Opens the chosen contact check (PANT-4920); it throws when the adapter cannot be had. Without it a chosen
+   * Opens the chosen contact check; it throws when the adapter cannot be had. Without it a chosen
    * check is unreachable, so first messages wait: silence is never read as free.
    */
   contactCheck?: ((home: HomePath, slug: Slug, adapterId: string) => Promise<ContactCheck>) | undefined;

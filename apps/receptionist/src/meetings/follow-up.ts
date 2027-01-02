@@ -1,15 +1,15 @@
-// The follow-up packet of a meeting (PANT-2767): for each reviewed person, what they offer or need and
+// The follow-up packet of a meeting: for each reviewed person, what they offer or need and
 // where they said it, a rank by fit to the operator's segments and to what they asked for, and one
 // suggested follow-up line.
 //
-// - Everything a person said is data (D42). Only the shipped rules and the operator's segments are rules;
+// - Everything a person said is data. Only the shipped rules and the operator's segments are rules;
 //   every message goes to the model as numbered party data, and lines that read like instructions are
 //   left out, as contact extraction leaves them out.
 // - An offer or a need is kept only as a verbatim quote of that person's own message. A segment counts
 //   only when it rests on such a quote, so a claim the model cannot cite never ranks anyone.
 // - The rank is computed here, never by the model: matched segments first, then an explicit ask, then an
 //   offer; ties keep the review's order.
-// - The draft is a suggestion handed to the outreach product (D55). Nothing here sends it.
+// - The draft is a suggestion handed to the outreach product. Nothing here sends it.
 import { buildModelInput, createRulesProvider, type LlmAdapter } from '@cardea/conversation';
 import { z } from 'zod';
 import { type Evidence, type Message, suspicious } from './contact-extraction.js';

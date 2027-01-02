@@ -1,4 +1,4 @@
-// Slack's own side of the transport (c4-slack-adapter): the socket the events arrive on and the call
+// Slack's own side of the transport: the socket the events arrive on and the call
 // that posts a reply. It stands behind the same `SlackTransport` the tests fake, so the loop that
 // connects, reports and reconnects is one, whatever is below it.
 //

@@ -1,4 +1,4 @@
-// Applies a finished wizard run (R0.16, R0.5; B6.3, B6.5, B6.16, B6.17): creates the receptionist
+// Applies a finished wizard run: creates the receptionist
 // the answers describe and stores its protected values.
 //
 // Order. Everything is worked out from the answers first, and anything that cannot be stored is
@@ -21,8 +21,8 @@
 // values that run was creating. The next setup run removes it and those values before it creates
 // anything: `init` removes every unfinished one, `receptionist add` the one with its own slug.
 //
-// A process that dies earlier, inside the create path, is the create path's to recover (core/init.ts,
-// B2.11, B2.16): a work directory is removed by the next run; a directory with no registry row is
+// A process that dies earlier, inside the create path, is the create path's to recover (core/init.ts):
+// a work directory is removed by the next run; a directory with no registry row is
 // adopted when it is complete and removed when it still holds `setup.pending`, both only after the
 // adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
 // recovered and writes none of its own settings or protected values.
@@ -200,7 +200,7 @@ export type ApplyResult =
       /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
       phone?: PhoneIntent;
       characterWarning?: string;
-      /** The calendar a browser run chose: none of it was stored; it waits for a person's approval (D41). */
+      /** The calendar a browser run chose: none of it was stored; it waits for a person's approval. */
       calendar?: HeldCalendar;
       /** Every role this run made, the main one first; set when it is more than one, or has named assistants. */
       made?: readonly MadeRole[];
@@ -208,7 +208,7 @@ export type ApplyResult =
   | { ok: false; reason: string };
 
 /**
- * A calendar chosen away from the terminal (D41): what the run answered about it and the protected values
+ * A calendar chosen away from the terminal: what the run answered about it and the protected values
  * it was given, by answers key. Nothing of it is stored by apply; it becomes one pending approval.
  */
 export interface HeldCalendar {
@@ -226,7 +226,7 @@ export interface PlannedSecret {
   value: Secret;
 }
 
-/** Where the wizard's character comes from: the bundled default or a local folder (PANT-2801). */
+/** Where the wizard's character comes from: the bundled default or a local folder. */
 type CharacterImport = { from: 'default' } | { from: 'folder'; folder: string };
 
 interface PlannedSetup {
@@ -236,13 +236,13 @@ interface PlannedSetup {
   phone?: PhoneIntent;
   /** Install-level storage choice from the wizard. */
   storage: StorageWizardChoice;
-  /** The character imported once the receptionist exists: the bundled default or a local folder (PANT-2801). */
+  /** The character imported once the receptionist exists: the bundled default or a local folder. */
   characterImport?: CharacterImport;
   /** Set when the calendar waits for a person's approval instead of being set up by this run. */
   calendar?: HeldCalendar;
-  /** The role of this receptionist and who does it (PANT-3336). */
+  /** The role of this receptionist and who does it. */
   role: RoleChoice;
-  /** The assistants these answers name, stored ones included (PANT-3395). */
+  /** The assistants these answers name, stored ones included. */
   assistants: AssistantSetup[];
 }
 
@@ -275,7 +275,7 @@ export function isCalendarKey(key: string, adapterId: string | undefined): boole
   );
 }
 
-/** A person read exactly this and said yes: at the prompt, or by approving this very request (D41). */
+/** A person read exactly this and said yes: at the prompt, or by approving this very request. */
 const personConfirmed = (by: Pick<SetupBy, 'via' | 'confirmedVia' | 'approved'> | undefined): boolean =>
   by?.via === 'cli' && (by.confirmedVia === 'prompt' || by.approved === true);
 
@@ -322,7 +322,7 @@ function adapterSetup(
     }
     let key: SecretKey;
     try {
-      // One linked Flayr account per install (S20): its key is the install's, not this receptionist's.
+      // One linked Flayr account per install: its key is the install's, not this receptionist's.
       key = secretKey(adapter.id === FLAYR ? INSTALL_SCOPE : slug, adapter.id, name);
       assertSecretValue(value.reveal());
     } catch {
@@ -365,7 +365,7 @@ function adapterSetup(
     for (const copy of translated.copies ?? []) {
       // A value typed for this adapter itself wins over a copy.
       if (secrets.some((secret) => secret.entry === `${adapter.id}/${copy.name}`)) continue;
-      // A key left for later is copied when it is given; until then this one is missing too (PANT-2743).
+      // A key left for later is copied when it is given; until then this one is missing too.
       if (input.answers[copy.from] === SECRET_LATER) continue;
       // A value typed once for another adapter and stored again under this one's own name.
       const typed = input.answers[copy.from] === SECRET_PROVIDED ? input.secrets.get(copy.from) : undefined;
@@ -385,7 +385,7 @@ function adapterSetup(
   return { ok: true, choice: { id: adapter.id, settings: parsed.data as Record<string, unknown> }, secrets };
 }
 
-/** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces (PANT-2794). */
+/** Plans with the choices the run offered: `memory.mnemosyne` only where its probe found spaces. */
 function spacesOption(
   input: WizardApplyInput,
   roles?: RolesOnFile,
@@ -429,7 +429,7 @@ export function planSetup(
   const type = TYPE_IDS.find((id) => id === answers[TYPE_KEY]);
   if (type === undefined) return refused(`${TYPE_KEY} must be one of: ${TYPE_IDS.join(', ')}.`);
 
-  // The role (PANT-3336, D108): its audience and knowledge are protected (D41). Public knowledge for people outside
+  // The role: its audience and knowledge are protected. Public knowledge for people outside
   // may come from anywhere; an inside role or an internal level is taken from a person at the terminal only. Over
   // the API and MCP, receptionist.add with one waits for a person's approval, whose summary names it.
   const role = roleChoiceOf(answers, roles);
@@ -450,7 +450,7 @@ export function planSetup(
   if (preset.records) {
     recording = recordingFromAnswers(answers);
     if (recording === undefined) return refused('the recording question is not answered.');
-    // Words callers hear, like the other recording settings (D41): over the API and MCP they wait for a person.
+    // Words callers hear, like the other recording settings: over the API and MCP they wait for a person.
     if (recordingWordsAreOwn(answers) && by?.via !== 'cli')
       return refused(
         `your own words for a recorded call are confirmed by a person: choose short or long for ${RECORDING_WORDING_KEY} here and change it afterwards.`,
@@ -476,7 +476,7 @@ export function planSetup(
     return refused(`the screening answers are not usable: ${text(error)}.`);
   }
 
-  // How it sounds (PANT-3007): the defaults store nothing; any other answer is a protected persona change (D41),
+  // How it sounds: the defaults store nothing; any other answer is a protected persona change,
   // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
   const sound = soundOf(answers);
   if (!sound.ok) return refused(sound.reason);
@@ -486,8 +486,8 @@ export function planSetup(
     );
   }
 
-  // Sellers and would-be partners (PANT-3540): heard out by default, which stores nothing; another way is the
-  // protected `sellers.handling` (D41), taken from the terminal only.
+  // Sellers and would-be partners: heard out by default, which stores nothing; another way is the
+  // protected `sellers.handling`, taken from the terminal only.
   const sellersHandling = sellersHandlingOf(answers);
   if (sellersHandling === undefined)
     return refused(`${SELLERS_HANDLING_KEY} must be one of ${SELLER_HANDLINGS.join(', ')}.`);
@@ -497,7 +497,7 @@ export function planSetup(
     );
   }
 
-  // Asking for context first (PANT-2946): no line stores nothing; any line is the protected `context_asks` block (D41),
+  // Asking for context first: no line stores nothing; any line is the protected `context_asks` block,
   // taken from the terminal only. Over the API and MCP, receptionist.add with one waits for a person's approval.
   const contextAsks = contextAsksOfAnswers(answers);
   if (!contextAsks.ok) return refused(contextAsks.reason);
@@ -511,7 +511,7 @@ export function planSetup(
   const secrets: PlannedSecret[] = [];
   let needsPublicAddress = false;
   let numberAnswers: Answers | undefined;
-  // A calendar, and what counts as an invitation, are protected (D41): chosen away from the terminal they
+  // A calendar, and what counts as an invitation, are protected: chosen away from the terminal they
   // are checked here but not stored; they wait, link included, as one approval for a person at the terminal.
   const calendarChoice = asked.has(adapterChoiceKey(CALENDAR_CAPABILITY))
     ? answers[adapterChoiceKey(CALENDAR_CAPABILITY)]
@@ -533,7 +533,7 @@ export function planSetup(
     }
     const adapter = registered.find((candidate) => candidate.id === chosen);
     if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
-    // Cal.com booking on this run's Cal.com calendar takes the calendar's account (PANT-3165): a held key waits (D41).
+    // Cal.com booking on this run's Cal.com calendar takes the calendar's account: a held key waits.
     const shares = sharedCalendar(adapter.id, answers) !== undefined;
     const own = shares
       ? adapter.wizardSteps.flatMap((step) =>
@@ -563,7 +563,7 @@ export function planSetup(
           .map((field) => [field.name.slice(prefix.length), answers[field.name]]),
       );
       // With the account's key left for later no number could be listed to pick from, and none is
-      // bought unseen: the number is chosen once the key is given (PANT-2743).
+      // bought unseen: the number is chosen once the key is given.
       const open = answers[PHONE_NUMBER_KEY] === undefined || answers[PHONE_NUMBER_KEY] === '';
       if (keysLeftForLater(answers, prefix) && open && answers[PHONE_BUY_KEY] !== 'first_match') {
         numberAnswers = { ...numberAnswers, [NUMBER_CHOICE_FIELD]: 'skip' };
@@ -604,8 +604,8 @@ export function planSetup(
     secrets.push(...setup.secrets);
   }
 
-  // A receptionist that joins meetings gets the default character unless the operator chose none
-  // (PANT-2801). A character is imported at the terminal only (D41), like the Flayr one above.
+  // A receptionist that joins meetings gets the default character unless the operator chose none.
+  // A character is imported at the terminal only, like the Flayr one above.
   let characterImport: CharacterImport | undefined;
   const characterMode = characterModeOf(answers, !holdsCalendar && joinsMeetings(answers));
   if (characterMode === CHARACTER_DEFAULT_MODE || characterMode === 'folder') {
@@ -713,7 +713,7 @@ export function planSetup(
           audience: role.audience,
           ...(role.knowledge === undefined ? {} : { knowledge: role.knowledge }),
           ...(way === undefined ? {} : { way: { purpose: way.purpose, playbook: way.playbook } }),
-          // No research question in setup (PANT-3342): each role takes its template's research defaults.
+          // No research question in setup: each role takes its template's research defaults.
           research: researchForTemplate(role.template),
         },
       },
@@ -733,7 +733,7 @@ const SHARED_ANSWERS =
   /^(assistant\.|adapters\.llm$|llm\.|where\.models$|recording\.|room_sound\.|brain\.mode$|persona\.sound$|type$|brand$)/;
 
 /**
- * The input of one role besides the main one (PANT-3395): the same business, assistants, model and recording
+ * The input of one role besides the main one: the same business, assistants, model and recording
  * choice under its own short name, with its own knowledge and assistants. The phone, the calendar and the
  * other tools stay with the main role. Every default is filled as a scripted run fills it.
  */
@@ -855,7 +855,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
 
   if (input.answers['adapters.booking'] && ctx.by.via !== 'cli' && input.answers['booking.event_type'] !== undefined)
     return refused('Set up booking at the terminal.');
-  // A calendar key held for approval is not used to list the booking events (D41).
+  // A calendar key held for approval is not used to list the booking events.
   const event = await checkBookingEvent(
     ctx.registry,
     input.answers,
@@ -874,12 +874,12 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
   );
   if (!tried.ok) return refused(`${tried.reason} Nothing was created.`);
 
-  // The pairings (PANT-3336): a role for people outside that answers under its own name is what a receptionist has
+  // The pairings: a role for people outside that answers under its own name is what a receptionist has
   // without a stored pairing, so nothing is written for it. Any other pairing is written before anything is marked
-  // ready, and one that puts an assistant on both sides of the wall is taken only from a person (D41).
+  // ready, and one that puts an assistant on both sides of the wall is taken only from a person.
   const wall = wallRefusal(roleWallCrossings(input.answers, onFile));
   if (wall !== undefined && !personConfirmed(ctx.by)) {
-    return refused(`${wall} A person confirms this at the terminal; --yes does not apply (D41). Nothing was created.`);
+    return refused(`${wall} A person confirms this at the terminal; --yes does not apply. Nothing was created.`);
   }
   /** The assistants this run stores; one that is already stored under its name stays as it is. */
   const newAssistants = planned.assistants.filter((assistant) => !assistant.stored);
@@ -1024,7 +1024,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
       await writePairing(home, pairingOf(role));
       paired.push(role.slug);
     }
-    // What each one does, for the name the operator sees (PANT-3519). Answers that name no role leave it out. It is
+    // What each one does, for the name the operator sees. Answers that name no role leave it out. It is
     // only a label: a failure leaves the usual name to the short name's ending and does not undo the setup.
     if (input.answers[ROLES_KEY] !== undefined) {
       for (const role of roles) await writeJob(home, role.slug, role.template).catch(() => undefined);
@@ -1107,10 +1107,10 @@ export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<stri
   return Object.fromEntries(Object.entries(answers).filter(([key]) => !secrets.has(key)));
 }
 
-// One capability of an existing receptionist (B6.8). The plan holds that capability's steps only, so
+// One capability of an existing receptionist. The plan holds that capability's steps only, so
 // an answer for another capability is refused as not a question of this wizard; the protected values
 // are written first, then the adapter choice goes through the settings service in one transaction
-// with one audit row, under its confirmation rule (B5.15). When the change is refused or fails, the
+// with one audit row, under its confirmation rule. When the change is refused or fails, the
 // values this run wrote are put back as they were, and nothing else was touched.
 
 /**
@@ -1125,7 +1125,7 @@ export function reconfigurable(registry: Registry, document: SettingsDocument): 
   return document.level === 'responding' ? [...capabilities, ANSWERS_SECTION] : capabilities;
 }
 
-/** The concierge account the receptionist's `booking.google` books in, when it is stored (PANT-3220). */
+/** The concierge account the receptionist's `booking.google` books in, when it is stored. */
 function conciergeAccountOf(document: SettingsDocument): string | undefined {
   const booking = document.adapters[BOOKING_CAPABILITY];
   if (booking?.id !== BOOKING_GOOGLE_ID) return undefined;
@@ -1143,7 +1143,7 @@ export function capabilityScope(
   document: SettingsDocument,
   capability: string,
   sayable: AnswersAsk['sayable'] = [],
-  /** The receptionist's short name: the calendar step proposes its plus address (PANT-3220). */
+  /** The receptionist's short name: the calendar step proposes its plus address. */
   slug?: string,
 ): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
   const choices = reconfigurable(registry, document);

@@ -1,4 +1,4 @@
-// Joining a meeting by its link through the browser bot (j3-browser-join, meetings plan 4.4): the
+// Joining a meeting by its link through the browser bot: the
 // meeting-join contract over the bot's tools. The bot hears and speaks; this file decides nothing about
 // the conversation and calls no host.
 //

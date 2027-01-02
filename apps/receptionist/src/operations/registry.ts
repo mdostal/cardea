@@ -32,7 +32,7 @@ export class OperationError extends Error {
 
 /**
  * The operation needs what only the running service holds (its live calls), and this process could not
- * ask it. The parity test fails an operation that throws this on a surface it is exposed on (PANT-2787).
+ * ask it. The parity test fails an operation that throws this on a surface it is exposed on.
  */
 export class ServiceOnlyError extends OperationError {
   override name = 'ServiceOnlyError';
@@ -47,7 +47,7 @@ export class RefusedOperationError extends OperationError {
 }
 
 /**
- * An approved call that can no longer apply as approved (D93): its base revision moved on (`stale`),
+ * An approved call that can no longer apply as approved: its base revision moved on (`stale`),
  * or a check against what is stored now failed (`invalid`). The approval is closed as rejected and
  * never applies; the message is fixed text with no outside text in it.
  */
@@ -61,7 +61,7 @@ export class RejectedApprovalError extends OperationError {
   }
 }
 
-/** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
+/** The token lacks a required scope or is not permitted to act on the addressed receptionist. */
 export class ForbiddenOperationError extends OperationError {
   override name = 'ForbiddenOperationError';
   constructor(
@@ -138,7 +138,7 @@ function check(op: AnyOperation): void {
 
 /**
  * Fails the build/registration when any operation declares `slugArg` but `registry` was constructed
- * outside `createOperationRegistry` / `bindOperations` (B6b.26).
+ * outside `createOperationRegistry` / `bindOperations`.
  */
 export function assertSlugArgWrapped(registry: OperationRegistry): void {
   if ((registry as unknown as Record<symbol, unknown>)[REGISTRY_WRAPPED] === true) return;
@@ -190,7 +190,7 @@ export async function outdatedReason(
 }
 
 /**
- * Wraps `registry` for a specific token record (B6b.26): enforces the token's scopes and
+ * Wraps `registry` for a specific token record: enforces the token's scopes and
  * `receptionists` restriction for every operation that declares `slugArg` before the handler runs.
  */
 export function bindOperations(registry: OperationRegistry, token: TokenBinding): OperationRegistry {

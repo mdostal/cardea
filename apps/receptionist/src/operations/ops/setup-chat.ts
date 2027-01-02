@@ -1,4 +1,4 @@
-// Setting up a brand-new install by chatting (PANT-3394). These work with no receptionist and no running service:
+// Setting up a brand-new install by chatting. These work with no receptionist and no running service:
 //
 //   setup.chat.start   opens the chat of this install, or the one already open
 //   setup.chat.say     one line of the person; the reply and the draft it changed come back
@@ -8,7 +8,7 @@
 //
 // Words in the chat are data: they fill in the draft and change nothing else. The draft is shown back as marked
 // text. Nothing is created before `finish`, and what needs a person there (a role for the team, an assistant on both
-// sides of the wall, an assistant's manner) becomes a pending approval (D41). No key is ever taken here; without a
+// sides of the wall, an assistant's manner) becomes a pending approval. No key is ever taken here; without a
 // model the answer names the one command that sets it.
 import type { LlmErrorKind } from '@cardea/conversation';
 import { z } from 'zod';
@@ -59,7 +59,7 @@ const chatOutput = z.strictObject({
         assistants: z.array(z.string()),
       }),
     ),
-    /** What was asked for that this install does not do yet, in the person's words (PANT-3516). */
+    /** What was asked for that this install does not do yet, in the person's words. */
     later: z.array(yours),
   }),
   /** What Create still needs, in plain words; empty when it can run. */

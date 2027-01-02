@@ -1,4 +1,4 @@
-// The times a list of conversations can be narrowed to (s34, PANT-3817), in this browser's own time zone: a day begins
+// The times a list of conversations can be narrowed to, in this browser's own time zone: a day begins
 // at its midnight. The service gets two moments, from and before.
 
 export const PERIODS = [

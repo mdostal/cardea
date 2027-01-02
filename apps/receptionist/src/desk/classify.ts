@@ -1,4 +1,4 @@
-// The desk's one classification call (S13.17, PANT-3240, D103, D38). The model reads one arrival's text as
+// The desk's one classification call. The model reads one arrival's text as
 // data and answers a single closed enum. The answer is a fact for exact rule matching only: it grants no
 // trust, names no destination and carries no action. Any failure, timeout or answer outside the enum,
 // including extra fields, is `unknown`, which matches no rule that names a class.

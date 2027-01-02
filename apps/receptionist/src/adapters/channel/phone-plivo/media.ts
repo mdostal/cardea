@@ -18,11 +18,11 @@ export interface Speech {
   ): { audio(bytes: Buffer): void; close(): void };
   /** One part of a line as 8 kHz mono mu-law. */
   speak(text: string, signal: AbortSignal): Promise<Buffer>;
-  /** The same in pieces, as they are made, so the first is heard before the last exists (PANT-3705). */
+  /** The same in pieces, as they are made, so the first is heard before the last exists. */
   stream?(text: string, signal: AbortSignal): AsyncIterable<Buffer>;
   /** The parts a line is spoken in, in order; without it a line is spoken whole. */
   parts?(text: string): string[];
-  /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice (PANT-2785). */
+  /** Speaks the greeting over the stream itself, instead of leaving it to the carrier's voice. */
   greets?: boolean;
   /** It neither hears nor speaks by itself: the receptionist's own adapters have to. */
   deaf?: boolean;
@@ -109,7 +109,7 @@ const BED_CHUNK_MS = 100;
 const BED_LEAD_MS = 200;
 
 /**
- * `bed` is the call's room sound (D79), or undefined for none: it is mixed under each spoken line,
+ * `bed` is the call's room sound, or undefined for none: it is mixed under each spoken line,
  * sent alone between lines a little ahead of the clock (so a reply never waits behind it), and
  * faded out when the stream closes, which is also when a call is handed to a person.
  */
@@ -120,13 +120,13 @@ export function mediaBridge(
   speech: Speech,
   /** Whether what somebody says over a line cuts it short; a function is asked with the words. */
   interruptible: boolean | ((words: string) => boolean) = true,
-  /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it (PANT-2780). */
+  /** Speech recognition or synthesis failed and the stream is closing: the channel speaks for it. */
   onSpeechFailure: () => void = () => {},
-  /** How long one reply took, from the end of what the caller said (PANT-3707). No words. */
+  /** How long one reply took, from the end of what the caller said. No words. */
   onReply: (took: ReplyTiming) => void = () => {},
-  /** Asked when a conversation on the stream ends: true keeps the stream open for what follows it (PANT-4151). */
+  /** Asked when a conversation on the stream ends: true keeps the stream open for what follows it. */
   keeps: () => boolean = () => false,
-  /** Hears both sides of the line, for a recording made here (PANT-4256). */
+  /** Hears both sides of the line, for a recording made here. */
   tap?: Pick<SoundTap, 'line' | 'spoken' | 'cleared'>,
 ) {
   let bed: RoomSoundMixer | undefined;
@@ -280,7 +280,7 @@ export function mediaBridge(
       });
   };
   /**
-   * The sound of the words the model wrote first, made while it wrote the rest (PANT-4120). It is played only when the
+   * The sound of the words the model wrote first, made while it wrote the rest. It is played only when the
    * line to say begins with exactly these words; until then nobody hears it, and it is thrown away when it does not.
    */
   let ahead: { words: string; sound: Eager; stop: AbortController } | undefined;
@@ -445,7 +445,7 @@ export function mediaBridge(
       socket.close(1000);
     },
     roomSound: startBed,
-    /** Stops the replies, also while a line said whole plays or waits; that one is still heard (PANT-4301). */
+    /** Stops the replies, also while a line said whole plays or waits; that one is still heard. */
     cut: cutOff,
     /**
      * Runs `say` and waits until what it said has been heard whole. False when the call ended first, when a part made

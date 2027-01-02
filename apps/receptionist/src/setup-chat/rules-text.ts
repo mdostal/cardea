@@ -1,4 +1,4 @@
-// The fixed rules of the setup chat (PANT-3394, D38). Shipped text only: nothing anybody says is added to it.
+// The fixed rules of the setup chat. Shipped text only: nothing anybody says is added to it.
 // What may be repeated to the person (the facts about setup, the open questions) is in the notice of each turn,
 // because no reply may repeat these rules.
 import { createRulesProvider, type TrustedRules } from '@cardea/conversation';

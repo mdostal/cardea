@@ -1,4 +1,4 @@
-// The operator's start (ui-recording-toggle, D26, D42): what `calls.recording.start` calls for one
+// The operator's start (ui-recording-toggle): what `calls.recording.start` calls for one
 // receptionist. It is a port of its own, apart from the engine's stop-only `RecordingControl`, and
 // nothing on the conversation path holds it: no model action, no tool and nothing a caller says can
 // reach it. The caller always hears the announcement first, and after a caller asked to stop there is

@@ -1,4 +1,4 @@
-// The checklist of a setup interview (S16-09): what is known, assumed and missing, each known item with
+// The checklist of a setup interview: what is known, assumed and missing, each known item with
 // the person's own words. Pure data and pure functions: the model proposes notes, and what is written
 // here decides what counts. Everything a person said is data; nothing in it changes a rule of the interview.
 
@@ -126,7 +126,7 @@ export function gapsOf(list: Checklist): Gap[] {
   const personal = isPersonal(list.company.company_name?.value ?? '');
   for (const item of COMPANY_ITEMS) {
     if (item === 'other') continue;
-    // Somebody who set it up for themselves has no company to describe and no staff to name (PANT-4260).
+    // Somebody who set it up for themselves has no company to describe and no staff to name.
     if (personal && (item === 'business' || item === 'people')) continue;
     // These two only make sense once there is something they belong to.
     if (item === 'hand_over_to' && list.company.hand_over === undefined) continue;

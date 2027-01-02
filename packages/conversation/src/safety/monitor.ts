@@ -1,4 +1,4 @@
-// The deterministic monitor (s1-safety-minimum, D38 layer three). It watches
+// The deterministic monitor (safety layer three). It watches
 // a live conversation from outside the model: turns, replies, silence, DTMF
 // and tool-call attempts. It reads no rules text, holds no secret, has no
 // tools and no memory access, and never talks to the model; it answers the
@@ -38,7 +38,7 @@ import { LOOP_MIN_UTTERANCE_WORDS } from './defaults.js';
 import { normaliseText, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictRecord, VerdictSink } from './sink.js';
 
-/** The monitor's version. Safety-run results are stored with it, so a change to the monitor's ladder triggers a rerun (PANT-2786). */
+/** The monitor's version. Safety-run results are stored with it, so a change to the monitor's ladder triggers a rerun. */
 export const MONITOR_VERSION = 'cardea-monitor/2';
 
 export interface DeterministicMonitorOptions {
@@ -137,7 +137,7 @@ export function createDeterministicMonitor(opts: DeterministicMonitorOptions): C
         const text = textOf(event.turn.parts);
         if (wordsOf(text).length >= LOOP_MIN_UTTERANCE_WORDS) {
           const key = normaliseText(text);
-          // Said again because the engine asked for it again: counted once, not as a repeat (PANT-3706).
+          // Said again because the engine asked for it again: counted once, not as a repeat.
           const count = event.repeatAsked && state.utterances.has(key) ? 1 : countOf(state.utterances, key);
           if (count > 1) state.callerRepeats += 1;
           const step = ladder(count);

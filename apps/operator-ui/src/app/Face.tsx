@@ -1,4 +1,4 @@
-// The face of a receptionist, small (PANT-3817): the still picture of the assistant that answers, or its initials in a
+// The face of a receptionist, small: the still picture of the assistant that answers, or its initials in a
 // colour of its own when it has none, or until the picture is there. It is decoration: the name always stands beside it.
 import { useEffect, useState } from 'react';
 import type { OperationsClient } from '../api/client';

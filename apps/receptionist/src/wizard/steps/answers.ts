@@ -1,4 +1,4 @@
-// The wizard's answering steps (memory and rules plan 4.6, D41): whether the receptionist may answer
+// The wizard's answering steps: whether the receptionist may answer
 // callers' questions from the public knowledge, from which kinds of entry, and what it must never say.
 // Off by default, and asked only of a type whose level is `responding`. Only a person confirming the
 // review at the terminal turns it on; it then still waits for `response_rules.may_respond`.
@@ -64,7 +64,7 @@ export function answersStep(ask?: AnswersAsk): CoreWizardStep {
   return {
     id: ANSWERS_STEP_ID,
     title: "May it answer callers' questions?",
-    // No commands or "slug" in the first lines, and off framed as the usual choice (PANT-2746, f21, f28).
+    // No commands or "slug" in the first lines, and off framed as the usual choice (f21, f28).
     help: [
       'It can answer from facts you made public, such as opening hours, and from nothing else.',
       'Off, it asks who is calling and takes messages; most people start with it off.',

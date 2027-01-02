@@ -1,11 +1,11 @@
-// The wizard's "Where it runs" choice (D75, s11-where-it-runs). It opens with where Cardea runs:
+// The wizard's "Where it runs" choice. It opens with where Cardea runs:
 // this machine (the default), a newly rented server, or the operator’s
 // own server, reached over an SSH host they already use; the memory choice follows. Whether the model runs online or
-// on the machine is no longer a question of its own (PANT-3459): the model choice offers a model on your own
+// on the machine is no longer a question of its own: the model choice offers a model on your own
 // computer last, and `where.models` stays only for answers that still give it.
 //
 // Moving to a server is never done by the wizard itself: apply leaves a pending approval for
-// `host.rent` or `where.move`, which a person approves at the terminal (D41).
+// `host.rent` or `where.move`, which a person approves at the terminal.
 import type { Answers } from '@cardea/conversation';
 import { DIGITALOCEAN, digitaloceanDescriptor } from '../../adapters/host/digitalocean.js';
 import { HETZNER, hetznerDescriptor } from '../../adapters/host/hetzner.js';
@@ -35,7 +35,7 @@ export const MODEL_PLACES = ['hosted', 'local'] as const;
 /** The adapter a local model server is reached through. */
 export const LOCAL_MODEL_ADAPTER = 'llm.openai-compatible';
 
-/** The rentable hosts whose guide the rent step shows (PANT-3360). */
+/** The rentable hosts whose guide the rent step shows. */
 const RENTABLE: Readonly<Record<string, typeof hetznerDescriptor>> = {
   [HETZNER]: hetznerDescriptor,
   [IONOS]: ionosDescriptor,
@@ -52,7 +52,7 @@ function rentGuide(provider: string): string[] {
 /** Where Ollama, the usual local server, answers on the machine Cardea runs on. */
 export const LOCAL_MODEL_ADDRESS = 'http://localhost:11434/v1';
 
-// What each place is, in words (PANT-2746, f20: nine of thirty simulated personas stopped to work out
+// What each place is, in words (nine of thirty simulated personas stopped to work out
 // whether their front-desk PC or office server was "this machine" or "a server of yours").
 export const PLACE_STEP: CoreWizardStep = {
   id: WHERE_PLACE_KEY,
@@ -108,7 +108,7 @@ const RENT_STEP: CoreWizardStep = {
   ],
 };
 // Only OVH US is installed after the order, so only it asks the name the server installer gets a certificate
-// for (PANT-3688).
+// for.
 const OVH_RENT_STEP: CoreWizardStep = {
   ...RENT_STEP,
   fields: [
@@ -134,7 +134,7 @@ const OVH_RENT_STEP: CoreWizardStep = {
 export function wantsRental(answers: Answers): boolean {
   return answers[WHERE_PLACE_KEY] === 'rent-server';
 }
-// "Boot" in words, and what it means for calls (PANT-2746, f40, f12).
+// "Boot" in words, and what it means for calls.
 export const BOOT_STEP: CoreWizardStep = {
   id: WHERE_BOOT_KEY,
   title: 'Start when the computer turns on',
@@ -215,8 +215,8 @@ export function wantsLocalModel(answers: Answers): boolean {
 
 /**
  * True once the model section is set up with a model from a provider: the model choice then suggests the
- * recommended model, since without one the receptionist cannot hold a conversation (PANT-3162, walkthrough #2).
- * Skipped, the section leaves the model unset and asks for no key (B6.6); a script still takes its default.
+ * recommended model, since without one the receptionist cannot hold a conversation (walkthrough #2).
+ * Skipped, the section leaves the model unset and asks for no key; a script still takes its default.
  */
 export function setsUpHostedModel(answers: Answers): boolean {
   return answers['model.skip'] === false && !wantsLocalModel(answers);
@@ -228,7 +228,7 @@ function setsUpPhone(answers: Answers): boolean {
 }
 
 // A phone line that stays silent after a restart until someone runs `cardea start` looks broken, so with a
-// phone number "start at boot" is suggested (PANT-3162, walkthrough #19). A script still takes its default.
+// phone number "start at boot" is suggested (walkthrough #19). A script still takes its default.
 function bootStep(answers: Answers): CoreWizardStep {
   if (!setsUpPhone(answers)) return BOOT_STEP;
   return { ...BOOT_STEP, fields: BOOT_STEP.fields.map((field) => ({ ...field, suggested: true })) };
@@ -236,7 +236,7 @@ function bootStep(answers: Answers): CoreWizardStep {
 
 /** The "where it runs" questions that apply to these answers, before the memory choice. */
 export function whereSteps(answers: Answers): CoreWizardStep[] {
-  // Hetzner, IONOS and DigitalOcean prices need the account token, which only the terminal takes (D41), and
+  // Hetzner, IONOS and DigitalOcean prices need the account token, which only the terminal takes, and
   // Vultr offers a plan per size and region, so setup stops at the choice and the quote and rental continue at
   // the terminal.
   const provider = answers['where.provider'];
@@ -261,8 +261,8 @@ export function whereSteps(answers: Answers): CoreWizardStep[] {
 }
 
 /**
- * The questions of the model section before the model choice itself (PANT-3395: a section of its own). None
- * since PANT-3459: 16 of 18 simulated people read "Where the model runs" as where Cardea runs. Answers that still
+ * The questions of the model section before the model choice itself (a section of its own). None
+ * now: 16 of 18 simulated people read "Where the model runs" as where Cardea runs. Answers that still
  * give `where.models` keep it as a question of the plan, answered, so they apply as before and nothing more is asked.
  */
 export function modelSteps(answers: Answers): CoreWizardStep[] {
@@ -274,7 +274,7 @@ export function modelSteps(answers: Answers): CoreWizardStep[] {
  * defaults to the local server's; the operator may still choose any other.
  */
 export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): void {
-  // A model on your own computer, chosen at the one model question (PANT-3459), starts at the local server's address.
+  // A model on your own computer, chosen at the one model question, starts at the local server's address.
   if (!wantsLocalModel(answers)) {
     if (answers['adapters.llm'] !== LOCAL_MODEL_ADAPTER) return;
     for (const field of steps.flatMap((step) => step.fields))
@@ -289,7 +289,7 @@ export function preferLocalModel(steps: readonly PlanStep[], answers: Answers): 
       if (field.name === 'adapters.llm' && field.choices?.includes(LOCAL_MODEL_ADAPTER)) {
         field.default = LOCAL_MODEL_ADAPTER;
         delete field.silent;
-        // No hosted provider is marked recommended either: one was picked over the ticked one by its mark (PANT-3452).
+        // No hosted provider is marked recommended either: one was picked over the ticked one by its mark.
         for (const option of field.options ?? []) option.label = option.label.replace(/ \(recommended\)$/, '');
       }
       if (field.name === `${LOCAL_MODEL_ADAPTER}.baseUrl` && field.default === undefined) {

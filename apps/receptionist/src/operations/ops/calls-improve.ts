@@ -1,7 +1,7 @@
-// The improvement loop on the control surfaces (PANT-3316, D106). `calls.improve` runs the loop on a scored call;
+// The improvement loop on the control surfaces. `calls.improve` runs the loop on a scored call;
 // `calls.improve.accept` is a person agreeing to a proposal, `calls.improve.undo` puts an applied change back and
 // `calls.improve.list` shows both. `calls.improve.apply` is the one approval that holds every protected change of
-// a run: it applies only after a person approves it at the terminal (D41).
+// a run: it applies only after a person approves it at the terminal.
 //
 // What the loop drafted (the values and their reasons) is model text written from a call, so it reaches API and MCP
 // clients only as marked data under `untrusted`. Undo is not gated: it puts back values the receptionist had, and
@@ -46,7 +46,7 @@ const versionField = z
 const valueText = (value: unknown): string | null => (value === undefined ? null : JSON.stringify(value));
 
 /**
- * The text a person approves, for the terminal only (PR #460 review, finding 2): each setting with what is stored now
+ * The text a person approves, for the terminal only: each setting with what is stored now
  * and what it would become, word for word. JSON keeps a drafted line break or control character visible as an escape.
  */
 async function changeText(
@@ -342,7 +342,7 @@ export const callsImproveAcceptOperation: Operation<typeof acceptInput, typeof a
   scopes: ['write'],
   surfaces: { cli: true, api: true, mcp: true },
   mutates: true,
-  // Text callers hear needs a person (D41): reading the proposal decides; a proposal that cannot be read asks.
+  // Text callers hear needs a person: reading the proposal decides; a proposal that cannot be read asks.
   approvalRequiredWhen: async ({ slug, proposal }, check) => {
     if (slug === undefined || check?.services.improveHistory === undefined) return true;
     const history = await check.services.improveHistory(check.home, slug, { actor: 'system', via: 'cli' });

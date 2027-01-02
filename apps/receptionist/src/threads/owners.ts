@@ -1,8 +1,8 @@
-// Who answers a mail thread (PANT-2937, plan G24). Cardea keeps one owner per connection and thread
+// Who answers a mail thread (plan G24). Cardea keeps one owner per connection and thread
 // in the receptionist's own file: `cardea` (the receptionist may draft), `other_tool` (another
 // product answers it) or `operator` (the operator answers it). A thread with no row is Cardea's. A
 // thread where the operator sent mail that Cardea did not draft is marked `operator` when it is
-// first seen (`detected`); only the operator, at the terminal (D41), or a later dispatch changes an
+// first seen (`detected`); only the operator, at the terminal, or a later dispatch changes an
 // owner after that. A channel reads an owner and publishes each change once, as `thread.owner_changed`
 // on the session of the next message in that thread. Nothing here holds what a party wrote.
 import type { Store } from '../store/sqlite.js';

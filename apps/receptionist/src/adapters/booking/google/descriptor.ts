@@ -1,4 +1,4 @@
-// The `booking.google` adapter descriptor (PANT-2726, S10.13, D16-D19, D45, D69): books on this
+// The `booking.google` adapter descriptor: books on this
 // receptionist's own secondary calendar inside the shared concierge Google account. Every write sends
 // the attendees Google's invitation, change or cancellation, and a new meeting gets a Meet link unless
 // the request or `booking.meet_link` says no (calendar/google/secondary-calendar.ts).
@@ -199,7 +199,7 @@ export function bookingGoogleDescriptor(options: GoogleBookingOptions = {}): Ada
         calendarId: settings.calendar,
         receptionistSlug: scope.id,
         ...(settings.slotMinutes === undefined ? {} : { slotMinutes: settings.slotMinutes }),
-        // The receptionist's own plus address (D69), never the bare account shared by every receptionist.
+        // The receptionist's own plus address, never the bare account shared by every receptionist.
         ...(settings.account === undefined ? {} : { ownAddress: plusTagAddress(settings.account, scope.id) }),
       });
       return Object.freeze({ ...adapter, ...setup });

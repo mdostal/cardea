@@ -1,4 +1,4 @@
-// The functions behind the `channels` operations (channels plan 4.2, 4.9): list, connect, change the
+// The functions behind the `channels` operations: list, connect, change the
 // audience of, and disconnect one receptionist's text channels. The settings half of each change is
 // `setChannel` in src/settings/service.ts, which holds the approval and confirmation rules; this
 // module adds what lives outside the document: the adapter's secrets in the receptionist's
@@ -174,7 +174,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
         current.ok && (current.settings.document.channels ?? []).some((entry) => connectionKey(entry) === key);
       let settings = asked;
       const typed = new Map(secrets);
-      // Approved in the browser (PANT-3413): Google's answer came back to the operator listener, which already
+      // Approved in the browser: Google's answer came back to the operator listener, which already
       // traded it for the grant, and the client id typed in the page becomes the connection's setting.
       const typedClientId = typed.get(GMAIL_CLIENT_ID);
       typed.delete(GMAIL_CLIENT_ID);
@@ -203,7 +203,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       if (refused !== undefined) return { ok: false, reason: refused };
       const change = () =>
         deps.settings.setChannel(home, { slug, adapter, account, change: { kind: 'connect', settings } }, by);
-      // Another account keeps its values under its own names (PANT-2937): never the default's.
+      // Another account keeps its values under its own names: never the default's.
       const result = held
         ? await change()
         : await storedWith(

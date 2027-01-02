@@ -1,4 +1,4 @@
-// The inside step (s18-notice, D121 proposed): while the assistant sits in, it reads the meeting as it goes, with
+// The inside step: while the assistant sits in, it reads the meeting as it goes, with
 // the brief, the agenda and the inside levels of knowledge, and writes short notes for the operator only: something
 // forgotten, a question to ask, a fact to hand. It is modelled on the background brain: one model call with no
 // tools, under rules it cannot change, and its output is an origin of its own (`companion_note`) that never enters
@@ -32,7 +32,7 @@ import {
 } from '../../settings/schema.js';
 import { plain } from '../behaviour/text.js';
 
-/** Notes kept per call: plan section 7 default 5, range 0 (off) to 12 (setting `meetings.companion.notes_per_call`). */
+/** Notes kept per call: default 5, range 0 (off) to 12 (setting `meetings.companion.notes_per_call`). */
 export const NOTICE_NOTES = COMPANION_NOTES_PER_CALL;
 /** Seconds after a kept note before the next may be kept: default 90, range 30 to 600. */
 export const NOTICE_GAP_SECONDS = COMPANION_NOTE_GAP_SECONDS;
@@ -97,7 +97,7 @@ export const NOTICE_LIMITS: Readonly<NoticeLimits> = Object.freeze({
 
 /**
  * The limits for one meeting: the meeting receptionist's values, each overridden by the internal role's own value
- * when that role sets one (PANT-3493). Values outside a range are held to it when the step is created.
+ * when that role sets one. Values outside a range are held to it when the step is created.
  */
 export const noticeLimitsOf = (
   companion: MeetingSettings['companion'],
@@ -156,7 +156,7 @@ export interface InsideStep {
   /** Stops for the rest of the call: listening stopped, the meeting ended, or the operator said "stay quiet". */
   stop(reason?: CompanionStepStop): void;
   /**
-   * Moves the limits for the rest of the call (the operator's "more" and "less", s18-operator-replies), each kept
+   * Moves the limits for the rest of the call (the operator's "more" and "less"), each kept
    * within its range. A notes limit at or under the notes kept stops the step.
    */
   setLimits(change: Partial<NoticeLimits>): Readonly<NoticeLimits>;

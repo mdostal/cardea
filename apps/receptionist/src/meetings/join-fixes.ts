@@ -1,4 +1,4 @@
-// The one-line fix for each join failure whose cause Cardea knows (PANT-3268). `meetings list`,
+// The one-line fix for each join failure whose cause Cardea knows. `meetings list`,
 // `meetings show` and the live view show it next to the reason; the operator UI keeps the same
 // words in apps/operator-ui/src/meetings/text.ts, and a contract test holds the two together.
 import type { JoinFailure, JoinRefusal } from '../contracts/meeting.js';

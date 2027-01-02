@@ -1,11 +1,11 @@
-// The Roles screen (PANT-3388): which assistants answer for the selected role. Tick the assistants, choose
+// The Roles screen: which assistants answer for the selected role. Tick the assistants, choose
 // the default, answer with one, share calls in a weighted mix (1 to 100 each) and keep the same assistant for a
-// returning caller, or let them take turns, a week each (PANT-3614: the turns live here, not on Customize). This
+// returning caller, or let them take turns, a week each (the turns live here, not on Customize). This
 // is the one home of who does a role; who answers one number is on that number's card. `/roles?role=<slug>`
 // opens one role, so another page can lead here.
 //
 // A browser never stores a pairing: `roles.assign` from here is always a pending approval that the
-// signed-in person decides on this page (D110). A change that would put one assistant on both
+// signed-in person decides on this page. A change that would put one assistant on both
 // sides of the wall shows the warning first. The screen can only see the roles this session may reach, so
 // the approval itself, which sees every role, has the final word on the warning.
 // Assistant names and manner are operator text and are rendered as plain text, never as HTML.
@@ -121,7 +121,7 @@ export function assignInput(role: RolePairing, draft: Draft): { input: RoleAssig
   return { input: { ...input, weights } };
 }
 
-/** `/roles`, and `/roles/<assistant>/customize` for one assistant's voice, persona and character (PANT-3532). */
+/** `/roles`, and `/roles/<assistant>/customize` for one assistant's voice, persona and character. */
 export function Roles() {
   const { assistant, part } = useParams<{ assistant?: string; part?: string }>();
   return assistant && part === 'customize' ? <Customize key={assistant} assistant={assistant} /> : <WhoAnswers />;

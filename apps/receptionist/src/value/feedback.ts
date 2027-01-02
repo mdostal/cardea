@@ -1,4 +1,4 @@
-// Feedback from outcomes to the value policy (s21-value-feedback, PANT-3407, D106, D117).
+// Feedback from outcomes to the value policy.
 //
 // The operator marks a rated item "worth it: yes or no" after its call. When a pattern holds over enough
 // marks of one kind of request, this step proposes a per-kind rule that moves the operator's threshold for

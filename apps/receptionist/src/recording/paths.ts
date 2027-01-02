@@ -1,11 +1,11 @@
-// What each way of reaching a receptionist records (s1-recording-minimum, D26), stated plainly for
+// What each way of reaching a receptionist records, stated plainly for
 // the wizard, the doctor and the documentation. Audio is the carrier's service on the phone
-// path and Cardea's own in a meeting (PANT-4250); every other path keeps a transcript and nothing else. No imports: the wizard's
+// path and Cardea's own in a meeting; every other path keeps a transcript and nothing else. No imports: the wizard's
 // recording step reads this text.
 
 /**
- * `text` is every text channel (c4-channel-message-contract): never audio capable. `meeting` is a
- * meeting the receptionist joined (j3-meeting-join-contract): notes as for a call, audio only when
+ * `text` is every text channel: never audio capable. `meeting` is a
+ * meeting the receptionist joined: notes as for a call, audio only when
  * the meeting setting allows it and the joiner can record.
  */
 export type RecordingPath = 'phone' | 'browser_voice' | 'terminal' | 'text' | 'meeting';
@@ -39,7 +39,7 @@ const KEPT_HERE: readonly string[] = ['channel.phone-plivo'];
 /** The one way of running a phone call that hears a caller ask to stop, so the only one that records. */
 const HEARS_STOP = 'voice_runtime.carrier_speech';
 
-/** Whether the sound of a receptionist's phone calls can be recorded, and where it is kept (PANT-3736). */
+/** Whether the sound of a receptionist's phone calls can be recorded, and where it is kept. */
 export interface CallRecording {
   /** `not_this_company`: Cardea cannot record there. `not_this_way`: the voice runtime cannot. `no_phone`: no line. */
   possible: 'yes' | 'no_phone' | 'not_this_company' | 'not_this_way';

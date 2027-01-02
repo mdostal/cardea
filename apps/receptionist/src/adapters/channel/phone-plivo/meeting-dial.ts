@@ -1,4 +1,4 @@
-// The one place Cardea starts a phone call to a meeting at Plivo (PANT-4256, D33): the fourth place that may dial there
+// The one place Cardea starts a phone call to a meeting at Plivo: the fourth place that may dial there
 // at all (test/boundary/operator-dial.test.ts). Only `meeting.ts` imports it, and only the shared leg table's `join`
 // calls `place` (test/boundary/meeting-dial-only-from-join.test.ts), which checks the number against the number policy
 // immediately before. It decides nothing itself.

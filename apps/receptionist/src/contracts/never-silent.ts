@@ -1,4 +1,4 @@
-// The caller is never left in silence (PANT-2780): every end, failure and pause speaks one of these
+// The caller is never left in silence: every end, failure and pause speaks one of these
 // fixed lines first. None of them is model-written, and nothing the caller says changes them.
 
 /** The fixed lines a runtime or channel speaks when nothing else would be said. */
@@ -21,7 +21,7 @@ export const NEVER_SILENT_LINES: NeverSilentLines = Object.freeze({
 });
 
 /**
- * What is said before a conversation closes that had no line of its own (PANT-4143): an end from outside a turn is
+ * What is said before a conversation closes that had no line of its own: an end from outside a turn is
  * no silent hang-up either. A put-through needs none; the ringing says it.
  */
 export function closingWords(
@@ -34,7 +34,7 @@ export function closingWords(
 }
 
 /**
- * What a person says while they think, for the rare turn that really takes long (PANT-3610): said once in that turn,
+ * What a person says while they think, for the rare turn that really takes long: said once in that turn,
  * another one each time. An ordinary pause gets none: a line there only lands on top of the answer.
  */
 export const WAIT_LINES: readonly string[] = Object.freeze([

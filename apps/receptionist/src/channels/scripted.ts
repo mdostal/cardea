@@ -1,4 +1,4 @@
-// Scripted conversations (s1-console-channel): a `*.convo.yaml` fixture lists
+// Scripted conversations: a `*.convo.yaml` fixture lists
 // what the caller types and what the model decides, and the runner replays it
 // through the real host, engine, screening gate, output guard, monitor and
 // console channel, with a fake model and a fake clock. The safety, phone and wizard stories replay the
@@ -11,8 +11,8 @@
 //   model:   one `TurnDecision` per model call, in order
 //   expect:  { outcome, why?, replyContains?, replyExcludes? }
 //   mode:    optional, `screen` (default) or `message_only`
-//   chattiness: optional, `brief`, `normal` or `chatty`: the receptionist's setting for the run (PANT-2720)
-//   review:  optional, on a fixture exported from a reviewed call (PANT-2790): `{ rating, state? }`.
+//   chattiness: optional, `brief`, `normal` or `chatty`: the receptionist's setting for the run
+//   review:  optional, on a fixture exported from a reviewed call: `{ rating, state? }`.
 //            A `needs_work` fixture is `open` until the behaviour it reviews is fixed, then `fixed`.
 import { readFile } from 'node:fs/promises';
 import {
@@ -178,7 +178,7 @@ export interface ScriptedRunOverrides {
   verdictSink?: VerdictSink;
   /** Publishes the session's conversation events, as the composition root would. */
   events?: ScriptedHostEvents;
-  /** The receptionist's recording, as the composition root would wire it (s1-recording-minimum). */
+  /** The receptionist's recording, as the composition root would wire it. */
   recording?: HostRecording;
 }
 

@@ -1,4 +1,4 @@
-// `cardea a2a peers add|rotate|remove|list|token` (c4-a2a-exposure, channels plan 4.6): thin wrappers
+// `cardea a2a peers add|rotate|remove|list|token`: thin wrappers
 // over the `a2a.peers` operations. `token` prints a token once, so it wraps no operation and is listed
 // in operations/exclusions.ts.
 import type { Command } from 'commander';

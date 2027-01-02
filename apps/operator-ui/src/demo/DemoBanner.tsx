@@ -10,7 +10,7 @@ export const TRY_SETUP = 'Try the setup';
 
 /**
  * At the top of every screen: this is a demo of an invented business already set up, nothing leaves the page,
- * the step-by-step setup to try (PANT-3734), and how to get the real thing.
+ * the step-by-step setup to try, and how to get the real thing.
  */
 export function DemoBanner({ client }: { client: DemoClient }) {
   const off = useSyncExternalStore(client.subscribe, client.offScript, client.offScript);

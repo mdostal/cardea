@@ -1,4 +1,4 @@
--- PANT-4247 (s42-nothing-lost): a joined meeting's words are written while it runs, so that a service that is
+-- A joined meeting's words are written while it runs, so that a service that is
 -- killed loses none of them. `meeting_runs` has a row for each meeting this service is in or walks into: what it is
 -- there for, why it is leaving, who said "stop recording", and how often a start walked back in. `meeting_live` is
 -- one conversation that is being held, and `meeting_live_lines` its words so far, each with its offset from

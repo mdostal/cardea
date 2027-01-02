@@ -1,4 +1,4 @@
-// What the console prints (s1-console-channel). Every caller and model text is
+// What the console prints. Every caller and model text is
 // printed inert (control characters escaped), so nothing typed or generated
 // can move the cursor or fake a line. A forward shows the target's label,
 // never its number: the console holds no number to show.

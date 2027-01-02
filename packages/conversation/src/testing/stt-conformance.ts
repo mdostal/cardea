@@ -1,4 +1,4 @@
-// The suite every `stt` adapter passes (D24). It asks the instance what it takes and holds it to that,
+// The suite every `stt` adapter passes. It asks the instance what it takes and holds it to that,
 // so it has no case for one adapter. Imports no test framework.
 import {
   type HeardPhrase,

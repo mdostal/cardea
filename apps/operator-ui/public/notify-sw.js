@@ -2,7 +2,7 @@
 // cannot construct a notification itself (Chrome on Android), the page asks the service worker to
 // show it; a click brings Cardea to the front on the screen the notification is about. Nothing here caches or fetches.
 //
-// Web push (s12-push): a push body is `{kind, id}` and nothing else, so what is shown is a fixed line
+// Web push: a push body is `{kind, id}` and nothing else, so what is shown is a fixed line
 // per kind, never text from a caller. A click opens the screen for the kind with the item selected;
 // the screen reads the rest from the install with this browser's own session.
 const PUSH_KINDS = {
@@ -14,11 +14,11 @@ const PUSH_KINDS = {
   notes: { title: 'Call notes ready', body: 'The notes and action items of a call are ready.', screen: 'calls' },
   // The live view shows the ask with its answers; the id is the meeting's.
   cover: { title: 'People are waiting', body: 'A meeting you are late for asks before it starts.', screen: 'live' },
-  // A booking held for the operator's yes; the Inbox shows it first with Approve and Turn it down (PANT-3416).
+  // A booking held for the operator's yes; the Inbox shows it first with Approve and Turn it down.
   request: { title: 'A booking waits for your yes', body: 'Approve it or turn it down.', screen: 'inbox' },
-  // A private note of the internal assistant (s18-private-notes): never the note, the id is the meeting's.
+  // A private note of the internal assistant: never the note, the id is the meeting's.
   companion: { title: 'New note', body: 'The internal assistant wrote you a note.', screen: 'live' },
-  // A caller who got nobody (PANT-3654): the id is the call's, and Calls shows it as missed.
+  // A caller who got nobody: the id is the call's, and Calls shows it as missed.
   missed: { title: 'Missed call', body: 'A caller got nobody. See Calls.', screen: 'calls' },
 };
 // The ids the install hands out (`EVENT_ID_PATTERN`, approval ids in base64url).

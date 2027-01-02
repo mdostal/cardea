@@ -1,4 +1,4 @@
-// `cardea doctor` check for the shared page of all companies (PANT-4911).
+// `cardea doctor` check for the shared page of all companies.
 // Silent when the shared page is not set up on this account; otherwise reports whether it runs,
 // on which address, and which joined company it cannot reach.
 import { existsSync } from 'node:fs';

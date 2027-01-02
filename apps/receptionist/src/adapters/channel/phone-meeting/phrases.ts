@@ -1,4 +1,4 @@
-// What a conference bridge says by itself (j3-dial-in-join, meetings plan 4.3): fixed phrases, kept as
+// What a conference bridge says by itself: fixed phrases, kept as
 // data, matched in code. The bridge is a machine, so nothing on these lists is ever a turn, and no
 // model decides whether the receptionist was let in.
 //

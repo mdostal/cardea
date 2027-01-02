@@ -11,9 +11,9 @@ import type { TalkJoin } from './talk-server.js';
 export interface PhoneServer {
   rooms: RoomControl;
   caller(room: string): JoinCaller;
-  /** The join for a meeting bot page (`meet-` rooms, s1-livekit-meetings). */
+  /** The join for a meeting bot page (`meet-` rooms). */
   page?(room: string): Promise<TalkJoin>;
-  /** A new `talk-` room for the operator's voice on the Talk page (PANT-3415). */
+  /** A new `talk-` room for the operator's voice on the Talk page. */
   talk?(trying?: TriedAssistant): TalkLeg;
 }
 

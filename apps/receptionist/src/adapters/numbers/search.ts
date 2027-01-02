@@ -1,4 +1,4 @@
-// What every phone company's number search shares (PANT-3544): one check of the question against the filters the
+// What every phone company's number search shares: one check of the question against the filters the
 // adapter declares, and pages for the companies whose search has a size but no page.
 import {
   NUMBERS_SEARCH_CAP,

@@ -318,17 +318,17 @@ export interface StartServiceOptions {
   channelsPollMs?: number;
   /** Test seam: how web pushes reach the push service (the fake push service of the phone path e2e). */
   pushFetch?: typeof fetch;
-  /** Test seam: how keys typed in the browser are checked with their provider (PANT-3412). */
+  /** Test seam: how keys typed in the browser are checked with their provider. */
   keyCheckFetch?: typeof fetch;
-  /** Test seam: how the default lookup reads a homepage (s24-research), in place of the network: the fake fetcher. */
+  /** Test seam: how the default lookup reads a homepage, in place of the network: the fake fetcher. */
   lookupGet?: typeof publicGet;
-  /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran (PANT-3415). */
+  /** Test seam: the Talk page's voice legs, as if each named receptionist's local voice ran. */
   talkVoice?: TalkVoiceSeam;
-  /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
+  /** Test seam: the listener and the voice of the Talk page's conversations on a Google key. */
   talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
   /**
    * Restarts this process on the program the installer put in its place; given, the service watches for
-   * one and calls it once nothing is live (PANT-3605). Only the process owner (`cardea start`) gives it.
+   * one and calls it once nothing is live. Only the process owner (`cardea start`) gives it.
    */
   restartForUpdate?: () => Promise<void>;
 }
@@ -337,7 +337,7 @@ export interface StartServiceOptions {
 export interface TalkVoiceSeam {
   ready: readonly string[];
   leg(slug: string, trying?: TriedAssistant): TalkLeg | undefined;
-  /** The pair's speech-to-text alone, for speaking into a text box (PANT-3517). */
+  /** The pair's speech-to-text alone, for speaking into a text box. */
   listening?(slug: string): Promise<StreamingStt | undefined>;
 }
 
@@ -356,7 +356,7 @@ export interface StartedService {
   readonly listeners: Listeners;
   /** The process's conversation event bus and live journal; the event stream follows them. */
   readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
-  /** The call screen's room on that bus (s24-rehearsal drives its steps with stand-in models). */
+  /** The call screen's room on that bus (the rehearsal test drives its steps with stand-in models). */
   readonly screen: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
   /** Every ready receptionist's connected text channels as they stand now. */
   channels(): { slug: string; channels: ConnectedChannelView[] }[];
@@ -434,7 +434,7 @@ async function repointNumbers(home: HomePath, phone: PhoneSetup, which: 'all' | 
   return { connected, refused };
 }
 
-/** How long a command waits for the running service to send an approved mail (PANT-2940). */
+/** How long a command waits for the running service to send an approved mail. */
 const SEND_ANSWER_MS = 60_000;
 
 const readinessWith = (mechanism: Pick<AdapterMechanism, 'joinerKinds'>) =>
@@ -504,7 +504,7 @@ export function instanceServices(
       return spec.kind === 'github' ? releasesUrl(spec.repo) : undefined;
     },
   });
-  // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
+  // The public https address of the phone company's calls, and the DNS record it needs.
   const publicAddress = createPublicAddress({
     store: publicAddressStore,
     server: () => where.server(),
@@ -516,9 +516,9 @@ export function instanceServices(
     },
     ...(mechanism.addressFetch === undefined ? {} : { fetcher: mechanism.addressFetch }),
   });
-  // Cardea checking for, verifying and installing its own releases (PANT-3318).
+  // Cardea checking for, verifying and installing its own releases.
   const update = createUpdateServices({ version, env });
-  // The trusted https address a phone reaches the operator listener on (D92).
+  // The trusted https address a phone reaches the operator listener on.
   const operatorAddress = createOperatorAddressService({
     store: systemStoreSettings,
     env,
@@ -534,7 +534,7 @@ export function instanceServices(
   });
   return {
     ...coreServices,
-    // Setting up by chat (PANT-3394): what lasts of it is in the registry, so any process of this home can hold it.
+    // Setting up by chat: what lasts of it is in the registry, so any process of this home can hold it.
     setupChat: createSetupChats({
       registry: mechanism.registry,
       env,
@@ -596,7 +596,7 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
-    // Streams a call's audio from the carrier with the stored key (s7-recording-playback).
+    // Streams a call's audio from the carrier with the stored key.
     recordingPlayback: (home, slug, callId, playOpts) =>
       playRecording(
         {
@@ -685,7 +685,7 @@ export function instanceServices(
         throw new Error('The receptionist service must be running to send an approved reply.');
       },
       mailConnections: storedMailConnections,
-      // An approved reply is sent by the running service, which has the connections (PANT-2940, s46-gate).
+      // An approved reply is sent by the running service, which has the connections.
       async forward(home, slug, id, text, seen) {
         const input = {
           slug,
@@ -697,7 +697,7 @@ export function instanceServices(
         return answer === undefined ? undefined : answer.ok ? { ok: true } : answer;
       },
     }),
-    // A CLI process holds no mail connection: it asks the running service to draft what waits (PANT-2939).
+    // A CLI process holds no mail connection: it asks the running service to draft what waits.
     dispatch: {
       async nudge(home, slug) {
         const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
@@ -725,7 +725,7 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
-        // An install from before 0.1.3 that is still set to the changing link has no way in (D264).
+        // An install from before 0.1.3 that is still set to the changing link has no way in.
         if ((await readTunnelStatus(home)).provider === REMOVED_PROVIDER) {
           findings.push({ level: 'fail', message: LINK_REMOVED, fix: LINK_REMOVED_FIX });
         }
@@ -747,7 +747,7 @@ export function instanceServices(
             open: (h) => mechanism.open(h),
           })),
         );
-        // What a receptionist lacks for a meeting is told before the meeting, and here (PANT-3284).
+        // What a receptionist lacks for a meeting is told before the meeting, and here.
         findings.push(
           ...(await readinessDoctorFindings(
             home,
@@ -809,7 +809,7 @@ export function routedAdapters(registry: Registry): RoutedAdapter[] {
 export async function startService(opts: StartServiceOptions): Promise<StartedService> {
   const { home } = opts;
   if (!isInitialised(home)) throw new Error(notInitialised(home));
-  // The setup guides the browser shows link to the install's own sign-up pages, if it chose any (PANT-3528).
+  // The setup guides the browser shows link to the install's own sign-up pages, if it chose any.
   await loadSignUpChoice(home);
   const env = opts.env ?? process.env;
   const requested = opts.config ?? resolveListenConfig(env);
@@ -873,14 +873,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     bus,
     journal,
     pairing,
-    // A held request reaches the operator's channels and, where it is on, a push (PANT-3416).
+    // A held request reaches the operator's channels and, where it is on, a push.
     bookingRequested: (slug, request) => {
       void pushing?.notifier.notify('request', request.id, slug);
       return notices?.bookingRequested(slug, request);
     },
     handover: (slug) => pushing?.handover(slug),
     missed: (slug, callId) => void pushing?.notifier.notify('missed', callId, slug),
-    // The caller hears the truth and leaves a message; the operator hears why nobody's phone rang (PANT-4256).
+    // The caller hears the truth and leaves a message; the operator hears why nobody's phone rang.
     noLine: (slug) =>
       void notices
         ?.tell(
@@ -897,7 +897,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     runtime ??= mechanism.open(home, live);
     return runtime;
   };
-  // The calls Cardea places to the operator's own confirmed number (PANT-3665). What the last run left open is over
+  // The calls Cardea places to the operator's own confirmed number. What the last run left open is over
   // and is never placed again.
   await settleOperatorCalls(home, Date.now());
   const operatorCalls = createOperatorCallSide({
@@ -908,7 +908,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   });
   // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
   const voiceReady = new Set<string>(opts.talkVoice?.ready ?? []);
-  // Without a local voice pair, the Talk page's voice runs on the receptionist's Google key (PANT-3420).
+  // Without a local voice pair, the Talk page's voice runs on the receptionist's Google key.
   const talkGoogle =
     mechanism.stored === undefined
       ? undefined
@@ -922,7 +922,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
           ...opts.talkGoogle,
         });
-  // Which of the two holds a conversation, so the voice chosen for the assistant is the one heard (PANT-3532).
+  // Which of the two holds a conversation, so the voice chosen for the assistant is the one heard.
   const voiceRoute = (slug: Slug, voice?: CharacterVoice) =>
     talkVoiceRoute(
       {
@@ -972,7 +972,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           live,
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
         });
-  // The try-it conversations (PANT-3007): the stored receptionists with no memory, and no live side.
+  // The try-it conversations: the stored receptionists with no memory, and no live side.
   const tryIt =
     mechanism.stored === undefined
       ? undefined
@@ -983,7 +983,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
         });
   // The connected text channels of every ready receptionist, side by side with its phone channel
-  // (channels plan 4.2). They need the stored settings, like the Talk page.
+  //. They need the stored settings, like the Talk page.
   const warnFor = (slug: string, error: unknown, message: string) =>
     logger.warn({ err: error, receptionist: slug }, message);
   const connected: ConnectedSide | undefined =
@@ -1010,8 +1010,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
           peers: (slug) => createAgentPeers(home, slug),
           publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
-          // The operator's private replies to the internal assistant, read before the Slack conversation
-          // (s18-operator-replies). Late-bound: the meetings are made below, and a message comes after start.
+          // The operator's private replies to the internal assistant, read before the Slack conversation.
+          // Late-bound: the meetings are made below, and a message comes after start.
           operatorReply: (slug, message) =>
             slackOperatorReplies({
               secrets: secretsBackend,
@@ -1020,7 +1020,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
                 const result = await meetings.companionReply(to as Slug, { text }, by);
                 return result.ok ? result.message : result.reason;
               },
-              // A short fixed confirmation in the verified DM (s18-speak-up), never the reply's words.
+              // A short fixed confirmation in the verified DM, never the reply's words.
               confirm: (to, text) => noteDelivery?.tell(to, text) ?? Promise.resolve(false),
               ignored: (to, reason) => meetings.companionIgnored(to as Slug, reason),
             })(slug, message),
@@ -1046,7 +1046,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           },
           warn: warnFor,
         });
-  // Dates in outgoing messages are checked against the calendars connected here (s46-dates).
+  // Dates in outgoing messages are checked against the calendars connected here.
   const closeDiary =
     mechanism.stored === undefined
       ? undefined
@@ -1060,7 +1060,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             warn: warnFor,
           }),
         );
-  // Notetaker fallback (PANT-2763): the offer of local capture goes to the operator's own channels, once.
+  // Notetaker fallback: the offer of local capture goes to the operator's own channels, once.
   const fallback = createMeetingFallbackServices({ notify: async (slug, text) => notices?.tell(slug, text) });
   const meetings = createLiveMeetings({
     followUpSlugs: async () =>
@@ -1069,26 +1069,26 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     registry: mechanism.registry,
     runtime: openedHome,
     live,
-    // The call screen's points step (s24-points) runs under the room's gate, wall and spend.
+    // The call screen's points step runs under the room's gate, wall and spend.
     screen: live.screenRoom,
     kinds: mechanism.joinerKinds,
     keepName: keepOperatorName,
     warn: warnFor,
     ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
     ...(opts.memory === undefined ? {} : { memory: opts.memory }),
-    // Networking mode (PANT-2766): the intro ask and the follow-up packet go to the operator's channels.
+    // Networking mode: the intro ask and the follow-up packet go to the operator's channels.
     notify: async (slug, text) => notices?.tell(slug, text),
-    // Cover for me's ask (s19-ask-first): a push of kind cover carries the meeting id only (D77, D92).
+    // Cover for me's ask: a push of kind cover carries the meeting id only.
     push: async (slug, id) => pushing?.notifier.notify('cover', id, slug),
     coverLink: (_slug, id) =>
       operatorUrl === undefined ? undefined : `${operatorUrl.replace(/\/$/, '')}/ui/live/${encodeURIComponent(id)}`,
-    // Private notes (s18-private-notes): the verified Slack DM and a `companion` push, nowhere else.
+    // Private notes: the verified Slack DM and a `companion` push, nowhere else.
     privateNote: (slug, id, note, mode) => {
       void noteDelivery?.deliver(slug, id, note, mode).catch((error: unknown) => {
         warnFor(slug, error, 'a private note could not be delivered');
       });
     },
-    // A room line waiting for the operator's yes (s18-speak-up): to the verified Slack DM with how to approve it.
+    // A room line waiting for the operator's yes: to the verified Slack DM with how to approve it.
     roomLine: (slug, id, { lineId, text }) => {
       const approve = `cardea meetings companion approve ${slug} ${id} ${lineId}`;
       const body = `It would like to say in the room, if you say yes within a minute:\n> ${text}\nTo say yes, run: ${approve}`;
@@ -1102,7 +1102,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         actor: 'system',
         via: 'cli',
       });
-      // The follow-up packet (PANT-2767) rides on the same push; a packet that fails leaves the harvest line.
+      // The follow-up packet rides on the same push; a packet that fails leaves the harvest line.
       const by = { actor: 'system', via: 'cli' } as const;
       const packet = await meetingContacts(mechanism)
         .followUp(home, slug, id, by)
@@ -1113,18 +1113,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await fallback.observe(home, slug, id);
     },
   });
-  // Local capture (PANT-2762): the running service holds the audio of every capture.
+  // Local capture: the running service holds the audio of every capture.
   const capture = createMeetingCaptureServices({
     live: {
       source(wanted) {
         const id = pickCaptureSource(wanted);
         return id === undefined ? undefined : createProcessCaptureSource(id);
       },
-      // The voice pair's own speech first; without one, the Google key the receptionist already has (PANT-3740).
+      // The voice pair's own speech first; without one, the Google key the receptionist already has.
       speech: async (slug) => (await mechanism.captureSpeech(openedHome(), slug)) ?? talkGoogle?.listening(slug),
-      // Opt-in (s18-notice): what a capture hears feeds the inside step for that meeting.
+      // Opt-in: what a capture hears feeds the inside step for that meeting.
       inside: async (slug, meetingId) => meetings.insideFeed?.(slug, meetingId),
-      // The call screen's steps may run on a capture with its notice (s24-listening-gate).
+      // The call screen's steps may run on a capture with its notice.
       listening: (slug, meetingId, running, reason) => live.screenGate.capture(slug, meetingId, running, reason),
       notify: async (slug, text) => notices?.tell(slug, text),
     },
@@ -1163,7 +1163,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     linkedin: liveLinkedin,
     desk: deskService(mechanism, liveLinkedin),
     ...live.services,
-    // The call screen's lookups (s24-research) through the receptionist's chosen adapter, on the shared home.
+    // The call screen's lookups through the receptionist's chosen adapter, on the shared home.
     lookup: (_home, slug) => lookupOf(openedHome().resolver, slug, lookupCompany),
     meetingChat: createMeetingChatServices({ bus }),
     meetingCapture: capture,
@@ -1187,14 +1187,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       settings: createSettingsServices({ registry: mechanism.registry }),
       ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
-    // The daily morning brief (PANT-3340) sends through the connections this service holds.
+    // The daily morning brief sends through the connections this service holds.
     ...(connected === undefined
       ? {}
       : { dailyBrief: { channelsOf: (slug: string) => connected.get(slug), operatorUrl: () => operatorUrl } }),
     ...(connected === undefined
       ? {}
       : {
-          // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
+          // The running service holds the mail connections, so it prepares a dispatch's mail drafts.
           dispatch: {
             contactCheck: contactCheckIn(openedHome),
             async dial(slug, from, to, permit) {
@@ -1227,7 +1227,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             },
           },
           replies: runningReplies,
-          // Searching old mail (PANT-5010) goes through the finder of a connection this service runs, at its pace.
+          // Searching old mail goes through the finder of a connection this service runs, at its pace.
           mailFinders: (h, slug) =>
             h !== home
               ? []
@@ -1269,7 +1269,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   };
   const records = createCallRecordsService();
   // One notice per taken message, or per conversation that needs the operator, to every running
-  // operator-only channel (channels plan 4.3). The caller's text only with `notices.include_summary`.
+  // operator-only channel. The caller's text only with `notices.include_summary`.
   let operatorUrl: string | undefined;
   notices =
     connected === undefined
@@ -1312,7 +1312,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
-  // One morning brief a day for the whole install (PANT-3340): off until the operator sets a destination.
+  // One morning brief a day for the whole install: off until the operator sets a destination.
   const dailyBrief =
     connected === undefined
       ? undefined
@@ -1323,7 +1323,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
-  // The full notes of a meeting (PANT-4251): off until the operator chooses where they go.
+  // The full notes of a meeting: off until the operator chooses where they go.
   const notesTo =
     connected === undefined
       ? undefined
@@ -1334,7 +1334,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           operatorUrl: () => operatorUrl,
           warn: (fields, message) => logger.warn(fields, message),
         });
-  // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
+  // Web push to the operator's subscribed browsers: pending approvals, handovers, bookings
   // and taken messages, each as `{kind, id}` only.
   const secretsBackend = openSecretBackend({ home, env });
   const push = startPushService({
@@ -1382,7 +1382,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
     const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
-    // What an earlier run left half sent, before anything new can go out (s46-gate).
+    // What an earlier run left half sent, before anything new can go out.
     const installed = await openSystemStore(home);
     try {
       await recoverSends(home, installed.outgoing, ready, Date.now, (slug, error) =>
@@ -1407,7 +1407,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       mount = createMount({
         adapters: routed,
         async resolveBinding(routeId) {
-          // An install that moved somewhere else answers nothing here (PANT-2886).
+          // An install that moved somewhere else answers nothing here.
           const standing = await registryStore.installSettings();
           if (movedAway(standing) !== undefined) return undefined;
           const line = await registryStore.phoneRoute(routeId);
@@ -1439,10 +1439,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
       });
     }
-    // The account's list of the Cardeas on this computer, kept in no install (s29-org-menu, D140).
+    // The account's list of the Cardeas on this computer, kept in no install.
     const installs = openInstallsList(env, home);
     try {
-      // The stored operator address and a check in progress pass the host guard (D92).
+      // The stored operator address and a check in progress pass the host guard.
       const operatorHosts = createOperatorHosts(home, { readStored: systemStoreSettings.read });
       await operatorHosts.refresh();
       const extraHosts = (request: FastifyRequest) => operatorHosts.hosts(request);
@@ -1488,9 +1488,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bindHost: config.operator.host,
           extraHosts,
           audit: (kind) => recordUiAudit(home, kind),
-          // The Talk page's voice (PANT-3415): a leg into the receptionist's running local voice pair, else
-          // one on its Google key (PANT-3420).
-          // A setup interview is held on the Google key (PANT-3461).
+          // The Talk page's voice: a leg into the receptionist's running local voice pair, else
+          // one on its Google key.
+          // A setup interview is held on the Google key.
           voice: async (name, how) => {
             const slug = name as Slug;
             if (how.interview !== undefined) return talkGoogle?.leg(slug, how);
@@ -1501,14 +1501,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               return opts.talkVoice?.leg(slug, trying) ?? phoneRooms(openedHome(), slug).server?.talk?.(trying);
             return route === 'google' ? talkGoogle?.leg(slug, how) : undefined;
           },
-          // Speaking into a text box (PANT-3517): the speech-to-text Talk by voice would use, in the same order, so the
+          // Speaking into a text box: the speech-to-text Talk by voice would use, in the same order, so the
           // page's "who hears it" line from talk.voice holds for it too.
           dictation: async (slug) =>
             (await voiceRoute(slug as Slug)) === 'pair'
               ? ((await opts.talkVoice?.listening?.(slug)) ??
                 mechanism.voiceSpeech(home, openedHome(), slug as Slug).catch(() => undefined))
               : talkGoogle?.listening(slug as Slug).catch(() => undefined),
-          // The other Cardeas of this computer and "Add an organisation" (s29-org-menu, D140).
+          // The other Cardeas of this computer and "Add an organisation".
           installs: {
             list: installs,
             add: (name, ownPort) =>
@@ -1536,7 +1536,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     } catch (error) {
       throw bindError(error);
     }
-    // This install's entry in the account's list of Cardeas (s29-org-menu), so the menu of another one links here.
+    // This install's entry in the account's list of Cardeas, so the menu of another one links here.
     // Best effort, and only where 127.0.0.1 reaches the operator listener.
     if (LISTED_HOSTS.has(config.operator.host)) {
       try {
@@ -1606,7 +1606,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
-    // A program the installer puts in place is picked up once nothing is live (PANT-3605).
+    // A program the installer puts in place is picked up once nothing is live.
     const restartForUpdate = opts.restartForUpdate;
     installWatch =
       restartForUpdate === undefined
@@ -1665,14 +1665,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
     log: logger,
   });
-  // What was said becomes findable a moment after a conversation ends, and once for all earlier ones (PANT-4255).
+  // What was said becomes findable a moment after a conversation ends, and once for all earlier ones.
   const findIndex = startFindIndex({
     home,
     receptionists: () => receptionistStatus(home),
     live: async (slug) => (await live.services.liveCalls(home, slug)).list().length > 0,
     log: logger,
   });
-  // Recordings still at the phone company are brought here now and every ten minutes (PANT-3736).
+  // Recordings still at the phone company are brought here now and every ten minutes.
   const recordings = startRecordingsCollection({
     round: async () =>
       collectRecordings({
@@ -1685,7 +1685,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     log: logger,
   });
   // Every night at 03:00, a copy of every receptionist to the install storage adapter, when one other
-  // than this machine is chosen (PANT-2887: storage.restic sends it off-site, encrypted).
+  // than this machine is chosen (storage.restic sends it off-site, encrypted).
   // The choice is read each night, so connecting backups while this runs needs no restart.
   const nightly = startNightlyStorageCopy({
     home,
@@ -1699,20 +1699,20 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       ),
     onError: (error) => logger.warn({ err: error }, 'nightly backup to the install storage adapter failed'),
   });
-  // A published phone agent follows its receptionist's public facts (s28-phone-agent): republished when they change.
+  // A published phone agent follows its receptionist's public facts: republished when they change.
   const phoneAgentServices = createPhoneAgentServices({ open: (opened) => mechanism.open(opened) });
   const phoneAgentRefresh = startPhoneAgentRefresh({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     refresh: (slug) => phoneAgentServices.refresh(home, slug as Slug),
     warn: (message) => logger.warn(message),
   });
-  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook (PANT-2939).
+  // Holds the drafts and follow-ups of dispatches that wait, and delivers outcomes to a webhook.
   const dispatches = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
     work: (slug) =>
       withDispatch(home, slug as Slug, { ...(services.dispatch ?? {}) }, dispatchSettings, async (engine, store) => {
         await engine.work();
-        // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on (PANT-3530).
+        // A one-pager ask a call made leaves by itself only with `house_rules.one_pager_auto_send` on.
         if (connected !== undefined)
           await autoSendCallOnePagers(store, (id) =>
             runningReplies.approve(home, slug as Slug, id, undefined, { automatic: true }),
@@ -1720,7 +1720,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       }),
     log: logger,
   });
-  // Messages in the owner's name that wait for an approval in Human Review (PANT-3807): filed, followed and
+  // Messages in the owner's name that wait for an approval in Human Review: filed, followed and
   // sent once approved. Idle while no `human_review` kind is on.
   const humanReviews = startDispatchTicker({
     receptionists: () => receptionists.filter((r) => r.state === 'ready').map((r) => r.slug),
@@ -1743,7 +1743,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
     {
-      // The notes of a call reach the operator by themselves (PANT-3400): a push and a notice on their channels.
+      // The notes of a call reach the operator by themselves: a push and a notice on their channels.
       notesWritten(slug, callId, notes) {
         void push.notifier.notify('notes', callId, slug);
         const link =
@@ -1754,7 +1754,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       },
     },
   );
-  // The notetaker adapter's signal (PANT-2763): asked only where the notes source says whether its bot is in.
+  // The notetaker adapter's signal: asked only where the notes source says whether its bot is in.
   const briefs = startBriefs(
     home,
     receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1768,7 +1768,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         : undefined,
     (slug) => logger.warn({ receptionist: slug }, 'booking research unavailable'),
   );
-  // The value rating of new bookings and mail threads (s21-value-rating, PANT-3402): operator only.
+  // The value rating of new bookings and mail threads: operator only.
   const value = startValue({
     home,
     slugs: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
@@ -1776,7 +1776,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     async model(slug) {
       const runtime = mechanism.open(home);
       const resolved = await runtime.resolver.get(slug, 'llm').catch(() => undefined);
-      // The receptionist's CRM (s21-crm-gigradar); none chosen, or one that cannot open, means none.
+      // The receptionist's CRM; none chosen, or one that cannot open, means none.
       const crm = await runtime.resolver.get(slug, 'crm').catch(() => undefined);
       return {
         llm: resolved?.ok === true ? (resolved.instance as LlmAdapter) : undefined,
@@ -1785,9 +1785,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       };
     },
     warn: (slug) => logger.warn({ receptionist: slug }, 'value rating unavailable'),
-    // A suggestion that waits for the operator (s21-suggest-confirm): kind `approval` and its id only (D92).
+    // A suggestion that waits for the operator: kind `approval` and its id only.
     ask: (slug, id) => void pushing?.notifier.notify('approval', id, slug),
-    // An operator call assigned at once under `assign_and_tell` (s21-autonomy-ladder): kind `booking`, id only.
+    // An operator call assigned at once under `assign_and_tell`: kind `booking`, id only.
     tell: (slug, id) => void pushing?.notifier.notify('booking', id, slug),
   });
   const notetakers = startNotetakerWatch({
@@ -1804,7 +1804,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       return { source: resolved.instance as NotesSource, close: () => runtime.close() };
     },
   });
-  // The transcript a meeting service made itself (PANT-4312), for meetings Cardea lacks words of.
+  // The transcript a meeting service made itself, for meetings Cardea lacks words of.
   const transcripts = startTranscriptWatch({
     mechanism,
     home,
@@ -1964,9 +1964,9 @@ export interface AdapterMechanismOptions {
    * default settings chooser still applies, but the phone channel is not wired.
    */
   stored?: StoredSettingsAccess;
-  /** Test seam: how a phone agent adapter reaches its provider, in place of the network (PANT-3646). */
+  /** Test seam: how a phone agent adapter reaches its provider, in place of the network. */
   phoneAgentFetch?: typeof fetch;
-  /** Test seam: how the page asks the public address whether it answers, in place of the network (PANT-4118). */
+  /** Test seam: how the page asks the public address whether it answers, in place of the network. */
   addressFetch?: Fetcher;
 }
 
@@ -1992,15 +1992,15 @@ export interface AdapterMechanism {
   captureSpeech(runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
   /**
    * The speech-to-text of a receptionist's browser voice pair (OpenAI with its key, or a speech server of your own),
-   * alone, for speaking into a text box (PANT-3517); undefined when it has none.
+   * alone, for speaking into a text box; undefined when it has none.
    */
   voiceSpeech(home: HomePath, runtime: HomeRuntime, slug: Slug): Promise<StreamingStt | undefined>;
 }
 
 /**
  * Builds the registry from the static adapter list and, per home, the resolver. This is the only
- * place either is built (B4.12). `secrets` always resolves to `secrets.local`, whatever `choose`
- * says (B4.16), and every selection the resolver reports becomes an `adapter_selected` audit row.
+ * place either is built. `secrets` always resolves to `secrets.local`, whatever `choose`
+ * says, and every selection the resolver reports becomes an `adapter_selected` audit row.
  */
 export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): AdapterMechanism {
   const env = opts.env ?? process.env;
@@ -2019,7 +2019,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   /** The rate of the loop handed to the meeting page, which resamples it to its own. */
   const MEET_ROOM_SOUND_RATE = 16000;
   /**
-   * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
+   * The room sound of one call or meeting of a receptionist: its stored choice, played by the
    * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
    */
   const roomSoundFor = async (
@@ -2071,7 +2071,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (takesMedia(wiring.runtime)) throw new Error(`${phoneTwilioUnwired.id}: this runtime answers Plivo lines only`);
     return { ...wiring, runtime: wiring.runtime };
   });
-  /** Per open home: the calls of all its Plivo lines, for the limit of the phone account (PANT-4256). */
+  /** Per open home: the calls of all its Plivo lines, for the limit of the phone account. */
   const accountCalls = new WeakMap<HomeRuntime, AccountCalls>();
   const callsOf = (home: HomePath, runtime: HomeRuntime): AccountCalls => {
     const calls =
@@ -2083,7 +2083,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const origin = made.get(scope);
     if (!origin) throw new Error('Unknown Plivo scope');
     const wiring = await wirePhone(scope);
-    // The account the line's number belongs to: people are rung from the same number (PANT-4151).
+    // The account the line's number belongs to: people are rung from the same number.
     const numbers = async () => {
       const found = await origin.runtime.resolver.get(origin.line?.account ?? scope.id, 'numbers');
       return found.ok && found.adapterId === 'numbers.plivo' ? (found.instance as PlivoNumbers) : undefined;
@@ -2124,8 +2124,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
         return resolved.ok && resolved.adapterId === PLIVO ? (resolved.instance as object) : undefined;
       },
-      // Read for each call, so a changed voice (or character) is heard on the next call (PANT-2785), and a
-      // mixed role speaks in the voice of the assistant this call is recorded with (PANT-3386).
+      // Read for each call, so a changed voice (or character) is heard on the next call, and a
+      // mixed role speaks in the voice of the assistant this call is recorded with.
       async tts(contact) {
         const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
         const own = await origin.runtime.speech(scope.id, assistant);
@@ -2133,7 +2133,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         const resolved = role === scope.id ? own : await origin.runtime.resolver.get(role, 'tts');
         return resolved.ok ? (resolved.instance as TtsAdapter) : undefined;
       },
-      // Read for each call too, so a changed listener is used on the next call (PANT-2932).
+      // Read for each call too, so a changed listener is used on the next call.
       // One that is set but cannot be made refuses the call rather than send its audio elsewhere.
       async stt() {
         const role = await speechRoleOf(origin.runtime, scope.id, origin.line?.account, 'stt');
@@ -2173,7 +2173,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        // People in a meeting think between sentences; the phone's short pause cut them off mid-thought (PANT-4924).
+        // People in a meeting think between sentences; the phone's short pause cut them off mid-thought.
         return googleListening(key, undefined, THINKING_PAUSE_MS);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
@@ -2198,7 +2198,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const origin = made.get(scope);
       if (origin === undefined) return undefined;
       const { home, runtime } = origin;
-      // A role paired with an assistant speaks with the assistant's voice (PANT-3338).
+      // A role paired with an assistant speaks with the assistant's voice.
       const paired = await pairedPresence(home, scope.id);
       const spec =
         paired === undefined
@@ -2249,7 +2249,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const origin = made.get(scope);
       const media = origin?.live?.media;
       if (!origin || !media) return;
-      // The room picture is off unless this receptionist's approved setting asks for it (s20-room-picture).
+      // The room picture is off unless this receptionist's approved setting asks for it.
       const room = await readReceptionistFile(origin.home, scope.id as Slug, readSettings)
         .then(({ document }) => meetingsOf(document).room_picture === 'ask')
         .catch(() => false);
@@ -2297,7 +2297,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       async resolveLine() {
         return undefined;
       },
-      // The voice of the assistant this call is recorded with (PANT-3386).
+      // The voice of the assistant this call is recorded with.
       async tts(contact?: ContactRef) {
         const assistant = contact === undefined ? undefined : await wiring.callAssistant(contact);
         const resolved = await origin.runtime.speech(scope.id, assistant);
@@ -2392,7 +2392,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const baseChoose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
     const choose = withCharacterVoice(home, baseChoose);
     const voiceChoose = assistantVoiceChoose(home, baseChoose);
-    // One resolver holds the role scopes and, beside them, one scope per role and assistant voice (PANT-3386):
+    // One resolver holds the role scopes and, beside them, one scope per role and assistant voice:
     // a mixed role's call speaks in the voice of the assistant it picked, and a call in one voice never retires
     // the instance of a call in another. A voice scope uses its role's settings and secrets.
     const routes = new Map<string, RoutedLine>();
@@ -2474,7 +2474,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     services: { ...createAdapterServices(core), wizard },
     open,
     doctor: (home, probeModel) => homeAdapterFindings(core, home, probeModel),
-    // Local capture (PANT-2762) transcribes with the same speech adapter as a Meet browser bot.
+    // Local capture transcribes with the same speech adapter as a Meet browser bot.
     async captureSpeech(runtime, slug) {
       if (!opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const choice = await runtime.choose(slug, 'voice_runtime');

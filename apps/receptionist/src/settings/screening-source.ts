@@ -1,6 +1,6 @@
-// The screening config read from and written to the receptionist's settings document
-// (s1-screening-policy). It writes settings, so it lives here with the settings model, never
-// beside the screening policy the conversation runs (B5.24).
+// The screening config read from and written to the receptionist's settings document.
+// It writes settings, so it lives here with the settings model, never
+// beside the screening policy the conversation runs.
 //
 // The source is written against a narrow seam: the scope gives read and write of the settings
 // document, and a write that changes the screening block or the operator segments needs the typed
@@ -29,7 +29,7 @@ export interface SettingsConfigSource extends ConfigSource {
   /**
    * Writes `config` back. A change to the screening block or the operator
    * segments throws `ConfirmationRequiredError` unless `confirmed`; keys this
-   * version does not know are preserved (B5.7).
+   * version does not know are preserved.
    */
   save(config: ScreeningSetup, opts?: { confirmed?: boolean }): Promise<void>;
 }

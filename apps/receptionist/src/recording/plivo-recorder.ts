@@ -1,4 +1,4 @@
-// Audio recording on a Plivo line (PANT-3736): Plivo records the call, and Cardea brings the file to this computer and
+// Audio recording on a Plivo line: Plivo records the call, and Cardea brings the file to this computer and
 // deletes Plivo's copy, because the address of a Plivo recording is open to anyone who has it unless the account's
 // "HTTP Auth on recordings" is on. That address is never shown, stored or logged.
 //

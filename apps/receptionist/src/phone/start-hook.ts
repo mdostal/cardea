@@ -1,9 +1,9 @@
-// What `cardea start` does for the phone path once the listeners are up (s1-wizard-e2e, D45). For
+// What `cardea start` does for the phone path once the listeners are up. For
 // every ready receptionist whose settings name the phone channel it makes sure the number's voice
 // webhook points at this install's public address. When the install uses the fixed free address, it
 // publishes it first and stores the address it was given as `public_base_url`. An install still set to the
-// changing link of versions before 0.1.3 is told that it has none (D264). While the service runs, `line-keeper.ts` checks
-// that address every minute and repairs what it can (PANT-3652). A receptionist that joins meetings through the
+// changing link of versions before 0.1.3 is told that it has none. While the service runs, `line-keeper.ts` checks
+// that address every minute and repairs what it can. A receptionist that joins meetings through the
 // hosted bot, or that other agents talk to, needs that address too, with or without a phone.
 //
 // The model of each of them, where it is a server on this machine, is loaded now, so the first caller
@@ -111,7 +111,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
           const llm = await runtime.resolver.get(slug, 'llm');
           // A model that is not set up is doctor's to report.
           if (!llm.ok) return;
-          // A model on this machine is loaded, then timed with one more short call (s11-where-it-runs):
+          // A model on this machine is loaded, then timed with one more short call:
           // one too slow for a live call is said here, before a caller waits through it.
           await warmForCalls(llm.instance as LlmAdapter, {
             receptionist: slug,
@@ -127,7 +127,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       // Not awaited: loading takes seconds, and a call that arrives meanwhile is still answered.
       for (const { slug } of phones) void warmModel(slug);
 
-      /** At start and once a day: whether the name lookup was changed on the phone company's own page (PANT-4168). */
+      /** At start and once a day: whether the name lookup was changed on the phone company's own page. */
       const watchNames = async (): Promise<void> => {
         for (const { slug } of phones) {
           const held = (await lines(ctx.home)).filter((line) => line.account === slug);
@@ -163,7 +163,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         const numbers = await runtime.resolver.get(slug, 'numbers');
         let all = true;
         for (const line of held) {
-          // A phone number is a public line, never pointed at an inside role (PANT-3339).
+          // A phone number is a public line, never pointed at an inside role.
           const inside =
             line.target === null ||
             (await roleAudienceOf(ctx.home, line.target).catch(() => 'outside' as const)) === 'inside';
@@ -188,7 +188,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             });
             await markBound(ctx.home, line.route, true);
             log.info({ receptionist: line.target }, 'the phone number is bound to the public address');
-            // Cardea answers again: the calls it never saw meanwhile show as missed (PANT-3654). Not awaited.
+            // Cardea answers again: the calls it never saw meanwhile show as missed. Not awaited.
             if (adapter.incomingSince !== undefined) {
               const receptionist = line.target;
               void checkUnseen(
@@ -218,7 +218,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         const standing = await install.read();
         let all = true;
         for (const row of phones) {
-          // A copy of an install that may still answer elsewhere takes no number away from it (PANT-2886).
+          // A copy of an install that may still answer elsewhere takes no number away from it.
           const refusal = numbersRefusal(standing, row.id);
           if (refusal !== undefined) {
             for (const line of (await lines(ctx.home)).filter((one) => one.account === row.slug)) {
@@ -228,13 +228,13 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
             continue;
           }
           try {
-            // Every number this account holds, whoever answers it, each at its own address (PANT-3521).
+            // Every number this account holds, whoever answers it, each at its own address.
             const held = (await lines(ctx.home)).filter((line) => line.account === row.slug);
             if (held.length > 0) {
               all = (await bindHeld(row.slug, held, publicBaseUrl)) && all;
               continue;
             }
-            // A phone number is a public line, never pointed at an inside role (PANT-3339). A role whose audience
+            // A phone number is a public line, never pointed at an inside role. A role whose audience
             // cannot be read is bound as before: its conversations are walled in the runtime all the same.
             if ((await roleAudienceOf(ctx.home, row.slug).catch(() => 'outside' as const)) === 'inside') {
               log.warn(
@@ -276,7 +276,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       const chosen = await provider();
       const fixed = chosen === 'tailscale';
       if (chosen === REMOVED_PROVIDER) {
-        // An install from before 0.1.3 (D264). Said at every start and on every line, never passed over in silence.
+        // An install from before 0.1.3. Said at every start and on every line, never passed over in silence.
         log.warn(LINK_REMOVED);
         for (const row of phones) {
           for (const line of await lines(ctx.home)) {

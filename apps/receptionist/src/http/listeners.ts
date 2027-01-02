@@ -1,4 +1,4 @@
-// The startup sequence of the two listeners (R0.7). Everything it needs from outside `http/` is
+// The startup sequence of the two listeners. Everything it needs from outside `http/` is
 // injected by the composition root, so no file here imports a store.
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { Logger } from 'pino';
@@ -32,15 +32,15 @@ export interface StartListenersOptions {
   mount?(app: FastifyInstance): void;
   /** The operator UI, for the operator listener only (ui-auth-session). */
   ui?: OperatorUiMount;
-  /** The operator address check route (D92), for the operator listener only. */
+  /** The operator address check route, for the operator listener only. */
   addressCheck?: OperatorRouteMount;
-  /** The certificate question of the web server on this machine (PANT-2886), for the operator listener only. */
+  /** The certificate question of the web server on this machine, for the operator listener only. */
   certificateGate?: OperatorRouteMount;
-  /** Recording playback (s7-recording-playback), for the operator listener only. */
+  /** Recording playback, for the operator listener only. */
   recordings?: OperatorRouteMount;
-  /** The live camera route (s20-camera-mirror), for the operator listener only. */
+  /** The live camera route, for the operator listener only. */
   liveMedia?: OperatorRouteMount;
-  /** The character model route (PANT-3421), for the operator listener only. */
+  /** The character model route, for the operator listener only. */
   characterModels?: OperatorRouteMount;
   control?: FastifyPluginAsync;
 }

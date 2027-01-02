@@ -53,7 +53,7 @@ export interface StoredVoice extends VoiceReceptionist {
 }
 
 /**
- * What local voice still needs for a receptionist (PANT-3415), checked in the order `openStoredVoice`
+ * What local voice still needs for a receptionist, checked in the order `openStoredVoice`
  * checks; `not_running` when all of it is there and this service did not start it. Reads no key.
  */
 export async function voiceMissing(
@@ -67,7 +67,7 @@ export async function voiceMissing(
   if ((await runtime.access.receptionist(slug))?.state !== 'ready') return 'receptionist';
   const speechKey = speechKeyOf(raw.settings);
   if (speechKey.required && !(await runtime.access.secretsFor(slug, adapter).get(speechKey.name))) return 'speech_key';
-  // A speech server of your own that does not answer is said as such, never replaced by OpenAI (PANT-3460).
+  // A speech server of your own that does not answer is said as such, never replaced by OpenAI.
   const server = ownSpeechServer(raw.settings);
   if (server !== undefined && !(await speechServerReachable(server, deps.fetch))) return 'speech_server';
   return 'not_running';
@@ -111,7 +111,7 @@ export function pairVoiceOf(spec: CharacterVoice | undefined, provider: LiveKitS
   return { voice: spec.voice, ...(spec.model && { model: spec.model }) };
 }
 
-/** The room voice of a stored assistant by its slug, or of one being tried and not saved (PANT-3532). */
+/** The room voice of a stored assistant by its slug, or of one being tried and not saved. */
 export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider: LiveKitSettings['tts']['provider']) {
   return async (assistant: string | TriedAssistant) =>
     pairVoiceOf(
@@ -122,7 +122,7 @@ export function browserRoomVoice(home: VoiceDeps['home'], slug: string, provider
     );
 }
 
-/** What the local pair of a receptionist speaks with, for choosing where a conversation is held (PANT-3532). */
+/** What the local pair of a receptionist speaks with, for choosing where a conversation is held. */
 export async function storedPairSpeech(
   deps: Pick<VoiceDeps, 'home' | 'slug' | 'runtime' | 'registry' | 'settings'>,
 ): Promise<{ provider: LiveKitSettings['tts']['provider']; ownServer: boolean } | undefined> {
@@ -146,7 +146,7 @@ export async function storedVoiceHeardBy(
 
 /**
  * Phone service can own the active runtime while browser voice has its own wizard block. With `trial` the
- * receptionist is opened for a spoken try-it conversation (PANT-3007): no memory read or written, nothing recorded
+ * receptionist is opened for a spoken try-it conversation: no memory read or written, nothing recorded
  * or stored.
  */
 export async function openStoredVoice(
@@ -163,7 +163,7 @@ export async function openStoredVoice(
   const row = await runtime.access.receptionist(slug);
   if (row?.state !== 'ready') throw new Error(`${slug} is not ready. Run cardea doctor.`);
   const keyName = speechKeyOf(settings);
-  // A speech server of your own may need no key; OpenAI always does (PANT-3460).
+  // A speech server of your own may need no key; OpenAI always does.
   const speechKey = (await runtime.access.secretsFor(slug, adapter).get(keyName.name))?.reveal() ?? '';
   if (keyName.required && !speechKey) throw new Error(`Set up the browser voice key for ${slug} in the setup wizard.`);
   const server = speechServerOf(settings);
@@ -217,7 +217,7 @@ export async function openStoredVoice(
 }
 
 /**
- * The receptionist's SIP trunk line, when its channel is one (PANT-3025): its callers are guests on the phone
+ * The receptionist's SIP trunk line, when its channel is one: its callers are guests on the phone
  * path, under the first-number limits, on this LiveKit pair.
  */
 async function openSipLine(deps: VoiceDeps, runtimeId: string, speechKey: string) {

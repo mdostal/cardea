@@ -1,4 +1,4 @@
--- PANT-3747 (D157): an id for each phone line that says nothing of its number, so a stored call can name the line it
+-- An id for each phone line that says nothing of its number, so a stored call can name the line it
 -- came in on. It stays the line's own when the number moves, is let go or is taken again.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 alter table phone_lines add column line_id text;

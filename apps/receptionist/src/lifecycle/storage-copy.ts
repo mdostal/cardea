@@ -1,4 +1,4 @@
-// Scheduled copy of backups and recordings to an install-level `StorageAdapter` (D59, S8.32).
+// Scheduled copy of backups and recordings to an install-level `StorageAdapter`.
 // Live SQLite files stay on this machine; only consistent snapshots (`VACUUM INTO`) and
 // recording files are copied to the storage adapter. Never copies `secrets.env`.
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';

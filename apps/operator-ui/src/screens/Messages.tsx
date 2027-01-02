@@ -3,8 +3,8 @@
 // the call arrive only in the envelope's `untrusted` part and are drawn only through `UntrustedText`,
 // each in its own labelled block. "Mark read" calls `messages.mark_read`; the navigation badge
 // follows the unread count. Reading messages needs `read_sensitive`; without it the screen says so.
-// `/messages/:id` marks that message and scrolls to it: a message push lands here (s12-push).
-// PANT-3644: each message is a row that "j" and "k" step through; Enter opens its conversation (or the message
+// `/messages/:id` marks that message and scrolls to it: a message push lands here.
+// Each message is a row that "j" and "k" step through; Enter opens its conversation (or the message
 // itself), "x" ticks it and "r" marks it read while it has the focus. Several ticked ones are marked read with one
 // button, and how many were is said once, in one status line, when it is done.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';

@@ -1,5 +1,5 @@
-// A Flayr read key a signed-in person pastes on the Characters screen (PANT-3536), for when Flayr cannot start a
-// device link. Trust rules, as for a linked key (D112):
+// A Flayr read key a signed-in person pastes on the Characters screen, for when Flayr cannot start a
+// device link. Trust rules, as for a linked key:
 // - the key is tried with one read of the character list before it is kept; a refused key is not stored;
 // - Flayr's whoami says what the key may do; a key that can do more than read is kept only once the person says so;
 // - the key goes to the install's secret store and nowhere else: no return value, log line or error message holds it.

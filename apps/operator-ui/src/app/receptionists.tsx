@@ -1,6 +1,6 @@
-// The receptionists of this install by the name the operator calls each (PANT-3519), read once and shared: the menu
+// The receptionists of this install by the name the operator calls each, read once and shared: the menu
 // at the top, Home, Conversations, approvals and every picker show the same name. Names are operator text for the
-// operator only. The setup helper holds the setup talk (PANT-3461) and is never one to choose.
+// operator only. The setup helper holds the setup talk and is never one to choose.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { untrustedAt } from '../api/operations';
@@ -119,7 +119,7 @@ export function ReceptionistsProvider({ children }: { children: ReactNode }) {
     };
   }, [reload]);
 
-  // A new install has no receptionist yet (PANT-3320): until the first one was made, a list read on another screen is
+  // A new install has no receptionist yet: until the first one was made, a list read on another screen is
   // old and is read again. After that it is read again whenever the operator leaves a screen that makes one.
   const old = read !== null && read.at !== location && !read.all.some((one) => one.slug !== SETUP_HELPER);
   const before = useRef(location);

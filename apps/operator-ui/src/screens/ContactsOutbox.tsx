@@ -1,6 +1,6 @@
-// The contacts outbox screen (PANT-2881, D81, D41): every person a call, a meeting or the operator offered
+// The contacts outbox screen: every person a call, a meeting or the operator offered
 // to the contact book waits here until it is sent. Each row can be approved (which only asks: the send is
-// carried out when a person approves it at a terminal, D41) or dropped. What the other party said (name,
+// carried out when a person approves it at a terminal) or dropped. What the other party said (name,
 // numbers, handles, a summary) is outside text: it reaches the screen only through `UntrustedText`, as a
 // text node, never as markup or an instruction.
 import { useCallback, useEffect, useState } from 'react';
@@ -33,7 +33,7 @@ type Loaded =
       adapter: string;
     };
 
-/** The button that holds new people again instead of sending them on their own (PANT-3649). */
+/** The button that holds new people again instead of sending them on their own. */
 export const HOLD_NEW = 'Hold new people for me';
 export const HELD_NOW = 'New people are held for you again.';
 
@@ -144,7 +144,7 @@ export function ContactsOutbox() {
     try {
       const res = await client.call('contacts.outbox.send', { slug, id });
       if (res.kind === 'pending_approval') {
-        // Nothing has been sent: the person sees exactly what goes out, then approves it below (D41, D110).
+        // Nothing has been sent: the person sees exactly what goes out, then approves it below.
         setWaiting((all) => ({ ...all, [id]: res.approval.id }));
         return;
       }
@@ -158,7 +158,7 @@ export function ContactsOutbox() {
     }
   };
 
-  // Turning the hold back on is the safe way, so it needs no approval (PANT-3649); turning it off stays at a terminal.
+  // Turning the hold back on is the safe way, so it needs no approval; turning it off stays at a terminal.
   const holdNew = async () => {
     setBusy(HOLD_NEW);
     try {

@@ -1,4 +1,4 @@
-// Local voice for one receptionist (s1-livekit-runtime): the glue `cardea talk --voice` and the
+// Local voice for one receptionist: the glue `cardea talk --voice` and the
 // `cardea start` hook share. It starts the supervised pair (livekit-server in development mode on
 // loopback, then the agent worker), the loopback link the worker's jobs report to, and the talk page
 // server, and binds each worker job to one engine conversation through the receptionist's host. No
@@ -33,7 +33,7 @@ export const DEFAULT_SIGNAL_PORT = 7880;
 /** The participant identity of the operator on the page. */
 export const LOCAL_OPERATOR = 'local-operator';
 
-/** A receptionist's SIP trunk line: its calls come to this pair through livekit-sip (PANT-3025). */
+/** A receptionist's SIP trunk line: its calls come to this pair through livekit-sip. */
 export interface LocalSip {
   destination?: SipCallWiring['destination'];
   line: SipLine;
@@ -68,7 +68,7 @@ export interface LocalVoiceOptions {
   /** The loopback signalling port; `port + 1` (TCP) and `port + 2` (UDP) carry the media. */
   port?: number;
   /**
-   * The worker link's loopback port (PANT-3634); the talk page takes `linkPort + 1` and the worker's health
+   * The worker link's loopback port; the talk page takes `linkPort + 1` and the worker's health
    * server `linkPort + 2`. Absent, the system picks all three.
    */
   linkPort?: number;
@@ -136,7 +136,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
 
   // One worker job is one room and one participant: one engine conversation.
   const jobs = new Set<Promise<void>>();
-  // The Talk page's voice legs (PANT-3415) by room: told the session id, then the end.
+  // The Talk page's voice legs by room: told the session id, then the end.
   const legs = new Map<string, { bound(sessionId: string): void; finished(): void; trying?: TriedAssistant }>();
   const links: LinkServer = await createLinkServer({
     ...(opts.linkPort === undefined ? {} : { port: opts.linkPort }),
@@ -358,7 +358,7 @@ export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoi
 }
 
 /**
- * The worker's speech environment (PANT-3460). OpenAI: its key under the name the plugin reads. A speech
+ * The worker's speech environment. OpenAI: its key under the name the plugin reads. A speech
  * server of your own: its address and its own key, and no OPENAI_API_KEY at all, so nothing can reach OpenAI.
  */
 export function speechEnv(settings: LiveKitSettings, speechKey: string): Record<string, string> {

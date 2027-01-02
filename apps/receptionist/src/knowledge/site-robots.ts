@@ -1,4 +1,4 @@
-// What a site's robots.txt lets this reader open (PANT-3520, RFC 9309). The file is data from outside: it can
+// What a site's robots.txt lets this reader open (RFC 9309). The file is data from outside: it can
 // only take pages away and name a sitemap, never add an address the reader may not reach.
 
 import { withoutByteOrderMark } from '../text/hidden.js';

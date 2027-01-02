@@ -1,4 +1,4 @@
-// The sound of a meeting, written while it runs (PANT-4250, s42-sound): what several sources give is mixed into one
+// The sound of a meeting, written while it runs: what several sources give is mixed into one
 // track and appended to an MP3 of a constant rate, a second at a time.
 //
 // - Constant rate (48 kbit/s, 21.6 MB an hour): every frame is as long as every other, so a file that was cut off

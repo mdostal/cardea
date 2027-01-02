@@ -1,4 +1,4 @@
-// Where the candidates of "improve for others" come from (s23-candidates): one receptionist's own database (D10).
+// Where the candidates of "improve for others" come from: one receptionist's own database.
 // It reads the loop's versions, the live settings, the scores of the calls still kept and the reviews a person
 // scored by area, and runs `findCandidates`. It only reads: nothing is written, so the candidates are worked out on
 // demand and stored nowhere, and switching improve for others off leaves nothing behind to delete.

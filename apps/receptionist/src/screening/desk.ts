@@ -1,4 +1,4 @@
-// "What can you do?" answered like a person at a front desk (PANT-3003, D38 layers one and two). The fixed rules
+// "What can you do?" answered like a person at a front desk (safety layers one and two). The fixed rules
 // say how the answer is shaped; code decides what may be offered and tells the model, by question id only, what
 // the one bridge question back to the screening asks for:
 //

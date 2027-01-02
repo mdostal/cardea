@@ -1,4 +1,4 @@
-// Held replies operations (s6-replies-that-wait, D27, D61): list, show, approve, edit, and drop
+// Held replies operations: list, show, approve, edit, and drop
 // held replies waiting for the operator. Exposed on CLI, API, MCP, and operator UI.
 // Conversation lines from outside parties come back only under `untrusted`.
 import { z } from 'zod';
@@ -35,16 +35,16 @@ const replyFields = {
   sent_at: z.string().nullable(),
   dropped_at: z.string().nullable(),
   drop_reason: z.string().nullable(),
-  // PANT-3807: its approval in Human Review and what happened when it was sent.
+  // Its approval in Human Review and what happened when it was sent.
   review_state: z.enum(REVIEW_STATES).nullable(),
   review_request_id: z.string().nullable(),
   review_outcome: z.enum(REVIEW_OUTCOMES).nullable(),
   review_note: z.string().nullable(),
   review_at: z.string().nullable(),
-  // s46-gate: why it was not sent, in Cardea's own words; and whether nobody knows that it went out.
+  // Why it was not sent, in Cardea's own words; and whether nobody knows that it went out.
   stop_reason: z.string().nullable(),
   send_unknown: z.boolean(),
-  // s46-approve: a mail draft that is not in the mailbox: it is edited, dropped and approved here.
+  // A mail draft that is not in the mailbox: it is edited, dropped and approved here.
   kept_here: z.boolean(),
 };
 
@@ -247,7 +247,7 @@ export const repliesApproveOperation: Operation<typeof approveInput, typeof oneO
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, id, text, seen }) {
-    // Mail leaves the operator's own mailbox: only the operator lets it go, never an MCP client (PANT-2940).
+    // Mail leaves the operator's own mailbox: only the operator lets it go, never an MCP client.
     if (ctx.via === 'mcp') {
       const found = await repliesServicesOf(ctx).show(ctx.home, slug, id);
       if (found !== undefined && /^channel\.gmail(:|$)/.test(found.reply.channelId)) {

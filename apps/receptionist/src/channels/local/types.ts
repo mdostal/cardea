@@ -1,5 +1,5 @@
 // What the talk operations need of the local talk sessions (ui-talk-page). Declared beside the
-// local channel so the channel never imports the operations layer (B5.27); `operations/types.ts`
+// local channel so the channel never imports the operations layer; `operations/types.ts`
 // re-exports them for the operation handlers.
 import type { CharacterVoice } from '../../character/format.js';
 import type { TriedAssistant } from '../../contracts/channel.js';
@@ -21,9 +21,9 @@ export interface TalkTurn {
 }
 
 /**
- * Why local voice is not running for a receptionist (PANT-3415): no voice runtime chosen, the
- * receptionist not ready, no speech key, the speech server of your own not answering (PANT-3460),
- * set up but not started by this service, or running but not able to speak the voice being tried (PANT-3532).
+ * Why local voice is not running for a receptionist: no voice runtime chosen, the
+ * receptionist not ready, no speech key, the speech server of your own not answering,
+ * set up but not started by this service, or running but not able to speak the voice being tried.
  */
 export const VOICE_MISSING = [
   'voice_runtime',
@@ -37,7 +37,7 @@ export type VoiceMissing = (typeof VOICE_MISSING)[number];
 
 /**
  * The provider the operator's voice goes to on the Talk page: the local pair's speech provider (OpenAI, or
- * the operator's own speech server, PANT-3460), or Google.
+ * the operator's own speech server), or Google.
  */
 export const VOICE_HEARD_BY = ['openai', 'own_server', 'google'] as const;
 export type VoiceHeardBy = (typeof VOICE_HEARD_BY)[number];
@@ -59,7 +59,7 @@ export interface TalkSessions {
   slugOf(sessionId: string): string | undefined;
   /** Whether local voice is set up for the receptionist, in `voice` when one is tried; never a link or a token. */
   voiceConfigured(home: HomePath, slug: Slug, voice?: CharacterVoice): Promise<boolean>;
-  /** Who hears the voice on the Talk page (PANT-3420): the local pair's speech provider, or Google. */
+  /** Who hears the voice on the Talk page: the local pair's speech provider, or Google. */
   voiceHeardBy?(home: HomePath, slug: Slug, voice?: CharacterVoice): Promise<VoiceHeardBy | undefined>;
   /** What local voice still needs, while it does not run; never a key or a link. */
   voiceMissing?(home: HomePath, slug: Slug): Promise<VoiceMissing | undefined>;

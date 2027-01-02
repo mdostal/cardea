@@ -1,9 +1,9 @@
-// Phone numbers (PANT-3521): every number of the install, who answers each and whether calls arrive, and getting
+// Phone numbers: every number of the install, who answers each and whether calls arrive, and getting
 // another one. Getting a number is the same steps as the Phone line page (company, keys, look, confirm the price),
 // then who answers it. A company that is connected already is offered again; its keys stay on the server.
 // Only a signed-in person changes a number here, through the person client. Labels and names are operator text and
 // are shown as plain text. Who answers a number is set on its own card; who does the role is set on the Assistants
-// page. A card whose number is answered by somebody other than the role says so in words and leads there (PANT-3614).
+// page. A card whose number is answered by somebody other than the role says so in words and leads there.
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { OperationError } from '../api/client';
@@ -24,7 +24,7 @@ export const NUMBERS_PATH = '/numbers';
 export const NUMBERS_TITLE = 'Phone numbers';
 export const GET_A_NUMBER = 'Get a number';
 export const STILL_CHARGED = 'The phone company keeps charging for it until you cancel the number there.';
-/** The registered-name lookup (CNAM, PANT-3641): what it costs, said beside the switch and before it is turned on. */
+/** The registered-name lookup (CNAM): what it costs, said beside the switch and before it is turned on. */
 export const NAME_LOOKUP_BILLED =
   'The phone company bills each call while this is on, whether or not it finds a name. US numbers only.';
 export const NAME_LOOKUP_SHOWN =
@@ -85,7 +85,7 @@ const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle:
 /** How often Home asks again whether calls arrive, so its warning clears by itself. */
 export const LINES_REFRESH_MS = 60_000;
 
-/** On Home while calls to a number do not arrive (PANT-3652): which number, why, and where to look. */
+/** On Home while calls to a number do not arrive: which number, why, and where to look. */
 export function LinesDown() {
   const { client } = useServices();
   const [down, setDown] = useState<Entry[]>([]);

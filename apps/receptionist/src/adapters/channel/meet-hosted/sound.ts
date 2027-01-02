@@ -1,4 +1,4 @@
-// Speech for a service that only plays MP3 files (j3-hosted-bot-join). Pure: text and bytes in.
+// Speech for a service that only plays MP3 files. Pure: text and bytes in.
 
 /**
  * A quarter of a second of nothing: ten MPEG-2 layer III frames at 24 kHz whose side information is

@@ -1,4 +1,4 @@
-// The user service of the shared page (PANT-4909), written like an install's (where/service.ts): a user unit with
+// The user service of the shared page, written like an install's (where/service.ts): a user unit with
 // paths and no secret. Its name does not begin with `cardea`, because every `cardea*.service` is taken for the
 // service of a company by the code that lists, updates and moves them.
 //

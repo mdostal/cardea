@@ -117,7 +117,7 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   const mine = taken && (own === null || view.holder === own);
   useTalking(mine);
   const leaving = view.leaving ?? (view.forward?.state === 'attempting' ? 'forward' : null);
-  // The warning before the call-length limit (PANT-3304), counted down while somebody holds the call.
+  // The warning before the call-length limit, counted down while somebody holds the call.
   const endsAt = taken && leaving === null ? view.lengthEndsAt : null;
   const time = useNow(now, endsAt !== null);
 
@@ -126,7 +126,7 @@ export function TakeoverBar({ slug, view, now = Date.now }: TakeoverBarProps) {
   // A panel that joined after `session.started` was dropped has the controls from the live list.
   const controls = view.session.startedAt === null && row ? row.controls : view.session.controls;
   const can = (control: string) => controls.includes(control);
-  // Two or three phones are set up: the person picks one; the first is the one tried by itself (PANT-3738).
+  // Two or three phones are set up: the person picks one; the first is the one tried by itself.
   const phones = row?.forward_targets ?? [];
   const to = phones.find(({ id }) => id === chosen) ?? row?.forward_target ?? null;
   const label = forwardLabel(to?.label);

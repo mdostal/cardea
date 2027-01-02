@@ -1,4 +1,4 @@
-// The step before the setup chat can think: choosing the model and giving its key, here or at a terminal (D110).
+// The step before the setup chat can think: choosing the model and giving its key, here or at a terminal.
 import type { SetupChat } from '../api/operations';
 import { AT_A_TERMINAL } from '../components/AtATerminal';
 import { Button } from '../components/Button';

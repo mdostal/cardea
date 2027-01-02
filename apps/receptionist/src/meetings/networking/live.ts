@@ -1,9 +1,9 @@
-// Networking mode in a running meeting (PANT-2766): feeds the intro drop (intro.ts) what the meeting
+// Networking mode in a running meeting: feeds the intro drop (intro.ts) what the meeting
 // says and types, follows the receptionist's breakout rooms, and posts through the way in's chat.
 //
 // - Captions always reach the drop. A chat line reaches it only with `meetings.networking.chat_invites`
 //   on (off by default): chat is typed by anyone, so by default chat text never triggers a post.
-// - What was heard is matched and dropped: never stored, logged or passed on (D42). Only the room and
+// - What was heard is matched and dropped: never stored, logged or passed on. Only the room and
 //   what came of the intro are recorded.
 // - The operator is asked with one fixed line naming the command that approves it; no guest text in it.
 import type { MeetingRoomSignal, TextMeetingMedia } from '../../contracts/meeting.js';
@@ -42,7 +42,7 @@ export function introAskLine(slug: string, meetingId: string): string {
   return `${slug} was invited to post your intro in a meeting chat. To post it, run: cardea meetings intro approve ${slug} ${meetingId}`;
 }
 
-/** What the follow-up packet (PANT-2767) holds: people ranked and how many fit a segment. No word of them. */
+/** What the follow-up packet holds: people ranked and how many fit a segment. No word of them. */
 export interface PacketCount {
   people: number;
   fits: number;

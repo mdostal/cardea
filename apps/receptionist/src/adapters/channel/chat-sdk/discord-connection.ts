@@ -1,4 +1,4 @@
-// Discord's own side of the transport (c4-discord-adapter, channels plan section 4.7): the gateway the
+// Discord's own side of the transport: the gateway the
 // messages arrive on and the call that posts a reply. It stands behind the same `DiscordTransport` the
 // tests fake, so the loop that connects, reports and reconnects is one, whatever is below it.
 //

@@ -1,4 +1,4 @@
-// Draws the live face with WebGL inside the Meet page (PANT-3170). Morphs are blended on the CPU, only
+// Draws the live face with WebGL inside the Meet page. Morphs are blended on the CPU, only
 // for the vertices they move, and the result goes to an offscreen canvas the camera copies each frame.
 //
 // `createFaceRenderer` runs inside the page: it is sent as source text, so it uses nothing from outside

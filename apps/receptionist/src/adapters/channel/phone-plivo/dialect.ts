@@ -1,8 +1,8 @@
 import type { PublicRequest, PublicSocket } from '../../../contracts/public-routes.js';
 
 /**
- * A carrier that speaks Twilio's call language (TwiML, `<Connect><Stream>`) on Plivo's desk
- * (PANT-3023, PANT-3024). It differs from Twilio in how it signs, names its calls and frames its stream.
+ * A carrier that speaks Twilio's call language (TwiML, `<Connect><Stream>`) on Plivo's desk.
+ * It differs from Twilio in how it signs, names its calls and frames its stream.
  */
 export interface Dialect {
   /** The audio format the stream carries, as the wizard stores it. */
@@ -20,7 +20,7 @@ export interface Dialect {
   ticket(req: PublicRequest, url: string, key: string | undefined): string | undefined;
   /** Adapts the carrier's frames to the desk's own (Plivo's) for one call. */
   socket(socket: PublicSocket, callId: string, ticket: string): PublicSocket;
-  /** The verbs of a carrier that does not speak TwiML (PANT-3026); TwiML's when absent. */
+  /** The verbs of a carrier that does not speak TwiML; TwiML's when absent. */
   verbs?(key: string | undefined): Verbs;
 }
 

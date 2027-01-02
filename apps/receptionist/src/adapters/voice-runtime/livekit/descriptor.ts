@@ -1,7 +1,7 @@
-// The LiveKit voice runtime's descriptor (s1-livekit-runtime): strict
+// The LiveKit voice runtime's descriptor: strict
 // settings, receptionist-only keys, the wizard steps for the speech
 // provider and the local server binary, and an offline doctor. The speech
-// provider is OpenAI or a speech server of your own (PANT-3460); the doctor
+// provider is OpenAI or a speech server of your own; the doctor
 // cannot read settings, so the speech checks are `speechFindings`, which the
 // home's doctor calls with the stored settings.
 //
@@ -83,7 +83,7 @@ export const LiveKitSettingsSchema = z
       .refine(isAbsolute, 'serverBinary must be an absolute path')
       .nullable()
       .default(null),
-    /** The address of a speech server of your own: the same rules as a local model's (PANT-3460). */
+    /** The address of a speech server of your own: the same rules as a local model's. */
     speechServer: z.strictObject({ baseUrl: baseUrlSchema }).optional(),
   })
   .superRefine((settings, ctx) => {
@@ -160,7 +160,7 @@ export const SPEECH_KEY_STEP: WizardStep = {
     (typeof answers[SPEECH_KEY_SECRET] === 'string' && answers[SPEECH_KEY_SECRET] !== '')
       ? undefined
       : 'Paste a key, or answer yes to copy the model key.',
-  // A speech server of your own needs no OpenAI key (PANT-3460).
+  // A speech server of your own needs no OpenAI key.
   when: (answers) => !localSpeechChosen(answers),
 };
 

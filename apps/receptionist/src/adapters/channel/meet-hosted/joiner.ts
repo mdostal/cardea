@@ -1,5 +1,5 @@
-// Joining a meeting by its link through a hosted meeting-bot service (j3-hosted-bot-join, meetings plan
-// 4.4): the meeting-join contract over the service's requests. The service hears and plays; this file
+// Joining a meeting by its link through a hosted meeting-bot service:
+// the meeting-join contract over the service's requests. The service hears and plays; this file
 // decides nothing about the conversation and calls no host.
 //
 // How it knows things.

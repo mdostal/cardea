@@ -1,4 +1,4 @@
-// What was heard from a person and what really left to them (s46-record, D180): one durable row per message, call
+// What was heard from a person and what really left to them: one durable row per message, call
 // and invitation in the receptionist's own file, written at that moment. This, and not the transcript, says who
 // spoke last: a transcript is written when a conversation ends, and holds drafts that never went out.
 //
@@ -8,7 +8,7 @@ import { deriveContactId } from '../contracts/contact.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import type { Store } from '../store/sqlite.js';
 
-/** Why something leaves (D181). */
+/** Why something leaves. */
 export const PURPOSES = ['draft', 'reply', 'first', 'follow_up', 'answer', 'operator', 'call', 'calendar'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
@@ -31,7 +31,7 @@ export interface RecordedLine {
 
 /**
  * How a thread or a message heard is named here: on some platforms the id of a private chat is the account of the
- * person in it, so neither is written as it is, as a contact's address is not (D58). An id named so already stays.
+ * person in it, so neither is written as it is, as a contact's address is not. An id named so already stays.
  */
 const DIGEST = /^th_[0-9a-f]{24}$/;
 export const threadKey = (salt: string, channelId: string, id: string): string =>
@@ -94,7 +94,7 @@ export async function recordWords(
   );
 }
 
-/** Every id one address has here: a mail address has two, by how it was first met (D58). Unusable: none. */
+/** Every id one address has here: a mail address has two, by how it was first met. Unusable: none. */
 export function addressIds(salt: string, address: { email?: string | null; phone?: string | null }): string[] {
   const ids = new Set<string>();
   const email = address.email?.trim().toLowerCase();

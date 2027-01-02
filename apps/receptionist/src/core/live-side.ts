@@ -1,10 +1,10 @@
-// The live side of one running service (PANT-2311): the event bus and the journal every conversation
+// The live side of one running service: the event bus and the journal every conversation
 // publishes to, and the receptionists that hold live calls in this process. `startService` builds one
 // and hands it to the adapter mechanism, so the host a phone call runs on is the one the operator's
 // live list, event stream and recording stop follow. A process that runs no calls (the CLI) builds
 // none, and those operations say so.
 //
-// One receptionist never reaches another's calls (D10): events carry the receptionist's slug as their
+// One receptionist never reaches another's calls: events carry the receptionist's slug as their
 // scope, and an action is only ever tried on the runtimes that joined under the slug it names.
 import type { StoredBooking } from '../booking/store.js';
 import type { Pairing } from '../channels/pairing.js';
@@ -50,15 +50,15 @@ export interface LiveSide {
   /** Linking chat accounts to phones: shared by a receptionist's text channels and its phone channel. */
   bookingRequested?(slug: Slug, request: StoredBooking): void;
   pairing?(slug: Slug): Pairing;
-  /** The handover push of a receptionist (s12-push); absent, a decided forward goes ahead as before. */
+  /** The handover push of a receptionist; absent, a decided forward goes ahead as before. */
   handover?(slug: Slug): HandoverPush | undefined;
-  /** A phone call stored as missed outside a conversation (PANT-3654): sends its `missed` push, `{kind, id}`. */
+  /** A phone call stored as missed outside a conversation: sends its `missed` push, `{kind, id}`. */
   missed?(slug: Slug, callId: string): void;
   /** A caller could not be put through: the phone account had no call left. */
   noLine?(slug: Slug): void;
-  /** The calls Cardea places to the operator (PANT-3665); their answers arrive on the phone channel's routes. */
+  /** The calls Cardea places to the operator; their answers arrive on the phone channel's routes. */
   operatorCall?(): OperatorCallPort;
-  /** The live pictures of this process's conversations, in memory (s20-camera-mirror). */
+  /** The live pictures of this process's conversations, in memory. */
   readonly media?: LiveMedia;
 }
 
@@ -71,11 +71,11 @@ export function createLiveSide(
   >,
 ): LiveSide & {
   readonly services: LiveServices;
-  /** The gate every step of the call screen asks before it runs (s24-listening-gate). */
+  /** The gate every step of the call screen asks before it runs. */
   readonly screenGate: ScreenGate;
-  /** The call screen's room: its gate, each meeting's wall, its one spend per call (s24-points) and ask steps. */
+  /** The call screen's room: its gate, each meeting's wall, its one spend per call and ask steps. */
   readonly screenRoom: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
-  /** The channels that hold calls of this receptionist, and of no other (D10). */
+  /** The channels that hold calls of this receptionist, and of no other. */
   channels(slug: Slug): readonly LiveChannel[];
   /** Pending waits resolve and the live list stops following the bus. */
   close(): void;

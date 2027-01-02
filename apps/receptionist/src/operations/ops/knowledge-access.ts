@@ -25,7 +25,7 @@ export async function withKnowledge<T>(
   }
 }
 
-/** Approval-required changes run only once a person approved them at the terminal (D41). */
+/** Approval-required changes run only once a person approved them at the terminal. */
 export function requireTerminalApproval(ctx: OperationContext, what: string): void {
   if (ctx.via === 'cli' && ctx.confirmedVia === 'prompt') return;
   throw new RefusedOperationError(

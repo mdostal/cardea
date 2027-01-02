@@ -1,4 +1,4 @@
-// The action gate (s1-screening-policy, D38 layer two, D42): the model
+// The action gate (safety layer two): the model
 // proposes, code decides. A forward passes only to a configured target id and
 // only once every required question has an answer; anything else becomes
 // take_message. select and send_link also wait for the required answers.
@@ -25,11 +25,11 @@ export type ScreeningGate = ((
   state: ConversationState,
   known?: ReadonlySet<string>,
 ) => DecisionAction) & {
-  /** `known`: ids answered by what the receptionist held about the caller at the start (PANT-3001). */
+  /** `known`: ids answered by what the receptionist held about the caller at the start. */
   check(action: DecisionAction, facts: Readonly<Record<string, string>>, known?: ReadonlySet<string>): GateResult;
 };
 
-/** A gate that may also withhold an action, as a meeting's does (PANT-2716). */
+/** A gate that may also withhold an action, as a meeting's does. */
 export type PolicyGate = ((
   action: DecisionAction,
   state: ConversationState,

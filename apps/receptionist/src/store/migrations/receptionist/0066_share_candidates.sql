@@ -1,4 +1,4 @@
--- Candidates of "improve for others" (s23-candidates). A version of the improvement loop keeps what it was kept
+-- Candidates of "improve for others". A version of the improvement loop keeps what it was kept
 -- for: the area it raised, the score before and the score in the replay. A version applied before this, or by
 -- hand, has none and is never a candidate.
 alter table improve_versions add column area text;

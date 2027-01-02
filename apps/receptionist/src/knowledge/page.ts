@@ -1,4 +1,4 @@
-// Reads the page a knowledge draft is written from (PANT-3284). The page is data: its text is returned
+// Reads the page a knowledge draft is written from. The page is data: its text is returned
 // and nothing in it is followed, except a redirect, whose address is checked like the first one.
 import { isPublicHttps, type PublicAnswer, publicGet } from '../net/public-get.js';
 

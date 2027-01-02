@@ -1,4 +1,4 @@
-// Points a receptionist's number at Cardea (s1-wizard-e2e, D45): the route binding of its phone
+// Points a receptionist's number at Cardea: the route binding of its phone
 // channel, and the number's voice webhook set to `<public address>/hooks/<route id>/voice`. The
 // setup wizard does it once the number exists and `cardea start` does it again on every start, so a
 // public address that changed (the operator chose another one) is followed. Binding the same

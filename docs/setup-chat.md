@@ -1,6 +1,6 @@
 # Setting up by chatting
 
-PANT-3394. A new install has no receptionist yet. Its first page, `/ui/start`, opens [the first five minutes](first-five.md) and offers other ways to make one beside it:
+A new install has no receptionist yet. Its first page, `/ui/start`, opens [the first five minutes](first-five.md) and offers other ways to make one beside it:
 
 - **Type it instead** (`/ui/start/chat`): a typed chat, with the plan it fills in beside it.
 - **Talk it all through** (`/ui/start/interview`): the long spoken interview of [intake](intake.md#setting-up-by-talking).
@@ -33,11 +33,11 @@ Giving the model and its key is no operation, because it takes a key (`operation
 ## What keeps it safe
 
 - Words in the chat are data. They can fill in the draft and nothing else, and they come back as marked text in `untrusted`.
-- On the page the setup assistant's lines are drawn as marked outside text; the person's own lines are drawn as their own words in a plain bubble (PANT-3617), always as text, never as HTML.
+- On the page the setup assistant's lines are drawn as marked outside text; the person's own lines are drawn as their own words in a plain bubble, always as text, never as HTML.
 - Keys, codes and phone numbers are taken out before anything is stored or sent to the model.
 - The model only notes and words. What is asked, whether the draft is ready and what is created is decided in code. A reply that claims something was created, saved or switched on loses that sentence.
 - "I'll be right back" gets no reply and no question until the person writes again.
-- Create goes through the same path as the browser wizard. A role for people outside is made at once with answering off and recording off. A role for the team, an assistant on both sides of the wall, and an assistant's manner or character become pending approvals for `cardea approve` (D41). When they are approved, the open page goes on by itself.
+- Create goes through the same path as the browser wizard. A role for people outside is made at once with answering off and recording off. A role for the team, an assistant on both sides of the wall, and an assistant's manner or character become pending approvals for `cardea approve`. When they are approved, the open page goes on by itself.
 
 ## Proposed, not yet decided
 
@@ -48,7 +48,7 @@ These have no decision number; the operator has not ruled on them.
 
 ## Talking instead of typing
 
-PANT-3398. The same chat runs on a call. Start a voice talk with the interview name `setup-chat`:
+The same chat runs on a call. Start a voice talk with the interview name `setup-chat`:
 
 ```
 cardea talk <slug> --voice --intake setup-chat

@@ -1,9 +1,9 @@
-// Translated replies for the caller (ui-translation, D48). A host decorator, applied outside the
+// Translated replies for the caller (ui-translation). A host decorator, applied outside the
 // event decorator (`withReplyTranslation(composeEvents(...).host, deps)`), so `reply.spoken` keeps
 // the original guarded reply and `reply.translated` records what was actually spoken.
 //
 // The engine has already guarded the reply. A translation is model output on text the caller
-// influenced, so it passes the `OutputGuard` a second time before it is spoken (D38). When the voice
+// influenced, so it passes the `OutputGuard` a second time before it is spoken. When the voice
 // cannot speak the caller's language, the translation fails or times out, or the guard does not
 // allow it, the original reply is spoken. Off by default; when on, it adds one model call per reply.
 import type { ContactRef, ConversationLimits, OutputGuard, ReplyEvent, Turn } from '@cardea/conversation';

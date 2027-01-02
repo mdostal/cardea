@@ -1,7 +1,7 @@
-// Pending approvals (D41), shared by the approvals screen, the navigation badge and the notice.
+// Pending approvals, shared by the approvals screen, the navigation badge and the notice.
 //
 // This part only READS approvals, with `approvals.list`. A signed-in person decides one in `ApproveHere`, through
-// the browser session's own route (`api/person.ts`, D110); no operation approves.
+// the browser session's own route (`api/person.ts`); no operation approves.
 //
 // - The list is fetched on mount, every ten seconds while the page is visible, when the page becomes
 //   visible again and on window focus.
@@ -20,7 +20,7 @@ const TICK_MS = 1_000;
 /** How long a decided row stays, so "Approved" is read before it goes. */
 export const DECIDED_MS = 4_000;
 /**
- * How long a decided row takes to close up (PANT-3618), so the rows below move up and are not simply there. It starts
+ * How long a decided row takes to close up, so the rows below move up and are not simply there. It starts
  * only once the pointer is still, and the list takes no press while it runs. With less motion asked it is 0.
  */
 export const CLOSE_MS = 240;

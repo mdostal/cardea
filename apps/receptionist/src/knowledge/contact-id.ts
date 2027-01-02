@@ -1,5 +1,5 @@
 // The single place that turns a phone number or email into an install-salted contact id
-// (D58, plan section 4.11, M5.93). Every operator command and phone key row uses this helper so a call
+//. Every operator command and phone key row uses this helper so a call
 // from a number and a person node stored with that number resolve to the exact same contact id.
 import { normaliseKey } from '@cardea/conversation/public';
 import { type ChannelIdentity, type ContactIdKind, deriveContactId } from '../contracts/contact.js';

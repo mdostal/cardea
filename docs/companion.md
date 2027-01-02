@@ -4,7 +4,7 @@ This page is the short guide. [meetings.md](meetings.md#your-assistant-sitting-i
 
 ## What it does
 
-When you join a meeting the receptionist booked, your internal assistant can stay in it with you (s18). It is announced as an AI assistant. It listens, and two separate steps work from what it hears:
+When you join a meeting the receptionist booked, your internal assistant can stay in it with you. It is announced as an AI assistant. It listens, and two separate steps work from what it hears:
 
 - **The inside step** writes you short private notes. A note can flag something in the brief or agenda the meeting is passing by, suggest a question worth asking, or give a fact from your inside knowledge that answers what was just said. Notes reach only you: the live view, plus one verified Slack direct message ([Notes only you see](meetings.md#notes-only-you-see)).
 - **The outside step** may speak up to the room, but only when you allow it. It reads outside knowledge only, finds its own reasons from the call ("we said we would come back to pricing"), and speaks only in a pause, within limits ([Speaking up in the room](meetings.md#speaking-up-in-the-room)).
@@ -32,7 +32,7 @@ These are the defaults. Each one is a setting:
 | `meetings.companion.ask_about` | `own_line` | For "ask about …", the outside step writes its own line, using outside knowledge only. |
 | `meetings.companion.private_note` | `full_note` | The full note goes to the verified Slack DM only. `link_only` sends "New note" and a link instead. |
 
-Turning the room voice on, or raising it, is protected (D41). Over the API, over MCP or in the setup chat, the change only creates a pending approval until a person approves it at the terminal. A meeting's own choice can narrow what the role allows, never widen it.
+Turning the room voice on, or raising it, is protected. Over the API, over MCP or in the setup chat, the change only creates a pending approval until a person approves it at the terminal. A meeting's own choice can narrow what the role allows, never widen it.
 
 ## The wall
 

@@ -22,7 +22,7 @@ export const OVH_KEY_PAGE = `https://api.us.ovhcloud.com/createToken/?${[
 ].join('&')}`;
 
 /**
- * What to do at OVH, in order (PANT-3358, PANT-3360); setup shows it where renting is chosen and again
+ * What to do at OVH, in order; setup shows it where renting is chosen and again
  * where the keys are typed. The keys are typed at the terminal for one order and never saved, so there
  * is nothing to check ahead of it.
  */
@@ -81,7 +81,7 @@ class Refused extends Error {
 }
 
 export type OvhNeed = 'rent' | 'inspect' | 'release';
-/** Each call an operation makes, with `*` where an id goes; the key's rules must allow every one (PANT-3392). */
+/** Each call an operation makes, with `*` where an id goes; the key's rules must allow every one. */
 const needed: Record<OvhNeed, readonly string[]> = {
   rent: [
     'GET /me/payment/method',
@@ -118,7 +118,7 @@ export function missingRights(rules: readonly { method: string; path: string }[]
   });
 }
 
-/** What to redo, in Cardea's own words; never OVH's (PANT-3392). */
+/** What to redo, in Cardea's own words; never OVH's. */
 const REDO = {
   keys: `OVH did not accept the keys. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
   expired: `These OVH keys have expired or were never confirmed on the key page. Make new ones (step 3) and type the three values again: ${OVH_KEY_PAGE}`,
@@ -221,7 +221,7 @@ export function ovhUs(send: typeof fetch = fetch): HostAdapter {
   }
   /**
    * Before anything is ordered or changed: the keys are OVH's, still valid, allow every call `need` makes, and
-   * (to rent) the account has something to pay with. Throws `KeyProblem` naming the step to redo (PANT-3392).
+   * (to rent) the account has something to pay with. Throws `KeyProblem` naming the step to redo.
    */
   async function check(need: OvhNeed, token: Secret): Promise<void> {
     const ask = (path: string) =>

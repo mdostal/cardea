@@ -1,4 +1,4 @@
-// The only file in the repository that imports node:sqlite (D13). The module's stability label may
+// The only file in the repository that imports node:sqlite. The module's stability label may
 // still change and a later Node may rename it; keeping the import here makes that a one-file change.
 // `openSqlite` is the sync driver proof; `openStore` is the Promise-returning Store everything else uses.
 import { closeSync, constants as fsConstants, lstatSync, statSync } from 'node:fs';

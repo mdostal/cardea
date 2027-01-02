@@ -24,7 +24,7 @@ export function registerCommands(program: Command): void {
     .description('Add, list, rename, back up, restore and remove the receptionists of the instance.');
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
-    // Optional (PANT-2741): left out, the wizard suggests it from the name callers hear.
+    // Optional: left out, the wizard suggests it from the name callers hear.
     arguments: [
       {
         name: 'slug',
@@ -34,12 +34,12 @@ export function registerCommands(program: Command): void {
       },
     ],
     options: SETUP_OPTIONS,
-    // Once set up at the terminal, the wizard offers to try it (PANT-3007).
+    // Once set up at the terminal, the wizard offers to try it.
     after: tryAfterSetup,
   });
   registerOperationCommand(receptionist, receptionistListOperation, {
     name: 'list',
-    // One short line each; job, side, assistant and lines (PANT-3747) are for pages and agents, with --json.
+    // One short line each; job, side, assistant and lines are for pages and agents, with --json.
     print: (output) => {
       const { receptionists } = output as { receptionists: Record<string, unknown>[] };
       const rows = receptionists.map(({ slug, brand, name, named, state }) => ({ slug, brand, name, named, state }));

@@ -12,7 +12,7 @@ cardea channels connect studio channel.example --settings chat.json  # settings 
 cardea channels list studio
 ```
 
-- Connecting is in the approval-required class (D41). At a terminal you confirm it, read how to get the channel's secrets, then type them at the prompt. Values of the wrong shape are refused before anything is stored. The secrets are stored in the receptionist's own secret namespace and never printed.
+- Connecting is in the approval-required class. At a terminal you confirm it, read how to get the channel's secrets, then type them at the prompt. Values of the wrong shape are refused before anything is stored. The secrets are stored in the receptionist's own secret namespace and never printed.
 - Over the operator API or MCP, `channels.connect` only creates a pending approval (`202`, `pending_approval`). A person applies it with `cardea approve <id>` at a terminal, and that is when the secrets are typed. No secret is ever carried in an API or MCP payload, and a typed confirmation never stands in for the approval.
 - A new channel starts for the operator only (`operator_only`): it talks to you and nobody else until you widen it.
 - The settings file holds the adapter's own non-secret settings. The stored entry is `{ id, settings, audience }`; at most eight entries, one per adapter.
@@ -106,7 +106,7 @@ cardea channels connect studio channel.gmail --settings gmail.json
 cardea channels audience studio channel.gmail guests
 ```
 
-Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`, and nothing more for searching your mail with a person before it sends to them ([The check before sending](#the-check-before-sending)). Google includes sending in compose. Cardea sends approved drafts in `approve_before_send` or `auto_screen`. Only `auto_screen` can send promoted replies on its own (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening need a person's approval. At the terminal, enter the secret at the prompt and open the consent link on that computer. In the browser (PANT-3413), approve "Connect Gmail" under Approvals, type the client id and secret there, and the page sends you to Google's consent page; Google returns to the operator listener at `/api/v1/ui/google/return`. That works as is for `http://127.0.0.1:<port>`; from another address, add the return address the page shows to the OAuth client first, or use the terminal.
+Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`, and nothing more for searching your mail with a person before it sends to them ([The check before sending](#the-check-before-sending)). Google includes sending in compose. Cardea sends approved drafts in `approve_before_send` or `auto_screen`. Only `auto_screen` can send promoted replies on its own (see [Autonomy modes](#autonomy-modes)). The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening need a person's approval. At the terminal, enter the secret at the prompt and open the consent link on that computer. In the browser, approve "Connect Gmail" under Approvals, type the client id and secret there, and the page sends you to Google's consent page; Google returns to the operator listener at `/api/v1/ui/google/return`. That works as is for `http://127.0.0.1:<port>`; from another address, add the return address the page shows to the OAuth client first, or use the terminal.
 
 Cardea reads the mailbox in every audience. On a connection's first run it reads back the last `rescan_days` days (1–365, default 7), then checks history every `poll_seconds` seconds (60–180, default 90), with up to a tenth either way of jitter. After the first run it never reads the label back again: if Gmail no longer knows the history cursor, Cardea resumes from the newest message, reads nothing older again, and keeps a gap note (the service log says so). Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips automated notices and excluded senders; a question that came before one of them is still heard and answered. A mail that is only HTML is read as its words; nothing in it is loaded. Of a mail in several parts every text is read, in order, and no attachment. A mail Cardea cannot read (no text, only a picture, too large, or no id to answer to) is noted as not read, you are told (once a day at most), and nothing is written on top of it. Over IMAP a mail over 2 MB is read without its attachments where the server lists its parts. A mail whose sender it cannot read, or cannot write to, gets no draft, nothing is written on top of it either, and you are told that it is there, once a day at most. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
 
@@ -136,7 +136,7 @@ cardea threads owner set studio <thread-id> other_tool --connection channel.gmai
 
 ### Inbound triage on Gmail
 
-Every inbound message goes through the triage router ([screening.md](screening.md#inbound-triage-vetting-signals-routes-and-the-quarantine)) before anything is drafted, in every mode, observe-only included (PANT-2985). Threads that belong to you or to another tool are read for their owner only and not triaged; Spam is triaged for scam records only, so it publishes a route only when it is quarantined.
+Every inbound message goes through the triage router ([screening.md](screening.md#inbound-triage-vetting-signals-routes-and-the-quarantine)) before anything is drafted, in every mode, observe-only included. Threads that belong to you or to another tool are read for their owner only and not triaged; Spam is triaged for scam records only, so it publishes a route only when it is quarantined.
 
 - `quarantine_scam`: the message is stored in the quarantine (`cardea quarantine list studio`) and only observed. Nothing is drafted, sent or booked in that thread while it stays quarantined, also for a later message that looks clean.
 - A held message (the sender domain could not be checked, or triage itself failed): only observed, never quarantined. `triage.routed` says `held: true` and why (`heldWhy`: `lookup_failed` or `triage_failed`).
@@ -174,7 +174,7 @@ Each Gmail connection has one mode, `autonomy.<connection>`, which says what Car
 | `approve_before_send` | Cardea drafts and holds. When you approve one held reply, Cardea sends that one draft with Gmail's `drafts.send`. |
 | `auto_screen` | Cardea routes, quarantines and files mail. It sends a new draft by itself only for a route and reply kind you promoted, and only when all your mail with the person was read just before; and only when it names no day and no time; else the draft waits for your approval and says what was not read ([The check before sending](#the-check-before-sending)). |
 
-A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes of D3 map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
+A connection stored before modes existed keeps working as it did: `observe_only` while it serves the operator only, `draft_only` once it serves guests. The mode sits on top of the other switches and never widens them: anything past observe-only also needs the connection to serve guests (`cardea channels audience`) and the receptionist to be allowed to respond (`level` `responding` and `response_rules.may_respond` `true`). `cardea settings show` prints each connection's mode, and what holds it at observe-only when something does. The rollout modes map onto these: shadow is `observe_only`, hold is `draft_only`, active is `approve_before_send`.
 
 ```sh
 cardea settings set studio autonomy.channel.gmail approve_before_send
@@ -182,7 +182,7 @@ cardea settings set studio autonomy.channel.gmail:work draft_only
 cardea replies approve studio <reply-id>
 ```
 
-Moving a connection to a more autonomous mode needs a person to approve it at the terminal (D41): over the API and MCP, `settings.set` only creates a pending approval, and `--yes` does not stand in for the prompt. Moving it back asks only for a confirmation.
+Moving a connection to a more autonomous mode needs a person to approve it at the terminal: over the API and MCP, `settings.set` only creates a pending approval, and `--yes` does not stand in for the prompt. Moving it back asks only for a confirmation.
 
 Approving a held Gmail reply (`replies.approve` from the CLI, the API or the Waiting replies screen) sends the draft as Gmail holds it, your edits included, exactly once; approving twice sends once. Before it goes, the whole draft passes the calendar policy's leak guard for every address it goes to: a recipient counts as verified only when they are the sender you are answering and that message passed DMARC, so an address you added in Gmail is an outsider. A draft with a booking page above its recipients' tier is not sent, stays held and is published as `policy.refused`; edit it in Gmail and approve it again. A sent reply is published as `reply.sent` on its session, with the held reply's id. Approving with text of its own is refused (edit the draft in Gmail instead), and so is approving in `draft_only`. The CLI hands the approval to the running service, which holds the connection. Over MCP, approving a Gmail draft is refused with the terminal command: mail leaves your own mailbox only when you let it.
 
@@ -330,7 +330,7 @@ The code never reaches the model, and it is not in the transcript, an event or t
 - Nothing written before is moved. What the account wrote earlier is not read through the link, and comes back if you unlink.
 - What is written during a link stays with the phone's contact after an unlink.
 - It never raises how far a contact is trusted. That is always what the channel of the conversation says.
-- It is a fact about the person, for the whole install (D58). With `callers.shared_memory` on (the default), a link made at one receptionist holds at every receptionist of the install: the account is the same person there too, with the same memory. If two receptionists link one account to different people, it is linked to nobody at the others until you unlink one. With `callers.shared_memory` off, a link holds only at the receptionist that made it. Cardea stores two derived ids, not the number or the account id.
+- It is a fact about the person, for the whole install. With `callers.shared_memory` on (the default), a link made at one receptionist holds at every receptionist of the install: the account is the same person there too, with the same memory. If two receptionists link one account to different people, it is linked to nobody at the others until you unlink one. With `callers.shared_memory` off, a link holds only at the receptionist that made it. Cardea stores two derived ids, not the number or the account id.
 - Erasing a person (`cardea contacts forget`) erases their linked accounts too, with what they wrote before the link.
 
 ## Text limits
@@ -369,7 +369,7 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 
 ## The message contract
 
-A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 2 (`MESSAGE_CHANNEL_CONTRACT`; since version 2 `deliver` takes a permit): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
+A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 2 (`MESSAGE_CHANNEL_CONTRACT`; since version 2 `deliver` takes a permit): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides.
 
 ### What an adapter writes
 
@@ -438,7 +438,7 @@ The `text` settings above feed these, read again for each message. A setting may
 - It never answers its own messages or automated ones.
 - It never takes identity from a display name or from message text.
 - It never puts what the other party wrote (message, display name) in the rules. That text reaches the model only as a `party` part, and reaches API and MCP clients only in the `untrusted` field.
-- It never keys memory or identity on a channel session: memory is keyed on contact and receptionist (D32).
+- It never keys memory or identity on a channel session: memory is keyed on contact and receptionist.
 
 ### Conformance
 

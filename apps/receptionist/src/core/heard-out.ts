@@ -1,4 +1,4 @@
-// What happens after a seller or a would-be partner was heard out (PANT-3540). Two things, both held for the
+// What happens after a seller or a would-be partner was heard out. Two things, both held for the
 // operator and neither an interruption: the person goes in the contacts outbox as a draft carrying the kind
 // (one record per company), and, when they left an email address, an ask for a one-page summary is held as a
 // draft on the receptionist's own mail connection. The draft leaves only when the operator approves it
@@ -76,7 +76,7 @@ export async function fileHeardOutCaller(
   }
   const { email } = heard;
   if (email === undefined) return;
-  // The address they gave is most likely theirs: a mail to it is talk with the person who called (s46-record).
+  // The address they gave is most likely theirs: a mail to it is talk with the person who called.
   await ensureContactSalt(store)
     .then((salt) => recordTie(store, salt, call.contactId, { email }, deps.now()))
     .catch((error) => deps.warn(error, 'the address of a heard-out caller could not be noted'));

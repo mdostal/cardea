@@ -1,4 +1,4 @@
-// The operator's stop (s1-recording-minimum): what `calls.recording.stop` calls for one
+// The operator's stop: what `calls.recording.stop` calls for one
 // receptionist. It goes through the same sessions and the same control as a caller's request; the
 // only difference is the reason and the surface on the audit row. The start is operator-start.ts.
 import type { AuditSurface } from '../log/audit.js';

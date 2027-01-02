@@ -1,4 +1,4 @@
-// The Gemini Live wire (PANT-2921, D33, grill L16). This is the one file that imports the AI SDK's
+// The Gemini Live wire (grill L16). This is the one file that imports the AI SDK's
 // Google realtime model: the SDK builds the server WebSocket config, the `setup` message, the client
 // events and parses the server's events; Cardea owns the socket. Every realtime type in the SDK is
 // `Experimental_`, so the versions are pinned exactly and the conformance suite runs against the fake
@@ -6,7 +6,7 @@
 //
 // Three frames the SDK does not serialize are built here and nowhere else: a model-role `clientContent`
 // turn (a line Cardea spoke in the Live voice's stead, L5), the history a reopened session starts with
-// (L12), and the screening notice at a turn boundary (PANT-3009). The SDK's `context-append` is a no-op
+// (L12), and the screening notice at a turn boundary. The SDK's `context-append` is a no-op
 // for Google, and its text item is the caller's side.
 //
 // Nothing here logs. The headers carry the key: they go to the socket and nowhere else.
@@ -48,7 +48,7 @@ export type LiveEvent =
   | { type: 'heard'; itemId: string; text: string }
   /** The caller spoke over the reply; Live stopped generating it. */
   | { type: 'interrupted' }
-  /** The caller began to speak; a barge-in only when something is playing (xAI, PANT-3626). */
+  /** The caller began to speak; a barge-in only when something is playing (xAI). */
   | { type: 'speech_started' }
   | { type: 'turn_complete'; responseId: string }
   | { type: 'function_call'; responseId: string; callId: string; name: string; arguments: string }

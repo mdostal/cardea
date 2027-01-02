@@ -1,4 +1,4 @@
-// Inbound triage on a mail connection (PANT-2985, S13.7b): each inbound message is mapped to a
+// Inbound triage on a mail connection: each inbound message is mapped to a
 // `TriageInput` and routed before anything is drafted, and the decision is recorded in the session the
 // message was taken into. Everything read here came from outside (the From header, the subject, the
 // body, the Date header) except the contact level, the working hours and the receiving server's
@@ -61,7 +61,7 @@ export interface VettedMail {
   /** Another message of the thread is in the quarantine: nothing is drafted in it, whatever this one's route. */
   quarantinedThread: boolean;
   /**
-   * The context-first ask (PANT-2946, S13.8): for `request_context_first`, the reply made only of the operator's
+   * The context-first ask: for `request_context_first`, the reply made only of the operator's
    * `context_asks` lines and the policy's fallbacks. The channel holds it as the draft in place of a model turn.
    */
   ask?: ContextAsk;
@@ -87,7 +87,7 @@ export interface MailTriageDeps {
   contacts?: ContactLevelLookup;
   /** The operator's working hours as the calendar policy states them now; undefined without a policy. */
   workingHours?(): TriageWorkingHours | undefined;
-  /** The operator's `context_asks` lines as the settings hold them now (PANT-2946); none drafts no ask. */
+  /** The operator's `context_asks` lines as the settings hold them now; none drafts no ask. */
   contextAsks?(): Promise<ContextAsks> | ContextAsks;
   /** The calendar policy's fallbacks (`policyFallbacks`) now; undefined without a policy. */
   fallbacks?(): readonly FallbackOffer[] | undefined;
@@ -142,7 +142,7 @@ const HoursShape = z.object({
 
 /**
  * The operator's working hours from a calendar policy: its `working_hours` in its `time_zone`, when the
- * policy states them (S13.6 adds the field); undefined otherwise, and triage then skips the time-zone check.
+ * policy states them; undefined otherwise, and triage then skips the time-zone check.
  */
 export function workingHoursOf(policy: CalendarPolicy): TriageWorkingHours | undefined {
   const parsed = HoursShape.safeParse((policy as Record<string, unknown>).working_hours);

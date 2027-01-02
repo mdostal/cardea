@@ -1,4 +1,4 @@
-// The value sweep (s21-value-rating, PANT-3402): every 30 seconds, rate new bookings and mail threads of
+// The value sweep: every 30 seconds, rate new bookings and mail threads of
 // each ready receptionist, and rate again when a new fact is known (a brief that arrived late). Each new
 // rating goes to the operator's stream as `value.rated`, never to a guest-facing surface.
 import type { LlmAdapter } from '@cardea/conversation';
@@ -40,14 +40,14 @@ export function startValue(opts: {
   home: HomePath;
   slugs: Slug[];
   bus: Pick<ConversationEventBus, 'publishValue'>;
-  /** The receptionist's own model and CRM (s21-crm-gigradar), opened for one sweep; `close` ends them. */
+  /** The receptionist's own model and CRM, opened for one sweep; `close` ends them. */
   model: (slug: Slug) => Promise<{ llm: LlmAdapter | undefined; crm?: Crm | undefined; close: () => Promise<void> }>;
   warn: (slug: Slug) => void;
-  /** Tells the operator about a suggestion that waits for them (push kind `approval`, its id only, D92). */
+  /** Tells the operator about a suggestion that waits for them (push kind `approval`, its id only). */
   ask?: (slug: Slug, suggestionId: string) => void;
   /**
-   * Tells the operator about an operator or together call assigned at once under `assign_and_tell`
-   * (s21-autonomy-ladder): push kind `booking`, the suggestion's id only. They can change or drop it until the
+   * Tells the operator about an operator or together call assigned at once under `assign_and_tell`:
+   * push kind `booking`, the suggestion's id only. They can change or drop it until the
    * call starts.
    */
   tell?: (slug: Slug, suggestionId: string) => void;
@@ -62,7 +62,7 @@ export function startValue(opts: {
       try {
         const model = await opts.model(slug);
         close = model.close;
-        // The operator's points and bands (s21-value-policy, D117), read once per receptionist per sweep.
+        // The operator's points and bands, read once per receptionist per sweep.
         const { policy } = await readValuePolicy(opts.home);
         await withReceptionistFile(opts.home, slug, async (store) => {
           await sweepValue(store, {
@@ -83,7 +83,7 @@ export function startValue(opts: {
             },
           });
           // Then the outcome of each rating under the policy, install-wide limits included.
-          // Each new one becomes a suggestion (s21-suggest-confirm); one that waits is pushed by id only.
+          // Each new one becomes a suggestion; one that waits is pushed by id only.
           await decideOutcomes(opts.home, slug, store, undefined, {
             ask: (suggestion) => {
               try {

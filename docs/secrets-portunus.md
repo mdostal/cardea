@@ -1,6 +1,6 @@
 # Adapter keys from Portunus
 
-A server that hosts several installs can keep each install's adapter keys in that install's own Portunus vault instead of its local secrets file. This is optional. Without it, Cardea installs and runs alone, with `secrets.local` as always. PANT-5009; the plan and its grill are in `.pHive/pant-5009.md`.
+A server that hosts several installs can keep each install's adapter keys in that install's own Portunus vault instead of its local secrets file. This is optional. Without it, Cardea installs and runs alone, with `secrets.local` as always.
 
 ## How it is turned on
 

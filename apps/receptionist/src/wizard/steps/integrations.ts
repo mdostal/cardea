@@ -1,4 +1,4 @@
-// The Integrations section as one checklist (PANT-3161, walkthrough finding #1): which integrations to
+// The Integrations section as one checklist (walkthrough finding #1): which integrations to
 // connect, one box each, and only the ticked ones open their pickers. The less common ones sit under
 // "More tools", closed by default. An integration left unticked is not asked about, so setup
 // leaves it without an adapter, as "none" did before.

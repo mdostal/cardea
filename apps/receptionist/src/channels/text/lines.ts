@@ -1,4 +1,4 @@
-// The fixed lines of a text channel (c4-channel-message-contract). None is model-written, and none
+// The fixed lines of a text channel. None is model-written, and none
 // carries anything the other party wrote.
 
 export const TEXT_LINES = Object.freeze({
@@ -15,7 +15,7 @@ export const TEXT_LINES = Object.freeze({
 });
 
 /**
- * The fixed lines of linking a chat account to a phone (channels plan 4.4). The code is the one thing
+ * The fixed lines of linking a chat account to a phone. The code is the one thing
  * that differs between two of them; nothing the person wrote is ever repeated.
  */
 export const PAIRING_TEXT_LINES = Object.freeze({

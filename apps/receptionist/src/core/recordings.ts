@@ -1,4 +1,4 @@
-// Brings call recordings that are still at the carrier to this computer (PANT-3736): one whose call ended while Cardea
+// Brings call recordings that are still at the carrier to this computer: one whose call ended while Cardea
 // was stopping, whose file was not ready in the first minutes, or whose copy at the carrier could not be deleted.
 import type { Registry } from '@cardea/conversation';
 import type { HomePath } from '../home/resolve.js';

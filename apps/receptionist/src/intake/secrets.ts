@@ -1,4 +1,4 @@
-// Passwords, codes and keys somebody reads out during the setup interview (S16.93). Code takes them out
+// Passwords, codes and keys somebody reads out during the setup interview. Code takes them out
 // before the transcript, the events, the model or the draft see the turn. It would rather take out too
 // much: a lost half sentence is asked for again, a stored password is not undone.
 import { isTokenShaped } from '../wizard/token-shape.js';

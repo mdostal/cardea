@@ -1,4 +1,4 @@
-// The operator's own notes in the call screen's Notes panel (s24-own-notes, proposed D125): typed in the box under
+// The operator's own notes in the call screen's Notes panel: typed in the box under
 // the list, Enter adds, each marked "You", and the operator pins, edits and deletes their own.
 //
 // - `screen.show` gives the notes kept before this window opened; the stream's operator-only `screen.note` events
@@ -108,11 +108,11 @@ export function OwnNotes({
   meetingId: string;
   notes: readonly OwnNote[];
   apply: (change: Parameters<typeof applyOwnNote>[1]) => void;
-  /** Why Cardea's quick points are stopped (s24-listening-gate); own notes work whatever it says. */
+  /** Why Cardea's quick points are stopped; own notes work whatever it says. */
   stopped?: string | null;
-  /** Why Cardea's notes and answers stopped at the screen's spend limit (s24-points); own notes still work. */
+  /** Why Cardea's notes and answers stopped at the screen's spend limit; own notes still work. */
   limit?: string | null;
-  /** Cardea's quick points (s24-points), shown under the operator's own notes; null when there are none. */
+  /** Cardea's quick points, shown under the operator's own notes; null when there are none. */
   children?: ReactNode;
 }) {
   const { client } = useServices();

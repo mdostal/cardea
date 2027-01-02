@@ -1,4 +1,4 @@
-// One inbound thread on the Inbox page (PANT-2943, S13.12): the account it came in on, who answers it,
+// One inbound thread on the Inbox page: the account it came in on, who answers it,
 // the route triage picked and its signals as words, the sender and the message as marked outside text,
 // the newest draft, and what the operator can do now. What came from outside (sender, subject, preview,
 // thread id) and what the model wrote (the draft) reach the screen only through `UntrustedText` or a
@@ -48,11 +48,11 @@ export interface InboxCardProps {
   /** What became of the last action, in words. */
   outcome: { tone: 'ok' | 'bad'; text: string } | null;
   act(what: InboxAct): Promise<void>;
-  /** Its value rating with reasons (s21), when rated; operator only. */
+  /** Its value rating with reasons, when rated; operator only. */
   value?: RatedItem | null;
   /** The outside text of `value.ratings.list`, which keys the rating's. */
   valueUntrusted?: Untrusted;
-  /** The receptionist, which turns on the worth-it mark on the rating (s21-value-feedback). */
+  /** The receptionist, which turns on the worth-it mark on the rating. */
   valueSlug?: string | null;
 }
 

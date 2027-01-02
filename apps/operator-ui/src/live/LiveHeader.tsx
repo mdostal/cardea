@@ -1,6 +1,6 @@
 // The live panel's header: the accent dot, "Live call", the elapsed time, the caller label (outside
 // text, so through `UntrustedText`), the short call id, the channel, the monitor and, once the call ended,
-// how it was recorded. A typed caller the operator vouched for (PANT-3005) is marked so.
+// how it was recorded. A typed caller the operator vouched for is marked so.
 // The clock is injectable (`now`) so tests and replays control time; the timer freezes at the end.
 import { useEffect, useState } from 'react';
 import { UntrustedText } from '../components/UntrustedText';

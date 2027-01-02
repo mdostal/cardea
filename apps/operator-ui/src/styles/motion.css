@@ -1,4 +1,4 @@
-/* Motion (PANT-3424). Short, and only where it says something: which screen came, what was pressed, what just
+/* Motion. Short, and only where it says something: which screen came, what was pressed, what just
    arrived, that a call is live. Nothing moves on its own except a live call. Everything here is off for a person
    who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
@@ -134,7 +134,7 @@
     animation: motion-arrive var(--motion-calm) var(--motion-out) both;
   }
 
-  /* the moments that matter (PANT-3612): approved, answering switched on, a call over, setup finished, a talk begun */
+  /* the moments that matter: approved, answering switched on, a call over, setup finished, a talk begun */
   .just-approved .status svg,
   [data-answering="on"] > .status[role="status"] svg {
     animation: motion-draw var(--motion-calm) var(--motion-out) both;
@@ -302,7 +302,7 @@
   }
 }
 
-/* the first five minutes (PANT-3527): a line somebody said and a fact that was found arrive softly */
+/* the first five minutes: a line somebody said and a fact that was found arrive softly */
 @media (prefers-reduced-motion: no-preference) {
   .first-said li:last-child,
   .first-facts li {
@@ -360,7 +360,7 @@
   }
 }
 
-/* the remaining motion (PANT-3618): lists close up, setup slides, sheets go back, a count pops. All of it is off
+/* the remaining motion: lists close up, setup slides, sheets go back, a count pops. All of it is off
    for a person who asked for less motion; then a decided row, a sheet and a place simply go. */
 
 /* a row that is leaving takes no press anywhere in its list, so a finger can't land on the row moving up under it */

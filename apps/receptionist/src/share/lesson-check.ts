@@ -1,10 +1,10 @@
-// The shared lesson checker (s23-lesson-format, docs/plan.md section 3.3 of cardea-s23-improve-for-others). Code,
+// The shared lesson checker. Code,
 // never a model, decides whether a lesson may leave an install, and nothing overrides a refusal. Cardea runs it before
 // a share; scripts/lesson-check.mjs runs it on lesson files in the repository. Layers, all in code:
 //   1. shape: one line, letters, spaces and basic punctuation only, no digit run of 3 or more (also with spaces, dots
 //      or dashes between, or spelled out), no at sign, no URL, no host, no brace that is not one of the placeholders;
 //   2. the rule table of the repository's personal-data scan (scripts/scan-rules.mjs) on every text field;
-//   3. the install's own private data (s23-private-index, private-index.ts): a word, a run of 4 words or a number the
+//   3. the install's own private data (private-index.ts): a word, a run of 4 words or a number the
 //      install stored. Only Cardea has an install, so only `checkShareLesson` and `checkShareFile` run it, and they
 //      need an index: one that could not be built refuses every lesson (no_index);
 //   4. a capitalized word that does not start a sentence and is not a product word: a name nobody stored.

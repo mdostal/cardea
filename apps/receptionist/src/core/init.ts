@@ -1,19 +1,19 @@
-// Creates an instance and its receptionists (R0.3). `init`, `receptionist add` and `receptionist list`
-// reach these functions through `ctx.services`; the F6 wizard wraps the same functions.
+// Creates an instance and its receptionists. `init`, `receptionist add` and `receptionist list`
+// reach these functions through `ctx.services`; the wizard wraps the same functions.
 //
 // Create order of a receptionist: build it in a work directory `.tmp-<slug>-<random>` next to its
 // final directory, migrate it there, rename the directory to the slug, and only then write the
 // registry row with its `system_audit` row in one transaction. Until that row exists nothing lists
 // or opens the receptionist. The operator token is never read out, printed or logged here.
 //
-// Recovery (B2.11, B2.16). A process that dies before the rename leaves a work directory, which the
+// Recovery. A process that dies before the rename leaves a work directory, which the
 // next run removes; one that dies after the rename leaves a slug directory with no row, which the
 // next run of that slug adopts when it provably belongs to this instance and refuses otherwise. A
 // create that fails without the process dying removes the directory it made in the same run, and a
 // failed registry insert removes the renamed directory again. Nothing here deletes a directory it
 // did not make or verify.
 //
-// Setup (f6-apply-rollback). A create whose setup still has protected values to store registers the
+// Setup. A create whose setup still has protected values to store registers the
 // receptionist as `blocked` with `setup_incomplete` and leaves a `setup.pending` file naming those
 // values (names only); setup then completes it or discards it, and a later run discards what a
 // killed run left half made. A directory with no row that still holds `setup.pending` is never
@@ -74,7 +74,7 @@ import {
 
 export type { CreateResult, InitResult } from '../operations/types.js';
 
-/** The places in the create order where a crash matters; f2-init-recovery injects faults here. */
+/** The places in the create order where a crash matters; the recovery tests inject faults here. */
 export type FaultPoint = 'before-rename' | 'after-rename' | 'at-registry-insert';
 
 /** A hook `createReceptionist` calls at each fault point. A test fault throws at the point it names. */
@@ -208,7 +208,7 @@ function inspectTree(
   seams: AdoptionSeams,
 ): { ok: true; identity: string } | { ok: false; why: string } {
   const access = seams.access ?? defaultAccessHost();
-  // Windows has no modes or uid; who may open each entry, and its owner, come from its access list (PANT-3727).
+  // Windows has no modes or uid; who may open each entry, and its owner, come from its access list.
   if (access.platform === 'win32') return inspectTreeByAccess(dir, seams, access);
   // An owner that cannot be checked (no `process.getuid`) refuses; it never counts as the current user.
   const uid = process.getuid?.();
@@ -470,7 +470,7 @@ async function createIn(
       blurb: input.blurb,
     });
     // The settings of its type with setup's choices on top, and one audit row per seeded group
-    // and per choice (B5.1, B5.16), in one transaction.
+    // and per choice, in one transaction.
     try {
       await seedSettings(built, {
         receptionistId: id,
@@ -568,7 +568,7 @@ export async function unfinishedSetups(home: HomePath): Promise<UnfinishedSetup[
 /**
  * Marks unfinished setups as finished: every receptionist named becomes `ready`, then each `setup.pending`
  * goes. When one cannot be marked, those already marked are put back as unfinished before it throws, so a run
- * that made several can still take all of them back (PANT-3395).
+ * that made several can still take all of them back.
  */
 export async function finishSetup(home: HomePath, ...slugs: readonly Slug[]): Promise<void> {
   const registry = await openSystemStore(home);
@@ -746,7 +746,7 @@ export type PrepareResult =
 
 /**
  * Creates the home directory, the registry and the operator token where missing, and no receptionist:
- * what `cardea setup browser` needs so the browser wizard can create the first one (PANT-3320).
+ * what `cardea setup browser` needs so the browser wizard can create the first one.
  * Anything that already exists is left exactly as it is, so a second run changes nothing, and work
  * a crashed setup left behind is cleared as `init` clears it.
  */
@@ -830,7 +830,7 @@ export async function createReceptionist(
       if (!cleaned.ok) return cleaned;
       const before = (await registry.listReceptionists()).map(({ slug }) => slug);
       const result = await createIn(registry, home, input, faults, opts);
-      // A browser that reached every receptionist goes on reaching every one (PANT-3650).
+      // A browser that reached every receptionist goes on reaching every one.
       if (result.ok) extendWholeInstall(home, before, input.slug, SETUP_HELPER_SLUG);
       return result;
     } finally {
@@ -853,9 +853,9 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
 }
 
 /**
- * One receptionist's messages and call records (s1-call-records-ops), and its public knowledge. The
+ * One receptionist's messages and call records, and its public knowledge. The
  * registry and the receptionist handles of a home stay open until `close`, one set per home, and only
- * the named receptionist's own file is opened (D10).
+ * the named receptionist's own file is opened.
  */
 export function createCallRecordsService(): Pick<OperationServices, 'callRecords' | 'improveHistory'> & {
   intakes(home: HomePath, slug: Slug): Promise<IntakeStore>;

@@ -1,8 +1,8 @@
-// The recorder of a meeting Cardea joined (PANT-4250, s42-sound), for a way in that hands over the sound itself. It
+// The recorder of a meeting Cardea joined, for a way in that hands over the sound itself. It
 // does not depend on how the receptionist hears: with captions it records all the same, and no speech service is used.
 //
 // - One meeting, one file: after a dropped connection or a restart the same file is gone on with, silent in between.
-// - "Stop recording" deletes the sound so far, whoever says it (D170): `discard`. The end of the meeting keeps it.
+// - "Stop recording" deletes the sound so far, whoever says it: `discard`. The end of the meeting keeps it.
 import { newOpaqueId } from '../log/audit.js';
 import type { CallRecorder } from './host.js';
 import type { LocalRecordings } from './local-recordings.js';

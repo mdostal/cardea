@@ -1,4 +1,4 @@
-// D111. Evidence can only stand cover down. Never expose a party identity or a control capability.
+// Evidence can only stand cover down. Never expose a party identity or a control capability.
 export type Presence = {
   state: 'present' | 'missing' | 'unclear';
   reason: 'tile' | 'operator' | 'yes' | 'timeout' | 'near' | 'unknown' | 'waiting' | 'no' | 'absent';

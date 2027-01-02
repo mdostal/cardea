@@ -1,4 +1,4 @@
-// The host names the operator listener's host guard accepts because of the operator address (D92): the
+// The host names the operator listener's host guard accepts because of the operator address: the
 // stored address's host, and, on the check route only, the host of a check in progress. The stored
 // setting is read from the system store in the background and cached, since the guard runs on every
 // request and cannot wait on the store. `CARDEA_UI_HOSTS` stays an override on top of this.

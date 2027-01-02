@@ -1,4 +1,4 @@
-// URL validation for `calendar.ics-feed` (plan section 4.5, J3.22, J3.24, J3.25).
+// URL validation for `calendar.ics-feed`.
 //
 // Enforces https-only and refuses private/loopback hosts unless the operator explicitly confirmed
 // them in the wizard (`allowPrivate: true`). Never puts the URL or any part of it in an error.

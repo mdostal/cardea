@@ -1,4 +1,4 @@
-// `cardea talk <slug> --voice` (s1-livekit-runtime): talk to a receptionist by voice in a browser on
+// `cardea talk <slug> --voice`: talk to a receptionist by voice in a browser on
 // this machine. It starts the local LiveKit server and agent worker, prints a one-time loopback link to
 // the talk page and runs until Ctrl-C or until the server or the worker ends. Like `cardea talk` it is an
 // interactive session, listed in operations/exclusions.ts.
@@ -33,7 +33,7 @@ export interface TalkVoiceOptions {
   slug?: string;
   config?: string;
   home?: string;
-  /** Holds the setup interview of this name (S16-09). */
+  /** Holds the setup interview of this name. */
   intake?: string;
 }
 
@@ -197,7 +197,7 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
 
 async function serveVoice(desk: VoiceReceptionist, io: TalkVoiceIo): Promise<CallOutcome[]> {
   const outcomes: CallOutcome[] = [];
-  // The install's voice ports (PANT-3634), as the service would use for its first receptionist.
+  // The install's voice ports, as the service would use for its first receptionist.
   const blocks = resolveVoicePorts(io.env);
   const voice = await startLocalVoice({
     ...(blocks.basePort === undefined ? {} : { port: blocks.basePort }),

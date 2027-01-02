@@ -1,4 +1,4 @@
-// The recorder of each phone channel over what a receptionist has stored (s7-recording-playback, PANT-3736). The channel
+// The recorder of each phone channel over what a receptionist has stored. The channel
 // a call came in on decides, never the receptionist's present carrier: one that moved from Twilio to Plivo can still
 // play and erase its older calls.
 import type { Registry } from '@cardea/conversation';

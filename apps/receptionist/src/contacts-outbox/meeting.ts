@@ -1,8 +1,8 @@
-// The proposals a meeting makes (PANT-2884, D81): one per person its contact extraction found
-// (PANT-2759), each with where and when they were met, a link back to the meeting on the operator
+// The proposals a meeting makes: one per person its contact extraction found,
+// each with where and when they were met, a link back to the meeting on the operator
 // listener, and who introduced them when someone did. Cardea made the ids, the meeting time and the
 // link; everything a person wrote in chat or said aloud, and the invitation's title, goes in the
-// `untrusted` half and stays there (D38). Pure: nothing here reads a store or talks to a sink.
+// `untrusted` half and stays there. Pure: nothing here reads a store or talks to a sink.
 import { createHash } from 'node:crypto';
 import { deriveContactId } from '../contracts/contact.js';
 import {

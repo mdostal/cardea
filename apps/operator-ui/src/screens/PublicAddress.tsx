@@ -1,6 +1,6 @@
-// The public address the phone company sends calls to (PANT-2886, D45), asked for on the page: type a name you own,
+// The public address the phone company sends calls to, asked for on the page: type a name you own,
 // approve it here, make the DNS record it shows, and check. Calls use the address only once it answers. This page
-// itself is never on it. Without a domain there is a free address that stays the same, through Tailscale (PANT-4118).
+// itself is never on it. Without a domain there is a free address that stays the same, through Tailscale.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { PendingApproval } from '../api/client';
 import type { PublicAddressView } from '../api/operations';

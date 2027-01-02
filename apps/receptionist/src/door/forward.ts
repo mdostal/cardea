@@ -1,4 +1,4 @@
-// Passing one request on to a company and its answer back (PANT-4909). Trust rules:
+// Passing one request on to a company and its answer back. Trust rules:
 // - of the page's headers only the ones named here go on. What a proxy or a program outside wrote about where a
 //   request came from is thrown away; the company is told that it came through another program, always;
 // - the company sees its own loopback address as Host and Origin, and the session of this device in place of the

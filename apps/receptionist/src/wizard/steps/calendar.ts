@@ -1,4 +1,4 @@
-// The wizard's invitation steps (j3-calendar-contract-ics, meetings plan 4.5, J3.131): which events of
+// The wizard's invitation steps: which events of
 // the calendar are invitations to this receptionist. Asked after the steps of whatever calendar adapter
 // was chosen, so a new adapter gets the question with no wiring of its own. Both answers are protected
 // settings: on an existing receptionist only a person at the prompt changes them.
@@ -28,7 +28,7 @@ export const OPENING_LINE_STEP_ID = 'meeting_opening_line';
 export const INVITATIONS_SELECT_KEY = 'meetings.select';
 export const INVITE_ADDRESS_KEY = 'meetings.invite_address';
 export const OPENING_LINE_KEY = 'meetings.opening_line';
-/** Whether the receptionist joins online meetings from its calendar at all (PANT-3161). */
+/** Whether the receptionist joins online meetings from its calendar at all. */
 export const JOIN_MEETINGS_KEY = 'meetings.join';
 
 /** What an existing receptionist uses now; Enter keeps it. */
@@ -38,9 +38,9 @@ export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' |
   auto_join?: MeetingSettings['auto_join'];
   /** Whether at least one configured meeting joiner can record audio. */
   canRecord?: boolean;
-  /** The receptionist's short name, for its plus address (D69). */
+  /** The receptionist's short name, for its plus address. */
   slug?: string;
-  /** The concierge account its booking adapter books in, when one is stored (PANT-3220). */
+  /** The concierge account its booking adapter books in, when one is stored. */
   account?: string;
 };
 
@@ -56,16 +56,16 @@ export const asksForAddress = (answers: Answers): boolean => answers[INVITATIONS
 
 /**
  * Whether the address step is in the plan: when it has to be asked, and whenever an answers document
- * names the address, so that a document that gives it is never told it is not a question (PANT-3220).
+ * names the address, so that a document that gives it is never told it is not a question.
  */
 export const hasAddressStep = (answers: Answers): boolean =>
   asksForAddress(answers) || (typeof answers[INVITE_ADDRESS_KEY] === 'string' && answers[INVITE_ADDRESS_KEY] !== '');
 
 /**
- * The address proposed for invitations (PANT-3220, D69): the receptionist's own plus address in the
+ * The address proposed for invitations: the receptionist's own plus address in the
  * account the chosen calendar belongs to, or else in the concierge account its bookings are made in.
  * Never the bare account, which every receptionist sharing it would select. Only proposed at the
- * prompt: the address is a protected setting (D41), so a script never takes it.
+ * prompt: the address is a protected setting, so a script never takes it.
  */
 export function proposedInviteAddress(answers: Answers, kept?: InvitationsAsk): string | undefined {
   const slug = kept?.slug ?? (typeof answers.slug === 'string' ? answers.slug : undefined);
@@ -82,7 +82,7 @@ export function proposedInviteAddress(answers: Answers, kept?: InvitationsAsk): 
 }
 
 /**
- * Asked once a calendar is chosen (PANT-3161): a phone receptionist was walked through four meeting
+ * Asked once a calendar is chosen: a phone receptionist was walked through four meeting
  * screens, one of them required, only because it reads a calendar. The meeting screens follow a yes.
  */
 export function joinMeetingsStep(join: boolean): CoreWizardStep {
@@ -116,7 +116,7 @@ export function answersMeetings(answers: Answers): boolean {
 }
 
 /**
- * The opening line as it will be heard (PANT-3161): both names are the receptionist's name given at the
+ * The opening line as it will be heard: both names are the receptionist's name given at the
  * start, as a meeting fills them in when the receptionist has no character. Left as written without one.
  */
 export function openingLinePreview(line: string, brand: string | undefined): string {
@@ -128,7 +128,7 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
     title: 'Which meetings may it join?',
-    // Says these screens are about meetings, not calls, and keeps the choice short (PANT-2746, f23, f38).
+    // Says these screens are about meetings, not calls, and keeps the choice short (f23, f38).
     help: [
       'This is about online meetings only; phone calls are not affected.',
       'It joins only the ones you pick here. Everything else on your calendar is ignored and not kept.',
@@ -149,8 +149,8 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
 
 /**
  * The address people invite; it has to be given at the prompt. `optional` is a scripted run on a
- * receptionist that exists: a change of the address needs a person at the terminal (D41), so such a run
- * may leave it out and keeps what is stored, and is never stopped for it (PANT-3220). `proposed` is
+ * receptionist that exists: a change of the address needs a person at the terminal, so such a run
+ * may leave it out and keeps what is stored, and is never stopped for it. `proposed` is
  * preselected at the prompt only: a script never takes it.
  */
 export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, optional = false): CoreWizardStep {
@@ -159,7 +159,7 @@ export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, opti
   return {
     id: INVITE_ADDRESS_STEP_ID,
     title: 'Which email address do you invite?',
-    // Which address, in words (PANT-2746, f31).
+    // Which address, in words (f31).
     help: [
       'You add this address as a guest when you want the assistant in a meeting.',
       'Use an address for the assistant, not your own. Cardea does not create a mailbox for it.',
@@ -193,11 +193,11 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
     id: OPENING_LINE_STEP_ID,
     title: 'What does it say first in a meeting?',
     help: [
-      // What to do, not the regulation (PANT-2746, f33, f38).
+      // What to do, not the regulation (f33, f38).
       'These are its first words when it joins an online meeting. Phone calls have their own greeting.',
       'Not sure? Keep the standard line. Some places, such as the EU, ask that it also says it is an AI: add that to the line if you need it.',
       '{name} and {answers_for} are filled in for you. If the meeting is recorded, it says so right after.',
-      // The line as it will be heard, the name filled in (PANT-3161).
+      // The line as it will be heard, the name filled in.
       'How it listens: captions are the text Google Meet shows. They cost nothing extra.',
       'Google listening sends the sound of the meeting, your name and the company name to Google. It uses your Google key and costs about US$0.009 a minute. If it fails, captions take over.',
       'The voice service sends the sound of the meeting to the voice company you set up (Google or OpenAI), at its price.',
@@ -236,7 +236,7 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
 
 /** What complete answers say, or undefined when these steps were not asked (no calendar was chosen). */
 export function invitationsFrom(answers: Answers): InvitationsChoice | undefined {
-  // No to meetings (PANT-3161): it joins none, whatever earlier answers on this screen said.
+  // No to meetings: it joins none, whatever earlier answers on this screen said.
   if (answers[JOIN_MEETINGS_KEY] === false) return { join: false };
   const select = MEETING_SELECT.find((value) => value === answers[INVITATIONS_SELECT_KEY]);
   if (select === undefined) return undefined;

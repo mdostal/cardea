@@ -2,7 +2,7 @@
 
 An **assistant** is who answers: the name callers hear, a voice, a manner (tone and a short bio) and, optionally, a face: the installed character of one of your receptionists (look, voice, manner). An install has one list of assistants. A **receptionist** is the desk it answers at (its numbers, rules and knowledge), and a **role** is what the assistant does there. Screens say "manner" and "face"; commands and stored fields keep `persona` and `character`.
 
-A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists (D10, D58, D103) stay where they are. The assistant never changes what a role may know, say or do (D108). Callers still hear whom the role answers for: "Hello, this is Ada with Example Studio. Who am I speaking with?" (D136). A greeting you wrote yourself stays as written.
+A **role** is what is answered: a receptionist, with its audience (people outside, or the team only), its job, knowledge levels, permissions, rules and memory. The walls between receptionists stay where they are. The assistant never changes what a role may know, say or do. Callers still hear whom the role answers for: "Hello, this is Ada with Example Studio. Who am I speaking with?". A greeting you wrote yourself stays as written.
 
 ## Setup order
 
@@ -43,13 +43,13 @@ cardea assistants set ada --name "Ada" --character default \
 - **Meeting name**: a meeting shows `--meeting-name`; without one it shows the assistant's name followed by "(AI assistant)". The assistant speaks by its own name. A paired role's `meetings.display_name` is not used.
 - **Look**: the face it wears (`--character <id>`, an id from `cardea character list`) is on the meeting camera. An assistant that wears no face shows no face on camera. On the Characters screen, **Change** on an assistant or **Wear this** on a face shows the assistant's meeting name and opening line with the current and the new face side by side; confirming asks for the change, which waits for `cardea approve` (or Approve in the page). Calls and meetings that start after the approval wear the new face; one in progress keeps its own.
 
-- **Face (PANT-3429)**: how the face is drawn on the Talk page and the meeting camera, one choice per assistant: `picture` (the still picture of each state, the default), `2d` (the character's layered 2D art, or in a meeting its picture face) or `3d` (its 3D model). Set it with `cardea assistants face <assistant> <picture|2d|3d>`, or under **Face** on the face's page. A face the character has no files for cannot be chosen and says why ("the character has no 3D model"); `cardea assistants list` shows each assistant's choice, what is drawn and what each face needs. A face that cannot be drawn when it is shown, or that drops below the frame limit, falls back without holding up the call: 3D to 2D when the character has 2D art, then to the picture. An install that already had receptionists before this setting keeps its look: an assistant whose character has a 3D model starts on `3d`, one with only layered art on `2d`.
+- **Face**: how the face is drawn on the Talk page and the meeting camera, one choice per assistant: `picture` (the still picture of each state, the default), `2d` (the character's layered 2D art, or in a meeting its picture face) or `3d` (its 3D model). Set it with `cardea assistants face <assistant> <picture|2d|3d>`, or under **Face** on the face's page. A face the character has no files for cannot be chosen and says why ("the character has no 3D model"); `cardea assistants list` shows each assistant's choice, what is drawn and what each face needs. A face that cannot be drawn when it is shown, or that drops below the frame limit, falls back without holding up the call: 3D to 2D when the character has 2D art, then to the picture. An install that already had receptionists before this setting keeps its look: an assistant whose character has a 3D model starts on `3d`, one with only layered art on `2d`.
 
 So one assistant on two roles sounds the same and shows the same name on both. The role still decides knowledge, permissions and rules. A role with no stored pairing keeps its own name, character and voice.
 
 ## Greetings
 
-An assistant can have a list of its own to open with (PANT-3657), so somebody who calls twice does not hear the same sentence twice. On the page: **Customize**, **Greetings**. Each line is of one kind:
+An assistant can have a list of its own to open with, so somebody who calls twice does not hear the same sentence twice. On the page: **Customize**, **Greetings**. Each line is of one kind:
 
 | Kind | What it is | When it is said |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ cardea assistants greetings show ada
 cardea assistants greetings suggest ada
 ```
 
-- **Phone, meeting or both (PANT-3754).** Each line says where it is said: `kind=text` is a phone line, `kind@meeting=text` a meeting line and `kind@both=text` both (`use` on the API and MCP). A line stored before there was a choice is a phone one. A meeting says only its meeting lines; with no meeting hello on, it says `meetings.opening_line`, and without that the usual one. On the page each line has a choice of **On the phone**, **In meetings** or **Both**, and new lines start as phone ones.
+- **Phone, meeting or both.** Each line says where it is said: `kind=text` is a phone line, `kind@meeting=text` a meeting line and `kind@both=text` both (`use` on the API and MCP). A line stored before there was a choice is a phone one. A meeting says only its meeting lines; with no meeting hello on, it says `meetings.opening_line`, and without that the usual one. On the page each line has a choice of **On the phone**, **In meetings** or **Both**, and new lines start as phone ones.
 - **Switches.** `kind:off=text` keeps a line and never says it; `--kind-off <kind>` does that to a whole kind. With no hello on, the usual first words are said (`calls.opening_line`, `meetings.opening_line`).
 - **What a line may not say.** That it is an assistant, an AI, a bot, a machine or a person, or anything that promises something. A line has at most 220 characters and so has the whole greeting; a kind has at most 12 lines. If you want it said first that it is automated, use the opening line under **First words** and leave this list empty: while a greeting is said, the opening line is not. Asked sincerely, it always answers that it is not a person.
 - **One pick for a call.** It is made as the phone answers and kept for that caller until the call is recorded, or for six hours if it never is. What is spoken, the transcript and what the voice model is given are that one line. The next call gets another one as long as the list can give one. Two calls at once from one number share the pick. A withheld number has one for that call only. `contacts forget` erases it and `retention.contacts_days` lets it expire, together with which assistant the caller met.
@@ -81,7 +81,7 @@ A character's own note on how it greets (`greeting` in `character.yaml`) is left
 
 ## In the setup wizard
 
-`cardea init`, `cardea receptionist add` and the browser wizard ask the same pages in the same order (PANT-3395):
+`cardea init`, `cardea receptionist add` and the browser wizard ask the same pages in the same order:
 
 1. **Who answers?** The assistant's name and manner. Tick **Add another assistant** for more, up to six in one run. A manner is one of four ready ones or your own words. When a receptionist already has a face, you can give the assistant the same look and voice.
 2. **What should they do?** Tick one or more roles: front desk, call screener, sales, team assistant.
@@ -99,7 +99,7 @@ All of them are made, or none. If one cannot be made or paired, setup removes wh
 
 ### What needs you at the terminal
 
-A role for the team, private knowledge, a manner in your own words, and an assistant on both sides of the wall need a person (D41). At the terminal you confirm at the prompt; a script with `--yes` is refused and nothing is made. From the browser or an AI client the whole setup waits as one pending approval. `cardea approve` shows the roles, what each may read and who does it.
+A role for the team, private knowledge, a manner in your own words, and an assistant on both sides of the wall need a person. At the terminal you confirm at the prompt; a script with `--yes` is refused and nothing is made. From the browser or an AI client the whole setup waits as one pending approval. `cardea approve` shows the roles, what each may read and who does it.
 
 ### Answers files
 
@@ -165,7 +165,7 @@ The name is checked against the role's allowed list both when it is stored and o
 
 ## In the operator UI
 
-- **Roles** shows the selected receptionist's role: tick its assistants, choose the default, answer with one or share calls in a mix with a weight from 1 to 100 each, and keep the same assistant for a returning caller. A change that would put one assistant on both sides of the wall shows the warning first. The browser never stores a pairing: every change is sent as a pending approval, and a person approves it with `cardea approve` (D41).
+- **Roles** shows the selected receptionist's role: tick its assistants, choose the default, answer with one or share calls in a mix with a weight from 1 to 100 each, and keep the same assistant for a returning caller. A change that would put one assistant on both sides of the wall shows the warning first. The browser never stores a pairing: every change is sent as a pending approval, and a person approves it with `cardea approve`.
 - **Compare assistants** shows `assistants.compare` for every role the session may reach, with the verdict line. "Only calls from the mix" is `--from-mix-only`.
 
 A browser session, or a token limited to some receptionists, sees only its own roles, and the assistants they hold, in `roles.show`, `assistants.list` and `assistants.compare`, and may ask for `roles.assign` on those roles only.
@@ -175,11 +175,11 @@ A browser session, or a token limited to some receptionists, sees only its own r
 An assistant that holds an outside role and an inside role reads nothing internal on an outside call, and it does not say that it holds other roles. Callers on both sides still hear the same name and manner. So a change that would put one assistant on both sides prints a warning and needs a person:
 
 - at the terminal, the person confirms at the prompt; `--yes` does not apply;
-- over the API and MCP, the change is only stored as a pending approval, and a person approves it with `cardea approve` (D41).
+- over the API and MCP, the change is only stored as a pending approval, and a person approves it with `cardea approve`.
 
 ## An inside role answers the team only
 
-An inside role is never given a public line (PANT-3339):
+An inside role is never given a public line:
 
 - buying, binding or adding a phone number for it is refused (`cardea numbers buy`, `numbers bind`, `numbers existing add`);
 - opening one of its text channels to guests is refused (`cardea channels audience <role> <adapter> guests`); narrowing one to `operator_only` still works;
@@ -213,4 +213,4 @@ A receptionist set up before assistants existed keeps working unchanged. Its own
 | `numbers.assign` | `cardea numbers assign <number> <role> [--assistant <assistant>] [--other <assistant>] [--label <text>]` | Says which role and which of its assistants answer one number, for a role with several ([phone.md](phone.md#phone-numbers)). |
 | `meetings.assistant` | `cardea meetings assistant <role> <id>` | Names the assistant for one meeting, or `--clear` it. |
 
-Each operation is also available on the operator API and on MCP (D27).
+Each operation is also available on the operator API and on MCP.

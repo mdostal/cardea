@@ -1,6 +1,6 @@
 // One-time idempotent migration of caller cards, `last_call`, `memory_conversations`,
 // `conversation_index` and `conversation_vectors` from a receptionist's `cardea.db` into
-// `<home>/install/memory.db` (D58, S8-02).
+// `<home>/install/memory.db` (S8-02).
 // When one caller has cards at two receptionists, their lines are merged and each keeps its
 // source receptionist id.
 import { CARD_KEY, mergeCards, readCard } from '../calls/card.js';

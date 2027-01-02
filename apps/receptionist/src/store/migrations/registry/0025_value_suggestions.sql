@@ -1,4 +1,4 @@
--- The operator's answers to value outcomes (s21-suggest-confirm, PANT-3404, D117): each outcome the policy
+-- The operator's answers to value outcomes: each outcome the policy
 -- decides for a rated item becomes one suggestion. Under the default setting an assistant outcome that does
 -- not wait is assigned at once (`auto`); an operator or together outcome, an item that waits, and every
 -- outcome under the "every assignment waits for me" setting stay `pending` until the operator confirms,
@@ -12,7 +12,7 @@ create table value_suggestions (
   item_kind text not null check (item_kind in ('booking', 'thread')),
   channel_id text not null,
   item_id text not null,
-  -- The rating's request kind, for the counts per kind (s21-autonomy-ladder).
+  -- The rating's request kind, for the counts per kind.
   request_kind text not null,
   rating_version integer not null,
   policy_revision integer not null,

@@ -1,4 +1,4 @@
-// What the running service does when one of its receptionists is removed (PANT-2407). `cardea
+// What the running service does when one of its receptionists is removed. `cardea
 // receptionist remove` runs in its own process and deletes the receptionist's files; the calls in
 // progress are in this one. So the removal asks here first, through `receptionist.release`:
 //
@@ -7,7 +7,7 @@
 //           record is written, and everything this process has open of the receptionist is closed
 //
 // Both act only on a receptionist the registry says is being removed, which only an approved removal
-// sets, and only on the channels and sessions that joined under its slug (D10).
+// sets, and only on the channels and sessions that joined under its slug.
 import type { LocalTalk } from '../channels/local/service.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';

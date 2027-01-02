@@ -1,4 +1,4 @@
-// The speech wrapper around the Vercel AI SDK (D29). The rest of the application sees only the
+// The speech wrapper around the Vercel AI SDK. The rest of the application sees only the
 // engine's `TtsAdapter`. Checked at build time against the pinned packages (ai 7.1.5):
 //   @ai-sdk/openai 4.0.134  `POST /v1/audio/speech` with `response_format`; gives mp3 and wav itself
 //   @ai-sdk/google 4.0.139  gives wav or raw samples, never mp3; asked for mp3 it returns wav with a

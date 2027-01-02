@@ -1,7 +1,7 @@
-// The review's monthly cost line (PANT-3164, persona finding f14): what the chosen pieces typically cost a
+// The review's monthly cost line (persona finding f14): what the chosen pieces typically cost a
 // month at a stated number of calls, added up from the number, the call minutes, the speech and the model.
 // The figures are the dated ones in `adapters/prices.ts` and the model study's cost of a call; nothing is
-// fetched. Every amount is billed by the provider named, never by Cardea (D8).
+// fetched. Every amount is billed by the provider named, never by Cardea.
 import type { Answers } from '@cardea/conversation';
 import { modelsOf, pickFor, STUDY_SNAPSHOT, type StudyProvider } from '../adapters/llm/model-study/index.js';
 import { DEFAULT_PROFILE } from '../adapters/llm/model-study/profiles.js';
@@ -49,8 +49,8 @@ function modelCost(adapter: string, answers: Answers): { perCall: number; by?: s
 }
 
 /**
- * What a model online typically costs for the month's conversations, as the model choice shows it on each option
- * (PANT-3459): "Cost: about $4.50 for 100 conversations, at typical prices as of …". `undefined` for a model whose
+ * What a model online typically costs for the month's conversations, as the model choice shows it on each option:
+ * "Cost: about $4.50 for 100 conversations, at typical prices as of …". `undefined` for a model whose
  * cost is not known and for one that costs nothing a call.
  */
 export function modelCostNote(adapter: string, answers: Answers): string | undefined {
@@ -78,7 +78,7 @@ export function monthlyCostLine(steps: readonly PlanStep[], answers: Answers): s
   };
   const minutes = COST_CALLS * COST_CALL_MINUTES;
   const byPhone = answers['phone.skip'] !== true && reachesByPhone(answers);
-  // The carrier chosen; answer files from before reach.carrier name only the numbers adapter (D71).
+  // The carrier chosen; answer files from before reach.carrier name only the numbers adapter.
   const numbers = answers['adapters.numbers'];
   const carrier =
     typeof answers['reach.carrier'] === 'string'

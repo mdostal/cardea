@@ -1,5 +1,5 @@
-// What Create made (PANT-3394), part by part, exactly as the operations report it: made, waiting for the person with
-// Approve beside it, or not made yet. Below it, each assistant that can take a call is somebody you call (PANT-3518):
+// What Create made, part by part, exactly as the operations report it: made, waiting for the person with
+// Approve beside it, or not made yet. Below it, each assistant that can take a call is somebody you call:
 // its name, its look, what it does and a large "Call Emily" that starts a voice conversation right there.
 
 import { Link } from 'wouter';
@@ -83,7 +83,7 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
       ) : null}
       <p className="small muted">Nobody outside gets an answer until you switch answering on under Settings.</p>
       {left || waiting ? null : (
-        // The end of the setup leads on: the calendar, the phone line and the switch are on Home (PANT-3425).
+        // The end of the setup leads on: the calendar, the phone line and the switch are on Home.
         <p className="created-next">
           <Link href={connectHref('integrations')} className="btn btn-primary" onClick={() => slug && select(slug)}>
             Next: connect your calendar
@@ -97,7 +97,7 @@ export function Created({ chat, busy, onFinish, onDecided }: CreatedProps) {
               <span className="small muted">How it sounds, and what it says when it answers.</span>{' '}
             </>
           ) : null}
-          {/* Who gets through, sellers, partners and how things reach you, on one screen (PANT-3530). */}
+          {/* Who gets through, sellers, partners and how things reach you, on one screen. */}
           <Link href={RULES_PATH} onClick={() => slug && select(slug)}>
             Your rules
           </Link>{' '}

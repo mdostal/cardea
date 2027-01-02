@@ -1,4 +1,4 @@
-// The conversations and tasks of the peers of one receptionist (channels plan 4.6). A context is one
+// The conversations and tasks of the peers of one receptionist. A context is one
 // conversation; a task is one message of it and its answer. Both are kept in memory, by peer, up to a
 // number, oldest dropped first: a peer's ids lead only to what that peer made, and an id it did not
 // make is as unknown as one nobody made.

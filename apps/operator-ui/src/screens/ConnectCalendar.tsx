@@ -1,8 +1,8 @@
-// Connecting the calendar people book on, start to end, in the browser (D49, D110): Cal.com and Calendly first. Paste
+// Connecting the calendar people book on, start to end, in the browser: Cal.com and Calendly first. Paste
 // a key, see the account's own event types and hours, pick what callers are offered, see the next free times it would
 // really offer, connect, for this assistant and any others at once. The key goes from its box into one request and is
 // never read into the page's state. Names and times from the account are rendered as text.
-// Google Calendar is a third choice here: one sign-in for the whole install, straight to Google's page (PANT-3661).
+// Google Calendar is a third choice here: one sign-in for the whole install, straight to Google's page.
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import type { BookingAccountTried, BookingProvider, BookingState } from '../api/person';

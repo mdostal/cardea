@@ -1,4 +1,4 @@
-// Is the receptionist being spoken to (j3-meeting-screening, meetings plan 4.9)? A fixed matcher in code
+// Is the receptionist being spoken to? A fixed matcher in code
 // decides, never the model: in `addressed` mode nothing else that is said reaches a model at all.
 //
 // It is spoken to when somebody says its whole name or calls it "AI assistant", calls it by the first
@@ -57,7 +57,7 @@ const REPORT_BACK =
   /\b(?:tell me|let me know|say (?:done|ok|okay|next|when)|give me a shout)\b.*\b(?:when|once|after)\b|\bsay (?:done|ok|okay|next)\b/;
 
 /**
- * True when the receptionist's words ask somebody to do something and come back (S21, plan 9.2): "Restart Cardea
+ * True when the receptionist's words ask somebody to do something and come back (S21): "Restart Cardea
  * and tell me when it is back". Its last sentence is the request; a sentence before it may only explain.
  */
 export function asksToDo(text: string): boolean {
@@ -79,7 +79,7 @@ const WHAT_IS_IT = new RegExp(
 export const isAboutIt = (text: string): boolean => new RegExp(`\\b${ABOUT_IT}\\b`).test(plain(text));
 
 /**
- * True when it is asked whether it is a person (PANT-4525): with its name, about "the assistant", "the bot" or "the
+ * True when it is asked whether it is a person: with its name, about "the assistant", "the bot" or "the
  * AI", or in any words when only one other person is there to ask it.
  */
 export function asksWhatItIs(text: string, receptionistName: string, onlyOneThere: boolean): boolean {

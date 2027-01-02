@@ -1,4 +1,4 @@
-// A reply over the length limit is cut after its last whole sentence that fits (PANT-3314). It used to be refused
+// A reply over the length limit is cut after its last whole sentence that fits. It used to be refused
 // whole, so a caller who asked a fair question heard "I cannot help with that" because the answer was long.
 // A text without such a sentence is left as it is, and the guard refuses it.
 

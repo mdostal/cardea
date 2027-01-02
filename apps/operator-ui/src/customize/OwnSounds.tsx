@@ -1,4 +1,4 @@
-// Sounds of one's own behind the voice (PANT-4293): a file, or two minutes of the room this computer is in. What
+// Sounds of one's own behind the voice: a file, or two minutes of the room this computer is in. What
 // is added stays on the machine Cardea runs on. The sounds are the whole install's: no name is given twice, and a
 // receptionist set to any of them can play a new one from its next call.
 import { useEffect, useId, useRef, useState } from 'react';

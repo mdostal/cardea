@@ -1,4 +1,4 @@
-// The storage operations (PANT-2887): the backups the install storage adapter holds, a backup now,
+// The storage operations: the backups the install storage adapter holds, a backup now,
 // and connecting encrypted off-site backups with restic, on the CLI, the operator API and MCP.
 //
 // - `storage.backups` reads: restic snapshot ids or folder copy stamps, with their times.
@@ -6,7 +6,7 @@
 //   (never secrets.env) to the install storage adapter now, as the nightly copy does.
 // - `storage.connect` is approval-required. Over the API and MCP it only creates a pending approval;
 //   the repository password and bucket keys are typed by the person who approves it, at the
-//   terminal (D41). No input field carries a secret.
+//   terminal. No input field carries a secret.
 import { z } from 'zod';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, StorageServices } from '../types.js';

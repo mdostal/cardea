@@ -1,4 +1,4 @@
-// The contacts outbox table in `install/memory.db` (PANT-2881, D81, D41). Every proposal to a contact
+// The contacts outbox table in `install/memory.db`. Every proposal to a contact
 // book is a row here first; a row reaches the sink only when the operator sends it, or when
 // `contacts_sink.auto_send` is on for the receptionist that made it. The rows are plain storage:
 // nothing here talks to a sink, a model or a surface.
@@ -214,8 +214,8 @@ export async function findByKey(
 }
 
 /**
- * Erases every row of one receptionist, whatever its state, when the receptionist is removed
- * (PANT-3070): a proposal holds what the other party said and must not outlive the receptionist that
+ * Erases every row of one receptionist, whatever its state, when the receptionist is removed:
+ * a proposal holds what the other party said and must not outlive the receptionist that
  * made it. `secure_delete` overwrites the freed pages. Returns the number of rows erased.
  */
 export async function deleteForReceptionist(db: Store, receptionistId: string): Promise<number> {

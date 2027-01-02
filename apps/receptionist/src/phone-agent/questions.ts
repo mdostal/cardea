@@ -1,4 +1,4 @@
-// The three questions a hosted voice agent may ask during a call (s28-phone-agent). Each answer is text the agent
+// The three questions a hosted voice agent may ask during a call. Each answer is text the agent
 // reads or uses; it never carries anything private: free times are start and end only, a time request is held for
 // the operator, and a message is kept until the call ends. Every argument is untrusted text, capped and checked.
 // "Is this person known" is never answered.

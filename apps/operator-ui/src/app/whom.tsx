@@ -1,4 +1,4 @@
-// Whom a receptionist answers for (PANT-4260): a company, or a person. "Personal" is a choice of its own wherever a
+// Whom a receptionist answers for: a company, or a person. "Personal" is a choice of its own wherever a
 // company is asked for or shown, with a name or without. The written form is the server's
 // (`apps/receptionist/src/store/answers-for.ts`): "Personal", "Personal: Ann Example", or a company's name; a contract
 // test keeps the two in step.

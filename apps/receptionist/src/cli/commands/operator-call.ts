@@ -1,4 +1,4 @@
-// `cardea operator-call update|start|show` (PANT-3665): thin wrappers over the `operator.*` operations. The phone
+// `cardea operator-call update|start|show`: thin wrappers over the `operator.*` operations. The phone
 // number and its code are set by a signed-in person on the page, never here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

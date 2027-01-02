@@ -1,4 +1,4 @@
-// The guarded public reader (R0.8, B5.18, D38, D42). Every consumer of a
+// The guarded public reader. Every consumer of a
 // memory adapter's public entries reads them through this wrapper, so each
 // gets the same treatment:
 // - the memory is fetched per request through `getMemory`, never held from
@@ -20,7 +20,7 @@ import {
   parsePublicEntry,
 } from './public-entry.js';
 
-/** How long a public read may take before the guarded reader gives up and answers empty. A constant, not a setting (D38). */
+/** How long a public read may take before the guarded reader gives up and answers empty. A constant, not a setting. */
 export const PUBLIC_READER_TIMEOUT_MS = 2000;
 
 /** The only fields copied from an adapter's entry before the strict parse. */

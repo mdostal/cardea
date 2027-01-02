@@ -1,4 +1,4 @@
-# New operator acceptance (PANT-2779)
+# New operator acceptance
 
 Run the README install block from a clean clone of HEAD as the node user in node:24-slim. Give the interactive setup a separate empty home, marked for the test provider pack. Drive the built CLI through a pseudoterminal, including the recording decision and phone purchase. Probe the configured local model explicitly so the ordinary README example still works offline. Count requests before starting the service to exclude startup warm-ups.
 

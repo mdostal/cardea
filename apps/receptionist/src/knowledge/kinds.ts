@@ -1,6 +1,6 @@
-// Application knowledge graph node kinds, relation names and operator-relation values (M5-G).
+// Application knowledge graph node kinds, relation names and operator-relation values.
 // Registered once with the engine's kind registry so `memory.builtin` validates every node against
-// these schemas without the engine knowing anything about receptionists (D22).
+// these schemas without the engine knowing anything about receptionists.
 import { registerKind } from '@cardea/conversation/public';
 import { z } from 'zod';
 

@@ -1,4 +1,4 @@
-// "Tell me what you want" (PANT-3394): the setup chat with the plan it fills in beside it. The page holds nothing of
+// "Tell me what you want": the setup chat with the plan it fills in beside it. The page holds nothing of
 // its own: each answer of the setup.chat operations is the whole chat and the whole draft, so a reload goes on
 // where it was. Create is `setup.chat.finish`; what it made comes back part by part (Created.tsx).
 import { type FormEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -22,7 +22,7 @@ import { type ChatView, viewOf } from './view';
 export const JUST_DO_IT = 'Just set it up';
 /**
  * How often the page looks at the chat again: whether what waits was approved, here or at a terminal, and what a call
- * talking to the same setup chat changed in the draft (PANT-3398).
+ * talking to the same setup chat changed in the draft.
  */
 export const LOOK_AGAIN_MS = 4000;
 
@@ -30,7 +30,7 @@ const failure = (error: unknown): string =>
   error instanceof OperationError ? error.message : 'Cardea could not be reached. Try again.';
 
 /**
- * The owner's own words in the setup talk (PANT-3617): what they typed, drawn as plain text in their own bubble, not
+ * The owner's own words in the setup talk: what they typed, drawn as plain text in their own bubble, not
  * boxed and labelled as outside text. Still a React text node, never markup.
  */
 export function OwnWords({ text, truncated = false }: { text: string; truncated?: boolean }) {
@@ -68,7 +68,7 @@ export function SetupChat() {
   const started = useRef(0);
   const shown = useRef(0);
   const serverNow = useRef<ChatView | null>(null);
-  // Plan changes on screen but not yet saved, sent one at a time from the front (PANT-3515).
+  // Plan changes on screen but not yet saved, sent one at a time from the front.
   const waiting = useRef<Waiting[]>([]);
   const born = useRef<Born>(new Map());
   const pumping = useRef(false);
@@ -240,7 +240,7 @@ export function SetupChat() {
   };
 
   const begun = chat.made.some((one) => one.state !== 'not_made');
-  // "Tell me how you want calls to come through" leads to Your rules (PANT-3530), matched on the operator's own words.
+  // "Tell me how you want calls to come through" leads to Your rules, matched on the operator's own words.
   const asksRules = chat.lines.some((line) => line.who === 'you' && wantsRules(line.text));
   return (
     <section aria-labelledby="setup-chat-title">

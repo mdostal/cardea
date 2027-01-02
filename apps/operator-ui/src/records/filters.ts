@@ -1,4 +1,4 @@
-// What Conversations is narrowed to (s34, PANT-3817). All of it is in the address, so a view can be kept, sent on and
+// What Conversations is narrowed to. All of it is in the address, so a view can be kept, sent on and
 // gone back to, with one exception: a search with three digits or more may be somebody's phone number, so it stays out
 // of the address and lives in this tab's history entry.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,7 +34,7 @@ export const TYPES: readonly TypeChoice[] = [
   },
 ];
 
-/** What a list opened from Insights is narrowed to besides (PANT-3892), in words. */
+/** What a list opened from Insights is narrowed to besides, in words. */
 export const MARKS: Readonly<Record<ConversationMark, string>> = {
   answered: 'Answered',
   put_through: 'Put through',

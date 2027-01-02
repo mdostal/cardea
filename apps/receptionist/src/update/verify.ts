@@ -1,4 +1,4 @@
-// Only verified releases are installed (PANT-3318). A release is an archive and an Ed25519 signature
+// Only verified releases are installed. A release is an archive and an Ed25519 signature
 // over `cardea release <version> sha256:<hex of the archive>`, so a signed archive cannot be passed off
 // under another version. The trusted public keys ship with the running code in `release-keys/*.pem`
 // at the root of the checkout; a release can add the key the next one is signed with.

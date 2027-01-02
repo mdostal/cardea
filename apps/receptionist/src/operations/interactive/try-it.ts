@@ -1,4 +1,4 @@
-// `cardea try <slug>` (PANT-3007): a short conversation with a receptionist in the terminal, to get the feel of
+// `cardea try <slug>`: a short conversation with a receptionist in the terminal, to get the feel of
 // how it sounds, and the step the setup wizard offers once a receptionist is set up. It is an interactive session,
 // not a request/response operation, so it is listed in operations/exclusions.ts; the `try.*` operations are its
 // API and MCP form, held by the operator service.
@@ -7,7 +7,7 @@
 // nothing of a real caller is read or written, and nothing of the conversation is stored. A line about how it
 // sounds ("fewer fillers", "more casual", "shorter answers") changes it for the rest of the try; when the operator
 // finishes, they are asked whether to keep it. Keeping it is `settings.set` on the protected persona keys, run here
-// with the person's confirmation at this terminal (D41); nothing else can change from this conversation.
+// with the person's confirmation at this terminal; nothing else can change from this conversation.
 import type { LlmAdapter } from '@cardea/conversation';
 import type { ConsoleTimers } from '../../channels/console/session.js';
 import { type HomePath, resolveHome } from '../../home/resolve.js';
@@ -166,7 +166,7 @@ export const TRY_TYPED = 't';
 export const TRY_SPOKEN = 'v';
 
 /**
- * After a receptionist was set up at the terminal, offers to try it (PANT-3007): typed, or spoken on the local
+ * After a receptionist was set up at the terminal, offers to try it: typed, or spoken on the local
  * voice page when browser voice was set up. Skippable with Enter; a script, `--yes` or a run off a terminal is
  * never asked.
  */
@@ -213,7 +213,7 @@ export async function offerTryAfterSetup(
 }
 
 /**
- * A spoken try on the local voice page (PANT-3007): the receptionist with no memory, nothing stored, until Ctrl-C.
+ * A spoken try on the local voice page: the receptionist with no memory, nothing stored, until Ctrl-C.
  * The page opens only when the person chose it; its one-time link is printed here, never logged.
  */
 export async function runSpokenTry(
@@ -245,7 +245,7 @@ export async function runSpokenTry(
 }
 
 /**
- * The setup commands' last step at the terminal (PANT-3007): once a person answered the wizard and confirmed its
+ * The setup commands' last step at the terminal: once a person answered the wizard and confirmed its
  * review, offer to try the receptionist just set up.
  */
 export const tryAfterSetup: NonNullable<CommandSpec['after']> = async ({ runtime, home, input, output, reviewed }) => {

@@ -1,4 +1,4 @@
-// Is a turn meant for somebody else (PANT-4527)? Two fixed judgements, made in code: whether somebody else is called by
+// Is a turn meant for somebody else? Two fixed judgements, made in code: whether somebody else is called by
 // name in it, and whether a word in it is the assistant's own name as a recognizer wrote it. English, like the other
 // fixed phrases. Text from outside: it is only ever compared.
 import { isDirectQuestion, ownNames } from './addressed.js';

@@ -1,4 +1,4 @@
-// The people a receptionist has talked to (PANT-3425), read from its own file: one row per contact id over its
+// The people a receptionist has talked to, read from its own file: one row per contact id over its
 // calls, messages and booking requests, newest first. Every text is what the person gave, so it is untrusted.
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { StoredPerson } from './records.js';

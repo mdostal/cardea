@@ -1,4 +1,4 @@
--- PANT-2942 (S13.7): messages triage quarantined for scam signals, per receptionist, with their signals.
+-- Messages triage quarantined for scam signals, per receptionist, with their signals.
 -- A quarantined thread is never replied to and never booked; the operator may release it (protected).
 CREATE TABLE quarantine (
   id TEXT PRIMARY KEY,

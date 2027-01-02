@@ -1,8 +1,8 @@
-// Reads a character's rigged 3D model (glTF 2.0 JSON, GLB or VRM; D70) into the plain mesh the live face
-// draws on the Meet camera (PANT-3170). Cardea makes no art (D66): this only reads what a character maker
+// Reads a character's rigged 3D model (glTF 2.0 JSON, GLB or VRM) into the plain mesh the live face
+// draws on the Meet camera. Cardea makes no art: this only reads what a character maker
 // supplied. Every node transform is baked in and morph targets are kept sparse, so the page only adds the few
 // vertices each expression moves. Of the skeleton, the parts the motion moves are kept (body, neck, head, wings,
-// ears, tail; PANT-4483), with up to four of them per vertex; every other bone goes with the part above it.
+// ears, tail), with up to four of them per vertex; every other bone goes with the part above it.
 
 import { withoutHidden } from '../../text/hidden.js';
 import { type RigPart, rigBones } from './rig.js';
@@ -12,7 +12,7 @@ export const LIVE_FACE_MAX_VERTICES = 300_000;
 export const LIVE_FACE_MAX_TRIANGLES = 600_000;
 /** A morph delta smaller than this (in model units) is dropped from the sparse target. */
 const MORPH_EPSILON = 1e-7;
-/** How far a jaw bone opens, and an eyelid bone closes, at a full jawOpen or blink (PANT-3455), in radians. */
+/** How far a jaw bone opens, and an eyelid bone closes, at a full jawOpen or blink, in radians. */
 export const JAW_BONE_TURN = (18 * Math.PI) / 180;
 export const LID_BONE_TURN = (30 * Math.PI) / 180;
 /** A skin weight below this does not move a vertex with its bone. */
@@ -73,7 +73,7 @@ export interface FaceModel {
   testModel?: string;
   /**
    * Morphs (indices into `morphs`) made from the model's jaw and eyelid bones rather than read from the file:
-   * each is the bone's turn baked into the vertices it moves, for a model without face morphs (PANT-3455).
+   * each is the bone's turn baked into the vertices it moves, for a model without face morphs.
    */
   bones?: Partial<Record<BoneControl, number[]>>;
   /** The parts of the body that move, a carrying part always before what it carries. */
@@ -495,7 +495,7 @@ function parse(bytes: Uint8Array): FaceModel {
     return false;
   };
 
-  // The jaw and upper eyelid bones (PANT-3455): a VRM's humanoid jaw, else the first node named for one.
+  // The jaw and upper eyelid bones: a VRM's humanoid jaw, else the first node named for one.
   const named = (wanted: RegExp, not: RegExp) =>
     [...worldOf.keys()].filter((i) => {
       const name = nodes[i]?.name ?? '';

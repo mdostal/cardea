@@ -1,6 +1,6 @@
-// The first page of an install with no receptionist (PANT-3394). Since PANT-3527 it is the first five minutes: one
+// The first page of an install with no receptionist. It is the first five minutes: one
 // page with four places, Your company, Your receptionist, Talk and Connect (first/FirstFive.tsx). The long spoken
-// interview (PANT-3461), the setup chat and the step-by-step wizard stay as small links under it.
+// interview, the setup chat and the step-by-step wizard stay as small links under it.
 import { useRoute } from 'wouter';
 import { FirstFive } from './first/FirstFive';
 import { CHAT_PATH, TALK_SETUP_PATH } from './paths';

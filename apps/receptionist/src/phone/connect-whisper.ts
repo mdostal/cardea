@@ -1,4 +1,4 @@
-// Connecting a fit caller to the operator's phone (s11-one-phone, D74). The operator hears a short
+// Connecting a fit caller to the operator's phone. The operator hears a short
 // whisper first, "A call from <name> with <company> about <reason>; press 1 to take it.", and only their own key 1
 // joins the call. Name, company and reason are the caller's own words: data spoken back to the operator,
 // never parsed for keys or instructions, never markup. A decline or no answer ends in a message.
@@ -43,7 +43,7 @@ export function spokenFact(text: string | undefined, max: number): string | unde
 export const whisperLine = (stated: CallerStated | undefined): string =>
   `A call from ${whoAndWhy(stated)}; press ${JOIN_KEY} to take it.`;
 
-/** The same on a call of Cardea's own (PANT-4151), where it can be passed on. The keys come after the caller's words. */
+/** The same on a call of Cardea's own, where it can be passed on. The keys come after the caller's words. */
 export const offerLine = (stated: CallerStated | undefined): string =>
   `Call from ${whoAndWhy(stated)}. Press ${JOIN_KEY} to take it, or 2 to pass.`;
 
@@ -56,8 +56,8 @@ function whoAndWhy(stated: CallerStated | undefined): string {
 }
 
 /**
- * Which carriers show the operator the caller's own number on a connected call, and how
- * (s11-one-phone). Recorded from the carriers' documentation; not yet confirmed on a live call
+ * Which carriers show the operator the caller's own number on a connected call, and how.
+ * Recorded from the carriers' documentation; not yet confirmed on a live call
  * unless the PR's live run says so.
  */
 export const CALLER_ID_KEPT: Readonly<Record<string, { kept: boolean; how: string }>> = {
@@ -67,6 +67,6 @@ export const CALLER_ID_KEPT: Readonly<Record<string, { kept: boolean; how: strin
   },
   'channel.phone-plivo': {
     kept: true,
-    how: "<Dial> without callerId presents the A-leg caller's number (Plivo Dial default). A phone rung on a call of Cardea's own (PANT-4151) shows Cardea's line instead, and hears who calls.",
+    how: "<Dial> without callerId presents the A-leg caller's number (Plivo Dial default). A phone rung on a call of Cardea's own shows Cardea's line instead, and hears who calls.",
   },
 };

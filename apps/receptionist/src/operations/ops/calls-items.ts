@@ -1,4 +1,4 @@
-// The action items of call notes as rows (PANT-3658, s29-meeting-notes). `calls.items` lists them, of
+// The action items of call notes as rows. `calls.items` lists them, of
 // one call or of every call, open ones first by the day they are due; `calls.items.tick` sets or clears
 // one item's done mark (or clears it with `undo`). Item text, owner name, the words used, who said them and the words that named
 // the day are model-written from caller words, so they come back only under `untrusted` and listing

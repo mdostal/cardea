@@ -1,5 +1,5 @@
 // Operator-side account memory service for `memory.account.set`, `memory.account.show`, and
-// `memory.account.import` (M5-T, plan 4.8 & 4.11). Resolves phone numbers through `contactIdFor`
+// `memory.account.import`. Resolves phone numbers through `contactIdFor`
 // and writes through the memory contract's `putForContact` on whichever memory adapter is selected.
 import type { AdapterDescriptor, MemoryCapability } from '@cardea/conversation';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';

@@ -1,11 +1,11 @@
-// The `meeting_transcript` capability (PANT-4312, s45-after, proposed D184): asks a meeting service for the transcript
+// The `meeting_transcript` capability: asks a meeting service for the transcript
 // it made itself, after the meeting. An adapter answers one question about one meeting and keeps nothing: when to ask,
 // how often, what of it is stored and when to stop is Cardea's (meetings/transcripts/). Another note-taker's record of
 // a meeting is `notes_source` and stays apart.
 //
 // What an adapter promises (test/conformance/meeting-transcript.suite.ts holds each to it):
 // - asked for a transcript it never joins, records or changes anything at the service; only `switchOn`, which the
-//   operator approves for one meeting at a time, has the service write one (PANT-4313);
+//   operator approves for one meeting at a time, has the service write one;
 // - it answers `found` only once the service has finished the transcript, never with half of one: until then `not_ready`;
 // - it answers for the meeting it was asked about only: a room is used every week, or by the next group a minute later,
 //   and one transcript may run through several meetings. `ownSessions` (meetings/transcripts/own.ts) says which part is

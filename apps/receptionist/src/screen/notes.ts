@@ -1,4 +1,4 @@
-// The operator's own notes on the call screen (s24-own-notes, proposed D125): typed during a meeting, kept with
+// The operator's own notes on the call screen: typed during a meeting, kept with
 // the meeting in `screen_notes`, so the call record shows them after the call next to the notes by topic.
 //
 // - A note is the operator's own words. It is never handed to a model, a guest channel or the meeting chat; the

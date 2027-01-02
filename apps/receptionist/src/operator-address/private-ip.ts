@@ -1,5 +1,5 @@
 // Whether an IP address is private to the operator's own network: never routed on the internet. An
-// own_url operator address must resolve only to such addresses (D92).
+// own_url operator address must resolve only to such addresses.
 import { isIP } from 'node:net';
 
 function ipv4Parts(address: string): number[] | undefined {

@@ -1,5 +1,4 @@
-// The ways into a meeting as they are read and shown (j3-meetings-store-policy-ops, meetings plan 4.7,
-// 4.10). A join by hand goes through the invitation parser and the number policy, like an invitation.
+// The ways into a meeting as they are read and shown. A join by hand goes through the invitation parser and the number policy, like an invitation.
 // What is shown of a way in is fixed text for its platform and the last digits of a number: never the
 // link, the rest of the number or the digits sent after it.
 

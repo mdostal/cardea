@@ -1,4 +1,4 @@
-// The website (s31-site): puts the install card for the visitor's own computer first and copies the install
+// The website: puts the install card for the visitor's own computer first and copies the install
 // line. It keeps nothing, sets no cookie and talks to no server; without it the page works the same.
 (() => {
   const platform = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform ?? ''} ${navigator.userAgent}`;

@@ -1,5 +1,5 @@
-// What the camera and the operator's live panel show beside the character's own frame, for each state
-// (PANT-2801). A character may ship one picture only (the bundled default has `idle` alone), so the
+// What the camera and the operator's live panel show beside the character's own frame, for each state.
+// A character may ship one picture only (the bundled default has `idle` alone), so the
 // state is also shown by a labelled badge and a ring in the character's palette: whoever watches the
 // meeting and the operator see the same state, even where the character has no frame for it.
 import { CHARACTER_STATES, type CharacterPalette, type CharacterState } from './format.js';

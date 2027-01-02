@@ -1,4 +1,4 @@
-// The public projection (D38, D42): the one place that decides what a caller can hear, and the only
+// The public projection: the one place that decides what a caller can hear, and the only
 // writer of `kg_public` and its text index. The projection is a copy in its own table, so a mistake
 // in a query cannot widen it. Reading it checks each row against its node once more, so a row that
 // was planted, or left behind when a node was changed by hand, is dropped and never said.
@@ -70,7 +70,7 @@ async function insertEntry(tx: SqlStore, entry: PublicEntry): Promise<void> {
   ]);
 }
 
-/** Merges the index segments, so the words of a removed entry leave the file too (M5.14). */
+/** Merges the index segments, so the words of a removed entry leave the file too. */
 const purgeIndex = (tx: SqlStore) => tx.run("insert into kg_public_fts (kg_public_fts) values ('optimize')");
 
 /** Takes one node out of the projection. Returns whether it was in it. */

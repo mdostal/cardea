@@ -1,4 +1,4 @@
-// What is stored about a meeting joined by its phone number (PANT-4256): whether the operator let it take the last call
+// What is stored about a meeting joined by its phone number: whether the operator let it take the last call
 // the phone account holds, and the phone company's ids of its calls while it runs, so that a service that was killed
 // ends the old call before it dials again.
 import type { Store } from '../store/sqlite.js';
@@ -72,7 +72,7 @@ export async function clearCalls(db: Store, meetingId: string): Promise<void> {
   await db.run('delete from meeting_phone_calls where meeting_id = ?', [meetingId]);
 }
 
-/** The calls an earlier run of the service left, the oldest first; not those another Cardea holds now (PANT-4311). */
+/** The calls an earlier run of the service left, the oldest first; not those another Cardea holds now. */
 export const openCalls = async (db: Store, elsewhere?: ReadonlySet<string>): Promise<string[]> =>
   (
     await db.all<{ call_id: string; meeting_id: string }>(

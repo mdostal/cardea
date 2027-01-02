@@ -1,4 +1,4 @@
-// `cardea update …`: thin wrappers over the update operations (PANT-3318); no logic here.
+// `cardea update …`: thin wrappers over the update operations; no logic here.
 
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';

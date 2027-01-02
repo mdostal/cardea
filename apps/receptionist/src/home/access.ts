@@ -1,4 +1,4 @@
-// Who may open a private file or directory (PANT-3727, docs/research/windows-install.md 1.1 and 1.2).
+// Who may open a private file or directory (docs/research/windows-install.md 1.1 and 1.2).
 //
 // On Linux and macOS Cardea proves a file private by its mode (no group or other bits) and its owner (uid). On
 // Windows neither exists: Node reports every file as mode 0666 (0444 when read-only), `chmod` only flips the

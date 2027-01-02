@@ -1,6 +1,6 @@
-// Typical prices the wizard shows before anything is bought (PANT-3164, persona finding f14). Every figure
+// Typical prices the wizard shows before anything is bought (persona finding f14). Every figure
 // is a dated list price from Cardea's own research, never fetched live: the wizard has no key when it shows
-// them. Each is billed by the provider named, never by Cardea (D8). Update the figure, its date and its
+// them. Each is billed by the provider named, never by Cardea. Update the figure, its date and its
 // source together.
 
 /** The month the figures below were read, as the wizard says it. */
@@ -16,7 +16,7 @@ export interface CarrierPrice {
   callMinute: number;
   /** True when the carrier's own speech is in `callMinute`; otherwise a separate speech service is billed. */
   speechIncluded: boolean;
-  /** The page the figures were read on, and the day (the website prints it beside the price, s31-site). */
+  /** The page the figures were read on, and the day (the website prints it beside the price). */
   source: string;
 }
 
@@ -58,7 +58,7 @@ export const DEEPGRAM_PRICE = Object.freeze({
   source: 'deepgram.com/pricing, read 2026-12-12',
 });
 
-/** About what a minute of finished speech costs with each provider's default speech model (PANT-3532). */
+/** About what a minute of finished speech costs with each provider's default speech model. */
 export const SPEECH_MINUTE = Object.freeze({
   // ai.google.dev/gemini-api/docs/pricing (2026-12-25): Gemini 3.8 Flash TTS, $18 per million audio tokens from
   // 1 January 2027 ($9 until then), 25 tokens a second.

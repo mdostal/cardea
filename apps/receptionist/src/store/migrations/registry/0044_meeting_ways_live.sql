@@ -1,4 +1,4 @@
--- PANT-4311 (s45-order): the ways into a meeting that are live now, of every receptionist of the install, so that two are
+-- The ways into a meeting that are live now, of every receptionist of the install, so that two are
 -- never in one meeting at once: not two ways, not two receptionists, not two running copies of Cardea on the same data.
 -- A row is written before a way starts and goes when the holder is out, which may be long after its meeting is over. Until
 -- then the holder renews `seen_at`; a holder that has not done so for a while is gone, and its row is taken over.

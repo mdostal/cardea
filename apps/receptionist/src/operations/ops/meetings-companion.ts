@@ -1,12 +1,12 @@
-// The internal assistant sitting in (s18-sit-in): switch it on or off for one meeting the operator
+// The internal assistant sitting in: switch it on or off for one meeting the operator
 // attends, or by a rule for every meeting of its series, and read where a meeting's switch comes from.
 //
 // - `meetings.companion` sets the switch (off unless set; `meetings.companion.sit_in` may make every
 //   attended meeting on). With it on, the seat stays when the operator joins or says they are in it, as the
 //   install's internal role, announced and listening only. Switching it on asks for a confirmation; a
 //   script or an AI client confirms by calling it, like `meetings.mode`. Every change is audited. `private`,
-//   `voice` and `chat` switch one meeting on and choose where a room line may go (s18-speak-up, proposed
-//   D127): only ever narrower than the role's `meetings.companion.room_voice`, which stays protected.
+//   `voice` and `chat` switch one meeting on and choose where a room line may go:
+// only ever narrower than the role's `meetings.companion.room_voice`, which stays protected.
 // - `meetings.companion.status` reads one meeting's switch and where it comes from.
 import { z } from 'zod';
 import { COMPANION_CHOICE, COMPANION_ROOM, COMPANION_SWITCH } from '../../meetings/companion/store.js';

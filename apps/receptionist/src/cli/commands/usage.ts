@@ -1,4 +1,4 @@
-// `cardea usage …`: a thin wrapper over the usage operation (PANT-2889). Facts only, no prices (D8).
+// `cardea usage …`: a thin wrapper over the usage operation. Facts only, no prices.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { usageListOperation } from '../../operations/ops/usage.js';

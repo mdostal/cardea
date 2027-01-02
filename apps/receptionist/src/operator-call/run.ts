@@ -1,11 +1,11 @@
-// The talk of a call Cardea placed to the operator (PANT-3665, PANT-3705, D141). It is a run of the conversation host
+// The talk of a call Cardea placed to the operator. It is a run of the conversation host
 // like the setup chat's (intake/host.ts): the same engine, guard and monitor, and none of a receptionist's business.
 // It is a real conversation in the assistant's own name and manner. The model is given two things, as data: the update
 // an agent left, if there is one, and what was said on this call. It reads no knowledge level, no caller's memory and
 // no workspace, and can do nothing.
 //
 // Code says the first line. What the operator asked that the update does not hold, and what they want passed on, is
-// kept in their own words for the agents to read; it is a remark, never an approval (D41).
+// kept in their own words for the agents to read; it is a remark, never an approval.
 import {
   buildModelInput,
   createRulesProvider,
@@ -103,7 +103,7 @@ const OWN_WORDS = 6;
 const OWN_WORDS_MAX = 1000;
 
 /**
- * How the assistant is on this call (PANT-3707). A caller gets the character toned to business; the operator chose
+ * How the assistant is on this call. A caller gets the character toned to business; the operator chose
  * this character and gets all of it: who it is, its lines, and the freedom to play with both.
  */
 export function mannerWithOperator(worn: {

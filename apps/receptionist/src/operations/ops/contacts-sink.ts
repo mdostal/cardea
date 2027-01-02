@@ -1,10 +1,10 @@
-// The contact book as operations (`contacts_sink`, D81): which sink a receptionist offers the people it
-// meets to, and offering one person by hand. An offer goes into the contacts outbox (PANT-2881) and
+// The contact book as operations (`contacts_sink`): which sink a receptionist offers the people it
+// meets to, and offering one person by hand. An offer goes into the contacts outbox and
 // waits there: nothing reaches the contact book until it is sent (`contacts.outbox.send`, which is the
 // approval-required step). Adding to the outbox keeps its own approval, so an API or MCP client can only
 // ask: the details a person typed are often pasted from a mail or a call, and a client must not fill the
 // operator's outbox unasked. The text of the contact comes back as marked data in the separate
-// `untrusted` field (D38) and the approval text never holds it.
+// `untrusted` field and the approval text never holds it.
 import { z } from 'zod';
 import {
   networkingFromOnePager,
@@ -107,7 +107,7 @@ const proposeInput = z
     title: text(200).optional(),
     where: text(500).optional(),
     summary: text(2000).optional(),
-    /** Their one-pager (PANT-3325): a public https address, or a file as its name and its text. */
+    /** Their one-pager: a public https address, or a file as its name and its text. */
     one_pager: z
       .union(
         [
@@ -137,7 +137,7 @@ const formatOf = (name: string, text: string): PageFormat =>
   /\.x?html?$/i.test(name) || /^\s*<(!doctype html|html)\b/i.test(text.slice(0, 500)) ? 'html' : 'text';
 
 /**
- * Reads a one-pager into its author's networking fields and its three summary lines (PANT-3540); a page that
+ * Reads a one-pager into its author's networking fields and its three summary lines; a page that
  * says none of what they do, who they serve, their referrals or what it costs is refused.
  */
 async function readOnePager(
@@ -188,7 +188,7 @@ const proposeOutput = z.strictObject({
   /** Lines of the one-pager left out because they talk to an assistant; null without a one-pager. */
   one_pager_left_out: z.number().nullable(),
   /**
-   * The page was filed onto the record of a seller or would-be partner heard out earlier (PANT-3540), with its
+   * The page was filed onto the record of a seller or would-be partner heard out earlier, with its
    * three summary lines (what, cost, red flags) in `sent.summary`; null otherwise.
    */
   filed_with: z.enum(['seller', 'partner']).nullable(),

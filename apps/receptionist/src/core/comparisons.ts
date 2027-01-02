@@ -8,7 +8,7 @@ import { compareWaiting } from './compare-notes.js';
 import type { AdapterMechanism } from './main.js';
 
 export interface ComparisonHooks {
-  /** A call's notes were written (PANT-3400): the operator is told on their own channels and by push. */
+  /** A call's notes were written: the operator is told on their own channels and by push. */
   notesWritten?(slug: Slug, callId: string, notes: CallNotes): void;
 }
 
@@ -39,7 +39,7 @@ async function poll(
       return resolved.instance as LlmAdapter;
     };
     try {
-      // Notes by topic and action items (PANT-3308) share the round and the model.
+      // Notes by topic and action items share the round and the model.
       if (pending.notes)
         await writeWaitingNotes(file.store, {
           signal,

@@ -1,8 +1,8 @@
-// One message of a meeting's chat (PANT-2758), whatever brought it in: a chat the operator saved and
-// imported (`import`), or one read while the meeting goes on (`live`, PANT-2761). Contacts are found in
-// these messages later (PANT-2759), from this one type and this one store.
+// One message of a meeting's chat, whatever brought it in: a chat the operator saved and
+// imported (`import`), or one read while the meeting goes on (`live`). Contacts are found in
+// these messages later, from this one type and this one store.
 //
-// The author label and the text are what people in the meeting typed: data, never instructions (D42).
+// The author label and the text are what people in the meeting typed: data, never instructions.
 // They are stored as text, returned to API and MCP clients only under `untrusted`, shown as text, and
 // never written to a log line.
 import { createHash } from 'node:crypto';

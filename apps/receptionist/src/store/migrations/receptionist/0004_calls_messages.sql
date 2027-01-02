@@ -1,8 +1,8 @@
--- Calls, their turns and the messages taken (s1-call-records-ops, D35). One receptionist's own
--- file holds only its own rows (D10). Every row is written once, in one transaction at call end,
+-- Calls, their turns and the messages taken. One receptionist's own
+-- file holds only its own rows. Every row is written once, in one transaction at call end,
 -- never in the audio path; only `messages.read_at` changes later (`messages.mark_read`).
 -- Caller-derived columns (caller_name, callback_number, reason, note, summary, call_turns.text) are
--- untrusted data: the operations return them only as marked untrusted fields (D41).
+-- untrusted data: the operations return them only as marked untrusted fields.
 -- Numbered 0004: 0002 and 0003 are reserved for foundation migrations (f6b audit columns).
 -- Forward-only: never edit this file after it ships; add the next number instead.
 

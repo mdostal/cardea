@@ -1,5 +1,5 @@
-// The greetings of an assistant (PANT-3657): a list of lines of four kinds, each line and each kind with a switch and
-// each line for the phone, meetings or both (PANT-3754), and one of them put together for a call or a meeting. Pure: storage and the pick kept for a caller are in greeting-picks.ts.
+// The greetings of an assistant: a list of lines of four kinds, each line and each kind with a switch and
+// each line for the phone, meetings or both, and one of them put together for a call or a meeting. Pure: storage and the pick kept for a caller are in greeting-picks.ts.
 //
 // The role decides which question is asked (an outside role asks who is calling, a role for the team offers help);
 // the assistant decides how. Without a hello that may be said there is no greeting, and today's line is said.
@@ -13,7 +13,7 @@ export const GREETING_KINDS = ['hello', 'extra', 'asks_who', 'offers_help'] as c
 export type GreetingKind = (typeof GREETING_KINDS)[number];
 
 /**
- * Where a line is said (PANT-3754): on the phone, in a meeting, or both. A line stored before there was a choice is a
+ * Where a line is said: on the phone, in a meeting, or both. A line stored before there was a choice is a
  * phone line: it was written for a caller.
  */
 export const GREETING_USES = ['phone', 'meeting', 'both'] as const;

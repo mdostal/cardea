@@ -1,8 +1,8 @@
-// What a meeting's contact review does about the contacts outbox (PANT-2884, D81, D41). Every person
+// What a meeting's contact review does about the contacts outbox. Every person
 // an extraction finds is offered to the receptionist's contact book as one proposal that waits in the
 // outbox for the operator; a meeting never sends on its own, whatever `contacts_sink.auto_send` says,
 // because everything it knows about a person came from chat or speech. Rejecting a person drops what
-// waits for them; editing one revises it. With no contact book chosen nothing is held (D9).
+// waits for them; editing one revises it. With no contact book chosen nothing is held.
 //
 // The outbox is in `install/memory.db`, the review in the receptionist's own file: these run after the
 // review's own transaction, and a second extraction offers again whatever a failure left out.

@@ -1,4 +1,4 @@
-// The Knowledge screen (PANT-3520): what callers may hear about the company. It starts with one question, the web
+// The Knowledge screen: what callers may hear about the company. It starts with one question, the web
 // address, with "I have no website" beside it. What was found is one checked list: each fact with its page, to keep,
 // edit or drop. What is missing leads into a short interview that asks only that. One approval at the end makes the
 // kept facts sayable by the chosen receptionists. The list is kept by Cardea, so it is the same on every device.
@@ -173,7 +173,7 @@ function List({ slug }: { slug: string }) {
   const empty = facts.length === 0 && data.others.length === 0;
   const checked = facts.some(({ state }) => state === 'kept' || state === 'shared');
   // Shared, and yet no caller hears it: this receptionist does not answer from them. Its facts are kept, and are
-  // not called heard until answering is on (PANT-3557).
+  // not called heard until answering is on.
   const quiet = data.receptionists.some((one) => one.slug === slug && !one.answering);
   const shared = data.others.length + facts.filter(({ state }) => state === 'shared').length;
   const silent = shared > 0 && quiet;

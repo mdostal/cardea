@@ -1,5 +1,5 @@
 // Said on every page while a newer version, installed by pasting the install line again, waits for the
-// running Cardea to restart on it (PANT-3605). Cardea never restarts during a live call or meeting, so the
+// running Cardea to restart on it. Cardea never restarts during a live call or meeting, so the
 // notice says what it waits for; once nothing is live it restarts by itself and the page reconnects.
 import { useEffect, useState } from 'react';
 import type { UpdatePending } from '../api/operations';

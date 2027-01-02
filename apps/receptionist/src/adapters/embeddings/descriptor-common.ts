@@ -1,4 +1,4 @@
-// Shared descriptor builder for the three embeddings adapters (m6-embeddings):
+// Shared descriptor builder for the three embeddings adapters:
 // `embeddings.google`, `embeddings.openai` and `embeddings.openai-compatible`.
 // Each adapter can reuse the API key of the matching `llm.<provider>` adapter.
 import type {
@@ -29,7 +29,7 @@ export interface EmbeddingsDescriptorSpec<S extends z.ZodObject> {
   settingsSchema: S;
   keyPage?: string;
   keyRequired: boolean;
-  /** Where to get the key, step by step, and the live check of it (PANT-3360). */
+  /** Where to get the key, step by step, and the live check of it. */
   guide?: AdapterGuide;
   leadingSteps?: readonly WizardStep[];
   extraOptions?(settings: z.infer<S>): { baseUrl?: string };

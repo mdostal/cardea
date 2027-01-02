@@ -1,4 +1,4 @@
-// The browser demo's build (PANT-3399): the same screens as `dist`, on the demo client, written to
+// The browser demo's build: the same screens as `dist`, on the demo client, written to
 // `dist-demo`. No service worker: the demo is a page to click through, not an installed app, and it
 // may be hosted under any path. Like `dist`, nothing inline and nothing from another address, so
 // `cardea demo` serves it under the operator UI's CSP.

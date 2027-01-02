@@ -1,4 +1,4 @@
-// The calls Cardea places to the operator (PANT-3665, D141), on the CLI, the operator API and MCP alike (D27):
+// The calls Cardea places to the operator, on the CLI, the operator API and MCP alike:
 //
 //   operator.update.set   an agent leaves the update the next call tells
 //   operator.call.start   rings the operator's own confirmed phone; it takes no number and no other choice
@@ -6,7 +6,7 @@
 //
 // The number and who holds the call are a signed-in person's to set (control/ui/operator-phone-route.ts)
 // and have no operation. What was said, and the update itself, are data: marked, never instructions, and nothing
-// the operator said on a call is an approval (D41).
+// the operator said on a call is an approval.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { OperatorCallRefusal } from '../../operator-call/service.js';

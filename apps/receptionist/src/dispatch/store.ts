@@ -87,9 +87,9 @@ export interface ItemRow {
   readonly contactId: string;
   readonly state: ItemState;
   readonly skipReason: SkipReason | null;
-  /** Why the check before sending holds this person back for now (s46-gate). */
+  /** Why the check before sending holds this person back for now. */
   readonly waitReason: string | null;
-  /** A first message the shared contact check holds back is not looked at again before this (PANT-4920). */
+  /** A first message the shared contact check holds back is not looked at again before this. */
   readonly notBefore: string | null;
   readonly thread: string | null;
   readonly replyId: string | null;

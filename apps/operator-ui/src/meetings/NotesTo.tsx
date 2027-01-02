@@ -1,4 +1,4 @@
-// "Where your meeting notes go" on the Settings screen (PANT-4251, s42-notes-to-me): the full notes of every meeting,
+// "Where your meeting notes go" on the Settings screen: the full notes of every meeting,
 // to the operator only: their own mailbox, or a channel only they read. The page offers the connections that exist, so
 // nobody types a key. Choosing one is approved here by the signed-in person; turning it off goes straight through.
 import { useCallback, useEffect, useState } from 'react';

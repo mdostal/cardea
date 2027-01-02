@@ -1,4 +1,4 @@
-// Works with your AI (PANT-3534): connect Claude or another assistant to this install over MCP in a few copied lines,
+// Works with your AI: connect Claude or another assistant to this install over MCP in a few copied lines,
 // read-only first. It says what the assistant may ask for, that a change it asks for that matters waits for a person,
 // and when one last used it (`status.get`, which keeps the time and the scope and nothing else).
 import { useEffect, useState } from 'react';

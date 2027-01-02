@@ -1,4 +1,4 @@
-// Rating a booking or a mail thread (s21-value-rating, PANT-3402). Facts come from the brief (PANT-3324),
+// Rating a booking or a mail thread. Facts come from the brief,
 // the request and the contact's history, as structured values only: never memory text, never a reason a
 // person wrote. The guest's own words are screened in code first: steering is dropped and flagged, claims
 // are kept apart with 0 points, and only the rest goes to the one closed-kind classifier. A new fact (a
@@ -26,9 +26,9 @@ export interface ValueDeps {
   onRated?: ((rating: StoredRating) => void) | undefined;
   now?: (() => Date) | undefined;
   kindTimeoutMs?: number | undefined;
-  /** The operator's points and bands (s21-value-policy, D117); the shipped ones without it. */
+  /** The operator's points and bands; the shipped ones without it. */
   scoring?: Scoring | undefined;
-  /** The receptionist's CRM (s21-crm-gigradar); without one, nothing is asked and nothing changes. */
+  /** The receptionist's CRM; without one, nothing is asked and nothing changes. */
   crm?: Crm | undefined;
   crmTimeoutMs?: number | undefined;
   /** The most the CRM moves the number, either way; the policy's `crm_suggestion` points without it. */
@@ -119,7 +119,7 @@ interface Gathered {
   claimSource: ValueSource;
 }
 
-/** Model calls for one request text whose kind never came back, after which `unknown` is kept (PANT-3457). */
+/** Model calls for one request text whose kind never came back, after which `unknown` is kept. */
 export const KIND_TRY_LIMIT = 4;
 /** The wait after the first failed call; it doubles after each further one. */
 export const KIND_RETRY_BASE_MS = 5 * 60 * 1000;

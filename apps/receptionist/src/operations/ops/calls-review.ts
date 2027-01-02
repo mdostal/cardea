@@ -1,10 +1,10 @@
-// Operator reviews of finished calls and export to conversation fixtures (s7-call-review, D63).
+// Operator reviews of finished calls and export to conversation fixtures.
 // `calls.review` stores or updates a call's rating (`good` or `needs_work`), note, tags and, optionally, the
-// person's own score of each scorecard area (s23-candidates: a score 20 or more from the judge's is a scoring
+// person's own score of each scorecard area (a score 20 or more from the judge's is a scoring
 // correction "improve for others" may share, as a direction only);
 // `calls.reviews` lists and filters reviews; `calls.review.export` builds a placeholder-redacted
 // conversation fixture and optionally writes it to a local file on this machine. The fixture asserts
-// the operator's expected outcome and reply texts and is replayed before it is returned (PANT-2790):
+// the operator's expected outcome and reply texts and is replayed before it is returned:
 // a `needs_work` fixture must fail that replay, a `good` one must pass it.
 import { z } from 'zod';
 import { JUDGE_AREAS, type JudgeArea } from '../../calls/judge-facts.js';

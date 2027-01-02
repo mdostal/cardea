@@ -1,4 +1,4 @@
-// The fixed free public address (PANT-4118): Tailscale Funnel publishes the public listener, and nothing else, at this
+// The fixed free public address: Tailscale Funnel publishes the public listener, and nothing else, at this
 // computer's ts.net name. The name stays the same at every start, Tailscale makes the certificate, and Funnel keeps
 // running in Tailscale's own service, so Cardea holds no process open for it.
 //

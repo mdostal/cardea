@@ -1,6 +1,6 @@
-// A voice for each assistant setup makes (PANT-3518): suggested from its manner, and never the voice of another
+// A voice for each assistant setup makes: suggested from its manner, and never the voice of another
 // assistant on the install, so the assistants sound different. The suggestion goes into the same assistants.set
-// approval as the manner (D41); a person can change it there or later. Voices are matched on their speaking style
+// approval as the manner; a person can change it there or later. Voices are matched on their speaking style
 // only, never on a name: a name says nothing about how somebody should sound.
 import { GOOGLE_SPEECH_VOICE_STYLES, GOOGLE_SPEECH_VOICES } from '../adapters/tts/google.js';
 import { SPEECH_VOICES } from '../adapters/tts/openai.js';

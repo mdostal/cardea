@@ -1,6 +1,6 @@
-# Daily morning brief (PANT-3340)
+# Daily morning brief
 
-One message a day for the whole install, at a local time and IANA zone the operator sets, with one section per receptionist. It reuses the desk report window from PANT-3242 (`deskBacklogWindow`) and links each of today's meetings to its research brief from PANT-3324; it is not a second report.
+One message a day for the whole install, at a local time and IANA zone the operator sets, with one section per receptionist. It reuses the desk report window (`deskBacklogWindow`) and links each of today's meetings to its research brief; it is not a second report.
 
 ## What it says
 
@@ -30,13 +30,13 @@ It is off until a destination is set.
 - A failed send is retried up to 3 times, 5 minutes apart. The stored reason is fixed text, never an address or caller text.
 - `cardea brief daily send` sends now, outside the schedule; the scheduled brief still goes. From the CLI it is queued for the running service.
 
-## Settings and control surfaces (D27)
+## Settings and control surfaces
 
 | Operation | CLI | Class and scope | Notes |
 |---|---|---|---|
 | `brief.daily.show` | `cardea brief daily show` | read; `read` | Settings, today's due time and state, the preview; outside text in `untrusted` |
 | `brief.daily.send` | `cardea brief daily send` | write; `write` | Refused while the brief is off |
-| `brief.daily.set` | `cardea brief daily set --to email --receptionist studio --connection channel.gmail --time 07:30 --zone Europe/Berlin` | admin; `admin` | Approval required (D41) when choosing a destination or turning `include_text` on; turning it off, the time, zone, `missed` and `empty` apply directly |
+| `brief.daily.set` | `cardea brief daily set --to email --receptionist studio --connection channel.gmail --time 07:30 --zone Europe/Berlin` | admin; `admin` | Approval required when choosing a destination or turning `include_text` on; turning it off, the time, zone, `missed` and `empty` apply directly |
 
 All three are install-wide: a token or browser session limited to some receptionists cannot call them. Over the API and MCP an approval-required `brief.daily.set` only creates a pending approval; `cardea approve <id>` at a terminal applies it.
 

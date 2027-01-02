@@ -1,4 +1,4 @@
-// Which calls the shared page passes on to a company (PANT-4909, D250, D255). It is a list of exact routes with their
+// Which calls the shared page passes on to a company. It is a list of exact routes with their
 // method, and beside it the list of what is refused, each with the sentence that says where it is done. A route that is
 // on neither is not passed on, and test/door/routes.test.ts fails for it, so a new route is decided on and never slips
 // through. Operations pass by name against a list of refusals: what a browser may call at all the company decides

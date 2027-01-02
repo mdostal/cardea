@@ -1,4 +1,4 @@
-// The channel adapters that join meetings (j3-meeting-join-contract, plan section 4.1). The adapter
+// The channel adapters that join meetings. The adapter
 // descriptor has no field for a channel's features and gets none: this list is the declaration, and
 // `checkJoinerDeclaration` compares a created instance with it. A joiner story adds its adapter id
 // here, on its own line, after merging `origin/dev`.

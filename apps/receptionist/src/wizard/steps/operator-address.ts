@@ -48,7 +48,7 @@ export async function settleAddress(
           surface: by.via,
         }),
       );
-      // The finished page shows this note as the approval itself, approved in place (PANT-3649).
+      // The finished page shows this note as the approval itself, approved in place.
       return [`Your phone needs terminal approval. Run cardea approve ${pending.id}.`];
     }
     if (!service) throw new Error('Operator address setup is unavailable.');

@@ -1,4 +1,4 @@
-// The contact of a meeting (j3-meeting-join-contract, D10, D30, D58): one meeting is one contact per
+// The contact of a meeting: one meeting is one contact per
 // install, keyed on the invitation's event uid, or for a join by hand on the normalised link or
 // number. The id is derived with the install's salt, so two installs never share it, and it
 // is never a joiner's session id. Its assurance is `claimed`: an invitation proves nothing about who

@@ -1,4 +1,4 @@
-// Call recording (s1-recording-minimum, D26, D42): the per-receptionist default, the announcement,
+// Call recording: the per-receptionist default, the announcement,
 // the caller's stop, the operator's stop and what each path records.
 export {
   type AudioHandle,

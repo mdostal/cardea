@@ -1,20 +1,20 @@
-// What a person does in the signed-in browser and nobody else can ask for (D110, PANT-3397): decide a pending
+// What a person does in the signed-in browser and nobody else can ask for: decide a pending
 // approval, give the install's model its key, and give one receptionist's carrier, calendar, joiner or channel its
-// keys (PANT-3412). None is an operation, so the operator API with a token and
+// keys. None is an operation, so the operator API with a token and
 // MCP have no form of them. Trust rules:
 // - only a browser session (`ui` token, made with a one-time code from the terminal) gets past the door, from a
 //   page of this listener; an API token, the operator token and MCP are refused;
 // - an approval is applied through the same port as `cardea approve`, with the session as the approver;
 // - several approvals one helper asked for may be approved together, each applied and recorded on its own, and a
-//   request that ran out may be asked again, which only makes a new pending approval (PANT-3542);
+//   request that ran out may be asked again, which only makes a new pending approval;
 // - a change whose target was changed since it was asked shows both values and is applied only once the person
-//   has seen them (PANT-3542);
+//   has seen them;
 // - what `terminalOnly` names still waits for the terminal, whoever asks;
 // - a key arrives in the request body, goes to the secret store, and is in no answer, log line or audit row;
-// - Gmail's grant (PANT-3413) is Google's consent in this same browser: the person is sent to Google, Google sends
+// - Gmail's grant is Google's consent in this same browser: the person is sent to Google, Google sends
 //   them back to GOOGLE_RETURN_ROUTE with a code and the `state` only this session was given, and the code is traded
 //   here with the PKCE verifier that never left this process. The code and the tokens are in no answer or log line.
-//   A Google calendar chosen for reading or booking in Settings (PANT-3414) gets its grant the same way; for booking
+//   A Google calendar chosen for reading or booking in Settings gets its grant the same way; for booking
 //   with no calendar named, Cardea then makes the receptionist's own calendar in that account.
 import { randomBytes } from 'node:crypto';
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
@@ -103,17 +103,17 @@ import { cameThroughDoor } from './this-computer.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
-/** Links the install's Flayr account with a device code (s20-flayr-link, D112). */
+/** Links the install's Flayr account with a device code. */
 export const FLAYR_ROUTE = '/api/v1/ui/flayr';
 /**
- * The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel (PANT-3412); and the
- * install's one Flayr read key, pasted when Flayr cannot start a link (PANT-3536).
+ * The keys of one adapter one receptionist uses: its carrier, calendar, joiner or a channel; and the
+ * install's one Flayr read key, pasted when Flayr cannot start a link.
  */
 export const KEY_ROUTE = '/api/v1/ui/key';
 
 /**
  * Capabilities whose keys this route never takes: the model has its own route, a rented host and remote backup
- * keep their terminal rules (money, D110), and the Flayr key is the install's, not a receptionist's (its own body).
+ * keep their terminal rules (money), and the Flayr key is the install's, not a receptionist's (its own body).
  */
 const NOT_HERE = new Set(['llm', 'host', 'storage']);
 
@@ -137,7 +137,7 @@ export const keyValue = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
 
 /**
  * Admin operations a screen asks for whose approval stays at the terminal all the same (docs/browser-approvals.md):
- * moving an install, an update and a backup, asked for on Settings, "Where it runs" (PANT-3529).
+ * moving an install, an update and a backup, asked for on Settings, "Where it runs".
  */
 const STILL_AT_THE_TERMINAL = new Set([
   'where.move',
@@ -172,9 +172,9 @@ export function terminalOnly(op: AnyOperation | undefined, input: unknown, servi
 const NOTE_VERIFY = 'meetings.companion.slack.verify';
 
 /**
- * True when the keys an operation asks at the terminal may be typed in the page instead, as part of approving
- * (PANT-3412): a channel's keys. Gmail's too (PANT-3413): its grant is Google's consent in this same browser.
- * And the code Cardea sent to the Slack DM for private notes (PANT-3505).
+ * True when the keys an operation asks at the terminal may be typed in the page instead, as part of approving:
+ * a channel's keys. Gmail's too: its grant is Google's consent in this same browser.
+ * And the code Cardea sent to the Slack DM for private notes.
  */
 function keysTypedHere(op: AnyOperation, input: unknown): boolean {
   if (op.name === NOTE_VERIFY) return true;
@@ -211,7 +211,7 @@ const CLIENT_ID_FIELD: KeyField = {
   looks_like: '1234-abcd.apps.googleusercontent.com',
 };
 
-/** True for the grant box of a Google calendar: nobody types it, it comes from Google's consent (PANT-3414). */
+/** True for the grant box of a Google calendar: nobody types it, it comes from Google's consent. */
 function isGoogleGrant(adapterId: string, field: string): boolean {
   return (adapterId === CALENDAR_GOOGLE_ID || adapterId === BOOKING_GOOGLE_ID) && field === CALENDAR_GRANT_FIELD;
 }
@@ -254,7 +254,7 @@ const CONSENT_WORDS: Record<
       'Approving sends you to Google: sign in as the concierge account and allow Cardea to manage its calendars. Cardea then makes this receptionist its own calendar there.',
     short: 'Google did not give the permission to manage calendars',
   },
-  // One right more on the same Google client (PANT-4313): the calendar's own permission is another one.
+  // One right more on the same Google client: the calendar's own permission is another one.
   meet: {
     failed: 'That right was not given, and your calendar goes on as before',
     again: 'ask for it again there',
@@ -277,13 +277,13 @@ const approvalKeysField = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/), 
 
 const approvalId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 
-/** The most approvals one Approve button applies together (PANT-3542). */
+/** The most approvals one Approve button applies together. */
 export const APPROVE_ALL_MAX = 50;
 
 const approvalBody = z.union([
   z.strictObject({
     id: approvalId,
-    // `ask_again`: a request that ran out becomes a new pending approval with the same change (PANT-3542).
+    // `ask_again`: a request that ran out becomes a new pending approval with the same change.
     decision: z.enum(['show', 'refuse', 'ask_again']),
   }),
   z.strictObject({
@@ -292,7 +292,7 @@ const approvalBody = z.union([
     keys: approvalKeysField.optional(),
     /** Gmail from an address that is not 127.0.0.1: the person says they registered the return address. */
     registered: z.literal(true).optional(),
-    /** The person saw both values of a target changed since the request was made (PANT-3542). */
+    /** The person saw both values of a target changed since the request was made. */
     changed_seen: z.literal(true).optional(),
   }),
   z.strictObject({
@@ -322,7 +322,7 @@ const keyBody = z.strictObject({
 });
 
 /**
- * The install's Flayr read key (PANT-3536): no receptionist, since one key serves the install. `wide` keeps a key
+ * The install's Flayr read key: no receptionist, since one key serves the install. `wide` keeps a key
  * Flayr says can do more than read, once the person chose to go on.
  */
 const flayrKeyBody = z.strictObject({
@@ -403,7 +403,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   const deciding = new Set<string>();
   /** The install's one Flayr link in progress; a new start stops the one before. Holds no key. */
   let flayrLink: { id: string; state: FlayrLinkState; stop: AbortController } | undefined;
-  /** Google consents waiting for the person to come back (PANT-3413); in memory only, ten minutes each. */
+  /** Google consents waiting for the person to come back; in memory only, ten minutes each. */
   const consents = deps.consents ?? createConsents();
   app.addHook('onClose', async () => {
     flayrLink?.stop.abort();
@@ -465,7 +465,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   }
 
   /**
-   * The key boxes a pending change shows to the person approving it (PANT-3412), named as the operation reads
+   * The key boxes a pending change shows to the person approving it, named as the operation reads
    * them: a Settings change of a carrier, calendar, joiner or channel asks the keys its adapter does not hold
    * yet; a channel connected in the page asks the channel's keys. Anything else asks none here.
    */
@@ -570,7 +570,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
                 : consent,
             }),
         asked_by: pending.requester ?? null,
-        // Both values, shown before Approve; Approve then says they were seen (PANT-3542).
+        // Both values, shown before Approve; Approve then says they were seen.
         ...(changed === undefined
           ? {}
           : {
@@ -647,7 +647,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   });
 
   /**
-   * Asks again for a change whose request ran out (PANT-3542): checked against today's settings, it becomes a
+   * Asks again for a change whose request ran out: checked against today's settings, it becomes a
    * new pending approval that still needs approving. The old one is never applied.
    */
   async function askAgain(
@@ -682,7 +682,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   }
 
   /**
-   * Approves several pending approvals the same helper asked for with one button (PANT-3542). Each one must be
+   * Approves several pending approvals the same helper asked for with one button. Each one must be
    * one the page could approve on its own with nothing more to type, see or consent to; otherwise nothing is
    * applied. Each is then applied and recorded on its own, and the answer says how each went.
    */
@@ -849,7 +849,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     return { consent_url: url };
   }
 
-  /** Approving a Google calendar in the page (PANT-3414): checks what was typed, then sends the person to Google. */
+  /** Approving a Google calendar in the page: checks what was typed, then sends the person to Google. */
   function startCalendarConsent(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -917,7 +917,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     }
   }
 
-  // Google's answer (PANT-3413). Open: a page load from Google carries no session, so the single-use `state` handed
+  // Google's answer. Open: a page load from Google carries no session, so the single-use `state` handed
   // only to the session that approved is what speaks for it. The query is never logged (request logging is off and
   // the response line names the route only), and the page echoes nothing that came in.
   app.get(GOOGLE_RETURN_ROUTE, { config: RETURN_ROUTE }, async (request, reply) => {
@@ -980,7 +980,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           `Go back to Cardea and ${words.again}. Check the client id and secret, and ${words.allow}.`,
         );
       }
-      // The install's one Google sign-in (PANT-3661) is no approval: its own route says what is done with the grant.
+      // The install's one Google sign-in is no approval: its own route says what is done with the grant.
       if (consent.finish !== undefined) {
         const out = await consent.finish(grant);
         return page(out.ok ? 200 : 400, ...out.lines);
@@ -1044,7 +1044,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
   /** The adapter `slug` uses for `adapterId`, when it takes keys here: chosen, connected without an account, or a joiner. */
   async function adapterInUse(registry: Registry, slug: Slug, adapterId: string) {
     const adapter = registry.get(adapterId);
-    // The company of a deep thinker (PANT-3537): its key only; the talking model's key keeps its own route.
+    // The company of a deep thinker: its key only; the talking model's key keeps its own route.
     const deep = DEEP_ADAPTERS.includes(adapterId);
     if (adapter === undefined || adapter.id === FLAYR || (NOT_HERE.has(adapter.capability) && !deep)) return undefined;
     const read = await receptionistSettings(home, slug);
@@ -1056,13 +1056,13 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     }
     const chosen = document.adapters[adapter.capability];
     if (chosen?.id === adapter.id) return { adapter, settings: chosen.settings };
-    // An assistant may speak with any speech provider of this build, whatever the receptionist's own is (PANT-3532).
+    // An assistant may speak with any speech provider of this build, whatever the receptionist's own is.
     if (adapter.capability === 'tts') return { adapter, settings: {} };
     const channel = document.channels?.find((one) => one.id === adapter.id && one.account === undefined);
     if (channel !== undefined) return { adapter, settings: channel.settings };
     const joiner = meetingsOf(document).joiners.find((one) => one.id === adapter.id);
     if (joiner !== undefined) return { adapter, settings: joiner.settings };
-    // Browser voice held beside the phone's runtime (the wizard's `local_voice` block): its speech key (PANT-3415).
+    // Browser voice held beside the phone's runtime (the wizard's `local_voice` block): its speech key.
     const local = document.response_rules[LOCAL_VOICE_RULE] as Record<string, unknown> | undefined;
     if (local?.version !== LOCAL_VOICE_RULE_VERSION || local.enabled !== true || local.adapter !== adapter.id) {
       return undefined;
@@ -1088,7 +1088,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (used === undefined) return apiError(reply, 'invalid_input', 'This receptionist takes no keys for that here.');
     const { adapter } = used;
     // A Google calendar's grant is never typed: it comes from Google's consent when the calendar is chosen.
-    // LiveKit asks only the key of the speech provider it uses: OpenAI's, or your own server's (PANT-3460).
+    // LiveKit asks only the key of the speech provider it uses: OpenAI's, or your own server's.
     const speechKey = adapter.id === LIVEKIT_RUNTIME_ID ? speechKeyOf(used.settings).name : undefined;
     const fields = keyFieldsOf(adapter).filter(
       (field) => !isGoogleGrant(adapter.id, field.name) && (speechKey === undefined || field.name === speechKey),

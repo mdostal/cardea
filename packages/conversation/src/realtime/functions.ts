@@ -1,4 +1,4 @@
-// The closed function set of a speech-to-speech conversation (PANT-2920, D38, proposed D82). A
+// The closed function set of a speech-to-speech conversation. A
 // model that hears and speaks itself acts only through these seven functions, which are the
 // decisions the turn loop already accepts (`DecisionAction`, the `facts` of a decision) plus
 // `look_up`. They are decisions, not tools: `maxToolCalls` stays 0, and a call to any other name is

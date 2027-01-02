@@ -1,4 +1,4 @@
--- Install-wide caller memory store (<home>/install/memory.db, D58, S8-02).
+-- Install-wide caller memory store (<home>/install/memory.db, S8-02).
 -- Holds caller cards (via adapter_kv), last_receptionist, memory_conversations (+ FTS5),
 -- conversation_index and conversation_vectors. Calls and transcripts stay in each receptionist's file.
 -- Forward-only: never edit this file after it ships; add the next number instead.

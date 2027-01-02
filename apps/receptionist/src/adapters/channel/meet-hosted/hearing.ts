@@ -1,4 +1,4 @@
-// From the service's events to what somebody said and who is there (J3.105). The service does not say
+// From the service's events to what somebody said and who is there. The service does not say
 // that events arrive in order or once, so neither is assumed: what is final is held for a moment, put
 // in order by when it was said, and used once. Names are data; an address or anything else the service
 // adds about a participant is not read.

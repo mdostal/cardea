@@ -10,17 +10,17 @@
 // outcome card takes their place when the call ends.
 //
 // Beside the transcript (above it, collapsed, on a narrow screen) sits the media column: the meeting
-// picture, the character and its voice, each saying so when this kind of call has none (s20-live-layout).
+// picture, the character and its voice, each saying so when this kind of call has none.
 //
-// A meeting is a call like any other here, with a bar above it that says so and leaves it (j3-meetings-ui).
+// A meeting is a call like any other here, with a bar above it that says so and leaves it.
 //
-// `/live/:id` opens with that session selected: a handover push lands here (s12-push). While the caller
+// `/live/:id` opens with that session selected: a handover push lands here. While the caller
 // waits for the operator a note says so; when nobody took the call in time, it says a message was taken.
 //
-// While it is quiet, the notes and action items of the last call sit under it (PANT-3400), so they reach
+// While it is quiet, the notes and action items of the last call sit under it, so they reach
 // the operator on the first page without opening the call.
 //
-// Under the meeting bar sit the internal assistant's private notes and where each went (s18-private-notes).
+// Under the meeting bar sit the internal assistant's private notes and where each went.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
@@ -145,7 +145,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   const [showTranslations, setShowTranslations] = useState(true);
   const wide = useMediaQuery(WIDE);
   const translated = view?.lines.some((line) => line.kind !== 'event' && line.translation) ?? false;
-  // Hosting, the opening waits for the guest: until one comes it is prepared, not said (PANT-4933).
+  // Hosting, the opening waits for the guest: until one comes it is prepared, not said.
   const openingPrepared = useMemo(
     () => view?.session.meeting === true && meetingFromEvents(events)?.waitingForGuest === true,
     [view?.session.meeting, events],

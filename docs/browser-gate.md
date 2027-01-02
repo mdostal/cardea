@@ -1,4 +1,4 @@
-# Operator browser gate (PANT-2781)
+# Operator browser gate
 
 Run the UI smoke and the paired browser against the built operator app and the local
 `start` command with the fake phone and model. Only the operator listener is in scope.

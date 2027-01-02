@@ -1,4 +1,4 @@
-// Background sound (PANT-4293): the quiet room behind the voice. Each one is heard as a caller hears it, under the
+// Background sound: the quiet room behind the voice. Each one is heard as a caller hears it, under the
 // receptionist's own voice in phone quality, before it is chosen. It is a setting of the receptionist, so it holds
 // for whoever answers. Hearing one never uses the voice service without saying so first.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';

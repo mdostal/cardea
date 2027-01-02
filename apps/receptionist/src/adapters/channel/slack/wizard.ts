@@ -1,4 +1,4 @@
-// Wizard step for `channel.slack` (c4-slack-adapter, D45, C4.41).
+// Wizard step for `channel.slack`.
 // Prints the Slack app manifest and exact steps to create the app, asks for tokens with masked
 // input, validates their shape offline before anything is stored, and asks for the notice
 // destination.

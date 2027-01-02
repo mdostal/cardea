@@ -1,4 +1,4 @@
-// "Does 2 PM work?" without a day (s46-free-day, PANT-4344): before the reply is written, code looks which of the days the
+// "Does 2 PM work?" without a day: before the reply is written, code looks which of the days the
 // conversation speaks of are free at that time, and says so to whoever writes it. Our own words only: nothing they wrote
 // is in here. What the text then names is checked again before it leaves (`date-judge.ts`).
 import type { BusyInterval } from '../contracts/calendar.js';

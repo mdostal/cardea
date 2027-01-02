@@ -1,5 +1,5 @@
 // `cardea settings show|set|adapter|wizard`, `cardea settings rules show|set` and `cardea settings
-// install show|set`: thin wrappers over the settings operations (B2.18); no logic here.
+// install show|set`: thin wrappers over the settings operations; no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { settingsForwardListOperation, settingsForwardSetOperation } from '../../operations/ops/forward.js';
@@ -84,7 +84,7 @@ export function registerCommands(program: Command): void {
     .command('rules')
     .description('Show and change what a receptionist may answer callers, and what it must never say.');
   registerOperationCommand(rules, settingsRulesShowOperation, { name: 'show', arguments: [slug] });
-  // PANT-3530: suggest rules from a file and recent calls, each with its sentence; nothing applies without a yes.
+  // Suggest rules from a file and recent calls, each with its sentence; nothing applies without a yes.
   registerOperationCommand(rules, rulesLearnOperation, {
     name: 'learn',
     arguments: [slug],

@@ -1,5 +1,5 @@
-// The turn loop's shared types (s1-contracts). Behaviour arrives with
-// s1-engine-turn-loop; these fix the shapes the application builds against.
+// The turn loop's shared types. The behaviour is in engine.ts;
+// these fix the shapes the application builds against.
 import type { HistoryMessage } from '../llm.js';
 import type { GuardVerdict } from '../safety-types.js';
 import type { DecisionAction } from './actions.js';
@@ -18,7 +18,7 @@ export interface ConversationCounters {
   costUnits: number;
   repeatedReplies: number;
   modelFailures: number;
-  /** Model-proposed forwards to an id the operator did not configure, each downgraded to `take_message` (D42). */
+  /** Model-proposed forwards to an id the operator did not configure, each downgraded to `take_message`. */
   forwardsDowngraded: number;
 }
 
@@ -58,7 +58,7 @@ export interface ConversationOutcome {
 export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction | GateHold | null;
 
 /**
- * What a gate answers when the action is right but too early (PANT-4292): the conversation goes on. In the turn
+ * What a gate answers when the action is right but too early: the conversation goes on. In the turn
  * loop `ask` is said in place of the model's line. On live speech the model is told `notice`, which says what is still
  * missing and holds no text the other party stated.
  */

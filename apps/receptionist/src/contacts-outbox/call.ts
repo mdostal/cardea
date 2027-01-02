@@ -1,7 +1,7 @@
-// The proposal a finished call makes (PANT-2881, D81): the person who called, as far as the call
+// The proposal a finished call makes: the person who called, as far as the call
 // learned who they are. Cardea made the ids, the time and the outcome; what the
 // caller said (a name, a number to call back, the model's summary of the call) goes in the `untrusted`
-// half and stays there (D38). A call that learned no name and no number offers nobody: a proposal with
+// half and stays there. A call that learned no name and no number offers nobody: a proposal with
 // nothing to say about a person is not worth the operator's attention.
 import { createHash } from 'node:crypto';
 import { type ContactProposal, contactProposalSchema, deriveInstallRef } from '../contracts/contacts-sink.js';
@@ -13,7 +13,7 @@ export interface FinishedCall {
   sessionId: string;
   contactId: string;
   outcome: CallOutcome;
-  /** `email` is the address a seller or partner gave for the one-pager (PANT-3530). */
+  /** `email` is the address a seller or partner gave for the one-pager. */
   message?: { callerName?: string; callbackNumber?: string; email?: string } | undefined;
   summary?: string | undefined;
 }

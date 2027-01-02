@@ -1,4 +1,4 @@
-// `cardea character flayr link` (s20-flayr-link): links the install's Flayr account with a device code. It is no
+// `cardea character flayr link`: links the install's Flayr account with a device code. It is no
 // operation (written exclusion `character.flayr.link`): a person starts it, here at a terminal or in the signed-in
 // browser's own route, never an API token or a model. It prints the short code and Flayr's link page, opens that
 // page when it can, and waits until Flayr hands over the key, which goes to the install's secrets and is never

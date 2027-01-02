@@ -1,4 +1,4 @@
--- Passage vectors for search by meaning in `recall` (m6-embeddings).
+-- Passage vectors for search by meaning in `recall`.
 -- Keyed on contact and conversation (`call_id`), with the model id that produced each vector so a
 -- model change makes older vectors unusable until re-embedded in the background.
 -- Vectors are personal data like the transcript: erased and swept in the same transaction.

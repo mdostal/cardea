@@ -1,5 +1,5 @@
-// The plan beside the setup chat (PANT-3394): the draft as it stands, every part of it editable. A change shows at
-// once and is sent in order behind the others (PANT-3515, plan-edits.ts); a field is sent when it is left.
+// The plan beside the setup chat: the draft as it stands, every part of it editable. A change shows at
+// once and is sent in order behind the others (plan-edits.ts); a field is sent when it is left.
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import type { SetupChatEdit, SetupRoleKind } from '../api/operations';
 import { isPersonal, PERSONAL } from '../app/whom';
@@ -20,7 +20,7 @@ type Save = (edit: SetupChatEdit) => void;
 
 /**
  * Says a value is a guess. Once a guess is changed the words go but keep their place, so leaving a field never moves
- * the button the pointer is on (PANT-3515).
+ * the button the pointer is on.
  */
 function Guess({ value }: { value: { source: string } | null }) {
   const guess = value?.source === 'assumed';
@@ -246,7 +246,7 @@ export function Plan({ chat, change }: { chat: DrawnChat; change: Change }) {
   const save: Save = (edit) => change({ kind: 'edit', edit });
   // Once Create made or asked for a part, it is changed under Settings, not here.
   const frozen = new Set(chat.made.filter((one) => one.state !== 'not_made').map((one) => one.id));
-  // A name being typed counts: the button stays usable, so clicking it both saves the name and adds (PANT-3515).
+  // A name being typed counts: the button stays usable, so clicking it both saves the name and adds.
   const [typed, setTyped] = useState<Readonly<Record<string, boolean>>>({});
   const nameless = chat.assistants.some((one) => one.name === null && typed[one.key] !== true);
   const onName = (key: string) => (text: string) =>

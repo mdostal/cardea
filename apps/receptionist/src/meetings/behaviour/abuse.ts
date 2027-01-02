@@ -1,4 +1,4 @@
-// Abuse in a meeting (PANT-4925): what counts as abuse aimed at the receptionist, and what confirms it after it
+// Abuse in a meeting: what counts as abuse aimed at the receptionist, and what confirms it after it
 // asked whether it heard right. The captions mishear thick accents ("vacuum salesman" written as a curse), so one
 // abusive turn is only ever asked about; a second one, or a plain yes to the question, ends its part in the call.
 import { plain } from './text.js';

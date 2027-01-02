@@ -9,7 +9,7 @@ import type { Session } from '../api/session';
 
 export type OpenStream = (
   options: Omit<EventStreamOptions, 'auth'> & {
-    /** The alerts screen: one tab of the browser keeps its stream open while hidden (PANT-3650). */
+    /** The alerts screen: one tab of the browser keeps its stream open while hidden. */
     keepsAlerts?: boolean;
   },
 ) => EventStreamHandle;
@@ -22,7 +22,7 @@ export interface Services {
   person: PersonClient;
   session: Session;
   openStream: OpenStream;
-  /** Where one address serves several companies (s51); absent on an install's own page. */
+  /** Where one address serves several companies; absent on an install's own page. */
   door?: Door;
   /** Opens another site's page in this window, for good; tests pass a fake. */
   leave?(url: string): void;

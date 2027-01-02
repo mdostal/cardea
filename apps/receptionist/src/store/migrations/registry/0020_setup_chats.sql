@@ -1,4 +1,4 @@
--- The setup chat of an install (PANT-3394): one conversation that ends in a draft of assistants and roles,
+-- The setup chat of an install: one conversation that ends in a draft of assistants and roles,
 -- before there is any receptionist. One is open at a time.
 -- draft_json: the draft as written so far. lines_json: what was said, with secrets already taken out.
 -- made_json: what "Create" made or asked for, by the ids of the draft.

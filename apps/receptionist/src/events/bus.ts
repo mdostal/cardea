@@ -2,7 +2,7 @@
 // implementation on `node:events`. `publish` numbers, stamps, validates and
 // fans out synchronously, then returns; nothing is awaited, so a subscriber
 // can never delay or fail a turn. One receptionist's subscribers never see
-// another's events (D10).
+// another's events.
 
 import { EventEmitter } from 'node:events';
 import type { Clock } from '@cardea/conversation';
@@ -67,7 +67,7 @@ export interface ConversationEventBus {
   /** The highest `seq` given out for a receptionist in this run; 0 before its first event. */
   lastSeq(scopeId: string): number;
   /**
-   * Publishes a `meeting.state` (j3-meeting-join-contract): numbered in the receptionist's one
+   * Publishes a `meeting.state`: numbered in the receptionist's one
    * sequence, stamped and validated, then sent only to `subscribeMeetings` listeners of that
    * receptionist, never to `subscribe` or `subscribeAll`, so the live-call journal and the live list
    * never see it. Throws only on an invalid event.
@@ -77,31 +77,31 @@ export interface ConversationEventBus {
   subscribeMeetings(filter: { scopeId: string }, fn: MeetingStateListener): () => void;
   publishKnock(event: Omit<MeetingKnockEvent, 'seq' | 'at'>): void;
   subscribeKnock(filter: { scopeId: string }, fn: (event: MeetingKnockEvent) => unknown): () => void;
-  /** Cover for me, ask first (s19-ask-first): to the operator's stream only. Throws only on an invalid event. */
+  /** Cover for me, ask first: to the operator's stream only. Throws only on an invalid event. */
   publishCover(event: Omit<MeetingCoverEvent, 'seq' | 'at'>): void;
   subscribeCover(filter: { scopeId: string }, fn: (event: MeetingCoverEvent) => unknown): () => void;
   publishChat(event: Omit<MeetingChatEvent, 'seq' | 'at'>): void;
   subscribeChat(filter: { scopeId: string }, fn: (event: MeetingChatEvent) => unknown): () => void;
-  /** A new value rating (s21-value-rating): to the operator's stream only. Throws only on an invalid event. */
+  /** A new value rating: to the operator's stream only. Throws only on an invalid event. */
   publishValue(event: Omit<ValueRatedEvent, 'seq' | 'at'>): void;
   subscribeValue(filter: { scopeId: string }, fn: (event: ValueRatedEvent) => unknown): () => void;
   /**
-   * A note or state of the inside step (s18-notice): to the operator's stream only, never to `subscribe`
+   * A note or state of the inside step: to the operator's stream only, never to `subscribe`
    * or `subscribeAll`. Throws only on an invalid event.
    */
   publishCompanion(event: DistributiveOmit<CompanionEvent, 'seq' | 'at'>): void;
   subscribeCompanion(filter: { scopeId: string }, fn: (event: CompanionEvent) => unknown): () => void;
   /**
-   * Who is on a meeting (s24-screen-shell): to the operator's stream only, never to `subscribe` or
+   * Who is on a meeting: to the operator's stream only, never to `subscribe` or
    * `subscribeAll`. Throws only on an invalid event.
    */
   publishPeople(event: Omit<MeetingPeopleEvent, 'seq' | 'at'>): void;
   subscribePeople(filter: { scopeId: string }, fn: (event: MeetingPeopleEvent) => unknown): () => void;
   /**
-   * The call screen's operator-only channel: where its steps stand (`screen.state`, s24-listening-gate), the
-   * operator's own notes (`screen.note`, s24-own-notes) and what its points step wrote (`screen.point`,
-   * `screen.agenda`, `screen.candidate`, s24-points), its lookups (`screen.lookup`, s24-research) and the operator's
-   * questions with Cardea's answers (`screen.ask`, `screen.answer`, s24-ask-cardea). To the operator's stream only,
+   * The call screen's operator-only channel: where its steps stand (`screen.state`), the
+   * operator's own notes (`screen.note`) and what its points step wrote (`screen.point`,
+   * `screen.agenda`, `screen.candidate`), its lookups (`screen.lookup`) and the operator's
+   * questions with Cardea's answers (`screen.ask`, `screen.answer`). To the operator's stream only,
    * never to `subscribe` or `subscribeAll`. Returns the published event. Throws only on an invalid event.
    */
   publishScreen(event: Omit<ScreenStateEvent, 'seq' | 'at'>): ScreenStateEvent;

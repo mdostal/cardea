@@ -1,4 +1,4 @@
-// `cardea demo` (PANT-3399): serves the browser demo on this machine and prints its address. It owns
+// `cardea demo`: serves the browser demo on this machine and prints its address. It owns
 // the process like `start` and touches no instance, so it is not an operation and has no API or MCP
 // form; it is listed in operations/exclusions.ts.
 import { type DemoServer, serveDemo } from '../../control/ui/demo.js';

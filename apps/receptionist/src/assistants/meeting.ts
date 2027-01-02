@@ -1,9 +1,9 @@
-// The assistant one meeting's invitation names (PANT-3337, D108), in the receptionist's own file. The operator
+// The assistant one meeting's invitation names, in the receptionist's own file. The operator
 // sets it; nothing in the invitation's text (title, organiser, description) is read for it, since that text is
 // written by whoever sent the invitation. It is checked against the role's allowed list when stored
 // (`checkAllowed`) and again when the meeting is joined.
 //
-// A role with several assistants (PANT-3387) picks one when the meeting is booked, by the same rules as a call:
+// A role with several assistants picks one when the meeting is booked, by the same rules as a call:
 // an assistant the operator named wins, the person who booked meets the assistant they met before, anyone else
 // gets one by weight. The pick is stored here, so the invitation, the name in the room and the call record all
 // read the same one.
@@ -66,7 +66,7 @@ export interface MeetingPickOptions {
 }
 
 /**
- * Picks the assistant of one meeting of a mixed role and stores it (PANT-3387). A meeting that already names
+ * Picks the assistant of one meeting of a mixed role and stores it. A meeting that already names
  * one keeps it, whoever set it. A role without a mix stores nothing: its default answers, as before. Returns
  * the meeting's assistant afterwards, if any.
  */
