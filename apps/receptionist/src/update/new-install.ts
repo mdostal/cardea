@@ -1,4 +1,4 @@
-// A running Cardea picks up the program scripts/install put in its place (PANT-3605). The installer
+// A running Cardea picks up the program the installer put in its place (PANT-3605). The installer
 // swaps the program folder under a running service and writes a stamp into the new one; the service
 // reads the stamp every few seconds, and once it changed it restarts on the new code, but never while a
 // call is live or a meeting is being joined or held. While it waits, `restart-pending.json` in the home
@@ -14,7 +14,7 @@ import { readPrivateFile, writePrivateFile } from '../home/private-file.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 
-/** The file scripts/install writes into each program it builds: when and what it installed. */
+/** The file the installer writes into each program it builds: when and what it installed. */
 export const INSTALL_STAMP = '.cardea-install';
 /** The file in the home that says a newer program waits for the running service to restart. */
 export const RESTART_FILE = 'restart-pending.json';

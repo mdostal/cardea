@@ -16,7 +16,7 @@
 // this home's service, so starting still fails with the reason. When it does start the service, the
 // service's log goes to a file in the home, so no log line lands above the address.
 //
-// PANT-3603: with `--open`, which `scripts/install` passes, it opens the page in the person's own browser, where it
+// PANT-3603: with `--open`, which the installer passes, it opens the page in the person's own browser, where it
 // comes up signed in (D133), and shows no code. Without a desktop to open it on (a server, an SSH session) it prints
 // the address and the code as before. Nothing else opens a browser. There it also runs Cardea in the background, as
 // the user service of `cardea where service install`, so closing the window does not stop it. It only ever adds that

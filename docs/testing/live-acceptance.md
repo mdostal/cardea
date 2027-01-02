@@ -39,7 +39,7 @@ In a live run:
 
 - **Numbers.** The run buys the install's number. The caller and the operator's phone are two more numbers of the same Plivo account: spare numbers with no application are used first, and any still missing are bought. Numbers bought for the run are released when it ends. `CARDEA_LIVE_KEEP_NUMBER=1` keeps them. `CARDEA_LIVE_NUMBER`, `CARDEA_LIVE_CALLER` and `CARDEA_LIVE_OPERATOR` name numbers of the account to use instead. `CARDEA_LIVE_AREA_CODE` sets where numbers are bought (default 415). The operator phone's number gets its own application back after the run.
 - **Public address.** A `cloudflared` quick tunnel to the recording proxy. `CARDEA_LIVE_PUBLIC_URL` with `CARDEA_LIVE_PROXY_PORT` names an https address that already reaches a local port.
-- **Own server.** A local Podman container (`scripts/live-acceptance-server/Containerfile`: Debian, sshd, a systemd user manager, Node 24) is the SSH host. The key pair, known hosts and SSH config live in the run's scratch directory, and an `ssh` wrapper in front of the real one adds `-F <config>`. Nothing is written to your home. The move is an approval-required operation (D41), so the run never approves it. It prints one command (`sh <scratch>/approve-move.sh`) for you to run and approve at a terminal, then waits up to 30 minutes for the server to answer (`CARDEA_LIVE_APPROVAL_WAIT_MS`). The container is removed when the run ends.
+- **Own server.** A local Podman container (a test image kept in the companion repository, `scripts/installers/live-acceptance-server/Containerfile` there, found through `CARDEA_OPS_DIR`: Debian, sshd, a systemd user manager, Node 24) is the SSH host. The key pair, known hosts and SSH config live in the run's scratch directory, and an `ssh` wrapper in front of the real one adds `-F <config>`. Nothing is written to your home. The move is an approval-required operation (D41), so the run never approves it. It prints one command (`sh <scratch>/approve-move.sh`) for you to run and approve at a terminal, then waits up to 30 minutes for the server to answer (`CARDEA_LIVE_APPROVAL_WAIT_MS`). The container is removed when the run ends.
 - **Results.** The carrier fixtures are written to `apps/receptionist/test/fixtures/plivo-live/`. Once they exist, `live-acceptance.test.ts` checks that the fake network sends no callback field the carrier did not. The results go into `docs/live-checks.yaml`:
 
 | Check | Passed when |
@@ -60,6 +60,6 @@ Commit the ledger and the fixtures in one change, with the run's output in the p
 | `network.ts`, `fake-plivo-net.ts`, `fake-deepgram.ts`, `text-audio.ts` | the fake and live phone networks |
 | `phones.ts`, `proxy.ts`, `sanitise.ts` | the scripted phones, the recording proxy and the fixture sanitiser |
 | `source.ts`, `keys.ts`, `ready.ts` | what a live run reads from the wizard and when it refuses |
-| `server.ts`, `scripts/live-acceptance-server/Containerfile` | the container that plays the operator's server |
+| `server.ts`, and the test image in the companion repository (`CARDEA_OPS_DIR`) | the container that plays the operator's server |
 | `ledger.ts` | writes `docs/live-checks.yaml` |
 | `live-acceptance.test.ts` | unit tests of the above, and the fixture contract |

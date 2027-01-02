@@ -200,7 +200,7 @@ async function askLiveCalls(home: HomePath): Promise<number> {
 }
 
 /**
- * What a release is made ready with, as scripts/install does it. A release that brings its compiled program
+ * What a release is made ready with, as the installer does it. A release that brings its compiled program
  * (scripts/prebuilt.mjs, PANT-4303) gets only what it runs with, and nothing is compiled on this device; any other is
  * built whole, operator UI included. With a lower priority: a caller on the line goes first.
  */
@@ -384,7 +384,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     }
     if (basename(root.replace(/\/+$/, '')) !== 'app') {
       throw new UpdateError(
-        `${root} was not installed by scripts/install or cardea where move, so it cannot be updated in place`,
+        `${root} was not installed by the installer or cardea where move, so it cannot be updated in place`,
       );
     }
     return dirname(root.replace(/\/+$/, ''));
