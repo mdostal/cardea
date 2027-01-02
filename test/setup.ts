@@ -19,9 +19,11 @@ if (file !== undefined && /\bvi\.(?:mock|doMock)\(/.test(readFileSync(file, 'utf
 process.env.CARDEA_TEST = '1';
 
 const originalTmpdir = process.env.TMPDIR;
-const scratch = mkdtempSync(join(tmpdir(), 'cardea-test-'));
 // The one place every test process of the machine shares: test/support/free-port.ts keeps its claims there.
 process.env.CARDEA_TEST_SHARED_TMP ??= tmpdir();
+// Never nest a file's scratch under another file's scratch in a reused worker. Keep the prefix short:
+// Chromium adds its own directory and SingletonSocket, which must fit Linux's 108-byte socket path.
+const scratch = mkdtempSync(join(process.env.CARDEA_TEST_SHARED_TMP, 'ct-'));
 process.env.TMPDIR = scratch;
 process.env.CARDEA_HOME = mkdtempSync(join(scratch, 'home-'));
 

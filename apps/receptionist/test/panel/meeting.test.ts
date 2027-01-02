@@ -76,6 +76,11 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
     expect(home.link.platformCalls).toBe(1);
     const media = home.link.media[0];
     await expect.poll(() => (media?.kind === 'text' ? media.spoken.join(' ') : '')).toMatch(/notes/i);
+    // Speaking is observed before the transcript write completes. Wait for that opening line before
+    // adding our two fixture lines, so their order does not depend on the gate host's scheduling.
+    await expect
+      .poll(async () => (await mine.call('meeting', { code: CODE })).body.data.lines)
+      .toMatchObject([{ by: 'cardea' }]);
 
     // The list says that a panel sent it.
     expect((await home.api('meetings.list', { slug: SLUG })).body.data.meetings[0].from_panel).toBe(true);
@@ -85,9 +90,9 @@ it('sends it in after the yes, shows the words of this meeting as outside text, 
       ['assistant', 'I only take notes.', null],
     ]);
     const { data, untrusted } = (await mine.call('meeting', { code: CODE })).body;
-    expect(data.lines).toMatchObject([{ by: 'guest' }, { by: 'cardea' }]);
-    expect(untrusted['lines[0].text']).toMatchObject({ text: HTML, source: 'party' });
-    expect(untrusted['lines[0].name']).toMatchObject({ text: '<b>Ada</b>' });
+    expect(data.lines).toMatchObject([{ by: 'cardea' }, { by: 'guest' }, { by: 'cardea' }]);
+    expect(untrusted['lines[1].text']).toMatchObject({ text: HTML, source: 'party' });
+    expect(untrusted['lines[1].name']).toMatchObject({ text: '<b>Ada</b>' });
     expect(JSON.stringify(data)).not.toContain('Ada');
     expect(JSON.stringify({ data, untrusted })).not.toContain(id);
 
