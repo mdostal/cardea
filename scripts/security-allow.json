@@ -744,13 +744,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "scripts/container-check",
-      "rules": ["fetch-and-run", "shell-string"],
-      "reason": "The container check: it runs fixed probes inside the built image and unpacks the saved image to look for files that must not be in it.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "scripts/live/meet-e2e-lib.mjs",
       "rules": ["browser-switch"],
       "reason": "Lists the switches a meeting browser must never be started with, to check a running one.",
