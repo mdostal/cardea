@@ -1,0 +1,22 @@
+id: s52-l5-behind-thinker
+epic: cardea-s52-layered-memory
+title: Inside L5 is never in the front's context; own records keep their path
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s52-layer-names
+description: 'Design 5.6. Levels under L5 inside are not read for the front on any path, and their text never enters the texts the front may repeat (brainTexts, release). L5 own keeps today''s path for a vouched or unlocked caller: account answers and the D94 unlock, inside the key allowlist and the assurance floor. On upgrade the receptionist level stays readable by the front on steer until the operator moves it, with a notice (Q4).'
+acceptance_criteria:
+- Given a new install and an L5 inside canary, then on every path and template the front context, brainTexts and release never hold it.
+- Given a vouched caller on an internal call centre type, then they hear their own balance as today, and a caller who is not vouched does not.
+- Given an upgraded install with the receptionist level granted, then the front still reads it on steer and the operator UI shows the notice; after the operator moves it, the front no longer reads it.
+context:
+  notes: 'R/channels/host.ts (accounts.contextFor, brainTexts, release), R/answers/accounts-provider.ts, R/knowledge/levels.ts; design 5.6, 12'
+cross_cutting:
+- concern: guest-leak-prevention
+  action: Inside L5 never in the front context.
+- concern: identity-isolation
+  action: Own records only to their own vouched or unlocked caller.
+- concern: documentation
+  action: docs/knowledge.md and the changelog.

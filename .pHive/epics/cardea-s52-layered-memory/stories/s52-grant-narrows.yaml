@@ -1,0 +1,25 @@
+id: s52-grant-narrows
+epic: cardea-s52-layered-memory
+title: Assurance and joiners narrow the grant; a joiner who is not vouched collapses it
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-layer-names
+description: 'Design 5.2 and 5.4. Desk rules stay routing only (D103): a narrower grant for a kind of call is a narrower role. An invitation adds only its own data to L3. A claimed caller gets no L4 and no L5 own. A joiner who is not vouched collapses the grant to the outside ceiling, raises the version, cancels a running thinker job, drops pending notes and rebuilds the front context without the old guidance.'
+acceptance_criteria:
+- Given a desk rule, then it carries no layer or tool field, and the grant differs only through the role it routes to.
+- Given a claimed caller, then L4 and L5 own are closed; given a carrier-attested caller, then L5 own is open only as today's per-contact rule allows.
+- Given a thinker job running and a third party joining, then the job is cancelled, no note made under the old version reaches the front, and the next front turn holds no guidance from L4 or L5.
+- Given an unlocked caller (D94) and a joiner, then the unlock locks and L5 own closes, as today.
+context:
+  notes: 'R/assistants/audience.ts (walledOutside), R/channels/elevation-filter.ts, R/desk/*, C/loop/brain.ts (cancel); design 5.2, 5.4'
+cross_cutting:
+- concern: guest-leak-prevention
+  action: After a join nothing from L4 or L5 reaches the call.
+- concern: identity-isolation
+  action: Per-contact layers need a vouched number or the unlock.
+- concern: conversation-safety
+  action: A joiner never widens anything.
+- concern: documentation
+  action: docs/knowledge.md and docs/assistants-and-roles.md.

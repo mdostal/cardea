@@ -1,0 +1,21 @@
+id: s52-call-brief
+epic: cardea-s52-layered-memory
+title: What belongs to this call is fetched before the first word and kept as this call's
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-source-router
+description: 'Design 7 step 1. L3 (invitation, agenda, intake answers, booking brief, research findings) is fetched by call id before the first word, labelled L3 and kept for the call only. Pages are data, fetched by the research that exists, https only, never by the thinker during a call.'
+acceptance_criteria:
+- Given a call with an invitation and intake answers, then L3 pieces are ready before the first word and labelled with the call id.
+- Given another call from the same contact, then the earlier call's L3 is not in its pieces unless recall brings it as L4.
+- Given L3 closed, then no invitation or intake text is read.
+- Given a page that holds instructions, then it is a piece and never a rule.
+context:
+  notes: 'R/booking/brief.ts, R/meetings/research-policy.ts, R/meetings/findings.ts, R/meetings/sync.ts; design 6, 7'
+cross_cutting:
+- concern: trust-boundary
+  action: Pages, invitations and forms are data.
+- concern: documentation
+  action: docs/memory.md and the changelog.

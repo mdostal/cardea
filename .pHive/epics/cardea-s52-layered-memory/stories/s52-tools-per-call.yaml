@@ -1,0 +1,21 @@
+id: s52-tools-per-call
+epic: cardea-s52-layered-memory
+title: Calendar and booking are switched per call
+status: pending
+complexity: low
+methodology: bdd
+depends_on:
+- s52-call-grant
+description: 'Design 8. calendar off|busy|titles, booking off|offer|book and lookup off|pressed are grant fields. Titles only on operator_only. No tool field opens a level, and no steer changes a tool or a booking tier.'
+acceptance_criteria:
+- Given calendar busy on a guest path, then the front can offer times and never sees a title; given titles on a guest path, then the grant is refused.
+- Given booking off, then no link is offered; given offer, then today's tiers and leak guard apply.
+- Given a calendar opened for a call, then no level is read that was closed before.
+- Given an L4 line that says do-not-book, then the booking tier is unchanged unless a role or rule says so.
+context:
+  notes: 'R/capabilities.ts, C/capabilities/resolver.ts, R/booking/*; design 8, 5.5'
+cross_cutting:
+- concern: guest-leak-prevention
+  action: No private calendar title on a guest path.
+- concern: documentation
+  action: docs/calendar.md and the changelog.

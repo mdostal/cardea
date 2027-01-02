@@ -1,0 +1,25 @@
+id: s52-call-grant
+epic: cardea-s52-layered-memory
+title: A call starts with one grant, written before the first word and kept on the call row
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+description: 'One receptionist module builds the grant (design 5.1) from the role ceiling, the assurance and what brought the call, and is called from both runtimes. Every reader (levels, answers, recall, accounts, calendar, booking) takes the intersection of the grant and the current settings, so a settings change during a call can only narrow. The grant is JSON on the call row with a version, ids and no values. The engine gets no layer names.'
+acceptance_criteria:
+- Given a phone call and a meeting on the same role, then both get a grant from the same module before the first word, and the grant is on the call row with made_by and made_at.
+- Given a grant that closes a level and a settings change during the call that opens it, then no reader returns an entry of that level for the rest of the call; given a settings change that closes a level, then it is closed at once.
+- Given the grant on the call row, the event stream and the logs, then none holds a value from any entry, only ids.
+- Given packages/conversation, then no file names a layer, a grant or a level; the engine gets only a pluggable job runner, a say|steer flag on parts and a set of withheld texts.
+- Given an install with no grant settings, then every existing test passes unchanged.
+context:
+  notes: 'new R/grant/*; R/core/receptionist-runtime.ts, R/core/meetings-live.ts, R/knowledge/levels.ts (levelSearchFor, readableLevelIds), R/answers/*, R/calls/recall.ts, sqlite-store.ts (calls row); design sections 4, 5.1, 7 (engine boundary)'
+cross_cutting:
+- concern: trust-boundary
+  action: The grant is made from settings and what brought the call, never from words in the call.
+- concern: receptionist-scoping
+  action: One grant per call of one receptionist; nothing crosses installs (D10).
+- concern: engine-boundary
+  action: No layer names in packages/conversation; generic hooks only.
+- concern: documentation
+  action: docs/knowledge.md and docs/memory.md name the grant; the changelog.
