@@ -14,7 +14,7 @@ The installer is the file `install` of each [release](https://github.com/mdostal
 | --- | --- | --- |
 | The program, and a Node 24 if the machine has none | `$HOME/.local/share/cardea-app` | Delete the folder |
 | The `cardea` command, a three-line launcher | `$HOME/.local/bin/cardea` | Delete the file |
-| On macOS: a start-at-login entry for your own account, named `local.cardea`, and its log | Your account's folder for start-at-login entries and its log folder; the top of the installer names both files | `launchctl bootout gui/$(id -u)/local.cardea`, then delete the entry's file. `--no-service` never writes it |
+| On macOS: a start-at-login entry for your own account, named `local.cardea`, and its log | `cardea where show` prints the full path of the entry's file (`login_entry.file`) and whether it is there. The log is in your account's log folder; the top of the installer names it | `launchctl bootout gui/$(id -u)/local.cardea`, then delete the file `cardea where show` names. `--no-service` never writes it |
 | Only with `--add-to-path`: one line ending in `# cardea` | Your shell's startup file | Delete the line. Without the option the installer edits none of your files and prints the line instead |
 
 Your receptionists, callers, recordings and keys are in the instance home, `$HOME/.local/share/cardea` unless `CARDEA_HOME` says otherwise. The installer never writes there; setup does. Deleting that folder deletes them.

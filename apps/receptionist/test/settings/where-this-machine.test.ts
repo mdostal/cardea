@@ -1,10 +1,20 @@
 // S11.08 (s11-where-it-runs): "this machine" and "start at boot" write a user service, and `cardea
 // status` shows it enabled. The service manager is a fake host: no unit reaches this machine's own.
-import { isAbsolute, join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
-import { lingerNote, serviceUnitCli, systemdUnit, userService } from '../../src/service-manager/index.js';
+import {
+  LAUNCH_AGENT_LABEL,
+  launchAgentPath,
+  lingerNote,
+  macAgent,
+  serviceUnitCli,
+  systemdUnit,
+  userService,
+} from '../../src/service-manager/index.js';
 import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { fakeHost } from '../support/fake-host.js';
 import { asLine, toServiceManager } from '../support/service-words.js';
@@ -51,6 +61,45 @@ describe('S11.08 this machine, started at boot', () => {
     // It prints where this home's service file is, so no document has to guess the path.
     expect(isAbsolute(shown.service.file)).toBe(true);
     expect(shown.service.file.endsWith(join('systemd', 'user', 'cardea.service'))).toBe(true);
+  });
+
+  it('on macOS where show names the start-at-login entry and the full path of its file, and elsewhere says nothing of it (PANT-4975)', async () => {
+    const account = mkdtempSync(join(tmpdir(), 'cardea-account-'));
+    try {
+      const made = async (deps: Parameters<typeof whereHome>[0]) => {
+        const h = whereHome(deps);
+        expect(await h.services.initInstance(h.home, request(plainAnswers('studio')))).toMatchObject({ ok: true });
+        return h;
+      };
+      const mac = await made({ deps: { platform: 'darwin', userHome: account } });
+      const before = JSON.parse((await mac.cli(['where', 'show', '--json'])).out) as {
+        login_entry: { name: string; file: string; present: boolean; stop: string };
+      };
+      // The path is built by the module that asks the entry to restart Cardea, so a document need not spell it.
+      expect(before.login_entry).toEqual({
+        name: LAUNCH_AGENT_LABEL,
+        file: launchAgentPath(account),
+        present: false,
+        stop: macAgent.stopByHand(),
+      });
+      expect(before.login_entry.file.startsWith(account)).toBe(true);
+      mkdirSync(dirname(before.login_entry.file), { recursive: true });
+      writeFileSync(before.login_entry.file, '<plist/>');
+      const after = JSON.parse((await mac.cli(['where', 'show', '--json'])).out) as {
+        login_entry: { present: boolean };
+      };
+      expect(after.login_entry.present).toBe(true);
+      // Cardea only reads whether the file is there.
+      expect(readFileSync(before.login_entry.file, 'utf8')).toBe('<plist/>');
+
+      const linux = await made({ deps: { platform: 'linux', userHome: account } });
+      expect(JSON.parse((await linux.cli(['where', 'show', '--json'])).out)).not.toHaveProperty('login_entry');
+      expect(JSON.parse((await (await made({})).cli(['where', 'show', '--json'])).out)).not.toHaveProperty(
+        'login_entry',
+      );
+    } finally {
+      rmSync(account, { recursive: true, force: true });
+    }
   });
 
   it('this machine stays the default: Enter installs nothing and status shows no service', async () => {

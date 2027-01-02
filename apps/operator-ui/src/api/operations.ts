@@ -3121,6 +3121,8 @@ export interface WhereShown {
   keys: { receptionist: string; adapter: string; name: string }[];
   /** On a server: the command that brings this page to the operator's own computer. */
   server: { tunnel: string; open: string } | null;
+  /** On macOS: the start-at-login entry the installer adds, and the full path of its file. */
+  login_entry?: { name: string; file: string; present: boolean; stop: string };
   next?: string;
 }
 /** The address your own phone and computers open this page on; `url` is null when only this computer can. */

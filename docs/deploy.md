@@ -94,7 +94,7 @@ Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered 
 4. Open OVH's key page from the link it shows (the rights are filled in; leave the validity at one day) and type the three keys at the hidden prompts.
 5. Cardea then does what [install-server.md](install-server.md) does, and shows each step as it goes:
    1. the first login: compare the SSH fingerprint with the one in the OVH console, then type the server's initial Debian password once, so your SSH key is put there;
-   2. it copies the server installer there: the `install-server` file of the release you run, taken from the folder of your release archive or update feed, else from the release's page, and used only when its SHA-256 is the one your Cardea names (`release-files.sha256`). Cardea gets and checks it before the order, so a server it could not install is not ordered;
+   2. it copies the server installer there: the `install-server` file of the release you run, taken from the folder of your release archive or update feed, else from the release's page, and used only when its SHA-256 is the one your Cardea names (`release-files.sha256`). Cardea gets and checks it before the order. It also looks up which release the server would download, and orders nothing when that one is older than the Cardea you run (an older one cannot take over this install), unless you handed over an archive with `CARDEA_SERVER_RELEASE`;
    3. runs it: Cardea as its own user started at boot, Caddy with a certificate for the web name, a firewall and signed updates (`cardea-update.timer`);
    4. copies the receptionist there without its secrets and takes it in;
    5. sets the web name there with `cardea public-address set`, which you approve at that terminal;

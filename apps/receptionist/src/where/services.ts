@@ -3,7 +3,7 @@
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,10 @@ import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
+import { LAUNCH_AGENT_LABEL, launchAgentPath, macAgent } from '../service-manager/index.js';
 import type { Slug } from '../store/slug.js';
+import { DEFAULT_UPDATE_SOURCE, githubSource } from '../update/source.js';
+import { compareVersions } from '../update/version.js';
 import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
 import {
@@ -124,6 +127,8 @@ export interface WhereServices {
   answer: WholeInstall['answer'];
   /** What the server installer wrote about this server; undefined on any other machine. */
   server(): ServerFacts | undefined;
+  /** On macOS: the start-at-login entry the installer adds, and where its file is; undefined elsewhere. */
+  loginEntry(): { name: string; file: string; present: boolean; stop: string } | undefined;
   /** Times the receptionist's model when it runs on this machine. */
   checkModel(home: HomePath, slug: Slug): Promise<ModelCheckResult>;
 }
@@ -142,6 +147,11 @@ export interface WhereDeps {
   releaseFolder?(home: HomePath): Promise<string | undefined>;
   /** Fetches a release file; default `fetch`. */
   fetchImpl?: typeof fetch;
+  /**
+   * The version of the newest published release, which is the one a new server downloads and installs;
+   * default GitHub's latest release of Cardea, and not asked under CARDEA_TEST unless a test gives it.
+   */
+  published?(): Promise<string | undefined>;
   /** Shows each step of the install as it happens; default standard error at a terminal. */
   say?(line: string): void;
   /** This machine; default `localShell()`. */
@@ -163,6 +173,10 @@ export interface WhereDeps {
   /** Whether a key is held here, and pointing the numbers at the public address, for moving a whole install. */
   install?: Pick<WholeInstallDeps, 'holdsKey' | 'repoint' | 'liveCalls' | 'running'>;
   server?(): ServerFacts | undefined;
+  /** The system this runs on, for the macOS start-at-login entry; default this process's, none under CARDEA_TEST. */
+  platform?: NodeJS.Platform;
+  /** The account's home folder, where macOS keeps that entry; default `homedir()`. */
+  userHome?: string;
   /** Whether a port of this computer is free, for a new home's listeners; default `portFree`. */
   portFree?: PortFree;
   /** The clock the model check times with; default `performance.now`. */
@@ -270,7 +284,45 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
       throw error;
     }
   };
+  const published =
+    deps.published ??
+    (testing
+      ? undefined
+      : async () =>
+          (
+            await githubSource(DEFAULT_UPDATE_SOURCE.slice('github:'.length), {
+              ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+            }).latest()
+          )?.version);
+  /**
+   * With no archive handed over, the server downloads the newest published release. An older one than this
+   * Cardea cannot take this install's backup (its data is newer), so that is found out here, before an order.
+   */
+  const serverWouldBeOlder = async (): Promise<void> => {
+    if (release !== undefined || published === undefined) return;
+    const byHand = `name its release archive with CARDEA_SERVER_RELEASE=<cardea-${deps.version}.tar.gz> (its .sig and its install file beside it)`;
+    let newest: string | undefined;
+    try {
+      newest = await published();
+    } catch (error) {
+      throw new MoveError(
+        `Cardea could not see which release a new server would install (${error instanceof Error ? error.message : String(error)}). Try again, or ${byHand}.`,
+      );
+    }
+    let older: boolean;
+    try {
+      older = newest === undefined || compareVersions(newest, deps.version) < 0;
+    } catch {
+      older = true;
+    }
+    if (older) {
+      throw new MoveError(
+        `A new server would install ${newest === undefined ? 'no release at all: none is published' : `Cardea ${newest}, the newest published release`}, and this is Cardea ${deps.version}. An older Cardea cannot take over this install. Wait until ${deps.version} is published, or ${byHand}.`,
+      );
+    }
+  };
   const installKit = async (home: HomePath): Promise<ServerInstallKit> => {
+    await serverWouldBeOlder();
     const kit = await serverInstallKit({ installer: () => serverInstaller(home), ...(release ? { release } : {}) });
     // An `install` beside an archive of this very release is judged here, before anything is ordered or copied.
     // Beside an archive of another release it is the server installer that checks it, against that archive's list.
@@ -304,6 +356,11 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   return {
     ...whole,
     server: deps.server ?? (() => (testing ? undefined : readServerFacts())),
+    loginEntry() {
+      if ((deps.platform ?? (testing ? undefined : process.platform)) !== 'darwin') return undefined;
+      const file = launchAgentPath(deps.userHome ?? homedir());
+      return { name: LAUNCH_AGENT_LABEL, file, present: existsSync(file), stop: macAgent.stopByHand() };
+    },
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),

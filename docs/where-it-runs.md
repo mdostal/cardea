@@ -37,14 +37,14 @@ On the computer Cardea runs on, **Add a company, or Personal**, where you choose
 
 ### macOS: keeps running after the window closes
 
-On macOS the installer (the file `install` of each [release](https://github.com/mdostal/cardea/releases), not part of this source) adds a start-at-login entry for your own account, named `local.cardea`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it before it opens the setup page (with `--terminal`, once a receptionist is set up), and Cardea's output goes to a log in your account's log folder. Install with `--no-service` to add no entry. The top of the installer lists the exact file it writes, where the log is, and the commands that undo it.
+On macOS the installer (the file `install` of each [release](https://github.com/mdostal/cardea/releases), not part of this source) adds a start-at-login entry for your own account, named `local.cardea`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it before it opens the setup page (with `--terminal`, once a receptionist is set up), and Cardea's output goes to a log in your account's log folder. Install with `--no-service` to add no entry. `cardea where show` prints the full path of the entry's file on a Mac (`login_entry.file`), whether it is there, and the command that stops it; the top of the installer lists the same, and where the log is.
 
 ```sh
 launchctl print gui/$(id -u)/local.cardea     # whether it runs
 launchctl bootout gui/$(id -u)/local.cardea   # stop it until the next login or install
 ```
 
-To remove it for good, stop it as above and delete the entry's file, which the top of the installer names.
+To remove it for good, stop it as above and delete the entry's file, the one `cardea where show` names. Cardea itself never writes or deletes that file.
 
 On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
 

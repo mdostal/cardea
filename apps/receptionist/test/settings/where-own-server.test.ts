@@ -387,6 +387,71 @@ describe('PANT-3022 host rental', () => {
     expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
     expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
   });
+  it('a server that would install an older Cardea than this one is not ordered, and is once the release is out (PANT-4975)', async () => {
+    const remote = fakeServer();
+    const ovh = fakeOvh();
+    const commands: string[][] = [];
+    // What the release page has as its newest: first an older one, then none, then a failure, then this one.
+    let published: () => Promise<string | undefined> = async () => '0.1.0';
+    const h = whereHome({
+      askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
+      deps: {
+        host: ovh.host,
+        terminal: (program, args) => {
+          commands.push([program, ...args]);
+          return true;
+        },
+        installer: async () => new TextEncoder().encode(INSTALLER),
+        version: '0.1.3',
+        published: () => published(),
+        ssh: (host) => {
+          if (host !== `debian@${service}`) throw new Error('Wrong destination');
+          return remote.host;
+        },
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+          'where.address': 'calls.example.org',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const id = (made.ok ? (made.where ?? []).join(' ') : made.reason).match(/cardea approve (\S+)/)?.[1] ?? '';
+    expect(id).not.toBe('');
+
+    const older = await h.cli(['approve', id]);
+    expect(older.code).not.toBe(0);
+    expect(`${older.out}${older.err}`).toMatch(
+      /Nothing was ordered\. A new server would install Cardea 0\.1\.0, the newest published release, and this is Cardea \S+\. An older Cardea cannot take over this install\..*CARDEA_SERVER_RELEASE=/,
+    );
+    published = async () => undefined;
+    const none = await h.cli(['approve', id]);
+    expect(`${none.out}${none.err}`).toMatch(/Nothing was ordered\. A new server would install no release at all/);
+    published = async () => {
+      throw new Error('github:example could not be reached');
+    };
+    const unseen = await h.cli(['approve', id]);
+    expect(`${unseen.out}${unseen.err}`).toMatch(
+      /Nothing was ordered\. Cardea could not see which release a new server would install \(github:example could not be reached\)/,
+    );
+    expect(ovh.ordered()).toBe(false);
+    expect(commands).toEqual([]);
+    expect(remote.host.calls).toEqual([]);
+
+    published = async () => '99.0.0';
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
   it('refuses both catalog drift and a changed checkout total', async () => {
     const ovh = fakeOvh(11);
     const offer = await ovh.host.quote('US-EAST-VA');

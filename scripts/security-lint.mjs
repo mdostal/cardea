@@ -14,7 +14,8 @@
 //
 // --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs,
 //            applied to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what
-//            a release archive holds and what GitHub packs as the download zip of a branch. Every file is
+//            a release is packed from and what GitHub packs as the download zip of a branch (the compiled
+//            program a signed release archive adds is not read). Every file is
 //            read, binary ones and lockfiles too, and every hit is printed as "path:line rule". With --root
 //            it reads an unpacked archive in <dir> instead, for the check of a zip that was really downloaded.
 //            It reads committed content: a change that is not committed yet is not seen.
