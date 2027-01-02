@@ -14,7 +14,7 @@
 // Portunus does not answer, the last value read is kept; with none, the local secrets file is read if the config allows it,
 // and otherwise the read fails.
 import { spawn as nodeSpawn } from 'node:child_process';
-import { lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { assertSecretValue, encodeSecretKey, type SecretBackend, type SecretKey } from '@cardea/conversation';
 import { z } from 'zod';
@@ -31,8 +31,6 @@ export const PORTUNUS_CALL_TIMEOUT_MS = 15_000;
 export const PORTUNUS_DEFAULT_REFRESH_SECONDS = 300;
 const FILE_SUFFIX = '_FILE';
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
-/** A temp file older than this is left over from a crash and is deleted when a backend opens. */
-const STALE_TEMP_MS = 60_000;
 
 const configSchema = z
   .object({
@@ -172,7 +170,6 @@ export function createPortunusSecretBackend(opts: PortunusSecretBackendOptions):
   };
   const tempDir = join(opts.home, PORTUNUS_TEMP_DIR);
   mkdirPrivate(tempDir, opts.access);
-  clearStaleTemp(tempDir, now());
 
   const base = opts.childBase ?? process.env;
   const childEnv: Record<string, string> = {
@@ -371,24 +368,5 @@ function insideTemp(tempDir: string, path: string): boolean {
     return realpathSync(dirname(path)) === realpathSync(tempDir) && basename(path) !== '';
   } catch {
     return false;
-  }
-}
-
-/** Deletes temp files a crash left behind. A file written by a read still running is younger and stays. */
-function clearStaleTemp(tempDir: string, at: number): void {
-  let names: string[];
-  try {
-    names = readdirSync(tempDir);
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    const path = join(tempDir, name);
-    try {
-      const stat = lstatSync(path);
-      if (at - stat.mtimeMs > STALE_TEMP_MS) rmSync(path, { force: true, recursive: stat.isDirectory() });
-    } catch {
-      // Gone already, or not ours to judge.
-    }
   }
 }
