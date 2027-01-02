@@ -3,6 +3,7 @@
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
 import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
@@ -236,7 +237,11 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     async serviceState(home) {
       const names = await resolveServiceNames(local, home);
       const kind = await installedKind(local, names);
-      return kind === undefined ? null : serviceState(local, kind, names);
+      if (kind === undefined) return null;
+      // The folder the file was written below, found as the writing command finds it (service-manager/commands.ts):
+      // a second home's file has another name, and XDG_CONFIG_HOME moves the folder.
+      const config = process.env.XDG_CONFIG_HOME || join(process.env.HOME ?? homedir(), '.config');
+      return { ...(await serviceState(local, kind, names)), file: join(config, names.files[kind]) };
     },
     async installService(home, kind, opts = {}) {
       const problem = await serviceProblem(local, kind);

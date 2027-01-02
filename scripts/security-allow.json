@@ -24,7 +24,7 @@
     },
     {
       "path": "README.md",
-      "rules": ["pipe-to-shell", "secret-store-name"],
+      "rules": ["secret-store-name"],
       "reason": "The install line as the short form, below the download, read, run form. Tells the operator where a protected value is kept.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -759,7 +759,7 @@
     },
     {
       "path": "scripts/install",
-      "rules": ["fetch-and-run", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
+      "rules": ["fetch-and-run", "privilege", "service-manager", "shell-startup-file"],
       "reason": "The installer. Its first lines list what it writes (the program folder, the cardea command, the macOS start-at-login agent, and the shell startup file only with --add-to-path) and how to undo it. It downloads Node against a pinned SHA-256 and installs only a signed release.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -821,13 +821,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "scripts/site-build.mjs",
-      "rules": ["pipe-to-shell"],
-      "reason": "The install line the site shows as the short form, after the download, read, run form.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "scripts/test-display-chrome.mjs",
       "rules": ["privilege"],
       "reason": "A message that names the package manager's command for the display program. The check never runs it.",
@@ -838,13 +831,6 @@
       "path": "test/scripts/audit-security.test.ts",
       "rules": ["shell-string"],
       "reason": "Asks the shell where each program the audit script needs is installed, one fixed probe per name.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/docs-check-readme.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -864,7 +850,7 @@
     },
     {
       "path": "test/scripts/install.test.ts",
-      "rules": ["fetch-and-run", "pipe-to-shell", "service-manager", "shell-startup-file"],
+      "rules": ["fetch-and-run", "service-manager", "shell-startup-file"],
       "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in. Pins the install line the README and the site show as the short form. Asserts what an installer or the server set-up writes for the service manager. Asserts that the installer edits a shell startup file only with --add-to-path.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -894,13 +880,6 @@
       "path": "test/scripts/scrub.test.ts",
       "rules": ["privilege"],
       "reason": "Plants one sensitive line in a scratch repository to check that the commit hook refuses it until the file is listed.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/site-build.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     }

@@ -27,7 +27,7 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 2. Fetch the installer and run it. It takes a few minutes.
 
    ```sh
-   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install-server
+   curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install-server
    sudo bash install-server
    ```
 

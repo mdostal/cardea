@@ -8,7 +8,7 @@ Cardea runs on the machine where you set it up. The setup wizard asks where it s
 
 Press Enter at "Where Cardea runs" (`this-machine`) and it stays here. "Start Cardea at boot?" defaults to no: you run `cardea start` yourself. Answer yes and the next question picks the service; setup writes it and starts it:
 
-- **systemd** (the default): `$HOME/.config/systemd/user/cardea.service`, running this machine's Node and Cardea.
+- **systemd** (the default): a service file of your own account, running this machine's Node and Cardea. `cardea where show` prints its full path (`file`); it is below your account's config folder, and a second home's file has a name of its own.
 - **Podman**: a Quadlet file, `$HOME/.config/containers/systemd/cardea.container`, running an image built from this checkout's `Dockerfile`. The container is read-only, drops every capability and publishes the operator port on 127.0.0.1 only.
 
 ```sh
@@ -37,13 +37,14 @@ On the computer Cardea runs on, **Add a company, or Personal**, where you choose
 
 ### macOS: keeps running after the window closes
 
-On macOS `scripts/install` writes a launchd agent, `$HOME/Library/LaunchAgents/local.cardea.plist`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it before it opens the setup page (with `--terminal`, once a receptionist is set up); its output goes to `$HOME/Library/Logs/Cardea/cardea.log`. Install with `--no-service` to write no agent.
+On macOS the installer (the file `install` of each [release](https://github.com/mdostal/cardea/releases), not part of this source) adds a start-at-login entry for your own account, named `local.cardea`, that runs `cardea start` in the background: it starts when you log in, restarts after a crash or a new install, and keeps running after the terminal window is closed. The installer starts it before it opens the setup page (with `--terminal`, once a receptionist is set up), and Cardea's output goes to a log in your account's log folder. Install with `--no-service` to add no entry. The top of the installer lists the exact file it writes, where the log is, and the commands that undo it.
 
 ```sh
 launchctl print gui/$(id -u)/local.cardea     # whether it runs
 launchctl bootout gui/$(id -u)/local.cardea   # stop it until the next login or install
-rm $HOME/Library/LaunchAgents/local.cardea.plist  # and remove it for good
 ```
+
+To remove it for good, stop it as above and delete the entry's file, which the top of the installer names.
 
 On a Mac nobody is signed in to at the screen, for example a Mac mini reached over SSH, macOS has no desktop session to run the agent in. The installer then marks the agent for the background session of your account; write `user/` instead of `gui/` in the commands above. It starts with the first sign-in to that account after a restart of the Mac, over SSH or at the screen.
 

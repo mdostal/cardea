@@ -53,6 +53,8 @@ export const serviceView = z.strictObject({
   active: z.boolean(),
   /** False while the user's services wait for a login; null when that could not be read. */
   starts_at_boot: z.boolean().nullable(),
+  /** The full path of the file that defines the service; on this machine only. */
+  file: z.string().optional(),
 });
 
 const keyView = z.strictObject({ receptionist: z.string(), adapter: z.string(), name: z.string() });
@@ -75,7 +77,7 @@ const showOutput = z.strictObject({
 export const whereShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'where.show',
   description:
-    "Show where Cardea runs: this machine's user service that starts it at boot, whether this install answers or moved away, and which keys to paste again after a move.",
+    "Show where Cardea runs: this machine's user service that starts it at boot and the path of its file, whether this install answers or moved away, and which keys to paste again after a move.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
