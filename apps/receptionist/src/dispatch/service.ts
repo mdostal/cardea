@@ -153,10 +153,10 @@ export type RecordResult =
       ok: true;
       outcome: OutcomeRow | undefined;
       item: ItemRow;
-      /** For `opted_out`: whether the shared contact check kept the no; absent when there is none or no key. */
+      /** For a no or a wait: whether the shared contact check kept it; absent when there is none or no key. */
       contactCheck?: ContactHoldResult;
     }
-  | { ok: false; reason: 'not_found' | 'final' | 'notes_needed' };
+  | { ok: false; reason: 'not_found' | 'final' | 'notes_needed' | 'wait_needs_notes' | 'wait_not_ahead' };
 
 const MAX_ATTEMPTS = 3;
 /** When a person the contact check holds without a date is asked about again. */
@@ -692,12 +692,17 @@ export function createDispatchEngine(deps: DispatchDeps) {
       itemId: string,
       kind: RecordedOutcome | 'connected' | 'voicemail',
       notes?: string,
+      /** With `handover_notes`: the person asked to wait until this day (YYYY-MM-DD). */
+      waitUntil?: string,
     ): Promise<RecordResult> {
       const item = await getItem(store, itemId);
       if (item === undefined) return { ok: false, reason: 'not_found' };
       if (kind === 'handover_notes' && (notes === undefined || notes.trim() === '')) {
         return { ok: false, reason: 'notes_needed' };
       }
+      if (waitUntil !== undefined && kind !== 'handover_notes') return { ok: false, reason: 'wait_needs_notes' };
+      const waitAt = waitUntil === undefined ? undefined : Date.parse(`${waitUntil}T00:00:00.000Z`);
+      if (waitAt !== undefined && !(waitAt > now().getTime())) return { ok: false, reason: 'wait_not_ahead' };
       if (item.state === 'skipped' || item.state === 'cancelled') return { ok: false, reason: 'final' };
       const n = await store.get<{ n: number }>(
         'SELECT count(*) AS n FROM dispatch_outcomes WHERE item_id=? AND kind=?',
@@ -713,11 +718,21 @@ export function createDispatchEngine(deps: DispatchDeps) {
         }
         await updateItem(store, item.id, { state: 'closed', followUpDueAt: null }, now());
       }
-      // A no given to Cardea is kept where every other tool asks too, so none of them writes either (PANT-4920).
-      const who = kind === 'opted_out' ? contactKeyOfAddress(item.address) : undefined;
+      if (waitAt !== undefined && item.followUpDueAt !== null && Date.parse(item.followUpDueAt) < waitAt) {
+        // They asked to wait: no follow-up goes before the day they named.
+        await updateItem(store, item.id, { followUpDueAt: new Date(waitAt).toISOString() }, now());
+      }
+      // A no or a wait given to Cardea is kept where every other tool asks too, so none of them writes (PANT-4920).
+      const hold =
+        kind === 'opted_out'
+          ? ({ what: 'no' } as const)
+          : waitUntil === undefined
+            ? undefined
+            : ({ what: 'wait', until: waitUntil } as const);
+      const who = hold === undefined ? undefined : contactKeyOfAddress(item.address);
       const opened = who === undefined ? undefined : contactCheck();
-      if (who !== undefined && opened !== undefined) {
-        const kept = await recordContactHold(await opened, who, { what: 'no' });
+      if (hold !== undefined && who !== undefined && opened !== undefined) {
+        const kept = await recordContactHold(await opened, who, hold);
         return { ok: true, outcome: made, item: await reload(item), contactCheck: kept };
       }
       return { ok: true, outcome: made, item: await reload(item) };
