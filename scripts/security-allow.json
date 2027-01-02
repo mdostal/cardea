@@ -436,6 +436,13 @@
       "expires": "2027-12-31"
     },
     {
+      "path": "apps/receptionist/test/container/container-check-fake.test.ts",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file as the path the fake engine reports with the wrong mode, to check that the container check refuses a data file that is not 0600. Nothing reads or writes it.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
       "path": "apps/receptionist/test/control/ui/sign-in-view.test.ts",
       "rules": ["browser-switch"],
       "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
@@ -745,9 +752,9 @@
     },
     {
       "path": "scripts/container-check",
-      "rules": ["fetch-and-run", "shell-string"],
-      "reason": "The container check: it runs fixed probes inside the built image and unpacks the saved image to look for files that must not be in it.",
-      "reviewed": "2027-01-01",
+      "rules": ["secret-store-name"],
+      "reason": "Names the secrets file inside the test container as the place the shared container check plants a fake operator token, to prove the token is never in an image layer. Runs only against a throwaway container; left out of release archives by .gitattributes.",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     },
     {

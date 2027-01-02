@@ -26,7 +26,7 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
    ```
 
    Push the merge it made, then paste the block into the body. The block goes stale when `dev` moves or you push again: re-run `scripts/gate-summary` and replace the block.
-5. Save the body to a file and run `scripts/check-pr-body <body-file>`. It passes only when the body names a `PANT-<n>` ticket and carries a `GATE-PASS` block whose head equals your local `HEAD` and whose `verify` row is `pass`. It reads only the file and your local `HEAD`; it calls no network.
+5. Save the body to a file and run `scripts/check-pr-body <body-file>`. It passes only when the body names a `PANT-<n>` ticket and carries one `GATE-PASS` block whose head equals your local `HEAD`, whose base equals `origin/dev` (fetch it first) and whose `verify` row is `pass`. It reads only the file and your local git; it calls no network. The check is the shared `check-pr-body` from [dostal-tools](https://github.com/mdostal/dostal-tools), pinned as a dev dependency.
 
 ## Tests never take over the desktop
 

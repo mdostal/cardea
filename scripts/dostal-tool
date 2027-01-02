@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs a shared check from dostal-tools (PANT-4779): `scripts/dostal-tool <name> [args...]`.
+# The tool comes from DOSTAL_TOOLS_DIR (a dostal-tools checkout) when set, else from the
+# dev dependency pinned in package.json (node_modules/dostal-tools, installed by `npm ci`).
+# A missing tool is a failure, never a skip.
+set -euo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+name="${1:?usage: scripts/dostal-tool <name> [args...]}"
+shift
+tools="${DOSTAL_TOOLS_DIR:-$repo/node_modules/dostal-tools}"
+tool="$tools/repo-checks/$name"
+if [ ! -x "$tool" ]; then
+  echo "$name: FAIL: the shared tool $tool is missing; run npm ci (or set DOSTAL_TOOLS_DIR to a dostal-tools checkout)" >&2
+  exit 1
+fi
+exec "$tool" "$@"

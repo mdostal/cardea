@@ -38,6 +38,8 @@
 /scripts/smoke export-ignore
 /scripts/smoke.mjs export-ignore
 /scripts/container-check export-ignore
+/scripts/container-probe export-ignore
+/scripts/dostal-tool export-ignore
 /scripts/restore-drill export-ignore
 /scripts/research export-ignore
 /apps/receptionist/scripts export-ignore
