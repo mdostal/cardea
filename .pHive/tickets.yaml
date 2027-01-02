@@ -645,3 +645,6 @@ tickets:
   PANT-4975:
     kind: fix
     why: "0.1.3 (D262 to D267): a check with no allow list over the files a download archive holds; the installers and the test server image move to the cardea-ops repository and are published as release files; the changing link leaves core. Proved by test/scripts/gate-rules.test.ts and test/scripts/release-archive.test.ts."
+  PANT-5098:
+    kind: fix
+    why: "Release signing finds GNU tar as gtar on a Mac and stops plainly without it; the two tests that pack a compiled program skip where there is none. Proved by test/scripts/prebuilt.test.ts."

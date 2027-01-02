@@ -11,6 +11,10 @@ import { verifyRelease } from '../../apps/receptionist/src/update/verify.js';
 import { isPrebuilt, PREBUILT } from '../../scripts/prebuilt.mjs';
 
 const scripts = fileURLToPath(new URL('../../scripts/', import.meta.url));
+/** A test that packs the compiled program, which needs GNU tar: skipped on a Mac without Homebrew's gnu-tar. */
+const packs = it.skipIf(
+  !['gtar', 'tar'].some((name) => spawnSync(name, ['--version'], { encoding: 'utf8' }).stdout?.includes('GNU tar')),
+);
 
 /** A checkout in miniature with the real build and sign scripts; compiling writes the two files a release needs. */
 function checkout(more: Record<string, string> = {}) {
@@ -61,7 +65,6 @@ function checkout(more: Record<string, string> = {}) {
 }
 
 function signRelease(t: ReturnType<typeof checkout>, out: string, ...more: string[]) {
-  // Signing needs GNU tar, which on a Mac is not the one in /usr/bin.
   execFileSync(
     process.execPath,
     [join(t.root, 'scripts/release-sign.mjs'), 'v1.2.0', '--key', t.key, '--out', out, ...more],
@@ -80,7 +83,7 @@ const build = (app: string) =>
     env: { ...process.env, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` },
   });
 
-it('the signed release holds the compiled program, and building it compiles nothing', () => {
+packs('the signed release holds the compiled program, and building it compiles nothing', () => {
   const t = checkout();
   const { app, archive, signature } = signRelease(t, join(t.root, 'out'));
   expect(verifyRelease({ version: '1.2.0', archive, signature }, [t.publicKey])).toMatchObject({ ok: true });
@@ -118,7 +121,7 @@ it('signs no tag whose archive holds a line a gate rule matches (PANT-4975)', ()
   expect(existsSync(join(out, 'cardea-1.2.0.tar.gz.sig'))).toBe(false);
 });
 
-it('compiles as before when a source changed, when a compiled file is missing, and in a checkout', () => {
+packs('compiles as before when a source changed, when a compiled file is missing, and in a checkout', () => {
   const t = checkout();
   const { app } = signRelease(t, join(t.root, 'out'));
   const main = join(app, 'apps/receptionist/dist/cli/main.js');
