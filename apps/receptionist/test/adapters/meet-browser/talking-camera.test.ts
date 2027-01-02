@@ -136,7 +136,7 @@ const CAMERA: MeetCameraBoot = {
   background: '#202733',
   states: { idle: `data:image/png;base64,${discPng(256, [90, 110, 200]).toString('base64')}` },
   cues: characterStateCues(),
-  displayName: 'Ember · Front desk',
+  displayName: 'Marlow · Front desk',
 };
 
 describe.skipIf(CHROMIUM === undefined)('PANT-3309 / PANT-4924 a still portrait on the meeting camera', () => {

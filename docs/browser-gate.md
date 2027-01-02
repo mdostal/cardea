@@ -5,7 +5,7 @@ Run the UI smoke and the paired browser against the built operator app and the l
 Never use an external meeting session or enter credentials into the wizard.
 
 - Walk from Live through Settings to review for both a skipped setup and a phone setup.
-  Count presses as in the Ariadne walk, including Create. Fail above ten or on a stalled form.
+  Count every press, including Create. Fail above ten or on a stalled form.
 - Check the call transcript, takeover, spoken line at the carrier, release, transfer and end.
 - Check Chromium installability and the active worker. Run axe color-contrast on the
   signed-in routes in both themes at phone and desktop widths.

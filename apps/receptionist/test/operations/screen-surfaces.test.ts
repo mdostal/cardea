@@ -366,7 +366,7 @@ describe('screen.ask on the CLI and the API, not MCP (S24.43, D27, D114)', () =>
     expect(h.mcp.operations.map((op) => op.name)).not.toContain('screen.ask');
     const exclusion = EXCLUSIONS.find((entry) => entry.name === 'screen.ask');
     expect(exclusion).toMatchObject({ cli: true, api: true, mcp: false });
-    expect(exclusion?.why_not_mcp).toContain('D114');
+    expect(exclusion?.why_not_mcp).toContain('never drive it');
     expect(operations.untrustedPaths('screen.ask').map((entry) => entry.path)).toEqual(['answer']);
     expect(operations.untrustedPaths('screen.show').map((entry) => entry.path)).toEqual(
       expect.arrayContaining(['asks[].question', 'asks[].answer']),

@@ -36,8 +36,8 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
 
   it('reports missing Google API key clearly in doctor() and speak()', async () => {
     const findings = await googleSpeech.doctor({
-      scopeId: 'emily',
-      displayName: 'Emily',
+      scopeId: 'nora',
+      displayName: 'Nora',
       dir: '/tmp',
       env: () => undefined,
       hasSecret: async () => false,
@@ -47,7 +47,7 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
 
     const adapter = (await googleSpeech.create(
       {
-        scopeId: 'emily',
+        scopeId: 'nora',
         secrets: {
           get: async () => undefined,
           has: async () => false,
@@ -58,7 +58,7 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
     expect(adapter.formats).toEqual(['wav']);
     await expect(
       adapter.speak({
-        text: 'Hello from Emily',
+        text: 'Hello from Nora',
         format: 'wav',
         timeoutMs: 1000,
         signal: new AbortController().signal,
@@ -67,13 +67,13 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
   });
 
   it('parses and renders optional persona (role, tone, bio) in operatorBlockText without breaking defaults', () => {
-    const withoutPersona = parseScreeningConfig({ receptionistName: 'Ember' });
+    const withoutPersona = parseScreeningConfig({ receptionistName: 'Marlow' });
     const blockWithout = operatorBlockText(withoutPersona);
-    expect(blockWithout).toContain('Receptionist: Ember');
+    expect(blockWithout).toContain('Receptionist: Marlow');
     expect(blockWithout).not.toContain('Role:');
 
     const withPersona = parseScreeningConfig({
-      receptionistName: 'Emily',
+      receptionistName: 'Nora',
       persona: {
         role: 'scheduling and intake triage',
         tone: 'warm, concise, and organised',
@@ -81,7 +81,7 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
       },
     });
     const blockWith = operatorBlockText(withPersona);
-    expect(blockWith).toContain('Receptionist: Emily');
+    expect(blockWith).toContain('Receptionist: Nora');
     expect(blockWith).toContain('Role: scheduling and intake triage');
     expect(blockWith).toContain('Tone: warm, concise, and organised');
     expect(blockWith).toContain('Persona: Handles scheduling and intake calls for Example Co.');

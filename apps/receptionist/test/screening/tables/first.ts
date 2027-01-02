@@ -144,7 +144,7 @@ export const TIES: { yes: readonly TieCase[]; no: readonly TieCase[] } = {
     { say: 'We work with clients in New York.' },
     { say: 'I can put you through to Dr. Patel. Is that all right?' },
     { say: 'Dr. Patel works with Mr. Lopez on Tuesdays.' },
-    { say: 'I am Ember from Example Studio.' },
+    { say: 'I am Marlow from Example Studio.' },
     { say: 'We are based in Council Bluffs.' },
     { say: 'I am here with you on Tuesday.' },
     { say: 'The meeting is with Robin Sample at ten.' },

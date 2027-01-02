@@ -1,6 +1,6 @@
 // `send_approvals.human_review` (cardea#726): files what Cardea wants to send in the owner's name with
 // the owner's own Human Review service (github.com/mdostal/human-review), which shows the exact text and
-// applies Votum's rules when Votum is connected. A small client of its HTTP API; nothing else is sent there.
+// applies its own rules. A small client of its HTTP API; nothing else is sent there.
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {

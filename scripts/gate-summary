@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merges origin/dev into the current branch, runs scripts/verify and prints
-# the Pantheon gate block for the PR body. Any failure exits non-zero and
+# the maintainers' gate block for the PR body. Any failure exits non-zero and
 # prints no GATE-PASS line. Tests point GATE_VERIFY at a stand-in script.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"

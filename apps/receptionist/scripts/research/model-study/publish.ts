@@ -132,7 +132,7 @@ export function snapshotSource(results: StudyResults): string {
       return `    {\n${fields.join('\n')}\n    },`;
     });
   return [
-    '// The copy of docs/research/model-study/latest/llm.json that ships with the build (PANT-2911). It is written by',
+    '// The copy of docs/research/model-study/latest/llm.json that ships with the build. It is written by',
     '// `npm run model-study` whenever it publishes a run: do not edit it by hand. A test fails when it is out of step.',
     "import type { StudyResults } from './ranking.js';",
     '',

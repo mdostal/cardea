@@ -1,6 +1,6 @@
 # Approve changes and enter keys in the signed-in browser
 
-Status: **built .** The operator decided on 2026-12-23 that a signed-in person can approve changes and enter keys in the browser. How a decision is confirmed was left to the build and is described here.
+Status: **built.** A signed-in person can approve changes and enter keys in the browser. This page says how a decision is confirmed.
 
 ## Why
 

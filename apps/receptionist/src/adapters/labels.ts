@@ -204,7 +204,7 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
   'contacts_sink.rolodex': {
     label: 'Rolodex',
     about:
-      'Offers each person to your Rolodex for review, directly or through Pantheon. Nothing is added until you accept it there.',
+      'Offers each person to your Rolodex for review, directly or through a gateway. Nothing is added until you accept it there.',
   },
   'crm.none': {
     label: 'No CRM',

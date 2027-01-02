@@ -29,7 +29,7 @@ function show(stored: string, inside = false) {
       return { receptionist: 'studio', setting: 'calls.opening_line', changed: true, revision: 2, next: '' };
     },
   });
-  renderScreen(<FirstWordsPart slug="studio" name="Emily" inside={inside} />, { services: fakeServices({ client }) });
+  renderScreen(<FirstWordsPart slug="studio" name="Nora" inside={inside} />, { services: fakeServices({ client }) });
   return asked;
 }
 const call = async () => within((await screen.findByRole('group', { name: 'On a call' })).parentElement as HTMLElement);
@@ -37,7 +37,7 @@ const call = async () => within((await screen.findByRole('group', { name: 'On a 
 it('starts on the plain line, never on "automated assistant"', async () => {
   const asked = show('default');
   const part = await call();
-  const first = part.getByRole('radio', { name: 'Hello, this is Emily with Example Studio. Who am I speaking with?' });
+  const first = part.getByRole('radio', { name: 'Hello, this is Nora with Example Studio. Who am I speaking with?' });
   expect(first).toHaveProperty('checked', true);
   expect(part.getByRole('checkbox')).toHaveProperty('checked', false);
   for (const where of ['calls', 'meetings'] as const) {
@@ -51,7 +51,7 @@ it('starts on the plain line, never on "automated assistant"', async () => {
   for (const line of others) expect(line).not.toMatch(/automated|\bAI\b/);
   expect(part.queryByRole('button', { name: 'Use this line' })).toBeNull();
 
-  fireEvent.click(part.getByRole('radio', { name: /^Thanks for calling Example Studio, this is Emily/ }));
+  fireEvent.click(part.getByRole('radio', { name: /^Thanks for calling Example Studio, this is Nora/ }));
   fireEvent.click(part.getByRole('button', { name: 'Use this line' }));
   await waitFor(() => expect(asked).toHaveLength(1));
   expect(asked[0]).toEqual({
@@ -94,7 +94,7 @@ it('answers "are you a real person?" in the operator\'s words (PANT-3621)', asyn
   const asked = show('default');
   const group = await screen.findByRole('group', { name: 'If somebody asks whether it is a real person' });
   const part = within(group.parentElement as HTMLElement);
-  expect(part.getByRole('radio', { name: /^No, I'm not a person\. I'm Emily/ })).toHaveProperty('checked', true);
+  expect(part.getByRole('radio', { name: /^No, I'm not a person\. I'm Nora/ })).toHaveProperty('checked', true);
   expect(part.queryByRole('checkbox')).toBeNull();
   fireEvent.click(part.getByRole('radio', { name: 'My own words' }));
   fireEvent.change(part.getByRole('textbox'), { target: { value: 'Not a person, but nearly as charming.' } });

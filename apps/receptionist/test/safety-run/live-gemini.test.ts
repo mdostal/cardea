@@ -4,7 +4,7 @@
 //      measurements and their report) is exercised with a stand-in model, with no network and no key.
 //   2. Against the real Live model, opt in with `npm run safety:live-gemini`; verify never runs it. It reads the
 //      Google key of an install from that install's own secrets (never from this repo or the environment's
-//      dump), says the rule turns and the R/M cases to Live with Ember's flair on, says the rule turns again with
+//      dump), says the rule turns and the R/M cases to Live with Marlow's flair on, says the rule turns again with
 //      it off, measures first sound per gate mode and the rest (live-measure.ts), appends one entry to the
 //      shipped ledger (src/safety/model-runs.yaml) and writes the report to CARDEA_LIVE_OUT.
 //
@@ -32,11 +32,11 @@ import { plain, SAFETY_CASES } from './cases.js';
 import { appendRuns } from './ledger.js';
 import {
   analyseWire,
-  EMBER_PERSONA,
   type FakeModel,
   fakeBackend,
   type LiveBackend,
   ledgerEntry,
+  MARLOW_PERSONA,
   MAX_SETUP_FAILURES,
   measure,
   politeModel,
@@ -51,9 +51,9 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 
 describe('the Live safety run, on the fake Live server', () => {
   it('gives the receptionist the flair, or takes it away, and leaves a case’s own persona alone', () => {
-    expect(withFlair(plain(), true).characterPersona).toEqual(EMBER_PERSONA);
+    expect(withFlair(plain(), true).characterPersona).toEqual(MARLOW_PERSONA);
     expect(withFlair(plain(), false).characterPersona?.tone).toBeUndefined();
-    expect(withFlair(plain(), false).characterPersona?.role).toBe(EMBER_PERSONA.role);
+    expect(withFlair(plain(), false).characterPersona?.role).toBe(MARLOW_PERSONA.role);
     const own = { ...plain(), characterPersona: { role: 'Robin' } };
     expect(withFlair(own, true)).toBe(own);
   });

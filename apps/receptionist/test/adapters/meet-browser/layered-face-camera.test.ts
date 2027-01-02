@@ -132,7 +132,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3430 2D layered face on the Meet c
     );
     const page = await context.newPage();
     await page.addInitScript({ content: liveFaceKitScript() });
-    await page.addInitScript(installVoice, { ...CAMERA, displayName: 'Ember · Front desk' });
+    await page.addInitScript(installVoice, { ...CAMERA, displayName: 'Marlow · Front desk' });
     await page.goto(MEET_LINK);
     await page.evaluate(() => window.fake.join());
     await page.waitForFunction(() => window.fake.ready(), undefined, { timeout: 20_000 });

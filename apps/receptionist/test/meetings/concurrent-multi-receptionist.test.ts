@@ -93,7 +93,7 @@ function createManualClock(startMs = Date.parse('2026-12-15T16:00:00.000Z')): Me
 }
 
 describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
-  it('runs 3 distinct receptionists (Ember, Rowan, Emily) in overlapping meetings with zero cross-talk or DB lock errors', async () => {
+  it('runs 3 distinct receptionists (Marlow, Rowan, Nora) in overlapping meetings with zero cross-talk or DB lock errors', async () => {
     const published: { scopeId: string; meetingId: string; state: string }[] = [];
     const bus: Pick<ConversationEventBus, 'publishMeeting' | 'subscribe'> = {
       subscribe: () => () => {},
@@ -107,15 +107,15 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
 
     const roster = [
       {
-        slug: 'ember',
-        receptionistName: 'Ember',
+        slug: 'marlow',
+        receptionistName: 'Marlow',
         answersFor: 'Example Co',
-        displayName: 'Ember — Front Desk',
-        openingLine: 'Hi, I am Ember from Example Co front desk.',
-        salt: 'salt-ember-001',
+        displayName: 'Marlow — Front Desk',
+        openingLine: 'Hi, I am Marlow from Example Co front desk.',
+        salt: 'salt-marlow-001',
         link: 'https://meet.google.com/aaa-bbbb-ccc',
-        replyPrefix: '[Ember]',
-        guestText: 'Hello Ember, I have a general inquiry.',
+        replyPrefix: '[Marlow]',
+        guestText: 'Hello Marlow, I have a general inquiry.',
         leaveMode: 'operator' as const,
       },
       {
@@ -131,15 +131,15 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         leaveMode: 'ended' as const,
       },
       {
-        slug: 'emily',
-        receptionistName: 'Emily',
+        slug: 'nora',
+        receptionistName: 'Nora',
         answersFor: 'Example Co',
-        displayName: 'Emily — Scheduling',
-        openingLine: 'Hello, I am Emily with Example Co scheduling.',
-        salt: 'salt-emily-003',
+        displayName: 'Nora — Scheduling',
+        openingLine: 'Hello, I am Nora with Example Co scheduling.',
+        salt: 'salt-nora-003',
         link: 'https://meet.google.com/ggg-hhhh-iii',
-        replyPrefix: '[Emily]',
-        guestText: 'Hi Emily, I would like to book a follow-up.',
+        replyPrefix: '[Nora]',
+        guestText: 'Hi Nora, I would like to book a follow-up.',
         leaveMode: 'handed_over' as const,
       },
     ];

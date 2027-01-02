@@ -25,7 +25,7 @@ export function distance(a: string, b: string): number {
   return row[b.length] as number;
 }
 
-/** The same name in another spelling: "Dostel" and "Dostal", never "Steve" and "Steven". */
+/** The same name in another spelling: "Hartwel" and "Hartwell", never "Mark" and "Marko". */
 const respelling = (from: string, to: string): boolean => {
   const [a, b] = [from.toLowerCase(), to.toLowerCase()];
   if (a === b || Math.min(a.length, b.length) < 4 || a.startsWith(b) || b.startsWith(a)) return false;

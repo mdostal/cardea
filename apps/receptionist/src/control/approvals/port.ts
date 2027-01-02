@@ -1,5 +1,5 @@
 // Reserved port for human approval of safety-critical operations.
-// An external service (such as Consus in Pantheon mode) can replace the terminal implementation
+// An external service (an adapter) can replace the terminal implementation
 // later; in standalone mode, `terminal.ts` is the sole implementation (test-enforced).
 import type { Secret } from '@cardea/conversation';
 import type { OperationVia } from '../../operations/types.js';

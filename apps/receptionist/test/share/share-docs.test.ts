@@ -62,7 +62,6 @@ describe('S23.50 docs/live-checks.yaml', () => {
     };
     const check = ledger.checks.find((c) => c.id === 'share-proof-real-install');
     expect(check).toMatchObject({ status: 'not_run', date: null, evidence: null });
-    expect(check?.tickets).toContain('PANT-3501');
     expect(check?.where).toContain('share-proof.test.ts');
   });
 });

@@ -4,7 +4,7 @@
 // - `serve`: straight to `rolodex serve` (`POST <url>/v1/<op>`), signed with the caller's token
 //   (Bearer, X-Rolodex-Scopes, X-Rolodex-Ts, X-Rolodex-Sig). The token is the one Rolodex's callers
 //   file names for this install, so Cardea writes into `client:<install>` only.
-// - `pantheon`: through core-api (`POST <url>/api/contacts/<op>`) with the install's caller token;
+// - `pantheon`: through a gateway (`POST <url>/api/contacts/<op>`) with the install's caller token;
 //   core-api decides the scope, so the body carries none.
 //
 // Cardea is always a caller, never the host: every write lands in Rolodex's review queue until the
@@ -37,7 +37,7 @@ import {
 export const ROLODEX_SINK_ID = 'contacts_sink.rolodex' as const;
 /** The token `rolodex serve` knows this install by (its callers file). */
 export const ROLODEX_SERVICE_TOKEN = 'SERVICE_TOKEN';
-/** The install's caller token for core-api (Pantheon). */
+/** The install's caller token for the gateway. */
 export const ROLODEX_CALLER_TOKEN = 'CALLER_TOKEN';
 export const ROLODEX_MODES = ['serve', 'pantheon'] as const;
 const TIMEOUT_MS = 15_000;
@@ -395,7 +395,7 @@ export const contactsSinkRolodex: AdapterDescriptor<typeof CONTACTS_SINK_CAPABIL
   capability: CONTACTS_SINK_CAPABILITY,
   title: 'Rolodex',
   summary:
-    'Offers the people a receptionist meets to your Rolodex contact book, where you accept or reject each one. Directly, or through Pantheon.',
+    'Offers the people a receptionist meets to your Rolodex contact book, where you accept or reject each one. Directly, or through a gateway.',
   firstParty: true,
   needsStorage: true,
   settingsVersion: 1,
@@ -409,7 +409,7 @@ export const contactsSinkRolodex: AdapterDescriptor<typeof CONTACTS_SINK_CAPABIL
     },
     {
       name: ROLODEX_CALLER_TOKEN,
-      purpose: 'Send contacts through Pantheon core-api as this install',
+      purpose: 'Send contacts through the gateway as this install',
       required: false,
       receptionistOnly: true,
     },
@@ -418,7 +418,7 @@ export const contactsSinkRolodex: AdapterDescriptor<typeof CONTACTS_SINK_CAPABIL
     {
       id: 'contacts-sink-rolodex',
       title: 'Rolodex',
-      help: 'Choose serve to talk to rolodex serve directly, or pantheon to go through core-api. Each person is offered for review in Rolodex; nothing is added until you accept it there.',
+      help: 'Choose serve to talk to rolodex serve directly, or pantheon to go through a gateway of your own that speaks for Rolodex. Each person is offered for review in Rolodex; nothing is added until you accept it there.',
       fields: [
         { name: MODE, label: 'How Cardea reaches Rolodex', kind: 'choice', required: true, choices: ROLODEX_MODES },
         { name: URL_FIELD, label: 'Address (https://…)', kind: 'text', required: true },
@@ -450,10 +450,10 @@ export const contactsSinkRolodex: AdapterDescriptor<typeof CONTACTS_SINK_CAPABIL
     },
     {
       id: 'contacts-sink-rolodex-pantheon',
-      title: 'Pantheon caller token',
-      help: 'The caller token Pantheon issued for this install. It is kept in Cardea’s secret store and never shown again.',
+      title: 'Gateway caller token',
+      help: 'The caller token the gateway issued for this install. It is kept in Cardea’s secret store and never shown again.',
       when: (answers) => answers[MODE] === 'pantheon',
-      fields: [{ name: ROLODEX_CALLER_TOKEN, label: 'Pantheon caller token', kind: 'secret', required: true }],
+      fields: [{ name: ROLODEX_CALLER_TOKEN, label: 'Gateway caller token', kind: 'secret', required: true }],
     },
   ],
   async doctor(ctx) {

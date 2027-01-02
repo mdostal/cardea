@@ -42,7 +42,7 @@ function beyond(old: readonly string[], now: readonly string[]): readonly string
   for (let len = max; len >= 2; len -= 1) {
     const end = old.slice(-len);
     const expected = old.length - len;
-    // Match nearest the old end, so repeated words in one row ("Ember be quiet. Ember be quiet") still show the new ones.
+    // Match nearest the old end, so repeated words in one row ("Marlow be quiet. Marlow be quiet") still show the new ones.
     let best = -1;
     let bestDist = Number.POSITIVE_INFINITY;
     for (let at = 0; at <= now.length - len; at += 1) {

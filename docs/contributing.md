@@ -34,15 +34,15 @@ This page describes how a change gets from a branch into `dev`.
 
 ## How a pull request merges
 
-- On merge, the Pantheon gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
-- A reviewer agent posts a verdict. The Pantheon review closer merges, with a merge commit, only after an approved verdict and a passing, current gate block (base equal to the current `origin/dev`, head equal to the pull request head).
+- On merge, the maintainers' gate pulls the branch, runs the registered gate steps against the current `dev` and writes the gate summary into the pull request.
+- A reviewer agent posts a verdict. The review closer merges, with a merge commit, only after an approved verdict and a passing, current gate block (base equal to the current `origin/dev`, head equal to the pull request head).
 - A current gate block is the gate result. The reviewer reviews the diff and gives its verdict without running the full `scripts/verify` again; it may run the tests of the files the pull request touches. A full run on a busy reviewer host times out on load and proves nothing about the change.
 - When the block is missing or stale (its base is not the current `origin/dev`, or its head is not the pull request head), the reviewer posts `GATE-RERUN-NEEDED: gate block stale` and the gate lane refreshes it. A stale block is not a reason to send the change back.
 - The operator never merges. Authors never merge their own pull requests.
 
 ## No GitHub Actions and no GitHub-side enforcement
 
-There is no GitHub Actions: no `.github/workflows` directory, no CI checks, and a test fails if a workflow file appears. All checks run locally through `scripts/verify` and through the Pantheon gate.
+There is no GitHub Actions: no `.github/workflows` directory, no CI checks, and a test fails if a workflow file appears. All checks run locally through `scripts/verify` and through the maintainers' gate.
 
 There is also no GitHub-side enforcement. Branch protection is unavailable on this plan, so GitHub will accept a direct push to `dev` or `main` from anyone with write access. What keeps those branches clean is convention, the review closer being the only merger, and the local hooks below.
 
@@ -122,7 +122,7 @@ Some things are checked by hand and recorded in the pull request where a story a
 - `scripts/check-pr-body <body-file>` passes on the final pull request body.
 - The diff holds no personal data, real names, client domains, host paths or secrets (`npm run scan` checks the files; read the diff as well).
 - No `.github/workflows` directory exists.
-- Fresh-clone standalone walkthrough (no Pantheon services): from a fresh clone with `TMPDIR` and `CARDEA_HOME` set outside the repository, run `npm ci`, `npm run verify`, `cardea init`, `cardea receptionist add`, and `cardea start` (see [Timed read-through](#timed-read-through) above for the README timed read-through procedure).
+- Fresh-clone standalone walkthrough: from a fresh clone with `TMPDIR` and `CARDEA_HOME` set outside the repository, run `npm ci`, `npm run verify`, `cardea init`, `cardea receptionist add`, and `cardea start` (see [Timed read-through](#timed-read-through) above for the README timed read-through procedure).
 
 ## Live checks and the release gate
 

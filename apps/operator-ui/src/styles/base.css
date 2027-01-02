@@ -2219,7 +2219,7 @@ textarea.field {
   margin: var(--space-6) 0 var(--space-4);
 }
 
-/* the large voice button: "Talk it through" on the start page, "Call Emily" on an assistant's card */
+/* the large voice button: "Talk it through" on the start page, "Call Nora" on an assistant's card */
 .btn-call {
   font-size: var(--role-h3);
   min-height: calc(var(--touch) * 1.5);

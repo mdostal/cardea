@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 
 export const LEDGER_FILE = 'docs/live-checks.yaml';
-const TICKETS_FILE = '.pHive/live-check-tickets.yaml';
 
 /** The phrase a release-notes paragraph must carry when it names a behaviour whose check has not passed. */
 export const NOT_PROVEN = 'not proven live';
@@ -46,15 +45,7 @@ export const RELEASE_NOTES_FILES = ['CHANGELOG.md', 'RELEASE_NOTES.md', 'docs/re
 export function loadLedger(root) {
   const path = join(root, LEDGER_FILE);
   if (!existsSync(path)) return undefined;
-  const ledger = parse(readFileSync(path, 'utf8'));
-  // The ticket numbers are planning notes: they live beside the plans, not in the documentation.
-  const planned = join(root, TICKETS_FILE);
-  if (existsSync(planned) && Array.isArray(ledger?.checks)) {
-    const tickets = parse(readFileSync(planned, 'utf8'))?.tickets ?? {};
-    for (const check of ledger.checks)
-      if (check && check.tickets === undefined) check.tickets = tickets[check.id] ?? [];
-  }
-  return ledger;
+  return parse(readFileSync(path, 'utf8'));
 }
 
 export const isDate = (value) =>
@@ -160,9 +151,6 @@ export function validateLedger(ledger, requiredIds = REQUIRED_CHECK_IDS) {
     seen.add(id);
     if (!isText(check.title)) problems.push(`${where}: no title`);
     if (!isText(check.criterion)) problems.push(`${where}: no criterion`);
-    // Only where the planning notes are: loadLedger adds the tickets from there.
-    if (check.tickets !== undefined && (!Array.isArray(check.tickets) || check.tickets.length === 0))
-      problems.push(`${where}: no ticket`);
     if (!Array.isArray(check.claims) || check.claims.length === 0 || !check.claims.every(isText)) {
       problems.push(`${where}: claims must be a non-empty list of words`);
     }

@@ -66,7 +66,7 @@ const CAMERA: MeetCameraBoot = {
     thinking: `data:image/png;base64,${discPng(256, [230, 140, 40]).toString('base64')}`,
   },
   cues: characterStateCues(),
-  displayName: 'Ember · Front desk',
+  displayName: 'Marlow · Front desk',
 };
 
 async function until<T>(read: () => Promise<T> | T, ok: (value: T) => boolean, what: string, ms = 20_000): Promise<T> {

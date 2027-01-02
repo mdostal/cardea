@@ -34,8 +34,8 @@ describe('the way each ready-made role works', () => {
   it('opens a team role with an offer of help, in the name of whoever wears it', () => {
     const setup = block('internal-assistant');
     expect(setup.greeting).toBe(teamGreeting('Example Works'));
-    expect(wearAssistant(setup, { name: 'Emily', personality: {} }).greeting).toBe(
-      'Hello, this is Emily with Example Works. What can I do for you?',
+    expect(wearAssistant(setup, { name: 'Nora', personality: {} }).greeting).toBe(
+      'Hello, this is Nora with Example Works. What can I do for you?',
     );
     expect(block('sales').greeting).toMatch(/Who am I speaking with\?$/);
   });

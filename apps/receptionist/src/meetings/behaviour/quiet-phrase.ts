@@ -49,7 +49,7 @@ const FOR_THE_REST = new RegExp(
 );
 const FOR_NOW = new RegExp(`\\b(?:for now|${TIME})\\b`);
 const ONLY_DURATION = new RegExp(`^${BEFORE}${DURATION}(?: ${FILLER})*$`);
-/** Declarative capability check with a trailing tag question: "Ember, you can go mute, right?". */
+/** Declarative capability check with a trailing tag question: "Marlow, you can go mute, right?". */
 const DECLARATIVE_MODAL = new RegExp(`^${BEFORE}you (?:can|should) `);
 const TAG_QUESTION = /^(?:right|no|isnt it|is that (?:right|true|how it works)|correct|yeah)$/;
 const SOFT_WORD = '(?:please|just|now|only|also|maybe)';
@@ -137,7 +137,7 @@ export function commandIn(
     const before = parts[at - 1];
     return before?.goesOn === true && REPORTS.test(before.words) && !OWN_WORDS.test(before.words);
   };
-  /** "Ember, you can go mute, right?" / "You can go mute, Ember, right?": a question about capability, not an order. */
+  /** "Marlow, you can go mute, right?" / "You can go mute, Marlow, right?": a question about capability, not an order. */
   const tagQuestion = (at: number): boolean => {
     const part = parts[at];
     if (part === undefined || !part.goesOn || !DECLARATIVE_MODAL.test(part.words)) return false;
@@ -247,8 +247,8 @@ export function commandIn(
 }
 
 /**
- * The unfinished start of a named order at the end of a turn: only the assistant's name ("Desk,", "Ember."), or the
- * name followed by an unfinished request ("Ember, can you please", "Ember, be"). When the same speaker finishes the
+ * The unfinished start of a named order at the end of a turn: only the assistant's name ("Desk,", "Marlow."), or the
+ * name followed by an unfinished request ("Marlow, can you please", "Marlow, be"). When the same speaker finishes the
  * order in the next breath, the two are read together as one named order.
  */
 export function orderLeadIn(
@@ -307,7 +307,7 @@ export interface LiveOrder {
 }
 
 /**
- * A complete named quieting order already finished inside a caption still being written ("Ember, be quiet. Riley, ..."),
+ * A complete named quieting order already finished inside a caption still being written ("Marlow, be quiet. Riley, ..."),
  * where the speaker has moved on to unrelated words without pausing. Never matches `speak_again`.
  */
 export function liveOrderIn(
@@ -350,7 +350,7 @@ export function liveOrderIn(
     }
     return { order, endWordCount: plain(prefix).split(' ').filter(Boolean).length };
   }
-  // Unpunctuated run-on caption ("Ember be quiet Riley we need to talk ..."): only when the whole text already reads as a named quiet order.
+  // Unpunctuated run-on caption ("Marlow be quiet Riley we need to talk ..."): only when the whole text already reads as a named quiet order.
   const whole = liveQuiet(sliced);
   if (whole !== undefined) {
     const words = plain(sliced).split(' ').filter(Boolean);
@@ -381,7 +381,7 @@ function partsOf(text: string): { part: string; goesOn: boolean; question: boole
   const merged: typeof raw = [];
   for (const item of raw) {
     const prev = merged.at(-1);
-    // "Ember, Ember, be quiet." or "Ember, please, be, be quiet.": a repeated word across a comma is a stutter.
+    // "Marlow, Marlow, be quiet." or "Marlow, please, be, be quiet.": a repeated word across a comma is a stutter.
     if (
       prev !== undefined &&
       prev.goesOn &&
@@ -468,7 +468,7 @@ export function captionOf(
 }
 
 /**
- * Whose caption contains an unfinished lead-in ("Ember.", "Desk,", "Ember, can you please"), when exactly one
+ * Whose caption contains an unfinished lead-in ("Marlow.", "Desk,", "Marlow, can you please"), when exactly one
  * person's does. Falls back to matching the assistant's name when the lead-in has no other words.
  */
 export function leadCaptionOf(

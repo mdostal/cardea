@@ -94,7 +94,7 @@ Paths are below `apps/receptionist/src/`.
 | `adapters/secrets-portunus.ts` | The Portunus command named in `secrets-portunus.json` (`portunus` unless you set another), with no shell, the value only on its standard input and the install's own vault as its home | Reading or saving adapter keys, only when that file is in the home |
 | `adapters/storage/restic.ts` | `restic`, with its password and bucket keys in its environment, never in its arguments | Backups to storage you chose |
 | `adapters/voice-runtime/livekit/supervisor.ts` | `livekit-server` and Cardea's own voice worker, on the same Node | The local voice runtime |
-| `approval-channel/portunus-verifier.ts` | The approval program you named (`portunus proof` unless you set another) | Approvals in Pantheon mode |
+| `approval-channel/portunus-verifier.ts` | The approval program you named (`portunus proof` unless you set another) | When approvals are carried over a channel |
 | `cli/restart.ts` | Cardea itself again, with the same command | After an update, when no service manager restarts it |
 | `core/doctor.ts` | `git config --get core.hooksPath` | `cardea doctor` in a source checkout |
 | `home/access.ts` | On Windows: `whoami`, `icacls` and PowerShell, each from the system folder and never looked up on `PATH` | Making the instance home private on Windows |

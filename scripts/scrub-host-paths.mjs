@@ -15,8 +15,9 @@
 // outside the work tree is refused, and symlinks are skipped, never followed.
 // Binary files are skipped.
 //
-// Every root is assembled from fragments, so this file holds no literal host
-// path and passes its own scan.
+// This file names no computer. The roots are read from the machine it runs on: the first folder of the path
+// this checkout lies in, unless many machines have a folder of that name, and whatever CARDEA_HOST_ROOTS adds
+// (absolute paths, separated by colons).
 
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -24,15 +25,36 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const S = '/';
+/** Top folders many machines have, and names a path in a text often starts with: none of them gives a computer away. */
+const COMMON = new Set(
+  (
+    'app apps applications bin boot build builds cardea code data dev docs etc home lib lib64 media mnt nix opt packages ' +
+    'private proc project projects repo repos root run sbin scripts site srv src sys test tmp ui users usr var volumes ' +
+    'work workspace workspaces'
+  ).split(' '),
+);
+
+/** The host roots for a checkout in `dir`: its own top folder, when that is a name of this machine, and `extra`. */
+export function hostRoots(dir, extra = '') {
+  const top = /^\/([\w.-]{3,})\//.exec(dir)?.[1];
+  const own = top === undefined || COMMON.has(top.toLowerCase()) ? [] : [`/${top}`];
+  const added = extra
+    .split(':')
+    .map((root) => root.trim().replace(/\/+$/, ''))
+    .filter((root) => /^(?:\/[\w.-]+)+$/.test(root));
+  return [...new Set([...added, ...own])];
+}
 
 /**
- * Known host roots and their placeholders, most specific first. A placeholder
+ * The host roots and their placeholder, most specific first. The placeholder
  * reads as a variable and is safe in Markdown, HTML and YAML alike. `from` matches
  * as a whole path segment at a path root: not after a word character, dot,
  * slash or hyphen, and not followed by a word character or hyphen.
  */
-export const PREFIX_TABLE = [{ from: `${S}${'pantheon'}`, to: '$PANTHEON_ROOT' }];
+export const PREFIX_TABLE = hostRoots(
+  fileURLToPath(new URL('.', import.meta.url)),
+  process.env.CARDEA_HOST_ROOTS ?? '',
+).map((from) => ({ from, to: '$HOST_ROOT' }));
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 

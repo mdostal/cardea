@@ -1,8 +1,8 @@
 # Carry Human Review approvals to the person and back
 
-Status: **core built against a made-up verifier and a made-up Human Review; no channel connected yet.** The operator decided on 2026-12-28 that a yes or no given in a chat, a text or a call counts once the person has been authenticated. Portunus checks the person, Human Review decides whether that proof is enough, and Cardea only carries.
+Status: **core built against a made-up verifier and a made-up Human Review; no channel connected yet.** A yes or no given in a chat, a text or a call counts once the person has been authenticated. Portunus checks the person, Human Review decides whether that proof is enough, and Cardea only carries.
 
-The contract it follows is still a proposal: Human Review's `guide/channels.md` says so on its first lines, and Portunus's `docs/approval-proofs.md` describes the proof. Nothing here connects to a real Human Review until both are agreed and Human Review's channel findings (mdostal/human-review#18, open on 2026-12-28) are fixed.
+The contract it follows is still a proposal: Human Review's `guide/channels.md` says so on its first lines, and Portunus's `docs/approval-proofs.md` describes the proof. Nothing here connects to a real Human Review until both are agreed and Human Review's channel findings are fixed.
 
 ## What Cardea does
 
@@ -49,7 +49,7 @@ One request, step by step:
 
 Slack first, end to end, then calls, then text messages. Slack is first because the verified DM and the Chat SDK transport exist and a code typed into a DM never passes a speech provider. On a call the code is keyed in on the keypad, because a spoken code would pass the speech-to-text provider before Cardea could seal it. Text messages come last because an SMS sender is the easiest to spoof and the carrier keeps the messages.
 
-Text messages go through Telnyx, behind the channel adapter, not through Plivo. Checked on 2026-12-30 at https://telnyx.com/pricing/messaging: a US local SMS is $0.004 per part each way, plus the destination carrier's fee passed through at cost (about $0.0035 to $0.005 per part on the large US carriers: AT&T $0.0035, T-Mobile $0.0045 outbound, Verizon $0.005 outbound). The operator's decision of 2026-12-29: this install never uses a Plivo Enterprise plan, Plivo offers SMS and MMS on Enterprise only, and nothing in this channel may depend on Plivo Enterprise.
+Text messages go through Telnyx, behind the channel adapter, not through Plivo. Checked on 2026-12-30 at https://telnyx.com/pricing/messaging: a US local SMS is $0.004 per part each way, plus the destination carrier's fee passed through at cost (about $0.0035 to $0.005 per part on the large US carriers: AT&T $0.0035, T-Mobile $0.0045 outbound, Verizon $0.005 outbound). Plivo offers SMS and MMS on its Enterprise plan only, so nothing in this channel depends on it.
 
 ## Cardea's review of the contract
 
@@ -57,7 +57,7 @@ These points have to be settled with Human Review and Portunus before a channel 
 
 1. **`acknowledged` has two shapes.** Human Review's challenge payload carries a list of warning ids (`["unanswered"]`). Portunus's example payload has `"acknowledged": true`. Cardea passes Human Review's payload to Portunus as it came, and Portunus hashes whatever it gets, so this works, but the two documents should show the same shape.
 2. **No session window yet.** Requirement 7 lets a plain yes count for the rest of a conversation after one good check. Neither Human Review nor Portunus has that: each payload gets one proof, and each proof needs a code. Cardea cannot make a window up on its own, because a window Cardea holds would be Cardea vouching for the person. The verifier port has an optional `sessions` part, used only when a verifier provides it, and the setting `sessionSeconds` defaults to 0. Portunus would need a proof that covers a later payload in the same conversation, and Human Review would need to accept it as a kind of proof.
-3. **Human Review's findings first.** mdostal/human-review#18 ("fix the review's findings before any channel is connected") is open.
+3. **Human Review's findings first.** The findings on its channel routes are fixed before any channel is connected.
 4. **The full text has to be fetched.** The linked-reviews plan fetched as little as it could. A channel that carries an answer has to have the full text, so Cardea fetches it, but it goes only to the person: to Slack, the carrier or the voice. It goes to no language model, summary or memory.
 5. **Human Review's error messages are not passed on.** Cardea keeps only the refusal code and says its own sentence for it, because a message could repeat app text.
 6. **Warning ids.** `mustAccept` holds ids, and the warning itself is inside `text`. Cardea asks for a yes to each warning by its id, after the full text. A short warning text per id would make that clearer on a call.

@@ -40,7 +40,7 @@ it('excludes screen-share presentation tiles from others, snapshot count and hum
     vi.stubGlobal('window', window);
     vi.stubGlobal('document', window.document);
     window.document.body.innerHTML = [
-      '<div data-participant-id="self" data-self="true"><span class="notranslate">Ember</span></div>',
+      '<div data-participant-id="self" data-self="true"><span class="notranslate">Marlow</span></div>',
       '<div data-participant-id="p1"><span class="notranslate">Avery Example</span></div>',
       '<div data-participant-id="p2"><span class="notranslate">Avery Example (Presentation)</span></div>',
       '<div data-participant-id="p3"><span class="notranslate">Riley Sample</span></div>',

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every local check in order and stops at the first failure.
-# The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
+# The maintainers' gate runs it as step `verify`; scripts/gate-summary wraps it.
 # smoke needs TMPDIR (or CARDEA_SMOKE_SCRATCH) pointing outside the repository.
 # A skippable command returns 77 under verify. Keep running after a skip so
 # the summary records all missing prerequisites. Ordinary failures stop here.

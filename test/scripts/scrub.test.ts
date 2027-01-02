@@ -7,8 +7,13 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlink
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { PREFIX_TABLE, scrubText } from '../../scripts/scrub-host-paths.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { hostRoots, PREFIX_TABLE, prefixPattern, scrubText } from '../../scripts/scrub-host-paths.mjs';
+
+// A root of no real computer, so that the test has one wherever it runs.
+vi.hoisted(() => {
+  process.env.CARDEA_HOST_ROOTS = '/examplehost';
+});
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const scriptsDir = join(repoRoot, 'scripts');
@@ -71,6 +76,18 @@ describe('scripts/scrub-host-paths.mjs', () => {
       expect(scrubText(to)).toBe(to);
       expect(scrubText(from)).toBe(to);
     }
+  });
+
+  it('names no computer: the root comes from where the checkout lies, and from CARDEA_HOST_ROOTS', () => {
+    expect(hostRoots('/bigdisk/code/cardea/scripts/')).toEqual(['/bigdisk']);
+    for (const dir of ['home', 'Users', 'opt', 'var', 'workspace', 'cardea', 'app'])
+      expect(hostRoots(`/${dir}/someone/cardea/scripts/`)).toEqual([]);
+    expect(hostRoots('C:\\code\\cardea\\scripts\\')).toEqual([]);
+    expect(hostRoots('/opt/cardea/scripts/', '/bigdisk/:/srv2/files:not-a-path::')).toEqual([
+      '/bigdisk',
+      '/srv2/files',
+    ]);
+    expect(hostRoots('/bigdisk/x/', '/bigdisk')).toEqual(['/bigdisk']);
   });
 
   it('maps known prefixes, is idempotent and --check fails on a planted path', () => {
@@ -287,7 +304,11 @@ describe.skipIf(scrubSha === undefined)('the scrub commit', () => {
       const before = show(`${sha}^:${path}`);
       const after = show(`${sha}:${path}`);
       expect(after, path).not.toBe(before);
-      expect(after, path).toBe(scrubText(before));
+      // The placeholder of that day stands where the same root stood before.
+      const placeholder = /\$[A-Z]+_ROOT/.exec(after)?.[0] ?? '';
+      const root = /^\/[\w-]+/.exec(before.slice(after.indexOf(placeholder)))?.[0] ?? '';
+      expect(root, path).not.toBe('');
+      expect(after, path).toBe(before.replace(prefixPattern(root, 'g'), () => placeholder));
     }
   });
 });

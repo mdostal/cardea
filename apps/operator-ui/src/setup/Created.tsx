@@ -1,6 +1,6 @@
 // What Create made, part by part, exactly as the operations report it: made, waiting for the person with
 // Approve beside it, or not made yet. Below it, each assistant that can take a call is somebody you call:
-// its name, its look, what it does and a large "Call Emily" that starts a voice conversation right there.
+// its name, its look, what it does and a large "Call Nora" that starts a voice conversation right there.
 
 import { Link } from 'wouter';
 import { ApproveHere } from '../app/ApproveHere';

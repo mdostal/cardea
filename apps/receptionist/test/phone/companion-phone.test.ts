@@ -110,7 +110,6 @@ describe('S18.90: no passing proof, no companion', () => {
       const id = COMPANION_LISTEN_PROOFS[carrier]?.liveCheck;
       const check = ledger.checks.find((c) => c.id === id);
       expect(check, `${carrier}: ${id}`).toMatchObject({ status: 'not_run', date: null, evidence: null });
-      expect(check?.tickets).toContain('PANT-3356');
     }
   });
 

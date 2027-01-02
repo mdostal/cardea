@@ -37,7 +37,7 @@ export function words(text: string) {
     .trim();
 }
 
-/** Two recognizers write one utterance a little differently ("Ember", "Amber"): most words are shared. */
+/** Two recognizers write one utterance a little differently ("Marlow", "Merlow"): most words are shared. */
 function alike(a: string, b: string) {
   const [short = [], long = []] = [a, b].map((text) => text.split(' ')).sort((x, y) => x.length - y.length);
   if (short.length < 3) return a === b;

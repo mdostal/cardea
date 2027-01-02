@@ -389,7 +389,7 @@ describe('answers files written before PANT-3395 set up what they did', { timeou
     // A script with --yes is refused, and nothing is created.
     const scripted = await fromFile(h, ['receptionist', 'add', 'front'], front);
     expect(scripted.code).toBe(1);
-    expect(scripted.err).toContain('--yes does not apply (D41)');
+    expect(scripted.err).toContain('--yes does not apply');
     expect((await h.rows()).map((row) => row.slug)).toEqual(['team']);
 
     // From a browser, it waits as a pending approval; nothing is created.

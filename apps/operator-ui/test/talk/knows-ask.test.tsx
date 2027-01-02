@@ -27,7 +27,7 @@ function ask(add: () => unknown, approve = vi.fn(async (_id: string) => ({ data:
     'knowledge.list': () => ({ count: stored.length }),
     'knowledge.add': (() => add()) as never,
   });
-  renderScreen(<KnowsNothing slug="desk" name="Emily" company="Example Studio" />, {
+  renderScreen(<KnowsNothing slug="desk" name="Nora" company="Example Studio" />, {
     services: fakeServices({
       client,
       person: {
@@ -64,7 +64,7 @@ describe('another assistant knows the company already (PANT-3612)', () => {
     } as never);
     renderScreen(
       <ReceptionistsProvider>
-        <KnowsNothing slug="desk" name="Emily" />
+        <KnowsNothing slug="desk" name="Nora" />
       </ReceptionistsProvider>,
       { services: fakeServices({ client }) },
     );
@@ -117,7 +117,7 @@ describe('asking what the company does', () => {
     });
 
     fireEvent.click(await screen.findByRole('button', { name: /Approve/ }));
-    expect(await screen.findByText(knowsNowLine('Emily'))).toBeTruthy();
+    expect(await screen.findByText(knowsNowLine('Nora'))).toBeTruthy();
     expect(approve).toHaveBeenCalledWith('ap_example');
     await waitFor(() => expect(calls.filter((c) => c.name === 'knowledge.list')).toHaveLength(2));
   });

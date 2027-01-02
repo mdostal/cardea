@@ -14,7 +14,7 @@
 // voice is not set up the page says what is missing and leads to the setting or the key box.
 //
 // Voice is the one main way: the large button is always the voice one. With a name it reads
-// "Call Emily"; when voice cannot run it says what is missing and leads to it, and typing is a small link
+// "Call Nora"; when voice cannot run it says what is missing and leads to it, and typing is a small link
 // beside it. Text never stands in for voice without a word. While a voice conversation runs, one line says
 // who is speaking.
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -162,7 +162,7 @@ function voiceFixPath(missing: VoiceMissing): string | null {
   return null;
 }
 
-/** The large voice button: "Call Emily" when voice can run, else what is missing and the way to it. */
+/** The large voice button: "Call Nora" when voice can run, else what is missing and the way to it. */
 function VoiceButton({
   slug,
   voice,
@@ -300,7 +300,7 @@ export interface TalkWithProps {
   interview?: string;
   /** Runs once each conversation is over, however it ended. */
   onEnded?(): void;
-  /** Who you call: the button reads "Call Emily" and the live line says who is speaking. */
+  /** Who you call: the button reads "Call Nora" and the live line says who is speaking. */
   name?: string;
   /** Drawn inside a card of its own: no page title and no list of things to try. */
   embedded?: boolean;

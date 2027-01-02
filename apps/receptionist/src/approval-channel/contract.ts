@@ -1,7 +1,7 @@
 // The two outside parties of the approval channel, as Cardea sees them.
 //
 // - Human Review's channel routes (`guide/channels.md` in mdostal/human-review, a proposal until Portunus,
-//   Cardea and Votum agree): list what waits, ask for a challenge for one exact answer, send the answer
+//   Cardea and Human Review agree): list what waits, ask for a challenge for one exact answer, send the answer
 //   with a proof, stop everything.
 // - The verifier (Portunus by default, `docs/approval-proofs.md` in mdostal/portunus): turns the person's
 //   code and the challenge's payload into a proof. Cardea never judges a code itself.

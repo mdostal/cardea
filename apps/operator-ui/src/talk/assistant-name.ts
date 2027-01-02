@@ -1,4 +1,4 @@
-// The name of the assistant a receptionist goes by, so the talk page can say "Call Emily". The name is
+// The name of the assistant a receptionist goes by, so the talk page can say "Call Nora". The name is
 // operator text from the envelope's `untrusted` part; it is only ever drawn as text.
 import { useEffect, useState } from 'react';
 import { untrustedAt } from '../api/operations';

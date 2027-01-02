@@ -40,7 +40,7 @@ export const GOODBYE: Table = {
     'no that is all thank you bye',
     'Speak to you later. Bye.',
     'okay great thank you have a good day',
-    'Bye, Ember.',
+    'Bye, Marlow.',
   ],
   no: [
     'We are saying goodbye to our office in June.',

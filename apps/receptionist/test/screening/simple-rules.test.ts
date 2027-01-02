@@ -12,7 +12,7 @@ import * as sixth from './tables/sixth.js';
 import * as third from './tables/third.js';
 
 const RULES = { questionsFirst: { project: 2, job: 2, partner: 2, other: 2 } };
-const OWN = { own: ['Example Studio', 'Robin Sample', 'Ember'] };
+const OWN = { own: ['Example Studio', 'Robin Sample', 'Marlow'] };
 const held = (lines: readonly string[]): boolean =>
   talkState(
     RULES,

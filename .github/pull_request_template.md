@@ -1,5 +1,5 @@
 <!-- Cardea runs no GitHub Actions (D44). Run `npm run verify` locally and
-     paste the result here; the Pantheon gate and the review closer merge. -->
+     paste the result here; the maintainers' gate and the review closer merge. -->
 
 ## What changed
 

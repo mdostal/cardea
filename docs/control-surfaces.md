@@ -565,7 +565,7 @@ Safety-critical operations belong to the `approval_required` class: setting `res
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY, displays a fresh short code with the pending request, and requires the operator to type that code back before the change takes effect). Wrong or missing input and non-terminal use leave the change unapplied. A script controlling the terminal (such as through a pseudo-terminal) can read and return the code too, so this check cannot prove a human is present. `cardea refuse <id>` refuses one at the terminal: nothing it asked for happens.
 - A pending approval waits a day by default (`approvals.wait_minutes`, 15 minutes to 7 days). One that ran out is listed for 30 days by `cardea approvals ran-out` (the operation `approvals.ran_out`, `read`, only reads). `cardea ask-again <id>` at an interactive terminal, or Ask again in a signed-in browser, makes a new pending approval with the same change after checking it again against today's settings; it is never an operation, so an API token or MCP cannot ask again. When what a request would change was changed since it was asked, `cardea approve` shows both values before its code.
 - A pending approval may hold protected values given with the request (today only a new receptionist's calendar link from the browser setup). They are kept apart from the approval's input and summary, handed to the operation when it is approved, and deleted when it is approved, refused or expires; no answer, log or event shows them.
-- Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and Pantheon mode can plug in Consus later.
+- Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and an external service can be plugged in later.
 
 ## Exclusion list
 
@@ -614,7 +614,7 @@ Safety-critical operations belong to the `approval_required` class: setting `res
 The following are intentionally out of scope for the foundation control surfaces and deferred to later epics:
 
 - OAuth 2.1 and protected-resource metadata for remote MCP clients.
-- An external approvals service behind `ApprovalsPort` (Consus in Pantheon mode).
+- An external approvals service behind `ApprovalsPort`.
 - A secure secret-input path over MCP (elicitation).
 - Per-token user names and token listing.
 - Any UI beyond the separate operator live view (`apps/operator-ui`).

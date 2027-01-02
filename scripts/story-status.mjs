@@ -34,6 +34,8 @@ import { LEDGER_FILE as LIVE_CHECKS_FILE, loadLedger as loadLiveChecks } from '.
 
 export const EPICS_DIR = '.pHive/epics';
 export const LEDGER_FILE = '.pHive/tickets.yaml';
+/** Which tickets each live check of docs/live-checks.yaml belongs to. */
+export const CHECK_TICKETS_FILE = '.pHive/live-check-tickets.yaml';
 
 export const STORY_STATUSES = ['pending', 'in_progress', 'in_review', 'done', 'dropped'];
 export const EPIC_STATUSES = ['in_planning', 'planned', 'in_progress', 'done'];
@@ -168,6 +170,18 @@ export function checkStories(root, merged = mergedTickets(root), waitingStories 
     return liveChecks.find((check) => check?.id === id);
   };
 
+  // A check may name its tickets itself (the tests do); this repository keeps them beside the plans.
+  const planned = join(root, CHECK_TICKETS_FILE);
+  const checkTickets = existsSync(planned) ? (parse(readFileSync(planned, 'utf8'))?.tickets ?? {}) : undefined;
+  if (checkTickets !== undefined) {
+    const ids = new Set((loadLiveChecks(root)?.checks ?? []).map((check) => check?.id));
+    for (const id of ids)
+      if (!Array.isArray(checkTickets[id]) || checkTickets[id].length === 0)
+        problems.push(`${LIVE_CHECKS_FILE}: ${id}: no ticket in ${CHECK_TICKETS_FILE}`);
+    for (const id of Object.keys(checkTickets))
+      if (!ids.has(id)) problems.push(`${CHECK_TICKETS_FILE}: ${id} is not in ${LIVE_CHECKS_FILE}`);
+  }
+
   for (const { epic, stories } of loadEpics(root)) {
     const statuses = [];
     for (const { file, value: story, error } of stories) {
@@ -183,7 +197,9 @@ export function checkStories(root, merged = mergedTickets(root), waitingStories 
       const waitsFor = story?.waits_for;
       const check = waitsFor === undefined ? undefined : liveCheck(waitsFor);
       const live = check?.status;
-      const about = storyTickets(story ?? {}).some((ticket) => check?.tickets?.includes(ticket));
+      const about = storyTickets(story ?? {}).some((ticket) =>
+        (check?.tickets ?? checkTickets?.[waitsFor])?.includes(ticket),
+      );
       if (waitsFor !== undefined) {
         if (live === undefined) problems.push(`${file}: waits for "${waitsFor}", which is not in ${LIVE_CHECKS_FILE}`);
         else if (!about) problems.push(`${file}: waits for ${waitsFor}, which does not name its ticket`);

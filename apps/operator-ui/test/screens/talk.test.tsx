@@ -331,30 +331,30 @@ describe('talk page', () => {
 
   it('with a name the large button calls that assistant and the fix names it too (PANT-3518)', async () => {
     const ready = createFakeClient({ 'talk.voice': () => ({ configured: true }) });
-    const one = renderScreen(<TalkWith slug="desk" name="Emily" embedded />, {
+    const one = renderScreen(<TalkWith slug="desk" name="Nora" embedded />, {
       services: fakeServices({ client: ready.client }),
     });
-    const call = await screen.findByRole('button', { name: 'Call Emily' });
+    const call = await screen.findByRole('button', { name: 'Call Nora' });
     expect(call.className).toContain('btn-call');
     expect(screen.queryByRole('heading', { name: 'Talk' })).toBeNull();
     expect(screen.queryByText('Things to try')).toBeNull();
     one.unmount();
 
     const missing = createFakeClient({ 'talk.voice': () => ({ configured: false, missing: 'voice_runtime' }) });
-    renderScreen(<TalkWith slug="desk" name="Emily" embedded />, {
+    renderScreen(<TalkWith slug="desk" name="Nora" embedded />, {
       services: fakeServices({ client: missing.client }),
     });
-    expect((await screen.findByRole('link', { name: 'Set up voice to call Emily' })).getAttribute('href')).toMatch(
+    expect((await screen.findByRole('link', { name: 'Set up voice to call Nora' })).getAttribute('href')).toMatch(
       /\/settings\/reconfigure\/voice_runtime$/,
     );
-    expect(voiceFixLabel('speech_key', 'Emily')).toBe('Paste the speech key to call Emily');
+    expect(voiceFixLabel('speech_key', 'Nora')).toBe('Paste the speech key to call Nora');
   });
 
   it('says who is speaking from the character state (PANT-3518)', () => {
-    expect(speakerLine('speaking', 'Emily')).toBe('Emily is speaking.');
-    expect(speakerLine('thinking', 'Emily')).toBe('Emily is thinking.');
-    expect(speakerLine('listening', 'Emily')).toBe('Emily is listening. Your turn.');
-    expect(speakerLine(undefined, 'Emily')).toBe('Emily is listening. Your turn.');
+    expect(speakerLine('speaking', 'Nora')).toBe('Nora is speaking.');
+    expect(speakerLine('thinking', 'Nora')).toBe('Nora is thinking.');
+    expect(speakerLine('listening', 'Nora')).toBe('Nora is listening. Your turn.');
+    expect(speakerLine(undefined, 'Nora')).toBe('Nora is listening. Your turn.');
   });
 
   it('sends what the talk operations accept and reads what they return', async () => {
@@ -409,7 +409,7 @@ describe('talk page with a named assistant (PANT-3518)', () => {
               roles: [{ role: 'elsewhere', audience: 'outside', default: true }],
             },
             {
-              slug: 'emily',
+              slug: 'nora',
               character: null,
               voice: null,
               derived: false,
@@ -419,13 +419,13 @@ describe('talk page with a named assistant (PANT-3518)', () => {
         },
         untrusted: {
           'assistants[0].name': { text: 'Otto', source: 'operator', truncated: false },
-          'assistants[1].name': { text: 'Emily', source: 'operator', truncated: false },
+          'assistants[1].name': { text: 'Nora', source: 'operator', truncated: false },
         },
       }),
     });
     renderScreen(<Talk />, { services: fakeServices({ client }) });
-    expect(await screen.findByRole('button', { name: 'Call Emily' })).toBeTruthy();
-    expect(await screen.findByText(knowsNothingLine('Emily'))).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Call Nora' })).toBeTruthy();
+    expect(await screen.findByText(knowsNothingLine('Nora'))).toBeTruthy();
   });
 });
 

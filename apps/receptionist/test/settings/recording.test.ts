@@ -311,6 +311,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       // Who may use shared facts (PANT-3520): the type, the knowledge levels and the playbook.
       join('operations', 'ops', 'knowledge-answering.ts'),
       join('operations', 'ops', 'meetings-cover.ts'),
+      // Reads the install's `project.logo_url` for the side panel's manifest.
+      join('operations', 'ops', 'meetings-panel.ts'),
       // Sets one meeting's research override; raising it is protected (PANT-3342, D41).
       join('operations', 'ops', 'meetings-research.ts'),
       // The form of a calendar id, for the choice made for a calendar (PANT-4301).

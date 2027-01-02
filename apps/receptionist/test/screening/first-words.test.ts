@@ -14,12 +14,12 @@ afterEach(async () => {
 
 describe('the default first words', () => {
   it('say who answers and for whom, and nothing about being automated', () => {
-    expect(defaultGreeting('Example Studio', 'Emily')).toBe(
-      'Hello, this is Emily with Example Studio. Who am I speaking with?',
+    expect(defaultGreeting('Example Studio', 'Nora')).toBe(
+      'Hello, this is Nora with Example Studio. Who am I speaking with?',
     );
     expect(defaultGreeting('Example Studio')).toBe('Hello, you have reached Example Studio. Who am I speaking with?');
-    expect(teamGreeting('Example Studio', 'Emily')).toBe(
-      'Hello, this is Emily with Example Studio. What can I do for you?',
+    expect(teamGreeting('Example Studio', 'Nora')).toBe(
+      'Hello, this is Nora with Example Studio. What can I do for you?',
     );
   });
 
@@ -35,7 +35,7 @@ describe('the default first words', () => {
 
   it('fill in the name and whom it answers for', () => {
     const line = 'Hi, {name} here at {answers_for}.';
-    expect(renderGreeting(line, 'Example Studio', 'Emily')).toBe('Hi, Emily here at Example Studio.');
+    expect(renderGreeting(line, 'Example Studio', 'Nora')).toBe('Hi, Nora here at Example Studio.');
     expect(renderGreeting(line, 'Example Studio')).toBe('Hi, Example Studio here at Example Studio.');
   });
 });

@@ -271,15 +271,15 @@ it('takes a caption that wrote the words a little differently as the same turn, 
     }
   };
   frame(1500);
-  ears.captions([{ speaker: 'Guest A', text: 'Amber, this is a test. What can you do?' }]);
-  finals[0]?.('Hi Ember, this is a test. What can you do?');
+  ears.captions([{ speaker: 'Guest A', text: 'Merlow, this is a test. What can you do?' }]);
+  finals[0]?.('Hi Marlow, this is a test. What can you do?');
   wait(4000);
   finals[0]?.('Could you help with online ordering?');
   ears.captions([{ speaker: 'Guest A', text: 'Could you help' }]);
   ears.captions([{ speaker: 'Guest A', text: 'with on line ordering?' }]);
   wait(4000);
   expect(heard.mock.calls.map(([line]) => [line.speaker, line.text])).toEqual([
-    ['Guest A', 'Hi Ember, this is a test. What can you do?'],
+    ['Guest A', 'Hi Marlow, this is a test. What can you do?'],
     ['Participant', 'Could you help with online ordering?'],
   ]);
   expect(report).not.toHaveBeenCalled();

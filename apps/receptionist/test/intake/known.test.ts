@@ -23,7 +23,7 @@ describe('what is known before the first question', () => {
     const list = emptyChecklist();
     seed(list, {
       company: 'Example Studio',
-      names: ['Emily'],
+      names: ['Nora'],
       facts: [
         { kind: 'fact', title: 'What does Example Studio do?', body: 'It repairs bicycles.' },
         { kind: 'offer', title: 'Tune-up', body: 'A basic tune-up.' },
@@ -38,7 +38,7 @@ describe('what is known before the first question', () => {
     });
     for (const item of ['company_name', 'business', 'hours', 'may_say']) expect(open(list)).not.toContain(item);
     expect(open(list)).toContain('callers');
-    expect(list.known?.names).toEqual(['Example Studio', 'Emily']);
+    expect(list.known?.names).toEqual(['Example Studio', 'Nora']);
   });
 
   it('names the company on the card, though nobody was asked for it', () => {
@@ -112,7 +112,7 @@ describe('a name heard wrong', () => {
 
   it('learns nothing from another answer', () => {
     const list = emptyChecklist();
-    learnSpelling(list, 'Steve', 'Steven');
+    learnSpelling(list, 'Mark', 'Marko');
     learnSpelling(list, 'We repair bicycles', 'We sell flowers');
     learnSpelling(list, 'Riley', 'Morgan');
     expect(list.respelled).toEqual({});

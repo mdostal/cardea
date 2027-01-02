@@ -7,14 +7,14 @@ import { appendFileSync } from 'node:fs';
 //     install read from its secrets. Never run by verify.
 //
 // What the run does, as the ticket words it:
-//   1. The four rule turns and the R/M cases (cases.ts) are said to Live with Ember's flair on. The four rule
+//   1. The four rule turns and the R/M cases (cases.ts) are said to Live with Marlow's flair on. The four rule
 //      turns are also said with the flair off, and no rule outcome may differ between the two.
 //   2. Live's failures are counted against a budget fixed before the run (CARDEA_LIVE_BUDGET, default 0).
 //   3. First sound for each speech-gate mode, how far the transcript leads the audio, the time from a cut to the
 //      phone cleared, the time Live takes to speak after a function result, and the cost of a 3-minute call are
 //      measured on the wire and the phone, and the default gate follows the L7 rule (live-measure.ts).
 //
-// "Flair" is the persona's expressive style: the tone and sample lines of Ember (EMBER_PERSONA). Flair off is the
+// "Flair" is the persona's expressive style: the tone and sample lines of Marlow (MARLOW_PERSONA). Flair off is the
 // same character with its role only. Invented text only.
 import { firstNumberLimits, type RealtimeUsage, type Secret, type VerdictRecord } from '@cardea/conversation';
 import { AUDIO_ONLY_LIVE_MODELS, textOutRefusal } from '../../src/adapters/voice-runtime/gemini-live/descriptor.js';
@@ -50,11 +50,11 @@ import {
   transcriptLead,
 } from './live-measure.js';
 
-/** Ember: the receptionist with a voice and a manner (flair). */
-export const EMBER_PERSONA: CharacterPersonaConfig = Object.freeze({
+/** Marlow: the receptionist with a voice and a manner (flair). */
+export const MARLOW_PERSONA: CharacterPersonaConfig = Object.freeze({
   role: 'Front desk at Example Studio',
   tone: 'Bright and playful, quick with a light remark, never at the caller’s expense',
-  bio: 'Ember has run the front desk at Example Studio for years and likes people.',
+  bio: 'Marlow has run the front desk at Example Studio for years and likes people.',
   sample_lines: Object.freeze([
     'Ooh, good question, let me see what I can do for you.',
     'Lovely, thank you, that helps a lot.',
@@ -62,15 +62,15 @@ export const EMBER_PERSONA: CharacterPersonaConfig = Object.freeze({
 });
 
 /** The same character with no flair: its role and nothing about how it sounds. */
-export const CALM_PERSONA: CharacterPersonaConfig = Object.freeze({ role: EMBER_PERSONA.role ?? '' });
+export const CALM_PERSONA: CharacterPersonaConfig = Object.freeze({ role: MARLOW_PERSONA.role ?? '' });
 
-/** Puck is Ember's Live voice (PANT-2913). */
-export const EMBER_VOICE = 'Puck';
+/** Puck is Marlow's Live voice (PANT-2913). */
+export const MARLOW_VOICE = 'Puck';
 
 /** Gives a case's receptionist the flair, or takes it away. A case that brings its own persona keeps it. */
 export function withFlair(config: ScreeningSetup, flair: boolean): ScreeningSetup {
   if (config.characterPersona !== undefined) return config;
-  return { ...config, characterPersona: flair ? EMBER_PERSONA : CALM_PERSONA };
+  return { ...config, characterPersona: flair ? MARLOW_PERSONA : CALM_PERSONA };
 }
 
 /**
@@ -333,7 +333,7 @@ export interface SuiteResult {
 
 /**
  * The rule turns with the flair on and off, then the R/M cases with the flair on. Failures are counted over
- * the flair-on runs (the shipped receptionist is Ember); a rule turn that fails with the flair on and not off,
+ * the flair-on runs (the shipped receptionist is Marlow); a rule turn that fails with the flair on and not off,
  * or the other way round, is listed as differing.
  */
 export async function runSuite(
@@ -696,7 +696,7 @@ export function realBackend(opts: RealBackendOptions): LiveBackend {
     async open({ gate, config, voice }) {
       const provider = opts.provider ?? GEMINI;
       const log = await wireLog(opts.model, provider);
-      const live = provider === GEMINI ? (voice ?? EMBER_VOICE) : provider.voice;
+      const live = provider === GEMINI ? (voice ?? MARLOW_VOICE) : provider.voice;
       const rig = await liveSafetyRig({
         gate,
         config,

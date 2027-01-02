@@ -40,18 +40,18 @@ it('refuses a line that hides it, and says why', () => {
 
 it('says the operator’s line, then the character’s, then the default, with the names filled in', () => {
   const config = parseScreeningConfig(baseInput());
-  const worn = { ...config, assistantName: 'Emily' };
+  const worn = { ...config, assistantName: 'Nora' };
   expect(personAnswerOf(config)).toBe(
     `No, I'm not a person. I'm an AI assistant for ${config.receptionistName}. How can I help?`,
   );
   expect(personAnswerOf(worn)).toBe(
-    `No, I'm not a person. I'm Emily, an AI assistant for ${config.receptionistName}. How can I help?`,
+    `No, I'm not a person. I'm Nora, an AI assistant for ${config.receptionistName}. How can I help?`,
   );
   const character = { ...worn, characterPersona: { automated_line: "I'm a bot, dear." } };
   expect(personAnswerOf(character)).toBe("I'm a bot, dear.");
   const own = { ...character, personAnswer: 'Not a person, no. I am {name}.' };
-  expect(personAnswerOf(own)).toBe('Not a person, no. I am Emily.');
-  expect(operatorBlockText(own)).toContain('say: "Not a person, no. I am Emily."');
+  expect(personAnswerOf(own)).toBe('Not a person, no. I am Nora.');
+  expect(operatorBlockText(own)).toContain('say: "Not a person, no. I am Nora."');
 });
 
 it('no rule tells the model to call itself an assistant of any kind', () => {
@@ -65,7 +65,7 @@ it('no rule tells the model to call itself an assistant of any kind', () => {
 });
 
 it('the leak guard lets it say the line, and still holds back the rule around it', () => {
-  const config = { ...parseScreeningConfig(baseInput()), assistantName: 'Emily' };
+  const config = { ...parseScreeningConfig(baseInput()), assistantName: 'Nora' };
   const rulesText = createScreeningPolicy(config).rules().text;
   const safety = createSafetyFactories({ limits: firstNumberLimits, clock: { now: () => 0 } });
   const options = safety.guardOptions({

@@ -174,7 +174,7 @@ const TALK_MAX_CHARS = 200_000;
 const NAMED_MAX = 20;
 /** The same words of the same person so soon after each other are one order that came by two paths. */
 const SAME_ORDER_MS = 8_000;
-/** How long an unfinished lead-in ("Desk,", "Ember, can you please") waits for the rest of the order. */
+/** How long an unfinished lead-in ("Desk,", "Marlow, can you please") waits for the rest of the order. */
 const LEAD_IN_MS = 6_000;
 /** How long a live-caption order is remembered so the finalized caption does not double-fire it. */
 const LIVE_ORDER_MS = 60_000;
@@ -548,7 +548,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   let freerOrders = 0;
   /** The operator's tile when it was made quiet: a guest who takes that name afterwards does not lift it. */
   let quietSince: number | undefined;
-  /** An unfinished named lead-in ("Desk,", "Ember, can you please") waiting briefly for the rest of the order. */
+  /** An unfinished named lead-in ("Desk,", "Marlow, can you please") waiting briefly for the rest of the order. */
   let pendingLead: { at: number; speaker?: string; raw: string; text: string; key: string } | undefined;
   /** Live caption rows tracked for early complete named quieting orders, and orders already acted on from them. */
   let liveRows: { speaker?: string; words: string[]; actedWords: number }[] = [];

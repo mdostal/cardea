@@ -179,7 +179,7 @@ async function pass(payload: LiveFacePayload, seconds: number): Promise<PassResu
     await page.addInitScript(installVoice, {
       background: '#202733',
       states: {},
-      displayName: 'Ember · Front desk',
+      displayName: 'Marlow · Front desk',
       faceBudget: {
         budgetMs: LIVE_FACE_BUDGET_MS,
         cooldownMs: LIVE_FACE_COOLDOWN_MS,

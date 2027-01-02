@@ -1,5 +1,5 @@
 // What the operator calls each receptionist. The usual name is who answers and what it does, for example
-// "Emily, screener"; the operator may give another. It is a label for the operator only: callers hear the assistant's
+// "Nora, screener"; the operator may give another. It is a label for the operator only: callers hear the assistant's
 // name and the business name, and nothing that builds a prompt imports this file (test/assistants/names.test.ts).
 import { z } from 'zod';
 import { SETUP_HELPER_BRAND, SETUP_HELPER_SLUG } from '../setup-chat/helper.js';

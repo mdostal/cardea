@@ -1,4 +1,4 @@
-// An assistant as somebody you call: its name, its look, what it does and a large "Call Emily" that
+// An assistant as somebody you call: its name, its look, what it does and a large "Call Nora" that
 // starts a voice conversation right there. The live view under it says who is speaking, shows the transcript and
 // has End. Typing is a small link. When voice cannot run, the button says what is missing and leads to it.
 // Above the call button it says plainly when the assistant has been told nothing about the company yet.

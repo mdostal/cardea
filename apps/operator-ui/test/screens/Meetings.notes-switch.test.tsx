@@ -12,7 +12,7 @@ const SECOND = 's'.repeat(32);
 
 function withCalendars(): MeetingsServer {
   const server = meetingsServer();
-  server.assistant = 'Emily';
+  server.assistant = 'Nora';
   server.yours.calendars = [
     { id: 'work@example.com', name: 'Work', shown: true, busy: true, own: true },
     { id: 'side@example.com', name: 'Side', shown: false, busy: false, own: true },
@@ -47,7 +47,7 @@ describe('PANT-4248 take notes in my meetings', () => {
     expect(section().textContent).toContain('One more calendar is not offered');
     expect(work.checked).toBe(false);
     const number = within(section()).getByRole<HTMLInputElement>('spinbutton', {
-      name: 'The most meetings Emily joins a day',
+      name: 'The most meetings Nora joins a day',
     });
     expect(number.value).toBe('20');
     await userEvent.click(within(section()).getByRole('button', { name: 'Turn on' }));
@@ -100,9 +100,9 @@ describe('PANT-4248 take notes in my meetings', () => {
     if (first) Object.assign(first, { planned: 'm-1', notes: 'goes' });
     if (second) Object.assign(second, { planned: 'm-2', notes: 'busy' });
     await renderMeetings(server);
-    await waitFor(() => expect(row(FIRST).textContent).toContain('Emily takes notes in it'));
-    expect(row(SECOND).textContent).toContain('Nobody takes notes in it: Emily is in another meeting then');
-    expect(within(row(SECOND)).queryByRole('button', { name: 'Send Emily' })).toBeNull();
+    await waitFor(() => expect(row(FIRST).textContent).toContain('Nora takes notes in it'));
+    expect(row(SECOND).textContent).toContain('Nobody takes notes in it: Nora is in another meeting then');
+    expect(within(row(SECOND)).queryByRole('button', { name: 'Send Nora' })).toBeNull();
 
     await userEvent.click(within(row(SECOND)).getByRole('button', { name: 'Take notes here instead' }));
     await answer('Take notes in this meeting?', 'Take notes here');
@@ -125,6 +125,6 @@ describe('PANT-4248 take notes in my meetings', () => {
     await renderMeetings(server);
     await waitFor(() => expect(row(FIRST).textContent).toContain('No notes until you accept it'));
     expect(row(SECOND).textContent).toContain('No notes: it is marked private');
-    expect(within(row(FIRST)).getByRole('button', { name: 'Send Emily' })).toBeTruthy();
+    expect(within(row(FIRST)).getByRole('button', { name: 'Send Nora' })).toBeTruthy();
   });
 });

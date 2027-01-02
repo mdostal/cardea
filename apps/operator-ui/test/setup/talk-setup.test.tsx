@@ -144,8 +144,8 @@ it('offers a follow-up on the finished setup page for the receptionist just made
       'assistants.list': () => ({
         assistants: [
           {
-            slug: 'emily',
-            name: 'Emily',
+            slug: 'nora',
+            name: 'Nora',
             character: null,
             voice: null,
             meeting_name: null,
@@ -176,7 +176,7 @@ it('offers a follow-up on the finished setup page for the receptionist just made
   // What was made is somebody to call right here, by name (PANT-3518).
   const cards = screen.getByRole('region', { name: 'Call your assistants' });
   expect(within(cards).getByText('Front desk')).toBeTruthy();
-  expect(await within(cards).findByRole('button', { name: 'Call Emily' })).toBeTruthy();
+  expect(await within(cards).findByRole('button', { name: 'Call Nora' })).toBeTruthy();
 
   expect((screen.getByRole('radio', { name: /Keep it/ }) as HTMLInputElement).checked).toBe(true);
   await userEvent.click(screen.getByRole('radio', { name: 'Remove it' }));

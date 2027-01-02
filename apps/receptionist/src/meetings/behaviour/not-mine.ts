@@ -28,8 +28,8 @@ export function soundOf(word: string): string {
 }
 
 /**
- * Whether a word is the name with only its vowels heard another way ("Amber" for "Ember"), a possessive/plural
- * mishearing ("Embers" / "Ember's"), or an exact homophone ("Josey" for "Josie", "Sky" for "Skye"). Too loose for a
+ * Whether a word is the name with only its vowels heard another way ("Merlow" for "Marlow"), a possessive/plural
+ * mishearing ("Marlows" / "Marlow's"), or an exact homophone ("Kacie" for "Kacey", "Fay" for "Faye"). Too loose for a
  * question, where it would answer in somebody's place; enough to fall silent on.
  */
 export function nearlyNamed(word: string, name: string): boolean {

@@ -265,7 +265,7 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     }
     await page.addInitScript(installVoice, {
       ...STILLS,
-      displayName: 'Ember · Front desk',
+      displayName: 'Marlow · Front desk',
       faceBudget,
       ...options.boot,
     });

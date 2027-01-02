@@ -82,7 +82,7 @@ const FAKE_MEETING = `<!doctype html><html><body style="margin:0;background:#000
       video.autoplay = true;
       video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
       await video.play();
-      tile('self-device', 'Ember', video);
+      tile('self-device', 'Marlow', video);
     },
     add(id, name, rgb) {
       tile(id, name, colourVideo(rgb));
@@ -147,7 +147,7 @@ const CAMERA: MeetCameraBoot = {
   background: '#202733',
   states: { idle: `data:image/png;base64,${discPng(256, [90, 110, 200]).toString('base64')}` },
   cues: characterStateCues(),
-  displayName: 'Ember · Front desk',
+  displayName: 'Marlow · Front desk',
 };
 
 async function until<T>(read: () => Promise<T> | T, ok: (value: T) => boolean, what: string, ms = 20_000): Promise<T> {
