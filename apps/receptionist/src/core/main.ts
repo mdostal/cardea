@@ -215,6 +215,7 @@ import { bookingNoticeFindings, createChannelsServices } from './channels-servic
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { contactCheckIn, contactCheckPerCall } from './contact-check.js';
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
@@ -697,6 +698,7 @@ export function instanceServices(
         const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
         return answer?.ok === true;
       },
+      contactCheck: contactCheckPerCall((home) => mechanism.open(home)),
     },
     recordUiAudit,
     meetingDoctor: (home, slug) => meetingDoctor(home, slug, mechanism),
@@ -1189,6 +1191,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
+            contactCheck: contactCheckIn(openedHome),
             async dial(slug, from, to, permit) {
               const row = await bindingStore?.getReceptionist(slug);
               const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);

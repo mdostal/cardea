@@ -12,6 +12,12 @@
 // `answer` (the reply to a message just heard) goes once for each part of it. `operator` (they type it themselves) is
 // never stopped. Both read the receptionist's own file only. Booking, moving and cancelling (`calendar.ts`) is never stopped and is only written down.
 // A message to the operator alone is none of this: notices, the daily brief, their own phones do not come here.
+import {
+  askContactCheck,
+  type ContactCheck,
+  contactKeysOf,
+  UNREACHABLE_CONTACT_CHECK,
+} from '../contracts/contact-check.js';
 import { type SendPermit, SendUnknownError, StoppedError } from '../contracts/outgoing.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { newOpaqueId } from '../log/audit.js';
@@ -59,6 +65,11 @@ export interface GateDeps {
   /** Tells the operator in words of ours, never of the conversation. */
   tell?(text: string): Promise<void> | void;
   warn?(error: unknown, message: string): void;
+  /**
+   * The shared contact check a first message asks before it leaves (PANT-4920): undefined when none is chosen.
+   * A throw, like no answer, holds the message: silence is never read as free.
+   */
+  contactCheck?(): Promise<ContactCheck | undefined>;
 }
 
 /** The one rule for what a setting sends (D181): whether the date is right is then a person's to say, reasons or not. */
@@ -67,6 +78,11 @@ const CHANGED_THERE = 'The mail you changed in your mailbox and approved has lef
 const NOT_ALL_READ = (gap: string) => `Not sent by itself. ${gap} Read it and approve it yourself.`;
 /** The looks after that search, the last one just before the service is called, take it when it is not older than this. */
 const SAME_LOOK_MS = 30_000;
+const CONTACT_TAKEN =
+  'Not sent: the shared contact check says another tool or person already has this contact, or they said no.';
+const CONTACT_HOLD = (until: string | null) =>
+  `Not sent: the shared contact check asks to wait${until === null ? '' : ` until ${until}`} before a first message.`;
+const CONTACT_UNREACHABLE = 'Not sent: the shared contact check could not be reached. A first message waits for it.';
 /** What a setting sends is searched for right before it goes: only the call to the service lies between. */
 const BY_ITSELF_MS = 2_000;
 /** A draft is no send. */
@@ -282,6 +298,25 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     await store.run('update held_replies set mail_to = ? where id = ? and mail_to is not ?', [email, replyId, email]);
   }
 
+  /** Asks the shared contact check about everyone a first message is to; anything but free holds it (PANT-4920). */
+  async function contactDoor(to: OutgoingTo): Promise<void> {
+    if (deps.contactCheck === undefined) return;
+    const checker = await deps.contactCheck().catch(() => UNREACHABLE_CONTACT_CHECK);
+    if (checker === undefined) return;
+    const own = to.own?.toLowerCase();
+    for (const who of contactKeysOf({ emails: (to.emails ?? []).filter((email) => email.toLowerCase() !== own) })) {
+      const answer = await askContactCheck(checker, who);
+      if (answer.state === 'free') continue;
+      throw new StoppedError(
+        answer.state === 'taken'
+          ? CONTACT_TAKEN
+          : answer.state === 'hold'
+            ? CONTACT_HOLD(answer.until)
+            : CONTACT_UNREACHABLE,
+      );
+    }
+  }
+
   async function send<T>(message: Outgoing, deliver: (permit: SendPermit) => Promise<T>): Promise<T> {
     const { purpose } = message;
     const asOperator = purpose === 'operator';
@@ -289,6 +324,7 @@ export function createGate(store: ReceptionistStore, deps: GateDeps = {}): Outgo
     if (purpose === 'answer' && !(await heardIt(message)))
       throw new StoppedError(UNREADABLE('the message this answers'));
 
+    if (purpose === 'first') await contactDoor(message.to);
     const { outgoing } = install();
     if (checked) await prepareDates();
     await noteAddress(message);

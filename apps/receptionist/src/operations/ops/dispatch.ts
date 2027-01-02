@@ -537,36 +537,51 @@ const recordInput = z.strictObject({
     .max(NOTES_MAX)
     .optional()
     .describe('what the next person needs to know; required for handover_notes'),
+  wait_until: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .describe('with handover_notes: the person asked to wait until this day (YYYY-MM-DD); no follow-up goes before it'),
 });
 const recordOutput = z.strictObject({
   person: z.string(),
   kind: z.enum(RECORDED_OUTCOMES),
   recorded: z.boolean(),
   state: z.enum(ITEM_STATES),
+  /** Whether the shared contact check kept a no or a wait (PANT-4920); absent when none is chosen or it was not told. */
+  contact_check: z.enum(['recorded', 'unknown_person', 'unreachable']).optional(),
 });
 
 export const outcomesRecordOperation: Operation<typeof recordInput, typeof recordOutput> = {
   name: 'outcomes.add',
   description:
-    'Record what became of one person of a dispatch: booked, opted_out or flagged_scam (each closes the person, drops a waiting draft and stops follow-ups) or handover_notes (notes for a warm handover). It only narrows what Cardea does, so it needs no approval.',
+    'Record what became of one person of a dispatch: booked, opted_out or flagged_scam (each closes the person, drops a waiting draft and stops follow-ups) or handover_notes (notes for a warm handover; with wait_until, they asked to wait until that day). A no (opted_out) or a wait is also told to the shared contact check when one is chosen. It only narrows what Cardea does, so it needs no approval.',
   input: recordInput,
   output: recordOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  handler: (ctx, { slug, person: id, kind, notes }) =>
+  handler: (ctx, { slug, person: id, kind, notes, wait_until }) =>
     withEngine(ctx, slug, async (engine) => {
-      const result = await engine.record(id, kind, notes);
+      const result = await engine.record(id, kind, notes, wait_until);
       if (!result.ok) {
         const why = {
           not_found: `There is no such person for receptionist ${slug}; run cardea dispatch show ${slug} <dispatch>.`,
           final: 'That person was never messaged, so there is nothing to record.',
           notes_needed: 'handover_notes needs notes.',
+          wait_needs_notes: 'wait_until goes with handover_notes: say in the notes what they asked.',
+          wait_not_ahead: 'wait_until must be a day after today.',
         }[result.reason];
         throw new OperationError(why);
       }
-      return { person: id, kind, recorded: result.outcome !== undefined, state: result.item.state };
+      return {
+        person: id,
+        kind,
+        recorded: result.outcome !== undefined,
+        state: result.item.state,
+        ...(result.contactCheck === undefined ? {} : { contact_check: result.contactCheck }),
+      };
     }),
 };
 
