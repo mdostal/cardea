@@ -82,7 +82,17 @@ describe('adapter guides (PANT-3360)', () => {
     },
   );
 
-  const checked = guided.filter((adapter) => adapter.guide?.check !== undefined);
+  // A check that goes through its channel's own client takes no fetch from the guide, so the two tests below
+  // would reach the real provider. Each such check has its own offline test over the client's transport:
+  // channel.telegram in test/adapters/channel/telegram/token-check.test.ts.
+  const OWN_CLIENT = new Set(['channel.telegram']);
+  const checked = guided.filter((adapter) => adapter.guide?.check !== undefined && !OWN_CLIENT.has(adapter.id));
+
+  it('every check that uses its own client is still a check, and is the only kind left out', () => {
+    const own = guided.filter((adapter) => OWN_CLIENT.has(adapter.id));
+    expect(own.map((adapter) => adapter.id).sort()).toEqual([...OWN_CLIENT].sort());
+    for (const adapter of own) expect(adapter.guide?.check, adapter.id).toBeTypeOf('function');
+  });
 
   it.each(checked.map((adapter) => [adapter.id, adapter] as const))(
     '%s: a refused key gives a plain reason and a step that exists',
