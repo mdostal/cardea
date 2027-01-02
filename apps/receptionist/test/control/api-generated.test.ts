@@ -132,6 +132,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.live.take',
     'calls.live.forward',
     'calls.recording.start',
+    'drive.connect',
     'calls.recording.fetch',
     'calls.live.camera',
     'calls.live.voice',

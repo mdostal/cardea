@@ -2,6 +2,10 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## Unreleased
+
+- You can let Cardea read the Google Drive folders you pick, and ask it about a file in them: `cardea drive connect` opens Google's page on your machine, where you allow read-only access (`drive.file` only) and pick the folders. `cardea drive files` lists what is in them and `cardea drive read` prints a file as text. A file outside those folders is refused, even when Google would hand it over. Drive is yours only: no caller, guest or receptionist conversation can reach it. Over the operator API and MCP: `drive.status`, `drive.files`, `drive.read` and `drive.disconnect`; connecting stays at the terminal. See [docs/drive.md](docs/drive.md) (**not proven live**).
+
 ## 0.1.3 (2027-01-01)
 
 - In a meeting the receptionist no longer hangs up on the first thing that sounds abusive: captions mishear accents, so it first asks whether it heard right. If the person goes on normally the call goes on; a second abusive turn, or a yes to its question, and it says it ends the call and leaves. A goodbye said again right after its own goodbye is called out warmly, and at the third in a row it says it hangs up and leaves, so two receptionists cannot trade goodbyes for the whole meeting. Anything new said in between goes on with the call (**not proven live**).

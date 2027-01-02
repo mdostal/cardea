@@ -73,7 +73,7 @@ function reader(drive = fakeDrive()) {
   let issued = 0;
   const refused: string[] = [];
   const tokens = {
-    get: async () => new Secret(`token-${++issued}`),
+    get: async () => Secret.of(`token-${++issued}`),
     refused: (token: Secret) => refused.push(token.reveal()),
   };
   return {
