@@ -662,6 +662,8 @@ export interface OperationServices
   where?: WhereServices;
   /** Cardea updating itself: check, apply with rollback, the update mode (PANT-3318). Absent in a stub. */
   update?: UpdateServices;
+  /** The owner's chosen Google Drive folders (PANT-5011, D269); owner operations only. Absent in a stub. */
+  drive?: import('../drive/service.js').DriveServices;
   /** The trusted https address a phone reaches the operator listener on (D92). Absent in a stub. */
   operatorAddress?: OperatorAddressService;
   /** The public https address the phone company sends calls to (PANT-2886). Absent in a stub. */

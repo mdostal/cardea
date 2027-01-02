@@ -212,6 +212,7 @@ import { autoSendCallOnePagers } from './call-one-pager.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { phoneCallsAtOnce } from './calls-at-once.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
+import { createDriveServices } from '../drive/service.js';
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -651,6 +652,8 @@ export function instanceServices(
     storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     phoneAgent: createPhoneAgentServices({ open: (home) => mechanism.open(home) }),
+    // The owner's chosen Drive folders (PANT-5011): owner operations only, never a receptionist.
+    drive: createDriveServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,

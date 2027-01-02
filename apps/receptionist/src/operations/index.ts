@@ -7,6 +7,7 @@ import { assignLine, fallbackLine, listLines, nameLookupLine, releaseLine } from
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
+import { DRIVE_OPERATIONS } from './ops/drive.js';
 import { SHARE_OPERATIONS } from './ops/share.js';
 import { SHARE_EXPORT_OPERATIONS } from './ops/share-export.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';
@@ -342,6 +343,7 @@ export const ALL_OPERATIONS = [
   ...QUARANTINE_OPERATIONS,
   ...VALUE_OPERATIONS,
   ...SHARE_OPERATIONS,
+  ...DRIVE_OPERATIONS,
   ...SHARE_EXPORT_OPERATIONS,
   ...TRUST_OPERATIONS,
   ...INBOUND_OPERATIONS,
