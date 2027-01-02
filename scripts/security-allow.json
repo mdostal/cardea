@@ -877,6 +877,13 @@
       "expires": "2027-12-31"
     },
     {
+      "path": "test/scripts/fixtures/gate-rules-0.1.2.json",
+      "rules": ["key-file-path", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
+      "reason": "A record, not code: lines of the 0.1.2 download archive copied as they were, which the gate rules are tested against. The tests are left out of a release.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
       "path": "test/scripts/install-release.test.ts",
       "rules": ["secret-store-name"],
       "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",

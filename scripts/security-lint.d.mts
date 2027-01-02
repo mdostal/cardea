@@ -16,3 +16,5 @@ export function judge(
   entries: AllowEntry[],
   options?: { whole?: boolean },
 ): { refused: Array<Finding & { path: string }>; stale: string[] };
+export const SELF: string[];
+export function gateFindingsUnder(top: string): { found: Array<Finding & { path: string }>; files: number };
