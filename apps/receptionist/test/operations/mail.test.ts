@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { MailFinder, MailRows, ThreadMail } from '../../src/contracts/mail-finder.js';
 import { buildUntrustedEnvelope, withUntrusted } from '../../src/control/untrusted.js';
+import type { HomePath } from '../../src/home/resolve.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -138,13 +139,15 @@ describe('mail.search and mail.thread (PANT-5010)', () => {
   it('forwarded from a process without connections, gives the mails the service gave, untrusted text included', async () => {
     const f = await homeWith(['studio']);
     const service = withFinders(f, ['channel.gmail']);
-    const inService = vi.fn(async (home, operation: string, body: Record<string, unknown>) => {
-      const ctx = createOperationContext({ home, via: 'api', services: service, scopes: ['read_sensitive'] });
-      const op = operations.get(operation);
-      if (op === undefined) return { ok: false as const, reason: 'no such operation' };
-      const { data, untrusted } = buildUntrustedEnvelope(op.output, await operations.invoke(ctx, operation, body));
-      return { ok: true as const, data: data as Record<string, unknown>, untrusted };
-    });
+    const inService = vi.fn(
+      async (home: HomePath, operation: string, body: Record<string, unknown>, _limitMs?: number) => {
+        const ctx = createOperationContext({ home, via: 'api', services: service, scopes: ['read_sensitive'] });
+        const op = operations.get(operation);
+        if (op === undefined) return { ok: false as const, reason: 'no such operation' };
+        const { data, untrusted } = buildUntrustedEnvelope(op.output, await operations.invoke(ctx, operation, body));
+        return { ok: true as const, data: data as Record<string, unknown>, untrusted };
+      },
+    );
     const services = { ...f.services, inService } as OperationServices;
     const ctx = createOperationContext({ home: f.home, via: 'cli', services, scopes: ['read_sensitive'] });
     expect(await operations.invoke(ctx, 'mail.search', { slug: 'studio', words: 'invoice' })).toEqual({
