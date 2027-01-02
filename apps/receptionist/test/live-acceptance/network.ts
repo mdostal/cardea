@@ -77,30 +77,6 @@ function secretFile(dir: string, name: string, value: string): string {
   return file;
 }
 
-/** A quick tunnel to `port`; resolves with its https address. The cleanup stops exactly that process. */
-async function quickTunnel(port: number): Promise<string> {
-  const child: ChildProcess = spawn(
-    process.env.CARDEA_LIVE_CLOUDFLARED ?? 'cloudflared',
-    ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-  cleanups.push(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-  });
-  return await new Promise<string>((done, fail) => {
-    const timer = setTimeout(() => fail(new Error('the quick tunnel did not give an address within 60 s')), 60_000);
-    const look = (chunk: Buffer) => {
-      const found = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(String(chunk))?.[0];
-      if (!found) return;
-      clearTimeout(timer);
-      done(found);
-    };
-    child.stdout?.on('data', look);
-    child.stderr?.on('data', look);
-    child.once('error', (error) => fail(new Error(`cloudflared could not start: ${error.message}`)));
-  });
-}
-
 /** The fake network: Plivo, Deepgram and the model on loopback, reached through the test pack. */
 export async function fakeNetwork(root: string, proxyUrl: () => string): Promise<Network> {
   const model = track(await stubModelServer());
@@ -149,7 +125,7 @@ export async function fakeNetwork(root: string, proxyUrl: () => string): Promise
       'adapters.llm': 'llm.openai-compatible',
       'llm.openai-compatible.baseUrl': `${model.url}/v1`,
       'llm.openai-compatible.model': 'llama3.2',
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
     },
     env: { CARDEA_HOME: home, [TEST_PACK_ENV]: pack },
     numbers: { caller: `+${FAKE.caller}`, operator: `+${FAKE.operator}` },
@@ -207,8 +183,8 @@ async function runPhones(
 }
 
 /**
- * The real network: the Plivo account, Deepgram key and model the wizard holds (`source`), a quick
- * tunnel (or CARDEA_LIVE_PUBLIC_URL) as the public address. The install's number is bought for the run
+ * The real network: the Plivo account, Deepgram key and model the wizard holds (`source`), and
+ * CARDEA_LIVE_PUBLIC_URL as the public address, an https address that reaches CARDEA_LIVE_PROXY_PORT. The install's number is bought for the run
  * unless CARDEA_LIVE_NUMBER names one of the account's numbers.
  */
 export async function liveNetwork(root: string, proxyPort: number, source: LiveSource): Promise<Network> {
@@ -217,7 +193,8 @@ export async function liveNetwork(root: string, proxyPort: number, source: LiveS
   const rest = `https://api.plivo.com/v1/Account/${authId}/`;
   const number = process.env.CARDEA_LIVE_NUMBER;
   const phones = await runPhones({ rest, authId, authToken }, number ? [digits(number)] : []);
-  const publicUrl = process.env.CARDEA_LIVE_PUBLIC_URL || (await quickTunnel(proxyPort));
+  const publicUrl = process.env.CARDEA_LIVE_PUBLIC_URL;
+  if (!publicUrl) throw new Error('CARDEA_LIVE_PUBLIC_URL is not set: the run has no public address');
   const home = join(root, 'home');
   mkdirSync(home, { mode: 0o700 });
   return {

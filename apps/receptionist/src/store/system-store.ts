@@ -18,10 +18,26 @@ import {
 import { type NoteClaims, noteClaims } from '../meetings/notes-claims.js';
 import { type WaysLive, waysLive } from '../meetings/ways-live.js';
 import { type OutgoingSends, outgoingSends } from '../outgoing/sends.js';
+import { REMOVED_PROVIDER } from '../tunnel/port.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
 import { type HomePath, parseSlug, type Slug } from './slug.js';
 import { openStore, type Store, StoreOpenError } from './sqlite.js';
+
+const LINK_PROVIDER_KEY = 'tunnel.provider';
+const LINK_ADDRESS_KEY = 'public_base_url';
+
+/**
+ * Before 0.1.3 an install could use a free web address that changed at every start, and `public_base_url`
+ * held the address of its last start. That link is not part of Cardea any more (D264), so this address leads
+ * nowhere. It is never handed out: every reader sees an install with no public address. The stored choice
+ * stays, which is how the install is told to choose a fixed address.
+ */
+export function withoutAddressOfRemovedLink(stored: Record<string, string>): Record<string, string> {
+  if (stored[LINK_PROVIDER_KEY] !== REMOVED_PROVIDER || stored[LINK_ADDRESS_KEY] === undefined) return stored;
+  const { [LINK_ADDRESS_KEY]: _last, ...rest } = stored;
+  return rest;
+}
 
 export const INSTANCE_DB = 'instance.db';
 
@@ -413,26 +429,47 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           : {}),
       })),
     installSettings: async () =>
-      Object.fromEntries(
-        (await store.all<{ key: string; value: string }>('select key, value from install_settings order by key')).map(
-          (row) => [row.key, row.value],
+      withoutAddressOfRemovedLink(
+        Object.fromEntries(
+          (await store.all<{ key: string; value: string }>('select key, value from install_settings order by key')).map(
+            (row) => [row.key, row.value],
+          ),
         ),
       ),
     setInstallSetting: (key, value, by) =>
       store.transaction(async (tx) => {
         const before = await tx.get<{ value: string }>('select value from install_settings where key = ?', [key]);
-        if (before?.value === value) return false;
+        const audit = (changed: string) =>
+          writeSystemAudit(tx, {
+            kind: 'install_setting_changed',
+            key: changed,
+            ...(by.surface ? { surface: by.surface } : {}),
+            ...(by.osUser ? { osUser: by.osUser } : {}),
+          });
+        // An install that leaves the removed changing link (D264) does not keep that link's last address, and
+        // one that is given an address of its own while still set to it is set to that address.
+        const link = await tx.get<{ value: string }>('select value from install_settings where key = ?', [
+          LINK_PROVIDER_KEY,
+        ]);
+        const removed = link?.value === REMOVED_PROVIDER;
+        if (removed && key === LINK_PROVIDER_KEY && value !== REMOVED_PROVIDER) {
+          const dropped = await tx.run('delete from install_settings where key = ?', [LINK_ADDRESS_KEY]);
+          if (dropped.changes > 0) await audit(LINK_ADDRESS_KEY);
+        }
+        if (removed && key === LINK_ADDRESS_KEY) {
+          await tx.run('update install_settings set value = ?, updated_at = ? where key = ?', [
+            'own_url',
+            new Date().toISOString(),
+            LINK_PROVIDER_KEY,
+          ]);
+          await audit(LINK_PROVIDER_KEY);
+        } else if (before?.value === value) return false;
         await tx.run(
           `insert into install_settings (key, value, updated_at) values (?, ?, ?)
            on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at`,
           [key, value, new Date().toISOString()],
         );
-        await writeSystemAudit(tx, {
-          kind: 'install_setting_changed',
-          key,
-          ...(by.surface ? { surface: by.surface } : {}),
-          ...(by.osUser ? { osUser: by.osUser } : {}),
-        });
+        await audit(key);
         return true;
       }),
     phoneRoute: async (route) =>
