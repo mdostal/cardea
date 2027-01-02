@@ -5,7 +5,7 @@
 // names" and the terminal on "?".
 //
 // The persona simulation (PANT-2702, f06, f09, f11, f27, f35) found that fourteen of thirty simulated
-// operators stopped at options shown as `cloudflared`, `llm.google` or `memory.mcp`. Every adapter
+// operators stopped at options shown as `own_url`, `llm.google` or `memory.mcp`. Every adapter
 // has an entry here (a test holds every registered one to it), and so does every choice of a wizard
 // field whose values are not plain words.
 //
@@ -443,12 +443,8 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     },
   },
   'public_address.provider': {
-    cloudflared: {
-      label: 'A free temporary link (recommended)',
-      about: 'Through Cloudflare. No account and nothing to set up; the link changes each time Cardea starts.',
-    },
     tailscale: {
-      label: 'A free fixed address',
+      label: 'A free fixed address (recommended)',
       about: 'Through Tailscale. Needs a free account once; the address stays the same at every start.',
     },
     own_url: {

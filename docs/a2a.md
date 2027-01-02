@@ -4,7 +4,7 @@ Another person's AI agent can leave a message with your receptionist. It does th
 
 ## Setting it up
 
-You need a public address: one of your own (`cardea settings install set public_base_url https://desk.example.com`) or the tunnel the setup wizard starts. Then, at a terminal:
+You need a public address: one of your own (`cardea settings install set public_base_url https://desk.example.com`) or the free fixed address through Tailscale that the setup wizard offers (`cardea public-address fixed`). Then, at a terminal:
 
 ```sh
 cardea channels connect studio channel.a2a            # asks for the name and the line on the public card

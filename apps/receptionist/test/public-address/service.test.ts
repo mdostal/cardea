@@ -111,8 +111,8 @@ describe('PANT-2886 the public https address', () => {
     expect(await ask('CALLS.example.org')).toBe(200);
     expect(await ask('evil.example')).toBe(404);
     expect(await ask('')).toBe(404);
-    stored = { public_base_url: 'https://random.trycloudflare.example', 'tunnel.provider': 'cloudflared' };
-    expect(await ask('random.trycloudflare.example')).toBe(404);
+    stored = { public_base_url: 'https://desk.tailnet.example', 'tunnel.provider': 'tailscale' };
+    expect(await ask('desk.tailnet.example')).toBe(404);
     await app.close();
   });
 

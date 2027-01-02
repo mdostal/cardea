@@ -75,7 +75,6 @@
         "apps/receptionist/src/operations/interactive/live-meeting.ts",
         "apps/receptionist/src/operator-address/tailscale.ts",
         "apps/receptionist/src/process/tree.ts",
-        "apps/receptionist/src/tunnel/cloudflared.ts",
         "apps/receptionist/src/where/bootstrap.ts",
         "apps/receptionist/src/where/host.ts"
       ],

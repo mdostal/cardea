@@ -263,7 +263,7 @@ const bindInput = z.strictObject({ slug: slugField });
 const bindOutput = z.strictObject({
   receptionist: z.string(),
   number: z.string(),
-  /** `now`: bound to the stored public address; `at_start`: `cardea start` binds it to the tunnel's. */
+  /** `now`: bound to the stored public address; `at_start`: `cardea start` binds it once the address is published. */
   bound: z.enum(['now', 'at_start']),
   next: z.string(),
 });
@@ -272,7 +272,7 @@ const bindOutput = z.strictObject({
 export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput> = {
   name: 'numbers.bind',
   description:
-    'Point a receptionist’s phone number at this install’s public address, or leave it to cardea start when the address is a quick tunnel’s. Terminal only.',
+    'Point a receptionist’s phone number at this install’s public address, or leave it to cardea start, which does it at every start. Terminal only.',
   input: bindInput,
   output: bindOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -297,7 +297,7 @@ const tunnelInput = z.strictObject({});
 
 const tunnelOutput = z.strictObject({
   provider: z.string().nullable(),
-  /** The stored public address; a quick tunnel's is the one of the last start and changes on the next. */
+  /** The stored public address. */
   public_base_url: z.string().nullable(),
   findings: z.array(z.strictObject({ id: z.string(), level: z.enum(['ok', 'warn', 'fail']), message: z.string() })),
 });

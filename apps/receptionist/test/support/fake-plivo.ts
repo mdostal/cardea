@@ -110,7 +110,7 @@ export function plivoAnswers(
     'numbers.plivo.number_choice': 'search_and_buy',
     'stt.deepgram.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
     'phone.buy': 'first_match',
-    'public_address.provider': 'cloudflared',
+    'public_address.provider': 'tailscale',
     'screening.greeting': 'Welcome to our studio.',
     // A recorded call says so first and is recorded at Plivo (PANT-3736): a test that wants it asks for it.
     'recording.audio_default': false,

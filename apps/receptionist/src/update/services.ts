@@ -39,6 +39,7 @@ import {
 } from '../service-manager/index.js';
 import { storeUpdateSetting } from '../settings/update.js';
 import { openSystemStore } from '../store/system-store.js';
+import { LINK_REMOVED, REMOVED_PROVIDER } from '../tunnel/port.js';
 import { type HostShell, inertShell, localShell, shQuote, sshShell } from '../where/host.js';
 import { checkoutRoot, HEALTH_JS, PROBE, parseFacts, REMOTE_BASE, REMOTE_PORT } from '../where/move.js';
 import {
@@ -760,6 +761,14 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return [`Removed ${TIMER} from ${local.where}.`];
   }
 
+  /** An install still set to the changing link of versions before 0.1.3 reads so after every update of this machine (D264). */
+  async function withLinkNotice(home: HomePath, host: string | undefined, result: ApplyResult): Promise<ApplyResult> {
+    if (host === undefined && (await stored(home))['tunnel.provider'] === REMOVED_PROVIDER) {
+      result.lines.push(LINK_REMOVED);
+    }
+    return result;
+  }
+
   return {
     settings,
     async setMode(home, mode, by) {
@@ -810,7 +819,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         mode: (await settings(home)).mode,
       };
     },
-    apply,
+    apply: async (home, input) => withLinkNotice(home, input.host, await apply(home, input)),
     async send(home, input) {
       let from = input.from;
       if (from === undefined) {
@@ -845,7 +854,11 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
         };
       }
       const { failed } = await settings(home);
-      const result = await apply(home, { whenQuiet: true }, failed === undefined ? {} : { skip: failed });
+      const result = await withLinkNotice(
+        home,
+        undefined,
+        await apply(home, { whenQuiet: true }, failed === undefined ? {} : { skip: failed }),
+      );
       if (result.outcome !== 'waiting') await store(home, UPDATE_KEYS.available, '', undefined);
       let given = FAILED_OUTCOMES.has(result.outcome);
       if (result.outcome === 'build_failed' && result.to !== undefined) {

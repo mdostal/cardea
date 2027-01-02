@@ -1,8 +1,24 @@
 // PANT-3724: a child's whole tree is stopped through its process group on Linux and macOS, and with taskkill /T
 // on Windows. The platform and taskkill are injected, so this runs on Linux with no network.
+import { spawn } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import { signalTree, type TaskkillResult, TREE_SPAWN, type TreeHost, taskkillPath } from '../../src/process/tree.js';
-import { fakeCloudflared, isAlive, LOCAL } from '../support/fake-tunnel.js';
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A program that starts a child of its own, prints that child's pid and then stays. */
+const PARENT = [
+  "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+  'console.log(child.pid);',
+  'setInterval(() => {}, 1000);',
+].join('\n');
 
 function windows(answers: TaskkillResult[]): { host: TreeHost; calls: string[][]; groups: unknown[] } {
   const calls: string[][] = [];
@@ -93,7 +109,7 @@ describe('PANT-3724 stopping a child tree', () => {
     expect(TREE_SPAWN).toEqual({ detached: true, windowsHide: true });
   });
 
-  it('a supervisor on Windows stops its child and grandchild through taskkill /T', async () => {
+  it('a child and its grandchild on Windows are stopped through taskkill /T', async () => {
     const calls: string[][] = [];
     // Stands in for taskkill: it ends the tree the way /T does, here through the group of the fake child.
     const host: TreeHost = {
@@ -108,20 +124,21 @@ describe('PANT-3724 stopping a child tree', () => {
         return { status: 0, output: 'SUCCESS' };
       },
     };
-    const fake = fakeCloudflared([{ url: 'https://tree-sample-words.trycloudflare.com', grandchild: true }], {
-      tree: host,
-    });
-    const handle = await fake.provider.start(LOCAL);
-    const [start] = fake.starts();
-    expect(isAlive(start?.grandchild as number)).toBe(true);
+    const child = spawn(process.execPath, ['-e', PARENT], { ...TREE_SPAWN, stdio: ['ignore', 'pipe', 'ignore'] });
+    const pid = child.pid as number;
+    const grandchild = Number(
+      await new Promise<string>((done) => child.stdout.once('data', (text) => done(String(text)))),
+    );
+    expect(isAlive(grandchild)).toBe(true);
 
-    await handle.stop();
+    // Asked first; the stand-in refuses that, as a console program without a window does, and the tree is then ended.
+    signalTree(pid, 'SIGTERM', host);
 
-    await vi.waitFor(() => expect(isAlive(start?.grandchild as number)).toBe(false), { timeout: 2_000 });
-    expect(isAlive(start?.pid as number)).toBe(false);
+    await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false), { timeout: 2_000 });
+    await vi.waitFor(() => expect(isAlive(pid)).toBe(false), { timeout: 2_000 });
     expect(calls).toEqual([
-      ['/PID', String(start?.pid), '/T'],
-      ['/PID', String(start?.pid), '/T', '/F'],
+      ['/PID', String(pid), '/T'],
+      ['/PID', String(pid), '/T', '/F'],
     ]);
   });
 });

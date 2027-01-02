@@ -8,7 +8,7 @@
 //
 // What the pack swaps (docs/testing/test-pack.md):
 //   carrier    every Twilio REST request goes to a loopback fake carrier instead of api.twilio.com
-//   publicUrl  the quick tunnel is a fixed address; no cloudflared is downloaded or started
+//   publicUrl  the public address is this fixed one; no Tailscale client is looked for or started
 //   hosts      fetch to a named host (model, speech, Cal.com, Calendly, Google) goes to a loopback base,
 //              and so does a provider WebSocket to it (wss becomes ws; `socketUrl` in socket-url.ts)
 // Every other connection to a non-loopback host is refused, so a test cannot reach the network.
@@ -121,7 +121,7 @@ export function loopbackTwilioClient(carrier: string): TwilioHttpClient {
 /** A tunnel that is always up at `publicUrl`. */
 export function fixedTunnel(publicUrl: string): TunnelProvider {
   return {
-    id: 'cloudflared',
+    id: 'tailscale',
     async start(): Promise<TunnelHandle> {
       return { publicUrl, onUrlChange: () => {}, stop: async () => {} };
     },
@@ -212,7 +212,7 @@ export function packSeams(pack: TestPack): CliSeams {
   }
   if (pack.publicUrl !== undefined) {
     const tunnel = fixedTunnel(pack.publicUrl);
-    seams.hooks = Object.freeze([phoneStartHook({ cloudflared: async () => tunnel })]);
+    seams.hooks = Object.freeze([phoneStartHook({ tailscale: async () => tunnel })]);
   }
   return seams;
 }
