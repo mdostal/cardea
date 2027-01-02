@@ -35,7 +35,9 @@ export const contactCheckNone: AdapterDescriptor<typeof CONTACT_CHECK_CAPABILITY
     },
   ],
   async doctor() {
-    return [{ level: 'ok', message: 'contact_check.none: no shared contact check is connected; nothing is asked or sent.' }];
+    return [
+      { level: 'ok', message: 'contact_check.none: no shared contact check is connected; nothing is asked or sent.' },
+    ];
   },
   async create() {
     return createNoneContactCheck();

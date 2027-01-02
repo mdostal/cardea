@@ -17,6 +17,14 @@ import { randomUUID } from 'node:crypto';
 import { type Autonomy, effectiveAutonomy, sendsOnApproval } from '../channels/autonomy.js';
 import { connectionKey } from '../channels/connection.js';
 import { deriveContactId } from '../contracts/contact.js';
+import {
+  askContactCheck,
+  type ContactCheck,
+  type ContactHoldResult,
+  contactKeyOfAddress,
+  recordContactHold,
+  UNREACHABLE_CONTACT_CHECK,
+} from '../contracts/contact-check.js';
 import { type SendPermit, StoppedError } from '../contracts/outgoing.js';
 import { NotSentError } from '../contracts/send-approvals.js';
 import { createGate } from '../outgoing/gate.js';
@@ -52,6 +60,7 @@ import {
   fillWording,
   normaliseAddress,
   type OutcomeKind,
+  RECEPTIONIST_VIA,
   type RecordedOutcome,
   type SkipReason,
 } from './types.js';
@@ -111,6 +120,11 @@ export interface DispatchDeps {
   expireDays: number;
   fetch?: typeof fetch;
   now?: () => Date;
+  /**
+   * The shared contact check asked before a first message (PANT-4920); absent when none is chosen.
+   * Opened once per engine; a checker that cannot be opened holds every first message.
+   */
+  contactCheck?: () => Promise<ContactCheck>;
 }
 
 /** The connections a channel may use: the mail connections that draft, and the LinkedIn paste. */
@@ -135,10 +149,20 @@ export interface WorkReport {
 
 export type CancelResult = { ok: true; cancelled: number; dropped: number } | { ok: false; reason: 'not_found' };
 export type RecordResult =
-  | { ok: true; outcome: OutcomeRow | undefined; item: ItemRow }
+  | {
+      ok: true;
+      outcome: OutcomeRow | undefined;
+      item: ItemRow;
+      /** For `opted_out`: whether the shared contact check kept the no; absent when there is none or no key. */
+      contactCheck?: ContactHoldResult;
+    }
   | { ok: false; reason: 'not_found' | 'final' | 'notes_needed' };
 
 const MAX_ATTEMPTS = 3;
+/** When a person the contact check holds without a date is asked about again. */
+const CONTACT_HOLD_RETRY_MS = 24 * 3_600_000;
+/** When a person is asked about again after the contact check could not be reached. */
+const CONTACT_UNREACHABLE_RETRY_MS = 15 * 60_000;
 /** How long a worker holds a person while it prepares a message. */
 const CLAIM_MS = 5 * 60_000;
 
@@ -180,6 +204,51 @@ export function createDispatchEngine(deps: DispatchDeps) {
       reason,
     ]);
   const now = () => deps.now?.() ?? new Date();
+
+  let checker: Promise<ContactCheck> | undefined;
+  /** The contact check, opened on first use; undefined when none is chosen. */
+  function contactCheck(): Promise<ContactCheck> | undefined {
+    if (deps.contactCheck === undefined) return undefined;
+    checker ??= deps.contactCheck().catch(() => UNREACHABLE_CONTACT_CHECK);
+    return checker;
+  }
+
+  /**
+   * Asks the shared contact check whether a first message may go to this person (PANT-4920).
+   * `taken`: skipped for good. `hold`, or no answer at all: waits until the date given, or a later look.
+   * Silence is never read as free.
+   */
+  async function contactDoor(item: ItemRow, ref: string): Promise<'go' | 'skipped' | 'waiting'> {
+    const opened = contactCheck();
+    if (opened === undefined) return 'go';
+    const who = contactKeyOfAddress(item.address);
+    if (who === undefined) return 'go';
+    const answer = await askContactCheck(await opened, who);
+    if (answer.state === 'free') {
+      if (item.notBefore !== null)
+        await store.run('UPDATE dispatch_items SET not_before = NULL WHERE id = ?', [item.id]);
+      return 'go';
+    }
+    if (answer.state === 'taken') {
+      await skip(item, 'contact_taken', ref);
+      return 'skipped';
+    }
+    const at = now().getTime();
+    const until = answer.state === 'hold' && answer.until !== null ? Date.parse(answer.until) : Number.NaN;
+    const next =
+      Number.isFinite(until) && until > at
+        ? until
+        : at + (answer.state === 'hold' ? CONTACT_HOLD_RETRY_MS : CONTACT_UNREACHABLE_RETRY_MS);
+    const notBefore = new Date(next).toISOString();
+    await store.run('UPDATE dispatch_items SET not_before = ? WHERE id = ?', [notBefore, item.id]);
+    await waitFor(
+      item,
+      answer.state === 'hold'
+        ? `The shared contact check holds this person until ${notBefore}.`
+        : `The shared contact check could not be reached; asking again at ${notBefore}.`,
+    );
+    return 'waiting';
+  }
 
   async function outcome(
     item: ItemRow,
@@ -295,6 +364,10 @@ export function createDispatchEngine(deps: DispatchDeps) {
       return 'skipped';
     }
     if (!driver.ready(dispatch.connection)) return 'waiting';
+    if (kind === 'first' && dispatch.submittedVia !== RECEPTIONIST_VIA) {
+      const door = await contactDoor(item, ref);
+      if (door !== 'go') return door;
+    }
     // One worker takes a person at a time, and only while the person still waits for this very message:
     // the claim is one conditional write that a second worker, however late it read the row, cannot repeat.
     // It is a lease, so a worker that died does not hold the person for good.
@@ -476,7 +549,9 @@ export function createDispatchEngine(deps: DispatchDeps) {
     };
     const queued = await store.all<{ id: string }>(
       `SELECT i.id FROM dispatch_items i JOIN dispatches d ON d.id = i.dispatch_id
-        WHERE i.state='queued' AND d.cancelled_at IS NULL ORDER BY d.created_at, i.position`,
+        WHERE i.state='queued' AND d.cancelled_at IS NULL AND (i.not_before IS NULL OR i.not_before <= ?)
+        ORDER BY d.created_at, i.position`,
+      [now().toISOString()],
     );
     for (const { id } of queued) {
       const item = await getItem(store, id);
@@ -637,6 +712,13 @@ export function createDispatchEngine(deps: DispatchDeps) {
           if (reply?.state === 'held') await dropHeldReply(store, reply.id, { reason: `dispatch_${kind}`, now: now() });
         }
         await updateItem(store, item.id, { state: 'closed', followUpDueAt: null }, now());
+      }
+      // A no given to Cardea is kept where every other tool asks too, so none of them writes either (PANT-4920).
+      const who = kind === 'opted_out' ? contactKeyOfAddress(item.address) : undefined;
+      const opened = who === undefined ? undefined : contactCheck();
+      if (who !== undefined && opened !== undefined) {
+        const kept = await recordContactHold(await opened, who, { what: 'no' });
+        return { ok: true, outcome: made, item: await reload(item), contactCheck: kept };
       }
       return { ok: true, outcome: made, item: await reload(item) };
     },

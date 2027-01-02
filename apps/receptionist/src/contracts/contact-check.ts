@@ -112,3 +112,9 @@ export function contactKeyOfAddress(address: string): ContactWho | undefined {
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { email: value.toLowerCase() };
   return undefined;
 }
+
+/** The checker Cardea uses when one is chosen but cannot be opened: every person is held, nothing is recorded. */
+export const UNREACHABLE_CONTACT_CHECK: ContactCheck = {
+  check: async () => ({ state: 'unreachable' }),
+  hold: async () => 'unreachable',
+};

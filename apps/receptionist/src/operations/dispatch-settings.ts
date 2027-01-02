@@ -25,4 +25,5 @@ export const dispatchSettings = {
     };
   },
   expireDays: async (store: Store) => repliesExpireDaysOf((await readSettings(store)).document),
+  contactCheck: async (store: Store) => (await readSettings(store)).document.adapters.contact_check?.id,
 };
