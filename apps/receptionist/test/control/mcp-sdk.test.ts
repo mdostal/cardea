@@ -98,6 +98,8 @@ describe('R0.18 MCP SDK spike (B6b.1)', () => {
     const mcp = createMcpSdkServer({ name: 'cardea-spike', version: '0.1.0' });
     mcp.registerTool({
       name: 'spike.echo',
+      title: 'Echo a greeting',
+      annotations: { readOnlyHint: true, destructiveHint: false },
       description: 'Echo a greeting for the MCP SDK spike.',
       inputSchema,
       outputSchema,
@@ -118,6 +120,10 @@ describe('R0.18 MCP SDK spike (B6b.1)', () => {
     try {
       await stdioClient.connect(createInMemoryStdioClientTransport(clientToServer, serverToClient));
       const list = await stdioClient.listTools();
+      expect(list.tools[0]).toMatchObject({
+        title: 'Echo a greeting',
+        annotations: { readOnlyHint: true, destructiveHint: false },
+      });
       expect(list.tools.map((t) => t.name)).toContain('spike.echo');
 
       const called = await stdioClient.callTool({
@@ -165,6 +171,10 @@ describe('R0.18 MCP SDK spike (B6b.1)', () => {
       await httpClient.connect(transport);
 
       const list = await httpClient.listTools();
+      expect(list.tools[0]).toMatchObject({
+        title: 'Echo a greeting',
+        annotations: { readOnlyHint: true, destructiveHint: false },
+      });
       expect(list.tools.map((t) => t.name)).toContain('spike.echo');
 
       const called = await httpClient.callTool({

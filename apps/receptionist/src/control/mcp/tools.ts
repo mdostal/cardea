@@ -65,6 +65,13 @@ export function operationToMcpTool(
   const deniedLimiter = meta?.deniedLimiter ?? deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
   return {
     name: op.name,
+    title: op.name
+      .split(/[._-]/)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' '),
+    // Conservatively mark every mutation as potentially destructive, including approval requests.
+    // Hints describe the operation; scopes and approval gates remain the authority.
+    annotations: { readOnlyHint: !op.mutates, destructiveHint: op.mutates },
     description: op.description,
     inputSchema: extendInputWithConfirm(op),
     outputSchema: envelopeResponseSchema,

@@ -202,6 +202,14 @@ describe('R0.18 MCP over stdio (B6b.13, B6b.23)', () => {
           .map((op) => op.name)
           .sort();
         expect(actual).toEqual(expected);
+        for (const tool of list.tools) {
+          expect(tool.title, tool.name).toMatch(/^[A-Z]/);
+          const op = operations.get(tool.name);
+          expect(tool.annotations, tool.name).toMatchObject({
+            readOnlyHint: !op?.mutates,
+            destructiveHint: op?.mutates,
+          });
+        }
       } finally {
         await client.close();
         await stdio.close();

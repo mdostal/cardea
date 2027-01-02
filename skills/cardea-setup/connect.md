@@ -67,6 +67,8 @@ A running Cardea can also serve MCP over HTTP on its own machine; it is off by d
 
 ## The skills
 
+For Claude Code and Codex, the local plug-in bundles all four skills and the MCP connection, with read-only access by default. See `docs/plugins.md` in the source (or the bundled README). Choose write access explicitly before asking it to set up or change an install.
+
 A client without skills reads the same guides as MCP prompts (`set_up`, `daily_use`, `change_settings`, `move_to_server`, `troubleshoot`) or as `cardea://guide/` resources; there is nothing to install. For a client that loads skills from a folder, copy the four folders in `skills/` of the Cardea source into it. After the one-line install that source is in `.local/share/cardea-app/app/skills` in your home folder.
 
 ## Check it

@@ -18,6 +18,8 @@ export interface McpToolDefinition<
   TOutput extends z.ZodType | undefined = z.ZodType | undefined,
 > {
   name: string;
+  title: string;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
   description: string;
   inputSchema: TInput;
   outputSchema?: TOutput;
@@ -62,6 +64,8 @@ export interface McpServerInstance {
 
 interface StoredTool {
   name: string;
+  title: string;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
   description: string;
   inputSchema: z.ZodType;
   outputSchema?: z.ZodType;
@@ -98,6 +102,8 @@ function buildSdkServer(info: McpServerInfo, { tools, prompts, resources }: Offe
     const registered = server.registerTool(
       tool.name,
       {
+        title: tool.title,
+        annotations: tool.annotations,
         description: tool.description,
         inputSchema: tool.inputSchema,
         ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
@@ -146,6 +152,8 @@ export function createMcpSdkServer(info: McpServerInfo): McpServerInstance {
     registerTool(tool) {
       tools.push({
         name: tool.name,
+        title: tool.title,
+        annotations: tool.annotations,
         description: tool.description,
         inputSchema: tool.inputSchema,
         outputSchema: tool.outputSchema,

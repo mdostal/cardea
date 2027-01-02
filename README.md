@@ -362,6 +362,8 @@ The operator can steer a live phone call through the operator API: say a line, t
 
 Claude Code, Codex or any other MCP client can set Cardea up and run it, from an empty install on: connect it to `cardea mcp --scope write` and ask for the next step of the setup. You approve what matters and type keys yourself, at the terminal. [`AGENTS.md`](AGENTS.md) is where an agent starts, [`skills/cardea-setup/connect.md`](skills/cardea-setup/connect.md) has the configuration to copy.
 
+The [local plug-in package](docs/plugins.md) installs the four skills and a read-only MCP connection together in Claude Code or Codex.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.

@@ -648,3 +648,6 @@ tickets:
   PANT-5098:
     kind: fix
     why: "Release signing finds GNU tar as gtar on a Mac and stops plainly without it; the two tests that pack a compiled program skip where there is none. Proved by test/scripts/prebuilt.test.ts."
+  PANT-5040:
+    kind: chore
+    why: "Local Claude Code and Codex plugin packaging of the existing skills and MCP connection; tool titles and mutation hints from the registry. Proved by test/scripts/plugin-pack.test.ts and apps/receptionist/test/control/mcp-stdio.test.ts; no new operation or permission."
