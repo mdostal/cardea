@@ -1,6 +1,6 @@
 // The owner's Drive, for the owner only (PANT-5011, D269). This is the one door to `adapters/drive`: the `drive.*`
 // operations open it, and nothing a caller talks to does. No receptionist, channel, knowledge level or in-call
-// step imports it (test/drive/caller-wall.test.ts), so what sits in the owner's folders, company records, equity
+// step imports it (test/boundary/drive-owner-only.test.ts), so what sits in the owner's folders, company records, equity
 // and spending among it, has no path to a caller.
 
 import type { GrantSeams } from '../adapters/calendar/google/grant.js';
