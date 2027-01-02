@@ -5,8 +5,10 @@
 //   control    category Cc: the control characters, tab and line ends included
 //   direction  control, and the property Bidi_Control: the marks that turn the writing direction. The joiners that
 //              Persian, the Indic scripts and emoji need are NOT in it, so those texts stay as they were written.
-//   hidden     control, and category Cf: every character without a shape of its own, the joiners too. For text
-//              that is a label, an identifier or a comparison, where nothing may hide.
+//   hidden     control, and category Cf, the format characters: nearly all have no shape of their own, the joiners
+//              too. A few do show and go as well: the Arabic number and verse signs (U+0600 to U+0605, U+06DD) and
+//              the tags inside the flags of England, Scotland and Wales. For a label, an identifier or a
+//              comparison, where nothing may hide.
 
 export type HiddenSet = 'control' | 'direction' | 'hidden';
 

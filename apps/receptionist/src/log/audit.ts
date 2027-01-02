@@ -509,7 +509,6 @@ export const MAX_AUDIT_CLIENT_LENGTH = 64;
 /** Strips control characters and caps an outside-supplied client name at 64 characters (B6b.28). */
 export function sanitizeClientName(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional stripping of control chars from untrusted clientInfo.
   const cleaned = withoutHidden(raw, 'control').trim();
   if (cleaned === '') return undefined;
   return cleaned.slice(0, MAX_AUDIT_CLIENT_LENGTH);

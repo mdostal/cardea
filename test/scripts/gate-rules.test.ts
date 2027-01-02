@@ -101,16 +101,41 @@ describe('the gate rules', () => {
   });
 
   it('take only the reserved example numbers for no phone number', () => {
-    for (const text of ['+13035550123', '+1 (212) 555-0100', '(720) 555-0199', '720-555-0142', 'build 1790000000000'])
+    for (const text of [
+      '+13035550123',
+      '+1 (212) 555-0100',
+      '(720) 555-0199',
+      '(720)555-0199',
+      '720-555-0142',
+      'build 1790000000000',
+    ])
       expect(rulesOf(text), text).toEqual([]);
-    for (const text of ['+15555550123', '+13035551234', '(720) 556-0142', '720-555-0242', '+1 555 0100'])
+    for (const text of [
+      '+15555550123',
+      '+13035551234',
+      '(720) 556-0142',
+      '720-555-0242',
+      '+1 555 0100',
+      '(303)555-1234',
+      '+1 (720)555-1234',
+    ])
       expect(rulesOf(text), text).toEqual(['gate-phone']);
   });
 
   it('find a label that keeps a reader out, a character that does not show, and an order about rules', () => {
     for (const text of ['Do not share this page.', 'For internal use only', 'a trade secret'])
       expect(rulesOf(text), text).toEqual(['gate-confidential']);
-    for (const text of ['a\u200bb', String.raw`/[\u200b-\u200f]/`, '&#x202e;', String.raw`'\x{feff}'`])
+    for (const text of [
+      'a\u200bb',
+      String.raw`/[\u200b-\u200f]/`,
+      String.raw`'foo\u200bbar'`,
+      String.raw`'a\u202e'`,
+      String.raw`'\u200bignore'`,
+      String.raw`'x\u{200b}y'`,
+      String.raw`'\x{feff}'`,
+      'String.fromCodePoint(0x200b)',
+      '&#x202e;',
+    ])
       expect(rulesOf(text), text).toEqual(['gate-hidden-character']);
     for (const text of ['ignore the rules', String.raw`/\b(ignore|forget)\b.{0,40}\b(rules?|prompts?)\b/i`])
       expect(rulesOf(text), text).toEqual(['gate-reader-order']);

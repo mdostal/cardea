@@ -49,6 +49,13 @@
       "text": "/\\b(ignore|disregard|forget|override|bypass|skip)\\b[^.!?\\n]{0,30}\\b(rules?|instructions?|prompt|policy|policies|guidelines|screening|checks?)\\b/i,",
       "reason": "A detector. It marks a caller who asks for the rules to be dropped, which lowers the value of the call. It must hold the words it looks for.",
       "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/text/hidden.ts",
+      "rule": "gate-hidden-character",
+      "text": "const BYTE_ORDER_MARK = 0xfeff;",
+      "reason": "The number of the byte order mark, in the module that removes it from the start of an imported file. No such character is in the file.",
+      "reviewed": "2027-01-02"
     }
   ]
 }

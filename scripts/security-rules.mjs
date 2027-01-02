@@ -33,7 +33,7 @@
 // A rule with `also` counts only in a file where the `also` pattern matches somewhere: it describes two
 // things done by the same file.
 
-/** @typedef {{ rule: string, about: string, pattern: RegExp, also?: RegExp, textOnly?: boolean }} Rule */
+/** @typedef {{ rule: string, about: string, pattern: RegExp, also?: RegExp, textOnly?: boolean, withBackslashes?: boolean }} Rule */
 
 const any = (...sources) => new RegExp(sources.map((source) => `(?:${source})`).join('|'));
 
@@ -341,6 +341,8 @@ export const GATE_RULES = [
       String.raw`(?<![\w.#/+-])\+?1[ .-]?(?!\(?[2-46-9]\d\d\)?[ .-]?555[ .-]?01\d\d(?!\d)|\(?5(?!55)\d\d\)?[ .-]?555[ .-]?01\d\d(?!\d))\(?[2-9]\d\d\)?[ .-]\d{3}[ .-]\d{4}(?![\w-])`,
       String.raw`(?<![\w.#/+-])\+1(?!(?:[2-46-9]\d\d|5(?!55)\d\d)55501\d\d(?!\d))(?:\d{7}|\d{10})(?!\d)`,
       String.raw`(?<![\w.#/+-])(?:\+1 )?(?!\(?(?:[2-46-9]\d\d|5(?!55)\d\d)\)?[ .-]{1,2}555[ .-]01\d\d(?!\d))\(?[2-9]\d\d\)?[ .-]{1,2}[2-9]\d\d[ .-]\d{4}(?![\w-])`,
+      // No space after the bracket of the area code.
+      String.raw`(?<![\w.#/+-])(?:\+?1[ .-]?)?\((?!(?:[2-46-9]\d\d|5(?!55)\d\d)\)555[ .-]?01\d\d(?!\d))[2-9]\d\d\)[2-9]\d\d[ .-]?\d{4}(?![\w-])`,
       // An area code left out: "+1 555 0100" is no number at all.
       String.raw`\+1 ?\(?555\)?[ .-]?\d{4}(?!\d)`,
     ),
@@ -361,10 +363,13 @@ export const GATE_RULES = [
     rule: 'gate-hidden-character',
     about: 'a character that does not show, raw or written as its code',
     textOnly: true,
+    withBackslashes: true,
     pattern: new RegExp(
       [
         String.raw`\p{Cf}`,
-        String.raw`\b[ux]\{?(?:0{0,2}ad|061c|180e|200[b-f]|202[a-e]|206[0-9a-f]|feff)\b`,
+        // Its code: a backslash with u, x or u{...}, a number, or an HTML entity.
+        String.raw`\\(?:u|u\{0{0,4}|x|x\{0{0,4})(?:0{0,2}ad|061c|180e|200[b-f]|202[a-e]|206[0-9a-f]|feff)(?:\}|(?![0-9a-f]{1,2}\}))`,
+        String.raw`(?<![0-9a-z])0x(?:00ad|061c|180e|200[b-f]|202[a-e]|206[0-9a-f]|feff)(?![0-9a-z])`,
         String.raw`&#x?(?:200[b-f]|202[a-e]|feff|820[3-7]|823[4-8]|65279);`,
       ].join('|'),
       'iu',
@@ -390,7 +395,7 @@ export const LISTABLE_RULE_NAMES = ['gate-phone', 'gate-confidential', 'gate-hid
 /**
  * The gate findings of one file: `[{ line, rule }]`, lines counted from 1. Each line is tested with its
  * backslashes removed, so the same text written as a regular expression or as an escaped string is found too.
- * In a `binary` file the rules marked `textOnly` are left out: a run of sound or picture bytes says nothing.
+ * A rule marked `withBackslashes` reads the line as it is. In a `binary` file the rules marked `textOnly` are left out: a run of sound or picture bytes says nothing.
  */
 export function gateFindingsOf(text, rules = GATE_RULES, { binary = false } = {}) {
   const found = [];
@@ -399,7 +404,8 @@ export function gateFindingsOf(text, rules = GATE_RULES, { binary = false } = {}
     if (lines[at].length === 0) continue;
     const line = lines[at].replaceAll('\\', '');
     for (const rule of rules)
-      if (!(binary && rule.textOnly) && rule.pattern.test(line)) found.push({ line: at + 1, rule: rule.rule });
+      if (!(binary && rule.textOnly) && rule.pattern.test(rule.withBackslashes ? lines[at] : line))
+        found.push({ line: at + 1, rule: rule.rule });
   }
   return found;
 }

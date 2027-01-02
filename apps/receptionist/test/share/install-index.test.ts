@@ -168,7 +168,7 @@ describe('a seeded home (S23.13)', () => {
     ['a contact name with its accent dropped', 'Thank zoe for waiting.', 'word'],
     ['an email local part', 'Greet tobiah warmly.', 'word'],
     ['an email domain label', 'Write lindqvistpost on the note.', 'word'],
-    ['a contact number, spelled out', 'Read back zero one seven seven slowly.', 'number'],
+    ['a contact number, spelled out', 'Read back two zero five five slowly.', 'number'],
     ['the forward number, spaced', 'Offer 0 1 3 4 for urgent calls.', 'number'],
     ['a meeting title', 'Confirm the draycott kickoff time.', 'word'],
     ['a booking title', 'Confirm the hollowmere survey time.', 'word'],

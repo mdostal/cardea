@@ -12,10 +12,10 @@
 // Exit 0 when every hit is allowed and the allow list is sound, 1 on a finding or an unsound allow list,
 // 2 on a usage error.
 //
-// --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs,
-//            (four of them may have listed lines, see below) applied to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what
-//            a release is packed from and what GitHub packs as the download zip of a branch (the compiled
-//            program a signed release archive adds is not read). Every file is
+// --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs, applied
+//            to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what a release is
+//            packed from and what GitHub packs as the download zip of a branch (the compiled program a signed
+//            release archive adds is not read). Four of the rules may have listed lines, see below. Every file is
 //            read, binary ones and lockfiles too, and every hit is printed as "path:line rule". With --root
 //            it reads an unpacked archive in <dir> instead, for the check of a zip that was really downloaded.
 //            It reads committed content: a change that is not committed yet is not seen.
@@ -444,6 +444,7 @@ function main() {
   // A fixture tree read with --root has no listed lines of its own.
   const list = options.root === undefined ? listedLines() : { lines: [], problems: [] };
   problems.push(...list.problems);
+  const used = new Set();
   const files = new Map();
   for (const path of paths) {
     if (SKIPPED.some((skip) => skip.test(path)) || SELF.includes(path)) continue;
@@ -457,9 +458,12 @@ function main() {
     const text = buffer.toString('utf8');
     // The six gate rules run here too, with the allow list: tests, fixtures and planning records hold such
     // lines on purpose. The archive check (--archive) runs them over what people download, with no list.
-    files.set(path, [...findingsOf(text), ...apartListed(path, text, gateFindingsOf(text), list.lines).found]);
+    files.set(path, [...findingsOf(text), ...apartListed(path, text, gateFindingsOf(text), list.lines, used).found]);
   }
   const { refused, stale } = judge(files, entries, { whole: !options.staged });
+  if (!options.staged)
+    for (const one of list.lines)
+      if (!used.has(one)) stale.push(`listed line ${one.path} (${one.rule}): no such line any more; remove it`);
   // No entry may list a gate rule for a file people download: there the archive check decides, with no list.
   if (options.root === undefined) problems.push(...gateEntriesInArchive(entries, archivedPaths(top)));
 
