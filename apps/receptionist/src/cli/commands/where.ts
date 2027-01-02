@@ -58,6 +58,18 @@ export function registerCommands(program: Command): void {
       },
       { flags: '--ssh-id <id>', field: 'sshKey', description: 'Hetzner project SSH key ID' },
       {
+        flags: '--public-key-file <file>',
+        field: 'publicKey',
+        read: 'text',
+        description:
+          'IONOS, Vultr, DigitalOcean: the file holding your SSH public key (one line starting with ssh-ed25519), installed on the new server so you can sign in',
+      },
+      {
+        flags: '--public-key <line>',
+        field: 'publicKey',
+        description: 'IONOS, Vultr, DigitalOcean: the SSH public key line itself, in place of --public-key-file',
+      },
+      {
         flags: '--monthly-usd <amount>',
         field: 'monthlyUsd',
         description: 'Monthly price before tax from host quote, including cents',

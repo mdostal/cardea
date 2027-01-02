@@ -5,7 +5,7 @@
 // has no order number.
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { z } from 'zod';
-import type { HostAdapter, Offer } from '../../contracts/host.js';
+import { type HostAdapter, type Offer, OrderNotPlaced } from '../../contracts/host.js';
 import { operatorPublicKey } from '../../where/operator-key.js';
 import { digitaloceanGuide } from '../provider-guides.js';
 
@@ -36,12 +36,7 @@ const droplet = z.object({
   droplet: z.object({ id: z.number().int().positive(), status: z.string().regex(/^[a-z_]+$/) }),
 });
 
-export interface DigitalOceanOptions {
-  /** The operator's SSH public key, installed for root; by default the Ed25519 one in the SSH folder of the home directory. */
-  publicKey?: () => Promise<string>;
-}
-
-export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOptions = {}): HostAdapter {
+export function digitalocean(send: typeof fetch = fetch): HostAdapter {
   async function request(path: string, token?: Secret, method = 'GET', body?: object): Promise<unknown> {
     if (!token?.reveal().trim()) throw new Error('DigitalOcean needs an API token.');
     const response = await send(api + path, {
@@ -117,7 +112,8 @@ export function digitalocean(send: typeof fetch = fetch, options: DigitalOceanOp
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== DIGITALOCEAN || offer.monthlyUsd !== current.monthlyUsd)
         throw new Error('Offer changed. Request a new quote.');
-      const key = await operatorPublicKey(options.publicKey);
+      // The operator's own public key, as they gave it with the order; it is installed for root.
+      const key = operatorPublicKey(offer.publicKey, (message, tell) => new OrderNotPlaced(message, tell));
       // The newest Debian DigitalOcean offers in this region, by the major version in its slug ("debian-13-x64").
       const debian = (
         await all('/images?type=distribution', 'images', image.extend({ regions: z.array(z.string()) }), token)

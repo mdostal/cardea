@@ -352,13 +352,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/src/where/operator-key.ts",
-      "rules": ["key-file-path"],
-      "reason": "The one reader of the operator's SSH public key: the .pub file only, and one Ed25519 public key line or nothing.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/src/wizard/apply.ts",
       "rules": ["secret-store-name"],
       "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
@@ -597,13 +590,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/test/where/operator-key.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Tests the one public-key reader.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/test/wizard-e2e/signalwire.test.ts",
       "rules": ["weak-hash"],
       "reason": "Signs a stand-in webhook the way the carrier does (HMAC-SHA1, fixed by the carrier).",
@@ -654,7 +640,7 @@
     },
     {
       "path": "docs/deploy.md",
-      "rules": ["key-file-path", "privilege", "service-manager"],
+      "rules": ["privilege", "service-manager"],
       "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -745,7 +731,7 @@
     },
     {
       "path": "docs/where-it-runs.md",
-      "rules": ["key-file-path", "privilege", "secret-store-name", "service-manager"],
+      "rules": ["privilege", "secret-store-name", "service-manager"],
       "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"

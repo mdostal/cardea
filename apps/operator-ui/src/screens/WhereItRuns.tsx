@@ -377,13 +377,13 @@ function Prices() {
       <Command
         note={
           <p className="small muted">
-            Vultr, and the others alike. Hetzner, DigitalOcean and IONOS need a key even for the quote; Hetzner also
-            needs --ssh-id.
+            Vultr, and the others alike. Hetzner, DigitalOcean and IONOS need a key even for the quote; Hetzner takes
+            --ssh-id in place of your public key file.
           </p>
         }
       >
         {
-          'cardea host quote --provider host.vultr --json\ncardea host rent <slug> --provider host.vultr --region ewr --plan <plan> --monthly-usd <price>\ncardea approve <id>'
+          'cardea host quote --provider host.vultr --json\ncardea host rent <slug> --provider host.vultr --region ewr --plan <plan> --monthly-usd <price> --public-key-file <file>\ncardea approve <id>'
         }
       </Command>
     </Step>
