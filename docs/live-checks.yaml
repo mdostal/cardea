@@ -1372,7 +1372,7 @@ checks:
       - the label on its camera shows exactly that, on one line
   - id: mailbox-search
     tickets: [PANT-5010]
-    where: docs/channels.md (Searching the mailbox); apps/receptionist/test/operations/mail.test.ts, apps/receptionist/test/adapters/channel/gmail/find.test.ts (stand-in mailboxes)
+    where: docs/channels.md (Searching the mailbox); apps/receptionist/test/operations/mail.test.ts, apps/receptionist/test/adapters/channel/gmail/find.test.ts, apps/receptionist/test/adapters/channel/imap/finder.test.ts (stand-in mailboxes)
     title: Searching a real Gmail and IMAP mailbox while the live channel runs
     criterion: >-
       With a test Gmail and a test IMAP mailbox connected and the service running: `cardea mail search` with words,
