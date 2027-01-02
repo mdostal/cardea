@@ -57,7 +57,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.5",
-    "dostal-tools": "https://codeload.github.com/mdostal/dostal-tools/tar.gz/44bfd4c3739b7583e16ee0b63e846d0323dec1a9",
+    "dostal-tools": "https://codeload.github.com/mdostal/dostal-tools/tar.gz/2a996cbc34f5627d392521a6e6a53bb9fdc8ae29",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "5.1.2",
