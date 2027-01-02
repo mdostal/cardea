@@ -14,12 +14,12 @@ import {
 import { LIVEKIT_SERVER_PINS } from '../../../src/adapters/voice-runtime/livekit/pins.js';
 import { CAPABILITY_IDS } from '../../../src/capabilities.js';
 import { binaryPath } from '../../../src/tunnel/binary.js';
-import type { CloudflaredPins } from '../../../src/tunnel/pins.js';
+import type { ToolPins } from '../../../src/tunnel/pins.js';
 
 const FAKE_SERVER = Buffer.from('#!/bin/sh\necho fake livekit-server\n');
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-const PINS: CloudflaredPins = {
+const PINS: ToolPins = {
   ...LIVEKIT_SERVER_PINS,
   version: '9999.1.0',
   url: (asset) => `https://downloads.invalid/${asset}`,

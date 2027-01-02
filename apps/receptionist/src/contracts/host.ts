@@ -24,7 +24,14 @@ export interface HostAdapter {
    * `label` names this one order at the provider (server, instance or data center name), so an order whose
    * response was lost can be found there. Throws `OrderNotPlaced` when it stopped before asking to buy.
    */
-  rent(offer: Offer & { sshKey?: string; label?: string }, token: Secret): Promise<{ order: number; service?: string }>;
+  /**
+   * `publicKey` is the operator's SSH public key line, where the provider installs one on the new server
+   * (DigitalOcean, IONOS, Vultr); the operator gives it with the order, and Cardea looks for none itself.
+   */
+  rent(
+    offer: Offer & { sshKey?: string; label?: string; publicKey?: string },
+    token: Secret,
+  ): Promise<{ order: number; service?: string }>;
   inspect(service: string, token: Secret): Promise<{ service: string; state: string }>;
   release(service: string, token: Secret, confirmation?: Secret): Promise<'requested' | 'confirmed'>;
 }

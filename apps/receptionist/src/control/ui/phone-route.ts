@@ -37,6 +37,7 @@ import type { ChangeBy, OperationServices, PhoneLineServices } from '../../opera
 import { byNumber, importLines, LINE_LABEL_MAX, lines } from '../../phone/lines.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
+import { LINK_REMOVED, REMOVED_PROVIDER } from '../../tunnel/port.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
 import { adapterChoiceKey, adapterFieldKey } from '../../wizard/plan.js';
 import { type KeyField, keyFieldsOf } from '../../wizard/secret-fields.js';
@@ -465,11 +466,16 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     }
     const before = (await phone.asked(home, slug))?.intent;
     const tunnel = await services.tunnelStatus?.(home);
+    // An install still set to the changing link of versions before 0.1.3 has no address a number could be
+    // connected to (D264). It is said here, before anything is bought, and no choice is made for the operator.
+    if (tunnel?.provider === REMOVED_PROVIDER) throw new PhoneRefusal(LINK_REMOVED);
+    // What such a version stored for this assistant is not carried on; the install's present choice is.
+    const kept = (before?.publicAddress.provider as string | undefined) === REMOVED_PROVIDER ? undefined : before;
     const publicAddress: PhoneIntent['publicAddress'] =
-      before?.publicAddress ??
+      kept?.publicAddress ??
       (tunnel?.provider === 'own_url' && tunnel.publicBaseUrl !== undefined
         ? { provider: 'own_url', url: tunnel.publicBaseUrl }
-        : { provider: tunnel?.provider === 'tailscale' ? 'tailscale' : 'cloudflared' });
+        : { provider: 'tailscale' });
     const outcome = await phone.finish(home, slug, by, {
       number: { choice, e164: number, buy: 'named', country: where },
       publicAddress,

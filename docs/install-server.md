@@ -27,7 +27,7 @@ If your provider has a firewall of its own in front of the server, open 22, 80 a
 2. Fetch the installer and run it. It takes a few minutes.
 
    ```sh
-   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install-server
+   curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install-server
    sudo bash install-server
    ```
 
@@ -149,7 +149,7 @@ It prints the configuration for the device and the address the page has there. O
 
 - **How is it doing:** `sudo cardea-server status` and `sudo cardea doctor`. Any other command works too, with `sudo cardea` in front.
 - **Updates** work as on a computer, from signed releases: `sudo cardea update apply --yes`, or the page ([updates.md](updates.md)). A live call finishes first.
-- **The installer, Caddy and Node:** fetch the installer again and run it. It repairs what is missing and leaves a running Cardea alone.
+- **The installer, Caddy and Node:** fetch the installer again and run it. It repairs what is missing and leaves a running Cardea alone. From 0.1.3 the program folder no longer holds the installer, so an update does not bring a newer `cardea-server`: fetch `install-server` of the release you run. A `cardea-server` from before 0.1.3 stops with a missing-file message when its install is run again after the update; `status`, `pack`, `unpack` and `uninstall` still work.
 - **Backups:** see [deploy.md](deploy.md#7-backup-and-restore).
 - **Debian's own updates** are yours: `sudo apt-get update && sudo apt-get upgrade`.
 

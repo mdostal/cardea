@@ -119,8 +119,8 @@ reach.phone: false
 # channel.phone-twilio.maxConcurrentCalls: "3"
 # channel.phone-twilio.same_account_as_number: true
 
-# --- The public address: cloudflared (a quick tunnel, new address on every start) or own_url ---
-# public_address.provider: cloudflared
+# --- The public address: tailscale (a free address that stays the same) or own_url ---
+# public_address.provider: tailscale
 # public_address.provider: own_url
 # public_address.url: "https://calls.example.com"
 

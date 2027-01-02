@@ -107,7 +107,7 @@ const RENT_STEP: CoreWizardStep = {
     },
   ],
 };
-// Only OVH US is installed after the order, so only it asks the name scripts/install-server gets a certificate
+// Only OVH US is installed after the order, so only it asks the name the server installer gets a certificate
 // for (PANT-3688).
 const OVH_RENT_STEP: CoreWizardStep = {
   ...RENT_STEP,

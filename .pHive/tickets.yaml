@@ -491,7 +491,7 @@ tickets:
   PANT-3711:
     kind: fix
     status: done
-    why: "On a Mac with nobody signed in at the screen (reached over SSH), the installer runs Cardea in the background session of the account and marks its launchd agent for it; before, macOS refused the desktop session and the install ended without a running Cardea. A restart after an update from a terminal uses the same session. Proved by test/scripts/install.test.ts, apps/receptionist/test/cli/restart.test.ts and a run of Install Cardea.app's installer on such a Mac."
+    why: "On a Mac with nobody signed in at the screen (reached over SSH), the installer runs Cardea in the background session of the account and marks its launchd agent for it; before, macOS refused the desktop session and the install ended without a running Cardea. A restart after an update from a terminal uses the same session. Proved by cardea-ops:test/installers/install.test.ts, apps/receptionist/test/cli/restart.test.ts and a run of Install Cardea.app's installer on such a Mac."
   PANT-3716:
     kind: study
     why: "What Cardea needs to run on Windows from an installer a person double-clicks, with no Ubuntu or terminal (docs/research/windows-install.md): what breaks natively with file and line, a simulated win32 unit-test run, three ways with size, warning and signing cost, and ten ordered tickets."
@@ -639,3 +639,9 @@ tickets:
   PANT-4968:
     kind: fix
     why: "Security cleanup for 0.1.2 (D257 to D260): no stored or typed Google password, pinned and checked Chrome package, a security lint, one service-manager module, ops tooling moved to the cardea-ops repository. Proved by apps/receptionist/test/adapters/meet-browser-account.test.ts, apps/receptionist/test/core/meeting-doctor.test.ts, test/scripts/security-lint.test.ts and apps/receptionist/test/service-manager/commands.test.ts."
+  PANT-4933:
+    kind: fix
+    why: "A hosting assistant waits for a late guest instead of leaving after five quiet minutes, alerts the owner once and leaves with the reason no_show. Proved by apps/receptionist/test/meetings/runner.guest-wait.test.ts and apps/receptionist/test/meetings/behaviour.leave-rules.test.ts."
+  PANT-4975:
+    kind: fix
+    why: "0.1.3 (D262 to D267): a check with no allow list over the files a download archive holds; the installers and the test server image move to the cardea-ops repository and are published as release files; the changing link leaves core. Proved by test/scripts/gate-rules.test.ts and test/scripts/release-archive.test.ts."

@@ -56,8 +56,6 @@ const created = z.object({ id: z.string().min(1).max(64) });
 const servers = list(z.object({ properties: z.object({ vmState: z.string().regex(/^[A-Z_]+$/) }) }));
 
 export interface IonosOptions {
-  /** The operator's SSH public key, installed for root; defaults to the one `where/operator-key.ts` reads. */
-  publicKey?: () => Promise<string>;
   /** Waits between state checks; tests pass one that returns at once. */
   pause?: (ms: number) => Promise<void>;
 }
@@ -125,7 +123,8 @@ export function ionos(send: typeof fetch = fetch, options: IonosOptions = {}): H
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== IONOS || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
-      const key = await operatorPublicKey(options.publicKey, (message) => new OrderNotPlaced(message));
+      // The operator's own public key, as they gave it with the order; it is installed for root.
+      const key = operatorPublicKey(offer.publicKey, (message, tell) => new OrderNotPlaced(message, tell));
       const [contract] = contracts.parse(await request(`${cloud}/contracts`, token)).items;
       const template = templates
         .parse(await request(`${cloud}/templates?depth=1`, token))

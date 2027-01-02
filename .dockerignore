@@ -18,3 +18,4 @@
 !apps/receptionist/tsconfig.json
 !apps/receptionist/src/
 !apps/operator-ui/package.json
+!release-files.sha256

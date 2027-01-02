@@ -70,6 +70,8 @@ COPY apps/receptionist/package.json apps/receptionist/
 COPY apps/operator-ui/package.json apps/operator-ui/
 COPY --from=build /app/packages/conversation/dist packages/conversation/dist
 COPY --from=build /app/apps/receptionist/dist apps/receptionist/dist
+# The list that names the two installers of this release by SHA-256 (where/release-files.ts reads it).
+COPY release-files.sha256 ./
 # Production dependencies of the application only; the engine is installed as a workspace package
 # and `cardea` is linked into node_modules/.bin.
 RUN npm ci --omit=dev --ignore-scripts --workspace @cardea/receptionist \

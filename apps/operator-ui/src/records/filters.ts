@@ -9,7 +9,7 @@ import { boundsOf, type Period, periodOf } from './period';
 export interface TypeChoice {
   value: string;
   label: string;
-  /** Null is everything but the tests. */
+  /** Null is everything but the tests, spam and what is archived. */
   kind: ConversationKind | null;
   /** One of them, and several, in a sentence. */
   one: string;
@@ -24,6 +24,14 @@ export const TYPES: readonly TypeChoice[] = [
   { value: 'meetings', label: 'Meetings', kind: 'meeting', one: 'meeting', many: 'meetings' },
   { value: 'typed', label: 'Typed', kind: 'typed', one: 'typed conversation', many: 'typed conversations' },
   { value: 'tests', label: 'Tests', kind: 'test', one: 'test', many: 'tests' },
+  { value: 'spam', label: 'Spam', kind: 'spam', one: 'spam conversation', many: 'spam conversations' },
+  {
+    value: 'archived',
+    label: 'Archived',
+    kind: 'archived',
+    one: 'archived conversation',
+    many: 'archived conversations',
+  },
 ];
 
 /** What a list opened from Insights is narrowed to besides (PANT-3892), in words. */

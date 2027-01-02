@@ -10,7 +10,7 @@ Each step is one command at the terminal. Every command is also an operation on 
 
 - Cardea is installed and `cardea doctor` passes on your computer. If not, start with the README ("Install in five minutes") and [first-receptionist.md](first-receptionist.md).
 - You know the short name (slug) of the receptionist you want to move: `cardea receptionist list`.
-- For a server: an SSH key in your SSH directory (`id_ed25519` and `id_ed25519.pub`). Make one with `ssh-keygen -t ed25519` if you do not have those files yet.
+- For a server: an SSH key pair of your own. `ssh-keygen -t ed25519` makes one if you have none, and says where it saved the public key (a file ending in `.pub`). Cardea does not look for your key: where a provider needs it, you name that file.
 
 ## 1. Choose where it runs
 
@@ -94,7 +94,7 @@ Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered 
 4. Open OVH's key page from the link it shows (the rights are filled in; leave the validity at one day) and type the three keys at the hidden prompts.
 5. Cardea then does what [install-server.md](install-server.md) does, and shows each step as it goes:
    1. the first login: compare the SSH fingerprint with the one in the OVH console, then type the server's initial Debian password once, so your SSH key is put there;
-   2. it copies `scripts/install-server` there;
+   2. it copies the server installer there: the `install-server` file of the release you run, taken from the folder of your release archive or update feed, else from the release's page, and used only when its SHA-256 is the one your Cardea names (`release-files.sha256`). Cardea gets and checks it before the order, so a server it could not install is not ordered;
    3. runs it: Cardea as its own user started at boot, Caddy with a certificate for the web name, a firewall and signed updates (`cardea-update.timer`);
    4. copies the receptionist there without its secrets and takes it in;
    5. sets the web name there with `cardea public-address set`, which you approve at that terminal;
@@ -102,9 +102,9 @@ Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered 
 
    Then type the receptionist's keys on the server (`ssh -t debian@<service> sudo cardea settings wizard <slug> <capability>`, as it lists them) and let that copy take the calls with `sudo cardea where answer`.
 
-The Cardea repository publishes no release that install-server can download yet. Until it does, build or fetch a release archive with its signature beside it and point Cardea at it before approving: `CARDEA_SERVER_RELEASE=/path/to/cardea-x.y.z.tar.gz` (the `.sig` next to it). Without it the install stops at step 3 and says so. install-server sets up no backups: connect them yourself on the server (section 7).
+install-server installs the newest signed release it finds published. To install another one (a build of your own, or a version that is not published), put the release archive, its signature and, for 0.1.3 or newer, its `install` file into one folder and point Cardea at the archive before approving: `CARDEA_SERVER_RELEASE=/path/to/cardea-x.y.z.tar.gz`. install-server sets up no backups: connect them yourself on the server (section 7).
 
-Keep the order number it prints. If anything stops after the order, the server is still paid for: `cardea host inspect <service>` shows it, and the message says how to finish by hand: copy `scripts/install-server` there and run `sudo bash install-server` ([install-server.md](install-server.md)), then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there.
+Keep the order number it prints. If anything stops after the order, the server is still paid for: `cardea host inspect <service>` shows it, and the message says how to finish by hand: copy the `install-server` file of your release there and run `sudo bash install-server` ([install-server.md](install-server.md)), then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there.
 
 **Hetzner, Vultr, DigitalOcean, IONOS** (Cardea orders the server; you finish the install):
 
@@ -115,7 +115,7 @@ cardea approve <id>
 cardea host inspect <id> --provider host.vultr                     # wait for running / active
 ```
 
-Hetzner also needs `--ssh-id <key-id>` (the SSH key you registered in the project); the others install `id_ed25519.pub` for you. Hetzner, DigitalOcean and IONOS need a key even for the quote; Vultr does not. When the server is running, find its address in the provider's console, log in as root, make a normal user and prepare it as in 2b, then run `cardea where move <slug> --host <user>@<address>`.
+Hetzner also needs `--ssh-id <key-id>` (the SSH key you registered in the project). IONOS, Vultr and DigitalOcean need `--public-key-file <file>`, the file holding your SSH public key (or `--public-key "<line>"` with the line itself), and install that key on the new server so that you can sign in. Hetzner, DigitalOcean and IONOS need a key even for the quote; Vultr does not. When the server is running, find its address in the provider's console, log in as root, make a normal user and prepare it as in 2b, then run `cardea where move <slug> --host <user>@<address>`.
 
 Keep the ID the rental prints: you need it to stop paying. If a rental breaks after the order was sent, Cardea names the order and keeps `host-pending-<order>.json` in the Cardea home; look for that order at the provider before trying again, then delete the file.
 
@@ -133,13 +133,12 @@ Each change is approved at the terminal; `cardea operator-address show` shows th
 
 **The public address (for the phone carrier)** is the https address the carrier sends calls to. It only exists for a receptionist with a phone number, and it serves only the call routes.
 
-- **Quick tunnel** (`cloudflared`, the wizard's default): nothing to buy and no certificate to manage, but the address changes on every start. Cardea points your number at the new one each time, so it works, with no uptime promise.
-- **A free fixed address** (`tailscale`): a Tailscale name that stays the same at every start, with no domain and no certificate to manage. `cardea public-address fixed`, or the button on the page; see [phone.md](phone.md#a-free-address-that-stays-the-same).
+- **A free fixed address** (`tailscale`, the wizard's default): a Tailscale name that stays the same at every start, with no domain and no certificate to manage. `cardea public-address fixed`, or the button on the page; see [phone.md](phone.md#a-free-address-that-stays-the-same).
 - **Your own https address** (`own_url`): for a number people rely on. On a server set up with [install-server.md](install-server.md) the page asks for the name, says which DNS record to make and checks it; the certificate comes by itself. `cardea public-address set <address>`, `check` and `show` do the same at the terminal. Anywhere else, put a web server with a certificate in front of `127.0.0.1:8753` that forwards only `/hooks/*`, `/ws/*` and `/_cardea/ping`, and choose `own_url` with that address.
 
 `cardea tunnel status` shows the public address in use; `cardea doctor` warns when it is not plain https.
 
-**On Windows (x64)** Cardea fetches its own `cloudflared.exe` for the quick tunnel and `livekit-server.exe` for browser voice, from pinned releases whose checksums it checks before anything is saved, and keeps them in the Cardea home. Tailscale is never fetched there: install it from tailscale.com first, and Cardea uses that install (in `Program Files` or on `PATH`); without one, `cardea operator-address set --provider tailscale` says Tailscale is not installed and changes nothing. Windows on ARM has no pinned release of either; use `own_url` and a LiveKit server of your own. Running these on a real Windows computer is not proven live yet (`docs/live-checks.yaml`, `windows-helper-binaries`).
+**On Windows (x64)** Cardea fetches its own `livekit-server.exe` for browser voice, from a pinned release whose checksum it checks before anything is saved, and keeps it in the Cardea home. Tailscale is never fetched there: install it from tailscale.com first, and Cardea uses that install (in `Program Files` or on `PATH`); without one, `cardea operator-address set --provider tailscale` says Tailscale is not installed and changes nothing. Windows on ARM has no pinned release of it; use a LiveKit server of your own. Running these on a real Windows computer is not proven live yet (`docs/live-checks.yaml`, `windows-helper-binaries`).
 
 ## 4. Check it answers
 
@@ -212,7 +211,7 @@ Do these in order, so nothing keeps billing and nothing is lost.
 Before relying on this guide, follow it word for word on a clean machine and a fresh server, and note every step that was unclear or failed:
 
 1. A clean Mac or Linux computer: install from the README, set up one receptionist with a phone number.
-2. Section 2a, then 2b against a fresh Debian server (or 2c with one rental), then 3 with a quick tunnel.
+2. Section 2a, then 2b against a fresh Debian server (or 2c with one rental), then 3 with the fixed free address.
 3. Section 4: a real call reaches the server.
 4. Sections 6 and 7: one `update check --host`, one backup, one restore into an empty home on a second machine.
 5. Section 8: release everything, and confirm with each provider that nothing is still billed.

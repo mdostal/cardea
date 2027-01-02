@@ -702,7 +702,8 @@ Whatever people in the meeting say or call themselves, nobody there can have it 
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
 | Nobody is left after there was company | 30 seconds; recorders do not count as people | `silent` |
-| Nobody says anything, or nobody came | Five minutes; not when it [only takes notes](#only-taking-notes-it-stays-to-the-end) and others are there | `silent` |
+| Nobody says anything, or nobody came | Five minutes; not when it [hosts and nobody came](#hosting-it-waits-for-the-guest), or [only takes notes](#only-taking-notes-it-stays-to-the-end) and others are there | `silent` |
+| Hosting, the guest did not come | At the planned end, or at `meetings.guest_wait_minutes` in place of it when you set it; never past `meetings.max_minutes` | `no_show` |
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
 | It was put out, or the meeting was closed | At once; it does not come back | `removed`, `ended` |
 | The line went | When the one rejoin did not get back in (below) | `lost` |
@@ -716,6 +717,15 @@ Where the receptionist only takes notes (the stance `notes`, `join --notes`, **O
 - **It makes room for its next meeting.** When that begins and this one is past its planned end, it leaves (`scheduled_end`) and joins the next at the following look, a few seconds later. Before the planned end it stays, and [you are told beforehand](#take-notes-in-my-meetings) about two of your own that overlap. A meeting joined by hand has no planned end, so it makes room for nothing.
 - **`meetings.max_minutes` still holds when you set it.** When you never did, it stays up to four hours, the most that setting allows, instead of one.
 - **Where nobody came, or the way in cannot tell who is there**, the rules in the table hold, with five quiet minutes. **By phone** nobody can be counted, so other rules hold, whatever its stance (PANT-4256): silence before the planned end never ends the meeting; after it, it stays while somebody was heard in the last five minutes; and at `meetings.max_minutes`, four hours at most, it always leaves. Dialled in again after a dropped line or a restart, it leaves when nobody is heard for three minutes. A meeting joined by hand has no planned end: there it leaves after twelve minutes in which nobody was heard. A meeting bot of another company also has its own time limit, `meetings.max_minutes`.
+
+#### Hosting, it waits for the guest
+
+Where it hosts the meeting (the stance `host`) and no person has come yet, five quiet minutes are no reason to go (PANT-4933). A meeting bot or note-taker of another company is not a person. An empty room meets a late guest with nobody in it, so it stays:
+
+- **Until the guest comes**, then the table holds, and the five quiet minutes count from the moment somebody came.
+- **Until the planned end**, or until `meetings.guest_wait_minutes` after it came in when you set it (in place of the planned end, earlier or later; `booked_end` puts it back to the planned end), and never past `meetings.max_minutes`. It then leaves as "the guest did not come" (`no_show`), not `silent`.
+- **The live view says "Waiting for the guest"**, and its opening line is marked "prepared, not said yet" until somebody came to hear it.
+- **You are told once** when the guest has not come `meetings.guest_alert_minutes` after it came in (5 by default; 0 never tells), and the live view then says that the guest is late.
 
 Every other stance leaves by the table alone.
 
@@ -1284,7 +1294,7 @@ Before anything is asked, Cardea says who will hear the meeting and what it cost
 It needs:
 
 - **A voice** (`cardea settings wizard studio tts`). The service does not speak; it plays what the receptionist's own voice says.
-- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already; a quick tunnel gets its address with the first `cardea start`.
+- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already; the fixed free address is published with the first `cardea start`.
 - **The right region.** An account belongs to one region. The default is `us-west-2`; for another one pass `--settings <file>` with `{"region": "eu-central-1"}` (or `us-east-1`, `ap-northeast-1`).
 
 `cardea doctor` says when the key, the voice or the public address is missing. It asks the service nothing. `cardea meetings joiners remove studio channel.meet-hosted` deletes both values.
@@ -1357,6 +1367,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
 | `meetings.rejoin_seconds` | 30 | 0 to 300 | no | How long the one rejoin after a dropped connection may take; 0 never rejoins, also not after Cardea was cut off. A removal is never rejoined. |
 | `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. When you never set it, up to 240 where it [only takes notes](#only-taking-notes-it-stays-to-the-end). |
+| `meetings.guest_wait_minutes` | not chosen (`booked_end`) | 1 to 240, or `booked_end` | yes | [Hosting](#hosting-it-waits-for-the-guest), how long it waits for the guest when nobody came; not chosen, until the planned end. `meetings.max_minutes` still holds. |
+| `meetings.guest_alert_minutes` | 5 | 0 to 240 | no | Hosting, after how many minutes without the guest you are told, once; 0 never tells. |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | `keep` | 1 to 3650, or `keep` | no, but a first or a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept; `keep` is until you delete it. |
 | `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |
@@ -1525,7 +1537,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 - **`MeetingMedia`**:
   - `kind: 'text'` (`TextMeetingMedia`): for joiners whose service transcribes and speaks (browser, hosted). Driven by the shared text session (`apps/receptionist/src/meetings/text-session.ts`).
   - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` with the meeting's contact via `attach(conversation, contact)`. Where the way in can ring the operator it also has `forward(targetId)`, which answers `{ reached: 'yes', over }` (`over` resolves when the operator has left) or `{ reached: 'no' }`; after a `no` it takes a second conversation, which only takes a message.
-- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `asked_to_end` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
+- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `no_show` | `asked_to_leave` | `asked_to_end` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
 
 ### The meeting runner
 

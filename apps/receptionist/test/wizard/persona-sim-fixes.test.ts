@@ -27,9 +27,9 @@ describe('persona simulation fixes (S11.20)', () => {
       expect(install, name).not.toContain(name);
     }
     expect(install).not.toMatch(/npm ci|git clone|Node 24/);
-    // Download then run, which leaves a file to read first, then the one line that does the same (PANT-4968).
-    // Nothing else is typed: the rest is in the browser (PANT-3452).
-    expect(install.match(/curl -fsSL\S* /g)).toEqual(['curl -fsSLO ', 'curl -fsSL ']);
+    // Download then run, which leaves a file to read first (PANT-4968). The one line that handed the download
+    // straight to a shell is gone (PANT-4975). Nothing else is typed: the rest is in the browser (PANT-3452).
+    expect(install.match(/curl -fsSL\S* /g)).toEqual(['curl -fsSLO ']);
     expect(install).not.toContain('--browser');
     expect(install).toContain('in your browser');
     expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');
@@ -116,12 +116,11 @@ describe('persona simulation fixes (S11.20)', () => {
     const help = PUBLIC_ADDRESS_STEP.help ?? '';
     expect(help).not.toContain('wss');
     expect(help).not.toContain('(https');
-    expect(help).toContain('Not sure? Keep the free link.');
-    expect(help).toContain('points your number at the new link each time it');
-    expect(help).toContain('Cloudflare does not promise it is always up.');
+    expect(help).toContain('Not sure? Keep the fixed free address.');
+    expect(help).toContain('It needs a free Tailscale account, once.');
     expect(help).not.toMatch(/reverse proxy|quick tunnel|cloudflared|own_url/);
     expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the phone company reaches this machine');
-    expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('cloudflared');
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('tailscale');
   });
 
   it('f07: the character choice says what a character is and that it is optional', () => {

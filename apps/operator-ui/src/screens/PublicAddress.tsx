@@ -103,7 +103,7 @@ export function PublicAddress({
     });
   const answers = address.state === 'answers';
   const underWay = address.state === 'open_link' || address.state === 'not_ready';
-  const checked = underWay || address.wanted !== null || (address.url !== null && address.state !== 'quick_tunnel');
+  const checked = underWay || address.wanted !== null || address.url !== null;
   return (
     <div className="stack">
       {address.lines.map((line) => (

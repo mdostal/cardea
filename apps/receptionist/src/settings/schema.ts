@@ -589,6 +589,13 @@ export const MEETING_NUMBERS = {
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
   /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
   rejoin_seconds: { default: 30, min: 0, max: 300 },
+  /**
+   * Hosting, how long after it was let in it waits for the first person (PANT-4933); null, the default, waits until
+   * the booked end. Recorders and note-takers are nobody. Its longest stay (`max_minutes`) still ends the wait.
+   */
+  guest_wait_minutes: { default: null, min: 1, max: 240 },
+  /** Hosting, how many minutes without a person before the operator is told once that the guest has not come; 0 never. */
+  guest_alert_minutes: { default: 5, min: 0, max: 240 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -735,6 +742,8 @@ const meetings = z.strictObject({
   keep_days: meetingNumber('keep_days'),
   deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
   rejoin_seconds: meetingNumber('rejoin_seconds'),
+  guest_wait_minutes: meetingNumber('guest_wait_minutes'),
+  guest_alert_minutes: meetingNumber('guest_alert_minutes'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -1221,6 +1230,10 @@ export interface MeetingSettings {
   deaf_notice_seconds: number;
   /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
   rejoin_seconds: number;
+  /** Hosting, minutes it waits for the first person; null waits until the booked end (PANT-4933). */
+  guest_wait_minutes: number | null;
+  /** Hosting, minutes without a person before the operator is told once; 0 never (PANT-4933). */
+  guest_alert_minutes: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -1304,7 +1317,7 @@ export function isIntroLink(value: string): boolean {
 /** The meeting settings of a document, each stored value or its default. */
 export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
   const stored = document.meetings ?? {};
-  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days'>) =>
+  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days' | 'guest_wait_minutes'>) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
     auto_join: stored.auto_join ?? 'anyone',
@@ -1341,6 +1354,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     keep_days: stored.keep_days ?? null,
     deaf_notice_seconds: number('deaf_notice_seconds'),
     rejoin_seconds: number('rejoin_seconds'),
+    guest_wait_minutes: stored.guest_wait_minutes ?? null,
+    guest_alert_minutes: number('guest_alert_minutes'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,

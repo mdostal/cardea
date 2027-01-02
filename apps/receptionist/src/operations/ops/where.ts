@@ -53,6 +53,8 @@ export const serviceView = z.strictObject({
   active: z.boolean(),
   /** False while the user's services wait for a login; null when that could not be read. */
   starts_at_boot: z.boolean().nullable(),
+  /** The full path of the file that defines the service; on this machine only. */
+  file: z.string().optional(),
 });
 
 const keyView = z.strictObject({ receptionist: z.string(), adapter: z.string(), name: z.string() });
@@ -67,7 +69,7 @@ const showOutput = z.strictObject({
   held: z.array(z.string()),
   /** Names of the keys to paste again after a move; never a value. */
   keys: z.array(keyView),
-  /** On a server set up by scripts/install-server: the tunnel that reaches the private page. */
+  /** On a server set up by the server installer: the tunnel that reaches the private page. */
   server: z.strictObject({ tunnel: z.string(), open: z.string() }).nullable(),
   next: z.string().optional(),
 });
@@ -75,7 +77,7 @@ const showOutput = z.strictObject({
 export const whereShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'where.show',
   description:
-    "Show where Cardea runs: this machine's user service that starts it at boot, whether this install answers or moved away, and which keys to paste again after a move.",
+    "Show where Cardea runs: this machine's user service that starts it at boot and the path of its file, whether this install answers or moved away, and which keys to paste again after a move.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },

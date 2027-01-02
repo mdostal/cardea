@@ -26,7 +26,7 @@ const runFileSchema = z.object({
 
 const extraSchema = z.object({
   pid: z.number().int().positive(),
-  /** The service restarts by itself on a program scripts/install put in its place (PANT-3605). */
+  /** The service restarts by itself on a program the installer put in its place (PANT-3605). */
   restarts_on_install: z.boolean(),
 });
 

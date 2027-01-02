@@ -16,7 +16,7 @@ export interface PublicEndpointDoctorInput {
 }
 
 const FIX =
-  'Run the Cardea setup wizard and choose a public address: a tunnel that Cardea starts, or your own https address.';
+  'Run the Cardea setup wizard and choose a public address: the free fixed address through Tailscale, or your own https address.';
 
 /**
  * No finding when no adapter declares routes. Otherwise `ok` when `public_base_url` is an https URL,

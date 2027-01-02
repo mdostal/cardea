@@ -276,6 +276,31 @@ class TelegramPoller extends TelegramClient {
   }
 }
 
+/**
+ * Asks Telegram who the bot of this token is: one read-only call (`getMe`) through the client the channel
+ * itself uses, so this file is the one place that knows where Telegram is. Setup's key check calls it. A
+ * refusal or a failed connection is thrown as the SDK names it, with the token taken out of the message.
+ */
+export async function telegramBotOf(
+  botToken: string,
+  opts: { transport?: TelegramTransport; timeoutMs?: number } = {},
+): Promise<{ id: number; username?: string }> {
+  const timers: ChatSdkTimers = {
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  };
+  const stop = new AbortController();
+  const transport = opts.transport === undefined ? {} : { transport: opts.transport };
+  const client = new TelegramClient(botToken, { ...transport, timers, stopped: stop.signal });
+  try {
+    return await client.call<BotIdentity>('getMe', {}, undefined, opts.timeoutMs);
+  } catch (error) {
+    throw sanitizeError(error, [botToken, botToken.split(':')[1]]);
+  } finally {
+    stop.abort();
+  }
+}
+
 /** Builds the `MessageChannelParts` of `channel.telegram`. */
 export function createTelegramBoundaryChannel(options: TelegramChatSdkConfig): ChatSdkChannelResult {
   // The second half of the token is the secret one, so it is taken out on its own too.

@@ -8,6 +8,8 @@ import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { whereHome } from './where-harness.js';
 
 const IONOS = ['--provider', 'host.ionos'];
+// The operator's own SSH public key, handed over with the order (D265): Cardea looks for none.
+const KEY = ['--public-key', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests operator@laptop'];
 
 describe('PANT-3029 IONOS rental', () => {
   it('setup points to the terminal and rents nothing', async () => {
@@ -57,7 +59,7 @@ describe('PANT-3029 IONOS rental', () => {
     });
     expect(ionos.spent()).toBe(false);
 
-    const rent = ['host', 'rent', 'studio', ...IONOS, '--region', 'us/las', '--plan', 'Basic Cube S'];
+    const rent = ['host', 'rent', 'studio', ...IONOS, ...KEY, '--region', 'us/las', '--plan', 'Basic Cube S'];
     expect((await h.cli([...rent, '--monthly-usd', '20.00', '--yes'])).code).not.toBe(0);
     expect((await h.cli([...rent, '--monthly-usd', '19.00'])).code).not.toBe(0);
     expect(ionos.spent()).toBe(false);

@@ -1,5 +1,6 @@
 // S11.08 (s11-where-it-runs): "this machine" and "start at boot" write a user service, and `cardea
 // status` shows it enabled. The service manager is a fake host: no unit reaches this machine's own.
+import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
@@ -45,7 +46,11 @@ describe('S11.08 this machine, started at boot', () => {
     });
     const text = await h.cli(['status']);
     expect(text.out).toMatch(/service: .*"enabled":true/);
-    expect((await h.cli(['where', 'show', '--json'])).out).toContain('"enabled": true');
+    const shown = JSON.parse((await h.cli(['where', 'show', '--json'])).out) as { service: { file: string } };
+    expect(shown.service).toMatchObject({ enabled: true });
+    // It prints where this home's service file is, so no document has to guess the path.
+    expect(isAbsolute(shown.service.file)).toBe(true);
+    expect(shown.service.file.endsWith(join('systemd', 'user', 'cardea.service'))).toBe(true);
   });
 
   it('this machine stays the default: Enter installs nothing and status shows no service', async () => {

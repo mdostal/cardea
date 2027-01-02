@@ -8,22 +8,18 @@ It is for people and small teams whose phone and calendar fill up with people a 
 
 **On a Mac, without Terminal:** download `Install-Cardea-<version>.zip` from the newest [release](https://github.com/mdostal/cardea/releases), double-click it, then open **Install Cardea** and press Install. Version 0.1 is unsigned. If macOS blocks it, go to **System Settings → Privacy & Security**, choose **Open Anyway**, then reopen **Install Cardea**. It does the same as the lines below and opens Cardea in your browser, signed in. [`docs/install-mac.md`](docs/install-mac.md) shows each click, including the one macOS asks for the first time.
 
-You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
+You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the lines of step 1 into its window.
 
 1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste these two lines and press Enter. The first downloads the installer into a file named `install`, which you or someone you trust can read before it runs; the second runs it:
 
 ```text
-curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
+curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install
 bash install
 ```
 
-   The top of that file lists everything it changes on your computer and how to undo it. The same thing as one line, without keeping the file:
+   The top of that file lists everything it changes on your computer and how to undo it. **The installers are separate from this repository.** Neither this repository nor its download holds an installer. They do still hold the part of Cardea that keeps it running as a service and the part that installs signed updates; [`SECURITY.md`](SECURITY.md) lists both, with everything else Cardea changes on a machine. The installer is a readable file of each release: every [release](https://github.com/mdostal/cardea/releases) lists its own `install` (for a computer) and `install-server` (for a server) with their checksums, and the address above is the one of this version. They are kept and tested in a separate tooling repository, and this repository names the two each release ships with by SHA-256 in [`release-files.sha256`](release-files.sha256).
 
-```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
-```
-
-2. Wait a few minutes. It installs the newest Cardea release after checking its signature, brings everything Cardea needs (Node from nodejs.org, checked against the checksum in the installer), asks for no administrator password and buys nothing. It edits none of your own files: it prints where the `cardea` command is, and adds it to your shell's startup file only if you run `bash install --add-to-path`. If the release does not match its signature, nothing is installed. If no release is published yet, it says so and changes nothing.
+2. Wait a few minutes. It installs the newest signed Cardea release after checking its signature (that can be an older version than this page: a release counts only once its archive is signed and published), brings everything Cardea needs (Node from nodejs.org, checked against the checksum in the installer), asks for no administrator password and buys nothing. It edits none of your own files: it prints where the `cardea` command is, and adds it to your shell's startup file only if you run `bash install --add-to-path`. If the release does not match its signature, nothing is installed. If no release is published yet, it says so and changes nothing.
 3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.
 
 You can finish setup and talk to your assistant without a number or a calendar, and connect them later under Settings. Home then takes you through the rest in this order: talk to it, make it yours (optional), teach it, connect your calendar, give it a number, switch it on. To update, run the same lines again: your assistants and keys are kept. More in [`docs/updates.md`](docs/updates.md#what-the-install-line-installs).
@@ -147,7 +143,7 @@ CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both li
 kill %1                                          # stops the service
 ```
 
-`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and a last line: `Answering phone calls for: <slugs>` when receptionists have a phone number, or "Not connected to any channel yet: no receptionist answers a phone number" when none has. For a receptionist with a phone number, `start` also opens the public listener, starts the public address the wizard chose (a quick tunnel is downloaded once, checked against its pinned hash, and gets a new address on every start) and points the number's voice webhook at it; a number that cannot be bound is logged with the command that retries it and does not stop the service. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
+`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and a last line: `Answering phone calls for: <slugs>` when receptionists have a phone number, or "Not connected to any channel yet: no receptionist answers a phone number" when none has. For a receptionist with a phone number, `start` also opens the public listener, publishes the public address the wizard chose (the fixed free address through Tailscale, unless you gave an address of your own) and points the number's voice webhook at it; a number that cannot be bound is logged with the command that retries it and does not stop the service. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 

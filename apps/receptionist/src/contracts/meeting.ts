@@ -67,6 +67,8 @@ export const LeaveReasonSchema = z.enum([
   'scheduled_end',
   'max_minutes',
   'silent',
+  /** It hosts the meeting and no person came while it waited for them (PANT-4933). */
+  'no_show',
   'asked_to_leave',
   /** It hosts the meeting, somebody asked to end it, and nobody objected: it ended for everybody. */
   'asked_to_end',

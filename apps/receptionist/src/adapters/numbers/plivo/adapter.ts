@@ -126,7 +126,7 @@ export type PlivoNumbers = NumbersAdapter & {
   moveTo(call: string, address: string): Promise<void>;
 };
 
-/** Plivo looks the address up before it takes it, and a new quick tunnel takes some seconds to be found. */
+/** Plivo looks the address up before it takes it, and a new address takes some seconds to be found. */
 const NEW_ADDRESS_PAUSES_MS = [4000, 6000, 10_000];
 const isUnknownAddress = (error: unknown) => error instanceof NumbersError && /\bvalid url\b/i.test(error.message);
 

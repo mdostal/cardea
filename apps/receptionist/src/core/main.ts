@@ -177,12 +177,13 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import type { Fetcher } from '../tunnel/check.js';
-import { listenerAt } from '../tunnel/port.js';
+import { LINK_REMOVED, LINK_REMOVED_FIX, listenerAt, REMOVED_PROVIDER } from '../tunnel/port.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
+import { parseSource } from '../update/source.js';
 import { localShell } from '../where/host.js';
 import { addOrganisation } from '../where/new-home.js';
 import { selfRestart } from '../where/self-restart.js';
@@ -324,7 +325,7 @@ export interface StartServiceOptions {
   /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
   talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
   /**
-   * Restarts this process on the program scripts/install put in its place; given, the service watches for
+   * Restarts this process on the program the installer put in its place; given, the service watches for
    * one and calls it once nothing is live (PANT-3605). Only the process owner (`cardea start`) gives it.
    */
   restartForUpdate?: () => Promise<void>;
@@ -490,6 +491,11 @@ export function instanceServices(
     install: {
       holdsKey: (home, key) => secretHeld(home, env, key),
       repoint: (home) => repointNumbers(home, phone, 'all'),
+    },
+    // A home that takes its releases from a folder finds the installers of a release there too.
+    async releaseFolder(home) {
+      const spec = parseSource((await update.settings(home)).source);
+      return spec.kind === 'folder' ? spec.path : undefined;
     },
   });
   // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
@@ -712,6 +718,10 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // An install from before 0.1.3 that is still set to the changing link has no way in (D264).
+        if ((await readTunnelStatus(home)).provider === REMOVED_PROVIDER) {
+          findings.push({ level: 'fail', message: LINK_REMOVED, fix: LINK_REMOVED_FIX });
+        }
         // The operator address, and whether the nonce check still passes through it.
         findings.push(...(await operatorAddress.doctor(home)));
         // Dialling into meetings needs the number and its carrier account; a note says which is missing.
@@ -1581,7 +1591,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
-    // A program scripts/install puts in place is picked up once nothing is live (PANT-3605).
+    // A program the installer puts in place is picked up once nothing is live (PANT-3605).
     const restartForUpdate = opts.restartForUpdate;
     installWatch =
       restartForUpdate === undefined

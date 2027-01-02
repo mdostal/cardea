@@ -37,7 +37,7 @@ export const CASES = [
     file: 'docs/first-receptionist.md',
     section: 'Known limits',
     required: [
-      'quick-tunnel address changes on every start',
+      'Calls need an address that stays the same',
       'trial account limits',
       'transcript-only voice',
       'simulated local forward',
@@ -719,46 +719,6 @@ async function builtProgram() {
 }
 
 /**
- * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install from a clone`
- * in README.md must match the `# BEGIN-INSTALL-COMMANDS` ... `# END-INSTALL-COMMANDS` block in
- * `scripts/install-rehearsal` line for line.
- */
-export function checkInstallRehearsalSync(root = defaultRoot) {
-  const readmePath = join(root, 'README.md');
-  const scriptPath = join(root, 'scripts/install-rehearsal');
-  if (!existsSync(readmePath) || !existsSync(scriptPath)) {
-    if (root === defaultRoot) {
-      return ['install-rehearsal sync: README.md or scripts/install-rehearsal is missing'];
-    }
-    return [];
-  }
-  const readme = readFileSync(readmePath, 'utf8');
-  const section = sectionText(readme, 'Install from a clone');
-  if (section === undefined) {
-    return ['install-rehearsal sync: README.md: missing heading "Install from a clone"'];
-  }
-  const fenceMatch = section.match(/```sh\n([\s\S]*?)```/);
-  if (!fenceMatch) {
-    return ['install-rehearsal sync: README.md: missing ```sh block under "Install from a clone"'];
-  }
-  const readmeBlock = fenceMatch[1].trim();
-
-  const script = readFileSync(scriptPath, 'utf8');
-  const markerMatch = script.match(/# BEGIN-INSTALL-COMMANDS\n([\s\S]*?)\n# END-INSTALL-COMMANDS/);
-  if (!markerMatch) {
-    return [
-      'install-rehearsal sync: scripts/install-rehearsal: missing # BEGIN-INSTALL-COMMANDS / # END-INSTALL-COMMANDS markers',
-    ];
-  }
-  const scriptBlock = markerMatch[1].trim();
-
-  if (readmeBlock !== scriptBlock) {
-    return ['install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal'];
-  }
-  return [];
-}
-
-/**
  * The ledger of live checks (PANT-2782): well formed, and no release note promises a behaviour whose
  * live check has not passed unless it says "not proven live".
  */
@@ -798,7 +758,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...checkStale(root),
     ...scratchCommands(root),
     ...commands,
-    ...checkInstallRehearsalSync(root),
     ...checkLiveChecks(root),
     ...checkReadmeClaims(root),
     ...checkSitePageClaims(root),

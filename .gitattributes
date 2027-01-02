@@ -2,11 +2,15 @@
 # release from its tag) and the archive GitHub makes for a branch or a tag both follow it. A clone is not
 # affected: it has every file.
 #
-# Left out: the planning records, the tests, the recorded research runs and the settings for coding agents.
-# None of them is read when Cardea is built, installed or run. Two parts of the planning folder are kept,
-# because the operator page and the website are built from them: the brand tokens and the logo.
+# Left out: the planning records, the tests, the recorded research runs, the settings and notes for coding
+# agents and contributors, and the scripts that check or release Cardea. None of them is read when Cardea is
+# built, installed or run. Two parts of the planning folder are kept, because the operator page and the
+# website are built from them: the brand tokens and the logo.
 # test/scripts/release-archive.test.ts checks both halves: what is left out, and that everything the build
-# reads is still there.
+# and the program read is still there.
+#
+# The installers are not in this repository at all: `install` and `install-server` are files of each
+# release, and release-files.sha256 (which is in the archive) names them by SHA-256.
 /.pHive/* export-ignore
 /.pHive/brand -export-ignore
 /.pHive/brand/* export-ignore
@@ -18,3 +22,41 @@
 /packages/*/test export-ignore
 /apps/operator-ui/e2e export-ignore
 /.claude export-ignore
+# Settings and notes for coding agents and contributors.
+/CLAUDE.md export-ignore
+/KICKOFF.md export-ignore
+/hive.config.yaml export-ignore
+/.vulcan export-ignore
+/.github export-ignore
+# Checks, and what only they use. They cannot run from an archive: it has no tests.
+/scripts/live-acceptance export-ignore
+/scripts/live-acceptance.config.mjs export-ignore
+/scripts/new-operator export-ignore
+/scripts/new-operator.config.mjs export-ignore
+/scripts/new-operator-inside export-ignore
+/scripts/acceptance-* export-ignore
+/scripts/smoke export-ignore
+/scripts/smoke.mjs export-ignore
+/scripts/container-check export-ignore
+/scripts/restore-drill export-ignore
+/scripts/research export-ignore
+/apps/receptionist/scripts export-ignore
+/scripts/test-* export-ignore
+/scripts/vitest-run-report.mjs export-ignore
+/scripts/lib export-ignore
+# Tools for people who change Cardea: the verify steps, the lints and scans with their tables and lists, the
+# documentation checks, and the release and website tools.
+/scripts/verify export-ignore
+/scripts/gate-summary export-ignore
+/scripts/check-pr-body export-ignore
+/scripts/hooks export-ignore
+/scripts/audit-* export-ignore
+/scripts/security-* export-ignore
+/scripts/lockfile-check.* export-ignore
+/scripts/scan.mjs export-ignore
+/scripts/scan-fixtures.txt export-ignore
+/scripts/docs-check.* export-ignore
+/scripts/story-status.* export-ignore
+/scripts/release-* export-ignore
+/scripts/site-build export-ignore
+/scripts/site-build.* export-ignore

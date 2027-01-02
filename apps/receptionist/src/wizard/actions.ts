@@ -22,6 +22,7 @@ import { offerNow } from '../phone/look.js';
 import { TUNNEL_PROVIDER_KEY } from '../phone/start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from '../phone/stored.js';
 import type { RouteBindings } from '../public/binding.js';
+import { LINK_REMOVED, REMOVED_PROVIDER } from '../tunnel/port.js';
 import type { PlanField } from './plan.js';
 import { WizardCancelled, type WizardPrompter } from './runner.js';
 import { PHONE_NUMBER_KEY, type PhoneIntent } from './steps/phone.js';
@@ -106,14 +107,23 @@ async function findOrBuy(
 export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent): Promise<PhoneEffectResult> {
   const lines: string[] = [];
   try {
-    await deps.install.set(TUNNEL_PROVIDER_KEY, intent.publicAddress.provider);
-    if (intent.publicAddress.provider === 'own_url' && intent.publicAddress.url !== undefined) {
-      await deps.install.set(PUBLIC_BASE_URL_KEY, intent.publicAddress.url);
-      lines.push('public address: your own https address is stored.');
-    } else if (intent.publicAddress.provider === 'tailscale') {
-      lines.push('public address: a free fixed address through Tailscale, published by cardea start.');
+    // A phone setup stored by a version before 0.1.3 may still name the changing link (D264). The install's
+    // present choice is used in its place; while that too is the changing link, nothing is written.
+    let provider: string | undefined = intent.publicAddress.provider;
+    if (provider === REMOVED_PROVIDER) {
+      provider = await deps.install.get(TUNNEL_PROVIDER_KEY);
+      if (provider !== 'tailscale' && provider !== 'own_url') return { ok: false, lines, reason: LINK_REMOVED };
+      lines.push(
+        `public address: the ${provider === 'own_url' ? 'https address of your own' : 'free fixed address'} chosen since is kept.`,
+      );
     } else {
-      lines.push('public address: a quick tunnel, started by cardea start; its address is new on every start.');
+      await deps.install.set(TUNNEL_PROVIDER_KEY, intent.publicAddress.provider);
+      if (provider === 'own_url' && intent.publicAddress.url !== undefined) {
+        await deps.install.set(PUBLIC_BASE_URL_KEY, intent.publicAddress.url);
+        lines.push('public address: your own https address is stored.');
+      } else {
+        lines.push('public address: a free fixed address through Tailscale, published by cardea start.');
+      }
     }
 
     if (intent.number.choice === 'skip') {
@@ -141,19 +151,19 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
     }
 
     const publicBaseUrl = await deps.install.get(PUBLIC_BASE_URL_KEY);
-    if (intent.publicAddress.provider === 'own_url' && publicBaseUrl !== undefined) {
+    if (provider === 'own_url' && publicBaseUrl !== undefined) {
       await bindPhoneNumber(
         { bindings: deps.bindings, numbers },
         { receptionistId: deps.receptionistId, numberId: number.numberId, publicBaseUrl },
       );
       lines.push('webhook: the number is bound to the public address.');
     } else {
-      // The route exists now; the tunnel's address is known, and bound, when the service starts.
+      // The route exists now; the fixed address is published, and bound, when the service starts.
       await deps.bindings.bindRoute(
         { receptionistId: deps.receptionistId },
         numbers.channelId ?? 'channel.phone-twilio',
       );
-      lines.push('webhook: bound by cardea start, once the tunnel has its address.');
+      lines.push('webhook: bound by cardea start, once the fixed address is published.');
     }
     return { ok: true, lines };
   } catch (error) {

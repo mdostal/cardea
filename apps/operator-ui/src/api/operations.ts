@@ -64,8 +64,12 @@ export interface ReceptionistSummary {
 }
 
 /** What a conversation is (PANT-3747); `missed` and `message` are parts of `call`. */
-export type ConversationType = 'call' | 'meeting' | 'typed' | 'test';
-export type ConversationKind = ConversationType | 'missed' | 'message';
+export type ConversationType = 'call' | 'meeting' | 'typed' | 'test' | 'spam';
+/** `archived` (PANT-4926) is in no other list: a list of it has only what was put away with `calls.archive`. */
+export type ConversationKind = ConversationType | 'missed' | 'message' | 'archived';
+
+/** What the operator marked a conversation with `calls.label` (PANT-4926); `none` clears it. */
+export type CallLabel = 'real' | 'test' | 'spam';
 
 /** What came of a conversation, or was made of it since (PANT-3892): `only` narrows a list to one. */
 export type ConversationMark =
@@ -81,6 +85,15 @@ export type ConversationMark =
   | 'rated_needs_work'
   | 'follow_up_open'
   | 'follow_up_late';
+
+/** What `calls.label` and `calls.archive` leave (PANT-4926). */
+export interface LabelState {
+  call_id: string;
+  label: CallLabel | null;
+  archived: boolean;
+  archived_at: string | null;
+  changed: boolean;
+}
 
 /** One row of `conversations.list`: a call as `calls.list` gives it, and whose it is. */
 export interface ConversationSummary extends CallSummary {
@@ -386,6 +399,9 @@ export interface CallSummary {
   listed_as?: string | null;
   /** The number the caller rang from (PANT-3747), only in `untrusted` and with `read_sensitive`. */
   caller_number?: string | null;
+  /** What the operator marked it (PANT-4926), and when it was archived; null for neither. */
+  label?: CallLabel | null;
+  archived_at?: string | null;
 }
 
 /**
@@ -2291,6 +2307,14 @@ export interface Operations {
     input: { slug: string; id: string; index: number; undo?: boolean };
     output: { call_id: string; index: number; done: boolean; done_at: string | null; changed: boolean };
   };
+  'calls.label': {
+    input: { slug: string; id: string; label: CallLabel | 'none' };
+    output: LabelState;
+  };
+  'calls.archive': {
+    input: { slug: string; id: string; undo?: boolean };
+    output: LabelState;
+  };
   'calls.actions.send': {
     input: { slug: string; id: string; actions?: number[] };
     output: { call_id: string; sent: number; to: string; delivery: string };
@@ -3137,7 +3161,7 @@ export interface PublicAddressView {
   wanted: string | null;
   state:
     | 'none'
-    | 'quick_tunnel'
+    | 'link_removed'
     | 'open_link'
     | 'not_ready'
     | 'dns_missing'

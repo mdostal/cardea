@@ -115,12 +115,12 @@ export function serverDisk(name: string): HomePath {
   return dir as HomePath;
 }
 
-/** What the server's `cardea public-address check --json` reports after scripts/install-server (PANT-3688). */
+/** What the server's `cardea public-address check --json` reports after the server installer (PANT-3688). */
 export const ADDRESS_RECORD = { type: 'A', name: 'calls.example.org', value: '192.0.2.10' } as const;
 
 /**
  * The server: Node 24 or Podman as asked; its `$HOME/.local/share/cardea` is a scratch folder. After
- * scripts/install-server (PANT-3688) its `/var/lib/cardea/moves` is one too, and `addressState` is what
+ * the server installer (PANT-3688) its `/var/lib/cardea/moves` is one too, and `addressState` is what
  * `cardea public-address check` reports; `installFails` makes install-server fail with that text.
  */
 export function fakeServer(

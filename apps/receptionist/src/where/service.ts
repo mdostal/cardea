@@ -102,6 +102,8 @@ export interface ServiceView {
   active: boolean;
   /** Null when it could not be read. */
   starts_at_boot: boolean | null;
+  /** The full path of the service's file, on this machine only: `cardea where show` prints it. */
+  file?: string;
 }
 
 export class ServiceError extends Error {

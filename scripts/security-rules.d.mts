@@ -12,3 +12,6 @@ export const RULES: Rule[];
 export const RULE_NAMES: string[];
 export const SKIPPED: RegExp[];
 export function findingsOf(text: string, rules?: Rule[]): Finding[];
+export const GATE_RULES: Rule[];
+export const GATE_RULE_NAMES: string[];
+export function gateFindingsOf(text: string, rules?: Rule[]): Finding[];

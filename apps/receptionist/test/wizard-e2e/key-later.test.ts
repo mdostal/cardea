@@ -162,7 +162,7 @@ describe('a carrier key given later at the terminal', () => {
       // Named as an answers file written before PANT-2932 does: the key is now asked by `stt.deepgram`.
       'channel.phone-plivo.DEEPGRAM_API_KEY': '[later]',
       'phone.buy': 'first_match',
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
     });
     const init = await h.run(['init', '--answers', answers]);
     expect(init.err, init.out).toBe('');

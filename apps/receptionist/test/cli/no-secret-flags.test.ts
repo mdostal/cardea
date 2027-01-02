@@ -7,6 +7,9 @@ import { cliServices } from '../../src/cli/services.js';
 import { operations } from '../../src/operations/index.js';
 
 const SECRET_NAME = /token|secret|key|pass|credential/i;
+// A public key is made to be handed out; the operation behind the flag refuses anything that is not one
+// Ed25519 public key line (D265).
+const PUBLIC = new Set(['public-key']);
 
 function commands(command: Command, path: string[] = []): { path: string; command: Command }[] {
   return [
@@ -22,6 +25,7 @@ function secretFlagFindings(program: Command): string[] {
       .filter((option) => {
         if (!option.required && !option.optional) return false; // boolean flags accept no value
         const names = [option.name(), option.long ?? '', option.short ?? ''];
+        if (PUBLIC.has(option.name())) return false;
         return names.some((name) => SECRET_NAME.test(name)) && !option.name().endsWith('-file');
       })
       .map((option) => `${path}: ${option.flags}`),
