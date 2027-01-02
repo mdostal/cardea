@@ -1,0 +1,47 @@
+id: s13-contact-check
+epic: cardea-s13-inbound-desk
+title: "Ask GigRadar before a first message: one shared contact check for every sender"
+status: done
+ticket: PANT-4920
+complexity: medium
+methodology: bdd
+depends_on: [s13-dispatch-outcomes]
+description: |
+  GigRadar holds the one answer to "may anybody write to this person?" (GigRadar PANT-4817), and every
+  sender shares it. A new application capability `contact_check` has the adapters `none` (the default)
+  and `gigradar`, chosen in the wizard or settings. Before a first message, by email address or LinkedIn
+  profile link, Cardea asks GigRadar's `check_contact`: `free` goes on, `taken` is not written (a
+  dispatch skips the person with `contact_taken`), `hold` waits until GigRadar's date, or 24 hours
+  when there is none (migration 0106 keeps the date). When GigRadar cannot be reached, the message is
+  held and asked about again 15 minutes later: silence is never read as free. Replies, follow-ups in an
+  open conversation and a one-pager a caller asked for need no check. The Gmail approval sends go
+  through the same check in the outgoing gate. `cardea outcomes add ... opted_out` records `no` with
+  `hold_contact`, so GigRadar answers `taken` from then on; `handover_notes --wait-until YYYY-MM-DD`
+  records `wait` with that day. Calls are not checked: GigRadar has no phone key.
+acceptance_criteria:
+- "Given a person GigRadar calls hold or taken, when a dispatch or the outgoing gate would send a first message, then none is sent."
+- "Given a \"no\" recorded in Cardea, then hold_contact records no, and GigRadar answers taken."
+- "Given GigRadar cannot be reached, when a first message would go out, then it waits and is asked about again."
+- "Given a reply in an open conversation, then no check is made."
+test_plan:
+- "apps/receptionist/test/adapters/contact-check/gigradar.test.ts"
+- "apps/receptionist/test/dispatch/contact-check.test.ts"
+- "apps/receptionist/test/outgoing/gate.test.ts"
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/contracts/contact-check.ts
+    purpose: "The contact_check capability: check and record"
+  - path: apps/receptionist/src/adapters/contact-check/gigradar.ts
+    purpose: "check_contact and hold_contact over GigRadar's MCP"
+  - path: apps/receptionist/src/dispatch/service.ts
+    purpose: "A dispatch asks before a first message and records a no or a wait"
+  - path: apps/receptionist/src/outgoing/gate.ts
+    purpose: "The approval sends ask too"
+files_to_modify:
+- file: docs/dispatch.md
+  change: "The contact check before a first message"
+proof:
+- "apps/receptionist/test/adapters/contact-check/gigradar.test.ts"
+- "apps/receptionist/test/dispatch/contact-check.test.ts"
+- "apps/receptionist/test/outgoing/gate.test.ts"
