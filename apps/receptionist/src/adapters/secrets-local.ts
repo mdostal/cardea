@@ -120,7 +120,7 @@ function assertPrivateAccess(
  * Reads a whole file after checking, on the opened descriptor, that it is a regular file with a private
  * mode. With `noFollow`, a symlink at the path is refused. Returns undefined when the file is missing.
  */
-function readPrivateFile(
+export function readPrivateFile(
   path: string,
   opts: { noFollow?: boolean; access?: AccessHost; noFollowFlag?: number | undefined } = {},
 ): string | undefined {
@@ -222,7 +222,7 @@ function lookupLine(text: string, name: string): string | undefined {
 }
 
 /** The text of a `_FILE` secret without its one trailing line break. */
-function stripTrailingNewline(text: string): string {
+export function stripTrailingNewline(text: string): string {
   return text.endsWith('\r\n') ? text.slice(0, -2) : text.endsWith('\n') ? text.slice(0, -1) : text;
 }
 

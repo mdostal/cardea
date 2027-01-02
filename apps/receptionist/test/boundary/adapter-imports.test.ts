@@ -39,6 +39,16 @@ const EXCEPTIONS: readonly { file: string; target: string; reason: string }[] = 
     reason:
       'on Windows checks secrets.env by its access list and refuses links where O_NOFOLLOW is missing (PANT-3727)',
   },
+  {
+    file: join('adapters', 'secrets-portunus.ts'),
+    target: join('home', 'guards'),
+    reason: 'makes the 0700 directory Portunus writes each value into through mkdirPrivate (PANT-5009)',
+  },
+  {
+    file: join('adapters', 'secrets-portunus.ts'),
+    target: join('home', 'access'),
+    reason: 'passes the access host on to the same private-file checks as secrets.local (PANT-5009)',
+  },
 ];
 
 /** Names of the engine entry that only the composition root may use. */
