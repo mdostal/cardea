@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { LiveConversation } from '../../src/contracts/channel.js';
 import { startTextSession } from '../../src/meetings/text-session.js';
 import { createVoiceGate, type GatedTextMedia } from '../../src/meetings/voice-gate.js';
-import { asksToStart, isShortNegativeToExpecting, welcomeRoom } from '../../src/meetings/welcome.js';
+import {
+  ARRIVAL_SETTLE_MS,
+  asksToStart,
+  COMING_WAIT_MS,
+  EXPECTING_PAUSE_MS,
+  EXPECTING_SETTLE_MS,
+  EXPECTING_SILENCE_LINE,
+  isShortNegativeToExpecting,
+  welcomeRoom,
+} from '../../src/meetings/welcome.js';
 import { type ScriptedTextMedia, scriptedJoiner } from '../support/scripted-joiner.js';
 import { LINK_TARGET, MEETING_ID, meetingRig, settle } from './rig.js';
 
@@ -28,10 +37,13 @@ async function room(expectedGuests = 2, waitForPeople = true) {
     media,
     rig,
     advance,
+    /** The first into an empty room is greeted once their audio had time to connect. */
     async count(n: number) {
+      const arriving = guests === 0 && n > 0;
       guests = n;
       media.signal(n ? 'participant_joined' : 'alone');
       await advance(1000);
+      if (arriving) await advance(ARRIVAL_SETTLE_MS);
     },
   };
 }
@@ -74,10 +86,37 @@ it('starts when the last invitee arrives', async () => {
 it('starts after two minutes from the greeting', async () => {
   const { run, media, count, advance } = await room();
   await count(1);
-  await advance(119999);
+  await advance(118_000);
   expect(media.spoken).toHaveLength(1);
-  await advance(1);
+  await advance(2_000);
   expect(media.spoken[1]).toContain('How can I help?');
+  await run.leave('operator');
+});
+
+it("waits for the first guest's audio to connect before it greets them (PANT-4924)", async () => {
+  let guests = 0;
+  const joiner = scriptedJoiner({ media: 'text' });
+  const join = joiner.join;
+  joiner.join = async (req) => {
+    const result = await join(req);
+    if (result.state === 'joined' && result.media.kind === 'text') result.media.guests = () => guests;
+    return result;
+  };
+  const rig = meetingRig([{ id: 'channel.meet-browser', joiner }], { expectedGuests: 1 });
+  const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'settle' }, target: LINK_TARGET });
+  await settle();
+  const media = joiner.media[0] as ScriptedTextMedia;
+  guests = 1;
+  media.signal('participant_joined');
+  // Seen at the next look at the room; the settle starts from there.
+  rig.clock.elapse(1000);
+  await settle();
+  rig.clock.elapse(ARRIVAL_SETTLE_MS - 100);
+  await settle();
+  expect(media.spoken).toEqual([]);
+  rig.clock.elapse(100);
+  await settle();
+  expect(media.spoken[0]).toContain('expecting anyone else to join?');
   await run.leave('operator');
 });
 
@@ -94,8 +133,8 @@ it('cancels the wait on departure and leaves an empty room silently', async () =
 it('greets the only guest immediately, handles short or clipped negatives without calling the model, and supports opting out', async () => {
   const { run, media, rig, count } = await room(1);
   await count(1);
-  expect(media.spoken[0]).toContain('expecting anyone else');
-  expect(media.spoken[0]).toContain('How can I help?');
+  expect(media.spoken[0]).toContain('Are we expecting anyone else to join?');
+  expect(media.spoken[0]).not.toContain('How can I help?');
   expect(media.spoken).toHaveLength(1);
   media.hear('Nope, that should be it.');
   await settle();
@@ -432,5 +471,109 @@ it('returns immediately from welcomeRoom when all expected guests are present (e
   );
   expect(ready).toBe(true);
   expect(started).toBe(true);
-  expect(spoken).toEqual(['Hi. Are we expecting anyone else? How can I help?']);
+  expect(spoken).toEqual(['Hi. Are we expecting anyone else to join?']);
+});
+
+describe('the pause after asking who else is coming (PANT-4924)', () => {
+  it('after 30 seconds of quiet it says it takes that as nobody, then asks how it can help', async () => {
+    const { run, media, rig, count, advance } = await room(1);
+    await count(1);
+    expect(media.spoken).toHaveLength(1);
+    await advance(EXPECTING_SETTLE_MS + EXPECTING_PAUSE_MS - 2_000);
+    expect(media.spoken).toHaveLength(1);
+    await advance(2_000);
+    expect(media.spoken.slice(1)).toEqual([EXPECTING_SILENCE_LINE, 'So, how can I help today?']);
+    expect(rig.fake.modelCalls()).toBe(0);
+    await advance(COMING_WAIT_MS);
+    expect(media.spoken).toHaveLength(3);
+    await run.leave('operator');
+    expect(rig.clock.pending()).toBe(0);
+  });
+
+  it('an answer before the 30 seconds are up ends the pause', async () => {
+    const { run, media, count, advance } = await room(1);
+    await count(1);
+    await advance(10_000);
+    media.hear('No, just me.');
+    await settle();
+    expect(media.spoken.slice(1)).toEqual(['So, how can I help today?']);
+    await advance(EXPECTING_PAUSE_MS);
+    expect(media.spoken).toHaveLength(2);
+    expect(media.spoken.join(' ')).not.toContain("didn't hear anything");
+    await run.leave('operator');
+  });
+
+  it('somebody on the way is waited for up to two minutes, then it asks how it can help', async () => {
+    const { run, media, rig, count, advance } = await room(1);
+    await count(1);
+    media.hear('Yes, my colleague is joining');
+    await settle();
+    expect(media.spoken[1]).toContain('take your time');
+    await advance(EXPECTING_PAUSE_MS + EXPECTING_SETTLE_MS);
+    expect(media.spoken).toHaveLength(2);
+    await advance(COMING_WAIT_MS - EXPECTING_PAUSE_MS - EXPECTING_SETTLE_MS - 2_000);
+    expect(media.spoken).toHaveLength(2);
+    await advance(2_000);
+    expect(media.spoken[2]).toBe('So, how can I help today?');
+    expect(rig.fake.modelCalls()).toBe(0);
+    await run.leave('operator');
+  });
+
+  it('the person they waited for arriving is told what is kept, then asked how it can help', async () => {
+    const { run, media, count } = await room(1);
+    await count(1);
+    media.hear("She's on her way");
+    await settle();
+    await count(2);
+    expect(media.spoken).toHaveLength(3);
+    expect(media.spoken[2]).toContain('take notes');
+    expect(media.spoken[2]).toContain('how can I help today?');
+    await run.leave('operator');
+  });
+});
+
+it('listens before it welcomes, so an answer to the welcome is heard and not only read (PANT-4924)', async () => {
+  const order: string[] = [];
+  const media = {
+    kind: 'text' as const,
+    onUtterance() {},
+    onState() {},
+    listen() {
+      order.push('listen');
+    },
+    async speak(text: string) {
+      order.push(text);
+    },
+    interrupt() {},
+    async close() {},
+  };
+  const timers = { setInterval: () => 0, clearInterval() {} };
+  const ac = new AbortController();
+  const conv = {
+    sessionId: 's-listen-first',
+    signal: ac.signal,
+    async *handler() {},
+    tick: () => undefined,
+    outcome: () => undefined,
+    finish: async () => ({ kind: 'ended', reason: 'completed', recordedAt: '2026-01-01T00:00:00.000Z' }),
+  } as unknown as LiveConversation;
+  const session = startTextSession({
+    media,
+    conversation: conv,
+    contact: { contactId: 'c1', assurance: 'claimed' },
+    timers,
+    welcome: {
+      guests: () => 1,
+      expected: 1,
+      name: 'Example Desk',
+      asks: () => true,
+      lines: () => ({ notice: 'Hi.', purpose: 'How can I help?' }),
+      greeted() {},
+      started() {},
+    },
+  });
+  await session.announced;
+  await settle(10);
+  await session.end({ by: 'operator_ended' });
+  expect(order).toEqual(['listen', 'Hi. Are we expecting anyone else to join?']);
 });
