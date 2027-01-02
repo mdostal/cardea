@@ -40,6 +40,7 @@
 /scripts/container-check export-ignore
 /scripts/restore-drill export-ignore
 /scripts/research export-ignore
+/apps/receptionist/scripts export-ignore
 /scripts/test-* export-ignore
 /scripts/vitest-run-report.mjs export-ignore
 /scripts/lib export-ignore

@@ -1,4 +1,4 @@
-// The installers of a release are files of their own (D262). A running Cardea uses one only when it is the file
+// The installers of a release are files of their own (D263). A running Cardea uses one only when it is the file
 // its own signed release names, wherever it came from: a folder of this machine or the release's download.
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -56,13 +56,25 @@ describe('a release file', () => {
     expect(text(await releaseFile('install', deps))).toBe(INSTALL);
   });
 
-  it('is refused when the file in the folder is not the named one, and the download is not tried instead', async () => {
+  it('is never taken from a folder when the file there is not the named one; the look goes on to the release page', async () => {
+    // A feed may already hold the next release. Its file is passed over, never used.
     const feed = folder({ 'install-server': `${SERVER}echo more\n` });
     const web = downloads({ 'install-server': SERVER });
+    const deps = { root: program(), version: '9.9.9', folders: [feed] };
+    expect(text(await releaseFile('install-server', { ...deps, fetchImpl: web.fetchImpl }))).toBe(SERVER);
+    expect(web.asked).toEqual(['https://github.com/mdostal/cardea/releases/download/v9.9.9/install-server']);
+
+    // No place has the named file: the refusal names the folder file that differed, whatever the page said.
+    const differs =
+      /release-folder-\w+\/install-server is not the install-server of Cardea 9\.9\.9: its SHA-256 differs.*It was not used\./;
+    await expect(releaseFile('install-server', { ...deps, fetchImpl: downloads({}).fetchImpl })).rejects.toThrow(
+      differs,
+    );
+    await expect(releaseFile('install-server', { ...deps, fetchImpl: never })).rejects.toThrow(differs);
+    // The page has another file too: that one is named, since it is what was tried last.
     await expect(
-      releaseFile('install-server', { root: program(), version: '9.9.9', folders: [feed], fetchImpl: web.fetchImpl }),
-    ).rejects.toThrow(/is not the install-server of Cardea 9\.9\.9: its SHA-256 differs.*It was not used\./);
-    expect(web.asked).toEqual([]);
+      releaseFile('install-server', { ...deps, fetchImpl: downloads({ 'install-server': 'a third\n' }).fetchImpl }),
+    ).rejects.toThrow(/releases\/download\/v9\.9\.9\/install-server is not the install-server of Cardea 9\.9\.9/);
   });
 
   it('is downloaded from the release files of the running version when no folder has it', async () => {
@@ -83,6 +95,35 @@ describe('a release file', () => {
       /answered 404: release 9\.9\.9 has no install file there/,
     );
     await expect(releaseFile('install', { ...deps, fetchImpl: never })).rejects.toThrow(/Could not download/);
+  });
+
+  it('is refused when the answer breaks off or is longer than an installer can be', async () => {
+    const deps = { root: program(), version: '9.9.9' };
+    const broken = (async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(SERVER.slice(0, 10)));
+            controller.error(new Error('connection reset'));
+          },
+        }),
+      )) as unknown as typeof fetch;
+    await expect(releaseFile('install-server', { ...deps, fetchImpl: broken })).rejects.toThrow(ReleaseFileError);
+    await expect(releaseFile('install-server', { ...deps, fetchImpl: broken })).rejects.toThrow(/Could not download/);
+
+    let read = 0;
+    const endless = (async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            read += 1;
+            controller.enqueue(new Uint8Array(256 * 1024));
+          },
+        }),
+      )) as unknown as typeof fetch;
+    await expect(releaseFile('install-server', { ...deps, fetchImpl: endless })).rejects.toThrow(/It was not used\./);
+    // Stopped soon after the limit of one megabyte, not read to an end that never comes.
+    expect(read).toBeLessThan(12);
   });
 
   it('is never used when the program has no list to check it against', async () => {

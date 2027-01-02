@@ -16,6 +16,7 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { systemdUnit, userService } from '../../src/service-manager/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { MoveError } from '../../src/where/move.js';
 import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { createWhereServices, type WhereDeps } from '../../src/where/services.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
@@ -331,6 +332,61 @@ describe('PANT-3022 host rental', () => {
     for (const key of KEYS) expect(approved.out).not.toContain(key);
     expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
   });
+  it('a server installer that cannot be had stops before anything is ordered, and the same approval rents once it can (PANT-4975)', async () => {
+    const remote = fakeServer();
+    const ovh = fakeOvh();
+    const commands: string[][] = [];
+    let installer: (() => Promise<Uint8Array>) | undefined;
+    const h = whereHome({
+      askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
+      deps: {
+        host: ovh.host,
+        terminal: (program, args) => {
+          commands.push([program, ...args]);
+          return true;
+        },
+        // No test installer at first: the real look runs, in a program folder that names none and with no network.
+        installer: () =>
+          installer?.() ??
+          Promise.reject(new MoveError('install-server is not the one this release names. It was not used.')),
+        ssh: (host) => {
+          if (host !== `debian@${service}`) throw new Error('Wrong destination');
+          return remote.host;
+        },
+      },
+    });
+    const made = await h.services.initInstance(
+      h.home,
+      request(
+        {
+          ...alphaAnswers('studio'),
+          'where.skip': false,
+          'where.place': 'rent-server',
+          'where.provider': 'host.ovh-us',
+          'where.region': 'US-WEST-OR',
+          'where.address': 'calls.example.org',
+        },
+        { [ACCOUNT_KEY]: Secret.of(HANDED) },
+      ),
+    );
+    const id = (made.ok ? (made.where ?? []).join(' ') : made.reason).match(/cardea approve (\S+)/)?.[1] ?? '';
+    expect(id).not.toBe('');
+
+    const refused = await h.cli(['approve', id]);
+    expect(refused.code).not.toBe(0);
+    expect(`${refused.out}${refused.err}`).toMatch(
+      /Nothing was ordered\. install-server is not the one this release names/,
+    );
+    expect(ovh.ordered()).toBe(false);
+    expect(commands).toEqual([]);
+    expect(remote.host.calls).toEqual([]);
+
+    installer = async () => new TextEncoder().encode(INSTALLER);
+    const approved = await h.cli(['approve', id, '--json']);
+    expect(approved.err).toBe('');
+    expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
+    expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
   it('refuses both catalog drift and a changed checkout total', async () => {
     const ovh = fakeOvh(11);
     const offer = await ovh.host.quote('US-EAST-VA');
@@ -445,8 +501,9 @@ describe('PANT-3022 host rental', () => {
     expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
     expect(remote.host.everything()).not.toContain(HANDED);
   });
-  // D262: the installers are release files of their own. The move takes them from the folder of the release
-  // archive or of a local update feed, or from the release's download, and only when they are the named files.
+  // D263: the installers are release files of their own. The install of a rented server takes the server installer
+  // from the folder of the release archive, from a local update feed or from the release page, and uses it only
+  // when it is the file this release names. All of it is settled before the first login.
   describe('the installers of a release', () => {
     const SERVER_INSTALLER = '#!/usr/bin/env bash\n# install-server of the release (test)\n';
     const PROGRAM_INSTALLER = '#!/usr/bin/env bash\n# install of the release (test)\n';
@@ -492,7 +549,7 @@ describe('PANT-3022 host rental', () => {
     }
     const move = { slug: 'studio' as Slug, host: SERVER, address: 'calls.example.org' };
 
-    it('moves to a server with the server installer of a local update feed, when it is the named file', async () => {
+    it('installs a server with the server installer of a local update feed, when it is the named file', async () => {
       const remote = fakeServer();
       const files = release({ server: SERVER_INSTALLER });
       const { h, where } = await homeWith({ root: files.root, releaseFolder: async () => files.folder }, remote);
@@ -518,6 +575,56 @@ describe('PANT-3022 host rental', () => {
       expect(ran?.argv.slice(-2)).toEqual(['--from', 'cardea-9.9.9.tar.gz']);
     });
 
+    it('takes the named file from the release page when the feed already holds the next release (its file differs)', async () => {
+      const remote = fakeServer();
+      const files = release({ server: `${SERVER_INSTALLER}# of the next release\n` });
+      const asked: string[] = [];
+      const { h, where } = await homeWith(
+        {
+          root: files.root,
+          releaseFolder: async () => files.folder,
+          fetchImpl: (async (input: string | URL | Request) => {
+            asked.push(String(input instanceof Request ? input.url : input));
+            return new Response(SERVER_INSTALLER);
+          }) as typeof fetch,
+        },
+        remote,
+      );
+      await where.installOnServer(h.home, move);
+      expect(asked).toEqual(['https://github.com/mdostal/cardea/releases/download/v9.9.9/install-server']);
+      expect(sent(remote, 'install-server')).toBe(SERVER_INSTALLER);
+    });
+
+    it('beside an archive of another release, the install file goes along for the server installer to check', async () => {
+      const remote = fakeServer();
+      const files = release({ server: SERVER_INSTALLER, program: 'the install of 9.9.8\n' });
+      const archive = join(files.folder, 'cardea-9.9.8.tar.gz');
+      writeFileSync(archive, 'the archive');
+      writeFileSync(`${archive}.sig`, 'its signature');
+      const { h, where } = await homeWith({ root: files.root }, remote, { CARDEA_SERVER_RELEASE: archive });
+      await where.installOnServer(h.home, move);
+      // The server installer is this program's own, checked here; the archive's `install` is checked on the server
+      // against the list inside the signed archive, which this program does not hold.
+      expect(sent(remote, 'install-server')).toBe(SERVER_INSTALLER);
+      expect(sent(remote, 'install')).toBe('the install of 9.9.8\n');
+    });
+
+    it('an archive without its signature stops before the first login', async () => {
+      const remote = fakeServer();
+      const files = release({ server: SERVER_INSTALLER });
+      const archive = join(files.folder, 'cardea-9.9.9.tar.gz');
+      writeFileSync(archive, 'the archive');
+      const logins: string[] = [];
+      const { h, where } = await homeWith(
+        { root: files.root, terminal: (program) => logins.push(program) > 0 },
+        remote,
+        { CARDEA_SERVER_RELEASE: archive },
+      );
+      await expect(where.installOnServer(h.home, move)).rejects.toThrow(/needs its \.sig beside it/);
+      expect(logins).toEqual([]);
+      expect(remote.host.calls).toEqual([]);
+    });
+
     it('refuses an installer that is not the one this release names, and copies nothing to the server', async () => {
       for (const files of [
         release({ server: `${SERVER_INSTALLER}echo changed\n` }),
@@ -531,13 +638,8 @@ describe('PANT-3022 host rental', () => {
         await expect(where.installOnServer(h.home, move)).rejects.toThrow(
           /is not the install(-server)? of Cardea 9\.9\.9: its SHA-256 differs from the one this release names\. It was not used\./,
         );
-        expect(remote.host.calls.some((call) => call.argv.join(' ').includes('sudo -n bash install-server'))).toBe(
-          false,
-        );
-        expect(sent(remote, 'install-server')).toBeUndefined();
-        expect(sent(remote, 'install')).toBeUndefined();
-        expect(remote.host.calls.some((call) => call.argv.includes('cardea-9.9.9.tar.gz'))).toBe(false);
-        expect(remote.host.calls.some((call) => call.argv.join(' ').includes('where receive'))).toBe(false);
+        // Refused before the first login: nothing at all reached the server.
+        expect(remote.host.calls).toEqual([]);
       }
     });
 

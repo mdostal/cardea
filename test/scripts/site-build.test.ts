@@ -86,7 +86,7 @@ describe('the built page', () => {
     );
     // Download, read, run: the one form given. No line pipes a download into a shell.
     const steps = page.indexOf(
-      'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install\nbash install',
+      'curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install\nbash install',
     );
     expect(steps).toBeGreaterThan(-1);
     expect(page).not.toMatch(/curl[^\n|]*\|\s*(?:ba)?sh\b/);

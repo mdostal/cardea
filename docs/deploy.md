@@ -94,7 +94,7 @@ Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered 
 4. Open OVH's key page from the link it shows (the rights are filled in; leave the validity at one day) and type the three keys at the hidden prompts.
 5. Cardea then does what [install-server.md](install-server.md) does, and shows each step as it goes:
    1. the first login: compare the SSH fingerprint with the one in the OVH console, then type the server's initial Debian password once, so your SSH key is put there;
-   2. it copies the server installer there: the `install-server` file of the release you run, fetched from the folder of your release archive or update feed, else from the release's page, and used only when its SHA-256 is the one your Cardea names (`release-files.sha256`);
+   2. it copies the server installer there: the `install-server` file of the release you run, taken from the folder of your release archive or update feed, else from the release's page, and used only when its SHA-256 is the one your Cardea names (`release-files.sha256`). Cardea gets and checks it before the order, so a server it could not install is not ordered;
    3. runs it: Cardea as its own user started at boot, Caddy with a certificate for the web name, a firewall and signed updates (`cardea-update.timer`);
    4. copies the receptionist there without its secrets and takes it in;
    5. sets the web name there with `cardea public-address set`, which you approve at that terminal;
@@ -102,7 +102,7 @@ Get a quote, ask for the rental, approve it at the terminal. Nothing is ordered 
 
    Then type the receptionist's keys on the server (`ssh -t debian@<service> sudo cardea settings wizard <slug> <capability>`, as it lists them) and let that copy take the calls with `sudo cardea where answer`.
 
-The Cardea repository publishes no release that install-server can download yet. Until it does, build or fetch a release archive with its signature beside it and point Cardea at it before approving: `CARDEA_SERVER_RELEASE=/path/to/cardea-x.y.z.tar.gz` (the `.sig` next to it). Without it the install stops at step 3 and says so. install-server sets up no backups: connect them yourself on the server (section 7).
+install-server installs the newest signed release it finds published. To install another one (a build of your own, or a version that is not published), put the release archive, its signature and, for 0.1.3 or newer, its `install` file into one folder and point Cardea at the archive before approving: `CARDEA_SERVER_RELEASE=/path/to/cardea-x.y.z.tar.gz`. install-server sets up no backups: connect them yourself on the server (section 7).
 
 Keep the order number it prints. If anything stops after the order, the server is still paid for: `cardea host inspect <service>` shows it, and the message says how to finish by hand: copy the `install-server` file of your release there and run `sudo bash install-server` ([install-server.md](install-server.md)), then `sudo cardea public-address set <web name>` and `sudo cardea public-address check` there.
 

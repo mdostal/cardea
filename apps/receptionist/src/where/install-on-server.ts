@@ -11,8 +11,8 @@
 //
 // No secret crosses: the backup excludes every secret value, and the server makes its own operator token.
 import { randomBytes } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { accessSync, constants, readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import type { Registry } from '@cardea/conversation';
 import { mkdirPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -36,6 +36,14 @@ export interface InstallOnServerInput {
   host: string;
   /** The web name callers' phone company will use, like calls.example.org. */
   address: string;
+  /** What `serverInstallKit` found, when the caller asked before it ordered the server. */
+  kit?: ServerInstallKit;
+}
+
+/** What an install needs from this machine, in hand and checked before a server is paid for or touched. */
+export interface ServerInstallKit {
+  /** The bytes of the server installer, the ones this release names. */
+  installer: Uint8Array;
 }
 
 export interface InstallOnServerResult {
@@ -55,8 +63,6 @@ export interface InstallOnServerDeps {
   adapters?: Registry;
   /** The bytes of the server installer, already checked. */
   installer(): Promise<Uint8Array>;
-  /** The bytes of the release's `install`, already checked; copied beside a release archive that is handed over. */
-  programInstaller?(): Promise<Uint8Array>;
   /** A release archive on this machine (its `.sig` beside it), for a repository with no published release. */
   release?: string;
   /** Runs a program at the person's terminal: the first login and the approval of the web name. */
@@ -85,6 +91,28 @@ function records(view: CheckView): string[] {
   );
 }
 
+/**
+ * Everything the install takes from this machine, checked: the server installer this release names, and a
+ * release archive that was handed over with its signature beside it. A rental asks for it before the order,
+ * so a server that could not be installed is never paid for. Throws a MoveError that says what is missing.
+ */
+export async function serverInstallKit(
+  deps: Pick<InstallOnServerDeps, 'installer' | 'release'>,
+): Promise<ServerInstallKit> {
+  if (deps.release !== undefined) {
+    if (!RELEASE_NAME.test(basename(deps.release)))
+      throw new MoveError(`${deps.release} is not a Cardea release archive (cardea-x.y.z.tar.gz).`);
+    for (const file of [deps.release, `${deps.release}.sig`]) {
+      try {
+        accessSync(file, constants.R_OK);
+      } catch {
+        throw new MoveError(`Could not read ${file}: a release archive needs its .sig beside it.`);
+      }
+    }
+  }
+  return { installer: await deps.installer() };
+}
+
 export async function installOnServer(
   home: HomePath,
   input: InstallOnServerInput,
@@ -97,8 +125,8 @@ export async function installOnServer(
     lines.push(line);
     deps.say?.(line);
   };
-  if (deps.release !== undefined && !RELEASE_NAME.test(basename(deps.release)))
-    throw new MoveError(`${deps.release} is not a Cardea release archive (cardea-x.y.z.tar.gz).`);
+  // In hand and checked before the first login: a wrong or missing installer leaves the server untouched.
+  const { installer } = input.kit ?? (await serverInstallKit(deps));
 
   // 1. The first login.
   say(`1/6 Logging in to ${host} to put your SSH key there; check the fingerprint OVH shows and type its password.`);
@@ -111,10 +139,6 @@ export async function installOnServer(
 
   // 2. The installer, and the release it installs when there is no published one to download.
   say(`2/6 Copying the server installer to ${host}.`);
-  // Both installers are in hand, and checked, before anything is copied: a wrong one leaves the server untouched.
-  const installer = await deps.installer();
-  const programInstaller =
-    deps.release !== undefined && deps.programInstaller !== undefined ? await deps.programInstaller() : undefined;
   await step(shell, 'copying install-server', ['sh', '-c', 'umask 077; cat > install-server'], installer);
   const from: string[] = [];
   if (deps.release !== undefined) {
@@ -131,11 +155,16 @@ export async function installOnServer(
       }
       await step(shell, what, ['sh', '-c', 'umask 077; cat > "$1"', 'sh', basename(file)], bytes);
     }
-    // The server installer runs the release's own `install`; it takes the copy beside the archive and checks it
-    // against the list inside the signed archive, so the server downloads nothing for it.
-    if (programInstaller !== undefined) {
-      await step(shell, 'copying install', ['sh', '-c', 'umask 077; cat > install'], programInstaller);
+    // The server installer runs the `install` of the archive's own release. A copy beside the archive goes along,
+    // so the server downloads nothing for it. It is not judged here: the archive may be of another version than
+    // this program, and the server installer uses the file only when its SHA-256 is the one the signed archive names.
+    let beside: Uint8Array | undefined;
+    try {
+      beside = readFileSync(join(dirname(deps.release), 'install'));
+    } catch {
+      beside = undefined;
     }
+    if (beside !== undefined) await step(shell, 'copying install', ['sh', '-c', 'umask 077; cat > install'], beside);
     from.push('--from', name);
   }
 

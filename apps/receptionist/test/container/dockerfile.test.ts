@@ -75,6 +75,7 @@ const CONTEXT = [
   'apps/receptionist/tsconfig.json',
   'apps/receptionist/src',
   'apps/operator-ui/package.json',
+  'release-files.sha256',
 ];
 const bare = (path: string) => path.replace(/^!/, '').replace(/\/+$/, '');
 

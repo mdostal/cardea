@@ -25,7 +25,7 @@ const inArchive = (path: string) => archived.has(path) || [...archived].some((on
 
 /** Folders a release leaves out. The planning folder keeps the two things the build reads. */
 const LEFT_OUT_FOLDERS =
-  /^(?:\.pHive|docs\/research|test|apps\/[^/]+\/test|packages\/[^/]+\/test|apps\/operator-ui\/e2e|\.claude|\.vulcan|\.github)\//;
+  /^(?:\.pHive|docs\/research|test|apps\/[^/]+\/test|packages\/[^/]+\/test|apps\/operator-ui\/e2e|apps\/receptionist\/scripts|\.claude|\.vulcan|\.github)\//;
 /** Settings and notes for coding agents and contributors, at the top of the repository. */
 const LEFT_OUT_NOTES = /^(?:CLAUDE\.md|KICKOFF\.md|hive\.config\.yaml)$/;
 /**
@@ -83,7 +83,7 @@ describe('a release archive (.gitattributes)', () => {
   });
 
   it('holds no installer, and names the two a release ships with by SHA-256', () => {
-    // The installers are files of each release and live in the companion repository (D262).
+    // The installers are files of each release and live in the companion repository (D263).
     for (const path of ['scripts/install', 'scripts/install-server', 'scripts/install-rehearsal']) {
       expect(committed.includes(path), path).toBe(false);
       expect(archived.has(path), path).toBe(false);

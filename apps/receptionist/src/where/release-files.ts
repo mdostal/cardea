@@ -1,4 +1,4 @@
-// The two installers of a release, as a running Cardea gets them (D262). They are not part of the program:
+// The two installers of a release, as a running Cardea gets them (D263). They are not part of the program:
 // each release publishes `install` and `install-server` as files of their own, and the program names the two
 // it ships with by SHA-256 in `release-files.sha256`, a file of the signed release archive. So the list is
 // signed with the release, and an installer is used only when it is the named file, byte for byte. This is
@@ -8,7 +8,9 @@
 //   1. a folder on this machine: the one beside a release archive named with CARDEA_SERVER_RELEASE, then the
 //      folder of a local update feed (`update.source folder:<path>`);
 //   2. the release files of the running version: <repository>/releases/download/v<version>/<name>.
-// A file found in a folder that is not the named one is refused, not skipped: it says something is wrong there.
+// A file in a folder that is not the named one is never used. Such a folder may simply be ahead (an update feed
+// that already holds the next release), so the look goes on to the next place; when no place has the named
+// file, the refusal names the folder file that differed.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -76,6 +78,7 @@ export async function releaseFile(name: ReleaseFileName, deps: ReleaseFileDeps):
       `${where} is not the ${name} of Cardea ${deps.version}: its SHA-256 differs from the one this release names. It was not used.`,
     );
 
+  let differed: string | undefined;
   for (const folder of deps.folders ?? []) {
     let bytes: Uint8Array;
     try {
@@ -83,25 +86,62 @@ export async function releaseFile(name: ReleaseFileName, deps: ReleaseFileDeps):
     } catch {
       continue;
     }
-    if (sha256(bytes) !== want) throw refuse(join(folder, name));
-    return bytes;
+    if (sha256(bytes) === want) return bytes;
+    differed ??= join(folder, name);
   }
+  /** What is said when no place had the named file and a folder held another one under its name. */
+  const orDiffered = (error: ReleaseFileError) => (differed === undefined ? error : refuse(differed));
 
   const url = `${deps.releasesUrl ?? RELEASES_URL}/v${deps.version}/${name}`;
   let response: Response;
+  const unreachable = new ReleaseFileError(
+    `Could not download ${url}. Put the ${name} file of release ${deps.version} into the folder of your release archive or update feed, or try again.`,
+  );
+  let bytes: Uint8Array;
   try {
     response = await (deps.fetchImpl ?? fetch)(url, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    throw new ReleaseFileError(
-      `Could not download ${url}. Put the ${name} file of release ${deps.version} into the folder of your release archive or update feed, or try again.`,
-    );
+    if (!response.ok) {
+      throw orDiffered(
+        new ReleaseFileError(
+          `${url} answered ${response.status}: release ${deps.version} has no ${name} file there. Put that file into the folder of your release archive or update feed.`,
+        ),
+      );
+    }
+    // Read to the limit and no further: a longer answer is not an installer, whatever it says its length is.
+    bytes = await bodyUpTo(response, LIMIT);
+  } catch (error) {
+    if (error instanceof ReleaseFileError) throw error;
+    if (error instanceof TooLong) throw refuse(url);
+    // The connection failed, before or during the answer.
+    throw orDiffered(unreachable);
   }
-  if (!response.ok) {
-    throw new ReleaseFileError(
-      `${url} answered ${response.status}: release ${deps.version} has no ${name} file there. Put that file into the folder of your release archive or update feed.`,
-    );
+  if (sha256(bytes) !== want) throw refuse(url);
+  return bytes;
+}
+
+class TooLong extends Error {}
+
+/** The body of an answer, or TooLong once it passes `limit` bytes; the rest is not read. */
+async function bodyUpTo(response: Response, limit: number): Promise<Uint8Array> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return new Uint8Array(0);
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw new TooLong();
+    }
+    parts.push(value);
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > LIMIT || sha256(bytes) !== want) throw refuse(url);
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.byteLength;
+  }
   return bytes;
 }
