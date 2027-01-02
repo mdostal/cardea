@@ -14,13 +14,15 @@ const SCREEN_CHECKS = [
 
 interface Check {
   id: string;
-  tickets: string[];
   status: string;
   where: string;
   date: unknown;
   evidence: unknown;
 }
 
+const planned = parse(readFileSync(new URL('../../../../.pHive/live-check-tickets.yaml', import.meta.url), 'utf8')) as {
+  tickets: Record<string, string[]>;
+};
 const ledger = parse(readFileSync(new URL('../../../../docs/live-checks.yaml', import.meta.url), 'utf8')) as {
   checks: Check[];
 };
@@ -31,7 +33,7 @@ describe('S24.62 docs/live-checks.yaml', () => {
     expect(found).toHaveLength(1);
     const check = found[0] as Check;
     expect(check).toMatchObject({ status: 'not_run', date: null, evidence: null });
-    expect(check.tickets).toContain('PANT-3513');
+    expect(planned.tickets[id]).toContain('PANT-3513');
     expect(check.where).toContain('apps/receptionist/test/e2e/screen-rehearsal.test.ts (stand-ins only)');
   });
 });

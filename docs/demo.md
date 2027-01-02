@@ -48,7 +48,7 @@ Referrer-Policy: no-referrer
 
 On GitHub Pages, which sends no headers, `scripts/site-build` puts the demo under the website's
 `demo/` folder and writes the same policy into its page as a `<meta>` tag (without
-`frame-ancestors`, which a tag cannot carry). See [launch.md](launch.md#building-the-website).
+`frame-ancestors`, which a tag cannot carry). See [website.md](website.md).
 
 ### Keeping it on the real screens
 
@@ -94,9 +94,3 @@ instead of the built one, for example `node_modules/.bin/tsx apps/receptionist/s
 
 Make the videos again for each release and attach them to it (see
 [updates.md](updates.md#verified-releases)).
-
-## Interview videos
-
-Short unscripted interviews with the receptionists (meet each one, a pushy seller, setting up by
-talking) are planned in [launch-videos.md](launch-videos.md), with the rules that keep them to what
-the release really does.

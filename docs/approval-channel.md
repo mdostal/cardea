@@ -1,6 +1,6 @@
 # Carry Human Review approvals to the person and back (D158)
 
-Status: **core built against a made-up verifier and a made-up Human Review (PANT-3808); no channel connected yet.** The operator decided on 2026-12-28 that a yes or no given in a chat, a text or a call counts once the person has been authenticated ([D158](deep-dive/02-decisions-and-open-questions.md)). Portunus checks the person, Human Review decides whether that proof is enough, and Cardea only carries.
+Status: **core built against a made-up verifier and a made-up Human Review (PANT-3808); no channel connected yet.** The operator decided on 2026-12-28 that a yes or no given in a chat, a text or a call counts once the person has been authenticated. Portunus checks the person, Human Review decides whether that proof is enough, and Cardea only carries.
 
 The contract it follows is still a proposal: Human Review's `guide/channels.md` says so on its first lines, and Portunus's `docs/approval-proofs.md` describes the proof. Nothing here connects to a real Human Review until both are agreed and Human Review's channel findings (mdostal/human-review#18, open on 2026-12-28) are fixed.
 

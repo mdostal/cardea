@@ -60,7 +60,7 @@ To set up your own receptionist, run `cardea setup` (or `cardea init`) without `
 
 ## Status
 
-Cardea 0.1.0, the first release, came out on 2026-12-28; `dev` holds the work after it. The design is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) and the files next to it, and the scope and order of the work in [`KICKOFF.md`](KICKOFF.md). The product as it was first planned, as one service of a larger agent platform, and the service contract are in [`docs/original-vision.md`](docs/original-vision.md).
+Cardea 0.1.0, the first release, came out on 2026-12-28; `dev` holds the work after it. What Cardea is made of is in [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md), and the decisions a change has to respect in [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md).
 
 ## Contributing and security reports
 
@@ -426,7 +426,7 @@ The test step (`npm run test:verify`, `scripts/test-rerun-crashed.mjs`) runs `vi
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
 
-`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, the `docs/adapters.md` cases, and the required section headings in `docs/handoff-epic-2.md`), when a command written as code in the README or in `docs/` is not a command of the built program (skipped with a notice before `npm run build`), when a stale string from an earlier plan is back in the docs a newcomer reads, when the README names an internal project or tool word (the list is `INTERNAL_WORDS`), when the README's first screen makes a claim whose check in `docs/live-checks.yaml` has not passed without marking it "not proven live", or when a link in the README, `SECURITY.md` or `docs/original-vision.md` points at a missing file or heading. The lists are at the top of the script.
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, and the `docs/adapters.md` cases), when a command written as code in the README or in `docs/` is not a command of the built program (skipped with a notice before `npm run build`), when a stale string from an earlier plan is back in the docs a newcomer reads, when the README names an internal project or tool word (the list is `INTERNAL_WORDS`), when the README's first screen makes a claim whose check in `docs/live-checks.yaml` has not passed without marking it "not proven live", or when a link in the README, `SECURITY.md` or the pages in `docs/deep-dive/` points at a missing file or heading. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 

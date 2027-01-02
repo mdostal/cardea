@@ -156,10 +156,10 @@ describe('docs-check on the README', () => {
     expect(problems.join('\n')).toContain('README.md: broken link "docs/demo.md#no-such-heading"');
   });
 
-  it('fails when a link inside a moved section breaks', () => {
+  it('fails when a link inside a design page breaks', () => {
     const dir = copyRepo();
-    edit(dir, 'docs/original-vision.md', (text) => `${text}\nSee [gone](gone.md).\n`);
-    expect(checkLinks(dir).join('\n')).toContain('docs/original-vision.md: broken link "gone.md"');
+    edit(dir, 'docs/deep-dive/00-preface.md', (text) => `${text}\nSee [gone](gone.md).\n`);
+    expect(checkLinks(dir).join('\n')).toContain('docs/deep-dive/00-preface.md: broken link "gone.md"');
   });
 
   it('fails when the README stops linking the contributing guide or the security policy', () => {
@@ -174,11 +174,12 @@ describe('docs-check on the README', () => {
 });
 
 describe('the moved sections', () => {
-  it('live in docs/original-vision.md', () => {
-    const moved = readFileSync(join(repoRoot, 'docs/original-vision.md'), 'utf8');
-    for (const heading of ['## The original vision', '## The problem she solves', '## Service contract']) {
-      expect(moved).toContain(heading);
+  it('stay out of the README, and the design pages name no system of the maintainer', () => {
+    for (const heading of ['## The original vision', '## The problem she solves', '## Service contract'])
       expect(readme).not.toContain(heading);
+    for (const file of ['00-preface.md', '02-decisions-and-open-questions.md']) {
+      const page = readFileSync(join(repoRoot, 'docs/deep-dive', file), 'utf8');
+      for (const word of INTERNAL_WORDS) expect(page, `${file}: ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`, 'i'));
     }
   });
 

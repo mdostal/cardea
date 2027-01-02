@@ -12,7 +12,7 @@ Cardea is built first for **Cal.com** (`calendar.calcom`) and **Calendly** (`cal
 | [`calendar.google`](#the-calendargoogle-adapter) | A client you create once, and your permission in a browser | At the next read |
 | [`calendar.calendly`](#the-calendarcalendly-adapter) | A personal access token | At the next read |
 
-[first-meeting.md](first-meeting.md) sets one up as part of the way to the first meeting. None has been read from a real provider yet ([handoff-epic-3.md](handoff-epic-3.md#not-verified-against-a-live-platform)).
+[first-meeting.md](first-meeting.md) sets one up as part of the way to the first meeting. None has been read from a real provider yet ([live-checks.yaml](live-checks.yaml)).
 
 ## Read contract
 

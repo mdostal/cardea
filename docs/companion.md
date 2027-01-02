@@ -23,7 +23,7 @@ cardea meetings companion set studio <id> chat                    # this meeting
 cardea meetings companion approve studio <id> r1                  # yes to the waiting line, within 60 seconds
 ```
 
-These are the defaults. Each one is a setting (proposed [D129](deep-dive/02-decisions-and-open-questions.md), which keeps the plan's section 7 answers):
+These are the defaults. Each one is a setting:
 
 | Setting | Default | What it means |
 |---|---|---|

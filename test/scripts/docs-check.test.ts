@@ -61,8 +61,8 @@ const STALE_SCOPE = [
   'README.md',
   'KICKOFF.md',
   'CLAUDE.md',
-  'docs/deep-dive/01-architecture-and-contracts.md',
-  'docs/deep-dive/03-oss-voice-telephony-and-cost-model.md',
+  'docs/deep-dive/00-preface.md',
+  'docs/deep-dive/02-decisions-and-open-questions.md',
   '.pHive/CONTEXT.md',
   '.pHive/project-profile.yaml',
 ];
@@ -168,26 +168,6 @@ describe('docs-check', () => {
     const run = docsCheck(dir);
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
-  });
-
-  it('handoff has its required sections', () => {
-    const headings = [
-      'What the next epic builds',
-      'What it can rely on',
-      'What it must not assume',
-      'Three suites before contracts',
-      'Dockerfile notes',
-      'Voice runtime and recording notes',
-    ];
-    for (const heading of headings) {
-      const dir = copyDocs();
-      edit(dir, 'docs/handoff-epic-2.md', (text) =>
-        text.replace(new RegExp(`^(#{1,6}) ${heading}$`, 'm'), `$1 ${heading} (renamed)`),
-      );
-      const run = docsCheck(dir);
-      expect(run.status, `docs/handoff-epic-2.md without "${heading}"`).toBe(1);
-      expect(run.stderr).toContain(`docs/handoff-epic-2.md: missing heading "${heading}"`);
-    }
   });
 
   it('release notes that promise a behaviour whose live check has not passed fail unless marked "not proven live"', () => {

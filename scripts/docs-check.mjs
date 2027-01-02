@@ -291,20 +291,6 @@ export const CASES = [
       'log files',
     ],
   },
-  // B7.9 (f7-handoff-dod): docs/handoff-epic-2.md carries the six required section headings.
-  ...[
-    'What the next epic builds',
-    'What it can rely on',
-    'What it must not assume',
-    'Three suites before contracts',
-    'Dockerfile notes',
-    'Voice runtime and recording notes',
-  ].map((heading) => ({
-    name: `handoff-epic-2.md has heading "${heading}"`,
-    file: 'docs/handoff-epic-2.md',
-    section: heading,
-    required: [],
-  })),
   {
     // m5-forget-export-retention: data-handling.md says how to erase, export and set retention.
     name: 'data-handling.md names the commands and the default',
@@ -505,8 +491,13 @@ export function checkSitePageClaims(root = defaultRoot, ledger = loadLedger(root
   return checkSiteClaims('site/index.html', readFileSync(path, 'utf8'), ledger).map((problem) => `website: ${problem}`);
 }
 
-/** The pages whose relative links are followed: the README, the sections moved out of it and the policy. */
-export const LINK_FILES = ['README.md', 'docs/original-vision.md', 'SECURITY.md'];
+/** The pages whose relative links are followed: the README, the design pages it points to and the policy. */
+export const LINK_FILES = [
+  'README.md',
+  'docs/deep-dive/00-preface.md',
+  'docs/deep-dive/02-decisions-and-open-questions.md',
+  'SECURITY.md',
+];
 
 /** GitHub's anchor for a heading: lower case, punctuation dropped, spaces to hyphens. */
 export function headingAnchor(heading) {

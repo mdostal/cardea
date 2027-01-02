@@ -16,6 +16,9 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 - Some rules Cardea gives its models for notes, follow-up mails, contact details and call sorting are written differently: text from outside is a quoted record, and nothing it asks is done. The protection is the same; the old wording was misread by security scanners.
 - North American example numbers in the documents and tests are ones reserved for examples, except where a test needs another, and characters that do not show are found and removed by one module instead of many.
 - For people who build Cardea: `npm run security:archive` applies four more rules (numbers to call, confidential labels, characters that do not show, orders to the reader). Eight lines match: seven patterns that look for attacks and the number of the byte order mark where it is removed. They are listed with their reason in `scripts/security-listed.json` and printed on every run. `docs/contributing.md` now says when a misread sentence may be written differently; before, it allowed none.
+- An install can show its own logo on the setup pages and in meetings' settings: `cardea settings install set project.logo_url <https address>`. Where releases come from was already a setting (`update.source`, which still needs your approval), and the links Cardea shows to its releases now follow it. The signature check is unchanged: a release still has to be signed with the key that is part of the program.
+- For people who build Cardea: the repository, website, logo and container image are named in one file, `apps/receptionist/src/project.ts`, and everything else reads them from there. A fork changes that file.
+- The maintainers' planning papers and work orders are no longer in this repository. `docs/deep-dive/` now holds two short pages: what Cardea is made of, and the decisions a change has to respect. The ticket numbers of the live checks moved out of `docs/live-checks.yaml` too.
 
 ## 0.1.3 (2027-01-01)
 

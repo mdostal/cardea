@@ -62,8 +62,5 @@ describe('erasing a person who is linked (C4.99)', () => {
     await i.write(riley, 'And once more.');
     expect(i.contactOf(await i.liveOn(SLACK))).toBe(own);
     expect(memoryText(model.turns.at(-1) as never)).not.toMatch(/garden|me again|Hello there/);
-
-    const handoff = readFileSync(new URL('../../../../docs/handoff-epic-4.md', import.meta.url), 'utf8');
-    expect(handoff).toMatch(/`contacts forget`[^\n]*PANT-2379[^\n]*`removeForContact`/);
   });
 });

@@ -1,6 +1,6 @@
 # Contributing to Cardea
 
-This page describes how a change gets from a branch into `dev` (decisions D11, D14, D43 and D44 in `docs/deep-dive/02-decisions-and-open-questions.md`).
+This page describes how a change gets from a branch into `dev`.
 
 ## Branches and pull requests
 

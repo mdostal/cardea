@@ -4,7 +4,7 @@ title: Release 0.1.0 and make it public, in an order that never breaks
 status: done
 ticket: PANT-3699
 proof:
-- docs/launch.md
+- cardea-ops:planning/docs/launch.md
 - cardea-ops:test/scripts/release-files.test.ts
 - cardea-ops:test/installers/install.test.ts
 - cardea-ops:test/scripts/mac-app.test.ts

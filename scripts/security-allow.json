@@ -625,22 +625,8 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "docs/deep-dive/**",
-      "rules": ["secret-store-name"],
-      "reason": "Design records. They name where protected values are kept and run nothing.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "docs/deploy.md",
       "rules": ["privilege", "service-manager"],
-      "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "docs/handoff-epic-4.md",
-      "rules": ["secret-store-name"],
       "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"

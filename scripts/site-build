@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the website (s31-site): the page from site/ and the browser demo under demo/, in one folder that a
-# person copies to the gh-pages branch at launch (docs/launch.md). Prints the folder it wrote.
+# person copies to the gh-pages branch by hand (docs/website.md). Prints the folder it wrote.
 #
 #   scripts/site-build [--out dist-site] [--demo apps/operator-ui/dist-demo]
 #     [--face apps/operator-ui/dist-site-face] [--version 0.1.0]
