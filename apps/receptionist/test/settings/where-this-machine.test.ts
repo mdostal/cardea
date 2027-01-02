@@ -75,7 +75,7 @@ describe('S11.08 this machine, started at boot', () => {
       const before = JSON.parse((await mac.cli(['where', 'show', '--json'])).out) as {
         login_entry: { name: string; file: string; present: boolean; stop: string };
       };
-      // The path is built by the module that asks the entry to restart Cardea, so a document need not spell it.
+      // The path is built by the module that asks the entry to restart Cardea, the same one `cardea stop` and an update use.
       expect(before.login_entry).toEqual({
         name: LAUNCH_AGENT_LABEL,
         file: launchAgentPath(account),
@@ -89,8 +89,18 @@ describe('S11.08 this machine, started at boot', () => {
         login_entry: { present: boolean };
       };
       expect(after.login_entry.present).toBe(true);
-      // Cardea only reads whether the file is there.
-      expect(readFileSync(before.login_entry.file, 'utf8')).toBe('<plist/>');
+      // An entry installed with nobody at the screen is in the background session, and the stop command says so.
+      writeFileSync(before.login_entry.file, '<plist><string>Background</string></plist>');
+      const background = JSON.parse((await mac.cli(['where', 'show', '--json'])).out) as {
+        login_entry: { stop: string };
+        next?: string;
+      };
+      expect(before.login_entry.stop).toContain(' gui/');
+      expect(background.login_entry.stop).toBe(before.login_entry.stop.replace(' gui/', ' user/'));
+      // On a Mac that entry does the job, so no Linux service is suggested.
+      expect(background.next).toBeUndefined();
+      // Cardea only reads the file.
+      expect(readFileSync(before.login_entry.file, 'utf8')).toContain('Background');
 
       const linux = await made({ deps: { platform: 'linux', userHome: account } });
       expect(JSON.parse((await linux.cli(['where', 'show', '--json'])).out)).not.toHaveProperty('login_entry');

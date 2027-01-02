@@ -2,8 +2,8 @@
 // approves at the terminal; then Cardea is installed and started there, the settings arrive, no secret
 // crosses in clear, and the operator listener's address is printed. The server is a fake SSH host whose
 // disk is a folder in the test's scratch space; `cardea where receive` runs there for real.
-import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -16,7 +16,9 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { systemdUnit, userService } from '../../src/service-manager/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { signedMessage } from '../../src/update/verify.js';
 import { MoveError } from '../../src/where/move.js';
+import type { PublishedRelease } from '../../src/where/release-files.js';
 import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { createWhereServices, type WhereDeps } from '../../src/where/services.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
@@ -387,12 +389,12 @@ describe('PANT-3022 host rental', () => {
     expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
     expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
   });
-  it('a server that would install an older Cardea than this one is not ordered, and is once the release is out (PANT-4975)', async () => {
+  it('a server that would install an older Cardea, or none, is not ordered, and is once the release is out (PANT-4975)', async () => {
     const remote = fakeServer();
     const ovh = fakeOvh();
     const commands: string[][] = [];
-    // What the release page has as its newest: first an older one, then none, then a failure, then this one.
-    let published: () => Promise<string | undefined> = async () => '0.1.0';
+    // What the releases page has as its newest, as a new server would find it.
+    let published: () => Promise<PublishedRelease | undefined> = async () => ({ version: '0.1.0', archive: true });
     const h = whereHome({
       askSecret: async (field) => (TYPED[field.name] ? Secret.of(TYPED[field.name] ?? '') : undefined),
       deps: {
@@ -426,31 +428,81 @@ describe('PANT-3022 host rental', () => {
     );
     const id = (made.ok ? (made.where ?? []).join(' ') : made.reason).match(/cardea approve (\S+)/)?.[1] ?? '';
     expect(id).not.toBe('');
-
-    const older = await h.cli(['approve', id]);
-    expect(older.code).not.toBe(0);
-    expect(`${older.out}${older.err}`).toMatch(
-      /Nothing was ordered\. A new server would install Cardea 0\.1\.0, the newest published release, and this is Cardea \S+\. An older Cardea cannot take over this install\..*CARDEA_SERVER_RELEASE=/,
-    );
-    published = async () => undefined;
-    const none = await h.cli(['approve', id]);
-    expect(`${none.out}${none.err}`).toMatch(/Nothing was ordered\. A new server would install no release at all/);
-    published = async () => {
-      throw new Error('github:example could not be reached');
+    const refusal = async () => {
+      const run = await h.cli(['approve', id]);
+      expect(run.code).not.toBe(0);
+      return `${run.out}${run.err}`;
     };
-    const unseen = await h.cli(['approve', id]);
-    expect(`${unseen.out}${unseen.err}`).toMatch(
-      /Nothing was ordered\. Cardea could not see which release a new server would install \(github:example could not be reached\)/,
+
+    expect(await refusal()).toMatch(
+      /Nothing was ordered\. A new server would install Cardea 0\.1\.0, the newest published release, and this is Cardea 0\.1\.3\. An older Cardea may not be able to take over this install\..*CARDEA_SERVER_RELEASE=/,
+    );
+    // The release page exists with its installers, and the signed archive is not there yet.
+    published = async () => ({ version: '0.1.3', archive: false });
+    expect(await refusal()).toMatch(
+      /Nothing was ordered\. The newest published release, Cardea 0\.1\.3, has no signed archive yet/,
+    );
+    published = async () => ({ version: '0.1.3-dev.4', archive: true });
+    expect(await refusal()).toMatch(/would install Cardea 0\.1\.3-dev\.4, the newest published release/);
+    published = async () => undefined;
+    expect(await refusal()).toMatch(/Nothing was ordered\. A new server would find no published release of Cardea/);
+    published = async () => {
+      throw new Error('the releases page could not be reached');
+    };
+    expect(await refusal()).toMatch(
+      /Nothing was ordered\. Cardea could not see which release a new server would install \(the releases page could not be reached\)/,
     );
     expect(ovh.ordered()).toBe(false);
     expect(commands).toEqual([]);
     expect(remote.host.calls).toEqual([]);
 
-    published = async () => '99.0.0';
+    // The very release this Cardea is, with its archive: the same approval rents.
+    published = async () => ({ version: '0.1.3', archive: true });
     const approved = await h.cli(['approve', id, '--json']);
     expect(approved.err).toBe('');
     expect(approvedJson(approved.out).output).toMatchObject({ order: 42, service, installed: true });
     expect(ovh.calls.filter((c) => c === 'POST /order/cart/cart/checkout')).toHaveLength(1);
+  });
+  it('a handed-over archive that is older than this Cardea, or not signed with a release key, is refused before the order (PANT-4975)', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'cardea-handed-'));
+    try {
+      const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+      const other = generateKeyPairSync('ed25519');
+      const put = (version: string, key: KeyObject) => {
+        const archive = join(folder, `cardea-${version}.tar.gz`);
+        const bytes = new TextEncoder().encode(`archive of ${version} (test)`);
+        writeFileSync(archive, bytes);
+        writeFileSync(`${archive}.sig`, sign(null, signedMessage(version, bytes), key));
+        return archive;
+      };
+      const kit = (release: string, version = '0.1.3') =>
+        createWhereServices({
+          local: fakeHost({ tar: true }),
+          env: { CARDEA_SERVER_RELEASE: release },
+          version,
+          root: folder,
+          installer: async () => new TextEncoder().encode(INSTALLER),
+          trustedKeys: () => [publicKey],
+          published: async () => {
+            throw new Error('not asked when an archive is handed over');
+          },
+        }).serverInstallKit(folder as HomePath);
+
+      await expect(kit(put('0.1.0', privateKey))).rejects.toThrow(
+        /cardea-0\.1\.0\.tar\.gz is Cardea 0\.1\.0, and this is Cardea 0\.1\.3\. An older Cardea may not be able to take over/,
+      );
+      await expect(kit(put('0.1.3', other.privateKey))).rejects.toThrow(
+        /cannot be installed on a server: release 0\.1\.3 is not signed by a trusted key\. The server installer takes only a release signed with a Cardea release key/,
+      );
+      // A signature made for another version does not carry over to a renamed file.
+      const renamed = put('0.1.4', privateKey);
+      writeFileSync(`${renamed}.sig`, readFileSync(`${put('0.1.3', privateKey)}.sig`));
+      await expect(kit(renamed)).rejects.toThrow(/release 0\.1\.4 is not signed by a trusted key/);
+      await expect(kit(put('0.1.3', privateKey))).resolves.toMatchObject({ installer: expect.any(Uint8Array) });
+      await expect(kit(put('0.2.0', privateKey))).resolves.toMatchObject({ installer: expect.any(Uint8Array) });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
   it('refuses both catalog drift and a changed checkout total', async () => {
     const ovh = fakeOvh(11);
@@ -662,8 +714,8 @@ describe('PANT-3022 host rental', () => {
 
     it('beside an archive of another release, the install file goes along for the server installer to check', async () => {
       const remote = fakeServer();
-      const files = release({ server: SERVER_INSTALLER, program: 'the install of 9.9.8\n' });
-      const archive = join(files.folder, 'cardea-9.9.8.tar.gz');
+      const files = release({ server: SERVER_INSTALLER, program: 'the install of 9.9.10\n' });
+      const archive = join(files.folder, 'cardea-9.9.10.tar.gz');
       writeFileSync(archive, 'the archive');
       writeFileSync(`${archive}.sig`, 'its signature');
       const { h, where } = await homeWith({ root: files.root }, remote, { CARDEA_SERVER_RELEASE: archive });
@@ -671,7 +723,7 @@ describe('PANT-3022 host rental', () => {
       // The server installer is this program's own, checked here; the archive's `install` is checked on the server
       // against the list inside the signed archive, which this program does not hold.
       expect(sent(remote, 'install-server')).toBe(SERVER_INSTALLER);
-      expect(sent(remote, 'install')).toBe('the install of 9.9.8\n');
+      expect(sent(remote, 'install')).toBe('the install of 9.9.10\n');
     });
 
     it('an archive without its signature stops before the first login', async () => {

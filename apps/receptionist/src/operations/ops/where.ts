@@ -101,7 +101,8 @@ export const whereShowOperation: Operation<typeof showInput, typeof showOutput> 
       ...standing,
       server: server === undefined ? null : tunnelTo(server),
       ...(loginEntry === undefined ? {} : { login_entry: loginEntry }),
-      ...(service === null
+      // On a Mac the installer's start-at-login entry does this job, so no service is suggested there.
+      ...(service === null && loginEntry === undefined
         ? { next: 'cardea where service install --kind systemd' }
         : standing.moved !== null || standing.held.length > 0
           ? { next: 'cardea where answer' }

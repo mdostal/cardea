@@ -290,8 +290,9 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
     // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
     await checked(ctx, input.provider, 'rent');
     // The same for what the install takes from this machine: the server installer this release names, checked,
-    // a release archive that was handed over, and that the release the server would download is not older
-    // than this Cardea. What can be known before the order is checked before it (PANT-4975).
+    // and the release the server would install (the newest published one, or an archive that was handed over):
+    // not older than this Cardea, and with a signed archive. What can be known before the order is checked
+    // before it (PANT-4975).
     let kit: ServerInstallKit | undefined;
     if (input.provider === OVH) {
       try {

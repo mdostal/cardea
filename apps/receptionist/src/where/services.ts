@@ -2,8 +2,8 @@
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, type KeyObject } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ import type { HomePath } from '../home/resolve.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
 import { LAUNCH_AGENT_LABEL, launchAgentPath, macAgent } from '../service-manager/index.js';
 import type { Slug } from '../store/slug.js';
-import { DEFAULT_UPDATE_SOURCE, githubSource } from '../update/source.js';
+import { trustedReleaseKeys, verifyRelease } from '../update/verify.js';
 import { compareVersions } from '../update/version.js';
 import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
@@ -42,7 +42,14 @@ import {
   moveReceptionist,
 } from './move.js';
 import { type PortFree, portFree } from './port-free.js';
-import { RELEASE_FILES_LIST, ReleaseFileError, releaseFile, releaseFileSums } from './release-files.js';
+import {
+  type PublishedRelease,
+  publishedRelease,
+  RELEASE_FILES_LIST,
+  ReleaseFileError,
+  releaseFile,
+  releaseFileSums,
+} from './release-files.js';
 import {
   type CardeaUnitFile,
   cardeaUnitFiles,
@@ -148,10 +155,12 @@ export interface WhereDeps {
   /** Fetches a release file; default `fetch`. */
   fetchImpl?: typeof fetch;
   /**
-   * The version of the newest published release, which is the one a new server downloads and installs;
-   * default GitHub's latest release of Cardea, and not asked under CARDEA_TEST unless a test gives it.
+   * The newest published release, which is the one a new server downloads and installs; default the
+   * "latest" page of Cardea's releases, and not asked under CARDEA_TEST unless a test gives it.
    */
-  published?(): Promise<string | undefined>;
+  published?(): Promise<PublishedRelease | undefined>;
+  /** The release keys a handed-over archive must be signed with; default the program's, none under CARDEA_TEST. */
+  trustedKeys?(): KeyObject[];
   /** Shows each step of the install as it happens; default standard error at a terminal. */
   say?(line: string): void;
   /** This machine; default `localShell()`. */
@@ -266,7 +275,7 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   });
 
   // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
-  const release = env.CARDEA_SERVER_RELEASE;
+  const release = env.CARDEA_SERVER_RELEASE || undefined;
   const programRoot = deps.root ?? checkoutRoot();
   /** The server installer: a release file of its own, used only when it is the one this release names (D263). */
   const serverInstaller = async (home: HomePath): Promise<Uint8Array> => {
@@ -286,43 +295,74 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   };
   const published =
     deps.published ??
-    (testing
-      ? undefined
-      : async () =>
-          (
-            await githubSource(DEFAULT_UPDATE_SOURCE.slice('github:'.length), {
-              ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
-            }).latest()
-          )?.version);
+    (testing ? undefined : () => publishedRelease({ ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }));
+  const trusted = deps.trustedKeys ?? (testing ? undefined : () => trustedReleaseKeys(programRoot));
+  /** Negative when `version` is older than this Cardea; a name that is no version counts as older. */
+  const against = (version: string): number => {
+    try {
+      return compareVersions(version, deps.version);
+    } catch {
+      return -1;
+    }
+  };
+  const HANDED = `the signed release archive of Cardea ${deps.version} or newer, named with CARDEA_SERVER_RELEASE=<cardea-x.y.z.tar.gz> (its .sig and its install file beside it)`;
   /**
-   * With no archive handed over, the server downloads the newest published release. An older one than this
-   * Cardea cannot take this install's backup (its data is newer), so that is found out here, before an order.
+   * What the server would install, looked at before an order. An older Cardea than this one may not be able to
+   * take this install's backup (its data can be newer), and the server installer takes only an archive signed
+   * with a release key. With no archive handed over, the server downloads the newest published release.
    */
-  const serverWouldBeOlder = async (): Promise<void> => {
-    if (release !== undefined || published === undefined) return;
-    const byHand = `name its release archive with CARDEA_SERVER_RELEASE=<cardea-${deps.version}.tar.gz> (its .sig and its install file beside it)`;
-    let newest: string | undefined;
+  const serverWouldInstall = async (): Promise<void> => {
+    if (release !== undefined) {
+      const version = basename(release)
+        .replace(/^cardea-/, '')
+        .replace(/\.tar\.gz$/, '');
+      if (against(version) < 0) {
+        throw new MoveError(
+          `${release} is Cardea ${version}, and this is Cardea ${deps.version}. An older Cardea may not be able to take over this install. Hand over ${HANDED}.`,
+        );
+      }
+      if (trusted === undefined) return;
+      let archive: Uint8Array;
+      let signature: Uint8Array;
+      try {
+        archive = readFileSync(release);
+        signature = readFileSync(`${release}.sig`);
+      } catch {
+        throw new MoveError(`Could not read ${release} and its .sig: a release archive needs its signature beside it.`);
+      }
+      const verdict = verifyRelease({ version, archive, signature }, trusted());
+      if (!verdict.ok) {
+        throw new MoveError(
+          `${release} cannot be installed on a server: ${verdict.reason}. The server installer takes only a release signed with a Cardea release key.`,
+        );
+      }
+      return;
+    }
+    if (published === undefined) return;
+    let newest: PublishedRelease | undefined;
     try {
       newest = await published();
     } catch (error) {
       throw new MoveError(
-        `Cardea could not see which release a new server would install (${error instanceof Error ? error.message : String(error)}). Try again, or ${byHand}.`,
+        `Cardea could not see which release a new server would install (${error instanceof Error ? error.message : String(error)}). Try again, or hand over ${HANDED}.`,
       );
     }
-    let older: boolean;
-    try {
-      older = newest === undefined || compareVersions(newest, deps.version) < 0;
-    } catch {
-      older = true;
+    if (newest === undefined) {
+      throw new MoveError(`A new server would find no published release of Cardea to install. Hand over ${HANDED}.`);
     }
-    if (older) {
+    if (against(newest.version) < 0) {
       throw new MoveError(
-        `A new server would install ${newest === undefined ? 'no release at all: none is published' : `Cardea ${newest}, the newest published release`}, and this is Cardea ${deps.version}. An older Cardea cannot take over this install. Wait until ${deps.version} is published, or ${byHand}.`,
+        `A new server would install Cardea ${newest.version}, the newest published release, and this is Cardea ${deps.version}. An older Cardea may not be able to take over this install. Wait until ${deps.version} is published, or hand over ${HANDED}.`,
+      );
+    }
+    if (!newest.archive) {
+      throw new MoveError(
+        `The newest published release, Cardea ${newest.version}, has no signed archive yet, so a new server could not install it. Wait until it is there, or hand over ${HANDED}.`,
       );
     }
   };
   const installKit = async (home: HomePath): Promise<ServerInstallKit> => {
-    await serverWouldBeOlder();
+    await serverWouldInstall();
     const kit = await serverInstallKit({ installer: () => serverInstaller(home), ...(release ? { release } : {}) });
     // An `install` beside an archive of this very release is judged here, before anything is ordered or copied.
     // Beside an archive of another release it is the server installer that checks it, against that archive's list.
@@ -359,7 +399,14 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     loginEntry() {
       if ((deps.platform ?? (testing ? undefined : process.platform)) !== 'darwin') return undefined;
       const file = launchAgentPath(deps.userHome ?? homedir());
-      return { name: LAUNCH_AGENT_LABEL, file, present: existsSync(file), stop: macAgent.stopByHand() };
+      let text: string | undefined;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch {
+        text = undefined;
+      }
+      // The file says which session the entry is in, and the command that stops it names that session.
+      return { name: LAUNCH_AGENT_LABEL, file, present: text !== undefined, stop: macAgent.stopByHand(text) };
     },
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
