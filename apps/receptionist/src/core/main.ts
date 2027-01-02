@@ -47,7 +47,7 @@ import { plivoAgentDescriptor } from '../adapters/phone-agent/plivo/descriptor.j
 import { type PhoneAgentWire, retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
-import { googleListening, googleStt } from '../adapters/stt/google.js';
+import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
@@ -2148,7 +2148,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        return googleListening(key);
+        // People in a meeting think between sentences; the phone's short pause cut them off mid-thought (PANT-4924).
+        return googleListening(key, undefined, THINKING_PAUSE_MS);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;
