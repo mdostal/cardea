@@ -30,6 +30,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('lifecycle', 'backup-restore.ts')]: 'entries of a backup directory being restored',
   [join('lifecycle', 'storage-copy.ts')]: 'backup and recording files copied to the install storage adapter',
   [join('adapters', 'storage', 'fs-store.ts')]: 'files stored in a local or folder storage adapter',
+  [join('adapters', 'channel', 'meet-browser', 'chrome.ts')]:
+    "whether the receptionist's own Chrome profile folder holds anything yet (a count; no name is read, never code)",
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
   [join('recording', 'local-recordings.ts')]:
     'the call recordings kept in a receptionist directory (sound, never code)',
