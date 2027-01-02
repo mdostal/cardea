@@ -5,6 +5,7 @@ import type { ContactRef, MemoryCapability } from '@cardea/conversation';
 import { type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
+import { MEMORY_SAMPLES } from '../../../../../packages/conversation/test/support/memory-samples.js';
 import { ADAPTERS } from '../../../src/adapters/index.js';
 import { memoryBuiltin } from '../../../src/adapters/memory/builtin/index.js';
 import { rememberCall } from '../../../src/calls/memory-writer.js';
@@ -69,7 +70,7 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
   };
 }
 
-memoryConformance({ id: 'memory.builtin over SQLite', create: async () => sqliteFixture() }, vitest);
+memoryConformance({ id: 'memory.builtin over SQLite', create: async () => sqliteFixture() }, vitest, MEMORY_SAMPLES);
 
 /** Removes the adapter storage table from a receptionist's file, as in a file the settings migration has not reached. */
 async function dropAdapterStorage(home: HomePath, slug: string): Promise<void> {

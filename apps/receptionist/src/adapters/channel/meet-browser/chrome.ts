@@ -1,4 +1,4 @@
-import { accessSync, constants, lstatSync } from 'node:fs';
+import { accessSync, constants, lstatSync, readdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { allowlistedEnv } from './display.js';
@@ -32,10 +32,15 @@ export function stableChrome(home?: string): string | undefined {
 export const chromeForScope = (dir: string) => stableChrome(resolve(dir, '../../../..'));
 export const profileOf = (dir: string) => resolve(dir, 'chrome');
 
+/**
+ * True once Chrome has been started on the receptionist's own profile: the folder exists and holds something.
+ * The sign-in view makes the folder empty, and only a Chrome that ran writes into it. Cardea does not look at
+ * what Chrome keeps there.
+ */
 export function profileReady(dir: string): boolean {
   try {
     const profile = profileOf(dir);
-    return lstatSync(profile).isDirectory() && lstatSync(join(profile, 'Local State')).isFile();
+    return lstatSync(profile).isDirectory() && readdirSync(profile).length > 0;
   } catch {
     return false;
   }

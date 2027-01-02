@@ -99,11 +99,47 @@ export class PublicAddressError extends Error {
   override name = 'PublicAddressError';
 }
 
-/** The addresses `host` has in DNS, asked of the name servers and never of this machine's hosts file. */
+/** The two public resolvers that answer over https, by name. Each answers `{ Answer: [{ type, data }] }`. */
+const PUBLIC_RESOLVERS = ['https://dns.google/resolve', 'https://cloudflare-dns.com/dns-query'];
+const RECORD_A = 1;
+const RECORD_AAAA = 28;
+
+type DnsFetch = (
+  url: string,
+  init: { signal: AbortSignal; headers: Record<string, string> },
+) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
+/**
+ * The addresses the internet has for `host`, asked of a public resolver over https (DNS over HTTPS, JSON form).
+ * The second resolver is asked only when the first gives no usable answer. The answer comes over a connection
+ * whose certificate is checked, and it works on a network that lets no outside name server through.
+ */
+export async function publicDnsAddresses(host: string, fetcher: DnsFetch = fetch): Promise<string[]> {
+  const ask = async (resolver: string, type: 'A' | 'AAAA'): Promise<string[]> => {
+    const response = await fetcher(`${resolver}?name=${encodeURIComponent(host)}&type=${type}`, {
+      signal: AbortSignal.timeout(DNS_MS),
+      headers: { accept: 'application/dns-json' },
+    });
+    if (!response.ok) throw new Error('the resolver refused');
+    const body = (await response.json()) as { Answer?: { type?: unknown; data?: unknown }[] } | null;
+    const wanted = type === 'A' ? RECORD_A : RECORD_AAAA;
+    return (Array.isArray(body?.Answer) ? body.Answer : [])
+      .filter((one) => one.type === wanted && typeof one.data === 'string' && isIP(one.data) !== 0)
+      .map((one) => one.data as string);
+  };
+  for (const resolver of PUBLIC_RESOLVERS) {
+    const [four, six] = await Promise.allSettled([ask(resolver, 'A'), ask(resolver, 'AAAA')]);
+    if (four.status === 'rejected' && six.status === 'rejected') continue;
+    return [...(four.status === 'fulfilled' ? four.value : []), ...(six.status === 'fulfilled' ? six.value : [])];
+  }
+  return [];
+}
+
+/** The addresses `host` has in DNS, asked of name servers and never of this machine's hosts file. */
 export async function dnsAddresses(host: string): Promise<string[]> {
+  // Tailscale on this machine answers its own names itself; callers want the internet's answer.
+  if (host.endsWith('.ts.net')) return publicDnsAddresses(host);
   const resolver = new Resolver({ timeout: DNS_MS, tries: 1 });
-  // Tailscale on this machine answers its own names itself; callers ask the internet.
-  if (host.endsWith('.ts.net')) resolver.setServers(['1.1.1.1', '8.8.8.8']);
   const [four, six] = await Promise.allSettled([resolver.resolve4(host), resolver.resolve6(host)]);
   return [...(four.status === 'fulfilled' ? four.value : []), ...(six.status === 'fulfilled' ? six.value : [])];
 }

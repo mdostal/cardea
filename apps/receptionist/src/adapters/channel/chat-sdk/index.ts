@@ -35,7 +35,7 @@ export {
 } from './discord.js';
 export { redactSecrets } from './redact.js';
 export { createSlackConnection } from './slack-connection.js';
-export { TELEGRAM_IDENTITY, TELEGRAM_MAX_TEXT_LENGTH } from './telegram.js';
+export { TELEGRAM_IDENTITY, TELEGRAM_MAX_TEXT_LENGTH, telegramBotOf } from './telegram.js';
 
 export type {
   ChatSdkChannelOptions,

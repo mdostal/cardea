@@ -8,6 +8,7 @@ import {
 import { createInMemoryStorage, type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
+import { MEMORY_SAMPLES } from '../../../../../packages/conversation/test/support/memory-samples.js';
 import { ADAPTERS } from '../../../src/adapters/index.js';
 import { createMnemosyneMemoryAdapter, MEMORY_MNEMOSYNE_ID } from '../../../src/adapters/memory/mnemosyne/index.js';
 import { moveMemoryRecords } from '../../../src/core/memory-move.js';
@@ -43,6 +44,7 @@ describe('mnemosyne adapter passes conformance', () => {
       },
     },
     vitest,
+    MEMORY_SAMPLES,
   );
 });
 

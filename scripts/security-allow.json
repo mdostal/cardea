@@ -136,7 +136,7 @@
     },
     {
       "path": "apps/receptionist/src/adapters/channel/meet-browser/chrome.ts",
-      "rules": ["browser-switch", "key-file-path"],
+      "rules": ["browser-switch"],
       "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Checks that the receptionist's own Chrome profile folder exists by the name of one file in it. The file is not opened.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -390,20 +390,6 @@
       "path": "apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts",
       "rules": ["browser-switch"],
       "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "apps/receptionist/test/adapters/meet-browser-display.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "apps/receptionist/test/adapters/meet-browser-profile.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
