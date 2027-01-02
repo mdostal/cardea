@@ -80,7 +80,7 @@ To join a Google Meet, Cardea starts an ordinary Google Chrome on a profile that
 
 ## Other programs Cardea starts
 
-Cardea starts another program from the eighteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
+Cardea starts another program from the nineteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
 
 Paths are below `apps/receptionist/src/`.
 
@@ -91,6 +91,7 @@ Paths are below `apps/receptionist/src/`.
 | `adapters/channel/meet-browser/install.ts` | `dpkg-deb --extract`, to unpack the checked Chrome package into the instance home | `cardea setup chrome` |
 | `adapters/channel/phone-sip/bridge.ts` | `livekit-sip`, with its settings in its environment, so no key is on a command line | A SIP trunk line on the local voice runtime |
 | `adapters/memory/mcp/client.ts` | The memory server you named in settings, with no shell and an environment built from those settings only | Memory kept in an MCP server |
+| `adapters/secrets-portunus.ts` | The Portunus command named in `secrets-portunus.json` (`portunus` unless you set another), with no shell, the value only on its standard input and the install's own vault as its home | Reading or saving adapter keys, only when that file is in the home |
 | `adapters/storage/restic.ts` | `restic`, with its password and bucket keys in its environment, never in its arguments | Backups to storage you chose |
 | `adapters/voice-runtime/livekit/supervisor.ts` | `livekit-server` and Cardea's own voice worker, on the same Node | The local voice runtime |
 | `approval-channel/portunus-verifier.ts` | The approval program you named (`portunus proof` unless you set another) | Approvals in Pantheon mode |

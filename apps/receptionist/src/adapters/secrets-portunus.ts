@@ -11,7 +11,7 @@
 // name and a reason word.
 //
 // Each value is kept in memory for `refreshSeconds`, so a key changed in the vault is used without a restart. When
-// Portunus does not answer, the last value read is kept; with none, `secrets.env` is read if the config allows it,
+// Portunus does not answer, the last value read is kept; with none, the local secrets file is read if the config allows it,
 // and otherwise the read fails.
 import { spawn as nodeSpawn } from 'node:child_process';
 import { lstatSync, readdirSync, realpathSync, rmSync } from 'node:fs';
@@ -45,7 +45,7 @@ const configSchema = z
     command: z.array(z.string().min(1)).min(1).optional(),
     refreshSeconds: z.number().int().min(0).max(86_400).optional(),
     /** What a read does when Portunus does not answer and nothing was read before. `none` by default. */
-    fallback: z.enum(['none', 'secrets.env']).optional(),
+    fallback: z.enum(['none', 'local']).optional(),
   })
   .strict();
 
@@ -58,7 +58,7 @@ export function portunusConfigPath(home: string): string {
 
 /**
  * The Portunus config of a home, or undefined when it has none. A config that is present but loose, linked or
- * invalid throws, naming the fix: it never falls back to `secrets.env` without saying so.
+ * invalid throws, naming the fix: it never falls back to the local secrets file without saying so.
  */
 export function readPortunusConfig(
   home: string,
@@ -71,7 +71,7 @@ export function readPortunusConfig(
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error(`${path} is not valid JSON. Fix it, or remove it to keep secrets in secrets.env.`);
+    throw new Error(`${path} is not valid JSON. Fix it, or remove it to keep secrets in the local secrets file.`);
   }
   const parsed = configSchema.safeParse(raw);
   if (!parsed.success) {
@@ -141,7 +141,7 @@ function once<T>(slot: string, work: () => Promise<T>): Promise<T> {
 }
 
 export interface PortunusSecretBackendOptions {
-  /** The Cardea home. The temp directory and, for the fallback, `secrets.env` live under it. */
+  /** The Cardea home. The temp directory and, for the fallback, the local secrets file live under it. */
   home: string;
   /** The process environment, for the env and `_FILE` overrides. */
   env: Readonly<Record<string, string | undefined>>;
@@ -298,8 +298,8 @@ export function createPortunusSecretBackend(opts: PortunusSecretBackendOptions):
           warn(`secrets.portunus: Portunus did not answer (${error.reason}); using the value read earlier for ${name}`);
           return kept.value;
         }
-        if (config.fallback === 'secrets.env') {
-          warn(`secrets.portunus: Portunus did not answer (${error.reason}); reading ${name} from secrets.env`);
+        if (config.fallback === 'local') {
+          warn(`secrets.portunus: Portunus did not answer (${error.reason}); reading ${name} from the local secrets file`);
           return createLocalSecretBackend({ home: opts.home, env: {}, ...fileRead }).read(key);
         }
         throw down(error, name, 'read');

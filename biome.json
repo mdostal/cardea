@@ -64,6 +64,7 @@
         "apps/receptionist/src/adapters/channel/meet-browser/install.ts",
         "apps/receptionist/src/adapters/channel/phone-sip/bridge.ts",
         "apps/receptionist/src/adapters/memory/mcp/client.ts",
+        "apps/receptionist/src/adapters/secrets-portunus.ts",
         "apps/receptionist/src/adapters/storage/restic.ts",
         "apps/receptionist/src/adapters/voice-runtime/livekit/supervisor.ts",
         "apps/receptionist/src/approval-channel/portunus-verifier.ts",
