@@ -103,6 +103,7 @@ const REASONS: Partial<Record<MeetingReason, string>> = {
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
+  no_show: 'the guest did not come',
   asked_to_leave: 'somebody asked it to leave',
   operator: 'you had it leave',
   drain: 'Cardea was stopping',

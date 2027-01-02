@@ -217,6 +217,7 @@
       "scheduled_end",
       "max_minutes",
       "silent",
+      "no_show",
       "asked_to_leave",
       "asked_to_end",
       "operator",

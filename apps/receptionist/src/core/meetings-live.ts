@@ -92,6 +92,7 @@ import {
 } from '../meetings/live-transcript.js';
 import { type AttachedIntro, attachIntroDrop } from '../meetings/networking/live.js';
 import { createMeetingNetworkingStore } from '../meetings/networking/store.js';
+import { noGuestNotice } from '../meetings/no-guest.js';
 import { isForNotes } from '../meetings/notes-marks.js';
 import { uncoveredText } from '../meetings/notes-told.js';
 import {
@@ -1619,6 +1620,8 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
       operatorWaitSeconds: settings.operator_wait_seconds,
       rejoinSeconds: settings.rejoin_seconds,
       maxMinutes: stays,
+      guestWaitMinutes: () => settings.guest_wait_minutes,
+      guestAlertMinutes: () => settings.guest_alert_minutes,
       onlyNotes: justNotes,
       sentForNotes: () => justNotes() && chosen.stanceFrom !== 'operator',
       listened: () => listened || hushed(),
@@ -1657,6 +1660,18 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         void deps
           .notify?.(slug, text)
           .catch((error: unknown) => warn(error, 'the operator could not be told that a meeting is not heard'));
+      },
+      // Told once that nobody came to the meeting it hosts (PANT-4933).
+      onNoGuest: (news) => {
+        const title = invitation?.title;
+        const text = noGuestNotice(news, {
+          ...(title === undefined ? {} : { title: oneLine(title) }),
+          timeZone,
+          now: clock.now(),
+        });
+        void deps
+          .notify?.(slug, text)
+          .catch((error: unknown) => warn(error, 'the operator could not be told that the guest has not come'));
       },
       holds: (sessionId) => held?.holds(sessionId) ?? false,
       forwards: forwardReports(live.bus),

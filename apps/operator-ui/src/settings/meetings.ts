@@ -25,6 +25,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.orders.webex': 'dial_in,hosted,this_computer',
   'meetings.notes_services': 'google_meet,zoom,teams,webex',
   'meetings.max_minutes': '<minutes>',
+  'meetings.guest_wait_minutes': '<minutes or booked_end>',
   'meetings.max_joins_per_day': '<number>',
   'meetings.max_concurrent_meetings': '<number>',
   'meetings.hearing': '<listening method>',

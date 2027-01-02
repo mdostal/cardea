@@ -52,6 +52,8 @@ const DEFAULTS = {
   keep_days: null,
   deaf_notice_seconds: 90,
   rejoin_seconds: 30,
+  guest_wait_minutes: null,
+  guest_alert_minutes: 5,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
   cover: { mode: 'notes', after_minutes: 5, operator_names: [] },

@@ -94,8 +94,11 @@ const ON_TOP: readonly MeetingState[] = [
   'camera_lost',
   'camera_restored',
   'listening_stopped',
+  'waiting_for_guest',
+  'guest_arrived',
 ];
 const REJOIN_PAUSES_MS = [0, 10_000, 30_000];
+const MINUTE_MS = 60_000;
 /** How long the meeting waits for an operator who was asked to join (`meetings.operator_wait_seconds`). */
 export const DEFAULT_OPERATOR_WAIT_SECONDS = 120;
 /** How often the leave rules and the announcement are looked at. */
@@ -188,6 +191,15 @@ export interface MeetingRunnerDeps {
   rejoinSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: () => number;
+  /**
+   * `meetings.guest_wait_minutes` (PANT-4933): hosting, it waits this long for the first person after it was let
+   * in; null waits until the booked end, and without one for its longest stay.
+   */
+  guestWaitMinutes?: () => number | null;
+  /** `meetings.guest_alert_minutes`: after this long without a person the owner is told once (0 never). */
+  guestAlertMinutes?: () => number;
+  /** For the owner, once: it hosts the meeting and nobody came since `since`, when it was let in. */
+  onNoGuest?: (news: { since: number; waitsUntil?: number }) => void;
   /** It only takes notes: with somebody there it stays to the end (PANT-4249, behaviour/leave-rules.ts). */
   onlyNotes?: () => boolean;
   /** It was sent there only for notes, so a way that cannot answer will do (`onlyNotes` by default). */
@@ -462,6 +474,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let deafFor: HearingCause | undefined;
       /** The owner was told once that no word came for long (`no_words`). */
       let wordlessTold = false;
+      /** A person came while it hosted, on whichever connection (PANT-4933): from then on silence counts. */
+      let guestCame = false;
+      /** The owner was told once that the guest has not come. */
+      let noGuestTold = false;
 
       let roomResult: RoomResult | undefined;
       let currentState: MeetingState = 'joining';
@@ -908,6 +924,35 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         });
         const notesToTheEnd = () =>
           (deps.listened ?? deps.onlyNotes)?.() === true && company ? { notesToTheEnd: true } : {};
+        /**
+         * It hosts the meeting and no person has come yet (PANT-4933): a note-taker is no person, and the quiet of
+         * an empty room is no reason to go. It waits until `meetings.guest_wait_minutes`, the booked end or its
+         * longest stay, and the silence rule starts with the first person. A phone line that cannot count people
+         * keeps its own rules.
+         */
+        const waitsForGuest = (): boolean => {
+          if (guestCame || uncounted || behaviour.stance() !== 'host') return false;
+          if (!(company || hadCompany || heard)) return true;
+          guestCame = true;
+          // Somebody who spoke already set it; somebody who only came in starts it now.
+          if (!heard) quietSince = deps.clock.now();
+          publish('guest_arrived', { joinerId: entry.id });
+          return false;
+        };
+        const guestWaitUntil = (): number | undefined => {
+          const minutes = deps.guestWaitMinutes?.() ?? null;
+          return minutes === null ? undefined : stayedFrom + minutes * MINUTE_MS;
+        };
+        /** Still waiting for the guest: the owner is told once after `meetings.guest_alert_minutes`. */
+        const lookGuest = (): void => {
+          if (noGuestTold) return;
+          const minutes = deps.guestAlertMinutes?.() ?? 0;
+          if (minutes <= 0 || deps.clock.now() < stayedFrom + minutes * MINUTE_MS) return;
+          noGuestTold = true;
+          const until = guestWaitUntil() ?? request.scheduledEnd;
+          deps.onNoGuest?.({ since: stayedFrom, ...(until === undefined ? {} : { waitsUntil: until }) });
+          publish('waiting_for_guest', { joinerId: entry.id, reason: 'no_show' });
+        };
 
         const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
           const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
@@ -1225,6 +1270,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         }
         publish('in_meeting', { joinerId: entry.id });
         await store('in_meeting', { joinerId: entry.id });
+        if (waitsForGuest()) publish('waiting_for_guest', { joinerId: entry.id });
 
         let rules: unknown;
         let result: Promise<StayResult> | undefined;
@@ -1548,10 +1594,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if ((fallback ?? live)?.waitingUntil?.() !== undefined) quietSince = deps.clock.now();
           // People wait for a late operator: their quiet is not a reason to leave either (s19-step-in).
           if (deps.holdsQuiet?.() === true) quietSince = deps.clock.now();
+          const waiting = waitsForGuest();
+          if (waiting) lookGuest();
+          const until = waiting ? guestWaitUntil() : undefined;
           const rule = leaveRule(
             {
               joinedAt: stayedFrom,
               ...(uncounted ? { uncounted } : {}),
+              ...(waiting ? { waitsForGuest: true, ...(until === undefined ? {} : { guestWaitUntil: until }) } : {}),
               ...((rejoined > 0 || deps.cameBack === true) && !heard ? { unheardSince: joinedAt } : {}),
               maxMinutes: deps.maxMinutes?.() ?? DEFAULT_MAX_MINUTES,
               ...(request.scheduledEnd === undefined ? {} : { scheduledEnd: request.scheduledEnd }),

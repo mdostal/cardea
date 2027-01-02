@@ -177,7 +177,9 @@ export function createScreenGate(
       state === 'hearing_lost' ||
       state === 'hearing_restored' ||
       state === 'camera_lost' ||
-      state === 'camera_restored'
+      state === 'camera_restored' ||
+      state === 'waiting_for_guest' ||
+      state === 'guest_arrived'
     ) {
       return;
     } else {

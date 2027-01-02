@@ -553,9 +553,16 @@ textarea.field {
   font-size: var(--scale-xs);
 }
 
-.tag.not-stored {
+.tag.not-stored,
+.tag.prepared {
   display: inline-flex;
   margin: var(--space-1) 0 0;
+}
+
+/* The opening line waits for the guest: prepared, not said (PANT-4933). */
+.transcript li[data-prepared] .said {
+  font-style: italic;
+  opacity: 0.75;
 }
 
 .new-lines {
