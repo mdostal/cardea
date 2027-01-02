@@ -31,7 +31,10 @@ const MAIL_CONNECTION = /^channel\.(?:gmail|imap)(?::|$)/;
 const dayField = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'a day is YYYY-MM-DD')
-  .refine((day) => new Date(`${day}T00:00:00Z`).toISOString().startsWith(day), 'not a day of the calendar');
+  .refine((day) => {
+    const at = new Date(`${day}T00:00:00Z`);
+    return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(day);
+  }, 'not a day of the calendar');
 const mailText = () => untrusted(z.string(), { source: 'party' });
 const tokenField = z.string().regex(/^[A-Za-z0-9_-]{1,2000}$/, 'a token is letters, digits, _ and -');
 
