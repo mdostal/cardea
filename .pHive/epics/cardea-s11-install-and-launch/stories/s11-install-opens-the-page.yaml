@@ -7,7 +7,7 @@ proof:
 - apps/receptionist/test/control/ui/device-route.test.ts
 - apps/receptionist/test/cli/setup-browser.test.ts
 - apps/operator-ui/test/screens/add-device.test.tsx
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 description: |
   The installer printed an address and a code, and a phone could only be added at a terminal. Now the installer opens
   the page, signed in, and the Devices page adds a phone or another computer (D135).

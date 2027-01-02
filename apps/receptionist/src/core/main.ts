@@ -183,6 +183,7 @@ import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
 import { meetingFacts } from '../update/quiet.js';
 import { createUpdateServices } from '../update/services.js';
+import { parseSource } from '../update/source.js';
 import { localShell } from '../where/host.js';
 import { addOrganisation } from '../where/new-home.js';
 import { selfRestart } from '../where/self-restart.js';
@@ -325,7 +326,7 @@ export interface StartServiceOptions {
   /** Test seam: the listener and the voice of the Talk page's conversations on a Google key (PANT-3420). */
   talkGoogle?: Pick<TalkGoogleDeps, 'listening' | 'speech'>;
   /**
-   * Restarts this process on the program scripts/install put in its place; given, the service watches for
+   * Restarts this process on the program the installer put in its place; given, the service watches for
    * one and calls it once nothing is live (PANT-3605). Only the process owner (`cardea start`) gives it.
    */
   restartForUpdate?: () => Promise<void>;
@@ -491,6 +492,11 @@ export function instanceServices(
     install: {
       holdsKey: (home, key) => secretHeld(home, env, key),
       repoint: (home) => repointNumbers(home, phone, 'all'),
+    },
+    // A home that takes its releases from a folder finds the installers of a release there too.
+    async releaseFolder(home) {
+      const spec = parseSource((await update.settings(home)).source);
+      return spec.kind === 'folder' ? spec.path : undefined;
     },
   });
   // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
@@ -1584,7 +1590,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
-    // A program scripts/install puts in place is picked up once nothing is live (PANT-3605).
+    // A program the installer puts in place is picked up once nothing is live (PANT-3605).
     const restartForUpdate = opts.restartForUpdate;
     installWatch =
       restartForUpdate === undefined

@@ -1,6 +1,6 @@
 # Install Cardea on a Mac by double-click
 
-`Install Cardea.app` is a small window around the same install as the line in the README (`scripts/install`). It comes in `Install-Cardea-<version>.zip` on each release page and installs exactly that version. No Terminal window opens.
+`Install Cardea.app` is a small window around the same install as the lines in the README (the `install` file of that release). It comes in `Install-Cardea-<version>.zip` on each release page and installs exactly that version. No Terminal window opens.
 
 ## What a person does
 

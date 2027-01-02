@@ -40,6 +40,7 @@ function copyRepo(): string {
     'AGENTS.md',
     'LICENSE',
     'answers.example.yaml',
+    'release-files.sha256',
     'docs',
     'skills',
     'packages/conversation/README.md',
@@ -74,7 +75,7 @@ describe('the README first screen', () => {
     expect(screen).toMatch(/It is for /);
     // Download, read, run: the one form given. No line pipes a download into a shell.
     const steps = screen.indexOf(
-      'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install\nbash install',
+      'curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install\nbash install',
     );
     expect(steps).toBeGreaterThan(-1);
     expect(screen).not.toMatch(/curl[^\n|]*\|\s*(?:ba)?sh\b/);

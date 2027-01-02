@@ -5,7 +5,7 @@ status: done
 ticket: PANT-3695
 proof:
 - cardea-ops:test/scripts/mac-app.test.ts
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 - cardea-ops:test/scripts/release-files.test.ts
 - apps/receptionist/test/cli/setup-browser.test.ts
 - docs/install-mac.md

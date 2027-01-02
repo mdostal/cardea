@@ -1,4 +1,4 @@
-// A running Cardea restarts on the program scripts/install put in its place, never while something is
+// A running Cardea restarts on the program the installer put in its place, never while something is
 // live, and says what it waits for (PANT-3605).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +28,7 @@ function tmp(prefix: string): string {
   return dir;
 }
 
-/** A program folder as scripts/install leaves it, and the home of the service that runs from it. */
+/** A program folder as the installer leaves it, and the home of the service that runs from it. */
 function installed(version: string) {
   const root = tmp('cardea-program-');
   mkdirSync(join(root, 'apps', 'receptionist'), { recursive: true });

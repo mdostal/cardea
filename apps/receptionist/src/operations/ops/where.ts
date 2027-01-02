@@ -69,7 +69,7 @@ const showOutput = z.strictObject({
   held: z.array(z.string()),
   /** Names of the keys to paste again after a move; never a value. */
   keys: z.array(keyView),
-  /** On a server set up by scripts/install-server: the tunnel that reaches the private page. */
+  /** On a server set up by the server installer: the tunnel that reaches the private page. */
   server: z.strictObject({ tunnel: z.string(), open: z.string() }).nullable(),
   next: z.string().optional(),
 });

@@ -16,7 +16,7 @@
 //   systemd/user/one-cardea.service         one page for all companies       cardea door start
 //
 //   A second Cardea home on the same machine gets the same files under names of its own, cardea-<tag>.
-//   On macOS this module writes nothing. The start-at-login agent there is written by scripts/install;
+//   On macOS this module writes nothing. The start-at-login agent there is written by the installer;
 //   mac-agent.ts only asks it to start the new program after an update.
 //
 // What is run. The user's own service manager (reload, enable, start, stop, restart, and questions about
