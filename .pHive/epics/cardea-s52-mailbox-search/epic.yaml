@@ -1,0 +1,19 @@
+name: cardea-s52-mailbox-search
+title: "Search a connected mailbox from Cardea, old mail included"
+status: in_progress
+ticket: PANT-5010
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions: ["D27", "D41"]
+done_when: "On a test mailbox, the CLI, the operator API and MCP return the same rows for one search, and a search does not delay the live channel."
+stories:
+- id: s52-mailbox-search
+  ticket: PANT-5010
+  title: "Search a Gmail or IMAP mailbox and open one thread"
+  complexity: medium
+  depends_on: []

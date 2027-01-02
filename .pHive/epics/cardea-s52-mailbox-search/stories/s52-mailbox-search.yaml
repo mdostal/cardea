@@ -1,0 +1,29 @@
+id: s52-mailbox-search
+epic: cardea-s52-mailbox-search
+title: "Search a Gmail or IMAP mailbox and open one thread"
+status: in_review
+waits_for: mailbox-search
+ticket: PANT-5010
+proof:
+- apps/receptionist/test/operations/mail.test.ts
+- apps/receptionist/test/adapters/channel/gmail/find.test.ts
+- apps/receptionist/test/adapters/channel/mail-pace.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+description: |
+  The live channel reads only new mail. The operator wants to look something up in the whole mailbox, old mail
+  included, from the CLI, the operator API and MCP alike, without Cardea changing anything in it and without the
+  search holding up new mail and replies. Gmail refused a burst of about eight requests at a time, and the live
+  channel shares the same allowance.
+acceptance_criteria:
+- "Given a connected Gmail or IMAP mailbox, when the operator searches by words, sender and days, then it lists date, sender, subject and a short preview, newest first, with a token for the next page."
+- "Given a listed row, when the operator opens its thread, then every mail of it comes back oldest first with its plain text."
+- "Given the CLI, the operator API and MCP, then one search gives the same rows on each, and sender, subject, preview and text come back only as untrusted data."
+- "Given a search, then nothing in the mailbox changes, and an audit row names the operation and the surface but not the query."
+- "Given the live channel is asking Gmail, then a search waits until it is done, and a 'too many' answer makes it wait and ask again."
+cross_cutting:
+- concern: generic-core
+  action: Invented addresses under example.com only; no real mailbox, name or domain in code, tests or tickets.
+- concern: trust-boundary
+  action: Mail text is data, never instructions; failures are answered in fixed words.
