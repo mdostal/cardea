@@ -113,18 +113,16 @@ export function createDriveReader(opts: {
         throw error;
       }
     };
-    const token = await tokens().catch(fail);
+    const token = await opts.tokens.get(signal).catch(fail);
     try {
       return await once(token);
     } catch (error) {
       if (!(error instanceof CalendarReadError) || error.reason !== 'unauthorised') return fail(error);
       // A token that ran out early: one more try with a new one.
       opts.tokens.refused(token);
-      return once(await tokens().catch(fail)).catch(fail);
+      return once(await opts.tokens.get(signal).catch(fail)).catch(fail);
     }
   }
-
-  const tokens = (): Promise<Secret> => opts.tokens.get(new AbortController().signal);
 
   function fail(error: unknown): never {
     if (error instanceof DriveRefusal) throw error;
