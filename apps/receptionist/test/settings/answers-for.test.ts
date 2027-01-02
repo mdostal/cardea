@@ -53,7 +53,7 @@ describe('what callers hear', () => {
       'Hello, this is Robin.',
     );
     expect(personAnswerOf({ receptionistName: SOMEBODY, assistantName: 'Robin' })).toBe(
-      "No, I'm not a person. I'm Robin, and I take calls for somebody. How can I help?",
+      "No, I'm not a person. I'm Robin, an AI assistant taking calls for somebody. How can I help?",
     );
   });
 

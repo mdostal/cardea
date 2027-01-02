@@ -20,6 +20,7 @@ import { readRooms } from '../../../src/adapters/channel/meet-browser/rooms.js';
 import { createEchoGuard, echoMisses, wordEdits } from '../../../src/adapters/channel/meet-browser/speech.js';
 import { MEETING_STATE_SCHEMAS } from '../../../src/events/types.js';
 import { createHearingMonitor, HEARING_LOST_MS } from '../../../src/meetings/hearing.js';
+import { EXPECTING_SILENCE_LINE } from '../../../src/meetings/welcome.js';
 import { wrapTtsWithPronunciations } from '../../../src/speech/pronunciation.js';
 import { MEETING_ID, meetingClock, meetingRig, settle } from '../../meetings/rig.js';
 
@@ -201,7 +202,9 @@ describe('PANT-2804 the receptionist cannot hear the meeting', () => {
       expect(m.rig.store.latest(MEETING_ID)?.state).toBe('in_meeting');
       await m.pass(16_000);
       expect(m.news).toEqual(['cannot_hear']);
-      expect(m.written).toHaveLength(1);
+      // Nothing about hearing is said in the room: only the welcome's own lines, the question to the room going
+      // unanswered for 30 seconds (PANT-4924).
+      expect(m.written.slice(1)).toEqual([EXPECTING_SILENCE_LINE, expect.stringMatching(/help/)]);
       // Its own lines on the captions are never turns.
       expect(m.turns()).toEqual([]);
 

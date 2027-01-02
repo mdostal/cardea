@@ -627,7 +627,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const truth = (heard: string, label?: string): string | undefined => {
     const text = nameRight(heard);
     if (asksIt(text, label) || (onlyOneThere() && asksWhatItIs(text, names.receptionistName, true)))
-      return meetingNotPersonLine(names.receptionistName);
+      return meetingNotPersonLine(names.receptionistName, names.answersFor);
     if (!asksAboutRecording(text) || !isDirectQuestion(text)) return undefined;
     if (callsSomebodyElse(text, names.receptionistName, peopleThere(), nameOnTile(label))) return undefined;
     const asks =

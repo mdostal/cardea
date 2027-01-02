@@ -8,6 +8,7 @@
 // Invented names and example domains only.
 import type { LlmAdapter, LlmRequest } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ARRIVAL_SETTLE_MS } from '../../src/meetings/welcome.js';
 import { type BehaviourHome, behaviourHome } from '../meetings/behaviour-rig.js';
 import { person } from '../operations/meetings-home.js';
 import { DESK } from '../support/calendar-double.js';
@@ -159,6 +160,7 @@ describe('hosted vendor call: welcome pause, discovery recap, reverse-sell and f
     guests = 1;
     h.media().signal('participant_joined');
     await h.pass(1_000);
+    await h.pass(ARRIVAL_SETTLE_MS);
     expect(h.spoken()[0]).toContain('expecting anyone else');
     expect(h.spoken()).toHaveLength(1);
 

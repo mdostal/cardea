@@ -138,7 +138,7 @@ describe('told to only listen in the middle of it (PANT-4301)', () => {
     m.media.holdSpeech = false;
     m.media.release();
     await settle();
-    expect(m.media.spoken.includes(meetingNotPersonLine(NAME))).toBe(true);
+    expect(m.media.spoken.includes(meetingNotPersonLine(NAME, ANSWERS_FOR))).toBe(true);
     await m.run.leave('operator');
   });
 
