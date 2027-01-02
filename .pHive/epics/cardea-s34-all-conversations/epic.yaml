@@ -124,3 +124,8 @@ stories:
   depends_on:
   - s34-other-pages
   - s34-groups
+- id: s34-tidy
+  title: 'Tidy Conversations: mark Real, Test or Spam, and archive'
+  complexity: medium
+  depends_on:
+  - s34-conversations-page
