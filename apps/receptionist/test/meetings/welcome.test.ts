@@ -519,6 +519,18 @@ describe('the pause after asking who else is coming (PANT-4924)', () => {
     await run.leave('operator');
   });
 
+  it('what the first guest says while it gives them time to arrive is their opening, not lost', async () => {
+    const { run, media, rig, count, advance } = await room(1);
+    const arriving = count(1);
+    media.hear('Example Desk, can we book a time next week?');
+    await arriving;
+    expect(media.spoken[0]).toContain('expecting anyone else to join?');
+    expect(rig.fake.modelCalls()).toBe(1);
+    await advance(EXPECTING_SETTLE_MS + EXPECTING_PAUSE_MS);
+    expect(media.spoken.join(' ')).not.toContain("didn't hear anything");
+    await run.leave('operator');
+  });
+
   it('the person they waited for arriving is told what is kept, then asked how it can help', async () => {
     const { run, media, count } = await room(1);
     await count(1);

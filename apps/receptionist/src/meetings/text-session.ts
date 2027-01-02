@@ -242,6 +242,11 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     if (line) void say(line, { whole: true, right: 'required' }).catch(unlessRefused);
   }
   stopper.signal.addEventListener('abort', stopExpecting, { once: true });
+  /**
+   * Words heard before the welcome says anything, while the first guest is given time to arrive (PANT-4924): they
+   * are the guest's own opening, kept and taken as turns once the welcome is over.
+   */
+  let early: { text: string; utterance: MeetingUtterance }[] | undefined;
 
   const kick = () => {
     const resolve = wake;
@@ -292,6 +297,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   media.onUtterance((utterance) => {
     if (stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
+    if (early && deaf && text.length > 0 && deps.hearCommand?.(text, utterance.speaker) !== true) {
+      early.push({ text, utterance });
+      return;
+    }
     if (text.length === 0 || (deps.hearCommand?.(text, utterance.speaker) !== true && deaf)) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
@@ -383,6 +392,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       media.listen(interruptible, (metric) => deps.onAudio?.(metric));
       listening = true;
     }
+    if (deps.welcome && held === conversation && !duplexed()) early = [];
     try {
       if (deps.welcome && held === conversation) {
         const ready = await welcomeRoom(
@@ -392,7 +402,11 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           media,
           held,
           contact,
-          (line, right) => say(line, { whole: true, right }),
+          (line, right) => {
+            // Once it speaks, words are the room's answer or talk over the welcome, as before.
+            if (early?.length === 0) early = undefined;
+            return say(line, { whole: true, right });
+          },
           () => {
             expecting = 'asked';
             askedWith = deps.welcome?.guests() ?? 0;
@@ -411,6 +425,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     } finally {
       deaf = false;
     }
+    const kept = early ?? [];
+    early = undefined;
     if (!stopper.signal.aborted && held === conversation) {
       if (duplexed()) {
         // The speech model hears the answer itself.
@@ -423,6 +439,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         // The question has been played; the room gets its time to answer once the last of it has reached them.
         if (expecting === 'asked')
           expectFor(EXPECTING_SETTLE_MS + EXPECTING_PAUSE_MS, () => askPurpose(EXPECTING_SILENCE_LINE));
+        for (const { text, utterance } of kept) take(text, utterance);
       }
     } else stopExpecting();
     const timer = timers.setInterval(() => {
