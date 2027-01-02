@@ -17,6 +17,7 @@ import {
   callsImproveUndoOperation,
 } from '../../operations/ops/calls-improve.js';
 import { callsItemsOperation, callsItemsTickOperation } from '../../operations/ops/calls-items.js';
+import { callsArchiveOperation, callsLabelOperation } from '../../operations/ops/calls-label.js';
 import { callsJudgeOperation, callsScoreOperation } from '../../operations/ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -151,6 +152,24 @@ export function registerCommands(program: Command): void {
     options: [
       { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
       { flags: '--undo', field: 'undo', description: 'mark it not done again' },
+    ],
+  });
+  registerOperationCommand(calls, callsLabelOperation, {
+    name: 'label',
+    arguments: [
+      { name: 'id', field: 'id', description: 'recorded call id' },
+      { name: 'label', field: 'label', description: 'real, test or spam; none clears the mark' },
+    ],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+    ],
+  });
+  registerOperationCommand(calls, callsArchiveOperation, {
+    name: 'archive',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+      { flags: '--undo', field: 'undo', description: 'put it back in the list' },
     ],
   });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });

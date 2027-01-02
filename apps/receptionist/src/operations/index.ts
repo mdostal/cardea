@@ -34,6 +34,7 @@ import {
   callsImproveUndoOperation,
 } from './ops/calls-improve.js';
 import { callsItemsOperation, callsItemsTickOperation } from './ops/calls-items.js';
+import { callsArchiveOperation, callsLabelOperation } from './ops/calls-label.js';
 import { callsJudgeOperation, callsScoreOperation } from './ops/calls-judge.js';
 import {
   callsLiveEndOperation,
@@ -224,6 +225,8 @@ export const ALL_OPERATIONS = [
   callsActionsSendOperation,
   callsItemsOperation,
   callsItemsTickOperation,
+  callsLabelOperation,
+  callsArchiveOperation,
   callsReviewOperation,
   callsReviewsOperation,
   callsReviewExportOperation,

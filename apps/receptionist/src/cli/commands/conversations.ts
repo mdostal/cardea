@@ -63,7 +63,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--type <type>',
         field: 'types',
-        description: 'call, missed, message, meeting, typed or test (repeatable; default all but test)',
+        description: 'call, missed, message, meeting, typed, test, spam or archived (repeatable; default all but test, spam and archived)',
         parse: repeated,
       },
     ],
@@ -82,7 +82,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--type <type>',
         field: 'types',
-        description: 'call, missed, message, meeting, typed or test (repeatable; default all but test)',
+        description: 'call, missed, message, meeting, typed, test, spam or archived (repeatable; default all but test, spam and archived)',
         parse: repeated,
       },
     ],
