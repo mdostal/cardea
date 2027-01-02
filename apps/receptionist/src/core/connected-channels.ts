@@ -47,6 +47,7 @@ import { threadOwners } from '../threads/owners.js';
 import type { MailTriage } from '../triage/mail.js';
 import type { HomeRuntime } from './adapters.js';
 import { accountDescriptor, accountScope } from './connection-secrets.js';
+import { chosenContactCheck } from './contact-check.js';
 import { fileMailedOnePager } from './one-pager-mail.js';
 import { outreachGuard } from './outreach.js';
 
@@ -366,6 +367,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
             now: () => clock.now(),
             warn,
             ...(deps.tell === undefined ? {} : { tell: deps.tell }),
+            contactCheck: () => chosenContactCheck(deps.runtime, deps.slug, heardStore),
           }),
           key,
         );
