@@ -1106,7 +1106,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const greets = (text: GatedTextMedia): boolean =>
           !!text.guests && deps.waitForPeople !== false && !behaviour.cameBack();
         const welcomeFor = (text: GatedTextMedia, conversation: LiveConversation): Welcome | undefined => {
-          if (!greets(text)) return undefined;
+          if (!text.guests || !greets(text)) return undefined;
           welcoming = true;
           return {
             guests: text.guests,
@@ -1865,10 +1865,18 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const welcome = page && welcomeFor(page, first);
             if (page && welcome) {
               const signal = AbortSignal.any([first.signal, endWelcome.signal, stopper.signal]);
-              const ready = await welcomeRoom(welcome, deps.clock, signal, page, first, contact, async (line, right) => {
-                await page.speak(line, undefined, right);
-                greeted(line);
-              });
+              const ready = await welcomeRoom(
+                welcome,
+                deps.clock,
+                signal,
+                page,
+                first,
+                contact,
+                async (line, right) => {
+                  await page.speak(line, undefined, right);
+                  greeted(line);
+                },
+              );
               if (!ready) return leave(endedWith);
               opened = true;
               deps.onAnnounced?.(meetingId);

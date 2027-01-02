@@ -1519,7 +1519,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         openingLine:
           recording && !saysOpening
             ? recording.openingLine(openingLine, [effective.receptionistName, effective.assistantName])
-          : openingLine,
+            : openingLine,
         ...(deps.farewell === undefined ? {} : { farewell: deps.farewell }),
         ...(live.realtime === undefined
           ? {}
