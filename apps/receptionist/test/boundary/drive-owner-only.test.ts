@@ -120,7 +120,9 @@ describe("PANT-5011 the owner's Drive has no way to a caller", () => {
     expect(importFindings(direct)).toEqual([`calls/finish.ts:1 imports ${join('drive', 'service')}`]);
     expect(callerReach(direct)).toHaveLength(1);
 
-    const through = planted({ 'src/calls/finish.ts': "export { read as finish } from '../operations/ops/drive.js';\n" });
+    const through = planted({
+      'src/calls/finish.ts': "export { read as finish } from '../operations/ops/drive.js';\n",
+    });
     expect(importFindings(through)).toEqual([`calls/finish.ts:1 imports ${join('operations', 'ops', 'drive')}`]);
     expect(callerReach(through)).toEqual([expect.stringContaining("reaches the owner's Drive")]);
   });
