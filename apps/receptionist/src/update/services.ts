@@ -4,7 +4,7 @@
 // Settings live with the other install settings in instance.db, under keys only these operations write
 // (`cardea settings install set` refuses them, so `update.mode auto` always passes the D41 approval):
 //   update.mode                     off (default) | notify | auto
-//   update.source                   github:<owner>/<repo> (default github:mdostal/cardea) | folder:<path>
+//   update.source                   github:<owner>/<repo> (default: the project's own, src/project.ts) | folder:<path>
 //   update.meeting_window_minutes   how long before a scheduled meeting auto never restarts (default 60)
 //   update.failed                   the release auto last failed to install: auto does not try it again
 //   update.tries                    a release that could not be made ready, and how often: `<version> <times>`

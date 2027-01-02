@@ -638,6 +638,7 @@ const INSTALL_WORDS: Readonly<Record<string, string>> = {
   'flayr.base_url': 'the Flayr address',
   'sign_up.referrals': 'the referral links on sign-up pages',
   'sign_up.links': 'the sign-up pages',
+  'project.logo_url': 'the logo Google Meet shows beside the side panel',
   'approvals.wait_minutes': 'how many minutes a change waits for your yes',
 };
 
@@ -645,7 +646,7 @@ const INSTALL_WORDS: Readonly<Record<string, string>> = {
 export const settingsInstallSetOperation: Operation<typeof installSetInput, typeof installSetOutput> = {
   name: 'settings.install.set',
   description:
-    "Set an install-level setting. knowledge_levels takes the complete JSON array of levels and terminal approval. public_base_url must be an https URL with no credentials, query or fragment. sign_up.referrals is on or off; sign_up.links is a JSON object from provider to the install's own sign-up page.",
+    "Set an install-level setting. knowledge_levels takes the complete JSON array of levels and terminal approval. public_base_url must be an https URL with no credentials, query or fragment. sign_up.referrals is on or off; sign_up.links is a JSON object from provider to the install's own sign-up page. project.logo_url is the picture Google Meet shows beside the side panel.",
   input: installSetInput,
   output: installSetOutput,
   surfaces: { cli: true, api: true, mcp: true },

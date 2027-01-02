@@ -1,7 +1,7 @@
 // The install-level settings document (B5.14): `{ public_base_url? }`, stored in the registry file.
 // The stored address is what `doctor` checks when the public listener is on; the environment
 // variable CARDEA_PUBLIC_BASE_URL stays as the fallback for an install that has stored none.
-import { lstatSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
 import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
@@ -16,6 +16,7 @@ import { checkResticRepository } from '../adapters/storage/restic.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
 import { isPublicHttps } from '../net/public-get.js';
+import { PROJECT } from '../project.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
 import { INSTALL_APPROVAL_WAIT_MINUTES } from './approval-wait.js';
@@ -39,6 +40,8 @@ export const INSTALL_KEYS = [
   // Whether setup's sign-up links may be referral links, and the install's own pages (PANT-3528).
   'sign_up.referrals',
   'sign_up.links',
+  // The public picture Google Meet shows beside the side panel; the project's own when unset (src/project.ts).
+  'project.logo_url',
 ] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
@@ -205,6 +208,13 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: url.origin };
   }
+  if (key === 'project.logo_url') {
+    const url = URL.canParse(value.trim()) ? new URL(value.trim()) : undefined;
+    if (url === undefined || !isPublicHttps(url) || url.hash !== '' || url.search !== '') {
+      throw new SettingsError('project.logo_url must be a public https address of a picture, with no query');
+    }
+    return { key, value: url.href };
+  }
   if (key === SIGN_UP_REFERRALS_KEY || key === SIGN_UP_LINKS_KEY) {
     try {
       return { key, value: key === SIGN_UP_REFERRALS_KEY ? parseSignUpReferrals(value) : parseSignUpLinks(value) };
@@ -223,6 +233,17 @@ export function installFlayrBaseUrl(stored: Readonly<Record<string, string>>): s
     return parseInstallSetting('flayr.base_url', raw).value;
   } catch {
     return DEFAULT_FLAYR_BASE_URL;
+  }
+}
+
+/** The `project.logo_url` install setting, the project's own logo when unset. */
+export async function projectLogo(home: HomePath): Promise<string> {
+  if (!existsSync(join(home, INSTANCE_DB))) return PROJECT.logo;
+  const store = await openSystemStore(home);
+  try {
+    return (await store.installSettings())['project.logo_url'] ?? PROJECT.logo;
+  } finally {
+    await store.close();
   }
 }
 

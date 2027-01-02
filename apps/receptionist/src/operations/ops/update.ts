@@ -21,7 +21,7 @@ import { APPLY_OUTCOMES } from '../../update/engine.js';
 import { readRestartPending } from '../../update/new-install.js';
 import { SEND_OUTCOMES } from '../../update/send.js';
 import { MEETING_WINDOW_MINUTES, UPDATE_MODES, UPDATE_TOKEN_NAME, type UpdateServices } from '../../update/services.js';
-import { parseSource } from '../../update/source.js';
+import { DEFAULT_UPDATE_SOURCE, parseSource } from '../../update/source.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
 
@@ -227,8 +227,7 @@ const sourceInput = z.strictObject({
 
 export const updateSourceOperation: Operation<typeof sourceInput, typeof settingsOutput> = {
   name: 'update.source',
-  description:
-    'Where Cardea looks for releases: github:<owner>/<repo> (default github:mdostal/cardea, its release tags) or folder:<absolute path>. For a private repository a read-only token is typed at the terminal and never shown: over the API and MCP this creates a pending approval. Never send a token in the request.',
+  description: `Where Cardea looks for releases: github:<owner>/<repo> (default ${DEFAULT_UPDATE_SOURCE}, its release tags) or folder:<absolute path>. For a private repository a read-only token is typed at the terminal and never shown: over the API and MCP this creates a pending approval. Never send a token in the request.`,
   input: sourceInput,
   output: settingsOutput,
   surfaces: { cli: true, api: true, mcp: true },

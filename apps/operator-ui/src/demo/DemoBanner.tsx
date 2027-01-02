@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import { repositoryUrl } from '../../../receptionist/src/project';
 import { SETUP_PATH } from '../screens/setup-paths';
 import type { DemoClient } from './client';
 import { EXAMPLE_BRAND } from './examples';
 
 export const DEMO_TITLE = 'Demo: example data and scripted replies';
-export const INSTALL_LINK = 'https://github.com/mdostal/cardea#readme';
+export const INSTALL_LINK = `${repositoryUrl()}#readme`;
 export const TRY_SETUP = 'Try the setup';
 
 /**

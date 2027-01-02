@@ -18,14 +18,15 @@ import {
   usd,
   XAI_LIVE_PRICE,
 } from '../apps/receptionist/src/adapters/prices.ts';
+import { releasesUrl, repositoryUrl } from '../apps/receptionist/src/project.ts';
 import { checkClaims, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from './live-checks.mjs';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-export const REPO_URL = 'https://github.com/mdostal/cardea';
+export const REPO_URL = repositoryUrl();
 /** Download the installer of the newest release to a file, then run it: the one form the page and the README give. */
 export const INSTALL_STEPS = [
-  'curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install',
+  `curl -fsSLO ${releasesUrl()}/v0.1.3/install`,
   'bash install',
 ].join('\n');
 

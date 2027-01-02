@@ -17,6 +17,7 @@
   "include": [
     "src",
     "src/**/*.json",
+    "../receptionist/src/project.ts",
     "../receptionist/src/character/live-face/driver.ts",
     "../receptionist/src/character/live-face/voice.ts",
     "../receptionist/src/character/live-face/controls.ts",

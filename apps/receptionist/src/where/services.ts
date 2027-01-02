@@ -152,6 +152,8 @@ export interface WhereDeps {
   installer?(): Promise<Uint8Array>;
   /** The folder of this home's local update feed, when its releases come from a folder. */
   releaseFolder?(home: HomePath): Promise<string | undefined>;
+  /** Where the release files of this home's update source are; undefined for the project's own. */
+  releasesUrl?(home: HomePath): Promise<string | undefined>;
   /** Fetches a release file; default `fetch`. */
   fetchImpl?: typeof fetch;
   /**
@@ -281,11 +283,13 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
   const serverInstaller = async (home: HomePath): Promise<Uint8Array> => {
     if (deps.installer) return deps.installer();
     const feed = await deps.releaseFolder?.(home);
+    const from = await deps.releasesUrl?.(home);
     try {
       return await releaseFile('install-server', {
         root: programRoot,
         version: deps.version,
         folders: [...(release ? [dirname(release)] : []), ...(feed ? [feed] : [])],
+        ...(from ? { releasesUrl: from } : {}),
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       });
     } catch (error) {

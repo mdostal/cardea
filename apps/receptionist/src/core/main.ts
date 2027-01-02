@@ -498,6 +498,10 @@ export function instanceServices(
       const spec = parseSource((await update.settings(home)).source);
       return spec.kind === 'folder' ? spec.path : undefined;
     },
+    async releasesUrl(home) {
+      const spec = parseSource((await update.settings(home)).source);
+      return spec.kind === 'github' ? releasesUrl(spec.repo) : undefined;
+    },
   });
   // The public https address of the phone company's calls, and the DNS record it needs (PANT-2886).
   const publicAddress = createPublicAddress({

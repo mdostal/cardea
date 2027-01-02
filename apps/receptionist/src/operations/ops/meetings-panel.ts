@@ -18,6 +18,7 @@ import {
   panelManifest,
   panelSteps,
 } from '../../panel/setup.js';
+import { projectLogo } from '../../settings/install.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -66,7 +67,7 @@ export const meetingsPanelShowOperation: Operation<typeof showInput, typeof show
         address === undefined
           ? []
           : panelSteps().map(({ title, detail, opens }) => ({ title, detail, opens: opens ?? null })),
-      manifest: address === undefined ? null : panelManifest(address),
+      manifest: address === undefined ? null : panelManifest(address, await projectLogo(ctx.home)),
       from_google: FROM_GOOGLE,
       passes: listPasses(ctx.home, slug).map(({ id, device, createdAt, expiresAt }) => ({
         id,
@@ -99,7 +100,7 @@ export const meetingsPanelSetOperation: Operation<typeof setInput, typeof setOut
   async handler(ctx, { project_number }) {
     const address = await addressOf(ctx);
     if (address === undefined) throw new RefusedOperationError(NO_ADDRESS);
-    writePrivateFile(ctx.home, PANEL_MANIFEST_FILE, panelManifest(address));
+    writePrivateFile(ctx.home, PANEL_MANIFEST_FILE, panelManifest(address, await projectLogo(ctx.home)));
     setProjectNumber(ctx.home, project_number);
     return { project_number, filed_as: PANEL_MANIFEST_FILE };
   },

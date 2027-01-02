@@ -1,10 +1,9 @@
 // Setting up the Google Meet side panel (PANT-4315): the manifest Google's console takes, filled in with the operator's
 // own address, and the steps there one by one. Google's pages, read on 30 December 2026: developers.google.com/workspace/
 // meet/add-ons/guides (deploy-add-on, add-on-security, publish). Cardea opens nothing at Google and signs in nowhere.
+import { PROJECT } from '../project.js';
 import { MEET_KIT, PANEL_PAGE } from './passes.js';
 
-/** The project's own public picture: Google shows it beside the name, and cannot load one from a private address. */
-const LOGO = 'https://mdostal.github.io/cardea/demo/icon-192.png';
 const CONSOLE = 'https://console.cloud.google.com';
 
 export interface PanelStep {
@@ -29,14 +28,17 @@ export const CHROME_ASKS =
   'Your address is a private one, so Chrome asks once whether meet.google.com may reach your local network. Allow it, or the panel stays empty.';
 export const FROM_GOOGLE = `While the panel is open in Google Meet, its page loads one script from Google (${MEET_KIT}). It tells the panel the code of the meeting. No other page of Cardea loads it.`;
 
-/** What Google calls DEPLOYMENT.JSON. */
-export function panelManifest(address: string): string {
+/**
+ * What Google calls DEPLOYMENT.JSON. `logo` is a public picture Google shows beside the name; it cannot load one
+ * from a private address.
+ */
+export function panelManifest(address: string, logo: string = PROJECT.logo): string {
   const { origin } = new URL(address);
   return `${JSON.stringify(
     {
       addOns: {
-        common: { name: 'Cardea', logoUrl: LOGO },
-        meet: { web: { sidePanelUrl: address, supportsScreenSharing: false, addOnOrigins: [origin], logoUrl: LOGO } },
+        common: { name: 'Cardea', logoUrl: logo },
+        meet: { web: { sidePanelUrl: address, supportsScreenSharing: false, addOnOrigins: [origin], logoUrl: logo } },
       },
     },
     null,

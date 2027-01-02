@@ -9,9 +9,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import type { Secret } from '@cardea/conversation';
+import { PROJECT } from '../project.js';
 import { compareVersions, isVersion, versionOfTag } from './version.js';
 
-export const DEFAULT_UPDATE_SOURCE = 'github:mdostal/cardea';
+export const DEFAULT_UPDATE_SOURCE = `github:${PROJECT.repository}`;
 
 const GITHUB_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const ARCHIVE = /^cardea-(.+)\.tar\.gz$/;

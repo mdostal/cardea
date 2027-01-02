@@ -7,13 +7,15 @@
 // Where a file is looked for, in this order:
 //   1. a folder on this machine: the one beside a release archive named with CARDEA_SERVER_RELEASE, then the
 //      folder of a local update feed (`update.source folder:<path>`);
-//   2. the release files of the running version: <repository>/releases/download/v<version>/<name>.
+//   2. the release files of the running version: <repository>/releases/download/v<version>/<name>, where the
+//      repository is the one of `update.source github:<owner>/<repo>`, by default the project's own (project.ts).
 // A file in a folder that is not the named one is never used. Such a folder may simply be ahead (an update feed
 // that already holds the next release), so the look goes on to the next place; when no place has the named
 // file, the refusal names the folder file that differed.
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { releasesUrl } from '../project.js';
 
 export const RELEASE_FILE_NAMES = ['install', 'install-server'] as const;
 export type ReleaseFileName = (typeof RELEASE_FILE_NAMES)[number];
@@ -21,7 +23,7 @@ export type ReleaseFileName = (typeof RELEASE_FILE_NAMES)[number];
 /** The list inside the program folder and the release archive: `<sha256>  <name>` per line, as `sha256sum -c` reads it. */
 export const RELEASE_FILES_LIST = 'release-files.sha256';
 /** Where the release files of a version are published. */
-export const RELEASES_URL = 'https://github.com/mdostal/cardea/releases/download';
+export const RELEASES_URL = releasesUrl();
 /** Larger than either installer by far; a longer answer is not one of them. */
 const LIMIT = 1024 * 1024;
 const TIMEOUT_MS = 60_000;
@@ -56,7 +58,7 @@ export interface ReleaseFileDeps {
   /** Folders of this machine to look in first. */
   folders?: readonly string[];
   fetchImpl?: typeof fetch;
-  /** Test seam: the base address of the release files. */
+  /** The base address of the release files; default the project's own. */
   releasesUrl?: string;
 }
 
