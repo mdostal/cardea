@@ -57,9 +57,14 @@ it('keeps the welcome lines it said as the first turns of the transcript', async
     );
   await expect.poll(async () => (await read()).length).toBeGreaterThan(0);
   const turns = await read();
-  expect(turns[0]).toEqual(expect.objectContaining({ role: 'assistant', text: welcome }));
+  // The welcome, the answer to its question and what it asked then, before the first turn.
+  expect(turns.slice(0, 4).map(({ role, text }) => [role, text])).toEqual([
+    ['assistant', welcome],
+    ['party', 'No, it is just me.'],
+    ['assistant', home.media().spoken[1]],
+    ['party', 'I would like to talk about the example plan.'],
+  ]);
   expect(turns.map((turn) => turn.text)).not.toContain('Is this thing on?');
-  expect(turns.map((turn) => turn.text)).toContain('No, it is just me.');
   // Said once, kept once.
   expect(turns.filter((turn) => turn.text === welcome)).toHaveLength(1);
 });

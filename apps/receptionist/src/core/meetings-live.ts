@@ -1644,6 +1644,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         void held?.recording.askedToStop(meetingId);
       },
       onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
+      onOpening: (sessionId, line) => held?.noteOpening(sessionId, line),
       onUnheard: ({ since, until }) => {
         if (until === undefined) unheard.push({ since });
         else unheard = unheard.map((one) => (one.until === undefined ? { ...one, until } : one));

@@ -136,8 +136,13 @@ export interface TextSessionDeps {
   forward?: TextSessionForward;
   /** Ends the conversation's record; `how` is what `end` was given, or undefined when the loop ended by itself. */
   finish?(how: EndHow | undefined): Promise<CallOutcome>;
-  /** A line was spoken outside a turn: the opening and welcome (PANT-4927), or one that closes the conversation. */
+  /** A line was spoken to close the conversation, outside a turn. */
   onSaid?(line: string): void;
+  /**
+   * A line of the opening or the welcome was said (PANT-4927): for the transcript only. The model is not told it, as
+   * it may name the meeting.
+   */
+  onOpening?(line: string): void;
   onSpeech?(sessionId: string, speaker: 'caller' | 'agent' | 'none'): void;
   /** Operator pronunciation hints applied strictly to text sent to `media.speak`. */
   pronunciations?: PronunciationMap | (() => PronunciationMap | undefined);
@@ -204,7 +209,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
 
   /**
    * `text` may be worked out at the moment it is said: what was right when it was queued may not be any more. `kept`:
-   * once said, the words are kept as they were said, outside a turn.
+   * once said, the words are kept as they were said, as part of the opening.
    */
   function say(
     text: string | (() => string),
@@ -221,7 +226,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         if (opts.right !== undefined) await media.speak(line, opts.speechEnd, opts.right);
         else if (opts.speechEnd === undefined) await media.speak(line);
         else await media.speak(line, opts.speechEnd);
-        if (opts.kept === true) deps.onSaid?.(words);
+        if (opts.kept === true) deps.onOpening?.(words);
       } finally {
         speaking = undefined;
         if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');

@@ -210,6 +210,8 @@ export interface MeetingRunnerDeps {
   onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
+  /** Told of each line of the opening and the welcome as it is said, for the transcript only (PANT-4927). */
+  onOpening?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
   holds?: (sessionId: string) => boolean;
   /** The sound of the meeting may be kept (PANT-4250): the way in gets ready to hand it over. */
@@ -1000,6 +1002,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         };
         const sessionNow = (): string => (fallback ?? live)?.sessionId ?? '';
         const said = (line: string): void => deps.onSaid?.(sessionNow(), line);
+        const greeted = (line: string): void => deps.onOpening?.(sessionNow(), line);
 
         const endHow = (reason: LeaveReason): EndHow => {
           const how = endHowFor(reason);
@@ -1171,6 +1174,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             },
             onSpeech: deps.onSpeech,
             onSaid: said,
+            onOpening: greeted,
             forward: {
               // This way in cannot ring anybody: the operator is told, and joins by themselves or not.
               async ask(targetId) {
@@ -1197,14 +1201,14 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           });
           return opening;
         };
+        // A runtime that welcomes the room on the page first says other words than its opening.
+        const page = media.kind === 'runtime' ? media.welcomeMedia?.() : undefined;
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           if (media.kind === 'text' && media.pcm) {
             speechToSpeech = await deps.duplex?.();
             duplex = speechToSpeech;
           }
-          // A runtime that welcomes the room on the page first says other words than its opening.
-          const page = media.kind === 'runtime' ? media.welcomeMedia?.() : undefined;
           const first = await begin('screen', media.kind === 'text' || (page !== undefined && greets(page)));
           live = first;
           if (media.kind === 'text') session = openText(media, first);
@@ -1863,7 +1867,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               const signal = AbortSignal.any([first.signal, endWelcome.signal, stopper.signal]);
               const ready = await welcomeRoom(welcome, deps.clock, signal, page, first, contact, async (line, right) => {
                 await page.speak(line, undefined, right);
-                said(line);
+                greeted(line);
               });
               if (!ready) return leave(endedWith);
               opened = true;
