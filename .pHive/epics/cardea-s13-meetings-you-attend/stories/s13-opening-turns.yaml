@@ -1,0 +1,15 @@
+id: s13-opening-turns
+epic: cardea-s13-meetings-you-attend
+title: Show the receptionist's opening lines in the meeting transcript
+ticket: PANT-4927
+status: done
+methodology: bdd
+proof:
+- apps/receptionist/test/meetings/opening-turns.test.ts
+acceptance_criteria:
+- The welcome and opening lines the receptionist speaks in a meeting are written to call_turns as her turns, so the operator sees what she said before the first guest reply.
+- Those lines stay out of the model's conversation history.
+- A precomputed opening that was never spoken in a meeting is not written to the transcript.
+- Guest speech before the disclosure is still not recorded; guest replies after it are.
+references:
+- ../../../../docs/meeting-welcome.md
