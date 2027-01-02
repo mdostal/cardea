@@ -7,14 +7,13 @@
 // a script must name it, or opt in to buying the first match of its search with `phone.buy`.
 // Nothing is ever bought without one of those two.
 //
-// Public address. The carrier must reach this machine over https. `cloudflared` is a quick tunnel
-// Cardea starts with the service (its address changes on every start, and the number is re-bound);
+// Public address. The carrier must reach this machine over https.
 // `tailscale` is a free address that stays the same (Tailscale Funnel, PANT-4118);
 // `own_url` is an https address of the operator's that already forwards here.
 import type { Answers } from '@cardea/conversation';
 import type { CountryCode } from 'libphonenumber-js';
 import { validateOwnUrl } from '../../tunnel/own-url.js';
-import { TUNNEL_PROVIDER_IDS, type TunnelProviderId } from '../../tunnel/port.js';
+import { REMOVED_PROVIDER, TUNNEL_PROVIDER_IDS, type TunnelProviderId } from '../../tunnel/port.js';
 import { homeCountry, internationalNumber, numberFormatHint } from '../number-format.js';
 import type { CoreWizardStep } from '../plan.js';
 
@@ -155,10 +154,10 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   // "reverse proxy"); each option reads by its label (PANT-2740), the ids only on request.
   help: [
     'Your phone company has to reach Cardea over the internet, so this computer needs a link.',
-    'The free link changes each time Cardea starts. Cardea points your number at the new link each time it starts.',
-    'Cloudflare does not promise it is always up. Not sure? Keep the free link.',
-    'The fixed address is free too and stays the same. It needs a free Tailscale account.',
-    'If calls must never be missed, take the fixed address now, or move later to your own web address.',
+    'The fixed address is free and stays the same. It needs a free Tailscale account, once.',
+    'Or give a web address of your own that already leads to this computer.',
+    'Not sure? Keep the fixed free address.',
+    'If calls must never be missed, move later to your own web address.',
   ].join('\n'),
   fields: [
     {
@@ -167,7 +166,7 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
       kind: 'choice',
       required: true,
       choices: TUNNEL_PROVIDER_IDS,
-      default: 'cloudflared',
+      default: 'tailscale',
     },
     { name: PUBLIC_URL_KEY, label: 'Your web address (only with your own address)', kind: 'text', required: false },
   ],
@@ -223,7 +222,14 @@ export function phoneIntentFrom(
   if (!existing.ok) {
     return { ok: false, reason: `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form.` };
   }
-  const provider = TUNNEL_PROVIDER_IDS.find((id) => id === answers[PUBLIC_PROVIDER_KEY]) ?? 'cloudflared';
+  // An answers file written for a version before 0.1.3 may still ask for the changing link (D264).
+  if (answers[PUBLIC_PROVIDER_KEY] === REMOVED_PROVIDER) {
+    return {
+      ok: false,
+      reason: `${PUBLIC_PROVIDER_KEY}: the free changing link is not part of Cardea any more. Choose ${TUNNEL_PROVIDER_IDS.join(' or ')}.`,
+    };
+  }
+  const provider = TUNNEL_PROVIDER_IDS.find((id) => id === answers[PUBLIC_PROVIDER_KEY]) ?? 'tailscale';
   let url: string | undefined;
   if (provider === 'own_url') {
     try {

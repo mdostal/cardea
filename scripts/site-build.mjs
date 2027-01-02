@@ -25,7 +25,7 @@ const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const REPO_URL = 'https://github.com/mdostal/cardea';
 /** Download the installer of the newest release to a file, then run it: the one form the page and the README give. */
 export const INSTALL_STEPS = [
-  'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install',
+  'curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install',
   'bash install',
 ].join('\n');
 

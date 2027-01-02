@@ -28,7 +28,7 @@ export type StartHook = GenericStartHook<StartHookContext>;
 
 /**
  * The hooks of this build, in start order: the phone path (`phone/start-hook.ts`), which starts the
- * quick tunnel when the install uses one and binds each receptionist's number to the public
+ * fixed free address when the install uses it and binds each receptionist's number to the public
  * address. The composition root appends local voice for services with stored settings.
  */
 export const startHooks: readonly StartHook[] = Object.freeze([phoneStartHook()]);

@@ -7,12 +7,15 @@
 // - it answers again, or a number did not take its address: give the numbers their address again.
 //
 // One step runs at a time, so two repairs never cross. Nothing here logs an address or a number.
-import { LINK_NAME_UNKNOWN } from '../public-address/service.js';
+import { OperatorAddressError } from '../operator-address/port.js';
 import { TunnelError, type TunnelHandle } from '../tunnel/port.js';
 
 /** What the operator reads on a number while the way in does not open. */
 export const NO_WAY_IN =
   'Cardea could not open its way in from the internet. It keeps trying by itself. Check that this computer is online.';
+/** What the operator reads while the name of the fixed free address is not in DNS. */
+export const NAME_UNKNOWN =
+  'The name of the fixed free address is not known on the internet, so no call can arrive. A new name takes up to ten minutes the first time. Cardea keeps checking by itself.';
 /** What the operator reads while the public address of a running install does not answer. */
 export const WAY_IN_SILENT =
   'The address calls come in at does not answer. Cardea keeps checking and repairs it by itself. Check that this computer is online.';
@@ -145,7 +148,9 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
       opening.failed();
       // The fixed free address waits for a person at a link, or says what to do at Tailscale.
       const known = error instanceof TunnelError && ['needs_link', 'tailscale'].includes(error.code);
-      await tell(known ? [error.message, error.link].filter(Boolean).join(' ') : NO_WAY_IN);
+      // Tailscale that is not installed, not running or not signed in says so itself, with what to do.
+      const tailscale = error instanceof OperatorAddressError ? (error.page ?? error.message) : undefined;
+      await tell(known ? [error.message, error.link].filter(Boolean).join(' ') : (tailscale ?? NO_WAY_IN));
       return;
     } finally {
       starting = undefined;
@@ -179,7 +184,7 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
     missed += 1;
     if (missed === TELL_AFTER) {
       deps.warn(undefined, 'the public address does not answer, so calls may not arrive');
-      await tell(ours && answer === 'unknown_name' ? LINK_NAME_UNKNOWN : WAY_IN_SILENT);
+      await tell(ours && answer === 'unknown_name' ? NAME_UNKNOWN : WAY_IN_SILENT);
     }
     if (!ours || missed < REPLACE_AFTER || now() - openedAt < REPLACE_EVERY_MS) return;
     if ((await deps.liveCalls()) > 0) return;

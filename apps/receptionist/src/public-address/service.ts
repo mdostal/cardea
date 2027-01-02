@@ -18,7 +18,7 @@ import type { AuditSurface } from '../log/audit.js';
 import { OperatorAddressError } from '../operator-address/port.js';
 import { checkReachable, type Fetcher } from '../tunnel/check.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
-import { type LocalAddress, TunnelError, type TunnelProvider } from '../tunnel/port.js';
+import { LINK_REMOVED, type LocalAddress, REMOVED_PROVIDER, TunnelError, type TunnelProvider } from '../tunnel/port.js';
 import type { ServerFacts } from './server.js';
 
 export const WANTED_KEY = 'public_address.wanted';
@@ -31,15 +31,11 @@ const URL_KEY = 'public_base_url';
 const FIRST_ANSWER_MS = 30_000;
 const DNS_MS = 4_000;
 
-/** What a person reads when a quick tunnel runs and its name is not in DNS (seen on 29 December 2026). */
-export const LINK_NAME_UNKNOWN =
-  'The free link does not work: its name is not known on the internet, so no call can arrive. That is at Cloudflare; Cardea keeps trying a new link. Better: use the fixed free address. It needs no domain and stays the same.';
-
 export type PublicAddressState =
   /** Nothing chosen yet. */
   | 'none'
-  /** A Cloudflare quick tunnel, whose address changes at each start. */
-  | 'quick_tunnel'
+  /** Still set to the changing link of versions before 0.1.3, which is gone (D264): a fixed address must be chosen. */
+  | 'link_removed'
   /** The fixed free address waits for a person to open `link`. */
   | 'open_link'
   /** The fixed free address could not be set up; the lines say why. */
@@ -161,7 +157,7 @@ export function originOf(typed: string): string {
   return origin;
 }
 
-/** On a server set up by scripts/install-server the address is a plain name: the web server serves port 443 only. */
+/** On a server set up by the server installer the address is a plain name: the web server serves port 443 only. */
 function plainName(origin: string): void {
   const url = new URL(origin);
   if (url.port !== '' || url.pathname !== '/') {
@@ -194,22 +190,11 @@ export function createPublicAddress(deps: PublicAddressDeps) {
       const lines = ['The fixed free address is approved and not ready yet. Check again to go on.'];
       return { ...base, state: 'not_ready', records: [], found: [], lines };
     }
-    const target = wanted ?? (provider === 'cloudflared' ? null : url);
+    const removed = provider === REMOVED_PROVIDER;
+    const target = wanted ?? (removed ? null : url);
     if (target === null) {
-      const dead =
-        provider === 'cloudflared' && url !== null && deps.listener?.(home) !== undefined
-          ? await checkReachable(url, deps.fetcher, timeoutMs).then(
-              (one) => one.outcome === 'unreachable' && one.unknownName,
-            )
-          : false;
-      return provider === 'cloudflared'
-        ? {
-            ...base,
-            state: 'quick_tunnel',
-            records: [],
-            found: [],
-            lines: dead ? [LINK_NAME_UNKNOWN] : ['Calls arrive over a free link that changes each time Cardea starts.'],
-          }
+      return removed
+        ? { ...base, url: null, state: 'link_removed', records: [], found: [], lines: [LINK_REMOVED] }
         : { ...base, state: 'none', records: [], found: [], lines: ['No public address yet, so no call can arrive.'] };
     }
     const host = new URL(target).hostname;

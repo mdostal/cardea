@@ -5,9 +5,7 @@ title: 'Public address: a TunnelProvider with a cloudflared quick tunnel, a pinn
 status: done
 ticket: PANT-2291
 proof:
-- apps/receptionist/test/tunnel/cloudflared.test.ts
-- apps/receptionist/test/tunnel/restart.test.ts
-- apps/receptionist/test/tunnel/process.test.ts
+- cardea-ops:test/installers/helpers.test.ts
 - apps/receptionist/test/tunnel/binary.test.ts
 - apps/receptionist/test/tunnel/own-url.test.ts
 - apps/receptionist/test/tunnel/check.test.ts
@@ -43,15 +41,15 @@ description: |
 
   PROCESS (D43, D44, D45). Branch `feat/cardea-s1-tunnel`, one pull request to `dev` titled "Add the public-address tunnel: a TunnelProvider port, a cloudflared quick-tunnel supervisor, pinned binary fetch and the own-address provider.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
 acceptance_criteria:
-- 'S1.85 — Given a fake `cloudflared` script that prints log noise then an address, When `start` runs, Then it resolves
+- 'S1.85 — (D264, 0.1.3: the changing link left core. S1.85 to S1.87 describe what was built then; their tests went with it, and the link is now the helper `cardea-ops:scripts/helpers/quick-tunnel`.) Given a fake `cloudflared` script that prints log noise then an address, When `start` runs, Then it resolves
   with that address, ignores non-matching lines, and `stop` ends the process; given a script that never prints,
-  Then it fails after the timeout naming the cause. Test: `apps/receptionist/test/tunnel/cloudflared.test.ts` >
+  Then it fails after the timeout naming the cause. Test: `cardea-ops:test/installers/helpers.test.ts` >
   "address parsed from output"; "timeout is named"'
 - 'S1.86 — Given the fake process exits unexpectedly and is restarted with a new address, When it comes back, Then
-  `onUrlChange` fires once with the new address and the backoff does not exceed its cap. Test: `apps/receptionist/test/tunnel/restart.test.ts`
+  `onUrlChange` fires once with the new address and the backoff does not exceed its cap. Test: `cardea-ops:test/installers/helpers.test.ts`
   > "crash restarts and reports the new address"'
 - 'S1.87 — Given `stop` called twice and a spawn with a poisoned parent environment, When run, Then the second stop
-  is a no-op and the child sees none of the parent''s secret-looking variables. Test: `apps/receptionist/test/tunnel/process.test.ts`
+  is a no-op and the child sees none of the parent''s secret-looking variables. Test: `cardea-ops:test/installers/helpers.test.ts`
   > "stop is idempotent"; "minimal environment"'
 - 'S1.88 — Given a fake fetcher serving the right bytes, wrong bytes and no asset for the platform, When `ensureBinary`
   runs, Then the first installs with mode 0755 under a 0700 directory, the second installs nothing and leaves no
@@ -137,10 +135,6 @@ context:
   - apps/receptionist/src/tunnel/check.ts
   - apps/receptionist/src/wizard/steps/public-address.ts
   - apps/receptionist/src/settings/install.ts
-  - apps/receptionist/test/support/fake-cloudflared.mjs
-  - apps/receptionist/test/tunnel/cloudflared.test.ts
-  - apps/receptionist/test/tunnel/restart.test.ts
-  - apps/receptionist/test/tunnel/process.test.ts
   - apps/receptionist/test/tunnel/binary.test.ts
   - apps/receptionist/test/tunnel/own-url.test.ts
   - apps/receptionist/test/tunnel/check.test.ts

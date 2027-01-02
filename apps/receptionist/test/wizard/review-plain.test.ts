@@ -137,5 +137,5 @@ it('the review names no field by its key, and every key not set has its purpose 
   expect(review).toContain('How it is built: the recommended set');
   expect(review).toContain('Business or personal name: Example Studio');
   expect(review).toContain('Conversation model: Google Gemini');
-  expect(review.join('\n')).not.toMatch(/: (full|plivo|search_and_buy|this-machine|cloudflared)$/m);
+  expect(review.join('\n')).not.toMatch(/: (full|plivo|search_and_buy|this-machine|tailscale)$/m);
 });

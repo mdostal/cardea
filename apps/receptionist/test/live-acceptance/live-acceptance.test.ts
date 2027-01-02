@@ -61,7 +61,7 @@ describe('a live run refuses, before spending, when the wizard does not hold a p
       '  - the Deepgram speech key: cardea settings wizard desk channel',
       '  - a conversation model: cardea settings wizard desk llm',
       '  - a phone number on the Plivo account: cardea settings wizard desk phone',
-      '  - a public address for the run: cloudflared on PATH, or CARDEA_LIVE_PUBLIC_URL and CARDEA_LIVE_PROXY_PORT',
+      '  - a public address for the run: CARDEA_LIVE_PUBLIC_URL, an https address that reaches CARDEA_LIVE_PROXY_PORT on this machine',
       '  - podman on PATH: the move to your own server runs against a local container over SSH',
     ]);
   });

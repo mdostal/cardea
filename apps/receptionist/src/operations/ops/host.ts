@@ -15,7 +15,7 @@ import {
 import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
-import { byHand } from '../../where/install-on-server.js';
+import { byHand, type ServerInstallKit } from '../../where/install-on-server.js';
 import { MoveError } from '../../where/move.js';
 import { GIVE_PUBLIC_KEY, isPublicKeyLine } from '../../where/operator-key.js';
 import { rentSummary } from '../../where/rental.js';
@@ -289,6 +289,17 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       throw new OperationError('Choose an existing receptionist before renting.');
     // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
     await checked(ctx, input.provider, 'rent');
+    // The same for what the install takes from this machine: the server installer this release names, checked,
+    // and a release archive that was handed over. A server Cardea could not install is not ordered (PANT-4975).
+    let kit: ServerInstallKit | undefined;
+    if (input.provider === OVH) {
+      try {
+        kit = await where.serverInstallKit(ctx.home);
+      } catch (error) {
+        if (error instanceof MoveError) throw new OperationError(`Nothing was ordered. ${error.message}`);
+        throw error;
+      }
+    }
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
@@ -357,7 +368,12 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       // The refine makes an OVH rental name its web address.
       const address = input.address ?? '';
       try {
-        const done = await where.installOnServer(ctx.home, { slug: input.slug, host, address });
+        const done = await where.installOnServer(ctx.home, {
+          slug: input.slug,
+          host,
+          address,
+          ...(kit ? { kit } : {}),
+        });
         installed = done.answering;
         lines.push(...done.lines);
       } catch (error) {

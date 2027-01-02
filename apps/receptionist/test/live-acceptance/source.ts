@@ -60,9 +60,7 @@ export async function liveSource(scratch: string): Promise<LiveSource> {
     homeExists: existsSync(join(home, INSTANCE_DB)),
     plivoReceptionists: [],
     keys: { plivoAuthId: false, plivoAuthToken: false, deepgram: false },
-    publicAddress:
-      Boolean(process.env.CARDEA_LIVE_PUBLIC_URL && process.env.CARDEA_LIVE_PROXY_PORT) ||
-      process.env.CARDEA_LIVE_HAS_CLOUDFLARED === '1',
+    publicAddress: Boolean(process.env.CARDEA_LIVE_PUBLIC_URL && process.env.CARDEA_LIVE_PROXY_PORT),
     missingTools: (process.env.CARDEA_LIVE_MISSING_TOOLS ?? '').split(' ').filter(Boolean),
   };
   let keys: WizardKeys = { deepgram: false, answers: {} };

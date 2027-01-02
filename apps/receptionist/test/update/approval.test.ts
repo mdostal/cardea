@@ -16,6 +16,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { updateModeOperation } from '../../src/operations/ops/update.js';
+import { LINK_REMOVED } from '../../src/tunnel/port.js';
 import { createUpdateServices, nodeBuildScript, type UpdateDeps } from '../../src/update/services.js';
 import { shellTarget } from '../../src/update/target.js';
 import { RELEASE_KEYS_DIR, signedMessage } from '../../src/update/verify.js';
@@ -25,6 +26,7 @@ import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { whereHome } from '../settings/where-harness.js';
 import { onCleanup } from '../store/fixtures.js';
 import { fakeHost } from '../support/fake-host.js';
+import { asLeftByTheChangingLink } from '../support/old-link.js';
 import { HOURLY_TIMER } from '../support/service-words.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
 
@@ -381,6 +383,15 @@ describe('a person applying an update', () => {
     expect(f.events()).toEqual([]);
   });
 
+  it('tells an install still set to the changing link of old versions so, after the update (PANT-4975)', async () => {
+    const f = fixtureFor(async () => 1);
+    const { h, update } = await surfaces(f.deps);
+    await update.setSource(h.home, { source: `folder:${f.releases}` }, person);
+    expect((await update.apply(h.home, {})).lines).not.toContain(LINK_REMOVED);
+    await asLeftByTheChangingLink(h.home);
+    expect((await update.apply(h.home, {})).lines.at(-1)).toBe(LINK_REMOVED);
+  });
+
   it('asks a server of cardea where move what is live there', async () => {
     const f = fixtureFor(async () => 0);
     const scripts: string[] = [];
@@ -422,7 +433,7 @@ describe('update.auto', () => {
   );
 });
 
-it('a release is made ready as scripts/install does it: whole, or without a compiler when it is compiled already', () => {
+it('a release is made ready as the installer does it: whole, or without a compiler when it is compiled already', () => {
   const script = nodeBuildScript('/opt/node24/bin');
   expect(script).toContain('if [ -f prebuilt.json ]; then set -- --omit=dev; else set --; fi');
   expect(script).toContain('npm ci "$@" --ignore-scripts');
@@ -433,5 +444,4 @@ it('a release is made ready as scripts/install does it: whole, or without a comp
   };
   expect(root.scripts.build).toBe('node scripts/build.mjs');
   expect(root.scripts.compile).toContain('@cardea/operator-ui');
-  expect(readFileSync(join(import.meta.dirname, '../../../../scripts/install'), 'utf8')).toContain('npm run -s build');
 });

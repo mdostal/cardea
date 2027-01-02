@@ -520,13 +520,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/test/public-address/install-server.test.ts",
-      "rules": ["service-manager"],
-      "reason": "Asserts what an installer or the server set-up writes for the service manager.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/test/service-manager/commands.test.ts",
       "rules": ["privilege", "service-manager", "shell-string"],
       "reason": "Pin the exact text of every unit file and every service command once, and check that each command stays with the user and asks for no more rights.",
@@ -758,34 +751,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "scripts/install",
-      "rules": ["fetch-and-run", "privilege", "service-manager", "shell-startup-file"],
-      "reason": "The installer. Its first lines list what it writes (the program folder, the cardea command, the macOS start-at-login agent, and the shell startup file only with --add-to-path) and how to undo it. It downloads Node against a pinned SHA-256 and installs only a signed release.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/install-rehearsal",
-      "rules": ["privilege", "shell-string"],
-      "reason": "The install rehearsal: it makes a throwaway user in a throwaway container and runs the README install commands there.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/install-server",
-      "rules": ["fetch-and-run", "privilege", "service-manager"],
-      "reason": "The server installer, run by the operator as root on their own server. Its first lines list the users, files, services and firewall table it adds; every download is checked against a pinned checksum or the release signature; uninstall removes what it added.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/live-acceptance-server/Containerfile",
-      "rules": ["fetch-and-run", "key-file-path", "privilege", "service-manager"],
-      "reason": "The test server image of the live acceptance run, never shipped: a Debian with an SSH server and a login user, base pinned by digest, Node checked against a pinned SHA-256.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "scripts/live/meet-e2e-lib.mjs",
       "rules": ["browser-switch"],
       "reason": "Lists the switches a meeting browser must never be started with, to check a running one.",
@@ -838,20 +803,6 @@
       "path": "test/scripts/fixtures/gate-rules-0.1.2.json",
       "rules": ["key-file-path", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
       "reason": "A record, not code: lines of the 0.1.2 download archive copied as they were, which the gate rules are tested against. The tests are left out of a release.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/install-release.test.ts",
-      "rules": ["secret-store-name"],
-      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/install.test.ts",
-      "rules": ["fetch-and-run", "service-manager", "shell-startup-file"],
-      "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in. Pins the install line the README and the site show as the short form. Asserts what an installer or the server set-up writes for the service manager. Asserts that the installer edits a shell startup file only with --add-to-path.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },

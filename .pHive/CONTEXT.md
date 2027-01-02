@@ -113,7 +113,7 @@ Source layout (recorded from the tree):
   - `settings/`: receptionist settings schema, presets, service, install-level `public_base_url`, protected `safety` and `recording` blocks.
   - `store/`: `node:sqlite` wrapper (`sqlite.ts`), migrations, slug containment (`slug.ts`), namespaced `ScopeStorage`.
   - `translation/`: optional translation subscriber and reply helpers.
-  - `tunnel/`: public address / `cloudflared` tunnel management, pinned binary check, start hook.
+  - `tunnel/`: public address (the free fixed address through Tailscale, or an own https address), a generic fetch of a helper program by checksum.
   - `wizard/`: setup wizard plan, runner, answers file, apply/rollback, and step definitions.
 
 ## Conventions
