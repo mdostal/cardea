@@ -9,6 +9,7 @@ import {
   createBookingService,
   type NewMeeting,
   ONLY_OPERATOR_OVER,
+  PROVIDER_REFUSED,
 } from '../../src/booking/index.js';
 import { BookingBusyError, BookingError } from '../../src/contracts/booking.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
@@ -17,6 +18,7 @@ import { bookingApproveOperation, bookingCreateOperation } from '../../src/opera
 import type { BookingServices, OperationServices } from '../../src/operations/types.js';
 import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
+import { calendlyBookingAdapter, fakeCalendlyBooking } from '../support/fake-calendly-booking.js';
 import { fakeGoogle } from '../support/fake-google-booking.js';
 import { bookIt } from '../support/permits.js';
 
@@ -97,6 +99,16 @@ describe('S21-03 booking over a busy time', () => {
     const envelope = buildUntrustedEnvelope(bookingCreateOperation.output, out);
     expect(JSON.stringify(envelope.data)).not.toContain(TITLE);
     expect(envelope.untrusted['busy.blockers[0].title']).toMatchObject({ text: TITLE, source: 'party' });
+  });
+
+  it('shows the conflict in hold mode without bypassing approval', async () => {
+    const { service, inserts } = await setup();
+    expect(await service.create(MEETING)).toMatchObject({
+      ok: true,
+      booking: { state: 'requested' },
+      busy: { blockers: [{ title: TITLE }] },
+    });
+    expect(inserts()).toHaveLength(0);
   });
 
   it('S21.08: with --over-busy (over_busy) the booking is made', async () => {
@@ -206,6 +218,39 @@ describe('S21-03 booking over a busy time', () => {
     expect(await service.approve(held.booking.id, undefined, undefined, { overBusy: true })).toEqual({
       ok: false,
       reason: CANNOT_BOOK_OVER,
+    });
+    expect(server.state.bookings.size).toBe(0);
+
+    // A time Cal.com no longer lists: the operator's approve shows Cal.com's own refusal reason, untrusted.
+    const taken = await service.create({ ...MEETING, start: '2026-12-15T12:00:00.000Z', eventTypeId: '101' });
+    if (!taken.ok) throw new Error(taken.reason);
+    const refused = await service.approve(taken.booking.id, undefined, undefined, {});
+    expect(refused).toMatchObject({
+      ok: false,
+      reason: PROVIDER_REFUSED,
+      busy: { blockers: [], providerReason: 'No available users found' },
+      booking: { id: taken.booking.id, state: 'requested' },
+    });
+    expect(server.state.bookings.size).toBe(0);
+  });
+
+  it('Calendly explains a refusal and rejects an override before saving a request', async () => {
+    const server = await fakeCalendlyBooking([]);
+    closers.push(() => server.close());
+    const { db, store } = await bookingDb();
+    closers.push(async () => db.close());
+    const service = createBookingService(store, calendlyBookingAdapter(server), SETTINGS);
+    const meeting = { ...MEETING, eventTypeId: 'et_intro_30m' };
+    expect(await service.create(meeting, { mode: 'book', overBusy: true })).toEqual({
+      ok: false,
+      reason: CANNOT_BOOK_OVER,
+    });
+    expect(await store.list()).toHaveLength(0);
+    expect(await service.create(meeting, { mode: 'book' })).toMatchObject({
+      ok: false,
+      reason: PROVIDER_REFUSED,
+      busy: { blockers: [], providerReason: 'Selected time is not available' },
+      booking: { state: 'requested' },
     });
     expect(server.state.bookings.size).toBe(0);
   });
