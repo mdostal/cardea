@@ -4,6 +4,7 @@
 // them as marked untrusted data when it does.
 
 import { z } from 'zod';
+import { CALL_LABELS } from '../../calls/conversations.js';
 import { leftOutLine } from '../../calls/long-notes.js';
 import { MISSED_KINDS } from '../../calls/missed.js';
 import type { CallNotes } from '../../calls/notes.js';
@@ -71,6 +72,10 @@ export const callFields = {
   number_withheld: z.boolean().nullable(),
   /** The line that was dialled, as `numbers.list` names it by `id`; null off the phone or for an older call. */
   line_id: z.string().nullable(),
+  /** What the operator said it was with `calls.label` (PANT-4926): `real`, `test` or `spam`; null when nobody did. */
+  label: z.enum(CALL_LABELS).nullable(),
+  /** When the operator archived it with `calls.archive`; null when it is not archived. */
+  archived_at: z.string().nullable(),
 };
 
 /** What needs `read_sensitive` of a call in a list: who it was, from which number, and what about. */
@@ -111,6 +116,8 @@ export function callView(call: StoredCall) {
     missed: call.missed ?? null,
     number_withheld: call.numberWithheld ?? null,
     line_id: call.lineId ?? null,
+    label: call.label ?? null,
+    archived_at: call.archivedAt ?? null,
   };
 }
 

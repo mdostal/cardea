@@ -1,6 +1,7 @@
 // One stored call as it is read from a receptionist's own file, for every list and card that shows one. The texts and
 // the caller's number are outside data and stay marked by whoever returns them.
 import type { CallOutcome, LeaveReason, NumberCheck } from '../contracts/index.js';
+import type { CallLabel } from './conversations.js';
 import type { MissedKind } from './missed.js';
 import type { StoredCall } from './records.js';
 
@@ -37,6 +38,8 @@ export interface CallRow {
   message_id: string | null;
   message_summary: string | null;
   caller_name: string | null;
+  label: CallLabel | null;
+  archived_at: string | null;
 }
 
 /** The name the caller of call `c` gave, in a message or a booking. */
@@ -53,7 +56,9 @@ export const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at,
   c.caller_number, c.number_withheld, c.line_id, c.assistant,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id,
   (select m.summary from messages m where m.call_id = c.id limit 1) as message_summary,
-  ${CALLER_NAME} as caller_name from calls c`;
+  ${CALLER_NAME} as caller_name,
+  (select l.label from call_labels l where l.call_id = c.id) as label,
+  (select l.archived_at from call_labels l where l.call_id = c.id) as archived_at from calls c`;
 
 export const toStoredCall = (row: CallRow): StoredCall => ({
   id: row.id,
@@ -89,4 +94,6 @@ export const toStoredCall = (row: CallRow): StoredCall => ({
   missed: row.missed ?? null,
   callerName: row.caller_name,
   messageSummary: row.message_summary,
+  label: row.label ?? null,
+  archivedAt: row.archived_at ?? null,
 });
