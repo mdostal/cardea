@@ -221,8 +221,11 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 
 // Both mailbox transports feed the same thread, triage and held-reply state machine.
 // Only Gmail supplies approval and send operations.
-export type MailApi = Omit<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'thread' | 'exists' | 'search'> &
-  Partial<Pick<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'search'>> & {
+export type MailApi = Omit<
+  GmailApi,
+  'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'thread' | 'exists' | 'search' | 'find' | 'open'
+> &
+  Partial<Pick<GmailApi, 'send' | 'post' | 'draft' | 'bytes' | 'compose' | 'search' | 'find' | 'open'>> & {
     exists(draft: string, parent: string): Promise<boolean>;
     thread(thread: string, parent?: string): ReturnType<GmailApi['thread']>;
     /** A mail that `thread` gave without its text, in full; undefined when it is gone. */

@@ -428,6 +428,10 @@ export const shorten = (text: string) =>
     .trim()
     .slice(0, PREVIEW_MAX);
 
+/** Gmail's own short preview of a mail as plain text: it comes with a few HTML entities in it. */
+export const snippetText = (snippet: string): string =>
+  shorten(snippet.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? ''));
+
 /**
  * What a found mail is between the mailbox and `who`, names of mailboxes (`mailboxOf`); undefined for one that neither of
  * the two wrote to the other, and `unclear` for one that does not let itself be read.
@@ -453,6 +457,6 @@ export function between(
     thread: mail.threadId,
     at,
     left,
-    words: shorten(mail.snippet.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name] ?? '')),
+    words: snippetText(mail.snippet),
   };
 }
