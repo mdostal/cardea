@@ -43,7 +43,6 @@ Each of these is one pinned version. The download is checked against a SHA-256 w
 | What | When | Pinned in | Kept in |
 | --- | --- | --- | --- |
 | Node | By the installers, when the machine has no Node 24.15 or newer | The release files `install` and `install-server` | The program folder |
-| cloudflared | When you choose the quick tunnel for your public address | `apps/receptionist/src/tunnel/pins.ts` | `tools/` in the instance home |
 | Tailscale's command-line client (Linux) | When you choose Tailscale for a private or fixed address and none is installed | `apps/receptionist/src/operator-address/pins.ts` | `tools/` in the instance home |
 | livekit-server | `cardea talk --voice` with the local voice runtime, first use | `apps/receptionist/src/adapters/voice-runtime/livekit/pins.ts` | `tools/` in the instance home |
 | Google Chrome Stable (Linux) | `cardea setup chrome`, for the meeting browser | `apps/receptionist/src/adapters/channel/meet-browser/pins.ts` | The instance home; unpacked, not installed system-wide |
@@ -80,7 +79,7 @@ To join a Google Meet, Cardea starts an ordinary Google Chrome on a profile that
 
 ## Other programs Cardea starts
 
-Cardea starts another program from the nineteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
+Cardea starts another program from the eighteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
 
 Paths are below `apps/receptionist/src/`.
 
@@ -102,7 +101,6 @@ Paths are below `apps/receptionist/src/`.
 | `operations/interactive/live-meeting.ts` | The live meeting check script of a source checkout, on the same Node | `cardea check live meeting`, in a source checkout |
 | `operator-address/tailscale.ts` | The `tailscale` client | A Tailscale address |
 | `process/tree.ts` | On Windows: `taskkill`, to stop a program above together with what it started | Stopping any of these |
-| `tunnel/cloudflared.ts` | `cloudflared` | The quick tunnel |
 | `where/bootstrap.ts` | `ssh-copy-id` at your terminal, so its prompts are yours | First login to a server you rented |
 | `where/host.ts` | `ssh` in batch mode, and programs on this machine by argument list; the service manager's commands go through it | A move to a server, an update, the service commands |
 

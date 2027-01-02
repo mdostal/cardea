@@ -22,7 +22,7 @@ const output = z.strictObject({
   wanted: z.string().nullable(),
   state: z.enum([
     'none',
-    'quick_tunnel',
+    'link_removed',
     'open_link',
     'not_ready',
     'dns_missing',

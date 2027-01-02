@@ -4,6 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { withRegistry } from '../../src/assistants/store.js';
+import { deletePerson } from '../../src/data-handling/person.js';
 import type { Slug } from '../../src/store/slug.js';
 import { receptionistDbPath } from '../store/fixtures.js';
 import { type Ask, asking, at, homeAcross, missedCall, phoneCall } from './across.js';
@@ -53,7 +54,17 @@ describe('conversations.list (PANT-3747)', () => {
       'front call',
     ]);
     expect(page).toMatchObject({ next: null, not_read: [], sensitive_withheld: false });
-    expect(page.counts).toEqual({ all: 5, call: 4, missed: 1, message: 1, meeting: 0, typed: 1, test: 1 });
+    expect(page.counts).toEqual({
+      all: 5,
+      call: 4,
+      missed: 1,
+      message: 1,
+      meeting: 0,
+      typed: 1,
+      test: 1,
+      spam: 0,
+      archived: 0,
+    });
     expect(page.conversations.at(-1)).toMatchObject({
       caller_name: 'Robin Example',
       caller_number: CALLER,
@@ -192,5 +203,92 @@ describe('conversations.list (PANT-3747)', () => {
       expect(calls[0], field).toHaveProperty(field);
     }
     expect(calls[0]).toMatchObject({ caller_number: null, number_withheld: true, line_id: 'ln_a' });
+  });
+});
+
+describe('marking and archiving conversations (PANT-4926)', () => {
+  it('lists a spam or test one only under its type and an archived one only under archived, and counts them', async () => {
+    const f = await threeDesks();
+    const ask = asking(f);
+    const mark = (id: string, label: string, slug = 'front') => ask('calls.label', { slug, id, label });
+    const archive = (id: string, undo = false, slug = 'front') => ask('calls.archive', { slug, id, undo });
+
+    expect(await mark('f2', 'spam')).toEqual({
+      call_id: 'f2',
+      label: 'spam',
+      archived: false,
+      archived_at: null,
+      changed: true,
+    });
+    expect(await mark('f2', 'spam')).toMatchObject({ changed: false });
+    expect(await archive('s1', false, 'sales')).toMatchObject({ call_id: 's1', archived: true, changed: true });
+
+    const page = await list(ask);
+    expect(ids(page)).toEqual(['b1', 's3', 'f1']);
+    expect(page.counts).toMatchObject({ all: 3, call: 2, spam: 1, archived: 1, test: 1 });
+    const spam = await list(ask, { types: ['spam'] });
+    expect(ids(spam)).toEqual(['f2']);
+    expect(spam.conversations[0]).toMatchObject({ type: 'spam', label: 'spam', archived_at: null });
+    const archived = await list(ask, { types: ['archived'] });
+    expect(ids(archived)).toEqual(['s1']);
+    expect(archived.conversations[0]).toMatchObject({ type: 'call', label: null, archived_at: expect.any(String) });
+    // An archived one stays out of its own type; asked for both, it is there.
+    expect(ids(await list(ask, { types: ['call'] }))).toEqual(['b1', 'f1']);
+    expect(ids(await list(ask, { types: ['call', 'archived'] }))).toEqual(['b1', 's1', 'f1']);
+
+    // Marking real changes nothing of where a call is listed; a typed one marked test moves to the tests.
+    await mark('f1', 'real');
+    await mark('s3', 'test', 'sales');
+    expect(ids(await list(ask))).toEqual(['b1', 'f1']);
+    expect(ids(await list(ask, { types: ['test'] }))).toEqual(['s2', 's3']);
+
+    // Undone, everything is back where it was; nothing was deleted.
+    await mark('f2', 'none');
+    await mark('f1', 'none');
+    await mark('s3', 'none', 'sales');
+    expect(await archive('s1', true, 'sales')).toMatchObject({ archived: false, archived_at: null, changed: true });
+    const back = await list(ask);
+    expect(ids(back)).toEqual(['b1', 'f2', 's3', 's1', 'f1']);
+    expect(back.counts).toMatchObject({ all: 5, spam: 0, archived: 0 });
+    expect(await (await f.stores.get(f.slugs.front as Slug)).get('select count(*) as n from call_labels')).toEqual({
+      n: 0,
+    });
+  });
+
+  it('keeps the first archive time, refuses an unknown call or label, and goes with a deleted call', async () => {
+    const f = await threeDesks();
+    const ask = asking(f);
+    const first = (await ask('calls.archive', { slug: 'front', id: 'f1' })) as { archived_at: string };
+    expect(await ask('calls.archive', { slug: 'front', id: 'f1' })).toMatchObject({
+      archived_at: first.archived_at,
+      changed: false,
+    });
+    // Marking an archived one keeps it archived.
+    expect(await ask('calls.label', { slug: 'front', id: 'f1', label: 'test' })).toMatchObject({
+      label: 'test',
+      archived: true,
+    });
+    expect(await refusal(ask('calls.label', { slug: 'front', id: 'nope', label: 'spam' }))).toMatch(/No such call/);
+    expect(await refusal(ask('calls.archive', { slug: 'sales', id: 'f1' }))).toMatch(/No such call/);
+    expect(await refusal(ask('calls.label', { slug: 'front', id: 'f1', label: 'junk' }))).not.toBe('undefined');
+
+    const store = await f.stores.get(f.slugs.front as Slug);
+    // Forgetting the caller deletes the call, and its mark goes with it.
+    await store.transaction((tx) =>
+      deletePerson(
+        tx,
+        'salt-for-the-test',
+        { contactIds: ['ct_a'], nodeIds: [], localNodeIds: [], organisers: [] },
+        async () => undefined,
+      ),
+    );
+    expect(await store.get('select count(*) as n from call_labels')).toEqual({ n: 0 });
+  });
+
+  it('needs the write scope', async () => {
+    const f = await threeDesks();
+    const reader = asking(f, undefined, ['read', 'read_sensitive']);
+    expect(await refusal(reader('calls.archive', { slug: 'front', id: 'f1' }))).not.toBe('undefined');
+    expect(ids(await list(asking(f)))).toContain('f1');
   });
 });

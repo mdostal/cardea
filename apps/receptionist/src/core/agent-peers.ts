@@ -184,7 +184,7 @@ export async function agentChannelFindings(home: HomePath): Promise<DoctorFindin
           findings.push({
             level: 'fail',
             message: `${slug} ${A2A_CHANNEL_ID}: no other agent can reach it, because this install has no public address; its card is not served.`,
-            fix: 'Set an https address of your own with cardea settings install set public_base_url, or choose a tunnel in the phone step of the setup wizard; then start Cardea again.',
+            fix: 'Set an https address of your own with cardea settings install set public_base_url, or choose the free fixed address with cardea public-address fixed; then start Cardea again.',
           });
         } else if (!peers.some((peer) => peer.state === 'active')) {
           findings.push({

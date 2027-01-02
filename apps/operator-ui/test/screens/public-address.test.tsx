@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import type { PublicAddressView, WhereShown } from '../../src/api/operations';
-import { CONNECT_PHONE, FREE_LINK, PhoneLine } from '../../src/screens/PhoneLine';
+import { CONNECT_PHONE, FREE_ADDRESS, PhoneLine } from '../../src/screens/PhoneLine';
 import { ADDRESS_LABEL, CHECK_ADDRESS, USE_FIXED, USE_NAME } from '../../src/screens/PublicAddress';
 import { WhereItRuns } from '../../src/screens/WhereItRuns';
 import { fakeServices } from '../support/render';
@@ -52,7 +52,7 @@ it('goes on without a name on request, and never asks on a computer', async () =
   const user = userEvent.setup();
   const server = clientOver({ 'public_address.show': () => ok(NONE) });
   const first = renderScreen(<PhoneLine slug={SLUG} />, { services: fakeServices({ client: server.client }) });
-  await user.click(await screen.findByRole('button', { name: FREE_LINK }));
+  await user.click(await screen.findByRole('button', { name: FREE_ADDRESS }));
   expect(await screen.findByRole('button', { name: CONNECT_PHONE })).toBeTruthy();
   first.unmount();
   const laptop = clientOver({ 'public_address.show': () => ok({ ...NONE, certificates: false }) });

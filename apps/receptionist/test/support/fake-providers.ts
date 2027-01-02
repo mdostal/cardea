@@ -144,7 +144,7 @@ export function fullAnswers(scratch: string): Record<string, string | boolean> {
     'numbers.twilio.area_code': '415',
     'channel.phone-twilio.same_account_as_number': true,
     'phone.buy': 'first_match',
-    'public_address.provider': 'cloudflared',
+    'public_address.provider': 'tailscale',
   };
 }
 
@@ -231,7 +231,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   const scratch = join(root, 'operator-files');
   mkdirSync(scratch, { recursive: true, mode: 0o700 });
   const twilio = createFakeTwilioHttp(opts.twilio);
-  const tunnel = fakeProvider('cloudflared', [TEST_PUBLIC_URL, TEST_PUBLIC_URL]);
+  const tunnel = fakeProvider('tailscale', [TEST_PUBLIC_URL, TEST_PUBLIC_URL]);
 
   // The real descriptor (its steps, settings and key) with a scripted model behind it.
   let current: LlmAdapter = scriptedLlm([]);
@@ -287,7 +287,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     ...(opts.talkGoogle === undefined ? {} : { talkGoogle: opts.talkGoogle }),
     hooks: [
       phoneStartHook({
-        cloudflared: async () => tunnel.provider,
+        tailscale: async () => tunnel.provider,
         // The check of the public address runs only when a test asks for it, and never reaches the network.
         keeper: { later: () => () => undefined, answers: async () => true, ...opts.lineKeeper },
       }),

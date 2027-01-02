@@ -177,7 +177,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { claimReport, reportText, yesterday } from '../triage/report.js';
 import type { Fetcher } from '../tunnel/check.js';
-import { listenerAt } from '../tunnel/port.js';
+import { LINK_REMOVED, LINK_REMOVED_FIX, listenerAt, REMOVED_PROVIDER } from '../tunnel/port.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { type InstallWatch, watchNewInstall } from '../update/new-install.js';
@@ -720,6 +720,10 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // An install from before 0.1.3 that is still set to the changing link has no way in (D264).
+        if ((await readTunnelStatus(home)).provider === REMOVED_PROVIDER) {
+          findings.push({ level: 'fail', message: LINK_REMOVED, fix: LINK_REMOVED_FIX });
+        }
         // The operator address, and whether the nonce check still passes through it.
         findings.push(...(await operatorAddress.doctor(home)));
         // Dialling into meetings needs the number and its carrier account; a note says which is missing.

@@ -1,8 +1,8 @@
 // What `cardea start` does for the phone path once the listeners are up (s1-wizard-e2e, D45). For
 // every ready receptionist whose settings name the phone channel it makes sure the number's voice
-// webhook points at this install's public address. When the install uses a quick tunnel, it starts
-// the tunnel to the public listener first, stores the address it was given as `public_base_url`
-// and binds again whenever the tunnel reports a new one. While the service runs, `line-keeper.ts` checks
+// webhook points at this install's public address. When the install uses the fixed free address, it
+// publishes it first and stores the address it was given as `public_base_url`. An install still set to the
+// changing link of versions before 0.1.3 is told that it has none (D264). While the service runs, `line-keeper.ts` checks
 // that address every minute and repairs what it can (PANT-3652). A receptionist that joins meetings through the
 // hosted bot, or that other agents talk to, needs that address too, with or without a phone.
 //
@@ -12,8 +12,6 @@
 // A receptionist whose number cannot be bound does not stop the service: the failure is logged with
 // the command that retries it, and the other receptionists still start. No number, address or
 // credential is logged.
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import type { LlmAdapter } from '@cardea/conversation';
 import { A2A_CHANNEL_ID } from '../adapters/channel/a2a/settings.js';
 import { MEET_HOSTED_ID } from '../adapters/channel/meet-hosted/settings.js';
@@ -30,10 +28,8 @@ import { numbersRefusal } from '../settings/standing.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistRow } from '../store/system-store.js';
-import { ensureBinary } from '../tunnel/binary.js';
 import { checkReachable } from '../tunnel/check.js';
-import { cloudflaredProvider } from '../tunnel/cloudflared.js';
-import { listenerAt, type TunnelProvider } from '../tunnel/port.js';
+import { LINK_REMOVED, listenerAt, REMOVED_PROVIDER, type TunnelProvider } from '../tunnel/port.js';
 import { tailscaleFunnelProvider } from '../tunnel/tailscale-funnel.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
 import { createLineKeeper, type LineKeeper, type LineKeeperDeps } from './line-keeper.js';
@@ -48,26 +44,11 @@ const NAMES_EVERY_MS = 86_400_000;
 /** The install setting that names how this install gets its public address. */
 export const TUNNEL_PROVIDER_KEY = 'tunnel.provider';
 
-/** The address each home's quick tunnel has now, while this process holds it open. */
-const tunnels = new Map<HomePath, string>();
-
-/** The quick tunnel's address, or undefined when this process runs none: the stored one is from an earlier start. */
-export const tunnelAddress = (home: HomePath): string | undefined => tunnels.get(home);
-
 export interface PhoneStartHookDeps {
-  /** The quick-tunnel provider for a home, its pinned binary in place. Test seam; production downloads and checks it. */
-  cloudflared?(home: HomePath): Promise<TunnelProvider>;
   /** The fixed free address of a home. Test seam; production runs the Tailscale client of this machine. */
   tailscale?(home: HomePath): Promise<TunnelProvider>;
   /** Test seams of the check that runs every minute. */
   keeper?: Partial<Pick<LineKeeperDeps, 'answers' | 'now' | 'later'>>;
-}
-
-async function pinnedCloudflared(home: HomePath): Promise<TunnelProvider> {
-  const binary = await ensureBinary({ platform: process.platform, arch: process.arch, home });
-  const workDir = join(home, 'tools', 'cloudflared', 'run');
-  mkdirSync(workDir, { recursive: true, mode: 0o700 });
-  return cloudflaredProvider({ binary: binary.path, workDir });
 }
 
 /** The command that finishes or repeats a receptionist's phone setup. */
@@ -94,7 +75,6 @@ async function reachedWithoutPhone(home: HomePath, slug: ReceptionistRow['slug']
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let keeper: LineKeeper | undefined;
-  let tunnelHome: HomePath | undefined;
   let closing = new AbortController();
   return {
     name: 'phone',
@@ -295,33 +275,36 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       const publicAddress = async () => (await install.read())[PUBLIC_BASE_URL_KEY] || undefined;
       const chosen = await provider();
       const fixed = chosen === 'tailscale';
-      const tunnelled = chosen === 'cloudflared' || fixed;
-      if (!tunnelled && (await publicAddress()) === undefined) {
+      if (chosen === REMOVED_PROVIDER) {
+        // An install from before 0.1.3 (D264). Said at every start and on every line, never passed over in silence.
+        log.warn(LINK_REMOVED);
+        for (const row of phones) {
+          for (const line of await lines(ctx.home)) {
+            if (line.account === row.slug) await markBound(ctx.home, line.route, false, LINK_REMOVED);
+          }
+        }
+        return;
+      }
+      if (!fixed && (await publicAddress()) === undefined) {
         log.warn(
           'no public address is set, so the carrier cannot reach this machine; run the setup wizard’s public address step',
         );
         return;
       }
       const local = listenerAt(ctx.publicUrl);
-      tunnelHome = ctx.home;
       keeper = createLineKeeper({
-        ...(tunnelled && {
+        ...(fixed && {
           // Without a public address no call can arrive, but the operator's side still runs.
           open: async (signal: AbortSignal) => {
-            if (fixed) {
-              const funnel =
-                deps.tailscale?.(ctx.home) ?? tailscaleHere(ctx.home, process.env).then(tailscaleFunnelProvider);
-              return (await funnel).start(local, signal);
-            }
-            tunnels.delete(ctx.home);
-            return (await (deps.cloudflared ?? pinnedCloudflared)(ctx.home)).start(local, signal);
+            const funnel =
+              deps.tailscale?.(ctx.home) ?? tailscaleHere(ctx.home, process.env).then(tailscaleFunnelProvider);
+            return (await funnel).start(local, signal);
           },
         }),
         // An address of the operator's own, taken into use while this tunnel runs, is not written over.
         stillOurs: async () => (await provider()) === chosen,
         address: publicAddress,
         async store(address) {
-          if (!fixed) tunnels.set(ctx.home, address);
           await install.set(PUBLIC_BASE_URL_KEY, address);
         },
         bind: bindAll,
@@ -347,7 +330,6 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       closing.abort();
       const running = keeper;
       keeper = undefined;
-      if (tunnelHome !== undefined) tunnels.delete(tunnelHome);
       await running?.stop();
     },
   };
