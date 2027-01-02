@@ -1,0 +1,26 @@
+id: s52-grant-widen
+epic: cardea-s52-layered-memory
+title: The operator widens one call with a confirmed press
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-layer-names
+description: 'Design 5.3. One operation calls.live.grant.widen in the live view and cardea talk: a confirmed press with a fresh sign-in, one layer or level, inside the ceiling, ending with the call. Not on API or MCP (written parity exclusion); an API or MCP request creates a pending approval only. L5 inside on say is a protected setting under D41, never a live press, never on a guest path. Each use is logged, raises a notice and counts against a limit per hour.'
+acceptance_criteria:
+- Given a signed-in operator with a fresh sign-in, then a confirmed press opens one layer for this call, the grant version goes up and widened records the session id, time and layer with no value.
+- Given the next call from the same caller, then the widening is gone.
+- Given an API or MCP token, then widen is refused or creates a pending approval, and the parity test lists the exclusion.
+- Given a press that asks for L5 inside on say, or more than the role ceiling, then it is refused and names D41.
+- Given more presses in an hour than the limit, then the next is refused and the operator is told.
+context:
+  notes: 'R/control/ops/*, operator UI live controls, docs/browser-approvals.md; design 5.3'
+cross_cutting:
+- concern: operation-parity
+  action: Written exclusion for API and MCP (D27), like the door commands.
+- concern: conservative-automation
+  action: Nothing widens without a person pressing.
+- concern: trust-boundary
+  action: No word from the caller can widen.
+- concern: documentation
+  action: docs/operator-ui.md, docs/browser-approvals.md and the changelog.

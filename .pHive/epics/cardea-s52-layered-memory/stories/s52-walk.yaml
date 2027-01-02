@@ -1,0 +1,29 @@
+id: s52-walk
+epic: cardea-s52-layered-memory
+title: Walked on every template, with a grant changed in each, and the layered talk measured again
+status: pending
+complexity: low
+methodology: bdd
+depends_on:
+- s52-grant-narrows
+- s52-grant-widen
+- s52-tools-per-call
+- s52-leak-suite
+- s52-call-brief
+- s52-relationship-read
+- s52-twin-and-check-sources
+- s52-mnemosyne-levels
+- s52-erase-and-export
+- s52-etiquette-on-calls
+description: 'A walk of a call on each template, with one layer closed, one widened and a join in each, plus the layered talk rerun with the fan-out on. Records cost per call and the time from the ask to the caller hearing the answer.'
+acceptance_criteria:
+- Given each template, then the live view shows the grant, a closed layer is not read, a widening ends with the call and a join collapses the grant.
+- Given the layered talk rerun, then the average score is at least 65 and the cost per call is recorded against the study's estimate.
+- Given the walk, then the leak suite is green on every template.
+context:
+  notes: 'docs/research/layered-talk.md, docs/research/layered-memory-cba.md section 6'
+cross_cutting:
+- concern: pr-and-release-process
+  action: The walk is recorded in the epic PR from dev to main.
+- concern: documentation
+  action: docs/research/layered-talk.md gains the rerun.

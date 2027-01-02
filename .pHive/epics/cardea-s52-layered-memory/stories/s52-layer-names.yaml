@@ -1,0 +1,26 @@
+id: s52-layer-names
+epic: cardea-s52-layered-memory
+title: Layers are names over the levels, with a table per template and an upgrade that changes nothing
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s52-call-grant
+description: 'The shipped map (design 5.1): L2 every sayable level not per contact; L4 no D58 level (card, recall, graph, Rolodex, an optional relationship level); L5 own the role level and account records; L5 inside receptionist, private and the judgement or private levels an install adds. Use is the narrower of the layer and the level kind. The template and type knowledge settings map by the table in design 12. Screens use words, not L-numbers. The wizard page becomes a layer table per role. The two proposed templates land only if the operator says yes (Q5).'
+acceptance_criteria:
+- Given an upgraded install with knowledge.levels, a template knowledge value and a type knowledge value, then its computed grant opens exactly what it reads today, level by level.
+- Given a judgement level under a layer on say, then it is used on steer; given a private level on a guests path, then it is not read.
+- Given each shipped template, then its default grant matches the table in design 12, and an inside role on a guest path gets the outside row.
+- Given the operator UI and the CLI, then layers show as Public info, This call, Relationship, Own records and Private, and uses as May say, Guide only and Off.
+- Given a level an install added, then the operator can put it under L2, L4 or L5 inside once, as one operation on CLI, API and MCP, and raising a role's ceiling stays a D41 approval.
+context:
+  notes: 'R/knowledge/catalogue.ts, R/knowledge/levels.ts, R/assistants/model.ts (ROLE_TEMPLATES), R/types/behaviour.ts, R/wizard/steps/roles.ts, settings/schema.ts; design 5.1 and 12'
+cross_cutting:
+- concern: easy-standalone-setup
+  action: A new install gets a working default grant per template with no extra step.
+- concern: operation-parity
+  action: Mapping a level to a layer is one operation on every surface.
+- concern: conservative-automation
+  action: L5 inside on say is never a default.
+- concern: documentation
+  action: docs/knowledge.md, docs/assistants-and-roles.md, docs/operator-ui.md and the changelog.
