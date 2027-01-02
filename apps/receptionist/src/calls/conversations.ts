@@ -5,15 +5,25 @@ import type { Store } from '../store/sqlite.js';
 import { CALL_SELECT, type CallRow, toStoredCall } from './call-row.js';
 import type { StoredCall } from './records.js';
 
-/** What a stored conversation is: a phone call, one in a meeting, a typed one with a guest, or the operator's test. */
-export const CONVERSATION_TYPES = ['call', 'meeting', 'typed', 'test'] as const;
+/**
+ * What a stored conversation is: a phone call, one in a meeting, a typed one with a guest, the operator's test, or one
+ * the operator marked spam (PANT-4926). A conversation marked a test is a test, whatever channel it came in on.
+ */
+export const CONVERSATION_TYPES = ['call', 'meeting', 'typed', 'test', 'spam'] as const;
 export type ConversationType = (typeof CONVERSATION_TYPES)[number];
 
-/** What a list may be narrowed to: a type, or the phone calls that were missed or left a message. */
-export const CONVERSATION_KINDS = ['call', 'missed', 'message', 'meeting', 'typed', 'test'] as const;
+/**
+ * What a list may be narrowed to: a type, the phone calls that were missed or left a message, or what the operator put
+ * away (PANT-4926). An archived conversation is in `archived` only, of every type; every other kind leaves it out.
+ */
+export const CONVERSATION_KINDS = ['call', 'missed', 'message', 'meeting', 'typed', 'test', 'spam', 'archived'] as const;
 export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 
-/** What is listed when nothing is asked for: everything but the operator's own tests. */
+/** What the operator can say a conversation was (PANT-4926); `real` changes nothing of where it is listed. */
+export const CALL_LABELS = ['real', 'test', 'spam'] as const;
+export type CallLabel = (typeof CALL_LABELS)[number];
+
+/** What is listed when nothing is asked for: everything but the operator's own tests, spam and what was put away. */
 export const LISTED_KINDS: readonly ConversationKind[] = ['call', 'meeting', 'typed'];
 
 /** What came of a conversation, or was made of it since (PANT-3892): each narrows a list, and is a figure of Insights. */
@@ -113,8 +123,14 @@ export interface FoundCallers {
   withheld: { calls: number; lastAt: string | null };
 }
 
-/** `callPathOf` in SQL: a meeting dialled into by phone is a meeting. */
-export const TYPE = `case when c.meeting_id is not null then 'meeting'
+const LABEL = '(select l.label from call_labels l where l.call_id = c.id)';
+
+/** Put away with `calls.archive` (PANT-4926). */
+export const ARCHIVED = 'exists (select 1 from call_labels l where l.call_id = c.id and l.archived_at is not null)';
+
+/** `callPathOf` in SQL: a meeting dialled into by phone is a meeting. What the operator marked comes first. */
+export const TYPE = `case when ${LABEL} = 'spam' then 'spam' when ${LABEL} = 'test' then 'test'
+  when c.meeting_id is not null then 'meeting'
   when c.channel_id glob 'channel.phone-*' or c.channel_id glob 'phone_agent.*' then 'call'
   when c.channel_id in ('channel.console', 'channel.local') then 'test' else 'typed' end`;
 
@@ -127,7 +143,17 @@ export const KIND_TEST: Readonly<Record<ConversationKind, string>> = {
   meeting: `(${TYPE}) = 'meeting'`,
   typed: `(${TYPE}) = 'typed'`,
   test: `(${TYPE}) = 'test'`,
+  spam: `(${TYPE}) = 'spam'`,
+  archived: ARCHIVED,
 };
+
+/** The test for kinds of a list: an archived conversation is only in `archived`. */
+export function ofKinds(kinds: readonly ConversationKind[]): string {
+  const shown = kinds.filter((kind) => kind !== 'archived').map((kind) => KIND_TEST[kind]);
+  const parts = shown.length === 0 ? [] : [`((${shown.join(' or ')}) and not ${ARCHIVED})`];
+  if (kinds.includes('archived')) parts.push(ARCHIVED);
+  return `(${parts.join(' or ')})`;
+}
 
 const OUTCOME = (path: string) => `json_extract(c.outcome_json, '$.${path}')`;
 const ITEMS = 'select 1 from call_action_items i where i.call_id = c.id';
@@ -243,7 +269,7 @@ function filtered(filter: ConversationFilter): Condition {
 /** Up to `limit` conversations of `kinds`, newest first, after `place`. */
 export async function conversationPage(store: Store, query: PageQuery): Promise<ConversationRow[]> {
   const { sql, values } = filtered(query);
-  const tests = [sql, `(${query.kinds.map((kind) => KIND_TEST[kind]).join(' or ')})`];
+  const tests = [sql, ofKinds(query.kinds)];
   const params: unknown[] = [...values];
   const { after } = query;
   if (after !== undefined) {
@@ -265,11 +291,13 @@ export async function conversationPage(store: Store, query: PageQuery): Promise<
 export async function countConversations(store: Store, filter: ConversationFilter): Promise<ConversationCounts> {
   const { sql, values } = filtered(filter);
   const row = await store.get<ConversationCounts>(
-    `select ${CONVERSATION_KINDS.map((kind) => `coalesce(sum(${KIND_TEST[kind]}), 0) as ${kind}`).join(', ')}
+    `select ${CONVERSATION_KINDS.map((kind) => `coalesce(sum(${ofKinds([kind])}), 0) as ${kind}`).join(', ')}
        from calls c where ${sql}`,
     values,
   );
-  return row ?? { call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0 };
+  return (
+    row ?? { call: 0, missed: 0, message: 0, meeting: 0, typed: 0, test: 0, spam: 0, archived: 0 }
+  );
 }
 
 /**
