@@ -152,7 +152,7 @@ export function ofKinds(kinds: readonly ConversationKind[]): string {
   const shown = kinds.filter((kind) => kind !== 'archived').map((kind) => KIND_TEST[kind]);
   const parts = shown.length === 0 ? [] : [`((${shown.join(' or ')}) and not ${ARCHIVED})`];
   if (kinds.includes('archived')) parts.push(ARCHIVED);
-  return `(${parts.join(' or ')})`;
+  return parts.length === 0 ? '0' : `(${parts.join(' or ')})`;
 }
 
 const OUTCOME = (path: string) => `json_extract(c.outcome_json, '$.${path}')`;
