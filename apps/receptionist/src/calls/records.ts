@@ -81,6 +81,10 @@ export interface StoredCall {
   callerName?: string | null;
   /** The summary of the message it led to, for a call kept without one of its own: untrusted text. */
   messageSummary?: string | null;
+  /** What the operator said it was with `calls.label` (PANT-4926); null when nobody did. */
+  label?: import('./conversations.js').CallLabel | null;
+  /** When the operator archived it with `calls.archive`; null when it is not archived. */
+  archivedAt?: string | null;
 }
 
 /** One person a receptionist has talked to (PANT-3425). Every text is what the person gave: untrusted. */
@@ -210,6 +214,15 @@ export interface CallRecordsAccess {
     done: boolean,
     at: string,
   ): Promise<{ doneAt: string | null; changed: boolean } | undefined>;
+  /**
+   * Marks a call `real`, `test` or `spam` (null clears it) and archives it or takes it back (PANT-4926); undefined when
+   * there is no such call. What the change leaves out stays as it is.
+   */
+  changeLabel?(
+    id: string,
+    change: import('./labels.js').LabelChange,
+    at: string,
+  ): Promise<(import('./labels.js').LabelState & { changed: boolean }) | undefined>;
   /** The operator's own call-screen notes of a meeting (s24-own-notes), the oldest first. */
   ownNotes?(meetingId: string): Promise<StoredScreenNote[]>;
   /** The recorded call a meeting was held in, the latest when it was joined twice (PANT-3658). */

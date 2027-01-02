@@ -73,6 +73,8 @@ export function demoConversations(
         meeting: 0,
         typed: 0,
         test: 0,
+        spam: 0,
+        archived: 0,
       },
       next: null,
       not_read: [],
