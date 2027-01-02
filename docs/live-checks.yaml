@@ -1370,6 +1370,20 @@ checks:
     claims:
       - 3D face of your assistant in a meeting now looks alive
       - the label on its camera shows exactly that, on one line
+  - id: mailbox-search
+    tickets: [PANT-5010]
+    where: docs/channels.md (Searching the mailbox); apps/receptionist/test/operations/mail.test.ts, apps/receptionist/test/adapters/channel/gmail/find.test.ts, apps/receptionist/test/adapters/channel/imap/finder.test.ts (stand-in mailboxes)
+    title: Searching a real Gmail and IMAP mailbox while the live channel runs
+    criterion: >-
+      With a test Gmail and a test IMAP mailbox connected and the service running: `cardea mail search` with words,
+      a sender and a day range lists mail older than a year, the same rows come back over the operator API and MCP,
+      `cardea mail thread` opens one of them, no mail is marked as read, and a mail that arrives during a search is
+      picked up by the live channel as fast as without it.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - search a receptionist's connected Gmail or IMAP mailbox
   - id: live-container-image
     tickets: [PANT-5039]
     where: README.md (Published image), compose.yaml, scripts/container-release.mjs, test/scripts/container-release.test.ts

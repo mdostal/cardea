@@ -1222,6 +1222,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             },
           },
           replies: runningReplies,
+          // Searching old mail (PANT-5010) goes through the finder of a connection this service runs, at its pace.
+          mailFinders: (h, slug) =>
+            h !== home
+              ? []
+              : (connected.get(slug)?.running() ?? []).flatMap(({ id, instance }) =>
+                  instance.findMail === undefined ? [] : [{ connection: id, finder: instance.findMail }],
+                ),
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),

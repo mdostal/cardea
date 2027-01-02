@@ -6,7 +6,14 @@ import { runningService } from './run-file.js';
 import { readOperatorToken } from './token.js';
 
 /** What the service answered: the operation's data, or its refusal in the service's own fixed words. */
-export type ServiceAnswer = { ok: true; data: Readonly<Record<string, unknown>> } | { ok: false; reason: string };
+export type ServiceAnswer =
+  | {
+      ok: true;
+      data: Readonly<Record<string, unknown>>;
+      /** The marked outside text the API keeps apart from `data`, by path (PANT-5010). */
+      untrusted?: Readonly<Record<string, unknown>>;
+    }
+  | { ok: false; reason: string };
 
 /** True for a connection that never reached a service: nothing listens at the address. */
 function nobodyThere(error: unknown): boolean {
@@ -41,9 +48,18 @@ export async function askService(
     throw error;
   }
   const answer = (await response.json().catch(() => undefined)) as
-    | { data?: Record<string, unknown>; error?: { message?: unknown } }
+    | { data?: Record<string, unknown>; untrusted?: unknown; error?: { message?: unknown } }
     | undefined;
-  if (response.ok && answer?.data !== undefined) return { ok: true, data: answer.data };
+  if (response.ok && answer?.data !== undefined) {
+    const { untrusted } = answer;
+    return {
+      ok: true,
+      data: answer.data,
+      ...(untrusted !== null && typeof untrusted === 'object' && !Array.isArray(untrusted)
+        ? { untrusted: untrusted as Record<string, unknown> }
+        : {}),
+    };
+  }
   const message = answer?.error?.message;
   return { ok: false, reason: typeof message === 'string' ? message : `HTTP ${response.status}` };
 }

@@ -1,0 +1,22 @@
+id: s52-erase-and-export
+epic: cardea-s52-layered-memory
+title: Forget and export reach the grant logs and every read connector
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-call-grant
+- s52-relationship-read
+description: 'Design 11. The grant, the widening log and the drop log follow contacts_days, forget and export. Every read connector offers forget(person) and export(person) or is recorded as operator-owned, erase there, and named on the erase receipt. L4 is exported labelled for the operator to release.'
+acceptance_criteria:
+- Given a contact erased, then the next call gets nothing of them from any source, and the grant rows of their calls are gone.
+- Given a connector without forget, then the receipt names it as erase there.
+- Given an export, then it holds the grants of the contact's calls and their L4, labelled.
+- Given contacts_days passed, then grant and drop rows of that contact are gone.
+context:
+  notes: 'R/core/data-handling.ts, R/data-handling/erase.ts, settings/schema.ts (retention); design 11'
+cross_cutting:
+- concern: identity-isolation
+  action: Erase reaches every copy Cardea made or reads.
+- concern: documentation
+  action: docs/data-handling.md and the changelog.

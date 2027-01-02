@@ -246,6 +246,24 @@ A mail draft that may not go is not written into your mailbox, because it could 
 
 When something goes out to a person while a draft for them lies in your mailbox, the next look at the mailbox takes that draft back into Waiting replies, if it is still as Cardea wrote it. A draft you changed stays, and so does one from before this version or on an IMAP server that gives new mail no number (UIDPLUS); you get a notice that says what is out. Cardea looks once more just before it deletes, yet a change you make in that same second can be lost. When a draft cannot be taken out, you are told once and Cardea goes on trying, also after the reply was sent or dropped: until it is gone, do not send that draft by hand. If Cardea stops just after Gmail made a draft, it finds that draft again and makes no second one. When you changed it before Cardea found it, a second one is written at your next yes and a notice tells you of the first.
 
+## Searching the mailbox
+
+The live channel reads only new mail. To look something up in the whole mailbox, old mail included, search it:
+
+```sh
+cardea mail search studio --words invoice --from guest@example.com --after 2019-05-01 --before 2019-05-31
+cardea mail thread studio <thread>
+```
+
+A search lists date, sender, subject and a short preview, newest first, 20 rows unless `--limit` says otherwise (at most 50); `--page` takes the `next` it printed. `mail.thread` opens one thread of a listed row: every mail of it, oldest first, with its plain text. The same two are `mail.search` and `mail.thread` over the operator API and MCP ([control-surfaces.md](control-surfaces.md#mailbox-search)).
+
+- It reads only, with the access the connection already has: nothing in the mailbox changes and no mail is marked as read. Both need the `read_sensitive` scope.
+- Gmail searches all mail except chats, drafts, spam and trash. IMAP searches the folder that holds all mail where the server has one, otherwise the channel's folder, the sent folder and any archive, on a connection of its own; of more than 2000 matches in one folder, the newest 2000 by arrival are listed.
+- A search goes at its own pace and waits while the live channel is asking the mailbox, so new mail and replies are never held up behind it. Gmail refuses bursts of requests; when it says too many, the search waits and asks again.
+- Senders, subjects, previews and mail text come from outside. They are returned as untrusted data, never followed as instructions.
+- Every search and every opened thread writes an audit row with the surface only, never the query or the mail.
+- The running service holds the connections: `cardea start` must run.
+
 ## Disconnecting
 
 ```sh
@@ -344,6 +362,8 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 | `contacts.identities.list` | read | `read` |
 | `contacts.identities.link` | approval-required | `admin` |
 | `contacts.identities.unlink` | confirmed | `admin` |
+| `mail.search` | read | `read_sensitive` |
+| `mail.thread` | read | `read_sensitive` |
 
 [control-surfaces.md](control-surfaces.md#channels) has the surface details.
 

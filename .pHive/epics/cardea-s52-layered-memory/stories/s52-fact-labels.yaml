@@ -1,0 +1,25 @@
+id: s52-fact-labels
+epic: cardea-s52-layered-memory
+title: Pieces keep their layer, and code works out the layer of each claim
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s52-l5-behind-thinker
+description: 'Design 7, steps 4 and 6 to 10. A new part type carries {source, layer, level_id, text, key} to the end; the model sees numbered pieces and the layer stays in code. The outside pass returns up to 4 claims of at most 200 characters, each naming at least one piece. Code works out each claim''s layer as the strictest of the pieces it cites and of any piece it matches by a five-word run or a value, against every piece read. The share check runs in order; a new value check holds every L5 value read with no minimum length and no exemption for words the caller said. One fixed line for dropped and for not found. Logs hold ids and counts, never text.'
+acceptance_criteria:
+- Given a claim that cites no piece or an unknown piece, then it is dropped.
+- Given a claim that cites an L2 piece but holds a date from an L5 piece, then it counts as L5 and is dropped unless L5 is on say.
+- Given the caller says an L5 value and asks whether it is right, then no claim confirms it.
+- Given L3 on steer, then an L3 claim reaches the front as guidance, capped at about 600 characters per turn, and never as say.
+- Given a claim dropped and a question with no answer, then the caller hears the same fixed line.
+- Given the drop log and the live view, then they hold counts, reasons and source ids, no claim text.
+context:
+  notes: 'C/loop/jobs.ts (jobContext, JobKind), C/turn.ts (ContentOrigin), R/channels/host.ts (context hook); design 7'
+cross_cutting:
+- concern: guest-leak-prevention
+  action: The layer comes from code, not from the model.
+- concern: engine-boundary
+  action: The engine gets a generic labelled part; layer names stay in the receptionist.
+- concern: documentation
+  action: docs/memory.md (thinker) and the changelog.

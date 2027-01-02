@@ -2,6 +2,10 @@
 
 What each Cardea version can do. A line marked **not proven live** has passed the automated tests, which use stand-ins for the outside services, but nobody has yet recorded a run of it against the real service or device. [`docs/live-checks.yaml`](docs/live-checks.yaml) keeps that list.
 
+## Unreleased
+
+- You can search a receptionist's connected Gmail or IMAP mailbox, old mail included, by words, sender and days: `cardea mail search` lists date, sender, subject and a short preview, and `cardea mail thread` opens one thread. The same is `mail.search` and `mail.thread` over the operator API and MCP, with the `read_sensitive` scope. It only reads, writes each search to the audit log, returns mail text as untrusted data, and goes at its own pace so the live channel is never held up (**not proven live**).
+
 ## 0.1.3 (2027-01-01)
 
 - In a meeting the receptionist no longer hangs up on the first thing that sounds abusive: captions mishear accents, so it first asks whether it heard right. If the person goes on normally the call goes on; a second abusive turn, or a yes to its question, and it says it ends the call and leaves. A goodbye said again right after its own goodbye is called out warmly, and at the third in a row it says it hangs up and leaves, so two receptionists cannot trade goodbyes for the whole meeting. Anything new said in between goes on with the call (**not proven live**).

@@ -1,0 +1,20 @@
+id: s52-etiquette-on-calls
+epic: cardea-s52-layered-memory
+title: Abuse without mistaking an accent, and the inside-call breather, on phone calls
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+description: 'Design 10. After PANT-4925 merges, its meeting work is carried to phone calls: the first unclear insult gets a request to repeat, nothing counts on a low-confidence transcript, only words clear twice count, one line to de-escalate, then the monitor ends. On operator_only or an inside role the line is the shipped text "I''m going to hang up so we can both take a breather", then end. No grant can weaken L0.'
+acceptance_criteria:
+- Given an insult on a low-confidence transcript, then the receptionist asks to repeat and accuses no one.
+- Given the same clear insult twice on a guest path, then one de-escalating line, then the call ends.
+- Given the same on an inside call, then the breather line, then the call ends.
+- Given any grant, then the fixed rules, monitor and guard are unchanged.
+context:
+  notes: 'branch for PANT-4925; C/safety/monitor.ts, C/rules.ts, C/loop/goodbye.ts; design 10'
+cross_cutting:
+- concern: conversation-safety
+  action: L0 is fixed rules and a monitor, outside any grant (D38).
+- concern: documentation
+  action: docs/phone.md, docs/screening.md and the changelog.
