@@ -5,6 +5,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 ## 0.1.3 (unreleased)
 
 - For people who build Cardea: `npm run security:archive` applies six gate rules, with no allow list, to exactly the files a download archive holds, and prints every line that matches. The rules are text patterns of the kind static security scanners use. Until the deployment layer has left the archive the check reports and does not judge.
+- For people who build Cardea: the rule tables of the security lint and of the personal-data scan are written plainly. They used to spell each pattern with a one-letter character class so that the table did not match itself; now each check leaves out its own rule table by path, in one commented line.
 
 ## 0.1.2 (2027-01-01)
 
