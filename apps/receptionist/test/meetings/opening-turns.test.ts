@@ -1,0 +1,65 @@
+// PANT-4927: the receptionist's own opening in a meeting, said while it waits for the room and tells it that it takes
+// notes, is in the call's transcript, in the order it was said. What the guests say before that is still not kept.
+// Scripted joiner, invented names, no network.
+import { afterEach, expect, it } from 'vitest';
+import { invite } from '../support/calendar-double.js';
+import { type CalendarHome, calendarHome } from './service-rig.js';
+import { MINUTE } from './store-rig.js';
+
+let h: CalendarHome | undefined;
+afterEach(async () => {
+  await h?.close();
+  h = undefined;
+});
+
+interface TurnRow {
+  idx: number;
+  role: string;
+  text: string;
+}
+
+it('keeps the welcome lines it said as the first turns of the transcript', async () => {
+  const home = await calendarHome();
+  h = home;
+  let guests = 0;
+  const join = home.link.join;
+  home.link.join = async (req) => {
+    const result = await join(req);
+    if (result.state === 'joined' && result.media.kind === 'text') result.media.guests = () => guests;
+    return result;
+  };
+  await home.open();
+  home.calendar.events = [invite(home.in(10))];
+  await home.pass(6 * MINUTE);
+  await home.pass(3.5 * MINUTE);
+  await expect.poll(async () => (await home.states())[0]?.[0]).toBe('in_meeting');
+  // Nobody is there yet: it says nothing, and what is said before it spoke is not kept.
+  home.media().hear('Is this thing on?', 'Avery Example');
+  await home.quiet();
+  guests = 1;
+  home.media().signal('participant_joined');
+  home.clock.elapse(1_000);
+  await home.quiet();
+  await expect.poll(() => home.media().spoken.length).toBeGreaterThan(0);
+  const welcome = home.media().spoken[0] as string;
+  home.media().hear('No, it is just me.', 'Avery Example');
+  home.clock.elapse(3_000);
+  await home.quiet();
+  home.media().hear('I would like to talk about the example plan.', 'Avery Example');
+  home.clock.elapse(3_000);
+  await home.quiet();
+  await home.media().close();
+  await home.quiet();
+
+  const read = () =>
+    home.withStore((_meetings, store) =>
+      store.all<TurnRow>('select idx, role, text, at_ms from call_turns order by call_id, idx'),
+    );
+  await expect.poll(async () => (await read()).length).toBeGreaterThan(0);
+  const turns = await read();
+  expect(turns[0]).toEqual(expect.objectContaining({ role: 'assistant', text: welcome }));
+  expect(turns.map((turn) => turn.text)).not.toContain('Is this thing on?');
+  expect(turns.map((turn) => turn.text)).toContain('No, it is just me.');
+  // Said once, kept once.
+  expect(turns.filter((turn) => turn.text === welcome)).toHaveLength(1);
+});
