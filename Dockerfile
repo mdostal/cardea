@@ -1,6 +1,7 @@
 # Cardea: the standalone service in a container (R0.10, D24).
 #
-# Build and run (README, "Container"):
+# Each release is published from this file for amd64 and arm64 by scripts/container-release.mjs
+# (README, "Container"); `compose.yaml` runs the published image. Build and run it yourself:
 #   docker build -t cardea:dev .
 #   docker volume create cardea-data
 #   docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --no-record-audio
@@ -55,9 +56,15 @@ COPY apps/receptionist/src apps/receptionist/src
 # The guides for AI agents, which the build copies into the application (scripts/copy-assets.mjs).
 COPY AGENTS.md llms.txt ./
 COPY skills skills
-# The engine and the application. The operator UI is not built: the operator listener does not serve
-# it yet, and its build reads the brand files under .pHive, which never enter the build context.
+# The engine and the application.
 RUN npm run build --workspace @cardea/conversation --workspace @cardea/receptionist
+# The operator page the operator listener serves under /ui/ (PANT-5039). Only its `vite build`: the
+# token step reads the brand files under .pHive, which never enter the build context, and its output
+# (src/styles/tokens.css) is checked in. The page imports a few files of apps/receptionist/src, copied above.
+COPY apps/operator-ui/tsconfig.json apps/operator-ui/vite.config.ts apps/operator-ui/index.html apps/operator-ui/panel.html apps/operator-ui/
+COPY apps/operator-ui/public apps/operator-ui/public
+COPY apps/operator-ui/src apps/operator-ui/src
+RUN cd apps/operator-ui && ../../node_modules/.bin/vite build
 
 FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
 
@@ -70,6 +77,7 @@ COPY apps/receptionist/package.json apps/receptionist/
 COPY apps/operator-ui/package.json apps/operator-ui/
 COPY --from=build /app/packages/conversation/dist packages/conversation/dist
 COPY --from=build /app/apps/receptionist/dist apps/receptionist/dist
+COPY --from=build /app/apps/operator-ui/dist apps/operator-ui/dist
 # The list that names the two installers of this release by SHA-256 (where/release-files.ts reads it).
 COPY release-files.sha256 ./
 # Production dependencies of the application only; the engine is installed as a workspace package
