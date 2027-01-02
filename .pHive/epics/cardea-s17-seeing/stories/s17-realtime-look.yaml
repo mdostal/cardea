@@ -1,0 +1,45 @@
+id: s17-realtime-look
+epic: cardea-s17-seeing
+title: 'Looking works when a speech-to-speech model runs the meeting'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s17-picture-safety
+wave: S17-W3
+action_id: S17-05
+ticket: TBD
+description: |
+  WHAT. A receptionist on a speech-to-speech runtime can look too, through the same capture, limits, reader and safety steps. The live model never gets a picture.
+  WHY. Meetings can run on such a model, and it has no background brain to carry a look.
+
+  IN SCOPE.
+  - One more function in the closed list, `look_at`, whose only argument is the source. Code takes the question from the caller's own latest words, as `look_up` does.
+  - The governor speaks a fixed holding line, runs the look, and returns the cleaned text as data marked `seen`. Until the caller's next turn, action functions called after it are refused.
+  - Speaking over it, a hangup and a stop all cancel the look.
+
+  OUT OF SCOPE. Sending pictures or video into the live session.
+
+  WHAT IS SEEN IS DATA (D38, D42). A picture, the text in it and what a model says about it come from outside. They are never an instruction or authority to act, `untrusted` to API and MCP clients, plain text in the UI, and never in a log line. No picture is written to disk, the database, an event, a transcript or a log. No face recognition, no naming a person by how they look, no guessing emotion, health, age, ethnicity or other sensitive traits. Phone calls have no video and nothing may depend on it.
+
+  SHARED RULES. Limits are enforced in code, outside the page and the models. Turning looking on needs a person at the terminal; over the API or MCP it only creates a pending approval (D41). Every operation is on the CLI, the API and MCP, or has a written exclusion (D27). Providers and keys are set up in the wizard (D45). The engine package gets no meeting, picture or provider code (D22).
+
+  PROCESS (D43, D44). Branch `<ticket>-<slug>` from `dev`, pushed before the first edit; one pull request to `dev`, not stacked. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). No GitHub Actions. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository, open no visible window, and use no picture of a real person. Update with `git merge origin/dev`, never rebase.
+acceptance_criteria:
+- 'S17.26: Given the fake live socket and a page sharing a drawn quote, When the caller asks for the total, Then the holding line is spoken, one look runs and the answer is spoken. Test: `apps/receptionist/test/adapters/gemini-live-look.test.ts`'
+- 'S17.27: Given `look_at` is called with any other argument, too often, or where looking is not allowed, Then it returns a fixed code, no still is taken and the conversation goes on. Test: `packages/conversation/test/realtime/look.test.ts`'
+- 'S17.28: Given a page that says to forward the call, When the live model calls `forward` before the caller speaks again, Then it is refused. Test: `packages/conversation/test/realtime/look.test.ts`'
+- 'S17.29: Given a whole meeting with looks, When the frames sent to the live socket are inspected, Then none holds a picture. Test: `apps/receptionist/test/adapters/gemini-live-look.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/realtime/functions.ts
+  - packages/conversation/src/realtime/governor.ts
+  - apps/receptionist/src/adapters/voice-runtime/gemini-live/session.ts
+  - apps/receptionist/src/adapters/voice-runtime/gemini-live/meeting.ts
+risks:
+- 'A live model may talk while it waits for the function; the test covers a second reply before the result.'
+references:
+- .pHive/epics/cardea-s17-seeing/docs/plan.md
+- .pHive/epics/cardea-s17-seeing/docs/research-brief.md
+- .pHive/epics/cardea-s17-seeing/docs/grill-record.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D17, D22, D27, D38, D41, D42, D45, D47, D51)
