@@ -3,7 +3,7 @@
 // with the meeting's times, its purpose and what the running service last saw, and the stream's `meeting.people`,
 // `meeting.state` and `companion.note` events keep it current.
 //
-// - The band: "Only you should see this", the time left (a `timer`, never a live region), how many are on and the
+// - The band: "Only for you: keep this off a shared screen", the time left (a `timer`, never a live region), how many are on and the
 //   purpose. Escape, or a tap on the band, blanks every panel until pressed again; Cardea cannot know what the
 //   operator shares, so this is the guard.
 // - Four panels, each one `aria-live="polite"` region: Notes holds the operator's own notes (s24-own-notes),
@@ -164,7 +164,7 @@ function Band({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the tap is for a touch screen; the keyboard has Escape and the button inside.
     <header className="screen-band" data-blank={blank} onClick={toggle}>
-      <strong className="screen-private">Only you should see this</strong>
+      <strong className="screen-private">Only for you: keep this off a shared screen</strong>
       <span role="timer" aria-label="Time" data-timer>
         {meeting ? timeText(time, meeting.starts_at, meeting.ends_at) : '…'}
       </span>

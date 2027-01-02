@@ -884,7 +884,7 @@
     },
     {
       "path": "docs/research/**",
-      "rules": ["gate-ai-instruction", "gate-persistence", "gate-reader-order"],
+      "rules": ["gate-ai-instruction", "gate-persistence", "gate-phone", "gate-reader-order"],
       "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
       "reviewed": "2027-01-02",
       "expires": "2027-12-31"
@@ -926,7 +926,7 @@
     },
     {
       "path": "scripts/security-listed.json",
-      "rules": ["gate-reader-order"],
+      "rules": ["gate-hidden-character", "gate-reader-order"],
       "reason": "The list of detector lines, each with its whole text and its reason. The download archive leaves this file out.",
       "reviewed": "2027-01-02",
       "expires": "2027-12-31"

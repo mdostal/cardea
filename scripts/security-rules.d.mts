@@ -4,6 +4,7 @@ export interface Rule {
   pattern: RegExp;
   also?: RegExp;
   textOnly?: boolean;
+  withBackslashes?: boolean;
 }
 export interface Finding {
   line: number;

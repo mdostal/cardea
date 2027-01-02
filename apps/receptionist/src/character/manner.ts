@@ -29,7 +29,7 @@ export const MANNER_MAX_BYTES = 512 * 1024;
 
 /** One line of plain text: line breaks become spaces, control and text-direction characters go. */
 export function mannerLine(value: string): string {
-  return stripControl(withoutHidden(value.replace(/\s+/g, ' '), 'direction'));
+  return stripControl(withoutHidden(value.replace(/\s+/g, ' '), 'direction').replace(/ {2,}/g, ' '));
 }
 
 const line = (max: number) =>

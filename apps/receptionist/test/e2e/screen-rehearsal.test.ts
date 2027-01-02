@@ -212,7 +212,7 @@ describe('s24-rehearsal: the call screen in a scripted meeting (S24.60)', () => 
       const streaming = page.waitForResponse((r) => r.url().includes('/api/v1/events/stream') && r.status() === 200);
       await page.goto(`${origin}/ui/screen/${id}?receptionist=${SLUG}`);
       await streaming;
-      await visible(page, 'header.screen-band', 'Only you should see this');
+      await visible(page, 'header.screen-band', 'Only for you: keep this off a shared screen');
       return page;
     };
     const desktop = await open(1920, 1080);

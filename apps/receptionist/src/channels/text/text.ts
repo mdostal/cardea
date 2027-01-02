@@ -4,14 +4,14 @@
 import { withoutHidden } from '../../text/hidden.js';
 import { INBOUND_TEXT_CAP, MAX_REPLY_PARTS } from './limits.js';
 
-/** Control characters other than line feed and tab, and the bidirectional marks and overrides. */
 export interface CleanText {
   text: string;
   /** The message was longer than the cap and was cut. */
   cut: boolean;
 }
 
-/** Strips control and bidirectional override characters, then caps the text at `cap` characters. */
+/**
+ * Strips control characters other than line feed and tab, and the marks that turn the writing direction, then caps the text at `cap` characters. */
 export function cleanInbound(raw: string, cap = INBOUND_TEXT_CAP): CleanText {
   const stripped = withoutHidden(raw, 'direction', { keep: '\t\n' }).replace(/\r\n?/g, '\n').trim();
   const chars = Array.from(stripped);
