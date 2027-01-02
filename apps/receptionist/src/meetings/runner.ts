@@ -954,8 +954,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           publish('waiting_for_guest', { joinerId: entry.id, reason: 'no_show' });
         };
 
-        const begin = async (mode: 'screen' | 'message_only'): Promise<LiveConversation> => {
-          const begun = await host.begin({ channelSessionRef: meetingId, contact, mode });
+        // The text session keeps the opening and the welcome as it says them (PANT-4927); a runtime keeps its own.
+        const begin = async (
+          mode: 'screen' | 'message_only',
+          saysOpening = media.kind === 'text',
+        ): Promise<LiveConversation> => {
+          const begun = await host.begin({ channelSessionRef: meetingId, contact, mode, saysOpening });
           // Takeover follows the conversation session, including a new one after a failed forward.
           if (media.pauseRoomSound) {
             const pause = media.pauseRoomSound;
@@ -1095,9 +1099,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let duplex: TextSessionDeps['duplex'];
         /** The same, also while it only listens. */
         let speechToSpeech: TextSessionDeps['duplex'];
+        // Back in the meeting it left to hear again, it does not greet anybody anew (PANT-4301).
+        const greets = (text: GatedTextMedia): boolean =>
+          !!text.guests && deps.waitForPeople !== false && !behaviour.cameBack();
         const welcomeFor = (text: GatedTextMedia, conversation: LiveConversation): Welcome | undefined => {
-          // Back in the meeting it left to hear again, it does not greet anybody anew (PANT-4301).
-          if (!text.guests || deps.waitForPeople === false || behaviour.cameBack()) return undefined;
+          if (!greets(text)) return undefined;
           welcoming = true;
           return {
             guests: text.guests,
@@ -1197,7 +1203,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             speechToSpeech = await deps.duplex?.();
             duplex = speechToSpeech;
           }
-          const first = await begin('screen');
+          // A runtime that welcomes the room on the page first says other words than its opening.
+          const page = media.kind === 'runtime' ? media.welcomeMedia?.() : undefined;
+          const first = await begin('screen', media.kind === 'text' || (page !== undefined && greets(page)));
           live = first;
           if (media.kind === 'text') session = openText(media, first);
           behaviour.joined({
@@ -1850,13 +1858,13 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           try {
             // LiveKit can already hear the browser when attached. Use the
             // page for disclosure first, then attach without a second opening.
-            const page = media.welcomeMedia?.();
             const welcome = page && welcomeFor(page, first);
             if (page && welcome) {
               const signal = AbortSignal.any([first.signal, endWelcome.signal, stopper.signal]);
-              const ready = await welcomeRoom(welcome, deps.clock, signal, page, first, contact, (line, right) =>
-                page.speak(line, undefined, right),
-              );
+              const ready = await welcomeRoom(welcome, deps.clock, signal, page, first, contact, async (line, right) => {
+                await page.speak(line, undefined, right);
+                said(line);
+              });
               if (!ready) return leave(endedWith);
               opened = true;
               deps.onAnnounced?.(meetingId);

@@ -70,7 +70,7 @@ export const allowingAgreement = (monitor: ConversationMonitor): ConversationMon
 export async function beginIntake(
   deps: ConversationHostDeps,
   name: string,
-  init: { channelSessionRef: string; contact: ContactRef; mode: HostMode },
+  init: { channelSessionRef: string; contact: ContactRef; mode: HostMode; saysOpening?: boolean },
 ): Promise<HostedConversation> {
   const { channelSessionRef, contact, mode } = init;
   if (deps.realtime !== undefined) throw new Error(INTAKE_LIVE_REFUSAL);
@@ -156,6 +156,6 @@ export async function beginIntake(
     },
     contact,
     mode,
-    openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+    openingLine: recording && init.saysOpening !== true ? recording.openingLine(openingLine) : openingLine,
   }) as HostedConversation;
 }

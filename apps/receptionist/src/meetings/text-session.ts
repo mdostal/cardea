@@ -136,7 +136,7 @@ export interface TextSessionDeps {
   forward?: TextSessionForward;
   /** Ends the conversation's record; `how` is what `end` was given, or undefined when the loop ended by itself. */
   finish?(how: EndHow | undefined): Promise<CallOutcome>;
-  /** A line was spoken to close the conversation, outside a turn. */
+  /** A line was spoken outside a turn: the opening and welcome (PANT-4927), or one that closes the conversation. */
   onSaid?(line: string): void;
   onSpeech?(sessionId: string, speaker: 'caller' | 'agent' | 'none'): void;
   /** Operator pronunciation hints applied strictly to text sent to `media.speak`. */
@@ -202,10 +202,13 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const resolvePronunciations = (): PronunciationMap | undefined =>
     typeof deps.pronunciations === 'function' ? deps.pronunciations() : deps.pronunciations;
 
-  /** `text` may be worked out at the moment it is said: what was right when it was queued may not be any more. */
+  /**
+   * `text` may be worked out at the moment it is said: what was right when it was queued may not be any more. `kept`:
+   * once said, the words are kept as they were said, outside a turn.
+   */
   function say(
     text: string | (() => string),
-    opts: { whole?: boolean; reply?: boolean; speechEnd?: number; right?: LineRight } = {},
+    opts: { whole?: boolean; reply?: boolean; speechEnd?: number; right?: LineRight; kept?: boolean } = {},
   ): Promise<void> {
     const said = mouth.then(async () => {
       if (gone) return;
@@ -218,6 +221,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         if (opts.right !== undefined) await media.speak(line, opts.speechEnd, opts.right);
         else if (opts.speechEnd === undefined) await media.speak(line);
         else await media.speak(line, opts.speechEnd);
+        if (opts.kept === true) deps.onSaid?.(words);
       } finally {
         speaking = undefined;
         if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');
@@ -334,7 +338,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           media,
           held,
           contact,
-          (line, right) => say(line, { whole: true, right }),
+          (line, right) => say(line, { whole: true, right, kept: true }),
           () => {
             expectingAnswer = true;
           },
@@ -345,7 +349,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         }
       } else if (held.openingLine) {
         const right = held === conversation && deps.returns !== true ? 'required' : undefined;
-        await say(() => held.openingLine ?? '', { right }).catch(unlessRefused);
+        await say(() => held.openingLine ?? '', { right, kept: true }).catch(unlessRefused);
       }
       // Only when it was said: nothing is recorded in a room that was not told.
       markAnnounced();
@@ -407,17 +411,21 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         } else {
           if (isFillerOnly(heard.text)) continue;
           const right = deps.answerRight?.(heard.text, heard.speaker);
+          // An answer to the welcome is no turn, but it was said after the room was told: it is kept (PANT-4927).
           if (expectsOthers(heard.text)) {
+            current.lastWords?.(heard.text);
             await say("Got it, take your time. Just let me know whenever you're ready to get started.", {
               whole: true,
               right,
+              kept: true,
             }).catch(unlessRefused);
             continue;
           }
           expectingAnswer = false;
           if (asksToStart(heard.text, deps.welcome.name) || isShortNegativeToExpecting(heard.text, deps.welcome.name)) {
+            current.lastWords?.(heard.text);
             const ask = purposeLine(deps.welcome.lines().purpose);
-            if (ask) await say(ask, { whole: true, right }).catch(unlessRefused);
+            if (ask) await say(ask, { whole: true, right, kept: true }).catch(unlessRefused);
             continue;
           }
         }

@@ -55,6 +55,11 @@ export interface ConversationHost {
     /** The first line as the channel says it itself, in place of the conversation's own opening (PANT-4151). */
     opened?: string | undefined;
     /**
+     * The channel keeps each line of its opening itself, as it says it (PANT-4927): a meeting's welcome waits for the
+     * room and says other words. Nothing is kept of the opening when the conversation begins.
+     */
+    saysOpening?: boolean;
+    /**
      * The number the call came from, null when it is withheld (PANT-4152): kept with a message when the caller says
      * that this is the number to call, and then said back to them. Code does both; the model is never told it.
      */

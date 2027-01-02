@@ -326,6 +326,8 @@ export interface HostedConversationHost extends ConversationHost {
     stated?: Readonly<Record<string, string>>;
     /** The first line as the channel says it itself (PANT-4151); it is the one kept and told to the model. */
     opened?: string | undefined;
+    /** The channel keeps its opening itself, as it says it (PANT-4927); see `ConversationHost.begin`. */
+    saysOpening?: boolean;
     /** The number the call came from, null when it is withheld (PANT-4152); see `ConversationHost.begin`. */
     callingFrom?: string | null | undefined;
     internalCall?: boolean;
@@ -644,10 +646,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       trying,
       stated: statedBefore,
       opened,
+      saysOpening = false,
       callingFrom,
     }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
-      if (intake !== undefined) return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode });
+      if (intake !== undefined)
+        return beginIntake(deps, intake, { channelSessionRef, contact, mode: requestedMode, saysOpening });
       const loaded = await deps.loadConfig({ contact, ...(trying === undefined ? {} : { trying }) });
       // A caller on the operator's never list only leaves a message, before anything else is decided: no forward, no
       // booking, and as a seller or partner nobody hears them out or asks them for a page (PANT-3530).
@@ -1512,8 +1516,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             },
         contact,
         mode,
-        openingLine: recording
-          ? recording.openingLine(openingLine, [effective.receptionistName, effective.assistantName])
+        openingLine:
+          recording && !saysOpening
+            ? recording.openingLine(openingLine, [effective.receptionistName, effective.assistantName])
           : openingLine,
         ...(deps.farewell === undefined ? {} : { farewell: deps.farewell }),
         ...(live.realtime === undefined
