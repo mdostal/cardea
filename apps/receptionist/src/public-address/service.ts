@@ -161,7 +161,7 @@ export function originOf(typed: string): string {
   return origin;
 }
 
-/** On a server set up by scripts/install-server the address is a plain name: the web server serves port 443 only. */
+/** On a server set up by the server installer the address is a plain name: the web server serves port 443 only. */
 function plainName(origin: string): void {
   const url = new URL(origin);
   if (url.port !== '' || url.pathname !== '/') {

@@ -74,7 +74,7 @@ if (process.argv.length === 4 && process.argv[2] === 'door' && process.argv[3] =
     services,
     collect,
     // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
-    // A program scripts/install puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
+    // A program the installer puts in place restarts it once nothing is live (PANT-3605); not with the test pack.
     startService: async (home, opts) => {
       let service: StartedService | undefined;
       let stopWatch: (() => void) | undefined;

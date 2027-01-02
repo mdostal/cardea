@@ -12,7 +12,7 @@
 // - `update.send` copies the newest signed release of a folder here into the release folder of a server set
 //   up by cardea where move (PANT-3687), checked there on arrival; the server's own timer installs it.
 // - `update.quiet` reads whether a restart now would interrupt anything.
-// - `update.pending` reads whether the running service waits to restart on a program scripts/install put
+// - `update.pending` reads whether the running service waits to restart on a program the installer put
 //   in its place, and why (PANT-3605); the page shows it.
 // - `update.migrate` and `update.auto` are what an update and the hourly timer run; update.auto is
 //   approval-required, so it never runs inside the service it may stop.
