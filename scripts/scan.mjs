@@ -166,8 +166,12 @@ function content(path) {
 }
 
 // The scan does not read its own rule table: that file has to name, in plain text, what the rules look for.
-// It is the one file left out, here and nowhere else.
+// It is the one file left out, here and nowhere else. The build puts a copy of the table into the program
+// (scripts/copy-assets.mjs), so a packed program is scanned too: a file named as the table is left out only
+// when it is that table byte for byte, and any other text under that name is scanned like every file.
 const SELF = 'scripts/scan-rules.mjs';
+const OWN_TABLE = readFileSync(new URL('./scan-rules.mjs', import.meta.url), 'utf8');
+const isOwnTable = (path, text) => posix.basename(path) === 'scan-rules.mjs' && text === OWN_TABLE;
 
 let found = 0;
 const out = [];
@@ -182,7 +186,7 @@ for (const path of paths) {
     }
   }
   const text = content(path);
-  if (text === null) continue;
+  if (text === null || isOwnTable(path, text)) continue;
   const lines = text.split(/\r?\n/);
   for (let index = 0; index < lines.length; index++) {
     for (const rule of rules) {
