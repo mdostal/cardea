@@ -1,8 +1,9 @@
 // Conversations (s34, PANT-3817): what every receptionist in the scope talked about, newest first, from
 // `conversations.list`, a page at a time. The buttons on top say what it was (a missed call and one that left a message
 // are both calls) with the counts of everything stored, not only of what is loaded; the operator's own tests are left
-// out until asked for. It can be narrowed to one phone line, a time and words. "People" shows each caller once
-// (`People.tsx`). Names, numbers and what it was about are the callers' own words, so the list carries the one mark.
+// out until asked for, and so is what was marked spam or archived (PANT-4926). It can be narrowed to one phone line, a
+// time and words. "People" shows each caller once (`People.tsx`). Names, numbers and what it was about are the
+// callers' own words, so the list carries the one mark.
 // A conversation still going on with any of them stands on top (`LiveRow.tsx`) and becomes its row when it ends.
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Link, useParams } from 'wouter';
@@ -113,7 +114,7 @@ function Types({ filters, counts }: { filters: Filters; counts: Record<string, n
     if (!one) return null;
     const count = counts?.[one.kind ?? 'all'];
     const pressed = filters.type.value === value;
-    if (!pressed && !count && ['meetings', 'typed', 'tests'].includes(value)) return null;
+    if (!pressed && !count && ['meetings', 'typed', 'tests', 'spam', 'archived'].includes(value)) return null;
     return (
       <button
         key={value}
@@ -138,6 +139,8 @@ function Types({ filters, counts }: { filters: Filters; counts: Record<string, n
       {pill('meetings')}
       {pill('typed')}
       {pill('tests')}
+      {pill('spam')}
+      {pill('archived')}
     </div>
   );
 }
@@ -231,7 +234,7 @@ export function Calls({ now = systemNow }: CallsProps) {
   const many = slugs.length > 1;
   const lineName = (id: string | null) =>
     id === null ? undefined : (lines.find((one) => one.id === id)?.name ?? undefined);
-  const nothing = first !== undefined && !filters.narrowed && first.counts.all === 0 && !first.counts.test;
+  const nothing = first !== undefined && !filters.narrowed && first.counts.all === 0 && !first.counts.test && !first.counts.spam && !first.counts.archived;
 
   const count = (
     <>

@@ -8,7 +8,7 @@
 // "may not read transcripts" line instead, with the outcome and counters still shown. A forward names
 // its target by id through `targetLabel`, so no target's number reaches the page. A call recorded with
 // audio has a player and a play button on each timed line (`records/Playback`); one kept as text only
-// says "Transcript only".
+// says "Transcript only". It can be marked real, a test or spam and archived (`records/Tidy`, PANT-4926).
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from 'wouter';
 import { OperationError } from '../api/client';
@@ -39,6 +39,7 @@ import {
   WITHHELD,
   whenInList,
 } from '../records/text';
+import { TidyPanel } from '../records/Tidy';
 import { turnEvents } from '../records/turns';
 import { useLines } from '../records/useLines';
 import { WhoCalled } from '../records/WhoCalled';
@@ -244,6 +245,15 @@ export function CallDetail({ id }: { id: string }) {
         <h2>{outcomeWords(call.outcome)}</h2>
         {outcome.detail && call.outcome.kind !== 'ended' ? <p className="detail">{outcome.detail}</p> : null}
       </section>
+      {slug ? (
+        <TidyPanel
+          key={`tidy:${slug}:${id}`}
+          slug={slug}
+          id={id}
+          label={call.label ?? null}
+          archivedAt={call.archived_at ?? null}
+        />
+      ) : null}
       {summary && !withheld ? (
         <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
       ) : null}

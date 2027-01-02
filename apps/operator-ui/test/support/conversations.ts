@@ -19,14 +19,23 @@ export interface Held {
   listed?: string;
 }
 
+/** A mark of test or spam comes first (PANT-4926). */
 const typeOf = ({ call, type }: Held): ConversationType =>
-  type ?? (call.path === 'meeting' ? 'meeting' : call.path === 'phone' ? 'call' : 'typed');
+  call.label === 'test' || call.label === 'spam'
+    ? call.label
+    : (type ?? (call.path === 'meeting' ? 'meeting' : call.path === 'phone' ? 'call' : 'typed'));
+const archived = (held: Held) => (held.call.archived_at ?? null) !== null;
+/** An archived one is only in `archived`. */
 const isKind = (held: Held, kind: ConversationKind) =>
-  kind === 'missed'
-    ? held.call.missed !== null
-    : kind === 'message'
-      ? held.call.message_id !== null
-      : typeOf(held) === kind;
+  kind === 'archived'
+    ? archived(held)
+    : !archived(held) &&
+      (kind === 'missed'
+        ? held.call.missed !== null
+        : kind === 'message'
+          ? held.call.message_id !== null
+          : typeOf(held) === kind);
+const LISTED: readonly ConversationKind[] = ['call', 'meeting', 'typed'];
 const said = (text: string, source: UntrustedText['source']): UntrustedText => ({ text, source, truncated: false });
 
 export function conversations(
@@ -54,7 +63,7 @@ export function conversations(
       .sort((a, b) => b.call.ended_at.localeCompare(a.call.ended_at));
     const count = (kind: ConversationKind) => found.filter((one) => isKind(one, kind)).length;
     const wanted = found.filter((one) =>
-      input.types ? input.types.some((kind) => isKind(one, kind)) : typeOf(one) !== 'test',
+      (input.types ?? LISTED).some((kind) => isKind(one, kind)),
     );
     const from = Number(input.cursor ?? 0);
     const limit = input.limit ?? 50;
@@ -67,19 +76,20 @@ export function conversations(
         if (one.number) untrusted[`conversations[${i}].caller_number`] = said(one.number, 'carrier');
         if (one.listed) untrusted[`conversations[${i}].listed_as`] = said(one.listed, 'carrier');
       });
-    const test = count('test');
     return {
       kind: 'done',
       data: {
         conversations: page.map((one) => ({ ...one.call, receptionist: by(one), type: typeOf(one), assistant: null })),
         counts: {
-          all: found.length - test,
+          all: LISTED.reduce((sum, kind) => sum + count(kind), 0),
           call: count('call'),
           missed: count('missed'),
           message: count('message'),
           meeting: count('meeting'),
           typed: count('typed'),
-          test,
+          test: count('test'),
+          spam: count('spam'),
+          archived: count('archived'),
         },
         next: from + limit < wanted.length ? String(from + limit) : null,
         not_read: notRead,
