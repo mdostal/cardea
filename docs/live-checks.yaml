@@ -122,7 +122,7 @@ checks:
     title: The first receptionist against real providers
     criterion: >-
       A clean home goes through the wizard with a real model and carrier, buys a number, and real calls
-      are put through, take a message, stop recording on request and follow a restarted quick tunnel.
+      are put through, take a message, stop recording on request and still arrive after Cardea is started again.
     where: docs/first-receptionist.md (The acceptance run)
     tickets: [PANT-2298, PANT-2788]
     status: not_run
@@ -135,7 +135,6 @@ checks:
       - answers calls
       - buy a number
       - buys a number
-      - quick tunnel
       - stop recording
       - takes a message
       - take a message
@@ -1106,12 +1105,11 @@ checks:
   - id: windows-helper-binaries
     tickets: [PANT-3725]
     where: docs/deploy.md (On Windows); apps/receptionist/test/tunnel/binary-windows.test.ts (injected platform only)
-    title: Cardea's own cloudflared and LiveKit server, and an installed Tailscale, on a real Windows computer
+    title: Cardea's own LiveKit server, and an installed Tailscale, on a real Windows computer
     criterion: >-
-      On a real Windows 11 x64 computer, as a standard user, Cardea fetches cloudflared-windows-amd64.exe and
-      livekit_1.14.0_windows_amd64.zip, checks their checksums, saves cloudflared.exe and livekit-server.exe in the
-      Cardea home, opens a quick tunnel that a carrier reaches, and runs a browser voice session through the LiveKit
-      server. With Tailscale installed from its own installer, `cardea operator-address set --provider tailscale`
+      On a real Windows 11 x64 computer, as a standard user, Cardea fetches livekit_1.14.0_windows_amd64.zip,
+      checks its checksum, saves livekit-server.exe in the Cardea home, and runs a browser voice session through the
+      LiveKit server. With Tailscale installed from its own installer, `cardea operator-address set --provider tailscale`
       finds it in Program Files and the operator UI is reached over it; without one it says Tailscale is not
       installed.
     status: not_run

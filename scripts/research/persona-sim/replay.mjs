@@ -176,7 +176,7 @@ function packed(answers, dir, model, calendar) {
       'numbers.twilio.country': 'US',
       'numbers.twilio.area_code': '415',
       'channel.phone-twilio.same_account_as_number': true,
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
       ...(choice === 'search_and_buy' ? { 'phone.buy': 'first_match' } : {}),
       ...(choice === 'use_existing' ? { 'phone.number': answers['phone.number'] } : {}),
     });
@@ -205,7 +205,13 @@ async function replay(card, root, pack, model, calendar) {
   const loaded = loadTestPack(env, []);
   assert(loaded.ok && loaded.on, loaded.message);
   const { services, registry } = cliWiring(env, loaded.seams);
-  const saved = recordings[card.id];
+  // The recordings are older than 0.1.3, when a free link whose address changed at every start was a choice
+  // (D264). It is gone. A person who chose it is given what the wizard offers first today, the free fixed address.
+  const recorded = recordings[card.id];
+  const saved =
+    recorded['public_address.provider'] === 'cloudflared'
+      ? { ...recorded, 'public_address.provider': 'tailscale' }
+      : recorded;
   const read = reader(saved, registry);
   const cli = async (slug, ...args) => {
     let code = 0,

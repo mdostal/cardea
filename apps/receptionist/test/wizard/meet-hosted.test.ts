@@ -121,7 +121,7 @@ describe('setting up the hosted bot (J3.109)', () => {
   it('the tunnel is started for it, with no phone', async () => {
     h = await hostedHome();
     const system = await openSystemStore(h.home);
-    await system.setInstallSetting('tunnel.provider', 'cloudflared', {});
+    await system.setInstallSetting('tunnel.provider', 'tailscale', {});
     await system.close();
     const without = await h.open();
     expect(h.tunnel.starts).toEqual([]);

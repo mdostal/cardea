@@ -194,7 +194,7 @@ it.each([
       'channel.phone-telnyx.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
       'channel.phone-telnyx.codec': 'PCMU@8000h',
       'phone.buy': 'first_match',
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
       'screening.greeting': 'Welcome to our studio.',
     });
     const init = await h.run(['init', '--answers', answers]);

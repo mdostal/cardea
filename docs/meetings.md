@@ -1295,7 +1295,7 @@ Before anything is asked, Cardea says who will hear the meeting and what it cost
 It needs:
 
 - **A voice** (`cardea settings wizard studio tts`). The service does not speak; it plays what the receptionist's own voice says.
-- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already; a quick tunnel gets its address with the first `cardea start`.
+- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already; the fixed free address is published with the first `cardea start`.
 - **The right region.** An account belongs to one region. The default is `us-west-2`; for another one pass `--settings <file>` with `{"region": "eu-central-1"}` (or `us-east-1`, `ap-northeast-1`).
 
 `cardea doctor` says when the key, the voice or the public address is missing. It asks the service nothing. `cardea meetings joiners remove studio channel.meet-hosted` deletes both values.

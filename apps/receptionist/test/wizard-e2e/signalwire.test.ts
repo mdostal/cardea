@@ -107,7 +107,7 @@ it.each([
       'channel.phone-signalwire.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
       'channel.phone-signalwire.codec': codec,
       'phone.buy': 'first_match',
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
       'screening.greeting': 'Welcome to our studio.',
     });
     const init = await h.run(['init', '--answers', answers]);

@@ -10,7 +10,7 @@ import { LIVEKIT_SERVER_PINS } from '../../src/adapters/voice-runtime/livekit/pi
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import { runTalkVoice, type VoiceServerSeams, voiceServerBinary } from '../../src/operations/interactive/talk-voice.js';
 import { binaryPath } from '../../src/tunnel/binary.js';
-import type { CloudflaredPins } from '../../src/tunnel/pins.js';
+import type { ToolPins } from '../../src/tunnel/pins.js';
 import { baseConfig } from '../screening/fixtures.js';
 import { events, freePorts, until, wrapper } from '../support/fake-livekit.js';
 
@@ -36,7 +36,7 @@ const SERVER = Buffer.from('#!/bin/sh\necho fake livekit-server\n');
 /** A pinned release of `SERVER` on a fake network that answers with `body`. */
 function release(body: Buffer = SERVER) {
   const hash = createHash('sha256').update(SERVER).digest('hex');
-  const pins: CloudflaredPins = {
+  const pins: ToolPins = {
     ...LIVEKIT_SERVER_PINS,
     version: '9.9.9',
     url: (asset) => `https://downloads.invalid/${asset}`,

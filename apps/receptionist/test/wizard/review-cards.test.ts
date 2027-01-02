@@ -128,7 +128,7 @@ describe('the review as short decision cards', () => {
         'Carrier: Plivo',
         'Number: Buy a new number',
         'Country (two letters, like US): US',
-        'How the phone company reaches this machine: A free temporary link (recommended)',
+        'How the phone company reaches this machine: A free fixed address (recommended)',
       ]),
     );
 

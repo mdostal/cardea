@@ -5,14 +5,14 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { binaryPath, ensureBinary, extractFromTgz, installedBinaryMatches } from '../../src/tunnel/binary.js';
 import type { Fetcher } from '../../src/tunnel/check.js';
-import { CLOUDFLARED_PINS, type CloudflaredPins } from '../../src/tunnel/pins.js';
+import type { ToolPins } from '../../src/tunnel/pins.js';
 import { testHomeRoot } from '../support/test-home.js';
 
-const RIGHT = Buffer.from('#!/bin/sh\necho fake cloudflared\n');
+const RIGHT = Buffer.from('#!/bin/sh\necho sample tool\n');
 const WRONG = Buffer.from('#!/bin/sh\necho tampered\n');
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-/** A one-file ustar archive, gzipped, shaped like the macOS cloudflared assets. */
+/** A one-file ustar archive, gzipped, shaped like a macOS release asset. */
 function tgz(name: string, body: Buffer): Buffer {
   const header = Buffer.alloc(512);
   header.write(name, 0, 'utf8');
@@ -28,10 +28,13 @@ function tgz(name: string, body: Buffer): Buffer {
   return gzipSync(Buffer.concat([header, padded, Buffer.alloc(1024)]));
 }
 
-const ARCHIVE = tgz('cloudflared', RIGHT);
+const ARCHIVE = tgz('sample-tool', RIGHT);
 
-const PINS: CloudflaredPins = {
+const PINS: ToolPins = {
   version: '9999.1.0',
+  binaryName: 'sample-tool',
+  purpose: 'run the sample tool',
+  alternative: 'Install the sample tool yourself.',
   url: (asset) => `https://downloads.invalid/${asset}`,
   assets: {
     'linux-x64': { asset: 'fake-linux-amd64', format: 'raw', assetSha256: sha(RIGHT), binarySha256: sha(RIGHT) },
@@ -62,19 +65,19 @@ function serving(body: Buffer | undefined): Fetcher & { calls: string[] } {
 
 const home = () => testHomeRoot();
 
-describe('S1.88 cloudflared binary fetch', () => {
+describe('S1.88 pinned tool fetch', () => {
   it('checksum gate', async () => {
     const fetcher = serving(RIGHT);
 
     const installed = await ensureBinary({ platform: 'linux', arch: 'x64', home: home(), fetcher, pins: PINS });
 
     expect(installed).toEqual({ path: binaryPath(home(), PINS), version: '9999.1.0', downloaded: true });
-    expect(installed.path).toBe(join(home(), 'tools', 'cloudflared', '9999.1.0', 'cloudflared'));
+    expect(installed.path).toBe(join(home(), 'tools', 'sample-tool', '9999.1.0', 'sample-tool'));
     expect(fetcher.calls).toEqual(['https://downloads.invalid/fake-linux-amd64']);
     expect(readFileSync(installed.path)).toEqual(RIGHT);
     expect(statSync(installed.path).mode & 0o777).toBe(0o755);
     expect(statSync(dirname(installed.path)).mode & 0o777).toBe(0o700);
-    expect(readdirSync(dirname(installed.path))).toEqual(['cloudflared']);
+    expect(readdirSync(dirname(installed.path))).toEqual(['sample-tool']);
     expect(installedBinaryMatches(home(), 'linux', 'x64', PINS)).toBe('ok');
 
     // A second run reuses the verified binary without downloading.
@@ -131,7 +134,7 @@ describe('S1.88 cloudflared binary fetch', () => {
 
     await expect(started).rejects.toMatchObject({ code: 'unsupported_platform' });
     await expect(started).rejects.toThrow(/no pinned release asset for win32-x64/);
-    await expect(started).rejects.toThrow(/"own_url"/);
+    await expect(started).rejects.toThrow(/cannot run the sample tool here\. Install the sample tool yourself\./);
     expect(fetcher.calls).toEqual([]);
     expect(installedBinaryMatches(home(), 'win32', 'x64', PINS)).toBe('unsupported');
   });
@@ -146,24 +149,6 @@ describe('S1.88 cloudflared binary fetch', () => {
     });
 
     await expect(started).rejects.toMatchObject({ code: 'download_failed' });
-    await expect(started).rejects.toThrow(/HTTP 404.*own_url/);
-  });
-
-  it('the shipped pins cover the supported platforms with full hashes', () => {
-    expect(Object.keys(CLOUDFLARED_PINS.assets).sort()).toEqual([
-      'darwin-arm64',
-      'darwin-x64',
-      'linux-arm64',
-      'linux-x64',
-      'win32-x64',
-    ]);
-    for (const pin of Object.values(CLOUDFLARED_PINS.assets)) {
-      expect(pin.assetSha256).toMatch(/^[0-9a-f]{64}$/);
-      expect(pin.binarySha256).toMatch(/^[0-9a-f]{64}$/);
-      if (pin.format === 'raw') expect(pin.binarySha256).toBe(pin.assetSha256);
-    }
-    expect(CLOUDFLARED_PINS.url('x')).toBe(
-      `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_PINS.version}/x`,
-    );
+    await expect(started).rejects.toThrow(/HTTP 404.*Install the sample tool yourself/);
   });
 });

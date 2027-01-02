@@ -1,4 +1,4 @@
-// PANT-3689: Plivo refuses an address it cannot find yet, which is what a quick tunnel opened seconds ago is. The
+// PANT-3689: Plivo refuses an address it cannot find yet, which is what an address published seconds ago is. The
 // number is connected after a pause, any other refusal is final, and the operator reads Plivo's own reason.
 import { afterEach, expect, it, vi } from 'vitest';
 import { plivoNumbers } from '../../../src/adapters/numbers/plivo/adapter.js';
