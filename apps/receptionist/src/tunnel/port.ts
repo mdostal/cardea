@@ -18,7 +18,11 @@ export const REMOVED_PROVIDER = 'cloudflared';
 
 /** What a person reads while the install is still set to the removed changing link. */
 export const LINK_REMOVED =
-  'This install was set to the free changing link. Cardea no longer includes it (since 0.1.3), so no call can arrive until you choose a fixed address. There are two: the free fixed address through Tailscale, which stays the same and needs a free account once, or an https address of your own. Choose one in the page under Settings, Phone line, or run cardea public-address fixed for the free one.';
+  'This install was set to the free changing link. Cardea no longer includes it (since 0.1.3), so no call can arrive until you choose a fixed address. There are two: the free fixed address through Tailscale, which stays the same and needs a free account once, or an https address of your own. Choose one in the page under Settings, Phone line, or run cardea public-address fixed for the free one, or cardea public-address set <https address> for your own.';
+
+/** The two commands that end it, for a check that names a fix. */
+export const LINK_REMOVED_FIX =
+  'Run cardea public-address fixed for the free fixed address, or cardea public-address set <https address> for your own.';
 
 /** The local listener the public address forwards to. */
 export interface LocalAddress {

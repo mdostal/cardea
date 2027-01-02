@@ -156,3 +156,12 @@ describe('the fixed free address of an install', () => {
     expect(await service.show(HOME)).toMatchObject({ state: 'link_removed', lines: [LINK_REMOVED] });
   });
 });
+
+it('tells a name that is not in DNS from an address that is silent', async () => {
+  const failing = (code: string) => async () => {
+    throw new TypeError('fetch failed', { cause: { code } });
+  };
+  expect(await checkReachable('https://gone.example', failing('ENOTFOUND'))).toMatchObject({ unknownName: true });
+  // No network here at all is not the name's fault.
+  expect(await checkReachable('https://gone.example', failing('EAI_AGAIN'))).not.toHaveProperty('unknownName');
+});

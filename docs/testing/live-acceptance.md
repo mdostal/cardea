@@ -4,7 +4,7 @@
 
 ## The sequence
 
-1. **Setup.** The built `cardea init` sets up a scratch install from setup answers: Plivo with a number bought for the run, the screening criteria, a forward to the operator's phone and a quick-tunnel public address.
+1. **Setup.** The built `cardea init` sets up a scratch install from setup answers: Plivo with a number bought for the run, the screening criteria, a forward to the operator's phone and the public address the run was given (`CARDEA_LIVE_PUBLIC_URL`).
 2. **Check.** `cardea doctor` reports no failure. `cardea settings show` lists the model and the number, and no key.
 3. **Fit caller.** `cardea start` binds the number. A second number calls it and says the lines of the fit caller fixture (`fit-forward.convo.yaml`). A third number acts as the operator's phone. It answers, checks that it was rung with the caller's number, hears the whisper, presses 1 and speaks. The caller hears the operator. The call is recorded as `forwarded`.
 4. **Non-fit caller.** The second number calls again with the no-fit lines (`no-fit-message.convo.yaml`). The operator's phone never rings. A message is taken, and `cardea messages list` shows it with a summary.
@@ -47,7 +47,7 @@ In a live run:
 | `plivo-callbacks` | the fit caller was whispered, put through and kept its caller ID |
 | `s11-16-one-phone` | that, and the unanswered forward took a message |
 | `s11-09-own-server` | the move to the container installed, started and answered, and no secret crossed |
-| `first-receptionist-acceptance` | set to `failed` if the fit or non-fit caller failed. A pass leaves it for steps 7 and 8 of the hand-run list (stopping a recording, a restarted quick tunnel), which the script does not cover yet. |
+| `first-receptionist-acceptance` | set to `failed` if the fit or non-fit caller failed. A pass leaves it for steps 7 and 8 of the hand-run list (stopping a recording, a call after a restart), which the script does not cover yet. |
 
 Commit the ledger and the fixtures in one change, with the run's output in the pull request.
 

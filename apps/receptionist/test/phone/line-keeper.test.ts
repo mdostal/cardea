@@ -2,6 +2,7 @@
 // stopped answering, and the numbers say what is wrong until it is repaired. Then the same through the running
 // service, on the fake carrier.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OperatorAddressError } from '../../src/operator-address/port.js';
 import {
   createLineKeeper,
   type LineKeeperDeps,
@@ -76,6 +77,16 @@ describe('keeping the phone line up', () => {
     });
     await keeper.start();
     expect(did).toEqual(['Sign in at the link. https://login.example/one']);
+  });
+
+  it('says what Tailscale itself says when it is not there, not that the computer is offline (PANT-4975)', async () => {
+    const { keeper, did } = rig({
+      open: async () => {
+        throw new OperatorAddressError('not_installed', 'Tailscale is not running on this computer. Start it.');
+      },
+    });
+    await keeper.start();
+    expect(did).toEqual(['Tailscale is not running on this computer. Start it.']);
   });
 
   it('opens a way in that did not open at the start, with growing pauses, and says so meanwhile', async () => {

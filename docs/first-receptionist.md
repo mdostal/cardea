@@ -177,5 +177,5 @@ This run is `first-receptionist-acceptance` in `docs/live-checks.yaml`, the ledg
 5. `cardea start`, then call the number as a caller who fits: the operator's phone rings with the caller's number and the whisper, 1 is pressed, and the call is connected. Call again as a caller who does not fit: a message is taken. Call a third time as a fit caller and do not answer: the caller is asked for a message. *Scripted.*
 6. `cardea messages list <slug>` shows the messages with their summaries. *Scripted.*
 7. On a call with audio recording on, say "please stop recording" and confirm in `cardea calls list <slug>` that the call's recording state is `stopped`.
-8. Stop `cardea start`, start it again, and confirm with one more call that the number follows the new public address.
+8. Stop `cardea start`, start it again, and confirm with one more call that the number still reaches Cardea at its fixed address.
 9. `scripts/verify` ends with `VERIFY OK`.

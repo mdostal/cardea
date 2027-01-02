@@ -21,7 +21,7 @@ On each number:
 - **Try again** is there when the phone company could not be told where to send the calls. It buys nothing.
 - **Let it go** stops Cardea answering. **The phone company keeps charging until you cancel the number there.** You can take the number back here while you still have it there.
 
-Calls need a public address that stays the same: the free fixed one below, or an https address of your own. Versions before 0.1.3 also had a free link whose address changed at each start. It is not part of Cardea any more. An install that still has it chosen says so at each start, on the number, in `cardea public-address show` and `cardea doctor`, and no call arrives there until one of the two fixed addresses is chosen.
+Calls need a public address that stays the same: the free fixed one below, or an https address of your own. Versions before 0.1.3 also had a free link whose address changed at each start. It is not part of Cardea any more. An install that still has it chosen says so at each start, on the number, in `cardea public-address show` and `cardea doctor`, and no call arrives there until one of the two fixed addresses is chosen: `cardea public-address fixed` for the free one, `cardea public-address set <address>` for your own. Until then no number can be bought or connected on the page, and the address of the last start is used for nothing.
 
 ### A free address that stays the same
 

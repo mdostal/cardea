@@ -7,6 +7,7 @@
 // - it answers again, or a number did not take its address: give the numbers their address again.
 //
 // One step runs at a time, so two repairs never cross. Nothing here logs an address or a number.
+import { OperatorAddressError } from '../operator-address/port.js';
 import { TunnelError, type TunnelHandle } from '../tunnel/port.js';
 
 /** What the operator reads on a number while the way in does not open. */
@@ -147,7 +148,9 @@ export function createLineKeeper(deps: LineKeeperDeps): LineKeeper {
       opening.failed();
       // The fixed free address waits for a person at a link, or says what to do at Tailscale.
       const known = error instanceof TunnelError && ['needs_link', 'tailscale'].includes(error.code);
-      await tell(known ? [error.message, error.link].filter(Boolean).join(' ') : NO_WAY_IN);
+      // Tailscale that is not installed, not running or not signed in says so itself, with what to do.
+      const tailscale = error instanceof OperatorAddressError ? (error.page ?? error.message) : undefined;
+      await tell(known ? [error.message, error.link].filter(Boolean).join(' ') : (tailscale ?? NO_WAY_IN));
       return;
     } finally {
       starting = undefined;

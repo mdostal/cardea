@@ -75,7 +75,6 @@ async function reachedWithoutPhone(home: HomePath, slug: ReceptionistRow['slug']
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let keeper: LineKeeper | undefined;
-  let tunnelHome: HomePath | undefined;
   let closing = new AbortController();
   return {
     name: 'phone',
@@ -293,7 +292,6 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         return;
       }
       const local = listenerAt(ctx.publicUrl);
-      tunnelHome = ctx.home;
       keeper = createLineKeeper({
         ...(fixed && {
           // Without a public address no call can arrive, but the operator's side still runs.
