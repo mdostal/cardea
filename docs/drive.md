@@ -29,11 +29,11 @@ Connecting is approval-required and happens only at the terminal: the API and MC
 ```sh
 cardea drive status
 cardea drive files
-cardea drive files invoice 2026
+cardea drive files "invoice 2026"
 cardea drive read <file-id>
 ```
 
-`cardea drive files` lists the files of the chosen folders; words after it keep the files whose name holds all of them. `cardea drive read` prints a file's text, 60,000 characters at a time, and names the `--from` to read the rest. Over the operator API and MCP the same operations are `drive.status`, `drive.files` and `drive.read`; listing and reading need a token with `read_sensitive`.
+`cardea drive files` lists the files of the chosen folders; words after it, in quotes when there are several, keep the files whose name holds all of them. `cardea drive read` prints a file's text, 60,000 characters at a time, and names the `--from` to read the rest. Over the operator API and MCP the same operations are `drive.status`, `drive.files` and `drive.read`; listing and reading need a token with `read_sensitive`.
 
 ## Disconnect
 
