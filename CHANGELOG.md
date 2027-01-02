@@ -4,6 +4,10 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## 0.1.3 (unreleased)
 
+- When you use the fixed free address, Cardea asks whether its name is known on the internet yet. It now asks a public resolver over https by name (`dns.google`, then `cloudflare-dns.com`) instead of two name servers by number. The answer comes over a checked certificate and also works on a network that lets no outside name server through (**not proven live**).
+- The check of a Telegram bot token in setup goes through the Telegram channel's own client, so one piece of Cardea talks to Telegram instead of two. It still asks Telegram who the bot is, and still changes nothing (**not proven live**).
+- A meeting profile counts as started once Chrome has written anything into its folder. Cardea no longer looks for one of Chrome's own files there (**not proven live**).
+- For people who write a memory adapter: `memoryConformance(adapter, harness, samples)` now takes three hostile sample texts from you. The kit ships none of its own; `packages/conversation/README.md` says what each must be. Add the third argument to your call.
 - For people who build Cardea: `npm run security:archive` applies six gate rules, with no allow list, to exactly the files a download archive holds, and prints every line that matches. The rules are text patterns of the kind static security scanners use. Until the deployment layer has left the archive the check reports and does not judge.
 - For people who build Cardea: the rule tables of the security lint and of the personal-data scan are written plainly. They used to spell each pattern with a one-letter character class so that the table did not match itself; now each check leaves out its own rule table by path, in one commented line.
 

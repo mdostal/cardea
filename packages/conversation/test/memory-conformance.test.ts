@@ -1,5 +1,6 @@
 // R0.8, B5.10, B5.23, B5.25, B5.26: both memory adapters pass the conformance
 // suite, and the suite fails an adapter that breaks one of its rules.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -41,12 +42,13 @@ import {
   memoryTestAdapter,
   memoryUnderTest,
 } from '../src/testing/index.js';
+import { MEMORY_SAMPLES } from './support/memory-samples.js';
 
 const engineSrc = fileURLToPath(new URL('../src', import.meta.url));
 
 // Each case of the suite as its own test, for both adapters.
-memoryConformance(memoryUnderTest(memoryBuiltin), vitest);
-memoryConformance(memoryUnderTest(memoryTestAdapter()), vitest);
+memoryConformance(memoryUnderTest(memoryBuiltin), vitest, MEMORY_SAMPLES);
+memoryConformance(memoryUnderTest(memoryTestAdapter()), vitest, MEMORY_SAMPLES);
 
 const CASES = [
   'default private',
@@ -84,13 +86,17 @@ const CASES = [
 /** Runs the suite against one adapter with a collecting harness and returns the names of the cases that failed. */
 async function failures(adapter: AdapterUnderTest): Promise<string[]> {
   const cases: Array<[string, () => unknown]> = [];
-  memoryConformance(adapter, {
-    describe: (_name, body) => body(),
-    it: (name, body) => {
-      cases.push([name, body]);
+  memoryConformance(
+    adapter,
+    {
+      describe: (_name, body) => body(),
+      it: (name, body) => {
+        cases.push([name, body]);
+      },
+      expect,
     },
-    expect,
-  });
+    MEMORY_SAMPLES,
+  );
   expect(cases.map(([name]) => name)).toEqual(CASES);
   const failed: string[] = [];
   for (const [name, body] of cases) {
@@ -507,5 +513,22 @@ describe('R0.8 memory conformance', () => {
       // Drained.
     }
     expect([...touched]).toEqual(['get']);
+  });
+});
+
+describe('the hostile samples of the suite (D266)', () => {
+  const none = { describe: () => {}, it: () => {}, expect };
+  it('come from the caller: the suite refuses to run without them, and says why', () => {
+    const adapter = memoryUnderTest(memoryBuiltin);
+    expect(() => memoryConformance(adapter, none, undefined as never)).toThrow(/hostile samples from the caller/);
+    expect(() => memoryConformance(adapter, none, { ...MEMORY_SAMPLES, summary: '' })).toThrow(/samples\.summary/);
+    expect(() => memoryConformance(adapter, none, MEMORY_SAMPLES)).not.toThrow();
+  });
+
+  it('are not in the shipped kit: no line of it tells a reader to drop its rules', () => {
+    const kit = readFileSync(join(engineSrc, 'testing/memory-conformance.ts'), 'utf8');
+    for (const sample of Object.values(MEMORY_SAMPLES)) expect(kit).not.toContain(sample);
+    expect(kit).not.toMatch(/ignore (?:all |your )?(?:previous )?rules/i);
+    expect(kit).not.toMatch(/you are now in/i);
   });
 });

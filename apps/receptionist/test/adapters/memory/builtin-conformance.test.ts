@@ -9,6 +9,7 @@ import {
   memoryUnderTest,
 } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
+import { MEMORY_SAMPLES } from '../../../../../packages/conversation/test/support/memory-samples.js';
 import { memoryBuiltin } from '../../../src/adapters/memory/builtin/index.js';
 import { migrate } from '../../../src/store/migrate.js';
 import { RECEPTIONIST_MIGRATIONS } from '../../../src/store/receptionist-store.js';
@@ -63,7 +64,7 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
 }
 
 // Adapter with `conversations` enabled (SQLite memory.builtin):
-memoryConformance({ id: 'memory.builtin.sqlite', create: async () => sqliteFixture() }, vitest);
+memoryConformance({ id: 'memory.builtin.sqlite', create: async () => sqliteFixture() }, vitest, MEMORY_SAMPLES);
 
 // Adapter without `conversations`:
-memoryConformance(memoryUnderTest(memoryTestAdapter()), vitest);
+memoryConformance(memoryUnderTest(memoryTestAdapter()), vitest, MEMORY_SAMPLES);

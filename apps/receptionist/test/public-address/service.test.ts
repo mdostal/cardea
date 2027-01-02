@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { PUBLIC_PING_BODY } from '../../src/http/public.js';
 import { readServerFacts, type ServerFacts } from '../../src/public-address/server.js';
-import { createPublicAddress, originOf } from '../../src/public-address/service.js';
+import { createPublicAddress, originOf, publicDnsAddresses } from '../../src/public-address/service.js';
 import { certificateGate } from '../../src/public-address/tls-gate.js';
 import { CARDEA_PING_BODY } from '../../src/tunnel/check.js';
 import { testHomeRoot } from '../support/test-home.js';
@@ -123,5 +123,58 @@ describe('PANT-2886 the public https address', () => {
     expect(readServerFacts(file, () => [IP])).toEqual({ publicIps: [IP], sshUser: 'admin' });
     writeFileSync(file, JSON.stringify({ public_ips: ['not an address'] }));
     expect(readServerFacts(file)).toBeUndefined();
+  });
+});
+
+describe("the internet's answer for a name (DNS over HTTPS)", () => {
+  const answer = (records: { type: number; data: string }[]) => ({ ok: true, json: async () => ({ Answer: records }) });
+
+  it('asks a public resolver by name, for both record types, and keeps only addresses', async () => {
+    const asked: string[] = [];
+    const found = await publicDnsAddresses('desk.example.org', async (url, init) => {
+      asked.push(url);
+      expect(init.headers.accept).toBe('application/dns-json');
+      return url.endsWith('type=A')
+        ? answer([
+            { type: 5, data: 'alias.example.org.' },
+            { type: 1, data: '192.0.2.44' },
+          ])
+        : answer([{ type: 28, data: '2001:db8::44' }]);
+    });
+    expect(found).toEqual(['192.0.2.44', '2001:db8::44']);
+    expect(asked).toHaveLength(2);
+    for (const url of asked) {
+      const { protocol, hostname, searchParams } = new URL(url);
+      expect(protocol).toBe('https:');
+      // Asked by name: the resolver is never addressed by number.
+      expect(hostname).toMatch(/^[a-z.-]+\.[a-z]+$/);
+      expect(searchParams.get('name')).toBe('desk.example.org');
+    }
+  });
+
+  it('asks the second resolver only when the first gives no usable answer', async () => {
+    const hosts: string[] = [];
+    const found = await publicDnsAddresses('desk.example.org', async (url) => {
+      const host = new URL(url).hostname;
+      hosts.push(host);
+      if (host === hosts[0]) throw new Error('unreachable');
+      return answer(url.endsWith('type=A') ? [{ type: 1, data: '192.0.2.45' }] : []);
+    });
+    expect(found).toEqual(['192.0.2.45']);
+    expect(new Set(hosts).size).toBe(2);
+  });
+
+  it('answers nothing, and does not throw, when no resolver answers or the name is unknown', async () => {
+    expect(
+      await publicDnsAddresses('desk.example.org', async () => {
+        throw new Error('offline');
+      }),
+    ).toEqual([]);
+    expect(await publicDnsAddresses('desk.example.org', async () => ({ ok: false, json: async () => ({}) }))).toEqual(
+      [],
+    );
+    expect(
+      await publicDnsAddresses('desk.example.org', async () => ({ ok: true, json: async () => ({ Status: 3 }) })),
+    ).toEqual([]);
   });
 });

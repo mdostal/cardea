@@ -14,6 +14,7 @@ export {
   type MemoryExpect,
   type MemoryFixture,
   type MemoryMatchers,
+  type MemorySamples,
   type MemorySession,
   memoryConformance,
   memoryFixture,

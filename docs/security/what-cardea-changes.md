@@ -56,6 +56,7 @@ Each of these is one pinned version. The download is checked against a SHA-256 w
 - **The operator listener** (the page, the API and MCP) is on the loopback address unless you give it another one, such as a private Tailscale address. It is never on the public listener. In the container image it listens on every address inside the container, and the image publishes no port.
 - **The public listener** serves the phone company's routes and nothing else. A tunnel (`apps/receptionist/src/tunnel/`) or your own address publishes that listener only.
 - **Calls out** go to the providers you set up: the phone company, the model and voice services, your calendar, and the meeting service. Each is an adapter you chose in setup; none is contacted before you choose it.
+- **One name lookup** goes to a public resolver: when you use the fixed free address, Cardea asks whether its `ts.net` name is known on the internet yet, because Tailscale on the machine answers its own names itself. It asks `dns.google`, and `cloudflare-dns.com` when the first does not answer, over https by name (`apps/receptionist/src/public-address/service.ts`). The question holds that one name and nothing else.
 - **Keys** you enter are kept in one file in the instance home that only your user can read (mode 0600). Cardea refuses to read it when the mode is looser (`apps/receptionist/src/adapters/secrets-local.ts`), `cardea doctor` reports it, and backup, storage copy and a move to another machine never copy it.
 
 ## Your own server
