@@ -1,6 +1,6 @@
 {
   "name": "cardea",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -42,6 +42,7 @@
     "container:check": "scripts/container-check",
     "audit:check": "node scripts/audit-check.mjs",
     "security:lint": "node scripts/security-lint.mjs",
+    "security:archive": "node scripts/security-lint.mjs --archive",
     "lockfile:check": "node scripts/lockfile-check.mjs",
     "audit:security": "scripts/audit-security",
     "release:dry-run": "scripts/release-dry-run",

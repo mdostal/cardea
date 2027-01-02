@@ -39,6 +39,7 @@ import { findSaid } from './find.js';
 import { type GapWhy, listGaps, openGap, stillUnheard, type Unheard, writeUnheard } from './gaps.js';
 import { readCallTimes, readFigures, readFirstAt } from './insights.js';
 import type { CallScore } from './judge.js';
+import { changeLabel } from './labels.js';
 import type { MissedKind } from './missed.js';
 import { listPeople } from './people.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
@@ -628,6 +629,7 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     actionItems: (id) => listItems(store, id),
     allActionItems: (opts) => listAllItems(store, opts),
     tickActionItem: (id, index, done, at) => tickItem(store, id, index, done, at),
+    changeLabel: (id, change, at) => changeLabel(store, id, change, at),
     ownNotes(meetingId) {
       return createScreenNoteStore(store).list(meetingId);
     },

@@ -65,7 +65,7 @@ export async function settleWhere(
       ];
     if (provider === IONOS || provider === VULTR || provider === DIGITALOCEAN)
       return [
-        `Nothing rented yet. Run cardea host quote --provider ${provider} at the terminal, then cardea host rent ${slug} --provider ${provider} --plan <plan> --region <${provider === IONOS ? 'location' : 'region'}> --monthly-usd <amount>`,
+        `Nothing rented yet. Run cardea host quote --provider ${provider} at the terminal, then cardea host rent ${slug} --provider ${provider} --plan <plan> --region <${provider === IONOS ? 'location' : 'region'}> --monthly-usd <amount> --public-key-file <file with your SSH public key>`,
       ];
     if (!where?.host || (answers['where.provider'] ?? OVH) !== OVH)
       return ['No matching server provider available. Nothing rented.'];

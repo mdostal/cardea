@@ -12,6 +12,7 @@ import {
   type TelegramTransport,
 } from '../chat-sdk/index.js';
 import { TELEGRAM_CHANNEL_ID, TELEGRAM_SECRETS, TelegramSettingsSchema } from './settings.js';
+import { checkTelegramToken } from './token-check.js';
 import { TELEGRAM_WIZARD_STEP } from './wizard.js';
 
 export interface TelegramDescriptorOptions {
@@ -58,7 +59,7 @@ export function telegramChannelDescriptor(opts: TelegramDescriptorOptions = {}):
         receptionistOnly: true,
       },
     ],
-    guide: telegramGuide,
+    guide: { ...telegramGuide, check: (values) => checkTelegramToken(values) },
     wizardSteps: [TELEGRAM_WIZARD_STEP],
     async doctor(ctx) {
       const fix = `Run cardea channels connect ${ctx.scopeId} ${TELEGRAM_CHANNEL_ID}.`;

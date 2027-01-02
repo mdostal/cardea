@@ -4,5 +4,5 @@ title: "One-line install for operators who are not developers"
 status: done
 ticket: PANT-2745
 proof:
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 description: "Recorded with the merge; pull request 396 carries the plan and the verify output."

@@ -28,7 +28,7 @@ import { YourOwnPhone } from './YourOwnPhone';
 export const PHONE_TITLE = 'Phone line';
 export const CONNECT_PHONE = 'Connect';
 export const FINISH_PHONE = 'Finish connecting';
-export const FREE_LINK = 'Use a free link for now';
+export const FREE_ADDRESS = 'Go on with the free fixed address';
 export const RESTART_NOW = 'Restart Cardea now';
 /** PANT-3715: the account and its keys cost nothing here; only Buy, later, does. */
 export const SIGN_UP_BUYS_NOTHING =
@@ -262,7 +262,7 @@ function Retry({ slug, line, onLine }: { slug: string; line: State; onLine(line:
 
 /**
  * On a server the calls get an address of the operator's own before the number is chosen, so the number is pointed at
- * it once. Skipping it leaves the free link, whose address changes at each start.
+ * it once. Going on without one leaves the free fixed address through Tailscale.
  */
 function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] & { onSkip(): void }) {
   return (
@@ -271,15 +271,15 @@ function AddressFirst({ onSkip, ...rest }: Parameters<typeof PublicAddress>[0] &
       <p>The phone company sends each call to a web address. This server can have its own, under a name you own.</p>
       <PublicAddress {...rest} />
       <Button variant="quiet" onClick={onSkip}>
-        {FREE_LINK}
+        {FREE_ADDRESS}
       </Button>
     </section>
   );
 }
 
 /**
- * On a computer of their own, before the first number: the free link works at once, the fixed address does not change.
- * A free link that does not work is said here too, whatever was connected.
+ * On a computer of their own, before the first number: the free fixed address, or a name of their own. An address
+ * that does not work is said here too, whatever was connected.
  */
 function AddressChoice({ address, onAddress }: Parameters<typeof PublicAddress>[0]) {
   return (

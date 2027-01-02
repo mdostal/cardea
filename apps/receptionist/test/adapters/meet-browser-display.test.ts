@@ -382,7 +382,8 @@ describe('the joiner check proves the display (PANT-3218)', () => {
     vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
     const dir = join(root, 'desk');
     mkdirSync(profileOf(dir), { recursive: true });
-    writeFileSync(join(profileOf(dir), 'Local State'), '{}');
+    // A profile Chrome has been started on: the folder is not empty.
+    writeFileSync(join(profileOf(dir), 'First Run'), '');
     const proofs: NodeJS.ProcessEnv[] = [];
     let released = 0;
     const descriptor = meetBrowserDescriptor({

@@ -12,6 +12,7 @@ import { numbersRefusal } from '../settings/standing.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
+import { LINK_REMOVED, REMOVED_PROVIDER } from '../tunnel/port.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber, voiceWebhookUrl } from './bind.js';
@@ -20,7 +21,7 @@ import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './exist
 import { addLine, byNumber, importLines, markBound, markFallback, markNameLookup, type PhoneEntry } from './lines.js';
 import { lookForNumbers, type NumberLook, type NumberSearch, offerNow } from './look.js';
 import { type PhoneSetupState, readPhoneSetup, writePhoneSetup } from './setup-state.js';
-import { TUNNEL_PROVIDER_KEY, tunnelAddress } from './start-hook.js';
+import { TUNNEL_PROVIDER_KEY } from './start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
 export interface PhoneSetupCore {
@@ -197,9 +198,10 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       const account = await system.getReceptionist(line.account);
       return { install: stored, refusal: account === undefined ? undefined : numbersRefusal(stored, account.id) };
     })().finally(() => system.close());
-    // A quick tunnel's stored address is from an earlier start, unless this process holds the tunnel open.
-    const address = install[TUNNEL_PROVIDER_KEY] === 'cloudflared' ? tunnelAddress(home) : install[PUBLIC_BASE_URL_KEY];
-    return { address, refusal };
+    // The changing link of versions before 0.1.3 is gone (D264): what is stored for it leads nowhere, and the line says so.
+    if (install[TUNNEL_PROVIDER_KEY] === REMOVED_PROVIDER)
+      return { address: undefined, refusal: refusal ?? LINK_REMOVED };
+    return { address: install[PUBLIC_BASE_URL_KEY], refusal };
   };
 
   const point = async (home: HomePath, e164: string): Promise<boolean> => {
@@ -303,10 +305,14 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         }
         const refusal = numbersRefusal(await system.installSettings(), receptionistId);
         if (refusal !== undefined) throw new NumbersError('invalid', refusal);
+        // What a version before 0.1.3 stored for the changing link leads nowhere: no number is pointed at it (D264).
+        if ((await system.installSettings())[TUNNEL_PROVIDER_KEY] === REMOVED_PROVIDER) {
+          throw new NumbersError('invalid', LINK_REMOVED);
+        }
         const bindings = routeOf(home, createRouteBindings(system), () => stored.e164);
         const publicBaseUrl = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
         if (publicBaseUrl === undefined) {
-          // The route exists now; the tunnel's address is known, and bound, when the service starts.
+          // The route exists now; the address is known, and bound, when the service starts.
           await bindings.bindRoute({ receptionistId }, numbers.channelId ?? 'channel.phone-twilio');
           return { e164: stored.e164, bound: 'at_start' };
         }

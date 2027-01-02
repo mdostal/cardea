@@ -15,8 +15,9 @@ import {
 import { OVH, ovhDescriptor, ovhKeys, regions, serviceName } from '../../adapters/host/ovh-us.js';
 import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../../adapters/host/vultr.js';
 import { OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
-import { byHand } from '../../where/install-on-server.js';
+import { byHand, type ServerInstallKit } from '../../where/install-on-server.js';
 import { MoveError } from '../../where/move.js';
+import { GIVE_PUBLIC_KEY, isPublicKeyLine } from '../../where/operator-key.js';
 import { rentSummary } from '../../where/rental.js';
 import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
@@ -48,7 +49,18 @@ const offer = z.strictObject({
 });
 const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
 const rentInput = offer
-  .extend({ slug: slugField, sshKey: resourceId.optional(), address: webName.optional() })
+  .extend({
+    slug: slugField,
+    sshKey: resourceId.optional(),
+    address: webName.optional(),
+    // The operator's SSH public key line, for the providers that install one on the new server (D265).
+    publicKey: z
+      .string()
+      .trim()
+      .max(1024)
+      .refine(isPublicKeyLine, 'Give one Ed25519 public key line (it starts with ssh-ed25519).')
+      .optional(),
+  })
   .refine(
     (v) =>
       v.provider === HETZNER
@@ -62,6 +74,14 @@ const rentInput = offer
               : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
     'Check provider, region, plan and SSH key ID.',
   )
+  .refine((v) => [IONOS, VULTR, DIGITALOCEAN].includes(v.provider) || v.publicKey === undefined, {
+    message: 'Only an IONOS, Vultr or DigitalOcean rental takes an SSH public key; Hetzner takes --ssh-id.',
+    path: ['publicKey'],
+  })
+  .refine((v) => ![IONOS, VULTR, DIGITALOCEAN].includes(v.provider) || v.publicKey !== undefined, {
+    message: GIVE_PUBLIC_KEY,
+    path: ['publicKey'],
+  })
   // Only OVH US is installed after the order, so only it needs the web name and is told a tax at checkout.
   .refine(
     (v) => v.provider === OVH || (v.address === undefined && v.taxUsd === undefined && v.totalUsd === undefined),
@@ -269,6 +289,19 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       throw new OperationError('Choose an existing receptionist before renting.');
     // Before the claim, so a key or payment problem leaves this approval to retry once it is fixed (PANT-3392).
     await checked(ctx, input.provider, 'rent');
+    // The same for what the install takes from this machine: the server installer this release names, checked,
+    // and the release the server would install (the newest published one, or an archive that was handed over):
+    // not older than this Cardea, and with a signed archive. What can be known before the order is checked
+    // before it (PANT-4975).
+    let kit: ServerInstallKit | undefined;
+    if (input.provider === OVH) {
+      try {
+        kit = await where.serverInstallKit(ctx.home);
+      } catch (error) {
+        if (error instanceof MoveError) throw new OperationError(`Nothing was ordered. ${error.message}`);
+        throw error;
+      }
+    }
     // Claim before spending. A concurrent approval or lost checkout response must never buy twice.
     if (ctx.approvalId) {
       const marker = join(ctx.home, `host-order-${encodeURIComponent(ctx.approvalId)}`);
@@ -337,7 +370,12 @@ export const hostRent: Operation<typeof rentInput, typeof rentOutput> = {
       // The refine makes an OVH rental name its web address.
       const address = input.address ?? '';
       try {
-        const done = await where.installOnServer(ctx.home, { slug: input.slug, host, address });
+        const done = await where.installOnServer(ctx.home, {
+          slug: input.slug,
+          host,
+          address,
+          ...(kit ? { kit } : {}),
+        });
         installed = done.answering;
         lines.push(...done.lines);
       } catch (error) {

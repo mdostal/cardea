@@ -486,6 +486,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   // How long a past meeting stays: days, or no period chosen (PANT-4255).
   [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
+  // How long a host waits for the guest: minutes, or until the booked end when none is set (PANT-4933).
+  [/^meetings\.guest_wait_minutes$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,2})$/)],
   [/^meetings\.dial_in\.notes$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [

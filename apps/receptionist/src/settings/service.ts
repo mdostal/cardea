@@ -1162,7 +1162,7 @@ const companionRoleNumber = (
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
-const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days'>): Settable<number> => ({
+const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days' | 'guest_wait_minutes'>): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
   parse: (value) => {
     const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
@@ -1192,6 +1192,22 @@ const meetingKeepDays: Settable<number | null> = {
     return { ...document, meetings: value === null ? rest : { ...rest, keep_days: value } };
   },
   raises: (from, to) => to !== null && (from === null || to < from),
+};
+
+/** How long a host waits for the first person (PANT-4933): `booked_end` until the invitation's end, or minutes. */
+const meetingGuestWait: Settable<number | null> = {
+  allowed: `${meetingNumberAllowed('guest_wait_minutes')}, or booked_end`,
+  parse: (value) => {
+    if (value === 'booked_end') return null;
+    const minutes = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : -1;
+    const { min, max } = MEETING_NUMBERS.guest_wait_minutes;
+    return minutes >= min && minutes <= max ? minutes : INVALID;
+  },
+  read: (document) => meetingsOf(document).guest_wait_minutes,
+  write: (document, value) => {
+    const { guest_wait_minutes: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, guest_wait_minutes: value } };
+  },
 };
 
 /** An email address as it is stored, or INVALID. */
@@ -1975,7 +1991,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(
     (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [
       `meetings.${key}`,
-      key === 'keep_days' ? meetingKeepDays : meetingNumber(key),
+      key === 'keep_days' ? meetingKeepDays : key === 'guest_wait_minutes' ? meetingGuestWait : meetingNumber(key),
     ]),
   ),
   'booking.mode': {
@@ -2463,7 +2479,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     },
     ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
       setting: `meetings.${key}`,
-      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : (meetings[key] ?? 'keep'),
+      value:
+        key === 'dial_in.settle_seconds'
+          ? dial_in.settle_seconds
+          : (meetings[key] ?? (key === 'guest_wait_minutes' ? 'booked_end' : 'keep')),
     })),
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },

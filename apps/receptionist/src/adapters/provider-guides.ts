@@ -674,18 +674,9 @@ export const telegramGuide: AdapterGuide = {
       looksLike: 'Digits, with a minus sign in front for a group.',
     },
   ],
+  // The live check of the token is added where the channel is described (channel/telegram/token-check.ts):
+  // it goes through the channel's own client, and only the Chat SDK folder may import that.
   checkFields: ['BOT_TOKEN'],
-  check: (values, fetch) =>
-    probeKey(
-      {
-        provider: 'Telegram',
-        url: `https://api.telegram.org/bot${encodeURIComponent(at(values, 'BOT_TOKEN'))}/getMe`,
-        redo: 2,
-        refused: (body) =>
-          (body as { ok?: unknown } | undefined)?.ok === true ? undefined : 'it did not know this token',
-      },
-      fetch,
-    ),
 };
 
 export const discordGuide: AdapterGuide = {

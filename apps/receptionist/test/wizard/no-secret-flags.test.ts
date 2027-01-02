@@ -13,6 +13,8 @@ import { RECORDING_STEP } from '../../src/wizard/steps/recording.js';
 import { applySpy, IDENTITY, testRegistry } from './support.js';
 
 const SECRET_NAME = /token|secret|key|pass|credential|auth|sid/i;
+// A public key is made to be handed out; the operation behind the flag refuses anything else (D265).
+const PUBLIC = new Set(['public-key']);
 
 function commands(command: Command, path: string[] = []): { path: string; command: Command }[] {
   return [
@@ -55,7 +57,7 @@ describe('R0.16 wizard: no flag accepts a secret (B6.2)', () => {
     const findings = commands(program()).flatMap(({ path, command }) =>
       command.options
         .filter((option) => option.required || option.optional) // boolean flags accept no value
-        .filter((option) => !option.name().endsWith('-file'))
+        .filter((option) => !option.name().endsWith('-file') && !PUBLIC.has(option.name()))
         .filter((option) => names.has(squash(option.name())) || SECRET_NAME.test(option.name()))
         .map((option) => `${path}: ${option.flags}`),
     );

@@ -4,7 +4,7 @@ title: Finish installing and reviewing a receptionist in the browser
 ticket: PANT-3452
 status: done
 proof:
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 - apps/receptionist/test/wizard/persona-sim-fixes.test.ts
 - apps/operator-ui/test/wizard/review-key-words.test.ts
 - apps/operator-ui/test/wizard/finished-keys.test.tsx

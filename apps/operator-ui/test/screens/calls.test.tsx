@@ -195,4 +195,26 @@ describe('UI.62 call list', () => {
     await waitFor(() => expect(ids()).toEqual(['c-0002']));
     expect(rows()[0]?.querySelector('.convo-name')?.textContent).toBe('Meeting');
   });
+
+  it('PANT-4926 lists spam and archived ones only under their own buttons', async () => {
+    shown([
+      { call: callRow(1, ENDED, 5) },
+      { call: { ...callRow(2, ENDED, 10), label: 'spam' } },
+      { call: { ...callRow(3, ENDED, 15), label: 'real', archived_at: NOW.toISOString() } },
+    ]);
+    await waitFor(() => expect(ids()).toEqual(['c-0001']));
+    expect(screen.getByRole('button', { name: 'All 1' })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Spam 1' }));
+    await waitFor(() => expect(ids()).toEqual(['c-0002']));
+    await user.click(screen.getByRole('button', { name: 'Archived 1' }));
+    await waitFor(() => expect(ids()).toEqual(['c-0003']));
+  });
+
+  it('PANT-4926 has no Spam or Archived button when there are none', async () => {
+    shown([{ call: callRow(1, ENDED, 5) }]);
+    await waitFor(() => expect(ids()).toEqual(['c-0001']));
+    expect(screen.queryByRole('button', { name: /^Spam/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Archived/ })).toBeNull();
+  });
 });

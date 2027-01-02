@@ -1,6 +1,7 @@
 // A fake IONOS Cloud API v6 and Billing API: one contract, two US locations, three Cube templates
 // and their hourly meters. Data centers become AVAILABLE on the second read, as the real one does later.
 import { ionos } from '../../src/adapters/host/ionos.js';
+import type { HostAdapter } from '../../src/contracts/host.js';
 
 export const IONOS_TOKEN = 'sample-ionos-token';
 const CONTRACT = 31000000;
@@ -15,7 +16,7 @@ export function fakeIonos(options: { key?: string } = {}) {
   let reads = 0;
   let datacenter: 'none' | 'created' | 'deleted' = 'none';
   let failing = false;
-  const host = ionos(
+  const real = ionos(
     async (url, init) => {
       const { pathname, search } = new URL(String(url));
       const key = `${init?.method ?? 'GET'} ${pathname}${search}`;
@@ -98,11 +99,17 @@ export function fakeIonos(options: { key?: string } = {}) {
           return json({ messages: [{ message: key }] }, 404);
       }
     },
-    {
-      publicKey: async () => options.key ?? 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests operator@laptop',
-      pause: async () => {},
-    },
+    { pause: async () => {} },
   );
+  // The operator hands the key over with the order (D265); these tests give the fake's, unless the offer has one.
+  const host: HostAdapter = {
+    ...real,
+    rent: (offer, token) =>
+      real.rent(
+        { publicKey: options.key ?? 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests operator@laptop', ...offer },
+        token,
+      ),
+  };
   return {
     calls,
     bodies,

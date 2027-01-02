@@ -1,4 +1,4 @@
-// Fetches a pinned release (cloudflared by default) into the instance home. The asset is hashed in memory and
+// Fetches a pinned release of a tool into the instance home. The asset is hashed in memory and
 // compared with the pin before a single byte reaches the disk; only a verified binary is written, and it
 // is made executable only after it is fully written. No shell is involved: the macOS and Linux archives are
 // unpacked here with zlib and a minimal tar reader, and the Windows zip archives with zlib and a minimal
@@ -11,10 +11,9 @@ import { gunzipSync, inflateRawSync } from 'node:zlib';
 import { syncToDisk } from '../home/durable.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { Fetcher } from './check.js';
-import { CLOUDFLARED_PINS, type CloudflaredAssetPin, type CloudflaredPins } from './pins.js';
-import { OWN_ADDRESS_ALTERNATIVE, TunnelError } from './port.js';
+import type { ToolAssetPin, ToolPins } from './pins.js';
+import { TunnelError } from './port.js';
 
-const BINARY_NAME = 'cloudflared';
 const EXECUTABLE_MODE = 0o755;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 
@@ -23,7 +22,7 @@ export interface EnsureBinaryOptions {
   arch: string;
   home: string;
   fetcher?: Fetcher;
-  pins?: CloudflaredPins;
+  pins: ToolPins;
 }
 
 export interface InstalledBinary {
@@ -33,33 +32,27 @@ export interface InstalledBinary {
   downloaded: boolean;
 }
 
-const nameOf = (pins: CloudflaredPins): string => pins.binaryName ?? BINARY_NAME;
+const nameOf = (pins: ToolPins): string => pins.binaryName;
 
 /** The executable's file name on a platform: `<name>.exe` on Windows, `<name>` elsewhere. */
 export function executableName(name: string, platform: string = process.platform): string {
   return platform === 'win32' ? `${name}.exe` : name;
 }
-const alternativeOf = (pins: CloudflaredPins): string => pins.alternative ?? OWN_ADDRESS_ALTERNATIVE;
+const alternativeOf = (pins: ToolPins): string => pins.alternative;
 
 /**
- * `<home>/tools/<name>/<version>/<name>` (`<name>.exe` on Windows), `<name>` being `cloudflared` unless the
- * pins name another tool.
- */
-export function binaryPath(
-  home: string,
-  pins: CloudflaredPins = CLOUDFLARED_PINS,
-  platform: string = process.platform,
-): string {
+ * `<home>/tools/<name>/<version>/<name>` (`<name>.exe` on Windows), `<name>` being the tool the pins name. */
+export function binaryPath(home: string, pins: ToolPins, platform: string = process.platform): string {
   return join(home, 'tools', nameOf(pins), pins.version, executableName(nameOf(pins), platform));
 }
 
-/** The pin for a platform, or a TunnelError (`unsupported_platform`) naming the own-address alternative. */
-export function pinFor(platform: string, arch: string, pins: CloudflaredPins = CLOUDFLARED_PINS): CloudflaredAssetPin {
+/** The pin for a platform, or a TunnelError (`unsupported_platform`) naming the tool's alternative. */
+export function pinFor(platform: string, arch: string, pins: ToolPins): ToolAssetPin {
   const pin = pins.assets[`${platform}-${arch}`];
   if (pin === undefined) {
     throw new TunnelError(
       'unsupported_platform',
-      `${nameOf(pins)} ${pins.version} has no pinned release asset for ${platform}-${arch}, so Cardea cannot ${pins.purpose ?? 'start a quick tunnel'} here. ${alternativeOf(pins)}`,
+      `${nameOf(pins)} ${pins.version} has no pinned release asset for ${platform}-${arch}, so Cardea cannot ${pins.purpose} here. ${alternativeOf(pins)}`,
     );
   }
   return pin;
@@ -71,7 +64,7 @@ export function pinFor(platform: string, arch: string, pins: CloudflaredPins = C
  * one that does not match is deleted and fetched again.
  */
 export async function ensureBinary(options: EnsureBinaryOptions): Promise<InstalledBinary> {
-  const pins = options.pins ?? CLOUDFLARED_PINS;
+  const pins = options.pins;
   const pin = pinFor(options.platform, options.arch, pins);
   const target = binaryPath(options.home, pins, options.platform);
   if (existsSync(target)) {
@@ -132,7 +125,7 @@ export function installedBinaryMatches(
   home: string,
   platform: string,
   arch: string,
-  pins: CloudflaredPins = CLOUDFLARED_PINS,
+  pins: ToolPins,
 ): 'ok' | 'missing' | 'mismatch' | 'unsupported' {
   const pin = pins.assets[`${platform}-${arch}`];
   if (pin === undefined) return 'unsupported';
@@ -141,7 +134,7 @@ export function installedBinaryMatches(
   return sha256(readFileSync(target)) === pin.binarySha256 ? 'ok' : 'mismatch';
 }
 
-function mismatch(asset: string, pins: CloudflaredPins): TunnelError {
+function mismatch(asset: string, pins: ToolPins): TunnelError {
   return new TunnelError(
     'checksum_mismatch',
     `The downloaded ${asset} (${nameOf(pins)} ${pins.version}) does not match its pinned SHA-256, so nothing was installed. ${alternativeOf(pins)}`,
@@ -154,7 +147,7 @@ function sha256(bytes: Uint8Array): string {
 
 /**
  * Returns the contents of the first regular file named `name` (in any directory) in a gzipped ustar
- * archive, or undefined. Only what the cloudflared archives use is read: 512-byte headers, octal sizes,
+ * archive, or undefined. Only what the pinned archives use is read: 512-byte headers, octal sizes,
  * pax and GNU long-name records skipped as data.
  */
 export function extractFromTgz(archive: Uint8Array, name: string): Buffer | undefined {

@@ -2,6 +2,7 @@
 // (all ten original cases plus every case for the features it declares).
 import { createInMemoryStorage, type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
+import { MEMORY_SAMPLES } from '../../../../../packages/conversation/test/support/memory-samples.js';
 import {
   CONVERSATION_TOOLS,
   createMcpMemoryAdapter,
@@ -51,5 +52,6 @@ vitest.describe('mcp adapter passes conformance', () => {
       },
     },
     vitest,
+    MEMORY_SAMPLES,
   );
 });

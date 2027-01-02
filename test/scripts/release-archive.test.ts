@@ -24,8 +24,22 @@ const committed = git('ls-tree', '-r', '--name-only', '-z', 'HEAD').toString('ut
 const inArchive = (path: string) => archived.has(path) || [...archived].some((one) => one.startsWith(`${path}/`));
 
 /** Folders a release leaves out. The planning folder keeps the two things the build reads. */
-const LEFT_OUT =
-  /^(?:\.pHive|docs\/research|test|apps\/[^/]+\/test|packages\/[^/]+\/test|apps\/operator-ui\/e2e|\.claude)\//;
+const LEFT_OUT_FOLDERS =
+  /^(?:\.pHive|docs\/research|test|apps\/[^/]+\/test|packages\/[^/]+\/test|apps\/operator-ui\/e2e|apps\/receptionist\/scripts|\.claude|\.vulcan|\.github)\//;
+/** Settings and notes for coding agents and contributors, at the top of the repository. */
+const LEFT_OUT_NOTES = /^(?:CLAUDE\.md|KICKOFF\.md|hive\.config\.yaml)$/;
+/**
+ * The scripts a release keeps: what the build runs, what the program reads or runs, and the source of the
+ * shipped sound clips. Every other script checks, releases or documents Cardea and is left out.
+ */
+const KEPT_SCRIPTS =
+  /^scripts\/(?:build\.mjs|copy-assets\.mjs|prebuilt\.(?:mjs|d\.mts)|scan-rules\.(?:mjs|d\.mts)|scrub-host-paths\.(?:mjs|d\.mts)|lesson-check\.mjs|live-checks\.(?:mjs|d\.mts)|make-room-sounds\.mjs|live\/.+)$/;
+const LEFT_OUT = {
+  test: (path: string) =>
+    LEFT_OUT_FOLDERS.test(path) ||
+    LEFT_OUT_NOTES.test(path) ||
+    (path.startsWith('scripts/') && !KEPT_SCRIPTS.test(path)),
+};
 const KEPT_FROM_PLANNING = /^\.pHive\/brand\/(?:tokens\.json$|logo\/)/;
 
 describe('a release archive (.gitattributes)', () => {
@@ -35,6 +49,49 @@ describe('a release archive (.gitattributes)', () => {
     // The rules are not empty words: each kind of left-out folder has files in the repository.
     for (const folder of ['.pHive/epics/', 'docs/research/', 'test/scripts/', 'apps/receptionist/test/', '.claude/'])
       expect(committed.some((path) => path.startsWith(folder))).toBe(true);
+  });
+
+  it('leaves out the notes for coding agents and every script that checks or releases Cardea', () => {
+    for (const path of [
+      'CLAUDE.md',
+      'KICKOFF.md',
+      'hive.config.yaml',
+      '.vulcan/settings.yaml',
+      '.github/pull_request_template.md',
+      'scripts/verify',
+      'scripts/security-rules.mjs',
+      'scripts/security-lint.mjs',
+      'scripts/security-allow.json',
+      'scripts/scan.mjs',
+      'scripts/docs-check.mjs',
+      'scripts/release-sign.mjs',
+      'scripts/site-build.mjs',
+      'scripts/live-acceptance',
+      'scripts/new-operator',
+      'scripts/smoke.mjs',
+      'scripts/container-check',
+      'scripts/hooks/pre-commit',
+      'scripts/acceptance-memory.mjs',
+    ]) {
+      expect(committed.includes(path), `${path} is in the repository`).toBe(true);
+      expect(archived.has(path), `${path} is in the archive`).toBe(false);
+    }
+    // Exactly the kept scripts are in, so a new script is left out until this list says the program needs it.
+    const scripts = [...archived].filter((path) => path.startsWith('scripts/'));
+    expect(scripts.filter((path) => !KEPT_SCRIPTS.test(path))).toEqual([]);
+    expect(scripts.length).toBeGreaterThan(10);
+  });
+
+  it('holds no installer, and names the two a release ships with by SHA-256', () => {
+    // The installers are files of each release and live in the companion repository (D263).
+    for (const path of ['scripts/install', 'scripts/install-server', 'scripts/install-rehearsal']) {
+      expect(committed.includes(path), path).toBe(false);
+      expect(archived.has(path), path).toBe(false);
+    }
+    expect(committed.some((path) => /(?:^|\/)Containerfile$/.test(path))).toBe(false);
+    expect(archived.has('release-files.sha256')).toBe(true);
+    const lines = readFileSync(join(root, 'release-files.sha256'), 'utf8').split('\n').filter(Boolean);
+    expect(lines.map((line) => line.replace(/^[0-9a-f]{64} {2}/, ''))).toEqual(['install', 'install-server']);
   });
 
   it('holds every other committed file', () => {
@@ -54,9 +111,17 @@ describe('a release archive (.gitattributes)', () => {
       'SECURITY.md',
       'CHANGELOG.md',
       'answers.example.yaml',
-      'scripts/install',
-      'scripts/install-server',
+      'release-files.sha256',
+      'scripts/build.mjs',
+      'scripts/prebuilt.mjs',
       'scripts/copy-assets.mjs',
+      'scripts/scan-rules.mjs',
+      'scripts/scrub-host-paths.mjs',
+      'scripts/lesson-check.mjs',
+      'scripts/live/meet-e2e.mjs',
+      'scripts/live-checks.mjs',
+      'AGENTS.md',
+      'llms.txt',
       'docs/security/what-cardea-changes.md',
       '.pHive/brand/tokens.json',
       '.pHive/brand/logo/doorway-voice.svg',
@@ -72,7 +137,7 @@ describe('a release archive (.gitattributes)', () => {
     // CARDEA_TEST_PACK is set and runs from a clone (docs/testing/test-pack.md).
     const EXCEPTIONS = new Set(['apps/receptionist/test/support/pack-voice.mjs']);
     const READERS =
-      /^(?:(?:apps|packages)\/[^/]+\/src\/|apps\/operator-ui\/scripts\/|apps\/operator-ui\/vite[^/]*\.ts$|scripts\/(?:build|copy-assets|prebuilt|site-build|release-sign)\.mjs$|scripts\/install(?:-server)?$|Dockerfile$)/;
+      /^(?:(?:apps|packages)\/[^/]+\/src\/|apps\/operator-ui\/scripts\/|apps\/operator-ui\/vite[^/]*\.ts$|scripts\/(?:build|copy-assets|prebuilt|lesson-check|live-checks)\.mjs$|scripts\/live\/|Dockerfile$)/;
     const NAMED = /(?:\.\.\/)+(?:test|e2e)\/[\w@./-]+|(?:\.\.\/)*(?:\.pHive|docs\/research)\/[\w@./-]*/g;
     const COMMENT = /^\s*(?:\/\/|\/?\*|#)/;
     const broken: string[] = [];
@@ -94,6 +159,13 @@ describe('a release archive (.gitattributes)', () => {
           const path = target.replace(/[./]+$/, '');
           if (!inArchive(path) && !EXCEPTIONS.has(path)) broken.push(`${file}: ${named}`);
         }
+      }
+    }
+    // A kept script that imports a script beside it needs that one in the archive too.
+    for (const file of committed.filter((path) => KEPT_SCRIPTS.test(path) && /\.mjs$/.test(path))) {
+      for (const [, named] of readFileSync(join(root, file), 'utf8').matchAll(/from '(\.\.?\/[^']+)'/g)) {
+        const target = posix.normalize(posix.join(posix.dirname(file), named as string));
+        if (!archived.has(target)) broken.push(`${file}: ${named}`);
       }
     }
     expect(broken).toEqual([]);

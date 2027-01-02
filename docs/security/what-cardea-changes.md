@@ -8,13 +8,13 @@ Nothing on this page happens in secret, and nothing is sent to the makers of Car
 
 ## What the installer writes
 
-`scripts/install` runs as you, never as root, and refuses to run with `sudo`. Its first lines list the same things.
+The installer is the file `install` of each [release](https://github.com/mdostal/cardea/releases); it is not in this repository or its download. It runs as you, never as root, and refuses to run with `sudo`. Its first lines list the same things.
 
 | What | Where | How to undo |
 | --- | --- | --- |
 | The program, and a Node 24 if the machine has none | `$HOME/.local/share/cardea-app` | Delete the folder |
 | The `cardea` command, a three-line launcher | `$HOME/.local/bin/cardea` | Delete the file |
-| On macOS: a start-at-login agent and its log | `$HOME/Library/LaunchAgents/local.cardea.plist`, `$HOME/Library/Logs/Cardea` | `launchctl bootout gui/$(id -u)/local.cardea`, then delete the file. `--no-service` never writes it |
+| On macOS: a start-at-login entry for your own account, named `local.cardea`, and its log | The entry is one file in your account's folder for start-at-login entries. This page no longer spells its path, because the installer that writes it is no longer part of this source: the installer's first lines name the file, and on a Mac `cardea where show` prints its full path (`login_entry.file`) and whether it is there. The log is in `$HOME/Library/Logs/Cardea` | `launchctl bootout gui/$(id -u)/local.cardea` (`cardea where show` prints the command for your Mac), then delete the file it names. `--no-service` never writes it |
 | Only with `--add-to-path`: one line ending in `# cardea` | Your shell's startup file | Delete the line. Without the option the installer edits none of your files and prints the line instead |
 
 Your receptionists, callers, recordings and keys are in the instance home, `$HOME/.local/share/cardea` unless `CARDEA_HOME` says otherwise. The installer never writes there; setup does. Deleting that folder deletes them.
@@ -42,20 +42,21 @@ Each of these is one pinned version. The download is checked against a SHA-256 w
 
 | What | When | Pinned in | Kept in |
 | --- | --- | --- | --- |
-| Node | By the installers, when the machine has no Node 24.15 or newer | `scripts/install`, `scripts/install-server` | The program folder |
-| cloudflared | When you choose the quick tunnel for your public address | `apps/receptionist/src/tunnel/pins.ts` | `tools/` in the instance home |
+| Node | By the installers, when the machine has no Node 24.15 or newer | The release files `install` and `install-server` | The program folder |
 | Tailscale's command-line client (Linux) | When you choose Tailscale for a private or fixed address and none is installed | `apps/receptionist/src/operator-address/pins.ts` | `tools/` in the instance home |
 | livekit-server | `cardea talk --voice` with the local voice runtime, first use | `apps/receptionist/src/adapters/voice-runtime/livekit/pins.ts` | `tools/` in the instance home |
 | Google Chrome Stable (Linux) | `cardea setup chrome`, for the meeting browser | `apps/receptionist/src/adapters/channel/meet-browser/pins.ts` | The instance home; unpacked, not installed system-wide |
-| Caddy | By the server installer | `scripts/install-server` | `/usr/local/lib/cardea-server` |
+| Caddy | By the server installer | The release file `install-server` | `/usr/local/lib/cardea-server` |
 
 `npm ci` in every documented install passes `--ignore-scripts`, and `.npmrc` sets it for a plain `npm install`, so no dependency runs code at install time.
 
 ## What listens, and what leaves the machine
 
 - **The operator listener** (the page, the API and MCP) is on the loopback address unless you give it another one, such as a private Tailscale address. It is never on the public listener. In the container image it listens on every address inside the container, and the image publishes no port.
-- **The public listener** serves the phone company's routes and nothing else. A tunnel (`apps/receptionist/src/tunnel/`) or your own address publishes that listener only.
+- **The public listener** serves the phone company's routes and nothing else. The free fixed address through Tailscale Funnel (`apps/receptionist/src/tunnel/`) or your own address publishes that listener only.
 - **Calls out** go to the providers you set up: the phone company, the model and voice services, your calendar, and the meeting service. Each is an adapter you chose in setup; none is contacted before you choose it.
+- **One name lookup** goes to a public resolver: when you use the fixed free address, Cardea asks whether its `ts.net` name is known on the internet yet, because Tailscale on the machine answers its own names itself. It asks `dns.google`, and `cloudflare-dns.com` when the first does not answer, over https by name (`apps/receptionist/src/public-address/service.ts`). The question holds that one name and nothing else.
+- **One look at the releases page** happens before Cardea orders a server for you (`cardea host rent`, OVH US): it asks `github.com` which release is the newest and whether its signed archive is there, because that is the one the new server downloads (`apps/receptionist/src/where/release-files.ts`). The request holds nothing about you or your install, and it is not made when you hand over an archive.
 - **Keys** you enter are kept in one file in the instance home that only your user can read (mode 0600). Cardea refuses to read it when the mode is looser (`apps/receptionist/src/adapters/secrets-local.ts`), `cardea doctor` reports it, and backup, storage copy and a move to another machine never copy it.
 
 ## Your own server
@@ -65,8 +66,8 @@ These happen only when you ask Cardea to move to a server, and they use your own
 | What | Where in the source | Control |
 | --- | --- | --- |
 | Runs commands on your server over SSH, and the installer there | `apps/receptionist/src/where/host.ts`, `install-on-server.ts`, `move.ts` | Batch mode, so nothing is typed into a prompt; the host name is checked against a fixed pattern and passed as an argument, never as shell text. No key or token is copied: the packed install leaves the secrets file out and the server makes its own token |
-| Puts your SSH public key on a server you rent | `apps/receptionist/src/where/operator-key.ts`, used by `adapters/host/*.ts` and `where/bootstrap.ts` | The `.pub` file only. The text must be one Ed25519 public key line or nothing is sent |
-| The server installer | `scripts/install-server` | Run by you, as root, on your own server. Its first lines list the users, files, services and the firewall table it adds. `sudo cardea-server uninstall` removes them and keeps your data; `--delete-data` removes that too |
+| Puts your SSH public key on a server you rent | `apps/receptionist/src/where/operator-key.ts`, used by `adapters/host/*.ts` | You give it: the public key line, or the file that holds it. Cardea looks for no key itself. The text must be one Ed25519 public key line or nothing is sent. For a server you already have, `ssh-copy-id` installs a key and chooses it as OpenSSH does (`where/bootstrap.ts`) |
+| The server installer | The release file `install-server`; when Cardea installs a server it has just rented (`cardea host rent`, OVH US) it fetches this file and checks its SHA-256 against `release-files.sha256` before the server is ordered or touched | Run by you, as root, on your own server. Its first lines list the users, files, services and the firewall table it adds. `sudo cardea-server uninstall` removes them and keeps your data; `--delete-data` removes that too |
 
 ## The meeting browser
 
@@ -79,7 +80,7 @@ To join a Google Meet, Cardea starts an ordinary Google Chrome on a profile that
 
 ## Other programs Cardea starts
 
-Cardea starts another program from the nineteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
+Cardea starts another program from the eighteen files below and from no other. `npm run lint` refuses the import that starts a program in any other file of the product (`biome.json`), and a test keeps that list and this table the same. Each program is started with a list of arguments. Where a short shell program is needed, its text is fixed and values are passed to it as arguments, never pasted into it; those places are listed under `shell-string` in `scripts/security-allow.json`.
 
 Paths are below `apps/receptionist/src/`.
 
@@ -101,7 +102,6 @@ Paths are below `apps/receptionist/src/`.
 | `operations/interactive/live-meeting.ts` | The live meeting check script of a source checkout, on the same Node | `cardea check live meeting`, in a source checkout |
 | `operator-address/tailscale.ts` | The `tailscale` client | A Tailscale address |
 | `process/tree.ts` | On Windows: `taskkill`, to stop a program above together with what it started | Stopping any of these |
-| `tunnel/cloudflared.ts` | `cloudflared` | The quick tunnel |
 | `where/bootstrap.ts` | `ssh-copy-id` at your terminal, so its prompts are yours | First login to a server you rented |
 | `where/host.ts` | `ssh` in batch mode, and programs on this machine by argument list; the service manager's commands go through it | A move to a server, an update, the service commands |
 
@@ -109,7 +109,7 @@ Paths are below `apps/receptionist/src/`.
 
 - On your own computer it does not run as root and asks for no administrator password. Root is used only on a server you set up: by the server installer you run there, and by the commands it installs.
 - It does not edit your shell's startup files unless you pass `--add-to-path`.
-- It does not read your SSH private keys, your browser's own profile, your keychain or any file outside its program folder and instance home, apart from the SSH public key above.
+- It does not read your SSH keys, your browser's own profile, your keychain or any file outside its program folder and instance home, apart from a file you name yourself (the SSH public key above, an answers file, a file to import).
 - It does not send anything to its makers.
 - It does not switch off certificate or host-key checks.
 

@@ -294,6 +294,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
           </StatusLine>
         </div>
       ) : null}
+      {meeting.waitingForGuest && !meeting.over ? (
+        <div className="meeting-deaf" role="status" data-guest={meeting.guestLate ? 'late' : 'waiting'}>
+          <StatusLine tone={meeting.guestLate ? 'warn' : 'info'} still>
+            {stateText('waiting_for_guest')}.{' '}
+            {meeting.guestLate
+              ? 'The guest has not come yet, and you were told. It waits until the booked end or the time you set.'
+              : 'Nobody but the receptionist, or a note-taker, is there yet. It says its opening line when somebody comes.'}
+          </StatusLine>
+        </div>
+      ) : null}
       {meeting.stopped !== undefined && !meeting.over ? (
         <div className="meeting-deaf" role="status" data-listening="stopped">
           <StatusLine tone="info" still>

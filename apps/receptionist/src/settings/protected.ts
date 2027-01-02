@@ -67,6 +67,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.orders.webex': 'meetings',
   'meetings.notes_services': 'meetings',
   'meetings.max_minutes': 'meetings',
+  // A host waits this long for a late guest (PANT-4933): a longer stay in a meeting.
+  'meetings.guest_wait_minutes': 'meetings',
   'meetings.max_joins_per_day': 'meetings',
   'meetings.max_concurrent_meetings': 'meetings',
   'meetings.hearing': 'meetings',

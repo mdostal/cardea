@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { memoryConformance } from '../../src/testing/index.js';
+import { MEMORY_SAMPLES } from '../support/memory-samples.js';
 
 const source = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 
@@ -25,11 +26,15 @@ function surfaceOf(path: string): string {
 function caseNames(): string[] {
   const names: string[] = [];
   const note = (name: string) => void names.push(name);
-  memoryConformance({ id: 'memory.any', create: async () => Promise.reject(new Error('not run')) }, {
-    describe: (_name: string, body: () => void) => body(),
-    it: note,
-    expect,
-  } as never);
+  memoryConformance(
+    { id: 'memory.any', create: async () => Promise.reject(new Error('not run')) },
+    {
+      describe: (_name: string, body: () => void) => body(),
+      it: note,
+      expect,
+    } as never,
+    MEMORY_SAMPLES,
+  );
   return names;
 }
 

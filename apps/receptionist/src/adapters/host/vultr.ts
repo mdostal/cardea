@@ -42,12 +42,7 @@ const instance = z.object({
   }),
 });
 
-export interface VultrOptions {
-  /** The operator's SSH public key, installed for root; by default the Ed25519 one in the SSH folder of the home directory. */
-  publicKey?: () => Promise<string>;
-}
-
-export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): HostAdapter {
+export function vultr(send: typeof fetch = fetch): HostAdapter {
   async function request(path: string, token?: Secret, method = 'GET', body?: object): Promise<unknown> {
     const response = await send(api + path, {
       method,
@@ -122,7 +117,8 @@ export function vultr(send: typeof fetch = fetch, options: VultrOptions = {}): H
       const current = await quote(offer.region, token, offer.plan);
       if (offer.provider !== VULTR || offer.monthlyUsd !== current.monthlyUsd)
         throw new OrderNotPlaced('Offer changed. Request a new quote.');
-      const key = await operatorPublicKey(options.publicKey, (message) => new OrderNotPlaced(message));
+      // The operator's own public key, as they gave it with the order; it is installed for root.
+      const key = operatorPublicKey(offer.publicKey, (message, tell) => new OrderNotPlaced(message, tell));
       // The newest Debian Vultr offers, by its major version in the name ("Debian 13 x64 (trixie)").
       const debian = (await all('/os', 'os', os))
         .filter((o) => o.family === 'debian' && o.arch === 'x64')

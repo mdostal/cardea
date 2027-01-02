@@ -9,7 +9,7 @@ import {
   type ConversationFilter,
   type ConversationKind,
   type ConversationType,
-  KIND_TEST,
+  ofKinds,
   TYPE,
   within,
 } from './conversations.js';
@@ -105,7 +105,7 @@ export async function findSaid(
     ...(pieces === undefined ? [] : ['l.id in (select rowid from find_fts where find_fts match ?)']),
     ...words.map(() => 'instr(l.body, ?) > 0'),
     filter.sql,
-    `(${query.kinds.map((kind) => KIND_TEST[kind]).join(' or ')})`,
+    ofKinds(query.kinds),
   ].join(' and ');
   const values = [...(pieces === undefined ? [] : [pieces]), ...words, ...filter.values];
   const total = await store.get<{ n: number; calls: number }>(

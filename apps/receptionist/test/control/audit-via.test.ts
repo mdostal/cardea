@@ -381,6 +381,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'call-1', index: 0 },
     output: { call_id: 'call-1', index: 0, done: true, done_at: '2026-01-01T00:00:00.000Z', changed: true },
   },
+  'calls.label': {
+    input: { slug: 'studio', id: 'call-1', label: 'spam' },
+    output: { call_id: 'call-1', label: 'spam', archived: false, archived_at: null, changed: true },
+  },
+  'calls.archive': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: { call_id: 'call-1', label: null, archived: true, archived_at: '2026-01-01T00:00:00.000Z', changed: true },
+  },
   'calls.judge': {
     input: { slug: 'studio', id: 'call-1' },
     output: {

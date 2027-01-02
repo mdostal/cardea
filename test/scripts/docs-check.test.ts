@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { stringify } from 'yaml';
+import { checkInstallAddresses } from '../../scripts/docs-check.mjs';
 import { loadLedger } from '../../scripts/live-checks.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -23,6 +24,7 @@ const CHECKED = [
   'CLAUDE.md',
   'AGENTS.md',
   'answers.example.yaml',
+  'release-files.sha256',
   // All of docs/: the README links many of these, and docs-check follows every link (PANT-3696).
   'docs',
   'skills',
@@ -258,4 +260,43 @@ it('rejects scratch commands in nested operator guides but permits scratch outpu
   expect(result.stderr).toContain('scratch command in docs/research/nested/guide.md:2');
   expect(result.stderr).toContain('guide.md:3');
   expect(result.stderr).not.toContain('guide.md:1');
+});
+
+describe('install addresses (PANT-4975)', () => {
+  const made: string[] = [];
+  afterAll(() => {
+    for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  });
+  const tree = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'cardea-install-address-'));
+    made.push(root);
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+    return root;
+  };
+  const at = (version: string, name = 'install') =>
+    `curl -fsSLO https://github.com/mdostal/cardea/releases/download/v${version}/${name}\n`;
+
+  it('every address of an installer names the version of the checkout', () => {
+    const root = tree({
+      'package.json': JSON.stringify({ version: '1.2.3' }),
+      'README.md': `Install:\n${at('1.2.3')}`,
+      'docs/install-server.md': at('1.2.2', 'install-server'),
+      'docs/release-notes/1.2.3.md': at('1.2.4'),
+      // History, and another kind of file of a release, are left alone.
+      'docs/release-notes/1.2.2.md': at('1.2.2'),
+      'CHANGELOG.md': at('1.2.2'),
+      'docs/mac.md': 'https://github.com/mdostal/cardea/releases/download/v1.0.0/Install-Cardea-1.0.0.zip\n',
+    });
+    expect(checkInstallAddresses(root)).toEqual([
+      'docs/install-server.md:1 gives the installer of 1.2.2, but this checkout is 1.2.3',
+      'docs/release-notes/1.2.3.md:1 gives the installer of 1.2.4, but this checkout is 1.2.3',
+    ]);
+  });
+
+  it('holds for this repository', () => {
+    expect(checkInstallAddresses()).toEqual([]);
+  });
 });

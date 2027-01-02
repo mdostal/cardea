@@ -6,9 +6,19 @@
 // behaviour stays in the files that were reviewed for it, and a new place shows up in review.
 //
 //   node scripts/security-lint.mjs [--report] [--staged | --root <dir>] [--allow <file>] [--today <date>]
+//   node scripts/security-lint.mjs --archive [<commit>] [--report]
+//   node scripts/security-lint.mjs --archive --root <dir> [--report]
 //
 // Exit 0 when every hit is allowed and the allow list is sound, 1 on a finding or an unsound allow list,
 // 2 on a usage error.
+//
+// --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs,
+//            applied to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what
+//            a release is packed from and what GitHub packs as the download zip of a branch (the compiled
+//            program a signed release archive adds is not read). Every file is
+//            read, binary ones and lockfiles too, and every hit is printed as "path:line rule". With --root
+//            it reads an unpacked archive in <dir> instead, for the check of a zip that was really downloaded.
+//            It reads committed content: a change that is not committed yet is not seen.
 //
 // --report   prints the counts per rule and per top-level folder, allowed and not, and exits 0 whatever it finds.
 // --staged   lints the staged content of the files staged for commit (the pre-commit hook), against the staged
@@ -24,13 +34,18 @@
 // a rule that no longer hits in any file it matches: the list cannot rot.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { findingsOf, RULE_NAMES, SKIPPED } from './security-rules.mjs';
+import { findingsOf, GATE_RULE_NAMES, gateFindingsOf, RULE_NAMES, SKIPPED } from './security-rules.mjs';
 
 const USAGE =
-  'usage: node scripts/security-lint.mjs [--report] [--staged | --root <dir>] [--allow <file>] [--today <date>]';
+  'usage: node scripts/security-lint.mjs [--report] [--staged | --root <dir>] [--allow <file>] [--today <date>]\n' +
+  '       node scripts/security-lint.mjs --archive [<commit> | --root <dir>] [--report]';
+// The lint does not read its own rule table: that file has to name, in plain text, everything the rules look
+// for. It is the one file left out, here and nowhere else, and it is not part of a download archive.
+export const SELF = ['scripts/security-rules.mjs'];
 const MAX_DAYS = 370;
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -38,6 +53,8 @@ function fail(message) {
   process.stderr.write(`security-lint: ${message}\n`);
   process.exit(2);
 }
+
+const ALL_RULE_NAMES = [...RULE_NAMES, ...GATE_RULE_NAMES];
 
 const git = (args, options = {}) => execFileSync('git', args, { maxBuffer: 256 * 1024 * 1024, ...options });
 
@@ -97,7 +114,7 @@ export function readAllowList(text, today) {
       continue;
     }
     for (const rule of entry.rules) {
-      if (!RULE_NAMES.includes(rule)) bad(`unknown rule ${rule}`);
+      if (!ALL_RULE_NAMES.includes(rule)) bad(`unknown rule ${rule}`);
       if (seen.has(`${entry.path}\n${rule}`)) bad(`${rule} is listed twice for this path`);
       seen.add(`${entry.path}\n${rule}`);
     }
@@ -151,8 +168,126 @@ export function judge(files, entries, { whole = true } = {}) {
 
 const isText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
+/** The paths `git archive HEAD` exports from the repository at `top`: what a download holds. */
+function archivedPaths(top) {
+  try {
+    const tar = git(['archive', '--format=tar', 'HEAD'], { cwd: top, stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('tar', ['-t'], { input: tar, maxBuffer: 256 * 1024 * 1024 })
+      .toString('utf8')
+      .split('\n')
+      .filter((path) => path !== '' && !path.endsWith('/'));
+  } catch {
+    // A repository with no commit yet has no archive.
+    return [];
+  }
+}
+
+/**
+ * Problems for allow entries that list a gate rule and match a path of the download archive. A gate rule may
+ * be allowed only where the archive leaves the file out (tests, fixtures, planning records, tooling).
+ */
+export function gateEntriesInArchive(entries, archived) {
+  const problems = [];
+  for (const entry of entries) {
+    const gate = entry.rules.filter((rule) => GATE_RULE_NAMES.includes(rule));
+    if (gate.length === 0) continue;
+    const inside = archived.find((path) => entry.matcher.test(path));
+    if (inside !== undefined)
+      problems.push(
+        `allow entry ${entry.at} (${entry.path}): lists ${gate.join(', ')} but matches ${inside}, which is in the download archive; a gate rule can be allowed only for files the archive leaves out`,
+      );
+  }
+  return problems;
+}
+
+/** Every file under `top`, as sorted paths with forward slashes. `skip` names folders that are not entered. */
+function filesUnder(top, skip = []) {
+  const paths = [];
+  (function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skip.includes(entry.name)) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) paths.push(relative(top, path).split(sep).join('/'));
+    }
+  })(top);
+  return paths.sort();
+}
+
+/**
+ * The gate findings of every file under `top`: `[{ path, line, rule }]` and the number of files read.
+ * No file is skipped and there is no allow list. A binary file is read as bytes, one character per byte.
+ */
+export function gateFindingsUnder(top) {
+  const paths = filesUnder(top);
+  const found = [];
+  for (const path of paths) {
+    const buffer = readFileSync(join(top, path));
+    const text = isText(buffer) ? buffer.toString('utf8') : buffer.toString('latin1');
+    for (const finding of gateFindingsOf(text)) found.push({ path, ...finding });
+  }
+  return { found, files: paths.length };
+}
+
+/** The archive check. Returns the exit code. */
+function archiveCheck({ root, commit, report }) {
+  let top;
+  let made;
+  let what;
+  if (root !== undefined) {
+    try {
+      top = realpathSync(resolve(root));
+      if (!statSync(top).isDirectory()) fail('root is not a directory');
+    } catch {
+      fail('cannot read the root directory');
+    }
+    what = `the folder ${root}`;
+  } else {
+    let repo;
+    try {
+      repo = git(['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      fail('not inside a git work tree');
+    }
+    let id;
+    try {
+      id = git(['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], { cwd: repo, encoding: 'utf8' }).trim();
+    } catch {
+      fail(`not a commit: ${commit}`);
+    }
+    made = mkdtempSync(join(tmpdir(), 'cardea-archive-check-'));
+    top = made;
+    // The attribute file of the commit itself decides what is exported, as for a release and for GitHub's zip.
+    const tar = git(['archive', '--format=tar', id], { cwd: repo });
+    execFileSync('tar', ['-x', '-C', top], { input: tar, maxBuffer: 256 * 1024 * 1024 });
+    what = `git archive of ${id.slice(0, 12)}`;
+  }
+  try {
+    const { found, files } = gateFindingsUnder(top);
+    for (const one of found) console.log(`${one.path}:${one.line} ${one.rule}`);
+    const counts = GATE_RULE_NAMES.map((rule) => `${rule} ${found.filter((one) => one.rule === rule).length}`);
+    const hitFiles = new Set(found.map((one) => one.path)).size;
+    if (found.length === 0) {
+      console.log(`security-lint --archive: ok (${what}, ${files} files, no allow list)`);
+      return 0;
+    }
+    const summary = `${found.length} line(s) in ${hitFiles} file(s) of ${what} (${files} files) match a gate rule: ${counts.join(', ')}.`;
+    if (report) {
+      console.log(`security-lint --archive: ${summary} Reported only.`);
+      return 0;
+    }
+    process.stderr.write(
+      `security-lint --archive: ${summary} There is no allow list for this check: take the behaviour out of what ships, or change what really happens. Never respell the text.\n`,
+    );
+    return 1;
+  } finally {
+    if (made !== undefined) rmSync(made, { recursive: true, force: true });
+  }
+}
+
 function main() {
   let options;
+  let positionals;
   try {
     options = parseArgs({
       options: {
@@ -161,13 +296,24 @@ function main() {
         root: { type: 'string' },
         allow: { type: 'string' },
         today: { type: 'string' },
+        archive: { type: 'boolean', default: false },
       },
-      allowPositionals: false,
-    }).values;
+      allowPositionals: true,
+    });
+    positionals = options.positionals;
+    options = options.values;
   } catch (error) {
     fail(`${error.message}\n${USAGE}`);
   }
   if (options.staged && options.root !== undefined) fail('--staged and --root cannot be used together');
+  if (options.archive) {
+    if (options.staged || options.allow !== undefined || options.today !== undefined)
+      fail(`--archive takes no --staged, --allow or --today: it has no allow list\n${USAGE}`);
+    if (positionals.length > 1 || (positionals.length === 1 && options.root !== undefined))
+      fail(`--archive takes one commit, or --root <dir>\n${USAGE}`);
+    return archiveCheck({ root: options.root, commit: positionals[0] ?? 'HEAD', report: options.report });
+  }
+  if (positionals.length > 0) fail(`unexpected argument ${positionals[0]}\n${USAGE}`);
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   if (!DATE.test(today)) fail('--today must be a date, YYYY-MM-DD');
 
@@ -181,15 +327,7 @@ function main() {
     } catch {
       fail('cannot read the root directory');
     }
-    paths = [];
-    (function walk(dir) {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === '.git' || entry.name === 'node_modules') continue;
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (entry.isFile()) paths.push(relative(top, path).split(sep).join('/'));
-      }
-    })(top);
+    paths = filesUnder(top, ['.git', 'node_modules']);
     read = (path) => readFileSync(join(top, path));
   } else {
     try {
@@ -223,7 +361,7 @@ function main() {
 
   const files = new Map();
   for (const path of paths) {
-    if (SKIPPED.some((skip) => skip.test(path))) continue;
+    if (SKIPPED.some((skip) => skip.test(path)) || SELF.includes(path)) continue;
     let buffer;
     try {
       buffer = read(path);
@@ -231,14 +369,19 @@ function main() {
       continue; // A tracked file that is gone from the working copy, or a submodule.
     }
     if (buffer.length > MAX_BYTES || !isText(buffer)) continue;
-    files.set(path, findingsOf(buffer.toString('utf8')));
+    const text = buffer.toString('utf8');
+    // The six gate rules run here too, with the allow list: tests, fixtures and planning records hold such
+    // lines on purpose. The archive check (--archive) runs them over what people download, with no list.
+    files.set(path, [...findingsOf(text), ...gateFindingsOf(text)]);
   }
   const { refused, stale } = judge(files, entries, { whole: !options.staged });
+  // No entry may list a gate rule for a file people download: there the archive check decides, with no list.
+  if (options.root === undefined) problems.push(...gateEntriesInArchive(entries, archivedPaths(top)));
 
   if (options.report) {
     const top1 = (path) => (path.includes('/') ? path.split('/')[0] : '(top level)');
     const rows = new Map(
-      RULE_NAMES.map((rule) => [rule, { lines: 0, files: new Set(), refusedLines: 0, refusedFiles: new Set() }]),
+      ALL_RULE_NAMES.map((rule) => [rule, { lines: 0, files: new Set(), refusedLines: 0, refusedFiles: new Set() }]),
     );
     const folders = new Map();
     const refusedKey = new Set(refused.map((one) => `${one.path}\n${one.line}\n${one.rule}`));

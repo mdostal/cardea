@@ -1,5 +1,5 @@
 // PANT-2886: from outside, only the phone company's routes and the fixed check answer exist. The web server in
-// front (scripts/install-server) forwards to the public listener alone; this proves what that listener gives away,
+// front (the server installer) forwards to the public listener alone; this proves what that listener gives away,
 // also to a caller who forges the Host or the forwarding headers a proxy would set.
 
 import { request } from 'node:http';

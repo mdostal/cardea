@@ -37,7 +37,7 @@ export const CASES = [
     file: 'docs/first-receptionist.md',
     section: 'Known limits',
     required: [
-      'quick-tunnel address changes on every start',
+      'Calls need an address that stays the same',
       'trial account limits',
       'transcript-only voice',
       'simulated local forward',
@@ -719,52 +719,43 @@ async function builtProgram() {
 }
 
 /**
- * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install from a clone`
- * in README.md must match the `# BEGIN-INSTALL-COMMANDS` ... `# END-INSTALL-COMMANDS` block in
- * `scripts/install-rehearsal` line for line.
- */
-export function checkInstallRehearsalSync(root = defaultRoot) {
-  const readmePath = join(root, 'README.md');
-  const scriptPath = join(root, 'scripts/install-rehearsal');
-  if (!existsSync(readmePath) || !existsSync(scriptPath)) {
-    if (root === defaultRoot) {
-      return ['install-rehearsal sync: README.md or scripts/install-rehearsal is missing'];
-    }
-    return [];
-  }
-  const readme = readFileSync(readmePath, 'utf8');
-  const section = sectionText(readme, 'Install from a clone');
-  if (section === undefined) {
-    return ['install-rehearsal sync: README.md: missing heading "Install from a clone"'];
-  }
-  const fenceMatch = section.match(/```sh\n([\s\S]*?)```/);
-  if (!fenceMatch) {
-    return ['install-rehearsal sync: README.md: missing ```sh block under "Install from a clone"'];
-  }
-  const readmeBlock = fenceMatch[1].trim();
-
-  const script = readFileSync(scriptPath, 'utf8');
-  const markerMatch = script.match(/# BEGIN-INSTALL-COMMANDS\n([\s\S]*?)\n# END-INSTALL-COMMANDS/);
-  if (!markerMatch) {
-    return [
-      'install-rehearsal sync: scripts/install-rehearsal: missing # BEGIN-INSTALL-COMMANDS / # END-INSTALL-COMMANDS markers',
-    ];
-  }
-  const scriptBlock = markerMatch[1].trim();
-
-  if (readmeBlock !== scriptBlock) {
-    return ['install-rehearsal sync: README.md "Install from a clone" block does not match scripts/install-rehearsal'];
-  }
-  return [];
-}
-
-/**
  * The ledger of live checks (PANT-2782): well formed, and no release note promises a behaviour whose
  * live check has not passed unless it says "not proven live".
  */
 export function checkLiveChecks(root = defaultRoot) {
   const ledger = loadLedger(root);
   return [...validateLedger(ledger), ...checkReleaseNotes(root, ledger)];
+}
+
+/**
+ * From 0.1.3 the installers are files of a release, and the documents give their address with the version in
+ * it. Every such address must name the version of this checkout, so a release cannot send people to the
+ * installer of another one. The changelog and the notes of other releases tell history and are not read.
+ */
+export function checkInstallAddresses(root = defaultRoot) {
+  let version;
+  try {
+    ({ version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')));
+  } catch {
+    // A copy of the documents alone has no version to hold them to.
+    return [];
+  }
+  const files = globSync(['*.{md,txt}', 'docs/*.md', `docs/release-notes/${version}.md`, 'scripts/site-build.mjs'], {
+    cwd: root,
+    exclude: ['CHANGELOG.md'],
+  });
+  const address = /mdostal\/cardea\/releases\/download\/v(\d+\.\d+\.\d+[^/]*)\/install(?:-server)?(?![\w.-])/g;
+  const problems = [];
+  for (const file of files.sort()) {
+    readFileSync(join(root, file), 'utf8')
+      .split('\n')
+      .forEach((line, index) => {
+        for (const [, named] of line.matchAll(address))
+          if (named !== version)
+            problems.push(`${file}:${index + 1} gives the installer of ${named}, but this checkout is ${version}`);
+      });
+  }
+  return problems;
 }
 
 // Scratch storage is fine for output. Executables must come from the checkout.
@@ -798,12 +789,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ...checkStale(root),
     ...scratchCommands(root),
     ...commands,
-    ...checkInstallRehearsalSync(root),
     ...checkLiveChecks(root),
     ...checkReadmeClaims(root),
     ...checkSitePageClaims(root),
     ...checkInternalWords(root),
     ...checkLinks(root),
+    ...checkInstallAddresses(root),
     ...checkStories(root, undefined, waiting).map((problem) => `story-status: ${problem}`),
   ];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);

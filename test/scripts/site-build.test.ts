@@ -84,15 +84,12 @@ describe('the built page', () => {
     expect(page).toContain(
       'href="https://github.com/mdostal/cardea/releases/download/v0.1.0/Install-Cardea-0.1.0.zip"',
     );
-    // Download, read, run comes first; the one line that does the same follows it.
+    // Download, read, run: the one form given. No line pipes a download into a shell.
     const steps = page.indexOf(
-      'curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install\nbash install',
-    );
-    const line = page.indexOf(
-      'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash',
+      'curl -fsSLO https://github.com/mdostal/cardea/releases/download/v0.1.3/install\nbash install',
     );
     expect(steps).toBeGreaterThan(-1);
-    expect(line).toBeGreaterThan(steps);
+    expect(page).not.toMatch(/curl[^\n|]*\|\s*(?:ba)?sh\b/);
     expect(page).toMatch(/<button[^>]*data-copy[^>]*>[^<]*Copy/);
     expect(plain(page)).toMatch(/Windows.*Ubuntu.*Microsoft Store/);
   });

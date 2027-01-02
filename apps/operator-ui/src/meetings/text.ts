@@ -28,6 +28,9 @@ export const STATES: Record<string, string> = {
   hearing_restored: 'Can hear the meeting again',
   camera_lost: 'The others cannot see its picture',
   camera_restored: 'The others can see its picture again',
+  // It hosts and no person has come yet, or the first one came (PANT-4933): a banner too.
+  waiting_for_guest: 'Waiting for the guest',
+  guest_arrived: 'The guest came',
   // The internal assistant staying in with you (s18-sit-in); stopping is a banner over the state.
   sitting_in: 'Your assistant is sitting in, listening only',
   listening_stopped: 'Your assistant stopped listening',
@@ -67,6 +70,7 @@ export const REASONS: Record<string, string> = {
   scheduled_end: 'its time was over',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
+  no_show: 'the guest did not come',
   asked_to_leave: 'somebody asked it to leave',
   asked_to_end: 'it was asked to end the meeting for everybody',
   operator: 'you had it leave',

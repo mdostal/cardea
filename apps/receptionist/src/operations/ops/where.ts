@@ -53,6 +53,8 @@ export const serviceView = z.strictObject({
   active: z.boolean(),
   /** False while the user's services wait for a login; null when that could not be read. */
   starts_at_boot: z.boolean().nullable(),
+  /** The full path of the file that defines the service; on this machine only. */
+  file: z.string().optional(),
 });
 
 const keyView = z.strictObject({ receptionist: z.string(), adapter: z.string(), name: z.string() });
@@ -67,15 +69,22 @@ const showOutput = z.strictObject({
   held: z.array(z.string()),
   /** Names of the keys to paste again after a move; never a value. */
   keys: z.array(keyView),
-  /** On a server set up by scripts/install-server: the tunnel that reaches the private page. */
+  /** On a server set up by the server installer: the tunnel that reaches the private page. */
   server: z.strictObject({ tunnel: z.string(), open: z.string() }).nullable(),
+  /**
+   * On macOS only: the start-at-login entry the installer adds for this account, with the full path of its
+   * file, whether the file is there, and the command that stops it. Cardea never writes or removes the file.
+   */
+  login_entry: z
+    .strictObject({ name: z.string(), file: z.string(), present: z.boolean(), stop: z.string() })
+    .optional(),
   next: z.string().optional(),
 });
 
 export const whereShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'where.show',
   description:
-    "Show where Cardea runs: this machine's user service that starts it at boot, whether this install answers or moved away, and which keys to paste again after a move.",
+    "Show where Cardea runs: this machine's user service that starts it at boot and the path of its file (on macOS the start-at-login entry and the path of its file), whether this install answers or moved away, and which keys to paste again after a move.",
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -85,12 +94,15 @@ export const whereShowOperation: Operation<typeof showInput, typeof showOutput> 
     const service = await where(ctx).serviceState(ctx.home);
     const standing = await where(ctx).standing(ctx.home);
     const server = where(ctx).server();
+    const loginEntry = where(ctx).loginEntry();
     return {
       place: 'this machine',
       service,
       ...standing,
       server: server === undefined ? null : tunnelTo(server),
-      ...(service === null
+      ...(loginEntry === undefined ? {} : { login_entry: loginEntry }),
+      // On a Mac the installer's start-at-login entry does this job, so no service is suggested there.
+      ...(service === null && loginEntry === undefined
         ? { next: 'cardea where service install --kind systemd' }
         : standing.moved !== null || standing.held.length > 0
           ? { next: 'cardea where answer' }

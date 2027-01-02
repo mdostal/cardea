@@ -2,8 +2,10 @@
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createHash, type KeyObject } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { digitalocean } from '../adapters/host/digitalocean.js';
@@ -17,12 +19,37 @@ import type { HostAdapter } from '../contracts/host.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { readServerFacts, type ServerFacts } from '../public-address/server.js';
+import { LAUNCH_AGENT_LABEL, launchAgentPath, macAgent } from '../service-manager/index.js';
 import type { Slug } from '../store/slug.js';
+import { trustedReleaseKeys, verifyRelease } from '../update/verify.js';
+import { compareVersions } from '../update/version.js';
 import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
-import { type InstallOnServerInput, type InstallOnServerResult, installOnServer } from './install-on-server.js';
-import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
+import {
+  type InstallOnServerInput,
+  type InstallOnServerResult,
+  installOnServer,
+  type ServerInstallKit,
+  serverInstallKit,
+} from './install-on-server.js';
+import {
+  checkoutRoot,
+  gitArchive,
+  type MoveDeps,
+  MoveError,
+  type MoveInput,
+  type MoveResult,
+  moveReceptionist,
+} from './move.js';
 import { type PortFree, portFree } from './port-free.js';
+import {
+  type PublishedRelease,
+  publishedRelease,
+  RELEASE_FILES_LIST,
+  ReleaseFileError,
+  releaseFile,
+  releaseFileSums,
+} from './release-files.js';
 import {
   type CardeaUnitFile,
   cardeaUnitFiles,
@@ -73,8 +100,13 @@ export interface WhereServices {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  /** Makes a rented server one that answers calls, as scripts/install-server does (where/install-on-server.ts). */
+  /** Makes a rented server one that answers calls, as the server installer does (where/install-on-server.ts). */
   installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
+  /**
+   * What that install needs from this machine, checked: asked before a server is ordered, so one that could not
+   * be installed is never paid for. Throws a MoveError that says what is missing or wrong.
+   */
+  serverInstallKit(home: HomePath): Promise<ServerInstallKit>;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
   /**
@@ -100,8 +132,10 @@ export interface WhereServices {
   unpack: WholeInstall['unpack'];
   /** This install answers its numbers from now on. */
   answer: WholeInstall['answer'];
-  /** What scripts/install-server wrote about this server; undefined on any other machine. */
+  /** What the server installer wrote about this server; undefined on any other machine. */
   server(): ServerFacts | undefined;
+  /** On macOS: the start-at-login entry the installer adds, and where its file is; undefined elsewhere. */
+  loginEntry(): { name: string; file: string; present: boolean; stop: string } | undefined;
   /** Times the receptionist's model when it runs on this machine. */
   checkModel(home: HomePath, slug: Slug): Promise<ModelCheckResult>;
 }
@@ -114,8 +148,19 @@ export interface WhereDeps {
   digitalocean?: HostAdapter;
   /** Runs a program at the person's terminal; default `terminal`, none under CARDEA_TEST. */
   terminal?: Run;
-  /** The bytes of scripts/install-server; default the checkout's own. */
+  /** The bytes of the server installer; default the release file of this version, checked (where/release-files.ts). */
   installer?(): Promise<Uint8Array>;
+  /** The folder of this home's local update feed, when its releases come from a folder. */
+  releaseFolder?(home: HomePath): Promise<string | undefined>;
+  /** Fetches a release file; default `fetch`. */
+  fetchImpl?: typeof fetch;
+  /**
+   * The newest published release, which is the one a new server downloads and installs; default the
+   * "latest" page of Cardea's releases, and not asked under CARDEA_TEST unless a test gives it.
+   */
+  published?(): Promise<PublishedRelease | undefined>;
+  /** The release keys a handed-over archive must be signed with; default the program's, none under CARDEA_TEST. */
+  trustedKeys?(): KeyObject[];
   /** Shows each step of the install as it happens; default standard error at a terminal. */
   say?(line: string): void;
   /** This machine; default `localShell()`. */
@@ -137,6 +182,10 @@ export interface WhereDeps {
   /** Whether a key is held here, and pointing the numbers at the public address, for moving a whole install. */
   install?: Pick<WholeInstallDeps, 'holdsKey' | 'repoint' | 'liveCalls' | 'running'>;
   server?(): ServerFacts | undefined;
+  /** The system this runs on, for the macOS start-at-login entry; default this process's, none under CARDEA_TEST. */
+  platform?: NodeJS.Platform;
+  /** The account's home folder, where macOS keeps that entry; default `homedir()`. */
+  userHome?: string;
   /** Whether a port of this computer is free, for a new home's listeners; default `portFree`. */
   portFree?: PortFree;
   /** The clock the model check times with; default `performance.now`. */
@@ -225,9 +274,140 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     ...(deps.install ?? {}),
   });
 
+  // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
+  const release = env.CARDEA_SERVER_RELEASE || undefined;
+  const programRoot = deps.root ?? checkoutRoot();
+  /** The server installer: a release file of its own, used only when it is the one this release names (D263). */
+  const serverInstaller = async (home: HomePath): Promise<Uint8Array> => {
+    if (deps.installer) return deps.installer();
+    const feed = await deps.releaseFolder?.(home);
+    try {
+      return await releaseFile('install-server', {
+        root: programRoot,
+        version: deps.version,
+        folders: [...(release ? [dirname(release)] : []), ...(feed ? [feed] : [])],
+        ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+      });
+    } catch (error) {
+      if (error instanceof ReleaseFileError) throw new MoveError(error.message);
+      throw error;
+    }
+  };
+  const published =
+    deps.published ??
+    (testing ? undefined : () => publishedRelease({ ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) }));
+  const trusted = deps.trustedKeys ?? (testing ? undefined : () => trustedReleaseKeys(programRoot));
+  /** Negative when `version` is older than this Cardea; a name that is no version counts as older. */
+  const against = (version: string): number => {
+    try {
+      return compareVersions(version, deps.version);
+    } catch {
+      return -1;
+    }
+  };
+  const HANDED = `the signed release archive of Cardea ${deps.version} or newer, named with CARDEA_SERVER_RELEASE=<cardea-x.y.z.tar.gz> (its .sig and its install file beside it)`;
+  /**
+   * What the server would install, looked at before an order. An older Cardea than this one may not be able to
+   * take this install's backup (its data can be newer), and the server installer takes only an archive signed
+   * with a release key. With no archive handed over, the server downloads the newest published release.
+   */
+  const serverWouldInstall = async (): Promise<void> => {
+    if (release !== undefined) {
+      const version = basename(release)
+        .replace(/^cardea-/, '')
+        .replace(/\.tar\.gz$/, '');
+      if (against(version) < 0) {
+        throw new MoveError(
+          `${release} is Cardea ${version}, and this is Cardea ${deps.version}. An older Cardea may not be able to take over this install. Hand over ${HANDED}.`,
+        );
+      }
+      if (trusted === undefined) return;
+      let archive: Uint8Array;
+      let signature: Uint8Array;
+      try {
+        archive = readFileSync(release);
+        signature = readFileSync(`${release}.sig`);
+      } catch {
+        throw new MoveError(`Could not read ${release} and its .sig: a release archive needs its signature beside it.`);
+      }
+      const verdict = verifyRelease({ version, archive, signature }, trusted());
+      if (!verdict.ok) {
+        throw new MoveError(
+          `${release} cannot be installed on a server: ${verdict.reason}. The server installer takes only a release signed with a Cardea release key.`,
+        );
+      }
+      return;
+    }
+    if (published === undefined) return;
+    let newest: PublishedRelease | undefined;
+    try {
+      newest = await published();
+    } catch (error) {
+      throw new MoveError(
+        `Cardea could not see which release a new server would install (${error instanceof Error ? error.message : String(error)}). Try again, or hand over ${HANDED}.`,
+      );
+    }
+    if (newest === undefined) {
+      throw new MoveError(`A new server would find no published release of Cardea to install. Hand over ${HANDED}.`);
+    }
+    if (against(newest.version) < 0) {
+      throw new MoveError(
+        `A new server would install Cardea ${newest.version}, the newest published release, and this is Cardea ${deps.version}. An older Cardea may not be able to take over this install. Wait until ${deps.version} is published, or hand over ${HANDED}.`,
+      );
+    }
+    if (!newest.archive) {
+      throw new MoveError(
+        `The newest published release, Cardea ${newest.version}, has no signed archive yet, so a new server could not install it. Wait until it is there, or hand over ${HANDED}.`,
+      );
+    }
+  };
+  const installKit = async (home: HomePath): Promise<ServerInstallKit> => {
+    await serverWouldInstall();
+    const kit = await serverInstallKit({ installer: () => serverInstaller(home), ...(release ? { release } : {}) });
+    // An `install` beside an archive of this very release is judged here, before anything is ordered or copied.
+    // Beside an archive of another release it is the server installer that checks it, against that archive's list.
+    if (release !== undefined && basename(release) === `cardea-${deps.version}.tar.gz`) {
+      const beside = join(dirname(release), 'install');
+      let bytes: Uint8Array | undefined;
+      try {
+        bytes = readFileSync(beside);
+      } catch {
+        bytes = undefined;
+      }
+      if (bytes !== undefined) {
+        let want: string;
+        try {
+          want = releaseFileSums(readFileSync(join(programRoot, RELEASE_FILES_LIST), 'utf8')).install;
+        } catch {
+          throw new MoveError(
+            `This Cardea has no readable ${RELEASE_FILES_LIST}, so ${beside} cannot be checked and is not used.`,
+          );
+        }
+        if (createHash('sha256').update(bytes).digest('hex') !== want) {
+          throw new MoveError(
+            `${beside} is not the install of Cardea ${deps.version}: its SHA-256 differs from the one this release names. It was not used.`,
+          );
+        }
+      }
+    }
+    return kit;
+  };
+
   return {
     ...whole,
     server: deps.server ?? (() => (testing ? undefined : readServerFacts())),
+    loginEntry() {
+      if ((deps.platform ?? (testing ? undefined : process.platform)) !== 'darwin') return undefined;
+      const file = launchAgentPath(deps.userHome ?? homedir());
+      let text: string | undefined;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch {
+        text = undefined;
+      }
+      // The file says which session the entry is in, and the command that stops it names that session.
+      return { name: LAUNCH_AGENT_LABEL, file, present: text !== undefined, stop: macAgent.stopByHand(text) };
+    },
     ...(deps.host ? { host: deps.host } : testing ? {} : { host: ovhUs() }),
     ...(deps.hetzner ? { hetzner: deps.hetzner } : testing ? {} : { hetzner: hetzner() }),
     ...(deps.ionos ? { ionos: deps.ionos } : testing ? {} : { ionos: ionos() }),
@@ -236,7 +416,11 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     async serviceState(home) {
       const names = await resolveServiceNames(local, home);
       const kind = await installedKind(local, names);
-      return kind === undefined ? null : serviceState(local, kind, names);
+      if (kind === undefined) return null;
+      // The folder the file was written below, found as the writing command finds it (service-manager/commands.ts):
+      // a second home's file has another name, and XDG_CONFIG_HOME moves the folder.
+      const config = process.env.XDG_CONFIG_HOME || join(process.env.HOME ?? homedir(), '.config');
+      return { ...(await serviceState(local, kind, names)), file: join(config, names.files[kind]) };
     },
     async installService(home, kind, opts = {}) {
       const problem = await serviceProblem(local, kind);
@@ -270,22 +454,25 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
         packSource: deps.packSource ?? gitArchive(local, deps.root ?? checkoutRoot()),
       });
     },
-    installOnServer(home, input) {
-      // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
-      const release = env.CARDEA_SERVER_RELEASE;
-      return installOnServer(home, input, {
-        ssh,
-        local,
-        terminal: deps.terminal ?? (testing ? () => false : terminal),
-        installer: deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
-        ...(release ? { release } : {}),
-        ...(deps.adapters ? { adapters: deps.adapters } : {}),
-        say:
-          deps.say ??
-          ((line) => {
-            if (!testing && process.stderr.isTTY) process.stderr.write(`${line}\n`);
-          }),
-      });
+    serverInstallKit: (home) => installKit(home),
+    async installOnServer(home, input) {
+      return installOnServer(
+        home,
+        { ...input, kit: input.kit ?? (await installKit(home)) },
+        {
+          ssh,
+          local,
+          terminal: deps.terminal ?? (testing ? () => false : terminal),
+          installer: () => serverInstaller(home),
+          ...(release ? { release } : {}),
+          ...(deps.adapters ? { adapters: deps.adapters } : {}),
+          say:
+            deps.say ??
+            ((line) => {
+              if (!testing && process.stderr.isTTY) process.stderr.write(`${line}\n`);
+            }),
+        },
+      );
     },
     async checkModel(home, slug) {
       if (deps.open === undefined) throw new Error('The model check is not available in this process.');

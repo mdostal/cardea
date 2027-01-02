@@ -24,8 +24,8 @@
     },
     {
       "path": "README.md",
-      "rules": ["pipe-to-shell", "secret-store-name"],
-      "reason": "The install line as the short form, below the download, read, run form. Tells the operator where a protected value is kept.",
+      "rules": ["secret-store-name"],
+      "reason": "The install as two lines: download the release file, then run it. Tells the operator where a protected value is kept.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -136,8 +136,8 @@
     },
     {
       "path": "apps/receptionist/src/adapters/channel/meet-browser/chrome.ts",
-      "rules": ["browser-switch", "key-file-path"],
-      "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Checks that the receptionist's own Chrome profile folder exists by the name of one file in it. The file is not opened.",
+      "rules": ["browser-switch"],
+      "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Counts the receptionist's own Chrome profile as started when its folder exists and is not empty; no file in it is named or opened.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -352,13 +352,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/src/where/operator-key.ts",
-      "rules": ["key-file-path"],
-      "reason": "The one reader of the operator's SSH public key: the .pub file only, and one Ed25519 public key line or nothing.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/src/wizard/apply.ts",
       "rules": ["secret-store-name"],
       "reason": "Names the secrets file in a comment or in a message to the operator. Reads and writes go through the secret backend (adapters/secrets-local.ts).",
@@ -390,20 +383,6 @@
       "path": "apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts",
       "rules": ["browser-switch"],
       "reason": "A browser test. It starts a headless Chromium with stand-in microphone and camera, or asserts which switches the meeting browser is started with and which it never passes.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "apps/receptionist/test/adapters/meet-browser-display.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "apps/receptionist/test/adapters/meet-browser-profile.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Makes a stand-in Chrome profile folder for the profile check.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -541,13 +520,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/test/public-address/install-server.test.ts",
-      "rules": ["service-manager"],
-      "reason": "Asserts what an installer or the server set-up writes for the service manager.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/test/service-manager/commands.test.ts",
       "rules": ["privilege", "service-manager", "shell-string"],
       "reason": "Pin the exact text of every unit file and every service command once, and check that each command stays with the user and asks for no more rights.",
@@ -611,13 +583,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "apps/receptionist/test/where/operator-key.test.ts",
-      "rules": ["key-file-path"],
-      "reason": "Tests the one public-key reader.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "apps/receptionist/test/wizard-e2e/signalwire.test.ts",
       "rules": ["weak-hash"],
       "reason": "Signs a stand-in webhook the way the carrier does (HMAC-SHA1, fixed by the carrier).",
@@ -668,7 +633,7 @@
     },
     {
       "path": "docs/deploy.md",
-      "rules": ["key-file-path", "privilege", "service-manager"],
+      "rules": ["privilege", "service-manager"],
       "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -759,7 +724,7 @@
     },
     {
       "path": "docs/where-it-runs.md",
-      "rules": ["key-file-path", "privilege", "secret-store-name", "service-manager"],
+      "rules": ["privilege", "secret-store-name", "service-manager"],
       "reason": "Operator documentation. It says what Cardea writes and runs and which commands the operator types; it runs nothing.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -782,34 +747,6 @@
       "path": "scripts/container-check",
       "rules": ["fetch-and-run", "shell-string"],
       "reason": "The container check: it runs fixed probes inside the built image and unpacks the saved image to look for files that must not be in it.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/install",
-      "rules": ["fetch-and-run", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
-      "reason": "The installer. Its first lines list what it writes (the program folder, the cardea command, the macOS start-at-login agent, and the shell startup file only with --add-to-path) and how to undo it. It downloads Node against a pinned SHA-256 and installs only a signed release.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/install-rehearsal",
-      "rules": ["privilege", "shell-string"],
-      "reason": "The install rehearsal: it makes a throwaway user in a throwaway container and runs the README install commands there.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/install-server",
-      "rules": ["fetch-and-run", "privilege", "service-manager"],
-      "reason": "The server installer, run by the operator as root on their own server. Its first lines list the users, files, services and firewall table it adds; every download is checked against a pinned checksum or the release signature; uninstall removes what it added.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "scripts/live-acceptance-server/Containerfile",
-      "rules": ["fetch-and-run", "key-file-path", "privilege", "service-manager"],
-      "reason": "The test server image of the live acceptance run, never shipped: a Debian with an SSH server and a login user, base pinned by digest, Node checked against a pinned SHA-256.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -849,13 +786,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "scripts/site-build.mjs",
-      "rules": ["pipe-to-shell"],
-      "reason": "The install line the site shows as the short form, after the download, read, run form.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "scripts/test-display-chrome.mjs",
       "rules": ["privilege"],
       "reason": "A message that names the package manager's command for the display program. The check never runs it.",
@@ -870,23 +800,9 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "test/scripts/docs-check-readme.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/install-release.test.ts",
-      "rules": ["secret-store-name"],
-      "reason": "A test of where protected values are kept: it names the secrets file in a title or a comment, or checks that the file is left out or kept private.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/install.test.ts",
-      "rules": ["fetch-and-run", "pipe-to-shell", "service-manager", "shell-startup-file"],
-      "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in. Pins the install line the README and the site show as the short form. Asserts what an installer or the server set-up writes for the service manager. Asserts that the installer edits a shell startup file only with --add-to-path.",
+      "path": "test/scripts/fixtures/gate-rules-0.1.2.json",
+      "rules": ["key-file-path", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
+      "reason": "A record, not code: lines of the 0.1.2 download archive copied as they were, which the gate rules are tested against. The tests are left out of a release.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -919,9 +835,44 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "test/scripts/site-build.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
+      "path": "apps/receptionist/test/**",
+      "rules": ["gate-ai-instruction", "gate-credential-store", "gate-drop-service", "gate-persistence"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "packages/conversation/test/**",
+      "rules": ["gate-ai-instruction"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/**",
+      "rules": [
+        "gate-ai-instruction",
+        "gate-bare-ip",
+        "gate-credential-store",
+        "gate-download-run",
+        "gate-drop-service",
+        "gate-persistence"
+      ],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": ".pHive/epics/**",
+      "rules": ["gate-ai-instruction", "gate-drop-service"],
+      "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/research/**",
+      "rules": ["gate-ai-instruction", "gate-persistence"],
+      "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     }

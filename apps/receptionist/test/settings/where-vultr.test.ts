@@ -8,6 +8,8 @@ import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { whereHome } from './where-harness.js';
 
 const VULTR = ['--provider', 'host.vultr'];
+// The operator's own SSH public key, handed over with the order (D265): Cardea looks for none.
+const KEY = ['--public-key', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests operator@laptop'];
 
 describe('PANT-3032 Vultr rental', () => {
   it('setup points to the terminal and rents nothing', async () => {
@@ -53,7 +55,7 @@ describe('PANT-3032 Vultr rental', () => {
     expect(asked).toEqual([]);
     expect(vultr.spent()).toBe(false);
 
-    const rent = ['host', 'rent', 'studio', ...VULTR, '--region', 'ewr', '--plan', 'vc2-2c-4gb'];
+    const rent = ['host', 'rent', 'studio', ...VULTR, ...KEY, '--region', 'ewr', '--plan', 'vc2-2c-4gb'];
     expect((await h.cli([...rent, '--monthly-usd', '24.00', '--yes'])).code).not.toBe(0);
     expect((await h.cli([...rent, '--monthly-usd', '23.00'])).code).not.toBe(0);
     expect(vultr.spent()).toBe(false);
@@ -79,7 +81,7 @@ describe('PANT-3032 Vultr rental', () => {
       request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of('test-account-key') }),
     );
     expect(made).toMatchObject({ ok: true });
-    const rent = ['host', 'rent', 'studio', ...VULTR, '--region', 'ewr', '--plan', 'vc2-2c-4gb', '--json'];
+    const rent = ['host', 'rent', 'studio', ...VULTR, ...KEY, '--region', 'ewr', '--plan', 'vc2-2c-4gb', '--json'];
     const warning = 'an earlier order has an unknown outcome';
 
     // A refused offer buys nothing and leaves no order to look for.

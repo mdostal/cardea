@@ -6,7 +6,7 @@ ticket: PANT-3320
 proof:
 - apps/receptionist/test/cli/setup-browser.test.ts
 - apps/operator-ui/test/app/shell.test.tsx
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 description: |
   A new install no longer needs `cardea setup` in a terminal before the browser wizard can be used.
   `cardea setup browser` (or the installer with `--browser`) prepares the home with the registry and the
