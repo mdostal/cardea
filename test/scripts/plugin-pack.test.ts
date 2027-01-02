@@ -20,12 +20,14 @@ it('packages a self-contained, read-only plugin for both local marketplaces', ()
   const codex = json(join(destination, '.agents/plugins/marketplace.json'));
   expect(claude.plugins).toHaveLength(1);
   expect(codex.plugins).toHaveLength(1);
+  expect(claude.name).toBe('mdostal');
   expect(codex.name).toBe(claude.name);
   expect(codex.plugins[0].source).toEqual({ source: 'local', path: claude.plugins[0].source });
   const plugin = join(destination, claude.plugins[0].source);
   const manifest = json(join(plugin, '.claude-plugin/plugin.json'));
   expect(json(join(plugin, '.codex-plugin/plugin.json'))).toEqual(manifest);
   expect(manifest.name).toBe(claude.plugins[0].name);
+  expect(manifest).not.toHaveProperty('distribution');
   expect(manifest.version).toBe(json(join(root, 'package.json')).version);
   expect(json(join(plugin, manifest.mcpServers))).toEqual({
     mcpServers: { cardea: { command: 'cardea', args: ['mcp'] } },

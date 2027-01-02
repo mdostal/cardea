@@ -1,8 +1,14 @@
 {
   "name": "cardea",
-  "marketplace": "cardea-local",
   "description": "Set up and use your self-hosted Cardea receptionist. Starts with read-only access.",
-  "author": { "name": "Cardea contributors" },
+  "author": {
+    "name": "Cardea contributors"
+  },
   "repository": "https://github.com/mdostal/cardea",
-  "license": "MIT"
+  "license": "MIT",
+  "distribution": {
+    "marketplace": "mdostal",
+    "npmScope": "@mdostal",
+    "pypiPrefix": "mdostal-"
+  }
 }

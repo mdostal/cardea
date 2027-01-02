@@ -6,7 +6,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** Build a local marketplace from the canonical skills, without publishing or installing anything. */
 export function packPlugin(destination) {
-  const { marketplace, ...metadata } = JSON.parse(readFileSync(join(root, 'plugins/cardea.json'), 'utf8'));
+  const { distribution, ...metadata } = JSON.parse(readFileSync(join(root, 'plugins/cardea.json'), 'utf8'));
+  const { marketplace } = distribution;
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const target = resolve(destination);
   // Refuse existing destinations so a rebuild never deletes files or keeps stale skills.
