@@ -14,6 +14,7 @@ import {
   written,
 } from '../gmail/mail.js';
 import type { ImapConfig } from './descriptor.js';
+import { mailFinder } from './finder.js';
 import { hash, mailSearch, rootOf, sentId } from './search.js';
 
 const maxBytes = 2 * 1024 * 1024;
@@ -55,6 +56,7 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
   const namespace = JSON.stringify(['imap', s.host, s.port, s.label]);
   const close = () => client?.close();
   const beside = mailSearch(s, connect);
+  const finder = mailFinder(s, connect);
   async function select(folder: string) {
     return client.mailboxOpen(folder, { readOnly: true });
   }
@@ -170,8 +172,11 @@ export function imapApi(s: ImapConfig, connect: () => ImapFlow): MailApi {
   return {
     namespace,
     search: beside.search,
+    find: finder.find,
+    open: finder.open,
     close() {
       beside.close();
+      finder.close();
       close();
     },
     async profile() {

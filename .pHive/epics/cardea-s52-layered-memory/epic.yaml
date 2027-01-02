@@ -1,0 +1,155 @@
+name: cardea-s52-layered-memory
+title: Memory in layers, with one grant for each call
+status: planned   # planned 2027-01-01 under PANT-4928; design in docs/design-discussion.md, ten lenses in docs/grill-record.md, costs and tools in docs/research/layered-memory-cba.md
+ticket: PANT-4928
+target_codebase: .
+methodology: bdd
+version_bump: minor
+sidecar_retention: commit-docs-only
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+decisions:
+- D9
+- D10
+- D27
+- D38
+- D41
+- D53
+- D56
+- D58
+- D81
+- D94
+- D103
+- D108
+- D110
+- D120
+- D121
+- D134
+proposed_decisions:
+- D269
+- D270
+- D271
+- D272
+- D273
+- D274
+depends_on_branches:
+- 'PANT-3845 cardea asks sosia (for s52-twin-and-check-sources)'
+- 'PANT-4920 GigRadar contact check (for s52-twin-and-check-sources)'
+- 'PANT-4925 abuse and goodbye loops in meetings (for s52-etiquette-on-calls; carried to phone calls, not redone)'
+done_when: 'On each role template a call starts with a grant, kept on the call row and shown in the live view; an upgraded install with no grant settings behaves exactly as before; a closed layer is never read; inside L5 never reaches the front and is read only by a thinker pass with nothing from outside beside it; a joiner who is not vouched collapses the grant; the thinker asks every source the grant opens within its own deadline and code works out the layer of each claim; the leak suite passes on every layer, path and template, and the layered talk still scores at least 65.'
+tracks:
+  W:
+    name: The wall
+    stories: [s52-call-grant, s52-layer-names, s52-grant-narrows, s52-grant-widen, s52-l5-behind-thinker, s52-tools-per-call, s52-leak-suite]
+  T:
+    name: The thinker
+    stories: [s52-fact-labels, s52-inside-pass, s52-source-router]
+  S:
+    name: Sources
+    stories: [s52-call-brief, s52-relationship-read, s52-twin-and-check-sources, s52-mnemosyne-levels]
+  P:
+    name: People and manners
+    stories: [s52-erase-and-export, s52-etiquette-on-calls]
+critical_path: [s52-call-grant, s52-layer-names, s52-l5-behind-thinker, s52-fact-labels, s52-inside-pass, s52-source-router, s52-walk]
+deferred:
+- 'A permission engine (OpenFGA, SpiceDB, Cedar): not while a per-call question is a table (D274); Cedar first if install rules outgrow it'
+- 'A short-lived Mnemosyne key per call: a question for Mnemosyne, not a dependency; until then no inside L5 through Mnemosyne'
+- 'A second model checking each claim: only if the leak suite asks for it (D272)'
+- 'A live transfer from one role to another: does not exist today; a new leg with its own grant if built'
+- 'A thinker on Live or realtime calls: as today, none'
+stories:
+- id: s52-call-grant
+  title: A call starts with one grant, written before the first word and kept on the call row
+  complexity: high
+  depends_on: []
+- id: s52-layer-names
+  title: Layers are names over the levels, with a table per template and an upgrade that changes nothing
+  complexity: high
+  depends_on:
+  - s52-call-grant
+- id: s52-grant-narrows
+  title: Assurance and joiners narrow the grant; a joiner who is not vouched collapses it
+  complexity: medium
+  depends_on:
+  - s52-layer-names
+- id: s52-grant-widen
+  title: The operator widens one call with a confirmed press
+  complexity: medium
+  depends_on:
+  - s52-layer-names
+- id: s52-l5-behind-thinker
+  title: Inside L5 is never in the front's context; own records keep their path
+  complexity: high
+  depends_on:
+  - s52-layer-names
+- id: s52-tools-per-call
+  title: Calendar and booking are switched per call
+  complexity: low
+  depends_on:
+  - s52-call-grant
+- id: s52-leak-suite
+  title: A leak suite per layer, grant, path and template
+  complexity: medium
+  depends_on:
+  - s52-l5-behind-thinker
+- id: s52-fact-labels
+  title: Pieces keep their layer, and code works out the layer of each claim
+  complexity: high
+  depends_on:
+  - s52-l5-behind-thinker
+- id: s52-inside-pass
+  title: Inside L5 is read by a pass of its own and comes back as a move or a fixed sentence
+  complexity: high
+  depends_on:
+  - s52-fact-labels
+- id: s52-source-router
+  title: A fan-out stage for answers and notes, with a deadline and room per source
+  complexity: high
+  depends_on:
+  - s52-fact-labels
+- id: s52-call-brief
+  title: What belongs to this call is fetched before the first word and kept as this call's
+  complexity: medium
+  depends_on:
+  - s52-source-router
+- id: s52-relationship-read
+  title: The relationship steers, only from lines the operator wrote, and is never said
+  complexity: medium
+  depends_on:
+  - s52-source-router
+- id: s52-twin-and-check-sources
+  title: The operator's twin and the contact check as sources of the thinker
+  complexity: medium
+  depends_on:
+  - s52-source-router
+  - s52-inside-pass
+- id: s52-mnemosyne-levels
+  title: Mnemosyne is read through a wrapper that asks for the grant's levels and checks each item
+  complexity: medium
+  depends_on:
+  - s52-layer-names
+- id: s52-erase-and-export
+  title: Forget and export reach the grant logs and every read connector
+  complexity: medium
+  depends_on:
+  - s52-call-grant
+  - s52-relationship-read
+- id: s52-etiquette-on-calls
+  title: Abuse without mistaking an accent, and the inside-call breather, on phone calls
+  complexity: medium
+  depends_on: []
+- id: s52-walk
+  title: Walked on every template, with a grant changed in each, and the layered talk measured again
+  complexity: low
+  depends_on:
+  - s52-grant-narrows
+  - s52-grant-widen
+  - s52-tools-per-call
+  - s52-leak-suite
+  - s52-call-brief
+  - s52-relationship-read
+  - s52-twin-and-check-sources
+  - s52-mnemosyne-levels
+  - s52-erase-and-export
+  - s52-etiquette-on-calls

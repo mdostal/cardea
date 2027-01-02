@@ -435,6 +435,8 @@ describe('group update with the shared page (door) on the same program folder (P
     };
     const services = createUpdateServices({
       version: '1.0.0',
+      // This fixture represents a host service, even when the gate itself runs in a container.
+      inContainer: false,
       env: { XDG_CONFIG_HOME: config },
       local: fakeShell,
       root: appDir,

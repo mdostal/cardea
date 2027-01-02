@@ -1,0 +1,24 @@
+id: s52-mnemosyne-levels
+epic: cardea-s52-layered-memory
+title: Mnemosyne is read through a wrapper that asks for the grant's levels and checks each item
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-layer-names
+description: 'Design 9. The memory contract in packages/conversation stays as frozen. A receptionist wrapper over the read-only view asks only for the open levels, checks every returned item''s level and fails closed. Old names stay readable through a fixed map, no re-tag. New names do not collide with the D58 id receptionist. Reissuing a key''s read_levels is D41. No inside L5 through Mnemosyne until there is a key per call.'
+acceptance_criteria:
+- Given a returned item whose level is not open on this call, then it is dropped and counted.
+- Given a record stamped receptionist:<id> before the change, then it is still read as the receptionist's own memory.
+- Given a change of read_levels, then it waits for approval (D41).
+- Given L5 inside open, then the wrapper asks Mnemosyne for no inside level.
+- Given the frozen memory contract test, then it passes unchanged.
+context:
+  notes: 'R/adapters/memory/mnemosyne/descriptor.ts, adapter.ts, layers.ts; C/memory/contract.ts; design 9'
+cross_cutting:
+- concern: standalone-and-pantheon-modes
+  action: Built-in memory keeps working with Mnemosyne off.
+- concern: engine-boundary
+  action: The frozen contract does not change.
+- concern: documentation
+  action: docs/memory.md and the changelog.

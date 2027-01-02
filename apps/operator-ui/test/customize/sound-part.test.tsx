@@ -135,7 +135,7 @@ it('asks before it uses the voice service, with the free answer first', async ()
   fireEvent.click(await screen.findByRole('button', { name: 'Play Soft home' }));
   const free = await screen.findByRole('button', { name: 'Play the sound alone, free' });
   expect(state()).toContain('uses your voice service once');
-  expect(document.activeElement).toBe(free);
+  await waitFor(() => expect(document.activeElement).toBe(free));
   expect(asked().some((one) => 'make_voice' in (one as object))).toBe(false);
   expect(sounding()).toBe(0);
 

@@ -14,6 +14,11 @@ class LongestFirst extends BaseSequencer {
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+// A new receptionist takes the zone of the machine, and the date fixtures are written for America/Chicago. The
+// same zone on every host, so a build host on UTC reads "Tuesday 10 March at 2 PM" as the developer's does.
+// Set here, before the workers start, so each of them has it.
+process.env.TZ = 'America/Chicago';
+
 // Tests run against the engine source, so a single package test needs no prior build.
 const resolve = {
   alias: [

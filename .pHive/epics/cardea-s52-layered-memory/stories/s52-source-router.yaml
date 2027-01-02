@@ -1,0 +1,24 @@
+id: s52-source-router
+epic: cardea-s52-layered-memory
+title: A fan-out stage for answers and notes, with a deadline and room per source
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s52-fact-labels
+description: 'Design 6 and 7. A fan-out stage that both answer and prepare use. Every local source the grant opens is asked at once; network connectors switch on by simple triggers; exact and meaning lookups run in parallel and exact ranks first. Each source has a deadline from its measured 95th percentile (at most 1.2 s local, 2 s network) and its own room (knowledge 6,000, recall 4,000, card and brief 2,000, connector 1,500; 20,000 in all). Network fetches start when the caller''s turn is final. The answer deadline is 8 s with at least 5 s for the model and no split retry; notes keep 20 s. The person is grant.caller.contact; connectors get structured fields, never the caller''s words.'
+acceptance_criteria:
+- Given a source slower than its deadline, then the job goes on without it and logs it as late.
+- Given more pieces than room, then the rest is logged as dropped for room and none is skipped in silence.
+- Given a question that names another person, then every source is asked about grant.caller.contact only.
+- Given a connector request, then it holds ids and indicators and no words of the caller.
+- Given a helium thinker on the fake providers, then the median time from the ask to the caller hearing the answer is within one caller turn, and it is recorded per adapter.
+context:
+  notes: 'C/loop/brain.ts, C/loop/jobs.ts, R/channels/host.ts, R/knowledge/provider.ts, R/calls/recall.ts; design 6, 7; grill-record.md P1 to P3, R1, R4'
+cross_cutting:
+- concern: reuse-before-build
+  action: The desk and job runner of D134, not a new agent framework.
+- concern: trust-boundary
+  action: Caller words are never sent to a connector as a query.
+- concern: documentation
+  action: docs/memory.md and docs/call-latency.md.

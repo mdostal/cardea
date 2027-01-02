@@ -126,7 +126,7 @@ export function sentId(s: ImapConfig, validity: string, n: number, headers: Part
 }
 
 /** The first words a person wrote, without what they quote. */
-async function wordsOf(source: Buffer | undefined): Promise<string> {
+export async function wordsOf(source: Buffer | undefined): Promise<string> {
   if (!source) return '';
   const { text } = await PostalMime.parse(source, { forceRfc822Attachments: true });
   return shorten(plain({ mimeType: 'text/plain', body: { data: Buffer.from(text ?? '').toString('base64url') } }));
@@ -413,7 +413,7 @@ function fromThem(p: Part, who: ReadonlySet<string>): boolean {
 }
 
 /** Why the server could not be read, for the operator. */
-function reasonOf(error: unknown): unknown {
+export function reasonOf(error: unknown): unknown {
   if (error instanceof MailUnreadError) return error;
   const {
     authenticationFailed,

@@ -185,6 +185,8 @@ export function runMailbox(
     compose: mail.compose,
     /** The mail with one address, for the check before sending (s46-gmail). */
     ...(api.search === undefined ? {} : { searchMail: api.search }),
+    /** The whole mailbox, old mail included, for `mail.search` and `mail.thread` (PANT-5010). */
+    ...(api.find === undefined || api.open === undefined ? {} : { findMail: { find: api.find, open: api.open } }),
     /** Sends the operator's daily brief to this mailbox's own address only (PANT-3340). */
     toSelf: mail.toSelf,
     async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {

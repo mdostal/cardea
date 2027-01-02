@@ -1,0 +1,25 @@
+id: s52-relationship-read
+epic: cardea-s52-layered-memory
+title: The relationship steers, only from lines the operator wrote, and is never said
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-source-router
+description: 'Design 5.5 and 9. L4 is a fixed list of relation values plus an operator note of at most 280 characters, from card lines with provenance operator, the graph and a new contacts read capability (Rolodex adapter and none). Lines the model wrote stay data. Special-category terms are refused when written. L4 is closed for a claimed caller and never opens or closes a tool or booking tier.'
+acceptance_criteria:
+- Given a caller who says the operator calls them a partner, then on the next call no steer, tone or tier changes because of it.
+- Given a relation value and an operator note, then the front gets guidance and the caller never hears the value or the note.
+- Given an L4 note with a health or religion term, then it is refused when written.
+- Given the none adapter, then L4 comes from Cardea's own card and graph and standalone loses nothing.
+context:
+  notes: 'R/calls/card.ts (CARD_PROVENANCES), R/calls/card-queue.ts, new R/contracts/contacts-read.ts, R/adapters/contacts-sink/rolodex.ts; design 5.5, 9'
+cross_cutting:
+- concern: guest-leak-prevention
+  action: L4 is never said.
+- concern: standalone-and-pantheon-modes
+  action: Rolodex is an adapter with none; standalone works.
+- concern: generic-core
+  action: No real names or relations in fixtures.
+- concern: documentation
+  action: docs/memory.md, docs/adapters.md and the changelog.

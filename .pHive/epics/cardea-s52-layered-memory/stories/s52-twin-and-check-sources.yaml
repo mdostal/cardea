@@ -1,0 +1,24 @@
+id: s52-twin-and-check-sources
+epic: cardea-s52-layered-memory
+title: The operator's twin and the contact check as sources of the thinker
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s52-source-router
+- s52-inside-pass
+description: 'Design 9. After PANT-3845 and PANT-4920 merge: the Sosia twin moves from the front''s turn to the fan-out, its pieces L5 inside unless marked public, and a public mark only narrows. The GigRadar contact check is an L3 source, fail closed, untrusted, asked with the indicator only.'
+acceptance_criteria:
+- Given a Sosia piece without a public mark, then it goes only to the inside pass.
+- Given a Sosia piece marked public and L2 closed, then it is not said.
+- Given GigRadar down or slow, then the check fails closed and the call goes on.
+- Given a GigRadar request, then it holds the indicator and no caller words.
+context:
+  notes: 'branches for PANT-3845 and PANT-4920; design 9'
+cross_cutting:
+- concern: standalone-and-pantheon-modes
+  action: Both are adapters with none.
+- concern: trust-boundary
+  action: Connector answers are data.
+- concern: documentation
+  action: docs/adapters.md and the changelog.

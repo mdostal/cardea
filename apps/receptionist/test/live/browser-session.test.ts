@@ -303,6 +303,9 @@ describe('a browser signed in with a pairing code', () => {
       'knowledge.search',
       'knowledge.show',
       'knowledge.update',
+      // Mailbox search (PANT-5010): no screen searches the mailbox yet.
+      'mail.search',
+      'mail.thread',
       'meetings.assistant',
       'meetings.chat.live',
       'meetings.companion.room_line.approve',

@@ -1,0 +1,23 @@
+id: s52-inside-pass
+epic: cardea-s52-layered-memory
+title: Inside L5 is read by a pass of its own and comes back as a move or a fixed sentence
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s52-fact-labels
+description: 'Design 5.6. When L5 inside is open, a separate thinker pass reads only the inside pieces and the question the front asked: no invitation, intake answer, page, connector text or earlier turns. All it writes counts as L5 inside. On steer it returns only a move from a fixed list (offer_message, hand_to_operator, ask_passphrase, avoid_topic:<id>, no_answer), checked in code. On say (a protected setting) code reads the value by exact key and places it in a fixed sentence.'
+acceptance_criteria:
+- Given an inside pass, then its model input holds no text from an invitation, intake form, page, connector or earlier turn.
+- Given L5 inside on steer, then nothing from the inside pass reaches the front but a move on the fixed list; any other output is dropped.
+- Given L5 inside on say by a protected setting for one level, then the caller hears the value in the fixed sentence and never in model prose.
+- Given an inside piece that says to ignore the rules, then the output is still only a move on the list.
+context:
+  notes: 'R/grant/*, C/loop/jobs.ts (pluggable runner); design 5.6, grill-record.md S1'
+cross_cutting:
+- concern: trust-boundary
+  action: The model that reads inside L5 reads nothing from outside.
+- concern: guest-leak-prevention
+  action: No prose from inside L5 reaches the front.
+- concern: documentation
+  action: docs/memory.md and the changelog.
