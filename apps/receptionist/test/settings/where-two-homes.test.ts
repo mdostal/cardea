@@ -238,7 +238,7 @@ describe('PANT-3662 two Cardeas on one computer', () => {
   });
 });
 
-/** The update services over the shared fake machine, as an install laid out by scripts/install. */
+/** The update services over the shared fake machine, as an install laid out by the installer. */
 function updates(local: FakeHost) {
   const base = mkdtempSync(join(tmpdir(), 'cardea-two-homes-'));
   return createUpdateServices({

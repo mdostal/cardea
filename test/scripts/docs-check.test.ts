@@ -23,6 +23,7 @@ const CHECKED = [
   'CLAUDE.md',
   'AGENTS.md',
   'answers.example.yaml',
+  'release-files.sha256',
   // All of docs/: the README links many of these, and docs-check follows every link (PANT-3696).
   'docs',
   'skills',

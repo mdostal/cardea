@@ -11,7 +11,7 @@ ticket: PANT-3605
 proof:
 - apps/receptionist/test/update/new-install.test.ts
 - apps/receptionist/test/cli/restart.test.ts
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 description: |
   WHAT. `scripts/install` replaces the program, but a Cardea that already runs kept the old version
   until someone restarted it. The installer now stamps every program it builds; a running Cardea

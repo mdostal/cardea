@@ -21,7 +21,7 @@ export function rentSummary(
   return [
     `Rent OVH US ${input.plan} in ${input.region}, month to month, on the preferred payment method.`,
     ovhPrice(input),
-    `Then install the server as scripts/install-server does (a web server with a certificate for ${input.address ?? 'the web name you give'}, a firewall, signed updates, start at boot) and copy ${input.slug} there over SSH without secrets.`,
+    `Then install the server as the server installer does (a web server with a certificate for ${input.address ?? 'the web name you give'}, a firewall, signed updates, start at boot) and copy ${input.slug} there over SSH without secrets.`,
   ].join(' ');
 }
 

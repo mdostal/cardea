@@ -109,16 +109,11 @@ describe('scripts/audit-security, the outside tools', () => {
     expect(shell.slice(0, 3)).toEqual(['-x', '-S', 'warning']);
     // Scripts with no file ending are found by their first line; other kinds of file are not handed over.
     expect(shell).toEqual(
-      expect.arrayContaining([
-        'scripts/install',
-        'scripts/install-server',
-        'scripts/verify',
-        'scripts/hooks/pre-commit',
-      ]),
+      expect.arrayContaining(['scripts/live-acceptance', 'scripts/verify', 'scripts/hooks/pre-commit']),
     );
     expect(shell.slice(3).filter((path) => /\.(?:mjs|ts|json|md)$/.test(path))).toEqual([]);
 
-    expect(run.args('hadolint').sort()).toEqual(['Dockerfile', 'scripts/live-acceptance-server/Containerfile']);
+    expect(run.args('hadolint').sort()).toEqual(['Dockerfile']);
 
     // gitleaks reads a copy of the tracked files, so nothing untracked or built is read, and the copy is removed.
     const [mode, copy, ...rest] = run.args('gitleaks');
