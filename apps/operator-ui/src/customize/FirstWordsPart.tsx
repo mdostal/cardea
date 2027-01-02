@@ -32,7 +32,7 @@ const WORDS: Record<Where, { setting: string; title: string; own: string }> = {
 export function readyLines(where: Where, inside: boolean): readonly string[] {
   if (where === 'asked') {
     return [
-      "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?",
+      "No, I'm not a person. I'm {name}, an AI assistant for {answers_for}. How can I help?",
       "I'm not a person, no, but I can sort most things out for you. What do you need?",
       "Not a person, no. I'm {name}. If you would rather speak to somebody here, I can take a message for them.",
     ];
