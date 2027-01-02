@@ -21,7 +21,7 @@
 //
 // The tag is vX.Y.Z and its version must match the root package.json at that tag.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,17 @@ import { gzipSync } from 'node:zlib';
 import { writePrebuilt } from './prebuilt.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+/** The GNU tar a release is packed with (its --sort and --owner make the archive the same each time): `gtar` where
+ *  the system tar is another one, as on a Mac with GNU tar from Homebrew. test/scripts/prebuilt.test.ts looks the same
+ *  way. */
+function gnuTar() {
+  for (const name of ['gtar', 'tar']) {
+    const run = spawnSync(name, ['--version'], { encoding: 'utf8' });
+    if (run.status === 0 && run.stdout.includes('GNU tar')) return name;
+  }
+  return undefined;
+}
 
 function fail(message) {
   process.stderr.write(`release-sign: ${message}\n`);
@@ -88,6 +99,7 @@ if (key.asymmetricKeyType !== 'ed25519') fail('the key is not an Ed25519 private
 mkdirSync(out, { recursive: true });
 const name = `cardea-${version}.tar.gz`;
 if (compiled) {
+  const tar = gnuTar() ?? fail('packing the compiled program needs GNU tar (on a Mac: brew install gnu-tar)');
   const work = mkdtempSync(join(tmpdir(), 'cardea-release-'));
   try {
     execFileSync('tar', ['-x', '-C', work], { input: git('archive', '--format=tar', tag), maxBuffer: 1 << 30 });
@@ -102,7 +114,7 @@ if (compiled) {
     writePrebuilt(work, version);
     const day = git('log', '-1', '--format=%ct', tag).toString('utf8').trim();
     const plain = execFileSync(
-      'tar',
+      tar,
       [
         '--sort=name',
         `--mtime=@${day}`,
