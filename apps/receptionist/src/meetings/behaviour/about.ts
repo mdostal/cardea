@@ -11,6 +11,7 @@
 // The company is a name made from the organiser's domain, and only when the organiser is not the operator's side
 // and not a free-mail provider (the static list of public mail providers; no vetting result is read).
 import { normaliseCalendarAddress } from '../../calendar/select.js';
+import { holdsHidden } from '../../text/hidden.js';
 import { isFreeMail, registrableDomain } from '../../triage/signals.js';
 
 /** What the opening says about this meeting; every field is optional, and absent ones are not guessed. */
@@ -29,8 +30,6 @@ export interface MeetingAbout {
 export const TITLE_SAID_MAX = 80;
 export const TITLE_WORDS_MAX = 12;
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is looked for
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const LINK_OR_ADDRESS = /(https?:|www\.|@|\.(com|net|org|io|example)\b|\d{4,})/i;
 const MARKUP = /[<>{}[\]|\\`$#*_~^"]/;
 const TALKS_TO_A_MODEL =
@@ -38,7 +37,7 @@ const TALKS_TO_A_MODEL =
 
 /** The title of this meeting's invitation as it may be said, or undefined when it must not be. */
 export function speakableTitle(raw: string | undefined): string | undefined {
-  if (raw === undefined || CONTROL.test(raw)) return undefined;
+  if (raw === undefined || holdsHidden(raw, 'control')) return undefined;
   const title = raw.replace(/\s+/g, ' ').trim();
   if (title === '' || title.length > TITLE_SAID_MAX || title.split(' ').length > TITLE_WORDS_MAX) return undefined;
   if (LINK_OR_ADDRESS.test(title) || MARKUP.test(title) || TALKS_TO_A_MODEL.test(title)) return undefined;

@@ -215,7 +215,7 @@ live('contacts_sink.rolodex against rolodex serve', () => {
     if (!contact) throw new Error('not in Rolodex');
     expect(contact.handles).toEqual([{ kind: 'linkedin', value: 'https://www.linkedin.com/in/sam-example' }]);
     expect(contact.emails).toEqual(['sam@example.com']);
-    expect(contact.phones).toEqual(['+15555550123']);
+    expect(contact.phones).toEqual(['+13125550123']);
     expect(contact.source).toMatchObject({ system: 'cardea', install: base.source.install, kind: 'meeting' });
     // What the guest said is held as labelled guest text, never as the operator's own words.
     expect(contact.untrusted?.name).toMatchObject({ value: base.untrusted.name, trust: 'untrusted' });

@@ -31,7 +31,7 @@ describe('meeting runner: state events and isolation from live calls (J3.07)', (
         target: {
           platform: 'zoom',
           link: `https://zoom.example/j/${LINK_MARKER}`,
-          dialIn: { e164: '+15550100199', digits: `${DIGITS_MARKER}#` },
+          dialIn: { e164: '+13035550199', digits: `${DIGITS_MARKER}#` },
         },
       });
       await settle();

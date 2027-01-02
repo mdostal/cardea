@@ -13,7 +13,7 @@ import type { HomePath } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { slug } from './fixtures.js';
 
-const FAKE_CALLER = '+15550100123';
+const FAKE_CALLER = '+13035550123';
 
 const homes: string[] = [];
 afterEach(() => {

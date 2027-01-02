@@ -4,6 +4,7 @@
 // vertices each expression moves. Of the skeleton, the parts the motion moves are kept (body, neck, head, wings,
 // ears, tail; PANT-4483), with up to four of them per vertex; every other bone goes with the part above it.
 
+import { withoutHidden } from '../../text/hidden.js';
 import { type RigPart, rigBones } from './rig.js';
 
 /** Total vertices and triangles one live face may draw, so a huge model cannot stall the camera. */
@@ -406,8 +407,7 @@ function hingeDelta(
 
 function textOf(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: strips control characters from model metadata
-  const clean = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+  const clean = withoutHidden(value, 'control', { by: ' ' }).trim();
   return clean ? clean.slice(0, max) : undefined;
 }
 

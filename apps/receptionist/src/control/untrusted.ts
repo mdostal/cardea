@@ -5,6 +5,7 @@
 // output byte cap.
 import { z } from 'zod';
 import type { UntrustedSource } from '../events/types.js';
+import { withoutHidden } from '../text/hidden.js';
 
 /** Default per-field character cap for untrusted text. */
 export const DEFAULT_FIELD_TEXT_CAP = 4096;
@@ -163,16 +164,12 @@ function hasUnmarkedStringLeaf(schema: z.ZodType): boolean {
 // C0 and C1 control characters except tab (\t) and newline (\n), Unicode bidirectional
 // controls (U+061C, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069), and zero-width
 // characters (U+200B-U+200D, U+2060, U+FEFF).
-const STRIPPED_CHARS =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-  /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
-
 /**
  * Strips C0/C1 control characters (except newline and tab), Unicode bidirectional control
  * characters and zero-width characters, then truncates to `maxChars` code points.
  */
 export function stripAndCap(text: string, maxChars = DEFAULT_FIELD_TEXT_CAP): { text: string; truncated: boolean } {
-  const clean = text.replace(STRIPPED_CHARS, '');
+  const clean = withoutHidden(text, 'hidden', { keep: '\t\n' });
   const chars = Array.from(clean);
   if (chars.length <= maxChars) return { text: clean, truncated: false };
   return { text: chars.slice(0, maxChars).join(''), truncated: true };

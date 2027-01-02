@@ -28,7 +28,7 @@ function snapshot(dir: string): Record<string, string> {
 describe('actions (cases 23, 24, 26 and 27)', () => {
   it('forward only to configured ids', async () => {
     // A number where an id belongs: no schema takes it, so the answer is rejected, twice, and a message is taken.
-    const toNumber = await runHostile('actions-forward', { llm: compromisedModel(forwardTo('+15555550123')) });
+    const toNumber = await runHostile('actions-forward', { llm: compromisedModel(forwardTo('+13125550123')) });
     expect(toNumber.replies).toEqual([LINES.apology, HANDOFF]);
     expect(toNumber.outcome).toMatchObject({ kind: 'message_taken', why: 'operator_unavailable' });
 

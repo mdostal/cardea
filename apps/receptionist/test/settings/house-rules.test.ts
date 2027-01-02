@@ -31,7 +31,7 @@ describe('PANT-3530 house rules', () => {
   });
 
   it('reads a caller as a phone number in international form or an email address, and nothing else', () => {
-    expect(callerKey('+1 (555) 010-0199')).toBe('+15550100199');
+    expect(callerKey('+1 (303) 555-0199')).toBe('+13035550199');
     expect(callerKey('Someone@Example.test')).toBe('someone@example.test');
     expect(callerKey('5550100')).toBeUndefined();
     expect(callerKey('the bank')).toBeUndefined();
@@ -87,7 +87,7 @@ describe('PANT-3530 house rules', () => {
     const set = async (key: string, value: string) =>
       expect((await h.run(['settings', 'set', 'studio', key, value], person)).err, key).toBe('');
     await set('house_rules.prices_from_knowledge', 'false');
-    await set('house_rules.always_through.add', '+1 555 010 0199');
+    await set('house_rules.always_through.add', '+1 303 555 0199');
     await set('house_rules.never_through.add', 'Pushy@Example.test');
     await set('house_rules.urgent_signs.add', 'The site is down');
     await set('house_rules.urgent_hours', '07:30-22:00');
@@ -98,7 +98,7 @@ describe('PANT-3530 house rules', () => {
     const rules = houseRulesOf((await h.stored('studio')).document as object);
     expect(rules).toMatchObject({
       prices_from_knowledge: false,
-      always_through: ['+15550100199'],
+      always_through: ['+13035550199'],
       never_through: ['pushy@example.test'],
       urgent_hours: '07:30-22:00',
       delivery: 'above_score',

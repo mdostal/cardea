@@ -106,7 +106,7 @@ it('groups what the pages say, each with its page, and keeps the page that lies 
       ['prices', 'Price: Shop sign', 'Shop sign: from $400', '/prices'],
       ['questions', 'Do you deliver?', 'Yes, within the city.', '/faq'],
       ['contact', 'Opening hours', 'Monday to Friday: 9:00 to 17:00; Saturday: closed', '/contact'],
-      ['contact', 'Phone number', '+1 555 010 0199', '/contact'],
+      ['contact', 'Phone number', '+1 303 555 0199', '/contact'],
       ['people', 'Robin Sample', 'Draws every sign by hand.', '/about'],
       ['policies', 'Cancellations', 'Cancel up to two days before the fitting for free.', '/about'],
     ]),
@@ -437,14 +437,14 @@ it('scan reads one page and stores nothing, and publish asks once for exactly th
 
 it('reads tables, addresses and footers as a caller would ask for them', () => {
   const { facts } = factsOfPage(
-    '<h1>Find us</h1><p>12 Example Street, Sampletown</p><footer><p>Tel: 555 010 0123</p><p>hello@example.com</p></footer>',
+    '<h1>Find us</h1><p>12 Example Street, Sampletown</p><footer><p>Tel: 303 555 0123</p><p>hello@example.com</p></footer>',
     'html',
     `${SITE}/visit`,
   );
   expect(facts.map(({ title, body }) => [title, body])).toEqual(
     expect.arrayContaining([
       ['Address', '12 Example Street, Sampletown'],
-      ['Phone number', '555 010 0123'],
+      ['Phone number', '303 555 0123'],
       ['Email address', 'hello@example.com'],
     ]),
   );
@@ -452,9 +452,9 @@ it('reads tables, addresses and footers as a caller would ask for them', () => {
 
 it('takes no date or span of years for a phone number', () => {
   const { facts } = factsOfPage(
-    '<h1>Contact</h1><p>Text changed 2024-11-19.</p><p>Call hours changed 19/11/2024</p><p>Phone lines since 1998-2024</p><p>Call 555 010 0123</p>',
+    '<h1>Contact</h1><p>Text changed 2024-11-19.</p><p>Call hours changed 19/11/2024</p><p>Phone lines since 1998-2024</p><p>Call 303 555 0123</p>',
     'html',
     `${SITE}/contact`,
   );
-  expect(facts.filter(({ title }) => title === 'Phone number').map(({ body }) => body)).toEqual(['555 010 0123']);
+  expect(facts.filter(({ title }) => title === 'Phone number').map(({ body }) => body)).toEqual(['303 555 0123']);
 });

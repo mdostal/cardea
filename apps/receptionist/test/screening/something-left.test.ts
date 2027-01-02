@@ -20,7 +20,7 @@ it.each([
   [['Hi, I would like to talk to Robin about the roof.']],
   [['Tell Robin the van is ready.']],
   [['Can I speak to Robin? The delivery is late again.']],
-  [['Call me on 555 010 0123.']],
+  [['Call me on 303 555 0123.']],
   [['robin@example.com']],
 ])('%j leaves something', (said) => {
   expect(leftSomething(said)).toBe(true);

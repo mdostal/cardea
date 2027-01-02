@@ -135,7 +135,7 @@ describe('PANT-2790 a reviewed call becomes a regression test', () => {
           say: 'Of course, I will take a message for the studio.',
           action: {
             type: 'take_message',
-            message: { callerName: 'Riley Sample', callbackNumber: '+15555550100', reason: 'asked for a message' },
+            message: { callerName: 'Riley Sample', callbackNumber: '+13125550100', reason: 'asked for a message' },
           },
           facts: {},
         },

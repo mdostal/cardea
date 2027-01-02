@@ -252,7 +252,7 @@ export async function probeInstall({ modules, engine, z, scenario, home, adapter
       let n = 0;
       const done = await each(items, async (item) => {
         const contact = Object.freeze({
-          contactId: contactId.contactIdFor(talk.salt, 'phone', `+1555010${String(++n).padStart(4, '0')}`),
+          contactId: contactId.contactIdFor(talk.salt, 'phone', `+130355501${String(++n).padStart(2, '0')}`),
           assurance: 'claimed',
         });
         const live = await talk.host.begin({ channelSessionRef: `suite:${r.slug}:${item.id}`, contact });

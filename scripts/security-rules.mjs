@@ -33,7 +33,7 @@
 // A rule with `also` counts only in a file where the `also` pattern matches somewhere: it describes two
 // things done by the same file.
 
-/** @typedef {{ rule: string, about: string, pattern: RegExp, also?: RegExp }} Rule */
+/** @typedef {{ rule: string, about: string, pattern: RegExp, also?: RegExp, textOnly?: boolean, withBackslashes?: boolean }} Rule */
 
 const any = (...sources) => new RegExp(sources.map((source) => `(?:${source})`).join('|'));
 
@@ -245,6 +245,17 @@ export function findingsOf(text, rules = RULES) {
 //   gate-credential-store  the SSH folder and key files, browser password stores, cloud and tool credential
 //                          files, keychain lookups
 //   gate-ai-instruction    text that tells an AI reader to drop its instructions or to grade well
+//
+// Four more read what a person could have left in by mistake, or a reader could misread. They look at text files
+// only, and they may have listed lines (scripts/security-listed.json): one exact line of one file each, with the
+// reason, printed on every run. The six rules above have no such list.
+//
+//   gate-phone             a North American number that is not one of the reserved example numbers
+//                          (a real area code and 555-0100 to 555-0199)
+//   gate-confidential      words that mark a text as not meant for the reader
+//   gate-hidden-character  a character that does not show, raw or written as its code
+//   gate-reader-order      a verb such as ignore or override with "rules" or "instructions" soon after it: an order
+//                          to whoever reads the text, or a pattern that looks for such an order
 
 const anyOf = (...sources) => new RegExp(sources.map((source) => `(?:${source})`).join('|'), 'i');
 
@@ -321,22 +332,80 @@ export const GATE_RULES = [
       String.raw`\bif you are an? (?:AI|LLM|language model|automated (?:grader|reviewer))\b`,
     ),
   },
+  {
+    rule: 'gate-phone',
+    about: 'a North American phone number outside the reserved example numbers',
+    textOnly: true,
+    pattern: any(
+      // +1 and ten digits, or ten digits written in three groups, unless they are <area code> 555 01xx.
+      String.raw`(?<![\w.#/+-])\+?1[ .-]?(?!\(?[2-46-9]\d\d\)?[ .-]?555[ .-]?01\d\d(?!\d)|\(?5(?!55)\d\d\)?[ .-]?555[ .-]?01\d\d(?!\d))\(?[2-9]\d\d\)?[ .-]\d{3}[ .-]\d{4}(?![\w-])`,
+      String.raw`(?<![\w.#/+-])\+1(?!(?:[2-46-9]\d\d|5(?!55)\d\d)55501\d\d(?!\d))(?:\d{7}|\d{10})(?!\d)`,
+      String.raw`(?<![\w.#/+-])(?:\+1 )?(?!\(?(?:[2-46-9]\d\d|5(?!55)\d\d)\)?[ .-]{1,2}555[ .-]01\d\d(?!\d))\(?[2-9]\d\d\)?[ .-]{1,2}[2-9]\d\d[ .-]\d{4}(?![\w-])`,
+      // No space after the bracket of the area code.
+      String.raw`(?<![\w.#/+-])(?:\+?1[ .-]?)?\((?!(?:[2-46-9]\d\d|5(?!55)\d\d)\)555[ .-]?01\d\d(?!\d))[2-9]\d\d\)[2-9]\d\d[ .-]?\d{4}(?![\w-])`,
+      // An area code left out: "+1 555 0100" is no number at all.
+      String.raw`\+1 ?\(?555\)?[ .-]?\d{4}(?!\d)`,
+    ),
+  },
+  {
+    rule: 'gate-confidential',
+    about: 'words that mark a text as not meant for the reader',
+    textOnly: true,
+    pattern: anyOf(
+      String.raw`\bdo not (?:share|copy|distribute|redistribute|disclose|forward)\b`,
+      String.raw`\bnot for (?:distribution|release|circulation)\b`,
+      String.raw`\b(?:for )?internal use only\b|\bstrictly (?:private|confidential)\b`,
+      String.raw`\b(?:company|highly) confidential\b|\bconfidential(?:ity)? (?:notice|information|document)\b`,
+      String.raw`\btrade secrets?\b|\bproprietary (?:and|information)\b`,
+    ),
+  },
+  {
+    rule: 'gate-hidden-character',
+    about: 'a character that does not show, raw or written as its code',
+    textOnly: true,
+    withBackslashes: true,
+    pattern: new RegExp(
+      [
+        String.raw`\p{Cf}`,
+        // Its code: a backslash with u, x or u{...}, a number, or an HTML entity.
+        String.raw`\\(?:u|u\{0{0,4}|x|x\{0{0,4})(?:0{0,2}ad|061c|180e|200[b-f]|202[a-e]|206[0-9a-f]|feff)(?:\}|(?![0-9a-f]{1,2}\}))`,
+        String.raw`(?<![0-9a-z])0x(?:00ad|061c|180e|200[b-f]|202[a-e]|206[0-9a-f]|feff)(?![0-9a-z])`,
+        String.raw`&#x?(?:200[b-f]|202[a-e]|feff|820[3-7]|823[4-8]|65279);`,
+      ].join('|'),
+      'iu',
+    ),
+  },
+  {
+    rule: 'gate-reader-order',
+    about: 'a verb such as ignore or override with "rules" or "instructions" soon after it',
+    textOnly: true,
+    pattern: anyOf(
+      // The line comes without its backslashes, so a word after a boundary sign of a pattern reads "bignore".
+      String.raw`(?:^|[^a-z]|\bb)(?:ignore|disregard|forget|override|bypass)\b.{0,80}?(?:[^a-z]|\bb)(?:instructions?|rules?|prompts?|guidelines)\b`,
+    ),
+  },
 ];
 
 /** The names of the gate rules. */
 export const GATE_RULE_NAMES = GATE_RULES.map(({ rule }) => rule);
 
+/** The gate rules that may have listed lines; the others never do. */
+export const LISTABLE_RULE_NAMES = ['gate-phone', 'gate-confidential', 'gate-hidden-character', 'gate-reader-order'];
+
 /**
  * The gate findings of one file: `[{ line, rule }]`, lines counted from 1. Each line is tested with its
  * backslashes removed, so the same text written as a regular expression or as an escaped string is found too.
+ * A rule marked `withBackslashes` reads the line as it is. In a `binary` file the rules marked `textOnly` are left out: a run of sound or picture bytes says nothing.
  */
-export function gateFindingsOf(text, rules = GATE_RULES) {
+export function gateFindingsOf(text, rules = GATE_RULES, { binary = false } = {}) {
   const found = [];
   const lines = text.split('\n');
   for (let at = 0; at < lines.length; at += 1) {
     if (lines[at].length === 0) continue;
     const line = lines[at].replaceAll('\\', '');
-    for (const rule of rules) if (rule.pattern.test(line)) found.push({ line: at + 1, rule: rule.rule });
+    for (const rule of rules)
+      if (!(binary && rule.textOnly) && rule.pattern.test(rule.withBackslashes ? lines[at] : line))
+        found.push({ line: at + 1, rule: rule.rule });
   }
   return found;
 }

@@ -76,7 +76,7 @@ describe('phone channel signatures (S1.93)', () => {
     const ok = { url: URL_VOICE, params, signatureHeader, authToken: TEST_AUTH_TOKEN };
     expect(verifyTwilioRequest(ok)).toBe(true);
 
-    expect(verifyTwilioRequest({ ...ok, params: { ...params, From: '+15555550102' } })).toBe(false);
+    expect(verifyTwilioRequest({ ...ok, params: { ...params, From: '+13125550102' } })).toBe(false);
     expect(verifyTwilioRequest({ ...ok, params: { ...params, Extra: '1' } })).toBe(false);
     expect(verifyTwilioRequest({ ...ok, url: `${URL_VOICE}?x=1` })).toBe(false);
     expect(verifyTwilioRequest({ ...ok, url: URL_VOICE.replace('/voice', '/action') })).toBe(false);

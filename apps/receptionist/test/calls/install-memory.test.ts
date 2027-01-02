@@ -22,7 +22,7 @@ import { openSystemStore } from '../../src/store/system-store.js';
 import { slug } from '../store/fixtures.js';
 import { drain, engineConfig, fakeLlm, partyTurn } from './support.js';
 
-const CALLER_PHONE = '+15550100999';
+const CALLER_PHONE = '+13035550199';
 const dirs: string[] = [];
 
 afterEach(() => {

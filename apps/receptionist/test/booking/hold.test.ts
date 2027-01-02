@@ -41,7 +41,7 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
       adapter,
       store,
       settings: { ...defaults, event_type: '101' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
@@ -88,7 +88,7 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
       adapter,
       store,
       settings: { ...defaults, event_type: '101' },
-      contact: { contactId: '+15550100456', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550156', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:05:00.000Z'),
       confirmedEmail: 'sam@example.com',
     });

@@ -9,6 +9,7 @@ import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import { AGENT_PEER_ID, AGENT_REQUEST_METHODS, AGENT_REQUEST_RESULTS } from '../contracts/agent-peers.js';
 import type { Store } from '../store/sqlite.js';
+import { withoutHidden } from '../text/hidden.js';
 
 /** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory (B2.11, B2.16). */
 export const LIFECYCLE_AUDIT_KINDS = [
@@ -508,8 +509,7 @@ export const MAX_AUDIT_CLIENT_LENGTH = 64;
 /** Strips control characters and caps an outside-supplied client name at 64 characters (B6b.28). */
 export function sanitizeClientName(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional stripping of control chars from untrusted clientInfo.
-  const cleaned = raw.replace(/[\x00-\x1f\x7f-\x9f]/g, '').trim();
+  const cleaned = withoutHidden(raw, 'control').trim();
   if (cleaned === '') return undefined;
   return cleaned.slice(0, MAX_AUDIT_CLIENT_LENGTH);
 }

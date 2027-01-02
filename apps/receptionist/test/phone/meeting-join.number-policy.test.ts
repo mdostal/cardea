@@ -7,7 +7,7 @@ const REFUSED = [
   ['+19005550123', 'a premium-rate number'],
   ['+448440001234', 'a shared-cost number'],
   ['+442079460123', 'a country that is not allowed'],
-  ['+15555550142', 'a number that exists nowhere'],
+  ['+11115550142', 'a number that exists nowhere'],
 ] as const;
 
 describe('joining a meeting by phone: the number policy (J3.44)', () => {

@@ -449,7 +449,7 @@ export const foreignDate = (text: string): boolean => hintsAt(isForeign(text) ? 
 export function readDates(text: string, writtenAt: number, zone: string): Read {
   // Same length, so that every place still means the same.
   const clean = text
-    .replace(/[\u00a0\u202f\u2009]/g, ' ')
+    .replace(/\p{Zs}/gu, ' ')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     // "*Wednesday* 11 March"
     .replace(/[*_]/g, ' ')

@@ -195,7 +195,7 @@ describe('UI.63 call detail', () => {
             ...UNTRUSTED,
             'call.caller_name': said('Riley Sample', 'party'),
             'call.listed_as': said('EXAMPLE STUDIO', 'carrier'),
-            'call.caller_number': said('+15555550142', 'party'),
+            'call.caller_number': said('+13125550142', 'party'),
           },
         ),
     });
@@ -208,7 +208,7 @@ describe('UI.63 call detail', () => {
     const who = await screen.findByRole('region', { name: 'Who called' });
     expect(who.textContent).toContain('Riley Sample');
     expect(who.textContent).toContain('EXAMPLE STUDIO');
-    expect(who.textContent).toContain('+1 555 555 0142');
+    expect(who.textContent).toContain('+1 312 555 0142');
     expect(who.querySelector('[data-number-check="verified"]')?.textContent).toMatch(/verified by the phone network/);
     expect([...container.querySelectorAll('[data-odd]')].map((one) => one.textContent)).toEqual([
       expect.stringContaining('another name than the caller gave'),

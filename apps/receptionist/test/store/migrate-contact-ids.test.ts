@@ -15,7 +15,7 @@ import { openStore } from '../../src/store/sqlite.js';
 
 const OLD_SALT = 'old-receptionist-salt-0001';
 const INSTALL_SALT = 'new-install-salt-9999';
-const CALLER_PHONE = '+15550100456';
+const CALLER_PHONE = '+13035550156';
 const ANON_OLD_ID = 'ct_00000000000000000000anon';
 
 const dirs: string[] = [];

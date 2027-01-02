@@ -122,8 +122,8 @@ describe('one call, one contact, at most one email', () => {
   });
 
   it('on the never list: a message only, not heard out and not asked for a page', async () => {
-    const never = { 'house_rules.never_through.add': '+15550100199' };
-    const { contacts, emails } = await sellerCalls(never, '+15550100199');
+    const never = { 'house_rules.never_through.add': '+13035550199' };
+    const { contacts, emails } = await sellerCalls(never, '+13035550199');
     expect(contacts.map((row) => row.proposal.trusted.outcome)).not.toContain('seller');
     expect(emails).toEqual([]);
   });

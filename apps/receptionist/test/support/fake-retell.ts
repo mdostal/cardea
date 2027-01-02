@@ -9,7 +9,7 @@ import { sign } from '../../src/adapters/phone-agent/retell/signature.js';
 /** A made-up key: never a real one. */
 export const FAKE_RETELL_KEY = 'key_fake_retell_0000000000000000';
 /** A number already in the fake account. */
-export const FAKE_RETELL_NUMBER = '+15555550142';
+export const FAKE_RETELL_NUMBER = '+13125550142';
 
 export interface RecordedRequest {
   readonly method: string;

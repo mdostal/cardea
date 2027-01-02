@@ -323,4 +323,4 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
 /** A target the scripted joiner takes: an invented link on an example domain. */
 export const EXAMPLE_TARGET_LINK = 'https://meet.example.com/j/0000000000?pwd=MARKER-LINK-7f3a';
 export const EXAMPLE_DIAL_DIGITS = '0000000000#,,4815162342#';
-export const EXAMPLE_DIAL_E164 = '+15555550142';
+export const EXAMPLE_DIAL_E164 = '+13125550142';

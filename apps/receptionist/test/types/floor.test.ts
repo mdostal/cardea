@@ -33,7 +33,7 @@ describe('M5.66 assurance floor enforcement', () => {
       ).err,
     ).toBe('');
     expect(
-      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro'], person)).err,
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+13035550101', 'plan', 'Pro'], person)).err,
     ).toBe('');
 
     const shown = await h.run(['settings', 'rules', 'show', 'studio', '--json']);
@@ -57,7 +57,7 @@ describe('M5.66 assurance floor enforcement', () => {
     });
     onCleanup(() => runtime.close());
 
-    const contact = phoneTestContact(runtime.salt, '+15550101', 'carrier_attested');
+    const contact = phoneTestContact(runtime.salt, '+13035550101', 'carrier_attested');
     await runPhoneTurn(runtime.host, contact, 'What is my plan?');
 
     const given = llm.requests[0]?.input.context ?? [];

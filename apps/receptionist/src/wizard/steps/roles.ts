@@ -31,6 +31,7 @@ import {
 import { JOB_SUFFIX } from '../../assistants/names.js';
 import { defaults as DEFAULT_LEVELS, isOutsideLevel } from '../../knowledge/catalogue.js';
 import { parseSlug, SLUG_MAX_LENGTH } from '../../store/slug.js';
+import { escapedForTerminal } from '../../text/hidden.js';
 import { pickedOf } from '../options.js';
 import type { CoreWizardStep, PlanField } from '../plan.js';
 import { freeShortName, shortNameFrom } from '../short-name.js';
@@ -653,11 +654,7 @@ export function rolesNeedPerson(answers: Answers, onFile?: RolesOnFile): boolean
 }
 
 /** Text someone typed, safe on one terminal line: quoted, with control and direction characters escaped. */
-const quoted = (value: string): string =>
-  JSON.stringify(value).replace(
-    /[\u007f-\u009f\u2028-\u202e\u2066-\u2069]/gu,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
+const quoted = (value: string): string => escapedForTerminal(JSON.stringify(value));
 
 /** What a person approves when a setup waits for them: each role, what it reads, and each assistant (D41). */
 export function roleApprovalSummary(given: Answers): string {

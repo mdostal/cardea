@@ -7,6 +7,7 @@
 
 import { PERSONA_CAPS } from '../settings/persona.js';
 import { DEFAULT_MEMORY_ADAPTER, TYPE_PRESETS } from '../settings/presets.js';
+import { escapedForTerminal } from '../text/hidden.js';
 import { shortNameFrom } from '../wizard/short-name.js';
 import { REACH_BROWSER_VOICE_KEY, REACH_PHONE_KEY } from '../wizard/steps/reach.js';
 import { RECORDING_AUDIO_KEY } from '../wizard/steps/recording.js';
@@ -327,11 +328,7 @@ export function nextOf(connection: Connection, slug: string): string {
 }
 
 /** Their words as one line of plain text: no control or direction characters reach the terminal. */
-const line = (text: string): string =>
-  JSON.stringify(text).replace(
-    /[\u007f-\u009f\u2028-\u202e\u2066-\u2069]/gu,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
+const line = (text: string): string => escapedForTerminal(JSON.stringify(text));
 
 /** The terminal view of a plan: one card each, assumed answers marked, then the protected changes and the connections. */
 export function planText(plan: IntakePlan): string {

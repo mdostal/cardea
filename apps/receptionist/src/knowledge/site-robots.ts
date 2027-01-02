@@ -1,5 +1,7 @@
 // What a site's robots.txt lets this reader open (PANT-3520, RFC 9309). The file is data from outside: it can
 // only take pages away and name a sitemap, never add an address the reader may not reach.
+
+import { withoutByteOrderMark } from '../text/hidden.js';
 import { READER_NAME } from './page.js';
 
 const LINES_MAX = 5000;
@@ -55,7 +57,7 @@ export function parseRobots(text: string, name: string = READER_NAME): Robots {
   let naming = false;
   let count = 0;
   for (const raw of text.split(/\r\n|\r|\n/).slice(0, LINES_MAX)) {
-    const line = raw.replace(/^\uFEFF/, '').replace(/#.*$/, '');
+    const line = withoutByteOrderMark(raw).replace(/#.*$/, '');
     const colon = line.indexOf(':');
     if (colon < 0) continue;
     const field = line.slice(0, colon).trim().toLowerCase();

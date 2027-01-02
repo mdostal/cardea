@@ -82,8 +82,8 @@ describe('calls placed through Plivo', () => {
     expect(source.text).toContain('const target = await targets.resolve(targetId);');
     const rung: string[] = [];
     const ask = {
-      line: { number: '+15550100103', answerUrl: 'https://cardea.example/ring' },
-      callerNumber: '+15550100123',
+      line: { number: '+13035550103', answerUrl: 'https://cardea.example/ring' },
+      callerNumber: '+13035550123',
       ringSeconds: 25,
     };
     const ring = (targetId: string, e164?: string) =>
@@ -93,9 +93,9 @@ describe('calls placed through Plivo', () => {
         targetId,
         ask,
       );
-    expect(await ring('desk', '+15550100142')).toEqual({ rang: true, request: 'request', number: '+15550100142' });
+    expect(await ring('desk', '+13035550142')).toEqual({ rang: true, request: 'request', number: '+13035550142' });
     for (const [id, e164] of [
-      ['+15550100199', '+15550100142'],
+      ['+13035550199', '+13035550142'],
       ['desk', undefined],
       ['desk', 'sip:x'],
     ] as const)
@@ -103,7 +103,7 @@ describe('calls placed through Plivo', () => {
     // Neither the phone they call from nor the line itself.
     for (const own of [ask.callerNumber, ask.line.number])
       expect(await ring('desk', own)).toEqual({ rang: false, why: 'callers_own_phone' });
-    expect(rung).toEqual(['15550100142']);
+    expect(rung).toEqual(['13035550142']);
   });
 
   it('a meeting is dialled in one place, after the number policy said yes to that very number', () => {

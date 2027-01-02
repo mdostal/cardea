@@ -33,8 +33,8 @@ import { pickByTyping } from './select-by-keys.js';
 
 const SHOTS = process.env.CARDEA_UI_E2E_SHOTS;
 const axeSource = (createRequire(import.meta.url)('axe-core') as { source: string }).source;
-const OTHER_NUMBER = '+15555550143';
-const CALLER = '+15555550188';
+const OTHER_NUMBER = '+13125550143';
+const CALLER = '+13125550188';
 const WIDE = { width: 1440, height: 900 };
 const NARROW = { width: 390, height: 844 };
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);

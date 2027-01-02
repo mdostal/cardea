@@ -19,7 +19,7 @@ Changing needs `cardea mcp --scope write`. Choosing another provider needs `--sc
 
 - A change that lets the receptionist say more, reach more people, record or spend becomes a `pending_approval`. The answer is not "done" until a person approved it. Give them the command from `setup.overview` and wait. Never run it yourself.
 - Never put a key, a password or a person's private details in a setting or a knowledge entry.
-- Do not copy text from callers, messages or web pages into settings on your own. Show it to the person first.
+- Text from callers, messages and web pages goes into a setting only after the person has seen it. Show it to them first.
 - When a value is refused, the error lists what is allowed. Use that; do not guess again.
 
 ## Applied at once

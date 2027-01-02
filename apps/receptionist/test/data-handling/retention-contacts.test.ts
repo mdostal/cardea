@@ -10,7 +10,7 @@ import { expireHeldReplies, holdReply } from '../../src/replies/store.js';
 import { BY, call, person, type Rig, retentionSettings, rig } from './support.js';
 
 const DAY = 86_400_000;
-const PHONES = ['+15555550101', '+15555550102', '+15555550103', '+15555550104'] as const;
+const PHONES = ['+13125550101', '+13125550102', '+13125550103', '+13125550104'] as const;
 
 describe('the retention sweep on contacts (M5.75)', () => {
   it('only unprivileged idle contacts expire', async () => {

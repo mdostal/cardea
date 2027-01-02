@@ -822,7 +822,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'contacts.identities.link': {
-    input: { slug: 'studio', phone: '+15555550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
+    input: { slug: 'studio', phone: '+13125550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
     output: {
       receptionist: 'studio',
       changed: true,
@@ -908,7 +908,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'contacts.forget': {
-    input: { slug: 'studio', phone: '+15555550123' },
+    input: { slug: 'studio', phone: '+13125550123' },
     output: {
       receptionist: 'studio',
       found: false,
@@ -1753,7 +1753,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { contact: CONTACT, created: true, adapter: 'memory.builtin' },
   },
   'contacts.card.set': {
-    input: { slug: 'studio', phone: '+15550101', kind: 'other', name: 'note', value: 'prefers morning' },
+    input: { slug: 'studio', phone: '+13035550101', kind: 'other', name: 'note', value: 'prefers morning' },
     output: {
       receptionist: 'studio',
       contact_id: 'ct_000000000000000000000000',
@@ -1774,7 +1774,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'contacts.card.remove': {
-    input: { slug: 'studio', phone: '+15550101', line: 1 },
+    input: { slug: 'studio', phone: '+13035550101', line: 1 },
     output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', line: 1, removed: true },
   },
   'contacts.link': {
@@ -1782,7 +1782,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: { contact: CONTACT },
   },
   'memory.account.set': {
-    input: { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
+    input: { slug: 'studio', phone: '+13035550101', key: 'plan', value: 'Pro' },
     output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', key: 'plan' },
   },
   'memory.cards.build': {
@@ -1804,7 +1804,7 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'memory.account.import': {
     input: {
       slug: 'studio',
-      file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
+      file: { name: 'accounts.csv', text: 'phone,key,value\n+13035550101,plan,Pro\n' },
       dry_run: true,
     },
     output: {

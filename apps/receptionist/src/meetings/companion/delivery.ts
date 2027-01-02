@@ -13,6 +13,7 @@ import type { SlackTransport } from '../../adapters/channel/chat-sdk/types.js';
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { CompanionDeliveryReason, CompanionDeliveryState } from '../../events/types.js';
 import type { COMPANION_PRIVATE_NOTE } from '../../settings/schema.js';
+import { withoutHidden } from '../../text/hidden.js';
 import type { KeptNote } from './notice.js';
 import { verifiedNoteDm } from './slack-destination.js';
 
@@ -43,12 +44,9 @@ export interface NoteDelivery {
   tell(slug: string, text: string): Promise<boolean>;
 }
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
-const UNSAFE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g;
-
 /** The note as plain text for Slack: no control characters, one line per line, capped. */
 function plainNote(text: string): string {
-  const clean = text.replace(UNSAFE, ' ').trim();
+  const clean = withoutHidden(text, 'direction', { keep: '\n', by: ' ' }).trim();
   return clean.length > NOTE_MESSAGE_MAX ? `${clean.slice(0, NOTE_MESSAGE_MAX - 1)}…` : clean;
 }
 

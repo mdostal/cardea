@@ -31,7 +31,7 @@ export function inspectAccount(expected: string) {
     return labels.some((label) => label.endsWith(`(${expected})`)) ? 'success' : labels.length ? 'wrong' : 'loading';
   }
   if (location.origin !== 'https://accounts.google.com') return 'wrong';
-  // biome-ignore lint/performance/useDomNodeTextContent: hidden challenge instructions do not count.
+  // biome-ignore lint/performance/useDomNodeTextContent: hidden text of the challenge does not count.
   const text = document.body.innerText;
   if (/captcha|not a robot/i.test(text) || visible('iframe[src*="recaptcha"],#captchaimg').length) return 'captcha';
   if (/check your phone|tap yes|notification sent/i.test(text)) return 'phone';

@@ -14,7 +14,7 @@ const SEEN = `
   select contact_id, created_at, attendee_name, attendee_phone, attendee_email, 0 from booking_requests
     where contact_id is not null and origin = 'caller'`;
 
-/** A number as digits only, so "555 0142" finds "+1 (555) 0142". */
+/** A number as digits only, so "555 0142" finds "+1 (303) 555 0142". */
 const DIGITS = ['+', ' ', '-', '(', ')', '.'].reduce((sql, mark) => `replace(${sql}, '${mark}', '')`, 'phone');
 
 const like = (text: string) => `%${text.replace(/[\\%_]/g, (mark) => `\\${mark}`)}%`;

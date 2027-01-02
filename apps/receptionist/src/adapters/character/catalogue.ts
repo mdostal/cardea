@@ -26,6 +26,7 @@ import {
 import type { CharacterAdapter } from '../../contracts/character.js';
 import { isPublicHttps, publicGet } from '../../net/public-get.js';
 import { stripControl } from '../../screening/config.js';
+import { withoutHidden } from '../../text/hidden.js';
 import { SIGN_UP_DISCLOSURE, type SignUpChoice } from '../sign-up-links.js';
 
 export const CHARACTER_CATALOGUE = 'character.catalogue' as const;
@@ -42,12 +43,7 @@ export class CatalogueError extends Error {
 function text(max: number) {
   return z
     .string()
-    .transform((value) =>
-      stripControl(value)
-        .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim(),
-    )
+    .transform((value) => withoutHidden(stripControl(value), 'hidden').replace(/\s+/g, ' ').trim())
     .pipe(z.string().min(1).max(max));
 }
 

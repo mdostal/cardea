@@ -39,7 +39,7 @@ describe('D4.17 no calendar or other-caller leak', () => {
       adapter,
       store,
       settings: { mode: 'hold', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100999', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550199', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
     });
     await session.refreshOffers(AbortSignal.timeout(5_000));

@@ -227,7 +227,7 @@ The phones themselves are a list of at most three, in the order they ring:
 
 ```
 cardea settings forward list <slug>
-cardea settings forward set <slug> --targets "the owner=mine; support=+15550100123"
+cardea settings forward set <slug> --targets "the owner=mine; support=+13035550123"
 ```
 
 `mine` is your own confirmed phone, kept as a reference, so changing that phone changes this too. The assistant uses only the name you give, never the number. Numbers are shown by their last two digits; only the person who approves a new one sees it whole. A number is refused when it is one of Cardea's own (the call would come back), or in another country than the receptionist's number unless you say so (`--abroad`). **Put through** on the live view offers the phones when there is more than one, and rings only the one you pick.

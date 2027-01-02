@@ -239,8 +239,8 @@ it('claims no calls while its receptionist is switched off, and switches it on w
 
 it('groups a number so a person can read it out, and leaves anything else alone', () => {
   expect(
-    ['+15550100199', '+442079460123', '+351212345678', '+33123456789', 'sip:desk@example.com'].map(readable),
-  ).toEqual(['+1 555 010 0199', '+44 207 946 0123', '+351 212 345 678', '+33 123 456 789', 'sip:desk@example.com']);
+    ['+13035550199', '+442079460123', '+351212345678', '+33123456789', 'sip:desk@example.com'].map(readable),
+  ).toEqual(['+1 303 555 0199', '+44 207 946 0123', '+351 212 345 678', '+33 123 456 789', 'sip:desk@example.com']);
 });
 
 it('says why there can be no number when every receptionist works for the team only', async () => {

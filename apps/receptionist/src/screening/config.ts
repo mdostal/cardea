@@ -15,6 +15,7 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/index.js';
 import { fillAnswersFor, NAMELESS_ASSISTANT, SOMEBODY } from '../store/answers-for.js';
+import { withoutHidden } from '../text/hidden.js';
 
 /** Default tone for a receptionist's persona (D62, s6-pitch-or-chance): a setting default, not code in rules. */
 export const DEFAULT_PERSONA_TONE = "warm, direct and firm about the operator's time";
@@ -52,12 +53,9 @@ export interface ScreeningSetup extends ScreeningConfig {
 }
 
 // C0 and C1 controls, DEL included; newlines and tabs too, so every field is one line.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
-
 /** Removes control characters and surrounding whitespace from operator text. */
 export function stripControl(text: string): string {
-  return text.replace(CONTROL, '').trim();
+  return withoutHidden(text, 'control').trim();
 }
 
 const operatorText = (max: number) =>

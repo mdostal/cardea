@@ -167,7 +167,7 @@ it('greets and speaks every call of a mixed role as the assistant the call is re
       const openings: string[] = [];
       for (let i = 0; i < 3; i += 1) {
         // The adapter speaks sentence by sentence.
-        const first = (await placeCall('14155551999'))
+        const first = (await placeCall('14155550199'))
           .slice(0, 2)
           .map((line) => line.text)
           .join(' ');

@@ -43,9 +43,9 @@ describe('PANT-2883 install contact level migration', () => {
     const b = await add('desk');
     const email = 'guest@example.com';
     const profile = 'https://www.linkedin.com/in/example-guest';
-    const phone = '+15555550123';
+    const phone = '+13125550123';
     const id = 'ho_00000000-0000-0000-0000-000000000001';
-    await a.db.run(insert, ['phone:+1 (555) 555-0123', 'public', 'Older', before]);
+    await a.db.run(insert, ['phone:+1 (312) 555-0123', 'public', 'Older', before]);
     await a.db.run(insert, [`email:${email}`, 'role', 'Screened', before]);
     await a.db.run(insert, [`profile:${profile}`, 'public', 'Waiting', after]);
     await b.db.run(

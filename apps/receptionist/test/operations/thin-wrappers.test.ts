@@ -461,7 +461,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       }),
     );
     for (const [name, input] of [
-      ['contacts.forget', { slug: 'studio', phone: '+15555550123' }],
+      ['contacts.forget', { slug: 'studio', phone: '+13125550123' }],
       ['memory.export', { slug: 'studio', to: join(f.home, 'exports', 'all.jsonl') }],
     ] as const) {
       const url = `/api/v1/operations/${name}`;

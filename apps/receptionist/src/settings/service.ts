@@ -797,7 +797,7 @@ const houseRulesCallerList = (
   name: 'always_through' | 'never_through',
 ): Record<string, Settable<readonly string[]>> => ({
   [`house_rules.${name}.add`]: {
-    allowed: 'a phone number like +15550100, or an email address',
+    allowed: 'a phone number like +13035550100, or an email address',
     parse: (value, document) => {
       const key = callerKey(value);
       if (key === undefined) return INVALID;

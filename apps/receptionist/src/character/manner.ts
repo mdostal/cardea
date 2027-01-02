@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { CharacterManner } from '../contracts/screening.js';
 import { stripControl } from '../screening/config.js';
+import { withoutHidden } from '../text/hidden.js';
 
 export const MANNER_FILE = 'manner.json';
 
@@ -28,7 +29,7 @@ export const MANNER_MAX_BYTES = 512 * 1024;
 
 /** One line of plain text: line breaks become spaces, control and text-direction characters go. */
 export function mannerLine(value: string): string {
-  return stripControl(value.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' '));
+  return stripControl(withoutHidden(value.replace(/\s+/g, ' '), 'direction').replace(/ {2,}/g, ' '));
 }
 
 const line = (max: number) =>

@@ -112,7 +112,7 @@ it('a signed-in person connects the company, buys one number and gets calls afte
   expect(list.status, list.text).toBe(200);
   expect(list.json.offers.map((one: { number: string }) => one.number)).toContain(NUMBER);
   expect(list.json.offers[0].price).toMatchObject({ currency: 'USD' });
-  expect((await post({ buy: '+14155559999' })).status).toBe(400);
+  expect((await post({ buy: '+14155550199' })).status).toBe(400);
   expect((await post({ use: NUMBER })).status).toBe(400);
   expect(fake.twilio.calls('incoming.create')).toHaveLength(0);
 

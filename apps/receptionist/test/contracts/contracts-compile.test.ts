@@ -64,8 +64,8 @@ describe('application contracts', () => {
         digits: false,
         tollFree: false,
       }),
-      search: async () => ({ offers: [{ offerId: 'o1', e164: '+15555550100', capabilities: { voice: true } }] }),
-      buy: async (offerId) => ({ numberId: `n-${offerId}`, e164: '+15555550100' }),
+      search: async () => ({ offers: [{ offerId: 'o1', e164: '+13125550100', capabilities: { voice: true } }] }),
+      buy: async (offerId) => ({ numberId: `n-${offerId}`, e164: '+13125550100' }),
       list: async () => [],
       bind: async () => {},
     };
@@ -78,7 +78,7 @@ describe('application contracts', () => {
 
     const host = createStubHost({ replies: ['Hello.'] });
     await message.run(host, new AbortController().signal);
-    expect(await live.forward('s1', { id: 'front-desk', label: 'Front desk', e164: '+15555550100' }, 'cold')).toEqual({
+    expect(await live.forward('s1', { id: 'front-desk', label: 'Front desk', e164: '+13125550100' }, 'cold')).toEqual({
       targetId: 'front-desk',
       mode: 'cold',
       reached: 'unknown',
@@ -87,7 +87,7 @@ describe('application contracts', () => {
     const conversation = await host.begin({ channelSessionRef: 'ref-1', contact });
     await runtime.attach({ sessionId: 's1', contact, conversation, onEvent: (e) => events.push(e.type) });
     expect(events).toEqual(['first_audio']);
-    expect(await numbers.buy('o1', { e164: '+15555550100' })).toEqual({ numberId: 'n-o1', e164: '+15555550100' });
+    expect(await numbers.buy('o1', { e164: '+13125550100' })).toEqual({ numberId: 'n-o1', e164: '+13125550100' });
     expect(policy.gate({ type: 'forward', targetId: 'front-desk' }, emptyState)).toEqual({
       type: 'take_message',
       message: {},

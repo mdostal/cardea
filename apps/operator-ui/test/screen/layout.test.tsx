@@ -24,7 +24,7 @@ describe('the layout (S24.04)', () => {
     // What fills by itself is announced; your own notes are not read back to you while you type.
     for (const el of main().querySelectorAll('[data-panel]:not([data-panel="notes"])'))
       expect(el.querySelector('[aria-live="polite"]')).not.toBeNull();
-    expect(screen.getByText('Private: do not share')).toBeTruthy();
+    expect(screen.getByText('Only for you: keep this off a shared screen')).toBeTruthy();
   });
 
   it('shows Notes and Cardea side by side with Overview and Research in tabs at 1024 px', async () => {
@@ -83,7 +83,7 @@ describe('blanking (S24.05)', () => {
     mockViewport(390);
     renderScreen();
     await screen.findByRole('timer');
-    fireEvent.click(screen.getByText('Private: do not share'));
+    fireEvent.click(screen.getByText('Only for you: keep this off a shared screen'));
     await waitFor(() => expect(main().querySelectorAll('.screen-blank')).toHaveLength(1));
     fireEvent.click(screen.getByRole('button', { name: 'Show panels' }));
     expect(main().querySelectorAll('.screen-blank')).toHaveLength(0);

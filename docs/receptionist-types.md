@@ -35,9 +35,9 @@ Creating `response_rules.accounts`, adding a key, or lowering `min_assurance` (`
    ```
 3. Load account records through Cardea's operator commands (never by writing directly to the external store, because records are keyed by Cardea's salted `contactIdFor` id):
    ```sh
-   cardea memory account set desk --phone +15550101 plan "Pro Annual"
+   cardea memory account set desk --phone +13035550101 plan "Pro Annual"
    cardea memory account import desk accounts.csv --dry-run
    cardea memory account import desk accounts.csv
-   cardea memory account show desk --phone +15550101
+   cardea memory account show desk --phone +13035550101
    ```
    `memory.account.show` requires `read_sensitive` and returns values in the `untrusted` field. `memory.account.set` and `memory.account.import` require `write` and are approval-required over the API and MCP.

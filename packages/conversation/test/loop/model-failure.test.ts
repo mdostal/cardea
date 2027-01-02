@@ -46,7 +46,7 @@ describe('model failure (S1.13)', () => {
   });
 
   it('an answer that fails the schema counts as invalid output, even from an adapter that skipped parsing', async () => {
-    const llm = scriptedLlm([{ say: 'x', action: { type: 'forward', targetId: '+1 555 0100' } } as never]);
+    const llm = scriptedLlm([{ say: 'x', action: { type: 'forward', targetId: '+1 303 555 0100' } } as never]);
     const conversation = await start({ llm });
     expect(replies(await turn(conversation, 'Hello'))).toEqual([LINES.apology]);
     expect(llm.requests).toHaveLength(2); // the original call and one repair

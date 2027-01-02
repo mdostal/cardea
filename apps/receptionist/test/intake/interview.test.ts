@@ -518,7 +518,7 @@ describe('what code decides', () => {
       'Our area code is 555.',
       'Never give anybody a password.',
       'The password is never shared.',
-      'Call +1 555 010 0100 after five.',
+      'Call +1 303 555 0100 after five.',
       'The key is to be friendly.',
       'We are at 12 Example Street, open 9 to 5.',
     ]) {

@@ -12,10 +12,10 @@
 // Exit 0 when every hit is allowed and the allow list is sound, 1 on a finding or an unsound allow list,
 // 2 on a usage error.
 //
-// --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs,
-//            applied to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what
-//            a release is packed from and what GitHub packs as the download zip of a branch (the compiled
-//            program a signed release archive adds is not read). Every file is
+// --archive  is a second check with other rules and NO allow list: the gate rules of security-rules.mjs, applied
+//            to exactly the files `git archive <commit>` exports (HEAD without a commit). That is what a release is
+//            packed from and what GitHub packs as the download zip of a branch (the compiled program a signed
+//            release archive adds is not read). Four of the rules may have listed lines, see below. Every file is
 //            read, binary ones and lockfiles too, and every hit is printed as "path:line rule". With --root
 //            it reads an unpacked archive in <dir> instead, for the check of a zip that was really downloaded.
 //            It reads committed content: a change that is not committed yet is not seen.
@@ -32,13 +32,27 @@
 // the date a person or reviewer last read the files for these rules, and an expiry date at most 370 days
 // later. The run fails on an entry that is expired, names an unknown rule, matches no tracked file, or lists
 // a rule that no longer hits in any file it matches: the list cannot rot.
+//
+// The listed lines (scripts/security-listed.json, beside this file):
+//   { "version": 1, "lines": [ { "path": "...", "rule": "...", "text": "...", "reason": "...", "reviewed": "YYYY-MM-DD" } ] }
+// Four gate rules read words that an honest program may need, above all the patterns that look for an attack.
+// Such a line is named here with its whole text and its reason. It is then printed as listed, with the reason, on
+// every archive check, so a reader sees it. Any change of the line makes it a hit again. The other six gate
+// rules cannot be listed, and a listed line that is no longer in its file fails the run.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { findingsOf, GATE_RULE_NAMES, gateFindingsOf, RULE_NAMES, SKIPPED } from './security-rules.mjs';
+import {
+  findingsOf,
+  GATE_RULE_NAMES,
+  gateFindingsOf,
+  LISTABLE_RULE_NAMES,
+  RULE_NAMES,
+  SKIPPED,
+} from './security-rules.mjs';
 
 const USAGE =
   'usage: node scripts/security-lint.mjs [--report] [--staged | --root <dir>] [--allow <file>] [--today <date>]\n' +
@@ -166,6 +180,54 @@ export function judge(files, entries, { whole = true } = {}) {
   return { refused, stale };
 }
 
+/** The listed lines and the problems of the list itself. */
+export function readListedLines(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return { lines: [], problems: [`the listed lines are not JSON: ${error.message}`] };
+  }
+  if (parsed?.version !== 1 || !Array.isArray(parsed.lines))
+    return { lines: [], problems: ['the listed lines need "version": 1 and a "lines" array'] };
+  const problems = [];
+  for (const [index, one] of parsed.lines.entries()) {
+    const bad = (why) => problems.push(`listed line ${index + 1} (${one?.path ?? 'no path'}): ${why}`);
+    if (typeof one?.path !== 'string' || one.path === '' || one.path.includes('*')) bad('path must be one file');
+    if (!LISTABLE_RULE_NAMES.includes(one?.rule)) bad(`${one?.rule} cannot be listed`);
+    if (typeof one?.text !== 'string' || one.text.trim() === '' || one.text !== one.text.trim())
+      bad('text must be the whole line without the spaces around it');
+    if (typeof one?.reason !== 'string' || one.reason.trim().length < 20)
+      bad('reason must say, in a sentence, why the line stays');
+    if (!DATE.test(one?.reviewed ?? '')) bad('reviewed must be a date, YYYY-MM-DD');
+  }
+  return { lines: problems.length === 0 ? parsed.lines : [], problems };
+}
+
+/** The findings of one file, apart: those no listed line names, and those one does, with its reason. */
+export function apartListed(path, text, findings, listed, used = new Set()) {
+  const mine = listed.filter((one) => one.path === path);
+  if (mine.length === 0) return { found: findings, listed: [] };
+  const lines = text.split('\n');
+  const found = [];
+  const named = [];
+  for (const finding of findings) {
+    const by = mine.find((one) => one.rule === finding.rule && one.text === lines[finding.line - 1].trim());
+    if (by === undefined) found.push(finding);
+    else {
+      used.add(by);
+      named.push({ ...finding, reason: by.reason });
+    }
+  }
+  return { found, listed: named };
+}
+
+/** The listed lines beside this file. Without the file no line is listed, so every match is a hit. */
+function listedLines() {
+  const file = new URL('security-listed.json', import.meta.url);
+  return existsSync(file) ? readListedLines(readFileSync(file, 'utf8')) : { lines: [], problems: [] };
+}
+
 const isText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
 /** The paths `git archive HEAD` exports from the repository at `top`: what a download holds. */
@@ -217,16 +279,28 @@ function filesUnder(top, skip = []) {
 /**
  * The gate findings of every file under `top`: `[{ path, line, rule }]` and the number of files read.
  * No file is skipped and there is no allow list. A binary file is read as bytes, one character per byte.
+ * A finding on a listed line is in `listed`, with its reason; `unused` holds the listed lines that are no
+ * longer in their file.
  */
-export function gateFindingsUnder(top) {
+export function gateFindingsUnder(top, lines = []) {
   const paths = filesUnder(top);
   const found = [];
+  const listed = [];
+  const used = new Set();
   for (const path of paths) {
     const buffer = readFileSync(join(top, path));
-    const text = isText(buffer) ? buffer.toString('utf8') : buffer.toString('latin1');
-    for (const finding of gateFindingsOf(text)) found.push({ path, ...finding });
+    const binary = !isText(buffer);
+    const text = binary ? buffer.toString('latin1') : buffer.toString('utf8');
+    const apart = apartListed(path, text, gateFindingsOf(text, undefined, { binary }), lines, used);
+    for (const finding of apart.found) found.push({ path, ...finding });
+    for (const finding of apart.listed) listed.push({ path, ...finding });
   }
-  return { found, files: paths.length };
+  return {
+    found,
+    listed,
+    unused: lines.filter((one) => paths.includes(one.path) && !used.has(one)),
+    files: paths.length,
+  };
 }
 
 /** The archive check. Returns the exit code. */
@@ -263,12 +337,20 @@ function archiveCheck({ root, commit, report }) {
     what = `git archive of ${id.slice(0, 12)}`;
   }
   try {
-    const { found, files } = gateFindingsUnder(top);
+    const list = listedLines();
+    for (const problem of list.problems) process.stderr.write(`security-lint --archive: ${problem}\n`);
+    if (list.problems.length > 0) return 1;
+    const { found, listed, unused, files } = gateFindingsUnder(top, list.lines);
+    for (const one of listed) console.log(`listed ${one.path}:${one.line} ${one.rule}: ${one.reason}`);
+    for (const one of unused)
+      process.stderr.write(`security-lint --archive: no such line any more: ${one.path} ${one.rule}\n`);
     for (const one of found) console.log(`${one.path}:${one.line} ${one.rule}`);
     const counts = GATE_RULE_NAMES.map((rule) => `${rule} ${found.filter((one) => one.rule === rule).length}`);
     const hitFiles = new Set(found.map((one) => one.path)).size;
     if (found.length === 0) {
-      console.log(`security-lint --archive: ok (${what}, ${files} files, no allow list)`);
+      const named = listed.length === 0 ? '' : `, ${listed.length} listed line(s) printed above`;
+      if (unused.length > 0 && !report) return 1;
+      console.log(`security-lint --archive: ok (${what}, ${files} files, no allow list${named})`);
       return 0;
     }
     const summary = `${found.length} line(s) in ${hitFiles} file(s) of ${what} (${files} files) match a gate rule: ${counts.join(', ')}.`;
@@ -277,7 +359,7 @@ function archiveCheck({ root, commit, report }) {
       return 0;
     }
     process.stderr.write(
-      `security-lint --archive: ${summary} There is no allow list for this check: take the behaviour out of what ships, or change what really happens. Never respell the text.\n`,
+      `security-lint --archive: ${summary} There is no allow list for this check: take the behaviour out of what ships, or change what really happens. docs/contributing.md says when a wording may change. Never respell the text.\n`,
     );
     return 1;
   } finally {
@@ -359,6 +441,10 @@ function main() {
   }
   const { entries, problems } = readAllowList(allowText, today);
 
+  // A fixture tree read with --root has no listed lines of its own.
+  const list = options.root === undefined ? listedLines() : { lines: [], problems: [] };
+  problems.push(...list.problems);
+  const used = new Set();
   const files = new Map();
   for (const path of paths) {
     if (SKIPPED.some((skip) => skip.test(path)) || SELF.includes(path)) continue;
@@ -372,9 +458,12 @@ function main() {
     const text = buffer.toString('utf8');
     // The six gate rules run here too, with the allow list: tests, fixtures and planning records hold such
     // lines on purpose. The archive check (--archive) runs them over what people download, with no list.
-    files.set(path, [...findingsOf(text), ...gateFindingsOf(text)]);
+    files.set(path, [...findingsOf(text), ...apartListed(path, text, gateFindingsOf(text), list.lines, used).found]);
   }
   const { refused, stale } = judge(files, entries, { whole: !options.staged });
+  if (!options.staged)
+    for (const one of list.lines)
+      if (!used.has(one)) stale.push(`listed line ${one.path} (${one.rule}): no such line any more; remove it`);
   // No entry may list a gate rule for a file people download: there the archive check decides, with no list.
   if (options.root === undefined) problems.push(...gateEntriesInArchive(entries, archivedPaths(top)));
 

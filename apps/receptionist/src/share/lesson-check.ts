@@ -53,7 +53,7 @@ const TLD = '(?:com|net|org|io|co|uk|de|ai|app|dev|biz|info|us|eu)';
 
 /** The shape rules, in report order. Each takes the field's text with the placeholders still in. */
 const SHAPE_RULES: readonly { rule: string; hits: (text: string) => boolean }[] = [
-  { rule: 'one_line', hits: (text) => /[\r\n\u2028\u2029]/.test(text) },
+  { rule: 'one_line', hits: (text) => /[\r\n\p{Zl}\p{Zp}]/u.test(text) },
   { rule: 'digits', hits: (text) => /\d(?:[\s().,–—-]*\d){2,}/.test(text) },
   {
     rule: 'spelled_digits',
@@ -110,7 +110,7 @@ function fieldRefusals(field: string, raw: string, ctx: CheckContext): Refusal[]
   const refused: Refusal[] = [];
   for (const { rule, hits } of SHAPE_RULES) if (hits(text)) refused.push({ layer: 'shape', field, rule });
   for (const rule of ctx.scanRules) {
-    if (text.split(/\r\n|[\r\n\u2028\u2029]/).some((line) => rule.test(line)))
+    if (text.split(/\r\n|[\r\n\p{Zl}\p{Zp}]/u).some((line) => rule.test(line)))
       refused.push({ layer: 'scan', field, rule: rule.name });
   }
   if (ctx.privateIndex?.ok) refused.push(...privateRefusals(field, text, ctx.privateIndex.index));

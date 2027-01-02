@@ -33,7 +33,7 @@ describe('M5.96 memory.account operations', () => {
 
     // Set using one phone spelling, show using another spelling.
     expect(
-      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+1 (555) 010-1', 'plan', 'Pro'], person)).err,
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+1 (303) 555-0101', 'plan', 'Pro'], person)).err,
     ).toBe('');
 
     const deps = {
@@ -60,7 +60,7 @@ describe('M5.96 memory.account operations', () => {
       method: 'POST',
       url: '/api/v1/operations/memory.account.show',
       headers: bearer(TOKEN),
-      payload: { slug: 'studio', phone: '+15550101' },
+      payload: { slug: 'studio', phone: '+13035550101' },
     });
     expect(showRes.statusCode).toBe(200);
     const showBody = showRes.json();
@@ -72,7 +72,7 @@ describe('M5.96 memory.account operations', () => {
       method: 'POST',
       url: '/api/v1/operations/memory.account.set',
       headers: bearer(TOKEN),
-      payload: { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Enterprise' },
+      payload: { slug: 'studio', phone: '+13035550101', key: 'plan', value: 'Enterprise' },
     });
     expect(setRes.statusCode).toBe(202);
     expect(setRes.json().data.pending_approval.id).toBeTruthy();
@@ -84,7 +84,7 @@ describe('M5.96 memory.account operations', () => {
       headers: bearer(TOKEN),
       payload: {
         slug: 'studio',
-        file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Team\n' },
+        file: { name: 'accounts.csv', text: 'phone,key,value\n+13035550101,plan,Team\n' },
         dry_run: false,
       },
     });

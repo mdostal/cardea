@@ -22,7 +22,7 @@ const lines = (file: string) =>
 /** 30 nodes, 12 keys and 20 edges. */
 async function fill(r: Rig): Promise<void> {
   for (let i = 0; i < 12; i++) {
-    const phone = `+155555501${String(i).padStart(2, '0')}`;
+    const phone = `+131255501${String(i).padStart(2, '0')}`;
     await person(r, { id: `person-${i}`, name: `Person ${i}`, phone });
   }
   for (let i = 0; i < 18; i++) await r.graph.upsertNode({ id: `note-${i}`, kind: 'note', title: `Note ${i}` });

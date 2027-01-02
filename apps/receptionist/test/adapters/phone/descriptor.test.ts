@@ -43,12 +43,12 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
     // Settings are strict, with defaults.
     const schema = descriptor.settingsSchema;
     expect(schema.parse({})).toEqual({ maxConcurrentCalls: 3, whisperAccept: true });
-    expect(schema.safeParse({ numberE164: '+15555550100', maxConcurrentCalls: 5, whisperAccept: false }).success).toBe(
+    expect(schema.safeParse({ numberE164: '+13125550100', maxConcurrentCalls: 5, whisperAccept: false }).success).toBe(
       true,
     );
-    expect(schema.safeParse({ forwardTo: '+15555550123' }).success).toBe(false);
+    expect(schema.safeParse({ forwardTo: '+13125550123' }).success).toBe(false);
     expect(schema.safeParse({ authToken: 'x' }).success).toBe(false);
-    expect(schema.safeParse({ numberE164: '5555550100' }).success).toBe(false);
+    expect(schema.safeParse({ numberE164: '3125550100' }).success).toBe(false);
     expect(schema.safeParse({ maxConcurrentCalls: 0 }).success).toBe(false);
     expect(schema.safeParse({ maxConcurrentCalls: 21 }).success).toBe(false);
     expect(schema.safeParse({ whisperAccept: 'yes' }).success).toBe(false);

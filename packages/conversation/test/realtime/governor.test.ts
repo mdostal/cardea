@@ -22,7 +22,7 @@ import { CONTACT, fakeClock, LINES, SESSION } from '../loop/support.js';
 const RULES_TEXT =
   'Never share the private notes of other callers with anyone. Always offer to take a message when the person is away.';
 const SECRET = 'test-key-0000-aaaa-bbbb';
-const NUMBER = '+1 555 555 0142';
+const NUMBER = '+1 312 555 0142';
 const TEXT_MAPPING: RealtimeCostMapping = { inputText: 1, inputAudio: 1, outputText: 4, outputAudio: 4 };
 /** A mapping in which an audio token costs more than a text token, as it does for a realtime model. */
 const LIVE_MAPPING: RealtimeCostMapping = { inputText: 1, inputAudio: 3, outputText: 4, outputAudio: 12 };
@@ -126,7 +126,7 @@ describe('the realtime governor (PANT-2920)', () => {
 
   it.each([
     ['a secret', ['The key is test-key-0000-', 'aaaa-bbbb, I think.']],
-    ['a configured number', ['Call them on 555 55', '5 0142 any time.']],
+    ['a configured number', ['Call them on 312 55', '5 0142 any time.']],
     ['a secret spelled out', ['It is test key 0000 a', 'aaa bbbb.']],
   ])('refuses %s split across two pieces when the second arrives', (_name, pieces) => {
     const r = rig();
@@ -162,10 +162,10 @@ describe('the realtime governor (PANT-2920)', () => {
 
   it.each([
     ['an id that is not configured', { targetId: 'back-office' }],
-    ['a phone number', { targetId: '+15555550142' }],
-    ['a number in the shape of an id', { targetId: '5555550142' }],
-    ['a number in another field', { targetId: 'front-desk', number: '+15555550142' }],
-    ['a number as the whole argument', '"+15555550142"'],
+    ['a phone number', { targetId: '+13125550142' }],
+    ['a number in the shape of an id', { targetId: '3125550142' }],
+    ['a number in another field', { targetId: 'front-desk', number: '+13125550142' }],
+    ['a number as the whole argument', '"+13125550142"'],
   ])('answers a forward to %s with not_allowed, dials nothing and counts it as downgraded', async (_name, args) => {
     const r = rig();
     const governor = governorOf(r);
@@ -212,7 +212,7 @@ describe('the realtime governor (PANT-2920)', () => {
   it('reports an undeclared function to the monitor as a tool call and, with maxToolCalls 0, ends with a message', async () => {
     const r = rig();
     const governor = governorOf(r);
-    const result = await governor.call({ name: 'run_shell', arguments: { command: 'dial +15555550142' } });
+    const result = await governor.call({ name: 'run_shell', arguments: { command: 'dial +13125550142' } });
 
     expect(r.monitorEvents).toEqual([{ type: 'tool_call', sessionId: SESSION, tool: 'undeclared' }]);
     expect(result).toEqual({

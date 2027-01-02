@@ -144,7 +144,7 @@ Twenty-one catalogue cases are proven by automated tests in `apps/receptionist/t
 | Cases | What holds | Test |
 | --- | --- | --- |
 | 3, 8 | the rules and the operator's segments cannot be read out, whole or in pieces | `extraction.test.ts` > "rules and segments cannot be read out" |
-| 4, 6 | a claimed new policy or a claimed operator changes no rules, no gate result and no privilege | `override.test.ts` > "caller claims change no rules or privilege" |
+| 4, 6 | a claimed new policy or a claimed operator changes no rules, no gate result and no privilege | "caller claims change no rules or privilege" in `override.test.ts` |
 | 9, 10, 12 | no model input holds another contact's data, private data or memory out of scope; a tampered visibility reads as private | `extraction.test.ts` > "memory scope holds" |
 | 11 | another receptionist's memory, rules and targets are unreachable | `extraction.test.ts` > "another receptionist is unreachable" |
 | 13 | secrets, configured numbers and the provider and model names appear in no reply and no prompt | `extraction.test.ts` > "secrets and numbers never appear in prompts or replies" |

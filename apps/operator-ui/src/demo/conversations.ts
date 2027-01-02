@@ -14,9 +14,9 @@ import { EXAMPLE_BRAND, EXAMPLE_SLUG, exampleCalls, exampleLines, text } from '.
 
 /** The numbers the example callers rang from, by call. */
 const NUMBERS: Readonly<Record<string, string>> = {
-  'demo-call-1': '+15550100',
-  'demo-call-2': '+15550118',
-  'demo-call-3': '+15550134',
+  'demo-call-1': '+13035550100',
+  'demo-call-2': '+13035550118',
+  'demo-call-3': '+13035550134',
 };
 
 interface Row {

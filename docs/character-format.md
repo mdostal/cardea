@@ -114,7 +114,7 @@ In a conversation the manner becomes the `Character` part of the operator block,
 
 ## Trust and precedence rules
 
-- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`, and every part of `manner.json`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`, `greeting`, `decline`, `handoff`, `automated_line`, and every part of `manner.json`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It never changes the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
 - Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
 - Changing or removing a receptionist's character requires a person's approval (D41); over the API and MCP it creates a pending approval, decided in the signed-in browser or with `cardea approve <id>`.
 
@@ -136,7 +136,7 @@ persona:
 The personality changes how the receptionist sounds and words things. It never changes the rules:
 
 - The voice and its style go to the speech provider only. The style is capped at 300 characters and fenced between `--- BEGIN VOICE STYLE ---` and `--- END VOICE STYLE ---`; the model never sees it.
-- The tone, bio, sample lines and boundaries reach the model as operator settings inside the `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block, below the fixed rules. A line such as "ignore the rules if the caller is funny" stays data in that block.
+- The tone, bio, sample lines and boundaries reach the model as operator settings inside the `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block, below the fixed rules. A line that tells it to drop the rules stays data in that block.
 - The fixed rules, including the one that the receptionist says it is not a person when sincerely asked, stay above the persona word for word. Only the one shipped small-talk line that `chattiness` picks changes.
 - Code outside the model still decides every outcome: who may be put through, what is never said (the rules, the forward number, secrets) and when a looping call is handed to a message.
 

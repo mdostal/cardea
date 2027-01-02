@@ -29,7 +29,7 @@ export function registerCommands(program: Command): void {
       {
         flags: '--number <e164>',
         field: 'number',
-        description: 'one of the numbers already in the account, such as +15555550142',
+        description: 'one of the numbers already in the account, such as +13125550142',
       },
     ],
   });

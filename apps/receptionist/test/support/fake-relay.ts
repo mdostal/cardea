@@ -10,8 +10,8 @@ export type Outbound =
   | { type: 'end'; handoffData?: string }
   | { type: string; [key: string]: unknown };
 
-export const FAKE_CALLER = '+15555550101';
-export const FAKE_NUMBER = '+15555550100';
+export const FAKE_CALLER = '+13125550101';
+export const FAKE_NUMBER = '+13125550100';
 
 /** Lets every queued delivery and the turns it starts run. */
 export async function settle(rounds = 3): Promise<void> {

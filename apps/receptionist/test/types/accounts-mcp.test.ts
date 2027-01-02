@@ -34,7 +34,7 @@ describe('M5.67 internal-call-centre with memory.mcp', () => {
     });
 
     const salt = 'test-salt-mcp';
-    const contact = phoneTestContact(salt, '+15550101', 'carrier_attested');
+    const contact = phoneTestContact(salt, '+13035550101', 'carrier_attested');
     await mcpMemory.putForContact?.(contact.contactId, 'plan', 'Pro Annual');
     await mcpMemory.putForContact?.(contact.contactId, 'renewal_date', '2027-03-15');
     await mcpMemory.putForContact?.(contact.contactId, 'internal_flag', 'hidden');

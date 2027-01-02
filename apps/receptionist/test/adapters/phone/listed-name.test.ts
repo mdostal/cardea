@@ -13,7 +13,7 @@ describe('Twilio listed name (PANT-3641)', () => {
     const cases: Array<{ name: string; extra: Record<string, string>; listedName: string | undefined }> = [
       { name: 'listed', extra: { CallerName: 'EXAMPLE STUDIO' }, listedName: 'EXAMPLE STUDIO' },
       { name: 'control characters', extra: { CallerName: 'EXAMPLE\nSTUDIO\u0000' }, listedName: 'EXAMPLE STUDIO' },
-      { name: 'the number itself', extra: { CallerName: '+15555550101' }, listedName: undefined },
+      { name: 'the number itself', extra: { CallerName: '+13125550101' }, listedName: undefined },
       { name: 'placeholder', extra: { CallerName: 'UNKNOWN' }, listedName: undefined },
       { name: 'absent', extra: {}, listedName: undefined },
     ];

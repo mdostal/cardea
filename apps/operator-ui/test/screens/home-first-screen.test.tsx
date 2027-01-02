@@ -31,7 +31,7 @@ function services({ ready = false, number = false, waiting = false }: Setup = {}
       adapters: ready ? [{ capability: 'booking', adapter: 'calcom' }] : [],
     }),
     'calls.list': () => done({ calls: ready ? [callRow(1, ENDED, 5)] : [] }, {}),
-    'numbers.list': () => ({ numbers: number ? [{ number: '+15555550100' }] : [] }),
+    'numbers.list': () => ({ numbers: number ? [{ number: '+13125550100' }] : [] }),
     'approvals.list': () => ({
       approvals: waiting
         ? [{ id: 'apr-0001', summary: 'Raise front-desk', surface: 'api', expires_at: '2999-01-01T00:00:00Z' }]
@@ -152,18 +152,18 @@ it('says that calls to a number do not arrive, and stops saying it once they do 
       'numbers.list': () => ({
         numbers: [
           {
-            number: '+15555550100',
+            number: '+13125550100',
             state: down ? 'problem' : 'live',
             problem: down ? 'The address calls come in at does not answer.' : null,
           },
-          { number: '+15555550101', state: 'live', problem: null },
+          { number: '+13125550101', state: 'live', problem: null },
         ],
       }),
     } as unknown as Handlers);
     renderApp({ path: '/home', services: fakeServices({ client }) });
     const said = await screen.findByText(/do not arrive/);
     expect(said.textContent).toContain(
-      'Calls to +15555550100 do not arrive. The address calls come in at does not answer.',
+      'Calls to +13125550100 do not arrive. The address calls come in at does not answer.',
     );
     expect(within(said).getByRole('link', { name: 'See the number' }).getAttribute('href')).toContain('/numbers');
     down = false;

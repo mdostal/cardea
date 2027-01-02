@@ -836,16 +836,25 @@
     },
     {
       "path": "apps/receptionist/test/**",
-      "rules": ["gate-ai-instruction", "gate-credential-store", "gate-drop-service", "gate-persistence"],
+      "rules": [
+        "gate-ai-instruction",
+        "gate-confidential",
+        "gate-credential-store",
+        "gate-drop-service",
+        "gate-hidden-character",
+        "gate-persistence",
+        "gate-phone",
+        "gate-reader-order"
+      ],
       "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
-      "reviewed": "2027-01-01",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     },
     {
       "path": "packages/conversation/test/**",
-      "rules": ["gate-ai-instruction"],
+      "rules": ["gate-ai-instruction", "gate-reader-order"],
       "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
-      "reviewed": "2027-01-01",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     },
     {
@@ -853,27 +862,73 @@
       "rules": [
         "gate-ai-instruction",
         "gate-bare-ip",
+        "gate-confidential",
         "gate-credential-store",
         "gate-download-run",
         "gate-drop-service",
-        "gate-persistence"
+        "gate-hidden-character",
+        "gate-persistence",
+        "gate-phone",
+        "gate-reader-order"
       ],
       "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
-      "reviewed": "2027-01-01",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     },
     {
       "path": ".pHive/epics/**",
-      "rules": ["gate-ai-instruction", "gate-drop-service"],
+      "rules": ["gate-ai-instruction", "gate-confidential", "gate-drop-service", "gate-reader-order"],
       "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
-      "reviewed": "2027-01-01",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     },
     {
       "path": "docs/research/**",
-      "rules": ["gate-ai-instruction", "gate-persistence"],
+      "rules": ["gate-ai-instruction", "gate-persistence", "gate-phone", "gate-reader-order"],
       "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
-      "reviewed": "2027-01-01",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": ".pHive/brand/tokens-preview.html",
+      "rules": ["gate-reader-order"],
+      "reason": "Planning records of the brand and logo work. The download archive leaves these files out; only the tokens and the logo folder ship.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/test/**",
+      "rules": ["gate-phone", "gate-reader-order"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/operator-ui/e2e/**",
+      "rules": ["gate-reader-order"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/scripts/**",
+      "rules": ["gate-reader-order"],
+      "reason": "Research scripts with the hostile test sentences they play to a model. The download archive leaves this folder out.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/acceptance-memory.mjs",
+      "rules": ["gate-reader-order"],
+      "reason": "An acceptance run that plants one hostile sentence in memory and checks that it changes nothing. The download archive leaves this file out.",
+      "reviewed": "2027-01-02",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "scripts/security-listed.json",
+      "rules": ["gate-hidden-character", "gate-reader-order"],
+      "reason": "The list of detector lines, each with its whole text and its reason. The download archive leaves this file out.",
+      "reviewed": "2027-01-02",
       "expires": "2027-12-31"
     }
   ]

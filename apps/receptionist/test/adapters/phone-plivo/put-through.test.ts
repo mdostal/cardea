@@ -12,9 +12,9 @@ import { wsHeaders } from '../../support/fake-plivo.js';
 import { CARRIER_TOKEN } from '../../support/fake-providers.js';
 import { fakeClock } from '../../support/scripted-conversation.js';
 
-const OWN = '+15550100103';
-const CALLER = '+15550100123';
-const OPERATOR = '+15550100142';
+const OWN = '+13035550103';
+const CALLER = '+13035550123';
+const OPERATOR = '+13035550142';
 const MESSAGE_LINE = 'They could not take your call just now. I can take a message instead.';
 
 /** One call, screened and decided for the operator, up to the `<Dial>` Cardea answers with. */
@@ -172,7 +172,7 @@ describe('the events of a dial on Plivo', () => {
   it('tries the next phone when that was chosen, each once, and then takes a message', async () => {
     const phones = [
       { id: 'desk', label: 'Desk', e164: OPERATOR },
-      { id: 'studio', label: 'Studio', e164: '+15550100143' },
+      { id: 'studio', label: 'Studio', e164: '+13035550143' },
     ];
     const { dial, event, result, reached, finished } = await dialling({
       putThrough: async () => ({ ringSeconds: 20, next: true }),
@@ -186,7 +186,7 @@ describe('the events of a dial on Plivo', () => {
     for (const action of ['answer', 'hangup']) await event(action);
     const second = await result({ DialStatus: 'completed' });
     expect(second).toContain('<Dial timeout="20"');
-    expect(second).toContain('<Number>+15550100143</Number>');
+    expect(second).toContain('<Number>+13035550143</Number>');
     expect(finished).toEqual([]);
     const third = await result({ DialStatus: 'no-answer' });
     expect(third).toContain(MESSAGE_LINE);
@@ -198,7 +198,7 @@ describe('the events of a dial on Plivo', () => {
       putThrough: async () => ({ ringSeconds: 20, next: true }),
       forwardTargets: {
         resolve: async () => ({ id: 'desk', label: 'Desk', e164: OPERATOR }),
-        after: async () => ({ id: 'studio', label: 'Studio', e164: '+15550100143' }),
+        after: async () => ({ id: 'studio', label: 'Studio', e164: '+13035550143' }),
       },
     });
     expect(await result({ DialStatus: 'busy' })).toContain('<Dial');
@@ -247,8 +247,8 @@ describe('the events of a dial on Plivo', () => {
     const { id, event, result, logged } = await dialling();
     await event('answer', { DialBLegStatus: 'answer' });
     await event('digits', { DialDigitsMatch: '7391' });
-    await event('+15550100142');
-    await result({ DialStatus: 'completed', DialHangupCause: 'NORMAL_CLEARING', DialRingStatus: '15550100142' });
+    await event('+13035550142');
+    await result({ DialStatus: 'completed', DialHangupCause: 'NORMAL_CLEARING', DialRingStatus: '13035550142' });
     const text = logged.join('\n');
     expect(text).toContain('Plivo dial event {"dialEvent":"answer","legStatus":"answer"}');
     expect(text).toContain('"dialEvents":"answer digits other","taken":false');
@@ -263,7 +263,7 @@ describe('the events of a dial on Plivo', () => {
     expect(provesTaken(['answer', 'digits', 'connected', 'digits', 'hangup'])).toBe(true);
     expect(provesTaken(['answer', 'digits', 'hangup'])).toBe(false);
     expect(statusWord('no-answer')).toBe('no-answer');
-    expect(statusWord('+15550100142')).toBe('other');
+    expect(statusWord('+13035550142')).toBe('other');
     expect(statusWord(null)).toBe('none');
   });
 });

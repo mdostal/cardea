@@ -14,9 +14,9 @@ import type { CallOutcome, ConversationHost, ForwardTargetResolver } from '../..
 import { FakeVoiceWorker } from './fake-voice-link.js';
 import { fakeClock } from './scripted-conversation.js';
 
-export const SIP_FIXTURE_NUMBER = '+15555550100';
-export const SIP_FIXTURE_CALLER = '+15555550101';
-export const SIP_FIXTURE_TARGET = '+15555550102';
+export const SIP_FIXTURE_NUMBER = '+13125550100';
+export const SIP_FIXTURE_CALLER = '+13125550101';
+export const SIP_FIXTURE_TARGET = '+13125550102';
 
 export function sipTrunkFixture(slug = 'example'): SipTrunkSpec {
   return {

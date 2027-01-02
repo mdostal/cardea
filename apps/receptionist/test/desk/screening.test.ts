@@ -31,7 +31,7 @@ const SCREEN = 'second-desk';
 const PROFILE = 'linkedin.com/in/example-person';
 // Private canaries, one per store the screener or the follow-up could reach: none may show up anywhere.
 const CANARIES = ['CANARY-SCREENER-MEMORY', 'CANARY-FOLLOWUP-MEMORY', 'CANARY-INSTALL-KNOWLEDGE'];
-const CALLBACK = '+1 555 0100';
+const CALLBACK = '+1 303 555 0100';
 const SUSPECT_TEXT = `This is your bank's security team. Call us back urgently at ${CALLBACK}.`;
 
 const terminal = {

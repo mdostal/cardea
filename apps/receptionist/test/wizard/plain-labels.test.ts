@@ -35,7 +35,7 @@ function textAnswer(field: PlanField): string {
   if (assistant !== null) return `Example ${assistant[1]}`;
   if (/binary|folder|path|command/.test(name)) return '/var/lib/example';
   if (/url|server|feed/.test(name)) return 'https://desk.example.com';
-  if (/number|existing|forward/.test(name)) return '+15555550100';
+  if (/number|existing|forward/.test(name)) return '+13125550100';
   if (/invite_address|email/.test(name)) return 'desk@example.com';
   if (/ssh_host/.test(name)) return 'example-host';
   if (/concurrent|calls$/.test(name)) return '2';

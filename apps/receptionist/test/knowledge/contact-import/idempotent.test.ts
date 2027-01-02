@@ -8,8 +8,8 @@ import { knowledgeHome } from '../ops-support.js';
 
 const CSV = [
   'Name,Email,Phone',
-  'Alex Example,alex@example.com,+15555550101',
-  'Blair Example,blair@example.com,+15555550102',
+  'Alex Example,alex@example.com,+13125550101',
+  'Blair Example,blair@example.com,+13125550102',
 ].join('\n');
 
 describe('M5.33 idempotent and dry-run', () => {

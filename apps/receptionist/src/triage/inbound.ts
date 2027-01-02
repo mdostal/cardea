@@ -10,6 +10,7 @@ import { threadKey } from '../outgoing/record.js';
 import { dropForQuarantine } from '../replies/tidy.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
+import { withoutHidden } from '../text/hidden.js';
 import { getThreadOwner, type ThreadOwner, type ThreadOwnerSource } from '../threads/owners.js';
 import { quarantineMessage } from './quarantine.js';
 import type { FoundSignal, TriageDecision, TriageInput, TriageRoute } from './types.js';
@@ -108,9 +109,7 @@ interface ReplyRow {
 }
 
 // Control characters except tab and newline.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
-const clip = (text: string, max: number) => text.replace(CONTROL, '').slice(0, max);
+const clip = (text: string, max: number) => withoutHidden(text, 'control', { keep: '\t\n\r' }).slice(0, max);
 
 function parseArray<T>(json: string): T[] {
   try {

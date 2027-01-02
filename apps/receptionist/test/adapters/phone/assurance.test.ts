@@ -80,7 +80,7 @@ describe('phone channel assurance (S1.99)', () => {
     expect(phoneContact({ ...base, from: undefined, signatureValid: true }).assurance).toBe('claimed');
 
     // Formatting does not change who it is; another salt (another receptionist) does.
-    const spaced = phoneContact({ ...base, from: '+1 555 555 0101', signatureValid: true });
+    const spaced = phoneContact({ ...base, from: '+1 312 555 0101', signatureValid: true });
     expect(spaced.contactId).toBe(phoneContact({ ...base, from: FAKE_CALLER, signatureValid: true }).contactId);
     expect(phoneContact({ ...base, salt: 'another-salt', from: FAKE_CALLER, signatureValid: true }).contactId).not.toBe(
       spaced.contactId,

@@ -17,7 +17,7 @@ const cases: Array<{ name: string; outcome: ConversationOutcome; closing: string
   {
     name: 'take_message',
     outcome: {
-      action: { type: 'take_message', message: { callerName: 'A caller', callbackNumber: '+15555550101' } },
+      action: { type: 'take_message', message: { callerName: 'A caller', callbackNumber: '+13125550101' } },
       cause: 'decision',
     },
     closing: 'I have passed your message on.',
@@ -31,7 +31,7 @@ const cases: Array<{ name: string; outcome: ConversationOutcome; closing: string
   },
   {
     name: 'forward to a number, refused as an id',
-    outcome: { action: { type: 'forward', targetId: '+15555550102' }, cause: 'decision' },
+    outcome: { action: { type: 'forward', targetId: '+13125550102' }, cause: 'decision' },
     closing: 'I will take a message instead.',
     handoff: { v: 1, kind: 'message' },
   },

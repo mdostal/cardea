@@ -1,5 +1,5 @@
 // Learn from my calls (PANT-3530, "Your rules"): the operator's own notes, files and call records are read on this
-// install for sentences that state a rule, such as "always put +15550100199 through", "a server outage is urgent" or
+// install for sentences that state a rule, such as "always put +13035550199 through", "a server outage is urgent" or
 // "send me a daily list". Each suggestion is the setting it would change and the sentence it came from, copied as it
 // stands in the source. No model reads the text and nothing leaves the install: the match is fixed patterns in code.
 // Nothing is applied here; the operator says yes to each one, through `settings.set` or `settings.rules.set`.

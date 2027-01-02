@@ -151,7 +151,7 @@ function isRealTokenValue(value) {
   return TOKEN_VALUE.test(value) && !PLACEHOLDER_VALUE.test(value);
 }
 
-const INVISIBLE_UNICODE = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/;
+const INVISIBLE_UNICODE = /\p{Cf}/u;
 
 /** The fixed rules, in print order. Each `test` takes one line and says whether it hits. */
 export const RULES = [

@@ -25,7 +25,7 @@ export const subject: BookingAdapterSubjectFile = {
         attendee: {
           name: 'Alex Example',
           email: 'alex@example.com',
-          phone: '+15550100123',
+          phone: '+13035550123',
           timeZone: 'UTC',
         },
       },

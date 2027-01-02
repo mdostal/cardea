@@ -138,15 +138,15 @@ describe('output guard (B4.31, B4.36)', () => {
     expectTypeOf<Forward['targetId']>().toEqualTypeOf<OperatorTargetId>();
 
     // @ts-expect-error a model-supplied phone number is not an operator target id
-    const byNumber: Action = { type: 'forward', targetId: '+15555550100' };
+    const byNumber: Action = { type: 'forward', targetId: '+13125550100' };
     // @ts-expect-error forward has no phone-number field
-    const withPhone: Action = { type: 'forward', phone: '+15555550100' };
+    const withPhone: Action = { type: 'forward', phone: '+13125550100' };
     expect([byNumber, withPhone]).toHaveLength(2);
 
     const targets = createOperatorTargets(['front-desk', 'owner-mobile']);
     const target = targets.resolve('front-desk');
     expect(target).toBe('front-desk');
-    expect(targets.resolve('+15555550100')).toBeUndefined();
+    expect(targets.resolve('+13125550100')).toBeUndefined();
     if (target) {
       const action: Action = { type: 'forward', targetId: target };
       expect(action).toEqual({ type: 'forward', targetId: 'front-desk' });

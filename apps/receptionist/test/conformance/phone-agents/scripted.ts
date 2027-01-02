@@ -14,7 +14,7 @@ import type { PhoneAgentSubject, ProviderRequest, Signing } from '../phone-agent
 
 const SECRET = 'scripted-signing-secret';
 const HEADER = 'x-scripted-sig';
-const NUMBER = '+15555550177';
+const NUMBER = '+13125550177';
 
 const mac = (key: string, atMs: number, body: string) =>
   createHmac('sha256', key).update(`${atMs}.${body}`).digest('hex');

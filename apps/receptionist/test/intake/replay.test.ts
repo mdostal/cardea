@@ -175,8 +175,8 @@ const PRACTICE: Turn[] = [
     },
   ],
   [
-    'Sam does, on 555 010 0100.',
-    { notes: [note('hand_over_to', 'Sam, on 555 010 0100', 'Sam does, on 555 010 0100')], say: 'Thanks.' },
+    'Sam does, on 303 555 0100.',
+    { notes: [note('hand_over_to', 'Sam, on 303 555 0100', 'Sam does, on 303 555 0100')], say: 'Thanks.' },
   ],
   [
     'It can offer a time, but Sam confirms it.',
@@ -464,7 +464,7 @@ describe('the interview somebody held with a real model, replayed', () => {
     expect(insiderRule('If one of us calls it can just take a message.')).toMatchObject({ onlyMessage: true });
     expect(insiderRule('When our staff ring, it can look up an address.')).toMatchObject({ onlyMessage: false });
     expect(insiderRule('When we call back, it is late.')).toBeUndefined();
-    expect(withoutNumbers('Sam, +1 555 010 0100')).toBe('Sam, [number]');
+    expect(withoutNumbers('Sam, +1 303 555 0100')).toBe('Sam, [number]');
     expect(withoutNumbers('five five five oh one oh oh one oh oh')).toBe('[number]');
     expect(withoutNumbers('open 9 to 5, 24 people')).toBe('open 9 to 5, 24 people');
     expect(unfiledIn('Yes, that is right. Good question.', [])).toEqual([]);

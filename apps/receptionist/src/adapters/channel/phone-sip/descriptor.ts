@@ -135,7 +135,7 @@ export function phoneSipDescriptor(): AdapterDescriptor<'channel'> {
         check(answers) {
           const numbers = splitList(answers.numbers as string | undefined);
           if (numbers.length === 0 || !numbers.every((n) => e164.safeParse(n).success))
-            return 'Give each number in +E.164, like +15551230000.';
+            return 'Give each number in +E.164, like +17205550100.';
           if (!host.safeParse(answers.trunk_host).success)
             return 'Give the trunk host only, like sip.example.com or sip.example.com:5060.';
           return undefined;

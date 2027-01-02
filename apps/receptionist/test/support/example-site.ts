@@ -30,7 +30,7 @@ export const PAGES: Readonly<Record<string, string>> = {
   ),
   '/contact': html(
     'Contact',
-    '<h1>Contact</h1><p>Call us on +1 555 010 0199.</p><h2>Opening hours</h2><p>Monday to Friday: 9:00 to 17:00</p><p>Saturday: closed</p>',
+    '<h1>Contact</h1><p>Call us on +1 303 555 0199.</p><h2>Opening hours</h2><p>Monday to Friday: 9:00 to 17:00</p><p>Saturday: closed</p>',
   ),
   '/about': html(
     'About',

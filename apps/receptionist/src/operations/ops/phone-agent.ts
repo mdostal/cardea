@@ -38,7 +38,7 @@ const voiceField = z
   .max(120)
   .regex(/^[A-Za-z0-9._:-]+$/, 'a voice id is letters, digits and . _ : -');
 /** A number already in the provider account; Cardea never buys one. */
-const numberField = z.string().regex(/^\+[1-9]\d{6,14}$/, 'a number in E.164, like +15551234567');
+const numberField = z.string().regex(/^\+[1-9]\d{6,14}$/, 'a number in E.164, like +17205550167');
 
 const publishInput = z.strictObject({ slug: slugField, voice: voiceField.optional(), number: numberField.optional() });
 

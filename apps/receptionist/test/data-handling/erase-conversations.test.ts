@@ -34,7 +34,7 @@ describe('M6.04 erasing a contact removes conversation words from db and WAL', (
         {},
       )) as MemoryCapability;
 
-      const phone = '+15550100123';
+      const phone = '+13035550123';
       const contactId = contactIdFor(salt, 'phone', phone);
       const attested: ContactRef = { contactId, assurance: 'carrier_attested' };
       const uniqueWord = 'xylophonequartet9917';

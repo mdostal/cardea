@@ -74,7 +74,7 @@ function fakeCalendar(kind: 'slow' | 'failing' | 'quick', slots: readonly Bookin
   };
 }
 
-const contact = { contactId: '+15550100123', assurance: 'carrier_attested' as const };
+const contact = { contactId: '+13035550123', assurance: 'carrier_attested' as const };
 
 async function sessionOn(calendar: FakeCalendar, closers: Array<() => Promise<void>>): Promise<BookingSession> {
   const { db, store } = await bookingDb();

@@ -357,7 +357,7 @@ describe('the setup chat', () => {
     const key = `sk-${'a1B2'.repeat(10)}`;
     const llm = model([
       {
-        changes: [put('assistant', 'new:n', { name: 'Nova', character: 'reach her on +1 555 010 0199' })],
+        changes: [put('assistant', 'new:n', { name: 'Nova', character: 'reach her on +1 303 555 0199' })],
         say: 'Fine.',
       },
     ]);

@@ -42,7 +42,7 @@ const callerList = (name: string) =>
   z
     .array(
       z.string().refine((value) => callerKey(value) === value, {
-        error: () => `house_rules.${name} entries must be a phone number like +15550100 or an email address`,
+        error: () => `house_rules.${name} entries must be a phone number like +13035550100 or an email address`,
       }),
     )
     .max(HOUSE_RULES_LIST_MAX, `house_rules.${name} holds at most ${HOUSE_RULES_LIST_MAX} entries`);

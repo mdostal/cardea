@@ -91,7 +91,7 @@ describe('B5.18 guarded public reader', () => {
   });
 
   it('strips extra fields', async () => {
-    const hostile = { ...faq, contact: '+1 555 0100', provenance: 'private', toJSON: () => 'leak' };
+    const hostile = { ...faq, contact: '+1 303 555 0100', provenance: 'private', toJSON: () => 'leak' };
     const reader = guardedPublicReader(async () => memoryListing([hostile]));
     const [entry] = await reader.list();
     expect(Object.keys(entry ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
