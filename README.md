@@ -8,20 +8,16 @@ It is for people and small teams whose phone and calendar fill up with people a 
 
 **On a Mac, without Terminal:** download `Install-Cardea-<version>.zip` from the newest [release](https://github.com/mdostal/cardea/releases), double-click it, then open **Install Cardea** and press Install. Version 0.1 is unsigned. If macOS blocks it, go to **System Settings → Privacy & Security**, choose **Open Anyway**, then reopen **Install Cardea**. It does the same as the lines below and opens Cardea in your browser, signed in. [`docs/install-mac.md`](docs/install-mac.md) shows each click, including the one macOS asks for the first time.
 
-You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the line of step 1 into its window.
+You need a Mac or Linux computer and an internet connection. A tablet or phone is not enough to install it, but can use it afterwards. On Windows, first get **Ubuntu** from the Microsoft Store: it is free and lets Windows run Cardea. Open it once, then paste the lines of step 1 into its window.
 
 1. Open **Terminal** (on a Mac: Applications, Utilities, Terminal). Paste these two lines and press Enter. The first downloads the installer into a file named `install`, which you or someone you trust can read before it runs; the second runs it:
 
 ```text
-curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
+curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install
 bash install
 ```
 
-   The top of that file lists everything it changes on your computer and how to undo it. The same thing as one line, without keeping the file:
-
-```text
-curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
-```
+   The top of that file lists everything it changes on your computer and how to undo it. The installer is a file of each release, not part of the source download: the address above always gives the one of the newest release, and every [release](https://github.com/mdostal/cardea/releases) lists its own `install` and `install-server` with their checksums.
 
 2. Wait a few minutes. It installs the newest Cardea release after checking its signature, brings everything Cardea needs (Node from nodejs.org, checked against the checksum in the installer), asks for no administrator password and buys nothing. It edits none of your own files: it prints where the `cardea` command is, and adds it to your shell's startup file only if you run `bash install --add-to-path`. If the release does not match its signature, nothing is installed. If no release is published yet, it says so and changes nothing.
 3. Cardea opens in your browser, already signed in. Follow the steps to make your assistant. Cardea keeps running after you close the Terminal window. If no page opens, open the address the window shows.

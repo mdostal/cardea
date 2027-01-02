@@ -84,15 +84,15 @@ describe('scripts/install', () => {
     expect(run.stderr).toContain('WSL');
   });
 
-  it('is what the README gives operators who are not developers: download, read, run, then the one line', () => {
-    const steps = 'curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install\nbash install';
-    const line = 'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash';
+  it('is what the README gives operators who are not developers: download, read, run, and no piped line', () => {
+    const steps = 'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install\nbash install';
+    const piped = /curl[^\n|]*\|\s*(?:ba)?sh\b/;
     const text = readFileSync(readme, 'utf8');
     expect(text.indexOf(steps)).toBeGreaterThan(-1);
-    expect(text.indexOf(line)).toBeGreaterThan(text.indexOf(steps));
+    expect(text).not.toMatch(piped);
     const own = readFileSync(script, 'utf8');
-    expect(own).toContain('#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install\n');
-    expect(own).toContain(line);
+    expect(own).toContain('#   curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install\n');
+    expect(own).not.toMatch(piped);
   });
 
   // PANT-4968: what a person reading the file looks for first.

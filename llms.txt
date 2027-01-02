@@ -15,7 +15,7 @@ An agent starts with `cardea mcp --scope write` and the tool `setup.overview`, o
 
 ## Reference
 
-- [Install](https://github.com/mdostal/cardea/blob/main/README.md): one line, no developer tools
+- [Install](https://github.com/mdostal/cardea/blob/main/README.md): two lines, no developer tools
 - [Terminal, API and MCP](https://github.com/mdostal/cardea/blob/main/docs/control-surfaces.md): every operation, its scope and what needs approval
 - [First receptionist](https://github.com/mdostal/cardea/blob/main/docs/first-receptionist.md): the same setup for a person at a terminal
 - [Where it runs](https://github.com/mdostal/cardea/blob/main/docs/where-it-runs.md): this machine, your own server or a rented one

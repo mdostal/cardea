@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Turns an empty Debian 12 or 13 server into one that runs Cardea (PANT-2886). docs/install-server.md is the guide.
 #
-#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install-server
+#   curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install-server
 #   sudo bash install-server
 #
 # It installs Cardea as a user of its own that cannot log in, started at boot by a systemd unit; Caddy with automatic

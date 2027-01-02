@@ -842,13 +842,6 @@
       "expires": "2027-12-31"
     },
     {
-      "path": "test/scripts/docs-check-readme.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
       "path": "test/scripts/fixtures/gate-rules-0.1.2.json",
       "rules": ["key-file-path", "pipe-to-shell", "privilege", "service-manager", "shell-startup-file"],
       "reason": "A record, not code: lines of the 0.1.2 download archive copied as they were, which the gate rules are tested against. The tests are left out of a release.",
@@ -864,7 +857,7 @@
     },
     {
       "path": "test/scripts/install.test.ts",
-      "rules": ["fetch-and-run", "pipe-to-shell", "service-manager", "shell-startup-file"],
+      "rules": ["fetch-and-run", "service-manager", "shell-startup-file"],
       "reason": "Makes private temporary folders (mode 0700) in a test that also fetches from a stand-in. Pins the install line the README and the site show as the short form. Asserts what an installer or the server set-up writes for the service manager. Asserts that the installer edits a shell startup file only with --add-to-path.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
@@ -894,13 +887,6 @@
       "path": "test/scripts/scrub.test.ts",
       "rules": ["privilege"],
       "reason": "Plants one sensitive line in a scratch repository to check that the commit hook refuses it until the file is listed.",
-      "reviewed": "2027-01-01",
-      "expires": "2027-12-31"
-    },
-    {
-      "path": "test/scripts/site-build.test.ts",
-      "rules": ["pipe-to-shell"],
-      "reason": "Pins the install line the README and the site show as the short form.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     }

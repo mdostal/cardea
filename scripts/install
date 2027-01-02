@@ -3,13 +3,9 @@
 #
 # Download it, read it, then run it:
 #
-#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install
+#   curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install
 #   less install
 #   bash install
-#
-# or, as one line:
-#
-#   curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash
 #
 # What this changes on your machine. All of it is in your own account: nothing is installed system-wide and
 # no administrator password is asked for.
