@@ -89,6 +89,8 @@ export interface ItemRow {
   readonly skipReason: SkipReason | null;
   /** Why the check before sending holds this person back for now (s46-gate). */
   readonly waitReason: string | null;
+  /** A first message the shared contact check holds back is not looked at again before this (PANT-4920). */
+  readonly notBefore: string | null;
   readonly thread: string | null;
   readonly replyId: string | null;
   readonly autonomy: string | null;
@@ -114,6 +116,7 @@ interface ItemDb {
   state: ItemState;
   skip_reason: SkipReason | null;
   wait_reason: string | null;
+  not_before: string | null;
   thread: string | null;
   reply_id: string | null;
   autonomy: string | null;
@@ -139,6 +142,7 @@ const toItem = (r: ItemDb): ItemRow => ({
   state: r.state,
   skipReason: r.skip_reason,
   waitReason: r.state === 'queued' || r.state === 'sent' ? r.wait_reason : null,
+  notBefore: r.state === 'queued' ? r.not_before : null,
   thread: r.thread,
   replyId: r.reply_id,
   autonomy: r.autonomy,

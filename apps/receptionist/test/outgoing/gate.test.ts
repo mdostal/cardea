@@ -616,3 +616,68 @@ it('erasing one person keeps a mail to several for the others', async () => {
   onCleanup(() => db.close());
   expect(await db.all('select * from outgoing_sends')).toEqual([]);
 });
+
+describe('PANT-4920: the shared contact check in front of a first message', () => {
+  const checker = (state: 'free' | 'hold' | 'taken', until: string | null = null) => {
+    const asked: unknown[] = [];
+    return {
+      asked,
+      deps: {
+        contactCheck: async () => ({
+          check: async (who: unknown) => {
+            asked.push(who);
+            return { state, until };
+          },
+          hold: async () => 'recorded' as const,
+        }),
+      } satisfies Partial<GateDeps>,
+    };
+  };
+
+  it('stops a first message to a person held or taken, and lets a free one go', async () => {
+    const r = await rig();
+    const taken = checker('taken');
+    await expect(why(r.send({ purpose: 'first' }, r.gate(r.store, taken.deps)))).resolves.toMatch(
+      /shared contact check/,
+    );
+    expect(taken.asked).toEqual([{ email: MAIL }]);
+    const held = checker('hold', '2026-03-09T09:00:00.000Z');
+    await expect(why(r.send({ purpose: 'first' }, r.gate(r.store, held.deps)))).resolves.toMatch(/2026-03-09/);
+    expect(r.left).toEqual([]);
+    await r.send({ purpose: 'first' }, r.gate(r.store, checker('free').deps));
+    expect(r.left).toEqual(['That works.']);
+  });
+
+  it('holds a first message when the check is down or cannot be opened; silence is not free', async () => {
+    const r = await rig();
+    const down = {
+      contactCheck: async () => ({
+        check: async () => {
+          throw new Error('down');
+        },
+        hold: async () => 'unreachable' as const,
+      }),
+    } satisfies Partial<GateDeps>;
+    const work = r.send({ purpose: 'first' }, r.gate(r.store, down));
+    await expect(work).rejects.toBeInstanceOf(StoppedError);
+    expect(await why(work)).toMatch(/could not be reached/);
+    const unopened = {
+      contactCheck: async () => {
+        throw new Error('Contact check unavailable');
+      },
+    } satisfies Partial<GateDeps>;
+    expect(await why(r.send({ purpose: 'first' }, r.gate(r.store, unopened)))).toMatch(/could not be reached/);
+    expect(r.left).toEqual([]);
+  });
+
+  it('asks nothing for a reply in an open conversation, or when no check is chosen', async () => {
+    const r = await rig();
+    const taken = checker('taken');
+    await r.send({ purpose: 'reply' }, r.gate(r.store, taken.deps));
+    expect(taken.asked).toEqual([]);
+    const none = { contactCheck: async () => undefined } satisfies Partial<GateDeps>;
+    await r.heard('m1');
+    await r.send({ purpose: 'first', text: 'Hello.' }, r.gate(r.store, none));
+    expect(r.left).toEqual(['That works.', 'Hello.']);
+  });
+});

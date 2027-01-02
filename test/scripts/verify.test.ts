@@ -20,7 +20,7 @@ const STEPS = [
   'run test:display-chrome',
   'run scan',
   'run security:lint',
-  'run security:archive -- --report',
+  'run security:archive',
   'run docs-check',
   'run smoke',
   'run smoke:service',

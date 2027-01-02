@@ -638,7 +638,7 @@ tickets:
     why: "Security cleanup for 0.1.2 (D257 to D260): no stored or typed Google password, pinned and checked Chrome package, a security lint, one service-manager module, ops tooling moved to the cardea-ops repository. Proved by apps/receptionist/test/adapters/meet-browser-account.test.ts, apps/receptionist/test/core/meeting-doctor.test.ts, test/scripts/security-lint.test.ts and apps/receptionist/test/service-manager/commands.test.ts."
   PANT-4928:
     kind: plan
-    why: "Planned epic s52 (memory in layers, one grant per call): design, grill record by ten lenses, cost-benefit study docs/research/layered-memory-cba.md and proposed decisions D268 to D273. Nothing built."
+    why: "Planned epic s52 (memory in layers, one grant per call): design, grill record by ten lenses, cost-benefit study docs/research/layered-memory-cba.md and proposed decisions D269 to D274. Nothing built."
   PANT-4933:
     kind: fix
     why: "A hosting assistant waits for a late guest instead of leaving after five quiet minutes, alerts the owner once and leaves with the reason no_show. Proved by apps/receptionist/test/meetings/runner.guest-wait.test.ts and apps/receptionist/test/meetings/behaviour.leave-rules.test.ts."

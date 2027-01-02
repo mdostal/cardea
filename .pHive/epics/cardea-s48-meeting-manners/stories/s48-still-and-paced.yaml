@@ -1,0 +1,32 @@
+id: s48-still-and-paced
+epic: cardea-s48-meeting-manners
+title: "A still portrait, a patient opening and answers that wait for the end of a sentence"
+status: in_review
+waits_for: meeting-still-and-paced
+ticket: PANT-4924
+proof:
+- apps/receptionist/test/adapters/meet-browser/talking-camera.test.ts
+- apps/receptionist/test/adapters/meet-browser-camera.test.ts
+- apps/receptionist/test/meetings/welcome.test.ts
+- apps/receptionist/test/adapters/unfinished-clause.test.ts
+- apps/receptionist/test/adapters/google-listening.test.ts
+- apps/receptionist/test/screening/person-answer.test.ts
+- apps/receptionist/test/screening/meeting-stance.test.ts
+complexity: medium
+methodology: bdd
+depends_on: ["s48-opening"]
+description: |
+  In a meeting a character with only a still portrait bobbed like a bobblehead, had an oval drawn over its mouth and
+  rings around it. The opening spoke before the first guest had settled, asked who else was coming and went on after a
+  few seconds. Answers broke in while somebody was thinking, and asked for things a guest had already answered or
+  declined. Asked whether it was a person, it could say it was an AI "hosted by" somebody.
+acceptance_criteria:
+- "Given a character with only a still portrait, then the camera shows the portrait still, filling the frame, with no bob, drawn mouth, blink or rings; only the name sign shows its state."
+- "Given the first guest enters an empty room, then it waits 2.5 seconds before it speaks, and words said meanwhile are kept as their opening."
+- "Given the opening, then it asks only 'Are we expecting anyone else to join?' and waits 30 seconds; with no answer it says it takes that as nobody else coming and may be corrected."
+- "Given somebody pauses, then it waits 1.2 seconds of quiet, and 1.9 seconds after words that leave a sentence unfinished."
+- "Given somebody asks whether it is a person, then the default answer is 'I'm {name}, an AI assistant for {answers_for}' and never 'hosted by'."
+- "Given somebody answered or declined a question, then it is not asked again; it is acknowledged and built on."
+cross_cutting:
+- concern: generic-core
+  action: Invented sentences and names only; not a word of a real meeting in code, tests or tickets.

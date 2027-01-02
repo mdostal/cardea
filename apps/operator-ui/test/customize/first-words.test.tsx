@@ -40,11 +40,15 @@ it('starts on the plain line, never on "automated assistant"', async () => {
   const first = part.getByRole('radio', { name: 'Hello, this is Emily with Example Studio. Who am I speaking with?' });
   expect(first).toHaveProperty('checked', true);
   expect(part.getByRole('checkbox')).toHaveProperty('checked', false);
-  for (const where of ['calls', 'meetings', 'asked'] as const) {
+  for (const where of ['calls', 'meetings'] as const) {
     for (const inside of [true, false]) {
       for (const line of readyLines(where, inside)) expect(line).not.toMatch(/automated|\bAI\b/);
     }
   }
+  // Asked whether it is a person, the default says it plainly (PANT-4924): "I'm {name}, an AI assistant for ...".
+  const [answer, ...others] = readyLines('asked', true);
+  expect(answer).toContain("I'm {name}, an AI assistant for {answers_for}.");
+  for (const line of others) expect(line).not.toMatch(/automated|\bAI\b/);
   expect(part.queryByRole('button', { name: 'Use this line' })).toBeNull();
 
   fireEvent.click(part.getByRole('radio', { name: /^Thanks for calling Example Studio, this is Emily/ }));

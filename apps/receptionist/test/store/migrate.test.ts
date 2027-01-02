@@ -227,6 +227,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0103',
       '0104',
       '0105',
+      '0106',
       '0107',
     ]);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');

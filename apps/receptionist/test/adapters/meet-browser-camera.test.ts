@@ -159,18 +159,23 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     const videoOnly = (await mediaDevices.getUserMedia({ video: true })) as { id: string };
     expect(videoOnly.id).toBe('video-clone');
 
-    // Playing TTS connects the analyser and drives the mouth ellipse on the 15fps tick.
+    // Playing TTS connects the analyser; a still portrait is drawn as it is (PANT-4924): full frame, with no
+    // painted mouth, blink bar, rings or status badge, only the quiet sign with the name.
     const playing = top.cardeaVoice.play('AQID');
     await vi.advanceTimersByTimeAsync(100);
     expect(source.connect).toHaveBeenCalledWith(analyser);
-    expect(ellipse).toHaveBeenCalled();
-    expect(drawImage).toHaveBeenCalled();
-    expect(ctx2d.fillText.mock.calls.map(([text]) => text)).toEqual([
-      'Iris',
-      'Example Concierge',
-      'Iris',
-      'Example Concierge',
-    ]);
+    expect(ellipse).not.toHaveBeenCalled();
+    expect(ctx2d.stroke).not.toHaveBeenCalled();
+    expect(fillRect).not.toHaveBeenCalledWith(32, 32, 440, 104);
+    expect(fillRect).not.toHaveBeenCalledWith(MEET_CAMERA_WIDTH / 2 - 70, MEET_CAMERA_HEIGHT / 2 - 40, 140, 8);
+    // The 512x512 portrait covers the 1280x720 frame, the same place on every frame however loud the voice.
+    const portraits = drawImage.mock.calls.filter((call) => call.length === 5 && call[3] === 1280);
+    expect(portraits.length).toBeGreaterThan(1);
+    for (const call of portraits) expect(call.slice(1)).toEqual([0, -112, 1280, 1280]);
+    const texts = ctx2d.fillText.mock.calls.map(([text]) => text);
+    expect(texts).toContain('Iris');
+    expect(texts).toContain('Example Concierge');
+    expect(texts).not.toContain('Speaking');
 
     top.cardeaCamera.setState('speaking');
     expect(top.cardeaCamera.state()).toBe('speaking');

@@ -1,6 +1,6 @@
 # Layered memory and a grant for each call: costs and benefits
 
-Status: study for PANT-4928, 2027-01-01, second version after the ten-lens review. It proposes decisions D268 to D273, and none of them is an operator decision yet. Nothing here is built. The design is `.pHive/epics/cardea-s52-layered-memory/docs/design-discussion.md`, and the review of the design by ten lenses is `grill-record.md` in the same folder. Facts about the market were read on 2027-01-01 from the sources listed at the end. A number from a vendor is the vendor's claim. Facts about Cardea were read in the code at `dev` 97f83c815.
+Status: study for PANT-4928, 2027-01-01, second version after the ten-lens review. It proposes decisions D269 to D274, and none of them is an operator decision yet. Nothing here is built. The design is `.pHive/epics/cardea-s52-layered-memory/docs/design-discussion.md`, and the review of the design by ten lenses is `grill-record.md` in the same folder. Facts about the market were read on 2027-01-01 from the sources listed at the end. A number from a vendor is the vendor's claim. Facts about Cardea were read in the code at `dev` 97f83c815.
 
 ## 1. The answer
 
@@ -180,7 +180,7 @@ The epic is `.pHive/epics/cardea-s52-layered-memory/`, in four tracks: W (the wa
 
 | Risk | What is done about it |
 |---|---|
-| Paraphrase of L5 by the thinker under another label | Inside L5 is read only by a pass that sees nothing from outside and returns a move or a value code places. Claims from the outside pass take the strictest layer of the pieces they cite or match, and a value check drops any L5 value with no minimum length. The leak suite measures what remains. D271 says the risk is lowered, not removed. |
+| Paraphrase of L5 by the thinker under another label | Inside L5 is read only by a pass that sees nothing from outside and returns a move or a value code places. Claims from the outside pass take the strictest layer of the pieces they cite or match, and a value check drops any L5 value with no minimum length. The leak suite measures what remains. D272 says the risk is lowered, not removed. |
 | A caller talks their way to more access | The grant is fixed before the first word and widened only by a signed-in operator's confirmed press with a fresh sign-in, or the passphrase unlock. The person and the keys come from the grant. Caller words are data (D38). |
 | Prompt injection from a page, form, invitation or connector | All are data with an origin. The router is code and the thinker has no tools. A web page is fetched before the call, never during it. |
 | Saying "I can't tell you that" confirms there is something | The shipped rule answers the same way whether a thing is closed or does not exist: "I don't have that here; I can take a message." The leak suite tests both. |
@@ -191,14 +191,14 @@ The epic is `.pHive/epics/cardea-s52-layered-memory/`, in four tracks: W (the wa
 
 ## 9. Proposed decisions
 
-D268 to D273 in `docs/deep-dive/02-decisions-and-open-questions.md`, all PROPOSED:
+D269 to D274 in `docs/deep-dive/02-decisions-and-open-questions.md`, all PROPOSED:
 
-- **D268:** a grant per call, fixed before the first word, that only narrows and widens only by a confirmed press.
-- **D269:** layers are names over D58 levels; L4 has no level; L5 is split into own and inside.
-- **D270:** say, steer, closed.
-- **D271:** inside L5 only through an isolated thinker pass, and the risk that remains.
-- **D272:** a router in code, local sources in parallel, exact ranked first, the person from the grant.
-- **D273:** no permission engine and no memory product as the wall.
+- **D269:** a grant per call, fixed before the first word, that only narrows and widens only by a confirmed press.
+- **D270:** layers are names over D58 levels; L4 has no level; L5 is split into own and inside.
+- **D271:** say, steer, closed.
+- **D272:** inside L5 only through an isolated thinker pass, and the risk that remains.
+- **D273:** a router in code, local sources in parallel, exact ranked first, the person from the grant.
+- **D274:** no permission engine and no memory product as the wall.
 
 ## Sources
 

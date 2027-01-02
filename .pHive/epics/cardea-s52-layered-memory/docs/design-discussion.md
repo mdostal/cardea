@@ -143,7 +143,7 @@ The wall in code is reading. The guard after writing catches quotes and not para
 
 **L5 own keeps today's path** [A1]: a vouched or unlocked caller hears their own records from the front, as account answers and D94 do today, inside the key allowlist and the assurance floor. It is closed for anyone else, and when someone joins.
 
-What remains: the outside pass reads L2, L3 and L4, and labels can be wrong. Section 7 handles that. The decision (D271) says in words that the inside wall is "not read", and that nothing in prose from inside L5 is ever said.
+What remains: the outside pass reads L2, L3 and L4, and labels can be wrong. Section 7 handles that. The decision (D272) says in words that the inside wall is "not read", and that nothing in prose from inside L5 is ever said.
 
 ## 6. Which source answers what
 

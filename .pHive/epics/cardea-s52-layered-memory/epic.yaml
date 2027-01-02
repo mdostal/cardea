@@ -27,12 +27,12 @@ decisions:
 - D121
 - D134
 proposed_decisions:
-- D268
 - D269
 - D270
 - D271
 - D272
 - D273
+- D274
 depends_on_branches:
 - 'PANT-3845 cardea asks sosia (for s52-twin-and-check-sources)'
 - 'PANT-4920 GigRadar contact check (for s52-twin-and-check-sources)'
@@ -53,9 +53,9 @@ tracks:
     stories: [s52-erase-and-export, s52-etiquette-on-calls]
 critical_path: [s52-call-grant, s52-layer-names, s52-l5-behind-thinker, s52-fact-labels, s52-inside-pass, s52-source-router, s52-walk]
 deferred:
-- 'A permission engine (OpenFGA, SpiceDB, Cedar): not while a per-call question is a table (D273); Cedar first if install rules outgrow it'
+- 'A permission engine (OpenFGA, SpiceDB, Cedar): not while a per-call question is a table (D274); Cedar first if install rules outgrow it'
 - 'A short-lived Mnemosyne key per call: a question for Mnemosyne, not a dependency; until then no inside L5 through Mnemosyne'
-- 'A second model checking each claim: only if the leak suite asks for it (D271)'
+- 'A second model checking each claim: only if the leak suite asks for it (D272)'
 - 'A live transfer from one role to another: does not exist today; a new leg with its own grant if built'
 - 'A thinker on Live or realtime calls: as today, none'
 stories:

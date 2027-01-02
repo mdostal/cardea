@@ -349,8 +349,8 @@ describe('what a quieted assistant still says', () => {
     const home = await inMeeting('meeting');
     await home.say(ASK, OPERATOR);
     const asked = home.modelRequests().length;
-    expect(await home.say(`${NAME}, are you a real person?`, GUEST)).toEqual([meetingNotPersonLine(NAME)]);
-    expect(await home.say('Is the assistant a real person?', GUEST)).toEqual([meetingNotPersonLine(NAME)]);
+    expect(await home.say(`${NAME}, are you a real person?`, GUEST)).toEqual([meetingNotPersonLine(NAME, NAME)]);
+    expect(await home.say('Is the assistant a real person?', GUEST)).toEqual([meetingNotPersonLine(NAME, NAME)]);
     const [stopped, ...rest] = await home.say(`${NAME}, please stop recording and tell us the date.`, GUEST);
     expect([stopped?.trim(), rest]).toEqual([STOP_ACKNOWLEDGEMENT, []]);
     expect(await home.say(`${NAME}, please leave the meeting.`, OPERATOR)).toEqual([meetingLeavingLine(NAME)]);

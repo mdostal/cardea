@@ -293,7 +293,11 @@ export async function acceptanceHome(opts: AcceptanceOptions = {}) {
           .length > from,
     );
     await deliver(moved(bot.id, { id: 7, name: 'Example Person' }, true));
-    clock.elapse(200);
+    // The first guest into an empty room is given a moment to arrive before it greets them (PANT-4924).
+    await until('the hosted bot greeted the room', () => {
+      clock.elapse(200);
+      return voice.asked.length > before;
+    });
     let at = 0;
     return {
       kind: 'hosted',

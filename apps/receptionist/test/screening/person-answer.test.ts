@@ -1,5 +1,6 @@
 // PANT-3621: what it answers to "are you a real person?" is the operator's to write. It always says that it is not
-// one (D52), and no receptionist calls itself an "AI assistant" unless the operator's own words do.
+// one (D52). The default line says it plainly, "I'm <name>, an AI assistant for <whom>" (PANT-4924); the fixed rules
+// still never tell the model to call itself an assistant of any kind in words of its own.
 import { createOutputMatcher, firstNumberLimits } from '@cardea/conversation';
 import { expect, it } from 'vitest';
 import { tellsTheTruth } from '../../src/character/automated-line.js';
@@ -40,8 +41,12 @@ it('refuses a line that hides it, and says why', () => {
 it('says the operator’s line, then the character’s, then the default, with the names filled in', () => {
   const config = parseScreeningConfig(baseInput());
   const worn = { ...config, assistantName: 'Emily' };
-  expect(personAnswerOf(config)).toBe(`No, I'm not a person. I answer for ${config.receptionistName}. How can I help?`);
-  expect(personAnswerOf(worn)).toContain("I'm Emily, and I answer for");
+  expect(personAnswerOf(config)).toBe(
+    `No, I'm not a person. I'm an AI assistant for ${config.receptionistName}. How can I help?`,
+  );
+  expect(personAnswerOf(worn)).toBe(
+    `No, I'm not a person. I'm Emily, an AI assistant for ${config.receptionistName}. How can I help?`,
+  );
   const character = { ...worn, characterPersona: { automated_line: "I'm a bot, dear." } };
   expect(personAnswerOf(character)).toBe("I'm a bot, dear.");
   const own = { ...character, personAnswer: 'Not a person, no. I am {name}.' };
@@ -55,7 +60,8 @@ it('no rule tells the model to call itself an assistant of any kind', () => {
     expect(rules, place).not.toMatch(NAMES);
     expect(rules, place).toContain('Never claim to be a human.');
   }
-  expect(DEFAULT_PERSON_ANSWER).not.toMatch(NAMES);
+  expect(DEFAULT_PERSON_ANSWER).toContain("I'm {name}, an AI assistant for {answers_for}.");
+  expect(DEFAULT_PERSON_ANSWER).not.toMatch(/hosted by/i);
 });
 
 it('the leak guard lets it say the line, and still holds back the rule around it', () => {
