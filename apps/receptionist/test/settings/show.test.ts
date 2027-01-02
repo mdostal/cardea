@@ -240,6 +240,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'outreach_check      -               -',
         'contacts_sink       -               -',
         'crm                 -               -',
+        'contact_check       -               -',
         'lookup              -               -',
         'phone_agent         -               -',
         'send_approvals      -               -',
